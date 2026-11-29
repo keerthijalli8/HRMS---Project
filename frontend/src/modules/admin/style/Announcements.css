@@ -125,7 +125,7 @@
 
 .mod-admin .ann-kpi-card:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-admin .ann-kpi-card.is-active {

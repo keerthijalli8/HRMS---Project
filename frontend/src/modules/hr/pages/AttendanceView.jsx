@@ -225,10 +225,7 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
             <Icon name="clock" className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="font-display font-bold text-lg sm:text-xl text-ink leading-tight">
-              Attendance & Punches
-            </h2>
-            <div className="text-[11.5px] text-muted font-medium mt-0.5">
+            <div className="text-[11.5px] text-muted font-medium">
               {todayFormatted} • IST (Asia/Kolkata)
             </div>
           </div>

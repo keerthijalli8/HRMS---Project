@@ -392,8 +392,8 @@ export default function AnnouncementKpiRecords({ type }) {
   );
 }
 
-function PageHeader({ title, subtitle, children }) {
-  return <div className="ann-page-header"><div><div className="ann-eyebrow">HRMS / COMMUNICATIONS</div><h1>{title}</h1><p>{subtitle}</p></div><div className="ann-header-actions">{children}</div></div>;
+function PageHeader({ subtitle, children }) {
+  return <div className="ann-page-header"><div>{subtitle && <p>{subtitle}</p>}</div><div className="ann-header-actions">{children}</div></div>;
 }
 
 function StatusBadge({ status }) {

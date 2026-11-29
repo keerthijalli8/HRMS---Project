@@ -1161,14 +1161,6 @@ export default function PlatformUsers() {
 
       <div className="pu-header">
         <div>
-          <div className="pu-eyebrow">
-            SUPER ADMIN / PLATFORM OPERATIONS
-          </div>
-
-          <h1>
-            Platform Users Management
-          </h1>
-
           <p>
             Manage platform accounts, access
             permissions, roles and account

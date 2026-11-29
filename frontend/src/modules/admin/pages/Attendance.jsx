@@ -1112,7 +1112,6 @@ function Attendance() {
 
       <div className="attendance-page-header">
         <div>
-          <h1>Attendance Management</h1>
           <p>
             Monitor daily attendance, monthly records and employee
             attendance history.

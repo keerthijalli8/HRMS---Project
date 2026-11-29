@@ -503,10 +503,6 @@ export function DocumentManagementPage() {
       {/* 1. Header & Actions Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight flex items-center gap-2.5">
-            <IconFileText className="w-6 h-6 text-amber-400" />
-            <span>Document Management & Compliance Vault</span>
-          </h2>
           <p className="text-[13px] text-muted">
             Secure enterprise repository organizing user records, hardware manuals, software licenses, and governance files with audit compliance.
           </p>

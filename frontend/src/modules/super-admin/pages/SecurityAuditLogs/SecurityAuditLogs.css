@@ -8,7 +8,7 @@
   width: 100%;
   min-width: 0;
   padding: 8px 4px 30px;
-  color: #ecfbf8;
+  color: var(--ink);
 }
 
 .mod-superadmin .sal-page * {
@@ -25,7 +25,7 @@
 
 .mod-superadmin .sal-breadcrumb {
   margin-bottom: 10px;
-  color: #70d9c7;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
 }
@@ -34,12 +34,12 @@
   margin: 0;
   font-size: 26px;
   font-weight: 750;
-  color: #f0fffc;
+  color: var(--ink);
 }
 
 .mod-superadmin .sal-header p {
   margin: 8px 0 0;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -52,8 +52,8 @@
   padding: 12px 17px;
   border: 0;
   border-radius: 11px;
-  background: #6ee7d0;
-  color: #06232a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
@@ -62,7 +62,7 @@
 }
 
 .mod-superadmin .sal-export:hover {
-  background: #91f5e1;
+  background: var(--accent);
 }
 
 /* NAVIGATION TABS - ABOVE KPI CARDS */
@@ -74,9 +74,9 @@
   gap: 8px;
   margin-bottom: 22px;
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface);
 }
 
 .mod-superadmin .sal-tab {
@@ -88,7 +88,7 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: #a9c4c5;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
@@ -100,9 +100,9 @@
 }
 
 .mod-superadmin .sal-tab.active {
-  border-color: rgba(110, 231, 208, 0.35);
-  background: rgba(110, 231, 208, 0.14);
-  color: #75ead5;
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
 }
 
 /* KPI CARDS */
@@ -116,9 +116,9 @@
 
 .mod-superadmin .sal-stat,
 .mod-superadmin .sal-panel {
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
   border-radius: 17px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
@@ -128,7 +128,7 @@
   min-width: 0;
   width: 100%;
   padding: 20px;
-  color: #ecfbf8;
+  color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -137,7 +137,7 @@
 
 .mod-superadmin .sal-stat:hover,
 .mod-superadmin .sal-stat:focus-visible {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
   transform: none;
   outline: none;
 }
@@ -147,18 +147,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .sal-stat-top svg {
-  color: #6ee7d0;
+  color: var(--accent);
   flex-shrink: 0;
 }
 
 .mod-superadmin .sal-stat:nth-child(3) .sal-stat-top svg,
 .mod-superadmin .sal-stat:nth-child(4) .sal-stat-top svg {
-  color: #ffac8b;
+  color: var(--bad);
 }
 
 .mod-superadmin .sal-stat strong {
@@ -166,11 +166,11 @@
   margin: 12px 0 7px;
   font-size: 29px;
   font-weight: 750;
-  color: #effffb;
+  color: var(--ink);
 }
 
 .mod-superadmin .sal-stat small {
-  color: #92adb2;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -191,30 +191,30 @@
 
 .mod-superadmin .sal-panel-heading h2 {
   margin: 0 0 6px;
-  color: #f0fffc;
+  color: var(--ink);
   font-size: 17px;
   font-weight: 700;
 }
 
 .mod-superadmin .sal-panel-heading p {
   margin: 0;
-  color: #96b3b8;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .sal-accent-icon {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .sal-warning-icon {
-  color: #ffb17d;
+  color: var(--bad);
 }
 
 .mod-superadmin .sal-count {
   padding: 7px 11px;
   border-radius: 8px;
-  background: rgba(110, 231, 208, 0.1);
-  color: #77e5d2;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -240,7 +240,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 17px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .sal-summary-filter {
@@ -261,7 +261,7 @@
 }
 
 .mod-superadmin .sal-summary-filter:hover span {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .sal-summary-filter:focus-visible {
@@ -273,17 +273,17 @@
   display: inline-flex;
   align-items: center;
   gap: 11px;
-  color: #b9d1d1;
+  color: var(--ink);
   font-size: 12px;
 }
 
 .mod-superadmin .sal-summary-list svg {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .sal-summary-list strong {
   font-size: 20px;
-  color: #f0fffc;
+  color: var(--ink);
 }
 
 .mod-superadmin .sal-alert-list {
@@ -298,16 +298,16 @@
   gap: 12px;
   width: 100%;
   padding: 13px;
-  border: 1px solid rgba(255, 150, 120, 0.16);
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: rgba(255, 120, 110, 0.06);
-  color: #ffb4a2;
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
   text-align: left;
   cursor: pointer;
 }
 
 .mod-superadmin .sal-alert-item:hover {
-  background: rgba(255, 120, 110, 0.12);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .sal-alert-item > svg {
@@ -323,12 +323,12 @@
 }
 
 .mod-superadmin .sal-alert-item strong {
-  color: #f4e2df;
+  color: var(--ink);
   font-size: 12px;
 }
 
 .mod-superadmin .sal-alert-item small {
-  color: #bda7a5;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -342,7 +342,7 @@
   gap: 5px;
   border: 0;
   background: transparent;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -360,7 +360,7 @@
   width: 100%;
   padding: 15px 5px;
   border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid var(--line);
   background: transparent;
   color: inherit;
   text-align: left;
@@ -372,7 +372,7 @@
 }
 
 .mod-superadmin .sal-recent-item:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface2);
 }
 
 .mod-superadmin .sal-recent-icon {
@@ -382,8 +382,8 @@
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  background: rgba(110, 231, 208, 0.1);
-  color: #6ee7d0;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .sal-recent-info {
@@ -395,12 +395,12 @@
 }
 
 .mod-superadmin .sal-recent-info strong {
-  color: #e9f8f5;
+  color: var(--ink);
   font-size: 12px;
 }
 
 .mod-superadmin .sal-recent-info small {
-  color: #97b2b7;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -415,7 +415,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #97b2b7;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -437,14 +437,14 @@
   min-width: 170px;
   min-height: 42px;
   padding: 10px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #9db9bb;
-  background: rgba(0, 0, 0, 0.13);
+  color: var(--muted);
+  background: var(--input-bg);
 }
 
 .mod-superadmin .sal-search:focus-within {
-  border-color: #6ee7d0;
+  border-color: var(--accent);
 }
 
 .mod-superadmin .sal-search input {
@@ -453,22 +453,22 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 12px;
 }
 
 .mod-superadmin .sal-search input::placeholder {
-  color: #8eaaae;
+  color: var(--muted);
 }
 
 .mod-superadmin .sal-toolbar select,
 .mod-superadmin .sal-date {
   min-height: 42px;
   padding: 9px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #17313a;
-  color: #ecfbf8;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 12px;
   outline: 0;
 }
@@ -478,8 +478,8 @@
 }
 
 .mod-superadmin .sal-toolbar select option {
-  background: #17313a;
-  color: #ecfbf8;
+  background: var(--drawer-bg);
+  color: var(--ink);
 }
 
 .mod-superadmin .sal-date {
@@ -493,16 +493,16 @@
   gap: 7px;
   min-height: 42px;
   padding: 9px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #c5d9d9;
+  background: var(--surface);
+  color: var(--ink);
   font-size: 12px;
   cursor: pointer;
 }
 
 .mod-superadmin .sal-clear:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface2);
 }
 
 /* TABLE */
@@ -521,30 +521,30 @@
 .mod-superadmin .sal-table th,
 .mod-superadmin .sal-table td {
   padding: 15px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid var(--line);
   text-align: left;
   font-size: 12px;
   vertical-align: middle;
 }
 
 .mod-superadmin .sal-table th {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .sal-table td {
-  color: #dcecea;
+  color: var(--ink);
 }
 
 .mod-superadmin .sal-table tbody tr:hover {
-  background: rgba(110, 231, 208, 0.035);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .mod-superadmin .sal-id {
-  color: #79e5d2 !important;
+  color: var(--accent) !important;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -556,13 +556,13 @@
 }
 
 .mod-superadmin .sal-activity strong {
-  color: #eaf8f5;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 650;
 }
 
 .mod-superadmin .sal-activity small {
-  color: #91adb1;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -577,13 +577,13 @@
 }
 
 .mod-superadmin .sal-result.success {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.12);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .mod-superadmin .sal-result.failed {
-  color: #ff8585;
-  background: rgba(255, 100, 100, 0.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .sal-view {
@@ -591,20 +591,20 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(110, 231, 208, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 9px;
-  background: rgba(110, 231, 208, 0.07);
-  color: #6ee7d0;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--accent);
   cursor: pointer;
 }
 
 .mod-superadmin .sal-view:hover {
-  background: rgba(110, 231, 208, 0.17);
+  background: color-mix(in srgb, var(--accent) 21%, transparent);
 }
 
 .mod-superadmin .sal-empty {
   padding: 35px !important;
-  color: #9db9bb !important;
+  color: var(--muted) !important;
   text-align: center !important;
 }
 
@@ -617,7 +617,7 @@
   flex-wrap: wrap;
   gap: 14px;
   padding-top: 20px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -632,10 +632,10 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #e8f8f5;
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -645,7 +645,7 @@
 }
 
 .mod-superadmin .sal-pagination-actions button:not(:disabled):hover {
-  border-color: #6ee7d0;
+  border-color: var(--accent);
 }
 
 /* EVENT DETAILS MODAL */
@@ -658,7 +658,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(2, 13, 18, 0.8);
+  background: var(--overlay-bg);
   backdrop-filter: blur(5px);
 }
 
@@ -670,8 +670,8 @@
   padding: 25px;
   border: 1px solid #345b61;
   border-radius: 18px;
-  background: #142d36;
-  color: #ecfbf8;
+  background: var(--drawer-bg);
+  color: var(--ink);
   box-shadow: 0 25px 80px rgba(0, 0, 0, 0.4);
 }
 
@@ -690,14 +690,14 @@
 
 .mod-superadmin .sal-modal-header p {
   margin: 0;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 12px;
 }
 
 .mod-superadmin .sal-modal-close {
   border: 0;
   background: transparent;
-  color: #a7c4c5;
+  color: var(--muted);
   cursor: pointer;
 }
 
@@ -713,19 +713,19 @@
   gap: 7px;
   min-width: 0;
   padding: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .sal-detail-grid span,
 .mod-superadmin .sal-detail-description span {
-  color: #95b2b5;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .mod-superadmin .sal-detail-grid strong {
-  color: #e9f8f5;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -734,13 +734,13 @@
 .mod-superadmin .sal-detail-description {
   margin-top: 17px;
   padding: 15px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--line);
   border-radius: 10px;
 }
 
 .mod-superadmin .sal-detail-description p {
   margin: 9px 0 0;
-  color: #e0efed;
+  color: var(--ink);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -750,7 +750,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 20px;
-  color: #93b5b7;
+  color: var(--muted);
   font-size: 12px;
 }
 

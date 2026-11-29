@@ -2146,15 +2146,7 @@ export function AssetManagementPage() {
 
         <div className="min-w-0">
 
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight flex items-center gap-2.5">
-
-            <IconLaptop className="w-6 h-6 text-sky-400 shrink-0" />
-
-            Asset Management
-
-          </h2>
-
-          <p className="text-[13px] text-muted mt-1">
+          <p className="text-[13px] text-muted">
             Maintain laptop, monitor, phone and peripheral inventory.
           </p>
 

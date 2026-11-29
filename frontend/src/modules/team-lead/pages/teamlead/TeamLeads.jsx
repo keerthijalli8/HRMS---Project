@@ -81,7 +81,6 @@ export const Projects = () => {
 
       <section className="glass-card !p-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display font-bold text-xl text-ink">Projects Directory</h2>
           <p className="text-xs text-muted">Manage active team projects, sprint assignments, and milestones.</p>
         </div>
         <button

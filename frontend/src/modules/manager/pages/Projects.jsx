@@ -157,7 +157,6 @@ export default function Projects({ employees = [], onTriggerToast }) {
       {/* 1. Top Strip: Description & Quick Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-line/40">
         <div>
-          <h2 className="text-[17px] font-bold text-ink font-display">Projects & Initiatives</h2>
           <p className="text-[12.5px] text-muted">
             Track milestone delivery, sprint deadlines, technical dependencies, and active blockers.
           </p>

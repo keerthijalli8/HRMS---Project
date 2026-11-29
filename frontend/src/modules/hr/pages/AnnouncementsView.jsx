@@ -282,9 +282,6 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-display font-bold text-ink text-lg sm:text-xl md:text-2xl leading-tight">
-                Announcements & Meeting Management
-              </h1>
               <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-semibold hidden sm:inline">
                 Broadcast Hub
               </span>

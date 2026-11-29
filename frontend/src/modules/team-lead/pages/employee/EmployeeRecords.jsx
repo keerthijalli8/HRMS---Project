@@ -243,22 +243,12 @@ const InfoRows = ({ rows }) => (
 );
 
 const PageHeader = ({
-  section,
-  title,
   description
 }) => (
   <header
-    className={`${cardClass} flex min-h-[112px] flex-col justify-center`}
+    className={`${cardClass} flex min-h-[76px] flex-col justify-center`}
   >
-    <p className={eyebrowClass}>
-      {section}
-    </p>
-
-    <h2 className="mt-1 font-display text-xl font-semibold text-ink">
-      {title}
-    </h2>
-
-    <p className="mt-1 text-xs text-muted">
+    <p className="text-xs text-muted">
       {description}
     </p>
   </header>
@@ -3310,13 +3300,9 @@ export const EmployeeLeave = () => {
 
       {/* PAGE HEADER */}
 
-      <header className={`${cardClass} flex min-h-[112px] flex-wrap items-center justify-between gap-3`}>
+      <header className={`${cardClass} flex min-h-[88px] flex-wrap items-center justify-between gap-3`}>
         <div>
-          <p className={eyebrowClass}>
-            Leave Management
-          </p>
-
-          <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+          <h2 className="font-display text-xl font-semibold text-ink">
             Your leave balance & requests
           </h2>
 

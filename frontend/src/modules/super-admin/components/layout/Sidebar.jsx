@@ -1,5 +1,4 @@
 
-import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { BrandLogo } from "../../../../components/BrandLogo.jsx";
 
@@ -16,9 +15,7 @@ import {
   Activity,
   ShieldCheck,
   Headset,
-  Settings,
-  ChevronLeft,
-  ChevronRight
+  Settings
 } from "lucide-react";
 
 const navigationItems = [
@@ -42,10 +39,8 @@ const navigationItems = [
 ];
 
 export default function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
-
   return (
-    <aside className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`}>
+    <aside className="sidebar">
       <div className="sidebar-brand">
         <BrandLogo
           className="brand-logo"
@@ -56,21 +51,7 @@ export default function Sidebar() {
       <div className="sidebar-divider" />
 
       <div className="sidebar-section-label">
-        {!collapsed && <span>MAIN MENU</span>}
-
-        <button
-          type="button"
-          className="sidebar-toggle"
-          onClick={() => setCollapsed((previous) => !previous)}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? (
-            <ChevronRight size={19} />
-          ) : (
-            <ChevronLeft size={19} />
-          )}
-        </button>
+        <span>MAIN MENU</span>
       </div>
 
       <nav className="sidebar-navigation">
@@ -82,13 +63,12 @@ export default function Sidebar() {
               key={item.name}
               to={item.path}
               end={item.path === "/super-admin/dashboard"}
-              title={collapsed ? item.name : ""}
               className={({ isActive }) =>
                 `sidebar-link ${isActive ? "active" : ""}`
               }
             >
               <Icon size={19} strokeWidth={1.8} />
-              {!collapsed && <span>{item.name}</span>}
+              <span>{item.name}</span>
             </NavLink>
           );
         })}

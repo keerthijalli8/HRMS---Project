@@ -21,8 +21,6 @@ export default function Notifications() {
   return <main className="notifications-page">
     <header className="notifications-page-header">
       <div>
-        <span className="notifications-eyebrow">HRMS / ADMIN / NOTIFICATIONS</span>
-        <h1>Notifications</h1>
         <p>Updates derived from saved browser records and bundled demonstration data.</p>
       </div>
       <button type="button" className="notifications-back" onClick={() => navigate("/admin/dashboard")}><ArrowLeft size={16} /> Back to Overview</button>

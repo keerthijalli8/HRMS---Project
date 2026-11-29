@@ -803,7 +803,7 @@ function Dashboard() {
 
       <div className="dashboard-header dashboard-welcome-card">
         <div>
-          <span className="dashboard-welcome-eyebrow">OVERVIEW · {now.toLocaleDateString("en-IN", {
+          <span className="dashboard-welcome-eyebrow">{now.toLocaleDateString("en-IN", {
             timeZone: attendanceSettings.timezone,
             weekday: "short",
             day: "2-digit",

@@ -72,7 +72,7 @@ export function Overview() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-accent font-mono">
-                OVERVIEW · {formatDate(nowDate, { includeWeekday: true }).toUpperCase()}
+                {formatDate(nowDate, { includeWeekday: true }).toUpperCase()}
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-accent" />
               <span className="text-[11.5px] text-muted font-mono tabular-nums">

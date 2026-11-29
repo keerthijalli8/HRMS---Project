@@ -122,8 +122,7 @@ export function EmployeeManagement() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-ink">Employee Management</h1>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="text-xs text-muted">
             Create & update employee records, employment details, and reporting managers.
           </p>
         </div>

@@ -154,14 +154,11 @@ export const ReportsView = ({ currentUser, onTriggerToast }) => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display font-bold text-ink text-base md:text-lg">
-                  Reports & Workforce Analytics
-                </h1>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent/10 text-accent border border-accent/20">
                   Live Monsoon Glass Engine
                 </span>
               </div>
-              <p className="text-[12px] text-muted">
+              <p className="text-[12px] text-muted mt-1">
                 Centralized organizational intelligence, statutory compliance, and executive dashboards
               </p>
             </div>

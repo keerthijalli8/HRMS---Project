@@ -1386,15 +1386,7 @@ export function AssetAllocationPage() {
 
         <div>
 
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight flex items-center gap-2.5">
-
-            <IconShare className="w-6 h-6 text-sky-400" />
-
-            Asset Allocation
-
-          </h2>
-
-          <p className="text-[13px] text-muted mt-1">
+          <p className="text-[13px] text-muted">
             Assign and return assets, track employee custody, and maintain device condition records.
           </p>
 

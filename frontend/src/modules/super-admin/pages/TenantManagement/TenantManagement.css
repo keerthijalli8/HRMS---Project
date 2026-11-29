@@ -2,7 +2,7 @@
 .mod-superadmin .tenant-page {
   width: 100%;
   min-width: 0;
-  color: #ecfbf8;
+  color: var(--ink);
   animation: tenantFadeIn 0.35s ease;
 }
 
@@ -28,7 +28,7 @@
 }
 
 .mod-superadmin .tenant-eyebrow {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.8px;
@@ -43,7 +43,7 @@
 
 .mod-superadmin .tenant-heading p {
   margin: 0;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -56,8 +56,8 @@
   padding: 12px 18px;
   border: none;
   border-radius: 12px;
-  color: #061b1c;
-  background: linear-gradient(120deg, #6ee7d0, #50cbb8);
+  color: var(--on-accent);
+  background: var(--accent);
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
@@ -82,9 +82,9 @@
   margin-bottom: 20px;
   padding: 6px;
   overflow-x: auto;
-  border: 1px solid rgba(110, 231, 208, 0.18);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 15px;
-  background: rgba(4, 20, 27, 0.72);
+  background: var(--drawer-bg);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   scrollbar-width: none;
@@ -104,7 +104,7 @@
   padding: 0 15px;
   border: 1px solid transparent;
   border-radius: 11px;
-  color: #9db9bb;
+  color: var(--muted);
   background: transparent;
   font-family: inherit;
   font-size: 12px;
@@ -122,9 +122,9 @@
 }
 
 .mod-superadmin .tenant-pill.active {
-  color: #6ee7d0;
-  border-color: rgba(110, 231, 208, 0.28);
-  background: rgba(110, 231, 208, 0.13);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
 }
 
 .mod-superadmin .tenant-pill:focus-visible {
@@ -139,8 +139,8 @@
   place-items: center;
   padding: 0 5px;
   border-radius: 999px;
-  color: #061b1c;
-  background: #6ee7d0;
+  color: var(--on-accent);
+  background: var(--accent);
   font-size: 10px;
   font-weight: 800;
 }
@@ -160,10 +160,10 @@
   align-items: center;
   gap: 15px;
   padding: 21px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--line);
   border-radius: 18px;
-  color: #ecfbf8;
-  background: rgba(255, 255, 255, 0.055);
+  color: var(--ink);
+  background: var(--surface);
   backdrop-filter: blur(18px) saturate(140%);
   box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
   text-align: left;
@@ -173,12 +173,12 @@
 
 .mod-superadmin .tenant-stat-card:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-superadmin .tenant-stat-card.selected {
-  border-color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.08);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   box-shadow:
     0 0 0 1px rgba(110, 231, 208, 0.2),
     0 0 18px rgba(110, 231, 208, 0.1);
@@ -199,23 +199,23 @@
 }
 
 .mod-superadmin .tenant-stat-icon.purple {
-  color: #b2a4ff;
-  background: rgba(155, 140, 255, 0.14);
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
 }
 
 .mod-superadmin .tenant-stat-icon.mint {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.13);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
 }
 
 .mod-superadmin .tenant-stat-icon.red {
-  color: #ff929d;
-  background: rgba(255, 110, 130, 0.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .tenant-stat-icon.blue {
-  color: #80caff;
-  background: rgba(100, 180, 255, 0.13);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
 }
 
 .mod-superadmin .tenant-stat-content {
@@ -224,14 +224,14 @@
 
 .mod-superadmin .tenant-stat-card span {
   display: block;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
   margin-bottom: 7px;
 }
 
 .mod-superadmin .tenant-stat-card h2 {
   margin: 0;
-  color: #ecfbf8;
+  color: var(--ink);
   font-family: "Syne", sans-serif;
   font-size: 24px;
   font-weight: 700;
@@ -241,9 +241,9 @@
 
 .mod-superadmin .tenant-table-section {
   overflow: visible;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--line);
   border-radius: 19px;
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface);
   backdrop-filter: blur(18px) saturate(140%);
   box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
 }
@@ -264,15 +264,15 @@
 
 .mod-superadmin .tenant-table-header p {
   margin: 0;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .mod-superadmin .tenant-count {
   padding: 7px 11px;
   border-radius: 20px;
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
@@ -294,10 +294,10 @@
   align-items: center;
   gap: 10px;
   padding: 0 13px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #9db9bb;
-  background: rgba(0, 0, 0, 0.13);
+  color: var(--muted);
+  background: var(--input-bg);
 }
 
 .mod-superadmin .tenant-search {
@@ -311,18 +311,18 @@
   min-width: 0;
   border: none;
   outline: none;
-  color: #ecfbf8;
+  color: var(--ink);
   background: transparent;
   font-size: 12px;
 }
 
 .mod-superadmin .tenant-search input::placeholder {
-  color: #789496;
+  color: var(--muted);
 }
 
 .mod-superadmin .tenant-search:focus-within,
 .mod-superadmin .tenant-filter:focus-within {
-  border-color: rgba(110, 231, 208, 0.55);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   box-shadow: 0 0 0 3px rgba(110, 231, 208, 0.06);
 }
 
@@ -334,14 +334,14 @@
   place-items: center;
   border: none;
   border-radius: 6px;
-  color: #9db9bb;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
 }
 
 .mod-superadmin .tenant-search-clear:hover {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .tenant-filter select {
@@ -351,17 +351,17 @@
 
 .mod-superadmin .tenant-filter option,
 .mod-superadmin .tenant-form-grid select option {
-  color: #ecfbf8;
-  background: #10262e;
+  color: var(--ink);
+  background: var(--drawer-bg);
 }
 
 .mod-superadmin .tenant-reset-btn {
   height: 42px;
   padding: 0 15px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #9db9bb;
-  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  background: var(--surface);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -369,9 +369,9 @@
 }
 
 .mod-superadmin .tenant-reset-btn:hover {
-  color: #6ee7d0;
-  border-color: rgba(110, 231, 208, 0.4);
-  background: rgba(110, 231, 208, 0.08);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 /* Table */
@@ -390,12 +390,12 @@
 }
 
 .mod-superadmin .tenant-table thead {
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .tenant-table th {
   padding: 14px 16px;
-  color: #8ca9ab;
+  color: var(--muted);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.7px;
@@ -404,8 +404,8 @@
 
 .mod-superadmin .tenant-table td {
   padding: 15px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
-  color: #c4d8d7;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
   font-size: 11px;
 }
 
@@ -414,7 +414,7 @@
 }
 
 .mod-superadmin .tenant-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface2);
 }
 
 .mod-superadmin .tenant-org {
@@ -430,15 +430,15 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: 11px;
-  color: #9b8cff;
-  background: rgba(155, 140, 255, 0.13);
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
 }
 
 .mod-superadmin .tenant-org strong,
 .mod-superadmin .tenant-contact strong {
   display: block;
   margin-bottom: 5px;
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 650;
 }
@@ -446,7 +446,7 @@
 .mod-superadmin .tenant-org span,
 .mod-superadmin .tenant-contact span {
   display: block;
-  color: #829fa1;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -461,18 +461,18 @@
 }
 
 .mod-superadmin .tenant-plan.starter {
-  color: #80caff;
-  background: rgba(100, 180, 255, 0.11);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .mod-superadmin .tenant-plan.professional {
-  color: #b2a4ff;
-  background: rgba(155, 140, 255, 0.13);
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
 }
 
 .mod-superadmin .tenant-plan.enterprise {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.11);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 /* Status labels */
@@ -495,23 +495,23 @@
 }
 
 .mod-superadmin .tenant-status.active {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .tenant-status.suspended {
-  color: #ff929d;
-  background: rgba(255, 110, 130, 0.1);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .tenant-status.pending {
-  color: #f5c875;
-  background: rgba(245, 200, 117, 0.1);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .tenant-status.rejected {
-  color: #ff929d;
-  background: rgba(255, 110, 130, 0.13);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 /* Actions */
@@ -530,15 +530,15 @@
   place-items: center;
   border: none;
   border-radius: 8px;
-  color: #9db9bb;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
   transition: 0.2s;
 }
 
 .mod-superadmin .tenant-action-btn:hover {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .tenant-approve-btn,
@@ -558,25 +558,25 @@
 }
 
 .mod-superadmin .tenant-approve-btn {
-  color: #6ee7d0;
-  border-color: rgba(110, 231, 208, 0.25);
-  background: rgba(110, 231, 208, 0.1);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .tenant-approve-btn:hover {
-  color: #061b1c;
-  background: #6ee7d0;
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .mod-superadmin .tenant-reject-btn {
-  color: #ff929d;
-  border-color: rgba(255, 146, 157, 0.22);
-  background: rgba(255, 110, 130, 0.09);
+  color: var(--bad);
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .tenant-reject-btn:hover {
-  color: #fff;
-  background: rgba(255, 110, 130, 0.22);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .tenant-action-menu {
@@ -586,9 +586,9 @@
   right: 0;
   width: 180px;
   padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: #10262e;
+  background: var(--drawer-bg);
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
 }
 
@@ -600,7 +600,7 @@
   padding: 10px;
   border: none;
   border-radius: 7px;
-  color: #c4d8d7;
+  color: var(--ink);
   background: transparent;
   text-align: left;
   font-size: 11px;
@@ -608,8 +608,8 @@
 }
 
 .mod-superadmin .tenant-action-menu button:hover {
-  color: #6ee7d0;
-  background: rgba(255, 255, 255, 0.07);
+  color: var(--accent);
+  background: var(--surface2);
 }
 
 /* Empty state */
@@ -617,13 +617,13 @@
 .mod-superadmin .tenant-empty {
   padding: 45px 20px !important;
   text-align: center;
-  color: #9db9bb !important;
+  color: var(--muted) !important;
 }
 
 .mod-superadmin .tenant-empty svg {
   display: block;
   margin: 0 auto 12px;
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .tenant-empty strong,
@@ -633,22 +633,22 @@
 
 .mod-superadmin .tenant-empty strong {
   margin-bottom: 7px;
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 13px;
 }
 
 .mod-superadmin .tenant-empty span {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .mod-superadmin .tenant-empty button {
   margin-top: 15px;
   padding: 8px 13px;
-  border: 1px solid rgba(110, 231, 208, 0.3);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 8px;
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.08);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   font-size: 11px;
   cursor: pointer;
 }
@@ -663,7 +663,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(1, 10, 16, 0.78);
+  background: var(--overlay-bg);
   backdrop-filter: blur(8px);
 }
 
@@ -673,13 +673,9 @@
   max-height: 90vh;
   overflow-y: auto;
   padding: 26px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--line);
   border-radius: 21px;
-  background: linear-gradient(
-    145deg,
-    rgba(19, 48, 56, 0.98),
-    rgba(10, 27, 39, 0.99)
-  );
+  background: var(--drawer-bg, var(--card-bg));
   box-shadow: 0 25px 80px rgba(0, 0, 0, 0.55);
 }
 
@@ -692,7 +688,7 @@
 }
 
 .mod-superadmin .tenant-modal-header span {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -706,7 +702,7 @@
 
 .mod-superadmin .tenant-modal-header p {
   margin: 0;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -716,16 +712,16 @@
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #9db9bb;
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  background: var(--surface);
   cursor: pointer;
 }
 
 .mod-superadmin .tenant-modal-close:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+  background: var(--surface2);
 }
 
 /* Form */
@@ -740,7 +736,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #b8cecc;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 600;
 }
@@ -751,22 +747,22 @@
   height: 43px;
   box-sizing: border-box;
   padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  color: #ecfbf8;
-  background: rgba(0, 0, 0, 0.2);
+  color: var(--ink);
+  background: var(--input-bg);
   font-size: 11px;
 }
 
 .mod-superadmin .tenant-form-grid input:focus,
 .mod-superadmin .tenant-form-grid select:focus {
-  border-color: rgba(110, 231, 208, 0.65);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   box-shadow: 0 0 0 3px rgba(110, 231, 208, 0.07);
 }
 
 .mod-superadmin .tenant-form-grid input::placeholder {
-  color: #718e90;
+  color: var(--muted);
 }
 
 .mod-superadmin .tenant-form-full {
@@ -779,7 +775,7 @@
   gap: 11px;
   margin-top: 27px;
   padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--line);
 }
 
 .mod-superadmin .tenant-cancel-btn {
@@ -788,17 +784,17 @@
   justify-content: center;
   gap: 7px;
   padding: 11px 17px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #b8cecc;
-  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  background: var(--surface);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .mod-superadmin .tenant-cancel-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface2);
 }
 
 .mod-superadmin .tenant-submit-btn {
@@ -824,25 +820,25 @@
   gap: 6px 9px;
   min-width: 0;
   padding: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface);
 }
 
 .mod-superadmin .tenant-details-grid svg {
   grid-row: span 2;
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .tenant-details-grid span {
-  color: #8da9aa;
+  color: var(--muted);
   font-size: 10px;
 }
 
 .mod-superadmin .tenant-details-grid strong {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 11px;
 }
 
@@ -865,7 +861,7 @@
   justify-content: space-between;
   margin-top: 23px;
   padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--line);
 }
 
 .mod-superadmin .tenant-activation-review-modal {
@@ -875,38 +871,38 @@
 .mod-superadmin .tenant-activation-validation {
   margin-top: 18px;
   padding: 12px 14px;
-  border: 1px solid rgba(253, 164, 175, 0.25);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #ffb8bf;
+  color: var(--ink);
   background: rgba(253, 164, 175, 0.07);
   font-size: 11px;
   line-height: 1.5;
 }
 
 .mod-superadmin .tenant-activation-validation.valid {
-  border-color: rgba(110, 231, 208, 0.25);
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.07);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
 }
 
 .mod-superadmin .tenant-activation-review-note {
   margin-top: 16px;
   padding: 12px 14px;
-  border: 1px solid rgba(253, 164, 175, 0.24);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #ffb8bf;
+  color: var(--ink);
   background: rgba(253, 164, 175, 0.07);
   font-size: 11px;
   line-height: 1.5;
 }
 
 .mod-superadmin .tenant-activation-review-note strong {
-  color: #ecfbf8;
+  color: var(--ink);
 }
 
 .mod-superadmin .tenant-form-error {
   margin-top: 12px;
-  color: #ff929d;
+  color: var(--bad);
   font-size: 11px;
 }
 
@@ -940,17 +936,17 @@
   gap: 12px;
   margin: 0 23px;
   padding: 13px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  border-top: 1px solid var(--line);
   font-size: 11px;
 }
 
 .mod-superadmin .tenant-activation-history-row strong {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .tenant-activation-history-row span,
 .mod-superadmin .tenant-activation-history-row time {
-  color: #9db9bb;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
@@ -959,7 +955,7 @@
 }
 
 .mod-superadmin .tenant-rejection-reason svg {
-  color: #ff929d;
+  color: var(--bad);
 }
 
 /* Responsive */
@@ -1063,9 +1059,9 @@
   gap: 10px;
   margin-top: 18px;
   padding: 16px;
-  border: 1px solid rgba(110, 231, 208, 0.18);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 14px;
-  background: rgba(110, 231, 208, 0.045);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .mod-superadmin .tenant-license-heading {
@@ -1081,22 +1077,22 @@
 }
 
 .mod-superadmin .tenant-license-heading > div > span {
-  color: #8da9aa;
+  color: var(--muted);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.09em;
 }
 
 .mod-superadmin .tenant-license-heading strong {
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 13px;
 }
 
 .mod-superadmin .tenant-license-status {
   padding: 5px 9px;
   border-radius: 999px;
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   font-size: 10px;
   font-weight: 700;
 }
@@ -1105,30 +1101,30 @@
 .mod-superadmin .tenant-license-status.expired,
 .mod-superadmin .tenant-license-status.suspended,
 .mod-superadmin .tenant-license-status.revoked {
-  color: #fda4af;
+  color: var(--bad);
   background: rgba(253, 164, 175, 0.1);
 }
 
 .mod-superadmin .tenant-license-status.pending,
 .mod-superadmin .tenant-license-status.pending-activation {
-  color: #f5c875;
-  background: rgba(245, 200, 117, 0.1);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .tenant-license-value {
   overflow-wrap: anywhere;
   padding: 11px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: #ecfbf8;
-  background: rgba(3, 18, 25, 0.55);
+  color: var(--ink);
+  background: var(--input-bg);
   font-size: 12px;
   letter-spacing: 0.07em;
 }
 
 .mod-superadmin .tenant-license-expiry,
 .mod-superadmin .tenant-license-note {
-  color: #8da9aa;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -1144,20 +1140,20 @@
   gap: 6px;
   min-height: 33px;
   padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  color: #c4d8d7;
-  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  background: var(--surface);
   font-size: 10px;
 }
 
 .mod-superadmin .tenant-license-actions button:hover {
-  border-color: rgba(110, 231, 208, 0.35);
-  color: #6ee7d0;
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .tenant-license-message {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 11px;
 }
 
@@ -1174,7 +1170,7 @@
 }
 
 .mod-superadmin .tenant-license-table code {
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 10px;
   letter-spacing: 0.035em;
 }
@@ -1198,21 +1194,21 @@
   place-items: center;
   border: 1px solid transparent;
   border-radius: 7px;
-  color: #a9c2c0;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
 }
 
 .mod-superadmin .tenant-license-row-actions button:hover {
-  color: #6ee7d0;
-  border-color: rgba(110, 231, 208, 0.25);
-  background: rgba(110, 231, 208, 0.08);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .mod-superadmin .tenant-license-row-actions button.danger:hover {
-  color: #ff929d;
-  border-color: rgba(255, 146, 157, 0.3);
-  background: rgba(255, 110, 130, 0.1);
+  color: var(--bad);
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .tenant-license-menu {
@@ -1221,9 +1217,9 @@
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: #10262e;
+  background: var(--drawer-bg);
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
 }
 
@@ -1236,7 +1232,7 @@
   padding: 8px 10px;
   border: 0;
   border-radius: 7px;
-  color: #c4d8d7;
+  color: var(--ink);
   background: transparent;
   text-align: left;
   font-size: 11px;
@@ -1244,19 +1240,19 @@
 }
 
 .mod-superadmin .tenant-license-menu button:hover {
-  color: #6ee7d0;
-  background: rgba(255, 255, 255, 0.07);
+  color: var(--accent);
+  background: var(--surface2);
 }
 
 .mod-superadmin .tenant-license-menu button.danger:hover {
-  color: #ff929d;
-  background: rgba(255, 110, 130, 0.1);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .tenant-license-menu-separator {
   height: 1px;
   margin: 5px 7px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface);
 }
 
 .mod-superadmin .tenant-license-global-message {
@@ -1269,20 +1265,20 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 8px;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 10px;
 }
 
 .mod-superadmin .tenant-module-picker {
   min-width: 0;
   padding: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid var(--line);
   border-radius: 10px;
 }
 
 .mod-superadmin .tenant-module-picker legend {
   padding: 0 6px;
-  color: #b8cecc;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 700;
 }
@@ -1304,13 +1300,13 @@
 .mod-superadmin .tenant-module-picker input {
   width: 14px;
   height: 14px;
-  accent-color: #6ee7d0;
+  accent-color: var(--accent);
 }
 
 .mod-superadmin .tenant-module-picker small {
   display: block;
   margin-top: 9px;
-  color: #8da9aa;
+  color: var(--muted);
   font-size: 10px;
 }
 

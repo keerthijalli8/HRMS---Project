@@ -206,7 +206,6 @@ export default function MyTasks({ onTriggerToast }) {
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-[20px] font-display font-bold text-ink">My Personal Tasks</h2>
           <p className="text-[12.5px] text-muted">
             Personal deliverables, leadership responsibilities, engineering RFC reviews, and 1:1 coaching action items
           </p>

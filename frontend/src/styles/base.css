@@ -163,7 +163,7 @@
 .kpi-tile:hover,
 .kpi-card:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 :where(
@@ -174,10 +174,10 @@
   .btn,
   .btn2
 ):not(:disabled):not([class*="text-bad"]):not([class*="bg-bad"]):hover {
-  background-color: color-mix(in srgb, var(--brand-logo, #e7173d) 14%, var(--surface2));
-  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 65%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--surface2));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   color: var(--ink);
-  box-shadow: 0 6px 16px -6px rgba(231, 23, 61, 0.26);
+  box-shadow: none;
 }
 
 :where(
@@ -188,11 +188,11 @@
   button[class~="bg-teal-600"],
   button[class~="bg-good"]
 ):not(:disabled):hover {
-  background-color: var(--brand-logo, #e7173d);
-  border-color: var(--brand-logo-deep, #de032d);
-  color: #ffffff;
+  background-color: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  border-color: var(--accent);
+  color: var(--on-accent);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px -6px rgba(231, 23, 61, 0.45);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 36%, transparent);
 }
 
 :where(
@@ -203,7 +203,7 @@
   button[class~="bg-teal-600"],
   button[class~="bg-good"]
 ):not(:disabled):hover :where(span, svg) {
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 :where(
@@ -212,8 +212,8 @@
   button[class*="text-rose-"],
   button[class*="text-red-"]
 ):not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--brand-logo, #e7173d) 16%, transparent);
-  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 62%, transparent);
+  background-color: color-mix(in srgb, var(--bad) 14%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 52%, transparent);
 }
 
 /* Light-theme safety: prevent white/pale-slate text on transparent or light buttons/tabs */

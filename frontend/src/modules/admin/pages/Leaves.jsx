@@ -181,8 +181,6 @@ function Leaves() {
 
       <header className="leaves-header">
         <div>
-          <span className="leaves-eyebrow">HRMS / ADMIN / LEAVES</span>
-          <h1>Leave Management</h1>
           <p>Manage employee leave applications and approvals.</p>
         </div>
 

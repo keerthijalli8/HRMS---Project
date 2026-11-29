@@ -76,10 +76,6 @@ export function DatabaseStatusPage() {
     <div className="flex flex-col gap-5 w-full min-w-0" id="database-status-page">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight flex items-center gap-2.5">
-            <Database className="w-6 h-6 text-cyan-300" />
-            <span>Database Status</span>
-          </h2>
           <p className="text-[13px] text-muted">
             Service health, query responsiveness, replication, sessions, and document storage pools.
           </p>

@@ -2178,10 +2178,6 @@ export const Performance = () => {
 
             <div className="flex flex-wrap items-center gap-2">
 
-              <h2 className="font-display font-bold text-xl text-ink">
-                Team Performance & OKR Dashboard
-              </h2>
-
               <span className="px-2.5 py-0.5 rounded-full bg-good/15 text-good border border-good/30 text-xs font-bold">
 
                 {selectedPreset || 'Custom range'}

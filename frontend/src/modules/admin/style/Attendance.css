@@ -144,10 +144,10 @@
 .mod-admin .attendance-overview-toolbar input {
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  color: #eaf7f3;
-  background: rgba(5, 24, 28, 0.72);
+  color: var(--ink);
+  background: var(--input-bg);
 }
 
 .mod-admin .attendance-overview-table {
@@ -187,9 +187,9 @@
   max-height: 90vh;
   overflow: auto;
   padding: 22px;
-  border: 1px solid rgba(114, 230, 193, 0.25);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: #102b2d;
+  background: var(--drawer-bg);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
 }
 
@@ -697,22 +697,21 @@
 .mod-admin .attendance-table-controls select {
   min-width: 150px;
   padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  background: #152b2c;
-  color: #fff;
+  background: var(--input-bg);
+  color: var(--ink);
 }
 
 .mod-admin .attendance-date-filter {
   min-width: 150px;
   padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  background: #152b2c;
-  color: #fff;
-  color-scheme: dark;
+  background: var(--input-bg);
+  color: var(--ink);
 }
 
 .mod-admin .attendance-record-pagination {
@@ -856,8 +855,8 @@
 }
 
 .mod-admin .attendance-status-select option {
-  background: #152b2c;
-  color: #fff;
+  background: var(--drawer-bg);
+  color: var(--ink);
 }
 
 .mod-admin .status-present {

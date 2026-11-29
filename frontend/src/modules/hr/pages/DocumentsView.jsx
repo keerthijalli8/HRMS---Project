@@ -210,7 +210,6 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
             </div>
           ) : (
             <div>
-              <h2 className="font-display font-bold text-ink text-lg">My Documents & Credentials</h2>
               <p className="text-xs text-muted">Upload and manage your persistent employee documents</p>
             </div>
           )}

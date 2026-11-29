@@ -36,6 +36,12 @@
   --card-border: 1px solid var(--line);
   --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
   --blur: blur(18px) saturate(140%);
+  --card-bg: rgba(9, 25, 34, 0.92);
+  --drawer-bg: #0c232d;
+  --input-bg: rgba(6, 20, 28, 0.72);
+  --pill-bg: rgba(255, 255, 255, 0.08);
+  --row-hover: rgba(110, 231, 208, 0.06);
+  --overlay-bg: rgba(2, 12, 18, 0.78);
 }
 
 /* =========================================
@@ -125,14 +131,6 @@
   margin: 0 auto;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
-
-  transition: grid-template-columns 0.22s ease;
-}
-
-/* Collapsed sidebar grid */
-
-.mod-superadmin .app-shell:has(.sidebar.sidebar-collapsed) {
-  grid-template-columns: minmax(0, var(--rail-collapsed)) minmax(0, 1fr);
 }
 
 /* =========================================
@@ -253,31 +251,6 @@
   letter-spacing: 0.08em;
 }
 
-.mod-superadmin .sidebar-toggle {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-
-  display: grid;
-  place-items: center;
-
-  border: 1px solid var(--line);
-  border-radius: 50%;
-
-  color: var(--muted);
-  background: var(--surface);
-
-  transition:
-    color 0.2s ease,
-    background 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.mod-superadmin .sidebar-toggle:hover {
-  color: var(--accent);
-  background: var(--surface2);
-  border-color: var(--accent);
-}
 
 /* =========================================
    SIDEBAR NAVIGATION
@@ -338,45 +311,6 @@
 
 .mod-superadmin .sidebar-link.active svg {
   color: var(--accent);
-}
-
-/* =========================================
-   COLLAPSED SIDEBAR
-========================================= */
-
-.mod-superadmin .sidebar-collapsed {
-  width: 100%;
-  min-width: 0;
-}
-
-.mod-superadmin .sidebar-collapsed .sidebar-brand {
-  justify-content: center;
-  padding-left: 4px;
-  padding-right: 4px;
-}
-
-.mod-superadmin .sidebar-collapsed .brand-logo {
-  width: 56px;
-  max-width: 56px;
-  height: auto;
-}
-
-.mod-superadmin .sidebar-collapsed .sidebar-section-label > span {
-  display: none;
-}
-
-.mod-superadmin .sidebar-collapsed .sidebar-section-label {
-  justify-content: center;
-  padding: 0 0 8px;
-}
-
-.mod-superadmin .sidebar-collapsed .sidebar-link {
-  justify-content: center;
-  padding: 10px 0;
-}
-
-.mod-superadmin .sidebar-collapsed .sidebar-link span {
-  display: none;
 }
 
 /* =========================================
@@ -565,8 +499,8 @@
 
 .mod-superadmin .topbar-icon-button:hover {
   color: var(--ink);
-  border-color: var(--brand-logo, #e7173d);
-  background: color-mix(in srgb, var(--brand-logo, #e7173d) 14%, var(--surface2));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface2);
 }
 
 .mod-superadmin .notification-dot {
@@ -672,7 +606,7 @@
   border: 1px solid var(--line);
   border-radius: 14px;
   color: var(--ink);
-  background: #10232c;
+  background: var(--drawer-bg, #10232c);
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.4);
 }
 
@@ -884,9 +818,17 @@
   --bg: #f8fafc;
   --surface: rgba(255, 255, 255, 0.92);
   --surface2: rgba(241, 245, 249, 0.96);
-  --ink: #000000;
-  --muted: #1e293b;
-  --line: rgba(15, 23, 42, 0.18);
+  --card-bg: rgba(255, 255, 255, 0.94);
+  --drawer-bg: #ffffff;
+  --input-bg: rgba(255, 255, 255, 0.96);
+  --pill-bg: rgba(15, 23, 42, 0.06);
+  --row-hover: rgba(15, 118, 110, 0.05);
+  --overlay-bg: rgba(15, 23, 42, 0.48);
+  --card-border: 1px solid rgba(15, 23, 42, 0.14);
+  --card-shadow: 0 16px 36px -16px rgba(15, 23, 42, 0.12);
+  --ink: #0f172a;
+  --muted: #334155;
+  --line: rgba(15, 23, 42, 0.16);
   --accent: #0f766e;
   --on-accent: #ffffff;
   --accent2: #4f46e5;
@@ -898,11 +840,19 @@
 
 .mod-superadmin[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #020b12;
-  --surface: rgba(255, 255, 255, 0.06);
-  --surface2: rgba(255, 255, 255, 0.1);
+  --bg: #06141c;
+  --surface: rgba(255, 255, 255, 0.07);
+  --surface2: rgba(255, 255, 255, 0.11);
+  --card-bg: rgba(9, 25, 34, 0.92);
+  --drawer-bg: #0c232d;
+  --input-bg: rgba(6, 20, 28, 0.72);
+  --pill-bg: rgba(255, 255, 255, 0.08);
+  --row-hover: rgba(110, 231, 208, 0.06);
+  --overlay-bg: rgba(2, 12, 18, 0.78);
+  --card-border: 1px solid rgba(255, 255, 255, 0.14);
+  --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
   --ink: #ecfbf8;
-  --muted: #91afb2;
+  --muted: #9db9bb;
   --line: rgba(255, 255, 255, 0.14);
   --accent: #6ee7d0;
   --on-accent: #032a24;
@@ -915,9 +865,10 @@
 
 .mod-superadmin[data-theme="dark"] {
   background:
-    radial-gradient(ellipse 900px 850px at 0% 0%, rgba(15, 74, 82, 0.5), transparent 75%),
-    radial-gradient(ellipse 850px 750px at 100% 0%, rgba(58, 42, 122, 0.48), transparent 78%),
-    var(--bg);
+    radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
+    radial-gradient(800px 700px at 100% 10%, #3a2a7a 0, transparent 55%),
+    #06141c;
+  background-attachment: fixed;
 }
 
 .mod-superadmin[data-theme="dark"] .topbar {
@@ -968,7 +919,7 @@
 }
 
 .mod-superadmin[data-theme="light"] :is(.sa-main-kpi-card, .dash-kpi-card, .tenant-stat-card, .org-kpi, .subscription-stat-card, .plan-v3-kpi, .bill-stat-card, .mm-overview-stat, .mm-stat-card, .pu-stat-card, .ua-stat-card, .mon-metric, .sal-stat, .sup-stat-card):hover {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 /* =========================================
@@ -1002,21 +953,6 @@
   padding: 14px 0 24px;
 }
 
-.mod-superadmin .global-back-button {
-  display: inline-grid;
-  place-items: center;
-  margin-bottom: 18px;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--ink);
-  background: var(--surface);
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
 /* Shared main KPI geometry. Page-specific classes retain their tone/icon colors. */
 .mod-superadmin .page-content .sa-main-kpi-grid,
 .mod-superadmin .page-content .dash-kpi-grid,
@@ -1044,6 +980,7 @@
 .mod-superadmin .page-content .tenant-stats-grid > .tenant-stat-card,
 .mod-superadmin .page-content .org-kpi-grid > .org-kpi,
 .mod-superadmin .page-content .subscription-stats-grid > .subscription-stat-card,
+.mod-superadmin .page-content .plan-v3-root .plan-v3-kpi-grid > .plan-v3-kpi,
 .mod-superadmin .page-content .plan-v3-kpi-grid > .plan-v3-kpi,
 .mod-superadmin .page-content .bill-overview-stats > .bill-stat-card,
 .mod-superadmin .page-content .bill-stats > .bill-stat-card,
@@ -1057,15 +994,63 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 132px;
+  min-height: 76px !important;
   height: 100%;
-  padding: 18px;
-  border-radius: 18px;
+  padding: 11px 14px !important;
+  border-radius: 14px !important;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 3px;
   text-align: left;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+/* Compact secondary summary cards & stat icons across Super Admin */
+.mod-superadmin .page-content :is(
+  .bill-stat-icon,
+  .mm-stat-icon,
+  .pu-stat-icon,
+  .ua-stat-icon,
+  .mon-metric-icon,
+  .sal-stat-icon,
+  .sup-stat-icon,
+  .tenant-stat-icon,
+  .subscription-stat-icon,
+  .plan-v3-kpi-icon
+) {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+}
+
+.mod-superadmin .page-content :is(
+  .dash-security-summary-card,
+  .bill-status-summary,
+  .bill-status-breakdown-item,
+  .bill-credit-card,
+  .ua-summary-card,
+  .mon-resource-card,
+  .plan-v3-metric,
+  .company-stat-card
+) {
+  min-height: 0 !important;
+  padding: 10px 13px !important;
+  border-radius: 14px !important;
+}
+
+.mod-superadmin .page-content .bill-stat-top {
+  margin-bottom: 5px;
+  font-size: 11.5px;
+}
+
+.mod-superadmin .page-content :is(select, input, textarea) {
+  color: var(--ink);
+}
+
+.mod-superadmin .page-content select option {
+  background: var(--drawer-bg);
+  color: var(--ink);
 }
 
 .mod-superadmin .page-content :is(
@@ -1086,18 +1071,18 @@
   .sup-stats > .sup-stat-card
 ):hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-superadmin .page-content button:not(:disabled) {
   transition: background 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease, filter 0.2s ease;
 }
 
-.mod-superadmin .page-content button:not(:disabled):not(:where(.sa-main-kpi-card, [class*="danger"], [class*="delete"], [class*="suspend"], [class*="reject"], .tenant-add-btn, .tenant-submit-btn, .tenant-approve-btn, .org-primary-btn, .bill-button, .bill-mark, .plan-v3-primary, .subscription-btn:not(.secondary), .subscription-pill.active, .subscription-csv-btn, .mm-primary, .pu-primary, .st-primary, .sup-primary, .request-submit-btn, .sal-export, .profile-save, .ua-button, .mon-primary, .company-save-button, .company-activation-form button, .primary, [class*="-primary"])):hover {
-  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 66%, transparent);
-  background-color: color-mix(in srgb, var(--brand-logo, #e7173d) 14%, var(--surface2));
+.mod-superadmin .page-content button:not(:disabled):not(:where(.sa-main-kpi-card, [class*="danger"], [class*="delete"], [class*="suspend"], [class*="reject"], .tenant-add-btn, .tenant-submit-btn, .tenant-approve-btn, .org-primary-btn, .bill-button, .bill-mark, .plan-v3-primary, .subscription-btn:not(.secondary), .subscription-pill.active, .subscription-csv-btn, .mm-primary, .pu-primary, .st-primary, .sup-primary, .request-submit-btn, .sal-export, .profile-save, .ua-button, .mon-primary, .company-save-button, .company-activation-form button, .primary, [class*="-primary"], .sal-recent-item, .sal-summary-filter, .sal-alert-item, .sal-text-button, .sal-stat, .dash-security-summary-card, .org-action-menu button, [class*="-row"], [class*="-item"], .role-switch-btn)):hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background-color: var(--surface2);
   color: var(--ink);
-  box-shadow: 0 6px 16px -6px rgba(231, 23, 61, 0.26);
+  box-shadow: none;
 }
 
 .mod-superadmin .page-content :is(
@@ -1126,10 +1111,10 @@
   .mon-btn.primary,
   .ua-btn.primary
 ):not(:disabled):hover {
-  background: var(--brand-logo, #e7173d);
-  border-color: var(--brand-logo-deep, #de032d);
-  color: #ffffff;
-  box-shadow: 0 8px 20px -6px rgba(231, 23, 61, 0.45);
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 36%, transparent);
 }
 
 .mod-superadmin .page-content :is(
@@ -1158,7 +1143,7 @@
   .mon-btn.primary,
   .ua-btn.primary
 ):not(:disabled):hover :is(span, svg, small) {
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .mod-superadmin .page-content .sa-main-kpi-card > strong,
@@ -1178,9 +1163,9 @@
 .mod-superadmin .page-content .sal-stats > .sal-stat > strong,
 .mod-superadmin .page-content .sup-stats > .sup-stat-card > strong {
   font-family: var(--font-display);
-  font-size: clamp(18px, 1.6vw, 22px);
+  font-size: clamp(16px, 1.35vw, 20px);
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.1;
 }
 
 .mod-superadmin .page-content .sa-main-kpi-card > span,
@@ -1323,11 +1308,6 @@
 .mod-superadmin .page-content .sup-stats { grid-template-columns: 1fr; gap: 12px; }
 }
 
-.mod-superadmin .global-back-button:hover {
-  border-color: var(--accent);
-  background: var(--surface2);
-}
-
 /* Modal dismiss controls are provided by the shared top-right X. Keep only
    productive actions such as Save, Update, Submit and Delete in modal footers. */
 .mod-superadmin .page-content .plan-v3-modal-actions .plan-v3-secondary,
@@ -1348,16 +1328,17 @@
 }
 
 .mod-superadmin .sa-pill-kpi:not(.active):not(.is-active):hover {
-  color: #ecfbf8;
-  background: rgba(255, 255, 255, 0.055);
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface2);
 }
 
 .mod-superadmin .sa-pill-kpi:not(.active):not(.is-active):hover svg {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .sa-pill-kpi:focus-visible {
-  outline: 2px solid #6ee7d0;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1634,9 +1615,24 @@
   font-size: 12px;
 }
 
-/* Light-mode button, tab, and modal contrast across Super Admin pages */
+/* Transparent page wrappers so every Super Admin module shows the dashboard ambient gradient */
+.mod-superadmin .page-content > div,
+.mod-superadmin .page-content > section {
+  background-color: transparent;
+}
+
+/* Light-mode safety for buttons, tabs, text, and modals across Super Admin pages */
 .mod-superadmin[data-theme="light"] {
   --card-bg: #ffffff;
+}
+
+.mod-superadmin[data-theme="light"] .page-content :is(
+  input,
+  select,
+  textarea
+) {
+  color: var(--ink);
+  background-color: var(--input-bg);
 }
 
 .mod-superadmin[data-theme="light"] .page-content :is(
@@ -1751,8 +1747,8 @@
 }
 
 .mod-superadmin[data-theme="light"] .page-content :is(.bill-mark, .subscription-csv-btn):not(:disabled):hover {
-  background: var(--brand-logo, #e7173d);
-  border-color: var(--brand-logo-deep, #de032d);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 

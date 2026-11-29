@@ -7,7 +7,6 @@ import { Sidebar } from './components/Sidebar.jsx';
 import { Header } from './components/Header.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { PayslipModal } from './components/PayslipModal.jsx';
-import { FloatingAIChat } from './components/FloatingAIChat.jsx';
 import { Toast } from './components/Toast.jsx';
 import { ProfileProvider, useProfile } from './context/ProfileContext.jsx';
 import { AttendanceProvider } from './context/AttendanceContext.jsx';
@@ -397,8 +396,6 @@ function HrShell() {
         onClose={() => setPayslipModal(null)}
         onTriggerToast={triggerToast}
       />
-
-      <FloatingAIChat currentUser={currentUser} />
 
       <Toast toast={toast} onUndo={handleUndo} />
     </div>

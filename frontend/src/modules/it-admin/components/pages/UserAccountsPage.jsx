@@ -1342,15 +1342,7 @@ export function UserAccountsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 
         <div className="min-w-0">
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight flex items-center gap-2.5">
-
-            <IconUsers className="w-6 h-6 text-sky-400 shrink-0" />
-
-            User Accounts
-
-          </h2>
-
-          <p className="text-[12.5px] text-muted mt-1">
+          <p className="text-[12.5px] text-muted">
             Provision, manage and monitor employee platform accounts.
           </p>
         </div>

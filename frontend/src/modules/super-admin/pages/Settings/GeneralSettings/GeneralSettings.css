@@ -5,7 +5,7 @@
 
 .mod-superadmin .gs-page {
   width: 100%;
-  color: #e8f4f5;
+  color: var(--ink);
   box-sizing: border-box;
 }
 
@@ -21,14 +21,14 @@
 
 .mod-superadmin .gs-heading h2 {
   margin: 0 0 7px;
-  color: #f0fafa;
+  color: var(--ink);
   font-size: 21px;
   font-weight: 700;
 }
 
 .mod-superadmin .gs-heading p {
   margin: 0;
-  color: #9fb8c0;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -40,7 +40,7 @@
   padding: 26px;
   border: 1px solid #31515b;
   border-radius: 17px;
-  background: #142c37;
+  background: var(--surface);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
 }
 
@@ -60,7 +60,7 @@
 }
 
 .mod-superadmin .gs-field span {
-  color: #c7dce0;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 650;
 }
@@ -73,8 +73,8 @@
   border: 1px solid #385863;
   border-radius: 10px;
   outline: none;
-  background: #102832;
-  color: #e8f5f5;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 13px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -94,8 +94,8 @@
   border: 1px solid #385863;
   border-radius: 10px;
   outline: none;
-  background: #102832;
-  color: #e8f5f5;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -117,7 +117,7 @@
   padding: 6px;
   border: 1px solid #3b6971;
   border-radius: 12px;
-  background: #102832;
+  background: var(--drawer-bg);
   box-shadow: 0 18px 38px rgba(0, 0, 0, 0.42);
 }
 
@@ -126,7 +126,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #e8f5f5;
+  color: var(--ink);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
@@ -134,13 +134,13 @@
 
 .mod-superadmin .gs-timezone-options button:hover,
 .mod-superadmin .gs-timezone-options button[aria-selected="true"] {
-  background: #1d4549;
-  color: #70e5cc;
+  background: var(--drawer-bg);
+  color: var(--accent);
 }
 
 .mod-superadmin .gs-timezone-empty,
 .mod-superadmin .gs-field-hint {
-  color: #8faab1;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -156,7 +156,7 @@
 }
 
 .mod-superadmin .gs-field input::placeholder {
-  color: #829da5;
+  color: var(--muted);
 }
 
 .mod-superadmin .gs-field select {
@@ -164,8 +164,8 @@
 }
 
 .mod-superadmin .gs-field select option {
-  background: #142c37;
-  color: #e8f5f5;
+  background: var(--drawer-bg);
+  color: var(--ink);
 }
 
 /* TOGGLE ROWS */
@@ -182,14 +182,14 @@
 .mod-superadmin .gs-toggle strong {
   display: block;
   margin-bottom: 6px;
-  color: #e8f4f5;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 700;
 }
 
 .mod-superadmin .gs-toggle p {
   margin: 0;
-  color: #9eb8bf;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -198,7 +198,7 @@
   width: 19px;
   height: 19px;
   flex-shrink: 0;
-  accent-color: #5bdac6;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -216,7 +216,7 @@
 }
 
 .mod-superadmin .gs-footer span {
-  color: #70e5cc;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
 }
@@ -229,8 +229,8 @@
   padding: 11px 22px;
   border: 1px solid #5bdac6;
   border-radius: 10px;
-  background: #5bdac6;
-  color: #102d32;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 750;
   cursor: pointer;
@@ -238,7 +238,7 @@
 }
 
 .mod-superadmin .gs-save:hover {
-  background: #7ae9d6;
+  background: var(--accent);
   transform: translateY(-1px);
 }
 

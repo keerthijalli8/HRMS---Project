@@ -98,9 +98,7 @@ export function RolePermissionsDashboard() {
   return (
     <div className="flex flex-col gap-5 w-full min-w-0 animate-in fade-in-50 duration-150">
       <header className="flex items-center gap-3">
-        <IconKey className="w-6 h-6 text-sky-400" />
         <div>
-          <h1 className="font-display font-bold text-[22px] text-ink tracking-tight">Role & Permissions Dashboard</h1>
           <p className="text-[13px] text-muted">Manage administrative tiers, module-level privileges, and user role assignments.</p>
         </div>
       </header>

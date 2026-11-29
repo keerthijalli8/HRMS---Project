@@ -49,8 +49,7 @@ export const PerformanceView = ({ currentUser, onTriggerToast }) => {
       {/* Page Header */}
       <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border border-line shadow-sm">
         <div>
-          <h1 className="font-display font-bold text-ink text-xl">Organization Performance</h1>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="text-xs text-muted">
             Comprehensive analytics, rating distributions, and departmental performance benchmarks.
           </p>
         </div>

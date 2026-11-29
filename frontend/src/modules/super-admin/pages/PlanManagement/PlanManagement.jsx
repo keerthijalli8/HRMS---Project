@@ -771,10 +771,6 @@ export default function PlanManagement() {
     <div className="plan-v3-root">
       <div className="plan-v3-header">
         <div>
-          <div className="plan-v3-eyebrow">
-            SUPER ADMIN / SUBSCRIPTION OPERATIONS
-          </div>
-          <h1>Plan Management</h1>
           <p>
             Define subscription tiers, pricing, limits,
             features and entitlements.

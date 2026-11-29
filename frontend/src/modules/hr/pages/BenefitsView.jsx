@@ -487,7 +487,6 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
         <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-line">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-display font-bold text-ink text-xl">Benefits & Allowances</h1>
               <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
                 Read-Only View
               </span>
@@ -644,12 +643,11 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border border-line">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-display font-bold text-ink text-xl">Benefits & Allowances</h1>
             <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
               {currentUser?.systemRole || "HR"} Mode
             </span>
           </div>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="text-xs text-muted mt-1">
             Compensation components, group health insurance & employee structures for <span className="text-ink font-semibold">{company.name}</span> ({company.city}, {company.state})
           </p>
         </div>

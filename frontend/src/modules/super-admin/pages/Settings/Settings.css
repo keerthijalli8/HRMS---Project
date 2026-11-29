@@ -8,7 +8,7 @@
   width: 100%;
   min-height: 100%;
   padding: 24px;
-  color: #e8f4f5;
+  color: var(--ink);
   box-sizing: border-box;
 }
 
@@ -26,13 +26,13 @@
   margin: 0 0 8px;
   font-size: 27px;
   font-weight: 750;
-  color: #f2fbfb;
+  color: var(--ink);
 }
 
 .mod-superadmin .st-heading p {
   margin: 0;
   font-size: 13px;
-  color: #9eb8bf;
+  color: var(--muted);
   line-height: 1.6;
 }
 
@@ -47,7 +47,7 @@
   padding: 8px;
   border: 1px solid #294b54;
   border-radius: 16px;
-  background: #142c37;
+  background: var(--surface);
 }
 
 .mod-superadmin .st-tab {
@@ -59,7 +59,7 @@
   border: 1px solid transparent;
   border-radius: 11px;
   background: transparent;
-  color: #a8c0c6;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;
@@ -70,8 +70,8 @@
 }
 
 .mod-superadmin .st-tab.active {
-  color: #64e0cc;
-  background: #1d4148;
+  color: var(--accent);
+  background: var(--surface2);
   border-color: #3a7a77;
   box-shadow: 0 0 0 1px rgba(100, 224, 204, 0.05);
 }
@@ -83,7 +83,7 @@
   padding: 25px;
   border: 1px solid #2d4c56;
   border-radius: 18px;
-  background: #142c37;
+  background: var(--surface);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
 }
 
@@ -106,7 +106,7 @@
 .mod-superadmin .st-panel-header h2,
 .mod-superadmin .st-panel-header h3 {
   margin: 0 0 7px;
-  color: #edf9fa;
+  color: var(--ink);
   font-size: 19px;
   font-weight: 700;
 }
@@ -117,7 +117,7 @@
 
 .mod-superadmin .st-panel-header p {
   margin: 0;
-  color: #a1b9c0;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -141,33 +141,33 @@
 }
 
 .mod-superadmin .st-primary {
-  background: #5bdac6;
+  background: var(--accent);
   border: 1px solid #5bdac6;
-  color: #102d32;
+  color: var(--on-accent);
 }
 
 .mod-superadmin .st-primary:hover {
-  background: #78e9d6;
+  background: var(--accent);
 }
 
 .mod-superadmin .st-secondary {
-  background: #20434b;
+  background: var(--surface);
   border: 1px solid #38616a;
-  color: #d8f5f1;
+  color: var(--ink);
 }
 
 .mod-superadmin .st-secondary:hover {
-  background: #2a535b;
+  background: var(--surface2);
 }
 
 .mod-superadmin .st-danger {
-  background: rgba(232, 91, 100, 0.1);
-  border: 1px solid rgba(232, 91, 100, 0.35);
-  color: #ff9da3;
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
+  color: var(--bad);
 }
 
 .mod-superadmin .st-danger:hover {
-  background: rgba(232, 91, 100, 0.2);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 /* ADD ROLE */
@@ -184,11 +184,11 @@
   min-width: 190px;
   min-height: 42px;
   padding: 11px 14px;
-  background: #102832;
+  background: var(--input-bg);
   border: 1px solid #355660;
   border-radius: 10px;
   outline: none;
-  color: #e9f7f7;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -197,7 +197,7 @@
 }
 
 .mod-superadmin .st-add-role input::placeholder {
-  color: #819da5;
+  color: var(--muted);
 }
 
 /* ROLE LAYOUT */
@@ -224,20 +224,20 @@
   padding: 14px;
   border: 1px solid #34515b;
   border-radius: 11px;
-  background: #193540;
-  color: #e5f1f2;
+  background: var(--surface);
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
   transition: 0.2s ease;
 }
 
 .mod-superadmin .st-role-item:hover {
-  background: #244550;
+  background: var(--surface2);
 }
 
 .mod-superadmin .st-role-item.selected {
   border-color: #5bdac6;
-  background: #1d4549;
+  background: var(--input-bg);
 }
 
 .mod-superadmin .st-role-item strong {
@@ -247,7 +247,7 @@
 
 .mod-superadmin .st-role-item small {
   font-size: 11px;
-  color: #a1bac0;
+  color: var(--muted);
 }
 
 .mod-superadmin .st-role-content {
@@ -255,7 +255,7 @@
   padding: 18px;
   border: 1px solid #34515b;
   border-radius: 13px;
-  background: #102a34;
+  background: var(--surface);
 }
 
 /* PERMISSION TABLE */
@@ -272,7 +272,7 @@
   table-layout: fixed;
   border-collapse: collapse;
   font-size: 12px;
-  color: #dcebec;
+  color: var(--ink);
 }
 
 .mod-superadmin .st-table th:first-child,
@@ -300,7 +300,7 @@
 
 .mod-superadmin .st-table td:first-child strong {
   display: block;
-  color: #e5f1f2;
+  color: var(--ink);
 }
 
 .mod-superadmin .st-module-name {
@@ -313,7 +313,7 @@
 .mod-superadmin .st-disabled-label {
   display: block;
   margin-top: 4px;
-  color: #c6a4ff;
+  color: var(--accent2);
   font-size: 10px;
 }
 
@@ -335,14 +335,14 @@
   border: 1px solid #34515b;
   border-radius: 8px;
   background: transparent;
-  color: #a9c6ca;
+  color: var(--muted);
   cursor: pointer;
 }
 
 .mod-superadmin .st-icon-button:hover,
 .mod-superadmin .st-modal-close:hover {
   border-color: #5bdac6;
-  color: #70e5cc;
+  color: var(--accent);
 }
 
 .mod-superadmin .st-module-menu {
@@ -357,7 +357,7 @@
   padding: 6px;
   border: 1px solid #34515b;
   border-radius: 10px;
-  background: #102832;
+  background: var(--drawer-bg);
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
 }
 
@@ -370,14 +370,14 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #e5f1f2;
+  color: var(--ink);
   font-size: 11px;
   text-align: left;
   cursor: pointer;
 }
 
-.mod-superadmin .st-module-menu button:hover { background: #1d4549; }
-.mod-superadmin .st-module-menu .is-danger { color: #ff9da3; }
+.mod-superadmin .st-module-menu button:hover { background: var(--drawer-bg); }
+.mod-superadmin .st-module-menu .is-danger { color: var(--bad); }
 
 .mod-superadmin .st-modal-backdrop {
   position: fixed;
@@ -386,7 +386,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(3, 13, 18, 0.75);
+  background: var(--overlay-bg);
   backdrop-filter: blur(5px);
 }
 
@@ -397,7 +397,7 @@
   padding: 22px;
   border: 1px solid #34515b;
   border-radius: 18px;
-  background: #102832;
+  background: var(--drawer-bg);
   box-shadow: 0 25px 70px rgba(0, 0, 0, 0.5);
 }
 
@@ -411,8 +411,8 @@
   border-bottom: 1px solid #294954;
 }
 
-.mod-superadmin .st-modal-header h3 { margin: 0 0 6px; color: #edf9fa; font-size: 19px; }
-.mod-superadmin .st-modal-header p { margin: 0; color: #9eb8bf; font-size: 12px; }
+.mod-superadmin .st-modal-header h3 { margin: 0 0 6px; color: var(--ink); font-size: 19px; }
+.mod-superadmin .st-modal-header p { margin: 0; color: var(--muted); font-size: 12px; }
 
 .mod-superadmin .st-module-form-grid {
   display: grid;
@@ -424,7 +424,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  color: #c5d9dc;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 650;
 }
@@ -437,8 +437,8 @@
   border: 1px solid #355660;
   border-radius: 9px;
   outline: none;
-  background: #102832;
-  color: #e8f4f5;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 12px;
 }
 
@@ -456,17 +456,17 @@
 }
 
 .mod-superadmin .st-module-details dl { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; margin: 0; }
-.mod-superadmin .st-module-details dt { color: #9eb8bf; font-size: 12px; }
-.mod-superadmin .st-module-details dd { margin: 0; color: #e8f4f5; font-size: 12px; overflow-wrap: anywhere; }
+.mod-superadmin .st-module-details dt { color: var(--muted); font-size: 12px; }
+.mod-superadmin .st-module-details dd { margin: 0; color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
 
 .mod-superadmin .st-table th {
-  background: #1d3a45;
-  color: #b7d2d7;
+  background: var(--surface);
+  color: var(--ink);
   font-weight: 700;
 }
 
 .mod-superadmin .st-table tbody tr:hover {
-  background: rgba(93, 218, 198, 0.04);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .mod-superadmin .st-table tbody tr:last-child td {
@@ -477,7 +477,7 @@
 .mod-superadmin .st-toggle-row input[type="checkbox"] {
   width: 17px;
   height: 17px;
-  accent-color: #5bdac6;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -499,7 +499,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  color: #c5d9dc;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 650;
 }
@@ -508,11 +508,11 @@
   width: 100%;
   min-height: 43px;
   padding: 10px 12px;
-  background: #102832;
+  background: var(--input-bg);
   border: 1px solid #355660;
   border-radius: 10px;
   outline: none;
-  color: #e8f4f5;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -539,12 +539,12 @@
 }
 
 .mod-superadmin .st-toggle-row strong {
-  color: #e8f3f4;
+  color: var(--ink);
   font-size: 13px;
 }
 
 .mod-superadmin .st-toggle-row small {
-  color: #9db5bb;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -561,7 +561,7 @@
 }
 
 .mod-superadmin .st-feedback {
-  color: #70e5cc;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
 }
@@ -571,8 +571,8 @@
   padding: 12px 14px;
   border: 1px solid #31525b;
   border-radius: 10px;
-  background: rgba(91, 218, 198, 0.045);
-  color: #a9c4c8;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
 }

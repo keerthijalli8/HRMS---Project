@@ -292,7 +292,6 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-[20px] font-display font-bold text-ink">My Leave & Attendance</h2>
           <p className="text-[12.5px] text-muted">
             Personal attendance punches, working hours, leave balances, and Admin approval workflow
           </p>

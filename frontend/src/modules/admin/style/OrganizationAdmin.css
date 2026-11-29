@@ -33,7 +33,7 @@
 .mod-admin .permissions-target-type button,
 .mod-admin .permissions-toolbar button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 8px 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
 .mod-admin .permissions-target-type button.active { border-color: var(--line); background: var(--surface2); color: var(--accent); }
-.mod-admin .permissions-target > select { min-height: 40px; min-width: 250px; flex: 1; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: #10232c; color: var(--ink); }
+.mod-admin .permissions-target > select { min-height: 40px; min-width: 250px; flex: 1; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--input-bg); color: var(--ink); }
 .mod-admin .permissions-inherited { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .mod-admin .permissions-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .mod-admin .permissions-search { display: flex; align-items: center; gap: 8px; min-width: 220px; flex: 1; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); }

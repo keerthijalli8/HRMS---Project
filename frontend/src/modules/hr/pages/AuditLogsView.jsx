@@ -38,14 +38,11 @@ export const AuditLogsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-display font-bold text-ink text-base sm:text-lg">
-                Enterprise Audit Trail & In-App Activity Logs
-              </h1>
               <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-num">
                 SOC-2 & DPDPA 2023 Compliant
               </span>
             </div>
-            <p className="text-xs text-muted mt-0.5">
+            <p className="text-xs text-muted mt-1">
               Comprehensive tamper-evident record of all sessions, punches, approvals, and data changes inside HR Desk
             </p>
           </div>

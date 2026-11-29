@@ -6,7 +6,7 @@
   width: 100%;
   min-width: 0;
   padding: 8px 4px 36px;
-  color: #e8f5f4;
+  color: var(--ink);
   font-family: inherit;
 }
 
@@ -25,7 +25,7 @@
 }
 
 .mod-superadmin .mm-eyebrow {
-  color: #65d7c7;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -41,7 +41,7 @@
 
 .mod-superadmin .mm-header p {
   margin: 7px 0 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -61,24 +61,24 @@
 }
 
 .mod-superadmin .mm-primary {
-  background: #64d4bf;
-  color: #06272b;
-  border: 1px solid #64d4bf;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
 }
 
 .mod-superadmin .mm-primary:hover {
-  background: #8be8d8;
+  background: var(--accent);
   transform: translateY(-1px);
 }
 
 .mod-superadmin .mm-secondary {
-  background: rgba(255,255,255,.055);
-  color: #d6e9e7;
-  border: 1px solid rgba(185,220,222,.16);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
 
 .mod-superadmin .mm-secondary:hover {
-  background: rgba(255,255,255,.11);
+  background: var(--surface2);
 }
 
 .mod-superadmin .mm-notice {
@@ -87,10 +87,10 @@
   gap: 10px;
   padding: 12px 15px;
   margin-bottom: 18px;
-  border: 1px solid rgba(100,212,191,.35);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 11px;
-  background: rgba(100,212,191,.09);
-  color: #a8e9dc;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent);
   font-size: 13px;
 }
 
@@ -113,9 +113,9 @@
   gap: 8px;
   margin-bottom: 22px;
   padding: 8px;
-  border: 1px solid rgba(185,220,222,.12);
+  border: 1px solid var(--line);
   border-radius: 13px;
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .mm-tabs button {
@@ -127,7 +127,7 @@
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
-  color: #9cb5b6;
+  color: var(--muted);
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -138,9 +138,9 @@
 }
 
 .mod-superadmin .mm-tabs button.active {
-  color: #72ddca;
-  background: rgba(100,212,191,.1);
-  border-color: rgba(100,212,191,.24);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
 }
 
 /* OVERVIEW */
@@ -161,12 +161,12 @@
 .mod-superadmin .mm-overview-heading h2 {
   margin: 0;
   font-size: 20px;
-  color: #eaf6f4;
+  color: var(--ink);
 }
 
 .mod-superadmin .mm-overview-heading p {
   margin: 7px 0 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -184,27 +184,23 @@
   text-align: left;
   cursor: pointer;
   font-family: inherit;
-  color: #e8f5f4;
-  border: 1px solid rgba(187,216,220,.13);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: 17px;
-  background: linear-gradient(
-    120deg,
-    rgba(99,210,194,.07),
-    rgba(255,255,255,.035)
-  );
+  background: var(--card-bg);
   backdrop-filter: blur(18px);
   transition: .2s;
 }
 
 .mod-superadmin .mm-overview-stat:hover,
 .mod-superadmin .mm-stat-card:hover {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
   transform: none;
 }
 
 .mod-superadmin .mm-stat-card.selected {
   border-color: #5ed3bd;
-  background: rgba(45,161,149,.16);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .mod-superadmin .mm-stat-top {
@@ -212,13 +208,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: #a2b9ba;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .mod-superadmin .mm-stat-top svg {
   flex-shrink: 0;
-  color: #9cded2;
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-overview-stat strong,
@@ -227,14 +223,14 @@
   margin-top: 13px;
   font-size: 30px;
   line-height: 1.2;
-  color: #ecfbf8;
+  color: var(--ink);
 }
 
 .mod-superadmin .mm-overview-stat small,
 .mod-superadmin .mm-stat-card small {
   display: block;
   margin-top: 9px;
-  color: #8faeb0;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -247,13 +243,9 @@
 .mod-superadmin .mm-panel {
   min-width: 0;
   padding: 22px;
-  border: 1px solid rgba(187,216,220,.13);
+  border: 1px solid var(--line);
   border-radius: 18px;
-  background: linear-gradient(
-    115deg,
-    rgba(255,255,255,.065),
-    rgba(255,255,255,.035)
-  );
+  background: var(--card-bg);
   backdrop-filter: blur(18px);
 }
 
@@ -271,18 +263,18 @@
 
 .mod-superadmin .mm-panel-title h3 {
   margin: 0;
-  color: #eaf6f4;
+  color: var(--ink);
   font-size: 16px;
 }
 
 .mod-superadmin .mm-panel-title p {
   margin: 7px 0 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .mm-panel-title > svg {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-status-summary {
@@ -297,12 +289,12 @@
 }
 
 .mod-superadmin .mm-status-number strong {
-  color: #eaf6f4;
+  color: var(--ink);
   font-size: 31px;
 }
 
 .mod-superadmin .mm-status-number span {
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -312,18 +304,18 @@
   height: 13px;
   overflow: hidden;
   border-radius: 30px;
-  background: rgba(255,255,255,.06);
+  background: var(--surface);
 }
 
 .mod-superadmin .mm-status-enabled-bar {
   height: 100%;
-  background: #5fd1b8;
+  background: var(--accent);
   transition: width .2s;
 }
 
 .mod-superadmin .mm-status-disabled-bar {
   height: 100%;
-  background: #ef9a86;
+  background: var(--bad);
   transition: width .2s;
 }
 
@@ -333,7 +325,7 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 19px;
-  color: #a9c3c2;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -355,7 +347,7 @@
 
 .mod-superadmin .mm-legend-filter:hover,
 .mod-superadmin .mm-category-row:hover .mm-category-label {
-  color: #62cdb9;
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-legend-filter:focus-visible,
@@ -372,11 +364,11 @@
 }
 
 .mod-superadmin .mm-dot-enabled {
-  background: #5fd1b8;
+  background: var(--accent);
 }
 
 .mod-superadmin .mm-dot-disabled {
-  background: #ef9a86;
+  background: var(--bad);
 }
 
 .mod-superadmin .mm-category-list {
@@ -400,12 +392,12 @@
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 8px;
-  color: #b8cecd;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .mm-category-label strong {
-  color: #eaf6f4;
+  color: var(--ink);
 }
 
 .mod-superadmin .mm-category-track {
@@ -413,13 +405,13 @@
   height: 7px;
   overflow: hidden;
   border-radius: 20px;
-  background: rgba(255,255,255,.08);
+  background: var(--surface);
 }
 
 .mod-superadmin .mm-category-track div {
   height: 100%;
   border-radius: inherit;
-  background: #62cdb9;
+  background: var(--accent);
 }
 
 .mod-superadmin .mm-overview-tenant-list {
@@ -434,18 +426,18 @@
   gap: 12px;
   width: 100%;
   padding: 13px;
-  border: 1px solid rgba(185,220,222,.1);
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: rgba(7,26,33,.28);
-  color: #eaf6f4;
+  background: var(--surface);
+  color: var(--ink);
   text-align: left;
   font-family: inherit;
   cursor: pointer;
 }
 
 .mod-superadmin .mm-overview-tenant:hover {
-  border-color: rgba(100,212,191,.4);
-  background: rgba(100,212,191,.055);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .mod-superadmin .mm-tenant-avatar {
@@ -455,8 +447,8 @@
   height: 39px;
   flex-shrink: 0;
   border-radius: 11px;
-  background: rgba(100,212,191,.11);
-  color: #6ee7d0;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-overview-tenant-info {
@@ -472,7 +464,7 @@
 }
 
 .mod-superadmin .mm-overview-tenant-info span {
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -485,16 +477,16 @@
 
 .mod-superadmin .mm-overview-tenant-count strong {
   font-size: 17px;
-  color: #7ee4d2;
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-overview-tenant-count span {
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 10px;
 }
 
 .mod-superadmin .mm-overview-tenant > svg {
-  color: #91aeb1;
+  color: var(--muted);
   flex-shrink: 0;
 }
 
@@ -512,18 +504,18 @@
   gap: 8px;
   min-height: 130px;
   padding: 16px;
-  border: 1px solid rgba(185,220,222,.12);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(7,26,33,.32);
-  color: #eaf6f4;
+  background: var(--surface);
+  color: var(--ink);
   text-align: left;
   font-family: inherit;
   cursor: pointer;
 }
 
 .mod-superadmin .mm-quick-action:hover {
-  border-color: rgba(100,212,191,.5);
-  background: rgba(100,212,191,.06);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .mod-superadmin .mm-quick-icon {
@@ -532,8 +524,8 @@
   width: 33px;
   height: 33px;
   border-radius: 9px;
-  color: #6ee7d0;
-  background: rgba(100,212,191,.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .mm-quick-action strong {
@@ -542,7 +534,7 @@
 
 .mod-superadmin .mm-quick-action span {
   max-width: 90%;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -551,7 +543,7 @@
   position: absolute;
   right: 14px;
   bottom: 14px;
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-text-button {
@@ -560,7 +552,7 @@
   gap: 6px;
   border: 0;
   background: transparent;
-  color: #6ee7d0;
+  color: var(--accent);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -576,7 +568,7 @@
   align-items: center;
   gap: 13px;
   padding: 14px 0;
-  border-bottom: 1px solid rgba(255,255,255,.08);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .mm-recent-item:last-child {
@@ -590,8 +582,8 @@
   height: 36px;
   flex-shrink: 0;
   border-radius: 10px;
-  color: #6ee7d0;
-  background: rgba(100,212,191,.09);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 
 .mod-superadmin .mm-recent-item > div:nth-child(2) {
@@ -600,18 +592,18 @@
 }
 
 .mod-superadmin .mm-recent-item strong {
-  color: #eaf6f4;
+  color: var(--ink);
   font-size: 12px;
 }
 
 .mod-superadmin .mm-recent-item p {
   margin: 5px 0 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .mod-superadmin .mm-recent-item > span {
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -622,12 +614,12 @@
   align-items: center;
   gap: 10px;
   padding: 24px;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .mm-muted {
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -646,13 +638,13 @@
 
 .mod-superadmin .mm-panel-heading h2 {
   margin: 0;
-  color: #eaf6f4;
+  color: var(--ink);
   font-size: 19px;
 }
 
 .mod-superadmin .mm-panel-heading p {
   margin: 7px 0 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -672,10 +664,10 @@
   max-width: 100%;
   min-height: 43px;
   padding: 0 13px;
-  border: 1px solid rgba(185,220,222,.16);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(0,0,0,.12);
-  color: #91afb2;
+  background: var(--input-bg);
+  color: var(--muted);
 }
 
 .mod-superadmin .mm-search input {
@@ -685,7 +677,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #ecfbf8;
+  color: var(--ink);
   font-family: inherit;
   font-size: 13px;
 }
@@ -693,10 +685,10 @@
 .mod-superadmin .mm-select {
   min-height: 43px;
   padding: 10px 13px;
-  border: 1px solid rgba(185,220,222,.16);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #19303a;
-  color: #ecfbf8;
+  background: var(--input-bg);
+  color: var(--ink);
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -704,7 +696,7 @@
 
 .mod-superadmin .mm-results {
   margin: 12px 0 18px;
-  color: #91afb2;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -719,14 +711,14 @@
   flex-direction: column;
   min-width: 0;
   padding: 20px;
-  border: 1px solid rgba(185,220,222,.12);
+  border: 1px solid var(--line);
   border-radius: 15px;
-  background: rgba(7,26,33,.42);
+  background: var(--surface);
   transition: .2s;
 }
 
 .mod-superadmin .mm-card:hover {
-  border-color: rgba(100,212,191,.4);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   transform: translateY(-2px);
 }
 
@@ -744,8 +736,8 @@
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  color: #6ee7d0;
-  background: rgba(110,231,208,.11);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .mod-superadmin .mm-enabled,
@@ -761,13 +753,13 @@
 }
 
 .mod-superadmin .mm-enabled {
-  color: #6ee7d0;
-  background: rgba(110,231,208,.12);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .mod-superadmin .mm-disabled {
-  color: #ff9e9e;
-  background: rgba(255,100,100,.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .mm-card-body {
@@ -776,21 +768,21 @@
 }
 
 .mod-superadmin .mm-category {
-  color: #6ed9c7;
+  color: var(--accent);
   font-size: 11px;
   font-weight: 600;
 }
 
 .mod-superadmin .mm-card h3 {
   margin: 9px 0;
-  color: #edf8f6;
+  color: var(--ink);
   font-size: 16px;
 }
 
 .mod-superadmin .mm-card p {
   min-height: 40px;
   margin: 0;
-  color: #92aeb0;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -801,7 +793,7 @@
   gap: 8px;
   padding-top: 16px;
   margin-top: 18px;
-  border-top: 1px solid rgba(255,255,255,.09);
+  border-top: 1px solid var(--line);
 }
 
 .mod-superadmin .mm-icon-button {
@@ -810,20 +802,20 @@
   justify-content: center;
   width: 35px;
   height: 35px;
-  border: 1px solid rgba(185,220,222,.12);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(255,255,255,.035);
-  color: #a99aff;
+  background: var(--surface);
+  color: var(--accent2);
   cursor: pointer;
 }
 
 .mod-superadmin .mm-icon-button:hover {
-  background: rgba(255,255,255,.1);
+  background: var(--surface2);
 }
 
 .mod-superadmin .mm-icon-button.mm-delete,
 .mod-superadmin .mm-icon-button.mm-power-off {
-  color: #ff8585;
+  color: var(--bad);
 }
 
 .mod-superadmin .mm-empty {
@@ -832,13 +824,13 @@
   align-items: center;
   gap: 12px;
   padding: 45px 20px;
-  color: #91afb2;
+  color: var(--muted);
   text-align: center;
 }
 
 .mod-superadmin .mm-empty h3 {
   margin: 0;
-  color: #eaf6f4;
+  color: var(--ink);
 }
 
 .mod-superadmin .mm-empty p {
@@ -863,13 +855,13 @@
 
 .mod-superadmin .mm-section-heading h3 {
   margin: 0;
-  color: #eaf6f4;
+  color: var(--ink);
   font-size: 17px;
 }
 
 .mod-superadmin .mm-section-heading p {
   margin: 7px 0 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -884,7 +876,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #a2b9ba;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -894,18 +886,18 @@
   justify-content: center;
   gap: 8px;
   padding: 13px 16px;
-  border: 1px solid rgba(185,220,222,.12);
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: rgba(255,255,255,.04);
+  background: var(--surface);
 }
 
 .mod-superadmin .mm-tenant-summary span {
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .mm-tenant-summary strong {
-  color: #e8f5f4;
+  color: var(--ink);
   font-size: 16px;
 }
 
@@ -915,22 +907,22 @@
   gap: 10px;
   padding: 13px 15px;
   margin-bottom: 18px;
-  border: 1px solid rgba(100,212,191,.18);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 11px;
-  background: rgba(100,212,191,.055);
-  color: #a5c7c4;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
 }
 
 .mod-superadmin .mm-info svg {
   flex-shrink: 0;
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-access-list {
   overflow: hidden;
-  border: 1px solid rgba(185,220,222,.12);
+  border: 1px solid var(--line);
   border-radius: 13px;
 }
 
@@ -940,8 +932,8 @@
   justify-content: space-between;
   gap: 20px;
   padding: 15px 17px;
-  border-bottom: 1px solid rgba(255,255,255,.08);
-  background: rgba(7,26,33,.3);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .mod-superadmin .mm-access-row:last-child {
@@ -956,13 +948,13 @@
 }
 
 .mod-superadmin .mm-access-info strong {
-  color: #eaf6f4;
+  color: var(--ink);
   font-size: 13px;
 }
 
 .mod-superadmin .mm-access-info p {
   margin: 5px 0 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1008,7 +1000,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #eaf6f4;
+  background: var(--drawer-bg);
   transition: .2s;
 }
 
@@ -1038,22 +1030,22 @@
   gap: 10px;
   min-width: 0;
   padding: 17px;
-  border: 1px solid rgba(185,220,222,.13);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255,255,255,.04);
-  color: #eaf6f4;
+  background: var(--surface);
+  color: var(--ink);
   font-family: inherit;
   cursor: pointer;
 }
 
 .mod-superadmin .mm-plan-tabs button.active {
-  border-color: #64d4bf;
-  background: rgba(100,212,191,.11);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .mod-superadmin .mm-plan-tabs button svg {
   flex-shrink: 0;
-  color: #64d4bf;
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-plan-tabs button span {
@@ -1063,14 +1055,14 @@
 
 .mod-superadmin .mm-plan-tabs button small {
   margin-left: auto;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 11px;
 }
 
 /* ACTIVITY HISTORY */
 
 .mod-superadmin .mm-history-count {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -1088,16 +1080,16 @@
 
 .mod-superadmin .mm-table th {
   padding: 15px 12px;
-  border-bottom: 1px solid rgba(255,255,255,.12);
-  color: #91afb2;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
   font-size: 12px;
   text-align: left;
 }
 
 .mod-superadmin .mm-table td {
   padding: 16px 12px;
-  border-bottom: 1px solid rgba(255,255,255,.08);
-  color: #dbe9e8;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
   font-size: 12px;
 }
 
@@ -1105,13 +1097,13 @@
   display: inline-flex;
   padding: 6px 10px;
   border-radius: 20px;
-  background: rgba(110,231,208,.1);
-  color: #8ce5d5;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .mm-table-empty {
   padding: 35px !important;
-  color: #91afb2 !important;
+  color: var(--muted) !important;
   text-align: center;
 }
 
@@ -1126,7 +1118,7 @@
   justify-content: center;
   padding: 20px;
   overflow-y: auto;
-  background: rgba(0,8,14,.82);
+  background: var(--overlay-bg);
 }
 
 .mod-superadmin .mm-modal {
@@ -1137,8 +1129,8 @@
   padding: 26px;
   border: 1px solid #34505a;
   border-radius: 18px;
-  background: #12232d;
-  color: #ecfbf8;
+  background: var(--drawer-bg);
+  color: var(--ink);
   box-shadow: 0 20px 80px rgba(0,0,0,.5);
 }
 
@@ -1148,7 +1140,7 @@
   justify-content: space-between;
   gap: 15px;
   padding-bottom: 18px;
-  border-bottom: 1px solid rgba(255,255,255,.1);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .mm-modal-heading h2 {
@@ -1158,7 +1150,7 @@
 
 .mod-superadmin .mm-modal-heading p {
   margin: 7px 0 0;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -1167,8 +1159,8 @@
   padding: 8px;
   border: 0;
   border-radius: 9px;
-  background: rgba(255,255,255,.07);
-  color: #eaf6f4;
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -1177,7 +1169,7 @@
   flex-direction: column;
   gap: 8px;
   margin-top: 18px;
-  color: #b9d2d2;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -1190,8 +1182,8 @@
   border: 1px solid #3b5961;
   border-radius: 9px;
   outline: none;
-  background: #193440;
-  color: #ecfbf8;
+  background: var(--input-bg);
+  color: var(--ink);
   font-family: inherit;
   font-size: 13px;
 }
@@ -1209,7 +1201,7 @@
   gap: 10px;
   margin-top: 25px;
   padding-top: 18px;
-  border-top: 1px solid rgba(255,255,255,.1);
+  border-top: 1px solid var(--line);
 }
 
 .mod-superadmin .mm-details-modal {
@@ -1229,7 +1221,7 @@
 
 .mod-superadmin .mm-detail-title p {
   margin: 0;
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -1246,11 +1238,11 @@
   gap: 9px;
   padding: 15px;
   border-radius: 11px;
-  background: rgba(255,255,255,.05);
+  background: var(--surface);
 }
 
 .mod-superadmin .mm-detail-grid span {
-  color: #91aeb1;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -1374,5 +1366,5 @@
     flex: 1;
   }
 }
- .mod-superadmin .mm-history-filters{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:0 0 16px}.mod-superadmin .mm-history-filters .mm-search{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-height:40px;padding:0 11px;border:1px solid rgba(166,205,212,.18);border-radius:9px;background:rgba(4,22,30,.3);color:#89a9ad}.mod-superadmin .mm-history-filters .mm-search input{width:100%;border:0;outline:0;background:transparent;color:#e9f5f4;font-size:12px}.mod-superadmin .mm-history-filters select,
-.mod-superadmin .mm-history-filters label{min-height:40px;padding:0 10px;border:1px solid rgba(166,205,212,.18);border-radius:9px;background:#19303b;color:#dcebe9;font-size:11px}.mod-superadmin .mm-history-filters label{display:inline-flex;align-items:center;gap:5px;padding:0 8px}.mod-superadmin .mm-history-filters label input{border:0;outline:0;background:transparent;color:#dcebe9;font-size:11px}.mod-superadmin .mm-history-filters .mm-secondary{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 11px;border:1px solid rgba(166,205,212,.18);border-radius:9px;background:rgba(255,255,255,.045);color:#c3d8d7;font-size:11px;cursor:pointer}
+ .mod-superadmin .mm-history-filters{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:0 0 16px}.mod-superadmin .mm-history-filters .mm-search{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-height:40px;padding:0 11px;border: 1px solid var(--line);border-radius:9px;background: var(--input-bg);color:#89a9ad}.mod-superadmin .mm-history-filters .mm-search input{width:100%;border: 0;outline:0;background: transparent;color: var(--ink);font-size:12px}.mod-superadmin .mm-history-filters select,
+.mod-superadmin .mm-history-filters label{min-height:40px;padding:0 10px;border: 1px solid var(--line);border-radius:9px;background: var(--input-bg);color: var(--ink);font-size:11px}.mod-superadmin .mm-history-filters label{display:inline-flex;align-items:center;gap:5px;padding:0 8px}.mod-superadmin .mm-history-filters label input{border: 0;outline:0;background: transparent;color: var(--ink);font-size:11px}.mod-superadmin .mm-history-filters .mm-secondary{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 11px;border: 1px solid var(--line);border-radius:9px;background: var(--surface);color: var(--ink);font-size:11px;cursor:pointer}

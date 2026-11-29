@@ -68,15 +68,15 @@
 .mod-admin .leaves-stat-card {
   min-width: 0;
   padding: 22px;
-  background: linear-gradient(145deg, #19383d, #102a30);
-  border: 1px solid #294b50;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
   border-radius: 17px;
   transition: 0.25s ease;
 }
 
 .mod-admin .leaves-stat-card:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-admin .leaves-stat-icon {
@@ -140,10 +140,10 @@
 
 .mod-admin .leaves-table-panel {
   padding: 25px;
-  background: linear-gradient(145deg, #15363a, #102a2e);
-  border: 1px solid #29494c;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--card-shadow);
 }
 
 .mod-admin .leaves-table-heading {
@@ -214,9 +214,9 @@
   width: 155px;
   height: 44px;
   padding: 0 12px;
-  color: #d5e9e5;
-  background: #0d292d;
-  border: 1px solid #29494c;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
   border-radius: 10px;
   outline: none;
   font-family: inherit;
@@ -225,8 +225,8 @@
 }
 
 .mod-admin .leaves-toolbar select option {
-  background: #102a2e;
-  color: #eaf5f3;
+  background: var(--drawer-bg);
+  color: var(--ink);
 }
 
 /* TABLE */
@@ -234,7 +234,7 @@
 .mod-admin .leaves-table-wrapper {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid #294548;
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 
@@ -246,7 +246,7 @@
 }
 
 .mod-admin .leaves-table thead {
-  background: #0d292d;
+  background: var(--surface2);
 }
 
 .mod-admin .leaves-table th {
@@ -441,9 +441,9 @@
   max-height: 90vh;
   overflow: auto;
   padding: 22px;
-  border: 1px solid #294548;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: #082326;
+  background: var(--drawer-bg);
 }
 
 .mod-admin .leave-details-heading {
@@ -920,7 +920,7 @@
 
 .mod-admin .leaves-stat-clickable:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-admin .leaves-stat-active {

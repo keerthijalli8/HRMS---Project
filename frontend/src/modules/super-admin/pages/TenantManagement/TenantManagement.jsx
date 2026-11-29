@@ -1518,10 +1518,6 @@ export default function TenantManagement() {
     <div className="tenant-page">
       <div className="tenant-heading">
         <div>
-          <span className="tenant-eyebrow">
-            SUPER ADMIN / MANAGEMENT
-          </span>
-          <h1>Tenant Management</h1>
           <p>
             Manage organizations registered on your HRMS platform.
           </p>

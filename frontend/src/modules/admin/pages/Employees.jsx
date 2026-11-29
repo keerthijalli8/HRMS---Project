@@ -498,12 +498,6 @@ function Employees() {
 
       <div className="employees-header">
         <div>
-          <span className="employees-eyebrow">
-            HRMS / ADMINISTRATION
-          </span>
-
-          <h1>Employee Management</h1>
-
           <p>
             Manage administration, managers, HR teams, team leaders and employees.
           </p>

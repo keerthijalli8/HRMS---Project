@@ -75,16 +75,16 @@
 .mod-admin .admin-main-content [class*="punch-counts"] > div,
 .mod-admin .admin-main-content [class*="history-item"],
 .mod-admin .admin-main-content [class*="role-card"] {
-  border-color: rgba(196, 230, 231, 0.12);
+  border-color: var(--line);
   border-radius: 20px;
-  background-color: rgba(17, 38, 47, 0.72);
-  box-shadow: 0 16px 38px -27px rgba(0, 0, 0, 0.88);
+  background-color: var(--card-bg, rgba(17, 38, 47, 0.72));
+  box-shadow: var(--card-shadow, 0 16px 38px -27px rgba(0, 0, 0, 0.88));
   backdrop-filter: blur(18px) saturate(135%);
   -webkit-backdrop-filter: blur(18px) saturate(135%);
 }
 
 .mod-admin .admin-main-content [class*="card"]:hover {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
 .mod-admin .admin-main-content :is( .overview-attendance, .dashboard-calendar-card, .dashboard-activity-card, .attendance-calendar-card, .attendance-records-card, .employee-table-card, .employee-detail-card, .department-table-card, .documents-panel, .leaves-calendar-card, .payroll-table-card, .settings-card, .module-card, .module-metric-card ) {
@@ -104,14 +104,14 @@
 }
 
 .mod-admin .admin-main-content :is(input, select, textarea) {
-  border-color: rgba(196, 230, 231, 0.16);
+  border-color: var(--line);
   border-radius: 12px;
-  background-color: rgba(6, 20, 28, 0.72);
+  background-color: var(--input-bg, rgba(6, 20, 28, 0.72));
   color: var(--ink);
 }
 
 .mod-admin .admin-main-content :is(input, select, textarea)::placeholder {
-  color: rgba(157, 185, 187, 0.72);
+  color: var(--muted);
 }
 
 .mod-admin .admin-main-content :is( .department-add-btn, .attendance-action-btn, .documents-upload-btn, .employee-add-button, .payroll-action-btn, .module-button ) {

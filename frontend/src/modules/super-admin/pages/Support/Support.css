@@ -4,7 +4,7 @@
    ====================================================== */
 
 .mod-superadmin .sup-page {
-  color: #ecfbf8;
+  color: var(--ink);
   padding: 8px 4px 30px;
   min-width: 0;
   font-family: inherit;
@@ -26,7 +26,7 @@
 }
 
 .mod-superadmin .sup-eyebrow {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 11px;
   letter-spacing: 1.7px;
   font-weight: 700;
@@ -41,7 +41,7 @@
 }
 
 .mod-superadmin .sup-header p {
-  color: #9db9bb;
+  color: var(--muted);
   margin: 7px 0 0;
   line-height: 1.6;
 }
@@ -66,37 +66,37 @@
   padding: 11px 16px;
   border: 0;
   border-radius: 10px;
-  background: #6ee7d0;
-  color: #06232a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 13px;
 }
 
 .mod-superadmin .sup-primary:hover {
-  background: #94f3e0;
+  background: var(--accent);
 }
 
 .mod-superadmin .sup-secondary {
   padding: 10px 14px;
-  border: 1px solid rgba(255,255,255,.15);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255,255,255,.06);
-  color: #ecfbf8;
+  background: var(--surface);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
 }
 
 .mod-superadmin .sup-secondary:hover,
 .mod-superadmin .sup-small-button:hover {
-  border-color: #6ee7d0;
-  background: rgba(110,231,208,.1);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .sup-link {
   padding: 5px;
   border: 0;
   background: transparent;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 650;
 }
@@ -104,21 +104,21 @@
 .mod-superadmin .sup-view {
   border: 0;
   background: transparent;
-  color: #9b8cff;
+  color: var(--accent2);
   font-size: 12px;
   font-weight: 650;
 }
 
 .mod-superadmin .sup-view:hover {
-  color: #c5bcff;
+  color: var(--accent2);
 }
 
 .mod-superadmin .sup-small-button {
   padding: 8px 12px;
-  border: 1px solid rgba(110,231,208,.2);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 9px;
-  background: rgba(110,231,208,.08);
-  color: #6ee7d0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
   font-size: 12px;
 }
 
@@ -130,8 +130,8 @@
   gap: 5px;
   padding: 6px;
   margin: 0 0 16px;
-  background: rgba(255,255,255,.035);
-  border: 1px solid rgba(255,255,255,.1);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 14px;
 }
 
@@ -142,7 +142,7 @@
   padding: 10px 12px;
   background: transparent;
   border: 1px solid transparent;
-  color: #9db9bb;
+  color: var(--muted);
   border-radius: 9px;
   font-size: 12px;
   font-weight: 650;
@@ -154,9 +154,9 @@
 }
 
 .mod-superadmin .sup-tabs button.active {
-  color: #6ee7d0;
-  background: rgba(110,231,208,.12);
-  border-color: rgba(110,231,208,.25);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
 }
 
 /* HEADINGS */
@@ -176,7 +176,7 @@
 }
 
 .mod-superadmin .sup-section-heading p {
-  color: #9db9bb;
+  color: var(--muted);
   margin: 0;
   font-size: 13px;
 }
@@ -193,8 +193,8 @@
 .mod-superadmin .sup-stat-card,
 .mod-superadmin .sup-panel,
 .mod-superadmin .sup-modal {
-  background: rgba(255,255,255,.055);
-  border: 1px solid rgba(255,255,255,.115);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -208,7 +208,7 @@
 
 .mod-superadmin button.sup-stat-card {
   width: 100%;
-  color: #ecfbf8;
+  color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -217,7 +217,7 @@
 
 .mod-superadmin button.sup-stat-card:hover,
 .mod-superadmin button.sup-stat-card:focus-visible {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
   transform: none;
   outline: none;
 }
@@ -227,7 +227,7 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 550;
 }
@@ -239,23 +239,23 @@
   width: 39px;
   height: 39px;
   border-radius: 12px;
-  background: rgba(110,231,208,.1);
-  color: #6ee7d0;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .sup-stat-card.amber .sup-stat-icon {
-  color: #ffd27b;
-  background: rgba(255,210,123,.12);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .sup-stat-card.red .sup-stat-icon {
-  color: #ff8c8c;
-  background: rgba(255,120,120,.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .sup-stat-card.green .sup-stat-icon {
   color: #6ee7a5;
-  background: rgba(110,231,165,.12);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .mod-superadmin .sup-stat-card strong {
@@ -268,7 +268,7 @@
 }
 
 .mod-superadmin .sup-stat-card small {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -308,7 +308,7 @@
 
 .mod-superadmin .sup-panel-head p {
   font-size: 12px;
-  color: #9db9bb;
+  color: var(--muted);
   margin: 0;
   line-height: 1.5;
 }
@@ -317,7 +317,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 /* FILTERS */
@@ -337,15 +337,15 @@
   flex: 1 1 220px;
   max-width: 370px;
   padding: 10px 13px;
-  border: 1px solid rgba(255,255,255,.14);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #9db9bb;
-  background: rgba(0,0,0,.09);
+  color: var(--muted);
+  background: var(--input-bg);
 }
 
 .mod-superadmin .sup-search input {
   width: 100%;
-  color: #ecfbf8;
+  color: var(--ink);
   background: transparent;
   border: 0;
   outline: 0;
@@ -356,9 +356,9 @@
 .mod-superadmin .sup-toolbar input[type="date"],
 .mod-superadmin .sup-table select {
   padding: 9px 10px;
-  color: #ecfbf8;
-  background: #19333d;
-  border: 1px solid rgba(255,255,255,.15);
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
   border-radius: 9px;
   font-family: inherit;
   font-size: 12px;
@@ -366,8 +366,8 @@
 }
 
 .mod-superadmin .sup-page select option {
-  color: #ecfbf8;
-  background: #19333d;
+  color: var(--ink);
+  background: var(--drawer-bg);
 }
 
 /* TABLE */
@@ -387,28 +387,28 @@
 .mod-superadmin .sup-table td {
   padding: 14px 12px;
   text-align: left;
-  border-bottom: 1px solid rgba(255,255,255,.09);
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .mod-superadmin .sup-table th {
-  color: #9db9bb;
-  background: rgba(255,255,255,.025);
+  color: var(--muted);
+  background: var(--surface);
   font-weight: 650;
 }
 
 .mod-superadmin .sup-table td {
-  color: #d8eae9;
+  color: var(--ink);
 }
 
 .mod-superadmin .sup-table td strong {
-  color: #f0fcfa;
+  color: var(--ink);
   font-weight: 650;
 }
 
 .mod-superadmin .sup-table tbody tr:hover {
-  background: rgba(110,231,208,.035);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .mod-superadmin .sup-row-actions {
@@ -420,13 +420,13 @@
 .mod-superadmin .sup-cell-sub {
   margin-top: 5px;
   font-size: 11px;
-  color: #9db9bb;
+  color: var(--muted);
 }
 
 .mod-superadmin .sup-empty {
   padding: 35px !important;
   text-align: center !important;
-  color: #9db9bb !important;
+  color: var(--muted) !important;
 }
 
 /* BADGES */
@@ -442,39 +442,39 @@
 }
 
 .mod-superadmin .sup-priority.critical {
-  color: #ff9a9a;
-  background: rgba(255,80,80,.17);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .sup-priority.high {
-  color: #ff8585;
-  background: rgba(255,100,100,.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .sup-priority.medium {
-  color: #ffd27b;
-  background: rgba(255,210,123,.12);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .sup-priority.low {
-  color: #6ee7d0;
-  background: rgba(110,231,208,.12);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .mod-superadmin .sup-status.open {
-  color: #ffd27b;
-  background: rgba(255,210,123,.12);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .sup-status.in-progress {
-  color: #9b8cff;
-  background: rgba(155,140,255,.12);
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
 }
 
 .mod-superadmin .sup-status.pending,
 .mod-superadmin .sup-status.at-risk {
-  color: #ffc77b;
-  background: rgba(255,199,123,.12);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .sup-status.resolved,
@@ -482,12 +482,12 @@
 .mod-superadmin .sup-status.met,
 .mod-superadmin .sup-status.within-sla {
   color: #6ee7a5;
-  background: rgba(110,231,165,.12);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .mod-superadmin .sup-status.breached {
-  color: #ff8585;
-  background: rgba(255,100,100,.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 /* PROGRESS */
@@ -508,7 +508,7 @@
 .mod-superadmin .sup-progress-row:focus-visible > div:first-child span,
 .mod-superadmin .sup-summary-row:hover,
 .mod-superadmin .sup-summary-row:focus-visible {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .sup-progress-row:focus-visible,
@@ -522,25 +522,25 @@
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 9px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .sup-progress-row strong {
-  color: #ecfbf8;
+  color: var(--ink);
 }
 
 .mod-superadmin .sup-progress-track {
   height: 9px;
   overflow: hidden;
   border-radius: 20px;
-  background: rgba(255,255,255,.09);
+  background: var(--surface);
 }
 
 .mod-superadmin .sup-progress-track > div {
   height: 100%;
   border-radius: 20px;
-  background: linear-gradient(90deg, #6ee7d0, #9b8cff);
+  background: var(--accent);
 }
 
 /* SUMMARY */
@@ -552,8 +552,8 @@
   gap: 12px;
   padding: 14px 0;
   border: 0;
-  border-bottom: 1px solid rgba(255,255,255,.08);
-  color: #d8eae9;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
   font-size: 12px;
   width: 100%;
   background: transparent;
@@ -567,7 +567,7 @@
 }
 
 .mod-superadmin .sup-summary-row strong {
-  color: #6ee7d0;
+  color: var(--accent);
   white-space: nowrap;
 }
 
@@ -583,7 +583,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 13px 0;
-  border-bottom: 1px solid rgba(255,255,255,.08);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .sup-event:last-child {
@@ -597,8 +597,8 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: rgba(110,231,208,.1);
-  color: #6ee7d0;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .sup-event strong {
@@ -609,7 +609,7 @@
 .mod-superadmin .sup-event p,
 .mod-superadmin .sup-event small {
   display: block;
-  color: #9db9bb;
+  color: var(--muted);
   margin: 5px 0 0;
   font-size: 11px;
 }
@@ -622,7 +622,7 @@
   align-items: center;
   gap: 12px;
   margin-top: 18px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -637,9 +637,9 @@
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  border: 1px solid rgba(255,255,255,.15);
-  background: rgba(255,255,255,.05);
-  color: #ecfbf8;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -662,8 +662,8 @@
   gap: 15px;
   align-items: flex-start;
   padding: 18px;
-  background: rgba(255,255,255,.035);
-  border: 1px solid rgba(255,255,255,.1);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 
@@ -691,7 +691,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  color: #a9c2c3;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -700,16 +700,16 @@
   min-width: 0;
   height: 40px;
   padding: 0 10px;
-  border: 1px solid rgba(164, 202, 210, 0.18);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: #e8f5f2;
-  background: #19333d;
+  color: var(--ink);
+  background: var(--input-bg);
   font: inherit;
 }
 
 .mod-superadmin .sup-report-count {
   margin: 0 0 10px;
-  color: #a9c2c3;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -720,13 +720,13 @@
 
 .mod-superadmin .sup-report-card {
   padding: 20px;
-  border: 1px solid rgba(255,255,255,.11);
-  background: rgba(255,255,255,.035);
+  border: 1px solid var(--line);
+  background: var(--surface);
   border-radius: 14px;
 }
 
 .mod-superadmin .sup-report-card > svg {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .sup-report-card h3 {
@@ -735,7 +735,7 @@
 }
 
 .mod-superadmin .sup-report-card p {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
   min-height: 40px;
@@ -751,7 +751,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(0,12,19,.78);
+  background: var(--overlay-bg);
 }
 
 .mod-superadmin .sup-modal {
@@ -760,8 +760,8 @@
   max-height: 90vh;
   overflow-y: auto;
   padding: 24px;
-  background: #142d37;
-  border-color: rgba(110,231,208,.22);
+  background: var(--drawer-bg);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   box-shadow: 0 25px 80px rgba(0,0,0,.4);
 }
 
@@ -780,7 +780,7 @@
 }
 
 .mod-superadmin .sup-modal-subtitle {
-  color: #9db9bb;
+  color: var(--muted);
   margin: 0 0 20px;
   font-size: 12px;
   line-height: 1.6;
@@ -794,10 +794,10 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid rgba(255,255,255,.13);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(255,255,255,.05);
-  color: #ecfbf8;
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -810,7 +810,7 @@
 .mod-superadmin .sup-modal label {
   display: block;
   margin: 12px 0;
-  color: #b8d3d1;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
 }
@@ -822,9 +822,9 @@
   width: 100%;
   margin-top: 8px;
   padding: 11px 12px;
-  color: #ecfbf8;
-  background: #19333d;
-  border: 1px solid rgba(255,255,255,.15);
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
   border-radius: 9px;
   font-family: inherit;
   font-size: 13px;
@@ -839,7 +839,7 @@
 .mod-superadmin .sup-modal input:focus,
 .mod-superadmin .sup-modal select:focus,
 .mod-superadmin .sup-modal textarea:focus {
-  border-color: #6ee7d0;
+  border-color: var(--accent);
 }
 
 .mod-superadmin .sup-full-field {
@@ -867,12 +867,12 @@
   gap: 8px;
   padding: 13px;
   border-radius: 10px;
-  background: rgba(255,255,255,.05);
-  border: 1px solid rgba(255,255,255,.07);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .mod-superadmin .sup-detail-grid span {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -884,8 +884,8 @@
 .mod-superadmin .sup-description {
   padding: 15px;
   border-radius: 12px;
-  background: rgba(255,255,255,.04);
-  border: 1px solid rgba(255,255,255,.08);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .mod-superadmin .sup-description strong {
@@ -893,7 +893,7 @@
 }
 
 .mod-superadmin .sup-description p {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
   margin: 8px 0 0;

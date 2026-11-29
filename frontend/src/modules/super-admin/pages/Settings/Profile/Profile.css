@@ -1,6 +1,6 @@
 
 .mod-superadmin .profile-page {
-  color: #ecfbf8;
+  color: var(--ink);
   padding: 8px 4px 30px;
 }
 
@@ -14,7 +14,7 @@
 }
 
 .mod-superadmin .profile-heading p {
-  color: #9db9bb;
+  color: var(--muted);
   margin-top: 7px;
   font-size: 13px;
 }
@@ -22,8 +22,8 @@
 .mod-superadmin .profile-panel {
   max-width: 900px;
   padding: 25px;
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.12);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   backdrop-filter: blur(18px);
 }
@@ -34,7 +34,7 @@
   gap: 20px;
   padding-bottom: 25px;
   margin-bottom: 24px;
-  border-bottom: 1px solid rgba(255,255,255,.1);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .profile-photo-area .profile-avatar {
@@ -45,9 +45,9 @@
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
-  color: #6ee7d0;
-  background: rgba(110,231,208,.12);
-  border: 2px solid rgba(110,231,208,.35);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 2px solid color-mix(in srgb, var(--accent) 44%, transparent);
 }
 
 .mod-superadmin .profile-photo-area .profile-avatar img {
@@ -61,7 +61,7 @@
 }
 
 .mod-superadmin .profile-photo-area p {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -79,10 +79,10 @@
   align-items: center;
   gap: 7px;
   padding: 9px 13px;
-  border: 1px solid rgba(110,231,208,.4);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 8px;
-  color: #6ee7d0;
-  background: rgba(110,231,208,.07);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
@@ -93,9 +93,9 @@
 }
 
 .mod-superadmin .profile-remove {
-  color: #ffaaaa;
-  background: rgba(255,90,90,.07);
-  border-color: rgba(255,90,90,.3);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
 }
 
 .mod-superadmin .profile-fields {
@@ -105,7 +105,7 @@
 }
 
 .mod-superadmin .profile-fields label {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -115,15 +115,15 @@
   width: 100%;
   margin-top: 8px;
   padding: 12px;
-  border: 1px solid rgba(255,255,255,.15);
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: 0;
-  color: #ecfbf8;
-  background: rgba(0,0,0,.2);
+  color: var(--ink);
+  background: var(--input-bg);
 }
 
 .mod-superadmin .profile-fields input:focus {
-  border-color: #6ee7d0;
+  border-color: var(--accent);
 }
 
 .mod-superadmin .profile-full {
@@ -139,12 +139,12 @@
 }
 
 .mod-superadmin .profile-footer span {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 13px;
 }
 
 .mod-superadmin .profile-footer .profile-error {
-  color: #ffaaaa;
+  color: var(--bad);
 }
 
 .mod-superadmin .profile-save {
@@ -154,14 +154,14 @@
   padding: 11px 16px;
   border: 0;
   border-radius: 10px;
-  background: #6ee7d0;
-  color: #06232a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
   cursor: pointer;
 }
 
 .mod-superadmin .profile-save:hover {
-  background: #91f1df;
+  background: var(--accent);
 }
 
 @media (max-width: 600px) {

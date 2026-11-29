@@ -584,8 +584,6 @@ function DepartmentHierarchy() {
     <div className="departments-page org-hierarchy-page">
       <header className="departments-header">
         <div>
-          <span className="org-breadcrumb">HRMS / ADMIN / DEPARTMENTS / ORGANIZATION</span>
-          <h1>Organizational Reporting</h1>
           <p>Explore the company reporting hierarchy and employee records.</p>
         </div>
         <button type="button" className="department-add-btn" onClick={() => navigate("/admin/departments")}>

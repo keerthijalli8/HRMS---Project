@@ -376,8 +376,6 @@ export default function Permissions() {
     <div className="module-page permissions-page">
       <header className="module-page-header">
         <div>
-          <span className="module-eyebrow">Organization management</span>
-          <h1>Permissions</h1>
           <p>
             Configure module access, action permissions and organizational
             data scope.

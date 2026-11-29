@@ -661,8 +661,6 @@ export default function Monitoring() {
     <div className="mon-page">
       <div className="mon-header">
         <div>
-          <div className="mon-eyebrow">SUPER ADMIN / PLATFORM OPERATIONS</div>
-          <h1>Monitoring</h1>
           <p>API/database health, background jobs and incident status.</p>
         </div>
         <div className="mon-header-actions">

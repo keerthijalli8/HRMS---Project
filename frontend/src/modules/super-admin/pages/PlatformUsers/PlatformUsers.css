@@ -6,10 +6,10 @@
    ========================================================= */
 
 .mod-superadmin .pu-page {
-  --pu-text: #e5f1f0;
-  --pu-muted: #9ab5b9;
-  --pu-mint: #62ddc8;
-  --pu-border: rgba(164, 202, 210, 0.17);
+  --pu-text: var(--ink);
+  --pu-muted: var(--muted);
+  --pu-mint: var(--accent);
+  --pu-border: var(--line);
 
   width: 100%;
   min-width: 0;
@@ -47,7 +47,7 @@
 
 .mod-superadmin .pu-eyebrow {
   margin-bottom: 9px;
-  color: #62ddc8;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.4px;
@@ -55,7 +55,7 @@
 
 .mod-superadmin .pu-header h1 {
   margin: 0;
-  color: #e5f1f0;
+  color: var(--ink);
   font-size: 28px;
   line-height: 1.25;
 }
@@ -85,23 +85,23 @@
 }
 
 .mod-superadmin .pu-primary {
-  border: 1px solid #6ee7d0;
-  background: #67d9c6;
-  color: #062a30;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .mod-superadmin .pu-primary:hover {
-  background: #8df1e0;
+  background: var(--accent);
 }
 
 .mod-superadmin .pu-secondary {
-  border: 1px solid rgba(164, 202, 210, 0.22);
-  background: rgba(141, 184, 195, 0.12);
-  color: #e5f1f0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .mod-superadmin .pu-secondary:hover {
-  background: rgba(141, 184, 195, 0.22);
+  background: var(--surface2);
 }
 
 /* TABS */
@@ -115,9 +115,9 @@
   max-width: 100%;
   margin-bottom: 24px;
   padding: 5px;
-  border: 1px solid rgba(164, 202, 210, 0.14);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(3, 20, 28, 0.36);
+  background: var(--surface);
 }
 
 .mod-superadmin .pu-tabs button {
@@ -130,7 +130,7 @@
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
-  color: #a4bdc0;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -140,9 +140,9 @@
 }
 
 .mod-superadmin .pu-tabs button.active {
-  border-color: rgba(98, 221, 200, 0.26);
-  background: rgba(98, 221, 200, 0.15);
-  color: #80e9d7;
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 19%, transparent);
+  color: var(--accent);
 }
 
 /* OVERVIEW HEADING */
@@ -158,13 +158,13 @@
 
 .mod-superadmin .pu-overview-heading h2 {
   margin: 0;
-  color: #e8f4f3;
+  color: var(--ink);
   font-size: 21px;
 }
 
 .mod-superadmin .pu-overview-heading p {
   margin: 6px 0 0;
-  color: #9ab5b9;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -175,10 +175,10 @@
   align-items: center;
   gap: 7px;
   padding: 8px 12px;
-  border: 1px solid rgba(98, 221, 200, 0.17);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 20px;
-  background: rgba(98, 221, 200, 0.08);
-  color: #8ce6d5;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
   font-size: 11px;
   font-weight: 600;
 }
@@ -206,51 +206,22 @@
   padding: 22px;
   border: 1px solid var(--pu-border);
   border-radius: 18px;
-  background: linear-gradient(
-    115deg,
-    rgba(20, 52, 59, 0.95),
-    rgba(22, 37, 53, 0.95)
-  );
-  color: #e5f1f0;
+  background: var(--card-bg);
+  color: var(--ink);
   text-align: left;
   transition: transform 0.2s, border-color 0.2s;
 }
 
-.mod-superadmin .pu-stat-card.total {
-  background: linear-gradient(
-    125deg,
-    rgba(9, 84, 80, 0.63),
-    rgba(16, 49, 56, 0.94)
-  );
-}
-
-.mod-superadmin .pu-stat-card.active {
-  background: linear-gradient(
-    125deg,
-    rgba(25, 52, 59, 0.92),
-    rgba(24, 40, 58, 0.94)
-  );
-}
-
-.mod-superadmin .pu-stat-card.inactive {
-  background: linear-gradient(
-    125deg,
-    rgba(29, 41, 63, 0.95),
-    rgba(45, 43, 83, 0.84)
-  );
-}
-
+.mod-superadmin .pu-stat-card.total,
+.mod-superadmin .pu-stat-card.active,
+.mod-superadmin .pu-stat-card.inactive,
 .mod-superadmin .pu-stat-card.suspended {
-  background: linear-gradient(
-    125deg,
-    rgba(75, 49, 45, 0.88),
-    rgba(40, 43, 58, 0.95)
-  );
+  background: var(--card-bg);
 }
 
 .mod-superadmin .pu-stat-card:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-superadmin .pu-stat-card > div:first-child {
@@ -260,21 +231,21 @@
 }
 
 .mod-superadmin .pu-stat-card span {
-  color: #bfd0d2;
+  color: var(--ink);
   font-size: 14px;
 }
 
 .mod-superadmin .pu-stat-card strong {
   display: block;
   margin-top: 13px;
-  color: #e9f6f3;
+  color: var(--ink);
   font-size: 32px;
   line-height: 1.2;
 }
 
 .mod-superadmin .pu-stat-card small {
   margin-top: 9px;
-  color: #b2c7c9;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -287,8 +258,8 @@
   width: 45px;
   height: 45px;
   border-radius: 12px;
-  background: rgba(109, 228, 208, 0.11);
-  color: #75e8d3;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
 }
 
 /* PANELS */
@@ -296,15 +267,10 @@
 .mod-superadmin .pu-panel {
   min-width: 0;
   padding: 23px;
-  border: 1px solid rgba(158, 201, 208, 0.19);
+  border: 1px solid var(--line);
   border-radius: 18px;
-  background: linear-gradient(
-    120deg,
-    rgba(18, 54, 61, 0.75),
-    rgba(23, 36, 54, 0.9) 75%,
-    rgba(31, 37, 65, 0.77)
-  );
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
 }
 
 .mod-superadmin .pu-panel-head {
@@ -319,7 +285,7 @@
 .mod-superadmin .pu-panel-head h2,
 .mod-superadmin .pu-panel-head h3 {
   margin: 0;
-  color: #e9f5f3;
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -333,13 +299,13 @@
 
 .mod-superadmin .pu-panel-head p {
   margin: 6px 0 0;
-  color: #9db8ba;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .mod-superadmin .pu-panel-head > svg {
-  color: #7cdacb;
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-overview-grid {
@@ -366,13 +332,13 @@
   padding: 5px 0;
   border: 0;
   background: transparent;
-  color: #7ce2d0;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
 }
 
 .mod-superadmin .pu-text-button:hover {
-  color: #adf6e8;
+  color: var(--accent);
 }
 
 /* DISTRIBUTION */
@@ -404,17 +370,17 @@
   width: 137px;
   height: 137px;
   border-radius: 50%;
-  background: #18303c;
+  background: var(--card-bg);
 }
 
 .mod-superadmin .pu-donut-inner strong {
-  color: #eaf7f4;
+  color: var(--ink);
   font-size: 34px;
 }
 
 .mod-superadmin .pu-donut-inner span {
   margin-top: 4px;
-  color: #9cb8bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -449,18 +415,18 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: #b5cbcd;
+  color: var(--muted);
 }
 
 .mod-superadmin .pu-legend strong,
 .mod-superadmin .pu-legend-filter strong {
-  color: #eaf7f4;
+  color: var(--ink);
   font-size: 17px;
 }
 
 .mod-superadmin .pu-legend-filter:hover > span,
 .mod-superadmin .pu-role-row:hover > div:first-child {
-  color: #62ddc8;
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-legend-filter:focus-visible,
@@ -477,15 +443,15 @@
 }
 
 .mod-superadmin .pu-legend-dot.active {
-  background: #62ddc8;
+  background: var(--accent);
 }
 
 .mod-superadmin .pu-legend-dot.inactive {
-  background: #9c8cff;
+  background: var(--accent2);
 }
 
 .mod-superadmin .pu-legend-dot.suspended {
-  background: #ff9e80;
+  background: var(--bad);
 }
 
 /* ROLE BARS */
@@ -515,25 +481,25 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  color: #bfd3d4;
+  color: var(--ink);
   font-size: 13px;
 }
 
 .mod-superadmin .pu-role-row strong {
-  color: #e8f5f2;
+  color: var(--ink);
 }
 
 .mod-superadmin .pu-progress {
   height: 10px;
   overflow: hidden;
   border-radius: 20px;
-  background: rgba(150, 185, 193, 0.14);
+  background: var(--surface2);
 }
 
 .mod-superadmin .pu-progress > div {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #37bba9, #84e9d6);
+  background: var(--accent);
 }
 
 /* USER SUMMARY */
@@ -554,7 +520,7 @@
   align-items: center;
   gap: 15px;
   padding: 15px 0;
-  border-bottom: 1px solid rgba(164, 202, 210, 0.12);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .pu-summary-row:last-child {
@@ -578,13 +544,13 @@
 
 .mod-superadmin .pu-user-identity strong,
 .mod-superadmin .pu-table-user strong {
-  color: #e9f5f3;
+  color: var(--ink);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
 .mod-superadmin .pu-user-identity small {
-  color: #9db8bb;
+  color: var(--muted);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -597,15 +563,15 @@
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: rgba(98, 221, 200, 0.12);
-  color: #7fe8d5;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
   font-size: 16px;
   font-weight: 700;
 }
 
 .mod-superadmin .pu-summary-role,
 .mod-superadmin .pu-summary-org {
-  color: #bfd0d2;
+  color: var(--ink);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -621,20 +587,20 @@
   border: 0;
   border-radius: 22px;
   background: rgba(27, 176, 124, 0.16);
-  color: #66e7c1;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .mod-superadmin .pu-status.inactive {
-  background: rgba(230, 94, 105, 0.14);
-  color: #ffaaa7;
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
 }
 
 .mod-superadmin .pu-status.suspended {
-  background: rgba(255, 160, 100, 0.14);
-  color: #ffb584;
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--bad);
 }
 
 .mod-superadmin .pu-status-dot {
@@ -658,16 +624,16 @@
   gap: 12px;
   min-width: 0;
   padding: 15px 12px;
-  border: 1px solid rgba(164, 202, 210, 0.16);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.035);
-  color: #e5f1f0;
+  background: var(--surface);
+  color: var(--ink);
   text-align: left;
 }
 
 .mod-superadmin .pu-quick-grid button:hover {
-  border-color: rgba(98, 221, 200, 0.5);
-  background: rgba(98, 221, 200, 0.075);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .mod-superadmin .pu-quick-grid button > span {
@@ -678,8 +644,8 @@
   width: 37px;
   height: 37px;
   border-radius: 10px;
-  background: rgba(98, 221, 200, 0.11);
-  color: #7fe7d5;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-quick-grid button > div {
@@ -695,14 +661,14 @@
 }
 
 .mod-superadmin .pu-quick-grid small {
-  color: #94afb4;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.4;
 }
 
 .mod-superadmin .pu-quick-grid button > svg {
   flex-shrink: 0;
-  color: #7edccc;
+  color: var(--accent);
 }
 
 /* RECENT ACTIVITY */
@@ -717,7 +683,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid rgba(164, 202, 210, 0.11);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .pu-activity-item:last-child {
@@ -732,8 +698,8 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: rgba(98, 221, 200, 0.11);
-  color: #7be3d1;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-activity-item > div {
@@ -741,13 +707,13 @@
 }
 
 .mod-superadmin .pu-activity-item strong {
-  color: #e6f3f1;
+  color: var(--ink);
   font-size: 12px;
 }
 
 .mod-superadmin .pu-activity-item p {
   margin: 6px 0;
-  color: #a8c0c2;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -756,7 +722,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #8da8ad;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -768,17 +734,17 @@
   gap: 9px;
   min-height: 140px;
   padding: 20px;
-  color: #9bb6b9;
+  color: var(--muted);
   text-align: center;
   font-size: 12px;
 }
 
 .mod-superadmin .pu-empty-state svg {
-  color: #6edcca;
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-empty-state strong {
-  color: #dcebe9;
+  color: var(--ink);
 }
 
 .mod-superadmin .pu-empty-state p {
@@ -804,10 +770,10 @@
   max-width: 100%;
   min-height: 43px;
   padding: 0 13px;
-  border: 1px solid rgba(166, 205, 212, 0.27);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(3, 29, 38, 0.23);
-  color: #8faeb5;
+  background: var(--input-bg);
+  color: var(--muted);
 }
 
 .mod-superadmin .pu-search input {
@@ -818,29 +784,29 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #e5f1f0;
+  color: var(--ink);
   font-size: 13px;
 }
 
 .mod-superadmin .pu-search input::placeholder {
-  color: #91a9b0;
+  color: var(--muted);
 }
 
 .mod-superadmin .pu-toolbar > select {
   min-width: 125px;
   min-height: 43px;
   padding: 10px 13px;
-  border: 1px solid rgba(166, 205, 212, 0.27);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #18343f;
-  color: #e5f1f0;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 13px;
   outline: none;
 }
 
 .mod-superadmin .pu-count {
   margin: 0 0 15px;
-  color: #b2c6c9;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -849,9 +815,9 @@
 .mod-superadmin .pu-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid rgba(166, 205, 212, 0.17);
+  border: 1px solid var(--line);
   border-radius: 13px;
-  background: rgba(2, 25, 34, 0.12);
+  background: var(--surface);
 }
 
 .mod-superadmin .pu-table {
@@ -862,13 +828,13 @@
 }
 
 .mod-superadmin .pu-table thead {
-  background: rgba(100, 160, 169, 0.09);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 
 .mod-superadmin .pu-table th {
   padding: 16px 13px;
-  border-bottom: 1px solid rgba(166, 205, 212, 0.2);
-  color: #b9d1d2;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
   text-align: left;
@@ -877,8 +843,8 @@
 
 .mod-superadmin .pu-table td {
   padding: 16px 13px;
-  border-bottom: 1px solid rgba(166, 205, 212, 0.14);
-  color: #dbe9e9;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
   font-size: 13px;
   vertical-align: middle;
   white-space: nowrap;
@@ -889,7 +855,7 @@
 }
 
 .mod-superadmin .pu-table tbody tr:hover {
-  background: rgba(123, 197, 196, 0.05);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 .mod-superadmin .pu-table-actions {
@@ -906,23 +872,23 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid rgba(160, 201, 210, 0.16);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(157, 193, 201, 0.08);
-  color: #b9b0ff;
+  background: var(--surface);
+  color: var(--accent2);
 }
 
 .mod-superadmin .pu-icon:hover {
-  background: rgba(156, 197, 206, 0.19);
+  background: var(--surface2);
 }
 
 .mod-superadmin .pu-icon.danger {
-  color: #ff7777;
+  color: var(--bad);
 }
 
 .mod-superadmin .pu-empty-cell {
   padding: 35px !important;
-  color: #9db6bb !important;
+  color: var(--muted) !important;
   text-align: center !important;
 }
 
@@ -934,7 +900,7 @@
   align-items: center;
   gap: 12px;
   margin-top: 20px;
-  color: #a9c0c3;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -949,10 +915,10 @@
   justify-content: center;
   width: 35px;
   height: 35px;
-  border: 1px solid rgba(164, 202, 210, 0.2);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(141, 184, 195, 0.1);
-  color: #e5f1f0;
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .mod-superadmin .pu-pagination button:disabled {
@@ -973,9 +939,9 @@
   flex-direction: column;
   min-width: 0;
   padding: 20px;
-  border: 1px solid rgba(164, 202, 210, 0.17);
+  border: 1px solid var(--line);
   border-radius: 15px;
-  background: rgba(8, 33, 43, 0.38);
+  background: var(--surface);
 }
 
 .mod-superadmin .pu-role-card-top {
@@ -992,24 +958,24 @@
   width: 43px;
   height: 43px;
   border-radius: 12px;
-  background: rgba(98, 221, 200, 0.12);
-  color: #7fe8d5;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-role-users {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .pu-role-card h3 {
   margin: 17px 0 8px;
-  color: #eaf5f3;
+  color: var(--ink);
   font-size: 17px;
 }
 
 .mod-superadmin .pu-role-card p {
   margin: 0;
-  color: #9db8ba;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1018,12 +984,12 @@
   display: flex;
   justify-content: space-between;
   margin: 20px 0 12px;
-  color: #b5cccd;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .pu-role-info strong {
-  color: #7ce2d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-role-module-list {
@@ -1041,15 +1007,15 @@
 }
 
 .mod-superadmin .pu-role-module-list .allowed {
-  color: #b9e7dc;
+  color: var(--ink);
 }
 
 .mod-superadmin .pu-role-module-list .allowed svg {
-  color: #62ddc8;
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-role-module-list .denied {
-  color: #738f96;
+  color: var(--muted);
 }
 
 .mod-superadmin .pu-full-width {
@@ -1063,8 +1029,8 @@
   display: inline-flex;
   padding: 7px 10px;
   border-radius: 20px;
-  background: rgba(98, 221, 200, 0.11);
-  color: #83e5d3;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1073,11 +1039,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #bbd1d1;
+  color: var(--ink);
 }
 
 .mod-superadmin .pu-date svg {
-  color: #7ce1d0;
+  color: var(--accent);
 }
 
 /* MODAL */
@@ -1090,7 +1056,7 @@
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgba(0, 8, 15, 0.82);
+  background: var(--overlay-bg);
   backdrop-filter: blur(7px);
 }
 
@@ -1100,10 +1066,10 @@
   max-height: 92vh;
   overflow-y: auto;
   padding: 26px;
-  border: 1px solid #35545c;
+  border: 1px solid var(--line);
   border-radius: 18px;
-  background: #122832;
-  color: #e5f1f0;
+  background: var(--drawer-bg);
+  color: var(--ink);
   box-shadow: 0 22px 80px rgba(0, 0, 0, 0.55);
 }
 
@@ -1117,24 +1083,24 @@
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 18px;
-  border-bottom: 1px solid rgba(166, 205, 212, 0.15);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .pu-modal-header h2 {
   margin: 0;
-  color: #edf7f5;
+  color: var(--ink);
   font-size: 21px;
 }
 
 .mod-superadmin .pu-modal-header p {
   margin: 7px 0 0;
-  color: #9db6bb;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .mod-superadmin .pu-section-title {
   margin: 23px 0 14px;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 15px;
 }
 
@@ -1148,7 +1114,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #bed3d4;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -1157,30 +1123,30 @@
   width: 100%;
   min-width: 0;
   padding: 11px 12px;
-  border: 1px solid #3b5962;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #193640;
-  color: #e5f1f0;
+  background: var(--input-bg);
+  color: var(--ink);
   outline: none;
   font-size: 13px;
 }
 
 .mod-superadmin .pu-form-grid input:focus,
 .mod-superadmin .pu-form-grid select:focus {
-  border-color: #6ee7d0;
+  border-color: var(--accent);
 }
 
 .mod-superadmin .pu-form-grid select option {
-  background: #193640;
-  color: #e5f1f0;
+  background: var(--drawer-bg);
+  color: var(--ink);
 }
 
 .mod-superadmin .pu-error {
   padding: 12px;
-  border: 1px solid rgba(255, 105, 105, 0.35);
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
   border-radius: 9px;
-  background: rgba(255, 90, 90, 0.09);
-  color: #ffaaaa;
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
   font-size: 13px;
 }
 
@@ -1191,7 +1157,7 @@
   gap: 10px;
   margin-top: 25px;
   padding-top: 18px;
-  border-top: 1px solid rgba(166, 205, 212, 0.14);
+  border-top: 1px solid var(--line);
 }
 
 /* PROFILE */
@@ -1203,7 +1169,7 @@
   margin-top: 22px;
   padding: 19px;
   border-radius: 13px;
-  background: rgba(98, 221, 200, 0.06);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .mod-superadmin .pu-avatar-large {
@@ -1215,13 +1181,13 @@
 
 .mod-superadmin .pu-profile-top h3 {
   margin: 0;
-  color: #eaf5f3;
+  color: var(--ink);
   font-size: 19px;
 }
 
 .mod-superadmin .pu-profile-top p {
   margin: 6px 0 10px;
-  color: #a6c0c2;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -1237,18 +1203,18 @@
   flex-direction: column;
   gap: 8px;
   padding: 15px;
-  border: 1px solid rgba(166, 205, 212, 0.1);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface);
 }
 
 .mod-superadmin .pu-detail span {
-  color: #9db6bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .pu-detail strong {
-  color: #e5f1f0;
+  color: var(--ink);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -1261,23 +1227,23 @@
   gap: 13px;
   margin: 20px 0;
   padding: 15px;
-  border: 1px solid rgba(98, 221, 200, 0.16);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 10px;
-  background: rgba(98, 221, 200, 0.07);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
 }
 
 .mod-superadmin .pu-permission-info svg {
-  color: #62ddc8;
+  color: var(--accent);
 }
 
 .mod-superadmin .pu-permission-info strong {
-  color: #e5f1f0;
+  color: var(--ink);
   font-size: 14px;
 }
 
 .mod-superadmin .pu-permission-info p {
   margin: 5px 0 0;
-  color: #9db6bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -1294,20 +1260,20 @@
   align-items: center;
   gap: 10px;
   padding: 12px;
-  border: 1px solid rgba(166, 205, 212, 0.15);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.045);
-  color: #dcebea;
+  background: var(--surface);
+  color: var(--ink);
   font-size: 13px;
 }
 
 .mod-superadmin .pu-permission-item.allowed {
-  color: #86e7d0;
-  background: rgba(98, 221, 200, 0.08);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .mod-superadmin .pu-permission-item.denied {
-  color: #859fa5;
+  color: var(--muted);
 }
 
 .mod-superadmin .pu-permission-choice {
@@ -1318,7 +1284,7 @@
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-  accent-color: #62ddc8;
+  accent-color: var(--accent);
 }
 
 /* RESPONSIVE */
@@ -1431,5 +1397,5 @@
     align-items: flex-start;
   }
 }
-.mod-superadmin .pu-history-filters{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:0 0 16px}.mod-superadmin .pu-history-filters .pu-search{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-height:40px;padding:0 11px;border:1px solid rgba(166,205,212,.18);border-radius:9px;background:rgba(4,22,30,.3);color:#89a9ad}.mod-superadmin .pu-history-filters .pu-search input{width:100%;border:0;outline:0;background:transparent;color:#e9f5f4;font-size:12px}.mod-superadmin .pu-history-filters select,
-.mod-superadmin .pu-history-filters label{min-height:40px;padding:0 10px;border:1px solid rgba(166,205,212,.18);border-radius:9px;background:#19303b;color:#dcebe9;font-size:11px}.mod-superadmin .pu-history-filters label{display:inline-flex;align-items:center;gap:5px;padding:0 8px}.mod-superadmin .pu-history-filters label input{border:0;outline:0;background:transparent;color:#dcebe9;font-size:11px}.mod-superadmin .pu-history-filters .pu-secondary{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 11px;border:1px solid rgba(166,205,212,.18);border-radius:9px;background:rgba(255,255,255,.045);color:#c3d8d7;font-size:11px;cursor:pointer}
+.mod-superadmin .pu-history-filters{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:0 0 16px}.mod-superadmin .pu-history-filters .pu-search{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-height:40px;padding:0 11px;border: 1px solid var(--line);border-radius:9px;background: var(--input-bg);color:var(--muted)}.mod-superadmin .pu-history-filters .pu-search input{width:100%;border: 0;outline:0;background: transparent;color: var(--ink);font-size:12px}.mod-superadmin .pu-history-filters select,
+.mod-superadmin .pu-history-filters label{min-height:40px;padding:0 10px;border: 1px solid var(--line);border-radius:9px;background: var(--input-bg);color: var(--ink);font-size:11px}.mod-superadmin .pu-history-filters label{display:inline-flex;align-items:center;gap:5px;padding:0 8px}.mod-superadmin .pu-history-filters label input{border: 0;outline:0;background: transparent;color: var(--ink);font-size:11px}.mod-superadmin .pu-history-filters .pu-secondary{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 11px;border: 1px solid var(--line);border-radius:9px;background: var(--surface);color: var(--ink);font-size:11px;cursor:pointer}

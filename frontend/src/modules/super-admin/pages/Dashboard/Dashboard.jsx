@@ -393,10 +393,6 @@ export default function Dashboard() {
 
       <div className="dash-welcome">
         <div>
-          <div className="dash-eyebrow">
-            SUPER ADMIN · OVERVIEW
-          </div>
-
           <h1>
             {greeting}, {firstName}!
           </h1>

@@ -229,7 +229,6 @@ export default function MyPayslips({ onTriggerToast }) {
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-[20px] font-display font-bold text-ink">My Payslips & Compensation</h2>
           <p className="text-[12.5px] text-muted">
             Official Technomold salary statements, statutory deductions, and tax compliance
           </p>

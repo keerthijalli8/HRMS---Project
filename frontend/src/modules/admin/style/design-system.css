@@ -242,7 +242,7 @@ html.light .mod-admin .admin-main-content :is(
   .kpi-card
 ):hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-admin .admin-main-content :is(button, .module-button, .ann-button):not(:disabled) {
@@ -250,15 +250,15 @@ html.light .mod-admin .admin-main-content :is(
 }
 
 .mod-admin .admin-main-content :is(
-  button:not(.dashboard-stat-card):not(.attendance-summary-card):not(.department-stat-card):not(.leaves-stat-card):not(.document-stat-card):not(.payroll-stat-card):not(.payroll-metric-card):not(.ann-kpi-card):not(.module-metric-card):not(.kpi-card):not(.checkin-btn):not(.checkout-btn):not(.settings-save-btn):not(.department-add-btn):not(.department-save-btn):not(.leave-approve-btn):not(.payroll-reference-checkin):not(.leave-reject-btn):not(.logout-confirm):not([class*="danger"]):not([class*="reject"]):not([class*="delete"]):not(.topnav-avatar):not(.topnav-profile-button),
+  button:not(.dashboard-stat-card):not(.attendance-summary-card):not(.department-stat-card):not(.leaves-stat-card):not(.document-stat-card):not(.payroll-stat-card):not(.payroll-metric-card):not(.ann-kpi-card):not(.module-metric-card):not(.kpi-card):not(.checkin-btn):not(.checkout-btn):not(.settings-save-btn):not(.department-add-btn):not(.department-save-btn):not(.leave-approve-btn):not(.payroll-reference-checkin):not(.leave-reject-btn):not(.logout-confirm):not([class*="danger"]):not([class*="reject"]):not([class*="delete"]):not(.topnav-avatar):not(.topnav-profile-button):not(.modal-close-btn):not([class*="row"]):not([class*="item"]),
   .department-add-btn.secondary,
   .module-button.secondary,
   .ann-button.secondary
 ):not(:disabled):hover {
-  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 66%, transparent);
-  background-color: color-mix(in srgb, var(--brand-logo, #e7173d) 14%, var(--surface2));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background-color: var(--surface2);
   color: var(--ink);
-  box-shadow: 0 6px 16px -6px rgba(231, 23, 61, 0.26);
+  box-shadow: none;
 }
 
 .mod-admin .admin-main-content :is(
@@ -273,11 +273,11 @@ html.light .mod-admin .admin-main-content :is(
   .company-holiday-primary,
   .payroll-tabs .tab[aria-pressed="true"]
 ):not(:disabled):hover {
-  background: var(--brand-logo, #e7173d);
-  border-color: var(--brand-logo-deep, #de032d);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  border-color: var(--accent);
+  color: var(--on-accent);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px -6px rgba(231, 23, 61, 0.45);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 36%, transparent);
 }
 
 .mod-admin .admin-main-content :is(
@@ -292,12 +292,12 @@ html.light .mod-admin .admin-main-content :is(
   .company-holiday-primary,
   .payroll-tabs .tab[aria-pressed="true"]
 ):not(:disabled):hover :is(span, svg) {
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .mod-admin .sidebar-menu a:not(.active):hover {
-  background: color-mix(in srgb, var(--brand-logo, #e7173d) 12%, var(--surface2));
-  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface2));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
   color: var(--ink);
 }
 

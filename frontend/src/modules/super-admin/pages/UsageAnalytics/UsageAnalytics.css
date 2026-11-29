@@ -4,7 +4,7 @@
    ====================================================== */
 
 .mod-superadmin .ua-page {
-  color: #ecfbf8;
+  color: var(--ink);
   padding: 8px 4px 30px;
   min-width: 0;
   font-family: inherit;
@@ -28,7 +28,7 @@
 .mod-superadmin .ua-eyebrow {
   font-size: 11px;
   letter-spacing: 1.7px;
-  color: #6ee7d0;
+  color: var(--accent);
   font-weight: 700;
   margin-bottom: 9px;
 }
@@ -41,7 +41,7 @@
 }
 
 .mod-superadmin .ua-header p {
-  color: #9db9bb;
+  color: var(--muted);
   margin: 7px 0 0;
   line-height: 1.6;
 }
@@ -74,20 +74,20 @@
   padding: 11px 17px;
   border: 0;
   border-radius: 11px;
-  background: #6ee7d0;
-  color: #06232a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 13px;
 }
 
 .mod-superadmin .ua-button:hover {
-  background: #94f3e0;
+  background: var(--accent);
 }
 
 .mod-superadmin .ua-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  color: #dff8f3;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 14px;
   font-weight: 600;
@@ -96,14 +96,14 @@
 
 .mod-superadmin .ua-secondary:hover,
 .mod-superadmin .ua-small-button:hover {
-  border-color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.1);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .ua-link {
   background: transparent;
   border: 0;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 650;
 }
@@ -115,8 +115,8 @@
   gap: 5px;
   flex-wrap: wrap;
   padding: 6px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 14px;
   margin-top: 0;
   margin-bottom: 16px;
@@ -129,7 +129,7 @@
   padding: 10px 12px;
   background: transparent;
   border: 1px solid transparent;
-  color: #9db9bb;
+  color: var(--muted);
   border-radius: 9px;
   font-size: 12px;
   font-weight: 650;
@@ -141,9 +141,9 @@
 }
 
 .mod-superadmin .ua-tabs button.active {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.12);
-  border-color: rgba(110, 231, 208, 0.25);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
 }
 
 /* SECTION HEADING */
@@ -162,7 +162,7 @@
 }
 
 .mod-superadmin .ua-section-heading p {
-  color: #9db9bb;
+  color: var(--muted);
   margin: 0;
   font-size: 13px;
 }
@@ -185,8 +185,8 @@
 
 .mod-superadmin .ua-stat-card,
 .mod-superadmin .ua-panel {
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.115);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -197,7 +197,7 @@
   padding: 20px;
   min-height: 137px;
   width: 100%;
-  color: #ecfbf8;
+  color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -209,7 +209,7 @@
 
 .mod-superadmin .ua-stat-card:hover,
 .mod-superadmin .ua-stat-card:focus-visible {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
   transform: none;
   outline: none;
 }
@@ -219,7 +219,7 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 550;
 }
@@ -231,18 +231,18 @@
   height: 39px;
   width: 39px;
   border-radius: 12px;
-  background: rgba(110, 231, 208, 0.1);
-  color: #6ee7d0;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .mod-superadmin .ua-stat-card.purple .ua-stat-icon {
-  color: #b2a5ff;
-  background: rgba(178, 165, 255, 0.12);
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
 }
 
 .mod-superadmin .ua-stat-card.amber .ua-stat-icon {
-  color: #ffd27b;
-  background: rgba(255, 210, 123, 0.12);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .ua-stat-card strong {
@@ -255,7 +255,7 @@
 }
 
 .mod-superadmin .ua-stat-card small {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -295,7 +295,7 @@
 
 .mod-superadmin .ua-panel-head p {
   font-size: 12px;
-  color: #9db9bb;
+  color: var(--muted);
   margin: 0;
   line-height: 1.5;
 }
@@ -304,7 +304,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .ua-inline-controls {
@@ -322,10 +322,10 @@
 .mod-superadmin .ua-toolbar select,
 .mod-superadmin .ua-toolbar input[type="date"] {
   padding: 9px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #19333d;
-  color: #ecfbf8;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 12px;
   outline: none;
 }
@@ -349,7 +349,7 @@
 }
 
 .mod-superadmin .ua-bar-row-clickable:hover > div:first-child span {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .ua-bar-row-clickable:focus-visible {
@@ -364,12 +364,12 @@
   align-items: center;
   gap: 10px;
   margin-bottom: 9px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .ua-bar-row strong {
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -378,13 +378,13 @@
   height: 9px;
   border-radius: 20px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--surface);
 }
 
 .mod-superadmin .ua-track > div {
   height: 100%;
   border-radius: 20px;
-  background: linear-gradient(90deg, #6ee7d0, #9b8cff);
+  background: var(--accent);
   transition: width 0.3s ease;
 }
 
@@ -398,10 +398,10 @@
   gap: 9px;
   margin-top: 23px;
   padding: 12px;
-  background: rgba(255, 210, 123, 0.07);
-  border: 1px solid rgba(255, 210, 123, 0.16);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
   border-radius: 10px;
-  color: #ffd27b;
+  color: var(--warn);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -436,7 +436,7 @@
 
 .mod-superadmin .ua-chart-value {
   font-size: 10px;
-  color: #b8d5d3;
+  color: var(--ink);
   margin-bottom: 7px;
   white-space: nowrap;
 }
@@ -447,21 +447,21 @@
   justify-content: flex-end;
   width: min(100%, 48px);
   height: 175px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface);
   border-radius: 8px 8px 0 0;
   overflow: hidden;
 }
 
 .mod-superadmin .ua-chart-track > div {
   width: 100%;
-  background: linear-gradient(180deg, #6ee7d0, #4d94b1);
+  background: var(--accent);
   border-radius: 8px 8px 0 0;
   transition: height 0.25s ease;
 }
 
 .mod-superadmin .ua-chart-column small {
   font-size: 11px;
-  color: #9db9bb;
+  color: var(--muted);
   margin-top: 10px;
 }
 
@@ -482,23 +482,23 @@
   flex: 1 1 240px;
   max-width: 380px;
   padding: 10px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #9db9bb;
-  background: rgba(0, 0, 0, 0.09);
+  color: var(--muted);
+  background: var(--input-bg);
 }
 
 .mod-superadmin .ua-search input {
   width: 100%;
   background: transparent;
-  color: #ecfbf8;
+  color: var(--ink);
   border: 0;
   outline: 0;
   font-size: 12px;
 }
 
 .mod-superadmin .ua-search input::placeholder {
-  color: #819fa3;
+  color: var(--muted);
 }
 
 /* TABLE */
@@ -518,34 +518,34 @@
 .mod-superadmin .ua-table td {
   text-align: left;
   padding: 15px 13px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .mod-superadmin .ua-table th {
-  color: #9db9bb;
+  color: var(--muted);
   font-weight: 650;
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--surface);
 }
 
 .mod-superadmin .ua-table td {
-  color: #d8eae9;
+  color: var(--ink);
 }
 
 .mod-superadmin .ua-table td strong {
-  color: #f0fcfa;
+  color: var(--ink);
   font-weight: 650;
 }
 
 .mod-superadmin .ua-table tbody tr:hover {
-  background: rgba(110, 231, 208, 0.035);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .mod-superadmin .ua-empty {
   text-align: center !important;
   padding: 35px !important;
-  color: #9db9bb !important;
+  color: var(--muted) !important;
 }
 
 .mod-superadmin .ua-activity {
@@ -557,24 +557,24 @@
 }
 
 .mod-superadmin .ua-activity.high {
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.12);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .mod-superadmin .ua-activity.medium {
-  color: #ffd27b;
-  background: rgba(255, 210, 123, 0.12);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .ua-activity.low {
-  color: #ffb2b2;
-  background: rgba(255, 120, 120, 0.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .ua-small-button {
-  border: 1px solid rgba(110, 231, 208, 0.2);
-  background: rgba(110, 231, 208, 0.08);
-  color: #6ee7d0;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
   border-radius: 8px;
   padding: 7px 11px;
   font-size: 11px;
@@ -588,7 +588,7 @@
   align-items: center;
   gap: 12px;
   margin-top: 18px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -604,9 +604,9 @@
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.05);
-  color: #ecfbf8;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -627,7 +627,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 13px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .ua-event:last-child {
@@ -641,8 +641,8 @@
   height: 34px;
   width: 34px;
   border-radius: 10px;
-  color: #6ee7d0;
-  background: rgba(110, 231, 208, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .ua-event strong {
@@ -654,7 +654,7 @@
 .mod-superadmin .ua-event p,
 .mod-superadmin .ua-event small {
   display: block;
-  color: #9db9bb;
+  color: var(--muted);
   margin: 5px 0 0;
   font-size: 11px;
 }
@@ -674,15 +674,15 @@
   gap: 12px;
   margin: -5px 0 16px;
   padding: 10px 13px;
-  border: 1px solid rgba(110, 231, 208, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 10px;
-  background: rgba(110, 231, 208, 0.07);
-  color: #b8d5d3;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--ink);
   font-size: 12px;
 }
 
 .mod-superadmin .ua-active-filter strong {
-  color: #ecfbf8;
+  color: var(--ink);
 }
 
 .mod-superadmin .ua-active-filter button {
@@ -692,7 +692,7 @@
   padding: 5px 8px;
   border: 0;
   background: transparent;
-  color: #6ee7d0;
+  color: var(--accent);
   font: inherit;
   cursor: pointer;
 }
@@ -711,7 +711,7 @@
 .mod-superadmin .ua-report-controls label {
   display: grid;
   gap: 7px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 650;
 }
@@ -721,10 +721,10 @@
   width: 100%;
   min-width: 0;
   padding: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #19333d;
-  color: #ecfbf8;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 12px;
 }
 
@@ -745,25 +745,25 @@
 
 .mod-superadmin .ua-report-error {
   margin: 0;
-  color: #ffb2b2;
+  color: var(--bad);
   font-size: 12px;
 }
 
 .mod-superadmin .ua-report-results > p {
   margin: 0 0 10px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-superadmin .ua-report-card {
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  background: var(--surface);
   border-radius: 14px;
   padding: 20px;
 }
 
 .mod-superadmin .ua-report-card > svg {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .ua-report-card h3 {
@@ -772,7 +772,7 @@
 }
 
 .mod-superadmin .ua-report-card p {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
   min-height: 40px;
@@ -784,14 +784,14 @@
   display: flex;
   align-items: flex-start;
   gap: 15px;
-  background: rgba(110, 231, 208, 0.055);
-  border: 1px solid rgba(110, 231, 208, 0.12);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 12px;
   padding: 18px;
 }
 
 .mod-superadmin .ua-info > svg {
-  color: #6ee7d0;
+  color: var(--accent);
   flex-shrink: 0;
 }
 
@@ -802,7 +802,7 @@
 .mod-superadmin .ua-info p {
   font-size: 12px;
   line-height: 1.7;
-  color: #9db9bb;
+  color: var(--muted);
   margin: 8px 0 0;
 }
 
@@ -812,7 +812,7 @@
   position: fixed;
   inset: 0;
   z-index: 10000;
-  background: rgba(0, 12, 19, 0.78);
+  background: var(--overlay-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -823,12 +823,12 @@
   width: min(650px, 100%);
   max-height: 90vh;
   overflow-y: auto;
-  background: #142d37;
-  border: 1px solid rgba(110, 231, 208, 0.22);
+  background: var(--drawer-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   box-shadow: 0 25px 80px rgba(0, 0, 0, 0.4);
   border-radius: 18px;
   padding: 24px;
-  color: #ecfbf8;
+  color: var(--ink);
 }
 
 .mod-superadmin .ua-detail-grid {
@@ -844,12 +844,12 @@
   gap: 8px;
   padding: 14px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .mod-superadmin .ua-detail-grid span {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
 }
 

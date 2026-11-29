@@ -464,10 +464,6 @@ export default function ModuleManagement() {
     <div className="mm-page">
       <div className="mm-header">
         <div>
-          <div className="mm-eyebrow">
-            SUPER ADMIN / PLATFORM CONTROL
-          </div>
-          <h1>Module Management</h1>
           <p>
             Manage platform modules, tenant access and subscription entitlements.
           </p>

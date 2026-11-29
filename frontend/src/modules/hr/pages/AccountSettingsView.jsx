@@ -128,7 +128,6 @@ export const AccountSettingsView = ({ currentUser, onLogout, onTriggerToast }) =
       {/* Page Title & Navigation Pills */}
       <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border border-line">
         <div>
-          <h2 className="font-display font-bold text-xl text-ink">Account & Security Settings</h2>
           <p className="text-xs text-muted">Manage your authentication credentials, multi-factor settings, and preferences</p>
         </div>
 

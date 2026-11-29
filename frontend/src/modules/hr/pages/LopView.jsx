@@ -56,20 +56,12 @@ export const LopView = ({ currentUser, onTriggerToast, setCurrentRoute }) => {
       {/* Top Header Card */}
       <div className="glass-card !p-5 border border-line flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs text-muted font-data mb-1">
-            <span className="hover:text-ink cursor-pointer" onClick={() => setCurrentRoute?.("overview")}>Dashboard</span>
-            <span>/</span>
-            <span className="text-accent font-semibold">Loss of Pay (LOP) Management</span>
-          </div>
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-display font-extrabold text-ink tracking-tight">
-              Loss of Pay (LOP) Management
-            </h1>
             <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent/20 text-accent border border-accent/30 font-data">
               Manual Policy
             </span>
           </div>
-          <p className="text-xs text-muted mt-1 max-w-xl">
+          <p className="text-xs text-muted mt-1.5 max-w-xl">
             Controlled manual recording, approvals, and payroll deduction adjustments for Indian enterprise operations.
           </p>
         </div>

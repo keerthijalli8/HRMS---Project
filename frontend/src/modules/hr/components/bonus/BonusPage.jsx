@@ -166,14 +166,11 @@ export const BonusPage = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display font-extrabold text-xl sm:text-2xl text-ink">
-                  Bonus &amp; Incentive Allocation
-                </h1>
                 <span className="px-2 py-0.5 rounded-full bg-accent/20 border border-accent/40 text-accent text-[10px] font-bold uppercase tracking-wider">
                   Selective Disbursal
                 </span>
               </div>
-              <p className="text-xs text-muted mt-0.5">
+              <p className="text-xs text-muted mt-1">
                 Allocate discretionary, festive, and performance awards to selected employees with instant payroll integration.
               </p>
             </div>

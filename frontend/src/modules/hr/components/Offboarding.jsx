@@ -167,8 +167,7 @@ export function Offboarding({ onTriggerToast }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-ink">Employee Offboarding</h1>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="text-xs text-muted">
             Manage resignations, department clearance checklists, and historical exit records.
           </p>
         </div>

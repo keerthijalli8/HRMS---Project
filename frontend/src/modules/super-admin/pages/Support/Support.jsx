@@ -926,10 +926,6 @@ export default function Support() {
     <div className="sup-page">
       <div className="sup-header">
         <div>
-          <div className="sup-eyebrow">
-            SUPER ADMIN / CUSTOMER OPERATIONS
-          </div>
-          <h1>Support Management</h1>
           <p>Customer support cases and tenant issue tracking.</p>
         </div>
 

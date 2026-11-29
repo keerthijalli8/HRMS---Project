@@ -3,20 +3,17 @@
   display: grid;
   place-items: center;
   padding: 28px;
-  color: #ecfbf8;
-  background:
-    radial-gradient(ellipse at 10% 5%, rgba(15, 74, 82, .68), transparent 55%),
-    radial-gradient(ellipse at 90% 10%, rgba(58, 42, 122, .58), transparent 55%),
-    #06141c;
+  color: var(--ink);
+  background: transparent;
   font-family: "Manrope", sans-serif;
 }
 
 .mod-superadmin .company-public-card {
   width: min(100%, 500px);
   padding: 36px;
-  border: 1px solid rgba(255,255,255,.13);
+  border: 1px solid var(--line);
   border-radius: 24px;
-  background: rgba(255,255,255,.065);
+  background: var(--surface);
   backdrop-filter: blur(20px);
   box-shadow: 0 24px 70px rgba(0,0,0,.32);
 }
@@ -28,13 +25,13 @@
   place-items: center;
   margin-bottom: 20px;
   border-radius: 15px;
-  color: #061b1c;
-  background: #6ee7d0;
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .mod-superadmin .company-public-eyebrow,
 .mod-superadmin .company-section-eyebrow {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .13em;
@@ -47,7 +44,7 @@
 }
 
 .mod-superadmin .company-public-card > p {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -59,7 +56,7 @@
 }
 
 .mod-superadmin .company-activation-form label {
-  color: #c4d8d7;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
 }
@@ -72,11 +69,11 @@
   min-width: 0;
   min-height: 42px;
   padding: 10px 12px;
-  border: 1px solid rgba(255,255,255,.13);
+  border: 1px solid var(--line);
   border-radius: 10px;
   outline: 0;
-  color: #ecfbf8;
-  background: rgba(2,14,20,.62);
+  color: var(--ink);
+  background: var(--input-bg);
   font: inherit;
 }
 
@@ -96,7 +93,7 @@
   padding: 0 15px;
   border: 1px solid transparent;
   border-radius: 10px;
-  color: #06201c;
+  color: var(--on-accent);
   background: var(--company-button, #6ee7d0);
   font: inherit;
   font-size: 12px;
@@ -117,12 +114,12 @@
 }
 
 .mod-superadmin .company-form-message.error {
-  color: #ff9ca6;
+  color: var(--bad);
 }
 
 .mod-superadmin .company-form-message.success,
 .mod-superadmin .company-activation-success {
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .company-activation-success {
@@ -131,23 +128,23 @@
   gap: 9px;
   margin-top: 20px;
   padding: 12px;
-  border: 1px solid rgba(110,231,208,.25);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 10px;
-  background: rgba(110,231,208,.08);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   font-size: 12px;
 }
 
 .mod-superadmin .company-public-back {
   display: inline-block;
   margin-top: 18px;
-  color: #a4c0bf;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .mod-superadmin .company-demo-note {
   margin-top: 22px !important;
   padding-top: 14px;
-  border-top: 1px solid rgba(255,255,255,.1);
+  border-top: 1px solid var(--line);
   font-size: 10px !important;
 }
 
@@ -156,8 +153,7 @@
   display: grid;
   grid-template-columns: minmax(180px, var(--company-sidebar-width, 236px)) minmax(0, 1fr);
   color: var(--company-text, #ecfbf8);
-  background:
-    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--company-primary, #6ee7d0) 10%, transparent), transparent 55%),
+  background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--company-primary, #6ee7d0) 10%, transparent), transparent 55%),
     var(--company-background, #071820);
   font-family: var(--company-font, "Manrope"), sans-serif;
   font-size: var(--company-font-size, 14px);
@@ -256,13 +252,13 @@
 
 .mod-superadmin .company-signout {
   margin-top: auto;
-  border: 1px solid rgba(255,255,255,.08);
+  border: 1px solid var(--line);
   cursor: pointer;
 }
 
 .mod-superadmin .company-collapse-toggle {
   min-height: 34px;
-  border: 1px solid rgba(255,255,255,.12);
+  border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--company-menu-text);
   background: transparent;
@@ -280,7 +276,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 26px;
-  border-bottom: 1px solid rgba(255,255,255,.1);
+  border-bottom: 1px solid var(--line);
   background: var(--company-header, var(--company-sidebar));
 }
 
@@ -528,13 +524,13 @@
   max-width: 700px;
   margin: 5vh auto;
   padding: 28px;
-  border: 1px solid rgba(255,255,255,.12);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: rgba(255,255,255,.045);
+  background: var(--surface);
 }
 
 .mod-superadmin .company-restricted > svg {
-  color: #ff9ca6;
+  color: var(--bad);
 }
 
 .mod-superadmin .company-restricted h1 {
@@ -543,7 +539,7 @@
 
 .mod-superadmin .company-restricted p {
   margin-bottom: 18px;
-  color: #a6c0bf;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -570,7 +566,7 @@
 }
 
 .mod-superadmin .company-demo-panel span {
-  color: #a6c0bf;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -624,7 +620,7 @@
   flex-direction: row;
   align-items: center;
   border-right: 0;
-  border-bottom: 1px solid rgba(255,255,255,.1);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .company-shell.menu-horizontal-navigation .company-nav {
@@ -674,10 +670,10 @@
   justify-content: center;
   gap: 7px;
   padding: 0 12px;
-  border: 1px solid rgba(255,255,255,.14);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: #c5d8d6;
-  background: rgba(255,255,255,.045);
+  color: var(--ink);
+  background: var(--surface);
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
@@ -689,9 +685,9 @@
   margin-bottom: 15px;
   padding: 5px;
   overflow-x: auto;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
   scrollbar-width: thin;
 }
 
@@ -701,7 +697,7 @@
   padding: 0 12px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: #a9c2c0;
+  color: var(--muted);
   background: transparent;
   font-size: 10px;
   font-weight: 700;
@@ -724,8 +720,8 @@
 }
 
 .mod-superadmin .company-builder-message.error {
-  color: #ff9ca6;
-  border-color: rgba(255,156,166,.25);
+  color: var(--bad);
+  border-color: var(--line);
   background: rgba(255,156,166,.06);
 }
 
@@ -740,9 +736,9 @@
 .mod-superadmin .company-theme-preview {
   min-width: 0;
   padding: 20px;
-  border: 1px solid rgba(255,255,255,.11);
+  border: 1px solid var(--line);
   border-radius: 15px;
-  background: rgba(255,255,255,.04);
+  background: var(--surface);
 }
 
 .mod-superadmin .company-builder-fields {
@@ -756,7 +752,7 @@
 
 .mod-superadmin .company-builder-fields > p,
 .mod-superadmin .company-builder-hint {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -764,7 +760,7 @@
 .mod-superadmin .company-field {
   display: grid;
   gap: 7px;
-  color: #c5d8d6;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 650;
 }
@@ -775,7 +771,7 @@
 
 .mod-superadmin .company-field input[type="file"] {
   min-width: 0;
-  color: #a9c2c0;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -797,9 +793,9 @@
   align-items: center;
   gap: 8px;
   padding: 9px;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: #c5d8d6;
+  color: var(--ink);
   font-size: 10px;
 }
 
@@ -807,7 +803,7 @@
   width: 34px;
   height: 31px;
   padding: 2px;
-  border: 1px solid rgba(255,255,255,.18);
+  border: 1px solid var(--line);
   border-radius: 6px;
   background: transparent;
 }
@@ -817,10 +813,10 @@
   width: 100%;
   height: 31px;
   padding: 0 6px;
-  border: 1px solid rgba(255,255,255,.13);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  color: #ecfbf8;
-  background: rgba(0,0,0,.2);
+  color: var(--ink);
+  background: var(--input-bg);
   font-size: 10px;
 }
 
@@ -831,7 +827,7 @@
 
 .mod-superadmin .company-font-sample {
   padding: 18px;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 10px;
 }
 
@@ -845,7 +841,7 @@
 .mod-superadmin .company-upload-row > label {
   display: grid;
   gap: 7px;
-  color: #c5d8d6;
+  color: var(--ink);
   font-size: 11px;
 }
 
@@ -855,9 +851,9 @@
   place-items: center;
   padding: 7px;
   overflow: hidden;
-  border: 1px dashed rgba(255,255,255,.15);
+  border: 1px dashed var(--line);
   border-radius: 9px;
-  color: #8ea9a8;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -877,7 +873,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 9px;
 }
 
@@ -887,7 +883,7 @@
   align-items: center;
   gap: 8px;
   flex: 1;
-  color: #c5d8d6;
+  color: var(--ink);
   font-size: 10px;
 }
 
@@ -896,7 +892,7 @@
 }
 
 .mod-superadmin .company-widget-options small {
-  color: #8ea9a8;
+  color: var(--muted);
   text-align: right;
   font-size: 9px;
 }
@@ -911,9 +907,9 @@
   height: 26px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  color: #a9c2c0;
+  color: var(--muted);
   background: transparent;
 }
 
@@ -924,10 +920,10 @@
 
 .mod-superadmin .company-domain-preview {
   padding: 12px;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 9px;
   color: var(--company-primary);
-  background: rgba(0,0,0,.18);
+  background: var(--surface);
   font-family: ui-monospace, Consolas, monospace;
   font-size: 11px;
   overflow-wrap: anywhere;
@@ -948,22 +944,22 @@
   display: flex;
   justify-content: space-between;
   padding: 12px;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 9px;
   font-size: 10px;
 }
 
 .mod-superadmin .company-domain-status span {
-  color: #91abaa;
+  color: var(--muted);
 }
 
 .mod-superadmin .company-email-preview {
   display: grid;
   gap: 9px;
   padding: 13px;
-  border: 1px solid rgba(255,255,255,.12);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(0,0,0,.18);
+  background: var(--surface);
 }
 
 .mod-superadmin .company-email-preview > span {
@@ -979,14 +975,14 @@
 
 .mod-superadmin .company-email-preview pre {
   white-space: pre-wrap;
-  color: #b6ccca;
+  color: var(--muted);
   font: inherit;
   font-size: 10px;
   line-height: 1.6;
 }
 
 .mod-superadmin .company-template-placeholders {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.6;
 }
@@ -1158,7 +1154,7 @@
     min-height: auto;
     position: static;
     border: 0;
-    border-bottom: 1px solid rgba(255,255,255,.1);
+    border-bottom: 1px solid var(--line);
   }
 
   .mod-superadmin .company-shell.sidebar-right .company-main,

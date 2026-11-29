@@ -369,7 +369,6 @@ export default function Settings() {
     <div className="st-page">
       <div className="st-heading" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
         <div>
-          <h1>Settings</h1>
           <p>
             Manage platform configuration, profile settings,
             roles, permissions and security.

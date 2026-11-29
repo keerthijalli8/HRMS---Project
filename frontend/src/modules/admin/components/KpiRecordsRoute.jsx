@@ -102,7 +102,6 @@ export default function KpiRecordsRoute({ module, children }) {
     >
       <header className="kpi-records-header">
         <div>
-          <span>{pageTitles[module] || "Dashboard"} · KPI Records</span>
           <h1>{title}</h1>
           <p>Records filtered for the selected KPI.</p>
         </div>

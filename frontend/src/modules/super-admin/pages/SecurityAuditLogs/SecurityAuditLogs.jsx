@@ -576,10 +576,6 @@ export default function SecurityAuditLogs() {
     <div className="sal-page">
       <div className="sal-header">
         <div>
-          <div className="sal-breadcrumb">
-            Super Admin / Security & Audit Logs
-          </div>
-          <h1>Security & Audit Logs</h1>
           <p>
             Review platform-level administrative activities and security events.
           </p>

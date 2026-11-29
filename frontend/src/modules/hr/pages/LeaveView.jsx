@@ -85,10 +85,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
             <Icon name="briefcase" className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="font-display font-bold text-lg sm:text-xl text-ink leading-tight">
-              Leave & Holiday Management
-            </h2>
-            <p className="text-[11.5px] text-muted mt-0.5">
+            <p className="text-[11.5px] text-muted">
               {isPrivileged
                 ? "Apply for leave, review team requests, and manage official company holidays."
                 : "Apply for time off, track approval status, and view upcoming holidays."}

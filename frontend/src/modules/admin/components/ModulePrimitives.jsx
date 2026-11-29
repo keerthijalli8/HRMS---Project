@@ -1,12 +1,11 @@
 import { ArrowUpRight } from "lucide-react";
 
-export function PageHeader({ eyebrow, title, description, action }) {
+export function PageHeader({ description, action }) {
+  if (!description && !action) return null;
   return (
     <header className="module-page-header d-flex flex-wrap">
       <div>
-        <span className="module-eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {action}
     </header>

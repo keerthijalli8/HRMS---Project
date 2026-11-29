@@ -54,10 +54,7 @@ export default function Departments() {
   return (
     <div className="departments-page">
       <header className="departments-header">
-        <div>
-          <span className="org-breadcrumb">HRMS / ADMIN / DEPARTMENTS</span>
-          <h1>Departments</h1>
-        </div>
+        <div />
         <div className="departments-header-actions">
           <button type="button" className="department-add-btn secondary" onClick={exportDepartments}>
             <Download size={17} /> Export CSV

@@ -789,7 +789,7 @@ td {
 
 :is(.team-lead-module, .team-lead-module-portal)
 .glass-card-hover:hover {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 /* ============================================================
@@ -1069,11 +1069,11 @@ html.light :is(.team-lead-module, .team-lead-module-portal) .glass-pill {
   border-color: rgba(15, 23, 42, 0.14);
 }
 
-:root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"], [class*="bg-[#0c232d]"], [class*="bg-[#091c26]"]),
-html.light :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"], [class*="bg-[#0c232d]"], [class*="bg-[#091c26]"]) {
-  background-color: #ffffff !important;
-  color: #000000 !important;
-  border-color: rgba(15, 23, 42, 0.18) !important;
+:root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#10242e]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"], [class*="bg-[#0c232d]"], [class*="bg-[#091c26]"]),
+html.light :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#10242e]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"], [class*="bg-[#0c232d]"], [class*="bg-[#091c26]"]) {
+  background-color: var(--drawer-bg, #ffffff) !important;
+  color: var(--ink, #000000) !important;
+  border-color: var(--line, rgba(15, 23, 42, 0.18)) !important;
 }
 
 :root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"]) .text-white,
@@ -1100,5 +1100,5 @@ html.light :is(.team-lead-module, .team-lead-module-portal) select option {
 
 :is(.team-lead-module, .team-lead-module-portal) .kpi-card:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }

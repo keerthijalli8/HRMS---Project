@@ -355,10 +355,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
                 <Icon name="users" className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="font-display font-bold text-lg sm:text-xl text-ink leading-tight">
-                  Teams & Directory
-                </h2>
-                <p className="text-[11.5px] text-muted mt-0.5">
+                <p className="text-[11.5px] text-muted">
                   Departments, workforce directory, and reporting hierarchy
                 </p>
               </div>

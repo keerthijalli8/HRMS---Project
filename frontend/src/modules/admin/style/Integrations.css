@@ -1,12 +1,12 @@
 .mod-admin .integrations-page { position: relative; }
 .mod-admin .integration-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .mod-admin .integration-metric { width: 100%; border: 1px solid var(--line); text-align: left; cursor: pointer; }
-.mod-admin .integration-metric:hover { border-color: var(--brand-logo, #e7173d); transform: none; }
+.mod-admin .integration-metric:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); transform: none; }
 .mod-admin .integration-tabs { display: flex; gap: 6px; margin-bottom: 16px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .mod-admin .integration-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
 .mod-admin .integration-tabs button.active { background: var(--surface2); color: var(--accent); }
 .mod-admin .integration-toolbar { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; }
-.mod-admin .integration-toolbar select { min-height: 39px; max-width: 220px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: #10232c; color: var(--ink); font: inherit; font-size: 11px; }
+.mod-admin .integration-toolbar select { min-height: 39px; max-width: 220px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--input-bg); color: var(--ink); font: inherit; font-size: 11px; }
 .mod-admin .integration-search { display: flex; align-items: center; gap: 8px; min-width: 200px; flex: 1; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); }
 .mod-admin .integration-search input { width: 100%; min-height: 37px; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 11px; }
 .mod-admin .integrations-table { min-width: 980px; }
@@ -22,8 +22,8 @@
 .mod-admin .integration-webhook svg { color: var(--accent); }
 .mod-admin .integration-webhook span,
 .mod-admin .integration-webhook em { color: var(--muted); font-size: 10px; font-style: normal; }
-.mod-admin .integration-modal-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(4,15,20,.72); backdrop-filter: blur(8px); }
-.mod-admin .integration-modal { width: min(720px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: #10232c; box-shadow: 0 24px 70px rgba(0,0,0,.35); }
+.mod-admin .integration-modal-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--overlay-bg); backdrop-filter: blur(8px); }
+.mod-admin .integration-modal { width: min(720px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--drawer-bg); box-shadow: 0 24px 70px rgba(0,0,0,.35); }
 .mod-admin .integration-modal .module-card-heading { margin-bottom: 16px; }
 .mod-admin .integration-modal .module-card-heading > .module-icon-button { flex: 0 0 auto; }
 .mod-admin .integration-modal .module-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

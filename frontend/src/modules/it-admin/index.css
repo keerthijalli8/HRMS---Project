@@ -301,7 +301,7 @@
 
 .mod-it [class~="dashboard-metric-card"]:hover {
   transform: none;
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 .mod-it [class~="dashboard-metric-card--compact"] {
@@ -752,7 +752,7 @@ html.light .mod-it [class~="dashboard-metric-card"] {
 
 :root[data-theme="light"] .mod-it [class~="dashboard-metric-card"]:hover,
 html.light .mod-it [class~="dashboard-metric-card"]:hover {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
 :root[data-theme="light"] .mod-it thead,

@@ -565,8 +565,6 @@ function Settings() {
     <div className="settings-page">
       <header className="settings-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
         <div>
-          <span className="settings-eyebrow">HRMS / ADMIN / SETTINGS</span>
-          <h1>System Settings</h1>
           <p>Manage organization preferences and administrator settings.</p>
         </div>
 

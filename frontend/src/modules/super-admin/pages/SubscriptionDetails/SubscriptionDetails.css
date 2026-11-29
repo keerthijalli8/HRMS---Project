@@ -1,6 +1,6 @@
 .mod-superadmin .subscription-page {
   width: 100%;
-  color: #ecfbf8;
+  color: var(--ink);
   animation: subscriptionFade 0.35s ease;
 }
 
@@ -14,7 +14,7 @@
 }
 
 .mod-superadmin .subscription-eyebrow {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.8px;
@@ -29,7 +29,7 @@
 .mod-superadmin .subscription-page-heading p,
 .mod-superadmin .subscription-section-heading p {
   margin: 0;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -42,9 +42,9 @@
   gap: 8px;
   margin-bottom: 20px;
   padding: 7px;
-  border: 1px solid rgba(255,255,255,.08);
+  border: 1px solid var(--line);
   border-radius: 15px;
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
   backdrop-filter: blur(18px) saturate(140%);
 }
 
@@ -57,7 +57,7 @@
   padding: 8px 13px;
   border: 1px solid transparent;
   border-radius: 30px;
-  color: #9db9bb;
+  color: var(--muted);
   background: transparent;
   font-family: inherit;
   font-size: 11px;
@@ -70,9 +70,9 @@
 }
 
 .mod-superadmin .subscription-pill.active {
-  color: #061b1c;
-  border-color: rgba(110,231,208,.65);
-  background: linear-gradient(120deg,#6ee7d0,#50cbb8);
+  color: var(--on-accent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: var(--accent);
   box-shadow: 0 5px 18px rgba(110,231,208,.13);
 }
 
@@ -83,14 +83,14 @@
   place-items: center;
   padding: 0 5px;
   border-radius: 20px;
-  color: #6ee7d0;
-  background: rgba(110,231,208,.12);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   font-size: 9px;
 }
 
 .mod-superadmin .subscription-pill.active small {
-  color: #062522;
-  background: rgba(0,0,0,.1);
+  color: var(--on-accent);
+  background: var(--surface2);
 }
 
 /* Main KPI cards */
@@ -108,10 +108,10 @@
   gap: 11px;
   min-width: 0;
   padding: 16px 13px;
-  border: 1px solid rgba(255,255,255,.09);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  color: #ecfbf8;
-  background: rgba(255,255,255,.055);
+  color: var(--ink);
+  background: var(--surface);
   backdrop-filter: blur(18px) saturate(140%);
   text-align: left;
   cursor: pointer;
@@ -119,19 +119,19 @@
 }
 
 .mod-superadmin .subscription-stat-card:hover {
-  border-color: var(--brand-logo, #e7173d);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
   transform: none;
 }
 
 .mod-superadmin .subscription-stat-card.selected {
-  border-color: rgba(110,231,208,.55);
-  background: rgba(110,231,208,.08);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .mod-superadmin .subscription-stat-card span {
   display: block;
   margin-bottom: 7px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.4;
 }
@@ -152,23 +152,23 @@
 }
 
 .mod-superadmin .subscription-stat-icon.purple {
-  color: #b2a4ff;
-  background: rgba(155,140,255,.14);
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
 }
 
 .mod-superadmin .subscription-stat-icon.mint {
-  color: #6ee7d0;
-  background: rgba(110,231,208,.13);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
 }
 
 .mod-superadmin .subscription-stat-icon.orange {
-  color: #f5c875;
-  background: rgba(245,200,117,.13);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .subscription-stat-icon.red {
-  color: #ff929d;
-  background: rgba(255,110,130,.13);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 /* Sections */
@@ -176,9 +176,9 @@
 .mod-superadmin .subscription-section {
   margin-bottom: 25px;
   overflow: hidden;
-  border: 1px solid rgba(255,255,255,.09);
+  border: 1px solid var(--line);
   border-radius: 19px;
-  background: rgba(255,255,255,.045);
+  background: var(--surface);
   backdrop-filter: blur(18px) saturate(140%);
   box-shadow: 0 18px 40px -22px rgba(0,0,0,.7);
 }
@@ -200,8 +200,8 @@
 .mod-superadmin .subscription-record-count {
   padding: 7px 11px;
   border-radius: 20px;
-  color: #6ee7d0;
-  background: rgba(110,231,208,.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
@@ -219,7 +219,7 @@
 
 .mod-superadmin .subscription-active-filters {
   margin: -7px 23px 17px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -230,10 +230,10 @@
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #9db9bb;
-  background: rgba(0,0,0,.13);
+  color: var(--muted);
+  background: var(--input-bg);
 }
 
 .mod-superadmin .subscription-search {
@@ -247,13 +247,13 @@
   min-width: 0;
   border: 0;
   outline: 0;
-  color: #ecfbf8;
+  color: var(--ink);
   background: transparent;
   font-size: 11px;
 }
 
 .mod-superadmin .subscription-search input::placeholder {
-  color: #789496;
+  color: var(--muted);
 }
 
 .mod-superadmin .subscription-select select {
@@ -263,8 +263,8 @@
 
 .mod-superadmin .subscription-select option,
 .mod-superadmin .subscription-form select option {
-  color: #ecfbf8;
-  background: #10262e;
+  color: var(--ink);
+  background: var(--drawer-bg);
 }
 
 .mod-superadmin .subscription-csv-btn {
@@ -274,10 +274,10 @@
   justify-content: center;
   gap: 8px;
   padding: 0 14px;
-  border: 1px solid rgba(110,231,208,.3);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 10px;
-  color: #6ee7d0;
-  background: rgba(110,231,208,.08);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -287,8 +287,8 @@
 }
 
 .mod-superadmin .subscription-csv-btn:hover:not(:disabled) {
-  color: #061b1c;
-  background: #6ee7d0;
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .mod-superadmin .subscription-csv-btn:disabled {
@@ -312,12 +312,12 @@
 }
 
 .mod-superadmin .subscription-table thead {
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .subscription-table th {
   padding: 14px 13px;
-  color: #8ca9ab;
+  color: var(--muted);
   font-size: 10px;
   letter-spacing: .5px;
   text-transform: uppercase;
@@ -325,30 +325,30 @@
 
 .mod-superadmin .subscription-table td {
   padding: 14px 13px;
-  border-top: 1px solid rgba(255,255,255,.055);
-  color: #c4d8d7;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
   font-size: 11px;
   vertical-align: middle;
 }
 
 .mod-superadmin .subscription-table tbody tr:hover {
-  background: rgba(255,255,255,.035);
+  background: var(--surface2);
 }
 
 .mod-superadmin .subscription-table td strong {
   display: block;
-  color: #ecfbf8;
+  color: var(--ink);
 }
 
 .mod-superadmin .subscription-table td small {
   display: block;
   margin-top: 5px;
-  color: #829fa1;
+  color: var(--muted);
   font-size: 10px;
 }
 
 .mod-superadmin .subscription-org-name {
-  color: #ecfbf8 !important;
+  color: var(--ink) !important;
   font-weight: 600;
 }
 
@@ -361,18 +361,18 @@
 }
 
 .mod-superadmin .subscription-plan-tag.starter {
-  color: #80caff;
-  background: rgba(100,180,255,.11);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .mod-superadmin .subscription-plan-tag.professional {
-  color: #b2a4ff;
-  background: rgba(155,140,255,.13);
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
 }
 
 .mod-superadmin .subscription-plan-tag.enterprise {
-  color: #6ee7d0;
-  background: rgba(110,231,208,.11);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .mod-superadmin .subscription-status {
@@ -399,21 +399,21 @@
 
 .mod-superadmin .subscription-status.active,
 .mod-superadmin .subscription-status.paid {
-  color: #6ee7d0;
-  background: rgba(110,231,208,.12);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .mod-superadmin .subscription-status.trial,
 .mod-superadmin .subscription-status.pending {
-  color: #f5c875;
-  background: rgba(245,200,117,.12);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .mod-superadmin .subscription-status.expired,
 .mod-superadmin .subscription-status.overdue,
 .mod-superadmin .subscription-status.cancelled {
-  color: #ff929d;
-  background: rgba(255,110,130,.12);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .subscription-actions {
@@ -429,20 +429,20 @@
   place-items: center;
   border: 0;
   border-radius: 8px;
-  color: #9db9bb;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
   transition: .2s;
 }
 
 .mod-superadmin .subscription-actions button:hover {
-  color: #6ee7d0;
-  background: rgba(110,231,208,.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .mod-superadmin .subscription-empty {
   padding: 35px !important;
-  color: #9db9bb !important;
+  color: var(--muted) !important;
   text-align: center;
 }
 
@@ -461,16 +461,16 @@
 
 .mod-superadmin .subscription-plan-card {
   padding: 19px;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 15px;
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
   cursor: pointer;
   transition: .25s ease;
 }
 
 .mod-superadmin .subscription-plan-card:hover {
-  border-color: rgba(110,231,208,.6);
-  background: rgba(110,231,208,.07);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
   transform: translateY(-4px);
 }
 
@@ -479,13 +479,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 700;
 }
 
 .mod-superadmin .subscription-plan-card-heading span:last-child {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 10px;
   font-weight: 500;
 }
@@ -497,7 +497,7 @@
 }
 
 .mod-superadmin .subscription-plan-card h3 small {
-  color: #9db9bb;
+  color: var(--muted);
   font-family: "Manrope",sans-serif;
   font-size: 10px;
   font-weight: 400;
@@ -505,7 +505,7 @@
 
 .mod-superadmin .subscription-annual-price {
   margin: 0 0 17px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -515,15 +515,15 @@
   gap: 11px;
   min-height: 120px;
   padding: 14px 0;
-  border-top: 1px solid rgba(255,255,255,.08);
-  border-bottom: 1px solid rgba(255,255,255,.08);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .mod-superadmin .subscription-features div {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #b9d0cd;
+  color: var(--ink);
   font-size: 10px;
 }
 
@@ -545,13 +545,13 @@
 
 .mod-superadmin .subscription-features svg {
   flex-shrink: 0;
-  color: #6ee7d0;
+  color: var(--accent);
 }
 
 .mod-superadmin .subscription-plan-assigned {
   display: block;
   margin-top: 14px;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -560,7 +560,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 13px;
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 11px;
   font-weight: 700;
 }
@@ -575,7 +575,7 @@
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgba(1,10,16,.8);
+  background: var(--overlay-bg);
   backdrop-filter: blur(8px);
 }
 
@@ -585,9 +585,9 @@
   max-height: 90vh;
   overflow-y: auto;
   padding: 25px;
-  border: 1px solid rgba(255,255,255,.13);
+  border: 1px solid var(--line);
   border-radius: 20px;
-  background: linear-gradient(145deg,#15323a,#0a1b27);
+  background: var(--drawer-bg, var(--card-bg));
   box-shadow: 0 25px 80px rgba(0,0,0,.55);
 }
 
@@ -604,7 +604,7 @@
 }
 
 .mod-superadmin .subscription-modal-header span {
-  color: #6ee7d0;
+  color: var(--accent);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -618,7 +618,7 @@
 
 .mod-superadmin .subscription-modal-header p {
   margin: 0;
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -627,10 +627,10 @@
   height: 35px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: #9db9bb;
-  background: rgba(255,255,255,.06);
+  color: var(--muted);
+  background: var(--surface);
   cursor: pointer;
 }
 
@@ -641,9 +641,9 @@
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 16px;
   padding: 18px;
-  border: 1px solid rgba(255,255,255,.08);
+  border: 1px solid var(--line);
   border-radius: 13px;
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .subscription-detail-grid > div {
@@ -653,12 +653,12 @@
 }
 
 .mod-superadmin .subscription-detail-grid span {
-  color: #8da9aa;
+  color: var(--muted);
   font-size: 10px;
 }
 
 .mod-superadmin .subscription-detail-grid strong {
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -673,18 +673,18 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px;
-  border: 1px solid rgba(110,231,208,.2);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
   border-radius: 11px;
-  background: rgba(110,231,208,.07);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
 }
 
 .mod-superadmin .subscription-live-total span {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .mod-superadmin .subscription-live-total strong {
-  color: #6ee7d0;
+  color: var(--accent);
   font-family: "Syne",sans-serif;
   font-size: 18px;
 }
@@ -694,9 +694,9 @@
 .mod-superadmin .subscription-history {
   margin-top: 20px;
   padding: 17px;
-  border: 1px solid rgba(255,255,255,.08);
+  border: 1px solid var(--line);
   border-radius: 13px;
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .subscription-history h3 {
@@ -704,13 +704,13 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 14px;
-  color: #6ee7d0;
+  color: var(--accent);
   font-family: "Syne",sans-serif;
   font-size: 13px;
 }
 
 .mod-superadmin .subscription-history > p {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -719,17 +719,17 @@
   flex-direction: column;
   gap: 5px;
   padding: 12px 0;
-  border-top: 1px solid rgba(255,255,255,.07);
+  border-top: 1px solid var(--line);
 }
 
 .mod-superadmin .subscription-history-item span,
 .mod-superadmin .subscription-history-item small {
-  color: #8da9aa;
+  color: var(--muted);
   font-size: 10px;
 }
 
 .mod-superadmin .subscription-history-item strong {
-  color: #ecfbf8;
+  color: var(--ink);
   font-size: 11px;
 }
 
@@ -745,7 +745,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #b8cecc;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 600;
 }
@@ -757,11 +757,11 @@
   box-sizing: border-box;
   min-height: 42px;
   padding: 10px 12px;
-  border: 1px solid rgba(255,255,255,.11);
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  color: #ecfbf8;
-  background: rgba(0,0,0,.2);
+  color: var(--ink);
+  background: var(--input-bg);
   font-size: 11px;
 }
 
@@ -773,7 +773,7 @@
 .mod-superadmin .subscription-form input:focus,
 .mod-superadmin .subscription-form select:focus,
 .mod-superadmin .subscription-form textarea:focus {
-  border-color: rgba(110,231,208,.65);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   box-shadow: 0 0 0 3px rgba(110,231,208,.07);
 }
 
@@ -786,9 +786,9 @@
   gap: 12px;
   margin-bottom: 20px;
   padding: 17px;
-  border: 1px solid rgba(255,255,255,.08);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255,255,255,.035);
+  background: var(--surface);
 }
 
 .mod-superadmin .subscription-comparison div {
@@ -798,33 +798,33 @@
 }
 
 .mod-superadmin .subscription-comparison span {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 10px;
 }
 
 .mod-superadmin .subscription-comparison strong {
-  color: #6ee7d0;
+  color: var(--accent);
   font-family: "Syne",sans-serif;
   font-size: 15px;
 }
 
 .mod-superadmin .subscription-comparison svg {
-  color: #9b8cff;
+  color: var(--accent2);
 }
 
 .mod-superadmin .subscription-change-note,
 .mod-superadmin .subscription-cancel-warning {
-  color: #9db9bb;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.6;
 }
 
 .mod-superadmin .subscription-cancel-warning {
   padding: 12px;
-  border: 1px solid rgba(255,146,157,.2);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #ffb0b8;
-  background: rgba(255,110,130,.07);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 /* Modal buttons */
@@ -836,7 +836,7 @@
   gap: 9px;
   margin-top: 20px;
   padding-top: 17px;
-  border-top: 1px solid rgba(255,255,255,.08);
+  border-top: 1px solid var(--line);
 }
 
 .mod-superadmin .subscription-btn {
@@ -854,20 +854,20 @@
 }
 
 .mod-superadmin .subscription-btn.primary {
-  color: #061b1c;
-  background: linear-gradient(120deg,#6ee7d0,#50cbb8);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .mod-superadmin .subscription-btn.secondary {
-  border-color: rgba(255,255,255,.12);
-  color: #b8cecc;
-  background: rgba(255,255,255,.05);
+  border-color: var(--line);
+  color: var(--muted);
+  background: var(--surface);
 }
 
 .mod-superadmin .subscription-btn.danger {
-  border-color: rgba(255,110,130,.2);
-  color: #ff929d;
-  background: rgba(255,110,130,.1);
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
 }
 
 .mod-superadmin .subscription-btn:hover {

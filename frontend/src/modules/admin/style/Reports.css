@@ -130,12 +130,12 @@
 }
 
 .mod-admin .reports-filters select option {
-  background: #10232c;
+  background: var(--drawer-bg);
   color: var(--ink);
 }
 
 .mod-admin .reports-filters input {
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 
 .mod-admin .reports-metrics {
@@ -376,8 +376,8 @@
 .mod-admin .audit-pagination div { display: flex; gap: 6px; }
 .mod-admin .audit-pagination button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); }
 .mod-admin .audit-pagination button:disabled { cursor: not-allowed; opacity: .35; }
-.mod-admin .audit-modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(1,9,13,.72); }
-.mod-admin .audit-modal { width: min(680px, 100%); max-height: 90vh; overflow: auto; padding: 22px; border: 1px solid rgba(196,230,231,.18); border-radius: 20px; background: #11262f; box-shadow: 0 24px 70px rgba(0,0,0,.45); }
+.mod-admin .audit-modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--overlay-bg); }
+.mod-admin .audit-modal { width: min(680px, 100%); max-height: 90vh; overflow: auto; padding: 22px; border: 1px solid var(--line); border-radius: 20px; background: var(--drawer-bg); box-shadow: 0 24px 70px rgba(0,0,0,.45); }
 .mod-admin .audit-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .mod-admin .audit-modal-header h2 { margin: 0; font-size: 22px; }
 .mod-admin .audit-modal-header button { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--ink); }

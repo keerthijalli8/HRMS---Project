@@ -762,12 +762,6 @@ export default function UsageAnalytics() {
     <div className="ua-page">
       <div className="ua-header">
         <div>
-          <div className="ua-eyebrow">
-            SUPER ADMIN / PLATFORM INSIGHTS
-          </div>
-
-          <h1>Usage & Analytics</h1>
-
           <p>
             Storage, API usage, active users and quota consumption.
           </p>

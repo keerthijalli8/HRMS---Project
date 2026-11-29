@@ -170,14 +170,11 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display font-bold text-ink text-base sm:text-lg">
-                  Holiday Calendar & Observances
-                </h1>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent/10 text-accent border border-accent/20">
                   {selectedYear} Schedule
                 </span>
               </div>
-              <p className="text-[12px] text-muted">
+              <p className="text-[12px] text-muted mt-1">
                 Statutory national, cultural festivals, and regional gazetted holidays for India IT hubs (Hyderabad & Telangana)
               </p>
             </div>

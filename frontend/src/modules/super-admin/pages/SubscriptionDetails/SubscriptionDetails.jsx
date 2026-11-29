@@ -865,10 +865,6 @@ export default function SubscriptionDetails() {
     <div className="subscription-page">
       <div className="subscription-page-heading">
         <div>
-          <span className="subscription-eyebrow">
-            SUPER ADMIN / SUBSCRIPTIONS
-          </span>
-          <h1>Subscription Management</h1>
           <p>
             Manage plans, renewals, upgrades, downgrades and cancellations.
           </p>

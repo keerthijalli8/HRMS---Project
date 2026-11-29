@@ -1230,15 +1230,7 @@ export function SecurityActivityPage() {
 
         <div>
 
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight flex items-center gap-2.5">
-
-            <IconShield className="w-6 h-6 text-sky-400" />
-
-            Security & Activity
-
-          </h2>
-
-          <p className="text-[13px] text-muted mt-1">
+          <p className="text-[13px] text-muted">
             Review login events, security alerts, administrator activity and user sessions.
           </p>
 

@@ -121,10 +121,6 @@ export function NetworkManagementPage() {
       {/* 1. Header & Quick Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight flex items-center gap-2.5">
-            <IconGlobe className="w-6 h-6 text-sky-400" />
-            <span>Network Infrastructure & Gateways</span>
-          </h2>
           <p className="text-[13px] text-muted">
             Enterprise switches, edge firewalls, hybrid cloud VPN tunnels, and campus Wi-Fi telemetry.
           </p>

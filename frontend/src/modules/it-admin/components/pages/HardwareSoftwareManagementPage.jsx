@@ -111,12 +111,6 @@ export function HardwareSoftwareManagementPage() {
     <div className="flex flex-col gap-5 w-full min-w-0 min-h-[calc(100vh-8rem)] animate-in fade-in-50 duration-150">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-col gap-2">
-          <h2 className="font-display font-bold text-[22px] text-ink tracking-tight">
-            {currentView === 'hardware' ? 'Hardware Telemetry'
-              : currentView === 'software' ? 'Software Governance'
-                : currentView === 'operations' ? 'Synchronized Device & Software Operations'
-                  : 'Software and Hardware Management'}
-          </h2>
           <p className="text-[14px] text-muted">
             {currentView === 'hardware'
               ? 'Review device inventory, assignments, specifications, and warranty coverage.'
