@@ -152,7 +152,7 @@ function ModuleSearchBar() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full sm:w-48 lg:w-64 order-last sm:order-none"
+      className="relative w-full sm:w-44 lg:w-48 xl:w-60 order-last sm:order-none shrink-0"
     >
       <label htmlFor={inputId} className="sr-only">
         Search dashboard modules
@@ -327,16 +327,16 @@ export function Header({ title = 'Overview', className = '' }) {
   const latestNotifications = notifications.slice(0, 8);
 
   return (
-    <header className={`flex flex-col gap-3 py-3 border-b border-line/30 mb-4 ${className}`}>
+    <header className={`flex flex-col gap-3 py-2.5 border-b border-line/30 mb-4 ${className}`}>
       {/* Top Bar */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
         {/* Page h1 */}
-        <h1 className="font-display font-bold text-[clamp(24px,3.4vw,34px)] text-ink leading-[1.05] tracking-tight">
+        <h1 className="font-display font-bold text-[clamp(20px,2.2vw,30px)] text-ink leading-tight tracking-tight min-w-0 truncate">
           {title}
         </h1>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap justify-between sm:justify-end shrink-0">
           <DashboardSwitcher />
 
           {/* Global Dashboard Module Search */}

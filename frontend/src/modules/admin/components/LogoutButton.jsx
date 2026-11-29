@@ -25,8 +25,8 @@ export default function LogoutButton({ className = "sidebar-logout" }) {
   return (
     <>
       <button type="button" className={className} onClick={() => setConfirming(true)}>
-        <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
-        <span>Logout</span>
+        <LogOut size={15} strokeWidth={1.8} aria-hidden="true" />
+        <span>Sign out</span>
       </button>
       {confirming && createPortal(
         <div className="mod-admin" data-tpl="glass" data-bs-theme={theme} onPointerDown={(event) => event.stopPropagation()}>

@@ -217,9 +217,8 @@
 
 .mod-superadmin button.sup-stat-card:hover,
 .mod-superadmin button.sup-stat-card:focus-visible {
-  border-color: rgba(110, 231, 208, 0.4);
-  background: rgba(110, 231, 208, 0.08);
-  transform: translateY(-2px);
+  border-color: var(--brand-logo, #e7173d);
+  transform: none;
   outline: none;
 }
 

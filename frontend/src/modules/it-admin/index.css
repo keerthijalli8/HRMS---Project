@@ -48,7 +48,7 @@
   --radius: 22px;
   --pad: 20px;
   --gap: 14px;
-  --rail: 280px;
+  --rail: 236px;
   --h-weight: 700;
 
   /* GLASS SHADOWS */
@@ -115,16 +115,11 @@
    ============================================================ */
 
 .mod-it aside[aria-label="IT Administration Navigation Sidebar"] {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(18, 46, 58, 0.88) 0%,
-      rgba(8, 28, 38, 0.95) 100%
-    ) !important;
+  background: transparent !important;
   border-right: 1px solid var(--line) !important;
-  backdrop-filter: blur(24px) saturate(135%);
-  -webkit-backdrop-filter: blur(24px) saturate(135%);
-  box-shadow: 8px 0 32px rgba(0, 0, 0, 0.12);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 
 /* ACTIVE SIDEBAR MODULE */
@@ -301,10 +296,12 @@
   box-shadow: var(--card-shadow);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
+  transition: border-color 0.2s ease;
 }
 
 .mod-it [class~="dashboard-metric-card"]:hover {
-  border-color: rgba(97, 216, 196, 0.32);
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-it [class~="dashboard-metric-card--compact"] {
@@ -313,12 +310,17 @@
 
 .mod-it [class~="dashboard-metric-label"] {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .mod-it [class~="dashboard-metric-value"] {
   color: var(--ink);
-  font-size: clamp(26px, 2.6vw, 34px);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 700;
 }
 
 .mod-it [class~="dashboard-metric-detail"] {
@@ -673,7 +675,7 @@ html.light .mod-it[data-tpl="glass"] {
   --surface: rgba(255, 255, 255, 0.92);
   --surface2: rgba(241, 245, 249, 0.96);
   --glass-panel: rgba(255, 255, 255, 0.98);
-  --glass-sidebar: rgba(255, 255, 255, 0.92);
+  --glass-sidebar: transparent;
   --ink: #000000;
   --muted: #1e293b;
   --line: rgba(15, 23, 42, 0.18);
@@ -692,9 +694,9 @@ html.light .mod-it[data-tpl="glass"] {
 
 :root[data-theme="light"] .mod-it aside[aria-label="IT Administration Navigation Sidebar"],
 html.light .mod-it aside[aria-label="IT Administration Navigation Sidebar"] {
-  background: rgba(255, 255, 255, 0.92) !important;
+  background: transparent !important;
   border-right: 1px solid var(--line) !important;
-  box-shadow: 8px 0 28px rgba(15, 23, 42, 0.08);
+  box-shadow: none !important;
 }
 
 :root[data-theme="light"] .mod-it input[aria-label="Search IT administration records"],
@@ -746,6 +748,11 @@ html.light .mod-it #profile-menu-button {
 :root[data-theme="light"] .mod-it [class~="dashboard-metric-card"],
 html.light .mod-it [class~="dashboard-metric-card"] {
   background: rgba(255, 255, 255, 0.94);
+}
+
+:root[data-theme="light"] .mod-it [class~="dashboard-metric-card"]:hover,
+html.light .mod-it [class~="dashboard-metric-card"]:hover {
+  border-color: var(--brand-logo, #e7173d);
 }
 
 :root[data-theme="light"] .mod-it thead,

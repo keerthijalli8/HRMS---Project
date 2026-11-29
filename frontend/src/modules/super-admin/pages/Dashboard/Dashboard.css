@@ -32,16 +32,22 @@
   width: 100%;
   min-width: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
 }
 
 .mod-superadmin .dash-eyebrow {
-  margin-bottom: 9px;
+  margin-bottom: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -50,17 +56,17 @@
 .mod-superadmin .dash-welcome h1 {
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: clamp(28px, 3.2vw, 40px);
+  font-size: clamp(18px, 1.8vw, 24px);
   font-weight: 700;
-  line-height: 1.12;
+  line-height: 1.25;
   text-wrap: balance;
 }
 
 .mod-superadmin .dash-welcome p {
   max-width: 65ch;
-  margin-top: 9px;
+  margin-top: 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
@@ -71,8 +77,9 @@
 .mod-superadmin .dash-quick-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 9px;
-  margin-bottom: 20px;
+  margin-bottom: 0;
 }
 
 .mod-superadmin .dash-quick-actions button {
@@ -103,8 +110,10 @@
 }
 
 .mod-superadmin .dash-quick-actions button:first-child:hover {
-  color: var(--on-accent);
-  background: #82f1dd;
+  color: #ffffff;
+  background: var(--brand-logo, #e7173d);
+  border-color: var(--brand-logo-deep, #de032d);
+  box-shadow: 0 8px 20px -6px rgba(231, 23, 61, 0.45);
 }
 
 /* =========================================
@@ -244,10 +253,8 @@
 
 .mod-superadmin .dash-kpi-card:hover,
 .mod-superadmin .dash-security-summary-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--accent);
-  background: var(--surface2);
-  box-shadow: 0 20px 42px -22px rgba(0, 0, 0, 0.85);
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-superadmin .dash-kpi-card:focus-visible {
@@ -299,7 +306,7 @@
 }
 
 .mod-superadmin .dash-kpi-card:hover .kpi-open-icon {
-  color: var(--accent);
+  color: var(--brand-logo, #e7173d);
   transform: translate(2px, -2px);
 }
 
@@ -1429,7 +1436,7 @@
 
 @media (max-width: 520px) {
   .mod-superadmin .dash-welcome h1 {
-    font-size: 28px;
+    font-size: 20px;
   }
 
   .mod-superadmin .dash-kpi-grid,

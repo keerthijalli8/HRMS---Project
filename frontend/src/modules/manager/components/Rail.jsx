@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { BrandLogo } from '../../../components/BrandLogo.jsx';
 import {
   Home,
@@ -16,11 +16,9 @@ import {
   BarChart3,
   User,
   Settings,
-  LogOut,
   FolderKanban,
   Receipt,
 } from 'lucide-react';
-import Avatar from './Avatar';
 
 const NAV_GROUPS = [
   {
@@ -73,13 +71,8 @@ const NAV_GROUPS = [
 ];
 
 export default function Rail({
-  onNavigate,
-  onOpenUserDetail,
   pendingCounts = { leavePending: 3, unreadNotifs: 7 },
-  managerProfile,
-  onSignOut,
 }) {
-  const navigate = useNavigate();
   return (
     <aside
       className="w-full md:w-[236px] md:sticky md:top-0 md:h-screen flex flex-col justify-between py-2 md:py-4 px-3 md:px-0 z-30 shrink-0"
@@ -88,9 +81,9 @@ export default function Rail({
       {/* Top Section: Brand + Scrollable Nav */}
       <div className="flex flex-col gap-3 min-h-0 flex-1 overflow-hidden">
         {/* Brand Header: Technomold Corporate Logo (Top Left Corner) */}
-        <div className="flex items-center px-3 py-2 shrink-0 select-none">
+        <div className="flex items-center px-4 py-2 shrink-0 select-none">
           <BrandLogo
-            className="h-8 md:h-9 w-auto max-w-[200px] object-contain block drop-shadow-sm"
+            className="block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none"
           />
         </div>
 
@@ -152,56 +145,6 @@ export default function Rail({
             </div>
           ))}
         </nav>
-      </div>
-
-      {/* Pinned Bottom User Pill & Sign Out Pill */}
-      <div className="pt-3 pb-1 px-2 border-t border-line/40 flex flex-col gap-2 shrink-0">
-        {/* Profile Pill Button */}
-        <button
-          type="button"
-          onClick={() => {
-            if (onNavigate) onNavigate('/manager/profile');
-            else if (onOpenUserDetail) onOpenUserDetail();
-            else navigate('/manager/profile');
-          }}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-full border border-line/80 hover:border-accent/60 bg-surface/30 hover:bg-surface2/60 transition-all select-none text-left group cursor-pointer shadow-sm"
-          title="Open Profile"
-        >
-          {managerProfile?.photoUrl ? (
-            <img
-              src={managerProfile.photoUrl}
-              alt={managerProfile.name || 'Lokesh Kumar'}
-              className="w-9 h-9 rounded-full object-cover ring-1 ring-accent shrink-0"
-            />
-          ) : (
-            <div
-              className="w-9 h-9 rounded-full flex items-center justify-center font-display font-bold text-white text-[13px] shrink-0 select-none shadow-sm"
-              style={{ backgroundColor: '#548a28' }}
-              aria-label={managerProfile?.name || 'Lokesh Kumar'}
-            >
-              LK
-            </div>
-          )}
-          <div className="flex flex-col min-w-0 leading-tight">
-            <span className="font-display font-bold text-[13.5px] text-ink truncate group-hover:text-accent transition-colors">
-              {managerProfile?.name || 'Lokesh Kumar'}
-            </span>
-            <span className="text-[11.5px] text-muted truncate mt-0.5 font-normal">
-              {managerProfile?.designation || 'Frontend Developer'}
-            </span>
-          </div>
-        </button>
-
-        {/* Sign Out Pill Button */}
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full border border-line/80 hover:border-bad/60 hover:text-bad bg-surface/30 hover:bg-bad/10 text-muted transition-all select-none text-[13px] font-medium cursor-pointer shadow-sm"
-          title="Sign out"
-        >
-          <LogOut size={14} strokeWidth={1.8} className="shrink-0" />
-          <span>Sign out</span>
-        </button>
       </div>
     </aside>
   );

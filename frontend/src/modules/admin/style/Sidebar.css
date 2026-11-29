@@ -6,10 +6,10 @@
   width: 100%;
   height: 100vh;
   flex-direction: column;
-  padding: 10px 0 16px;
+  padding: 6px 0 14px;
   overflow: hidden;
   border-right: 1px solid var(--line);
-  background: rgba(3, 20, 27, 0.88);
+  background: transparent;
   color: var(--ink);
   font-family: var(--font-body);
 }
@@ -18,23 +18,22 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 8px 20px;
+  padding: 6px 8px 10px;
   /* Let the logo sit directly on the sidebar's Monsoon Glass surface. */
   border: 0 !important;
   outline: 0;
   background: transparent !important;
   box-shadow: none !important;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 
 .mod-admin .sidebar-logo {
   display: block;
-  width: 100%;
-  max-width: 220px;
-  height: auto;
-  aspect-ratio: 1025 / 210;
-  flex: 0 1 auto;
+  width: var(--brand-logo-w, 198px);
+  max-width: 100%;
+  height: var(--brand-logo-h, 44px);
+  flex: 0 0 auto;
   border: 0;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -127,9 +126,9 @@
   padding: 0 14px;
   margin: 15px 0 7px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
 }
 
 .mod-admin .sidebar-section-title svg { transition: transform 160ms ease; }
@@ -168,7 +167,7 @@
   color: var(--muted);
   font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
   text-decoration: none;
   transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
@@ -192,6 +191,7 @@
   border-color: var(--line);
   background: var(--surface2);
   color: var(--ink);
+  font-weight: 600;
 }
 
 .mod-admin .sidebar-footer {

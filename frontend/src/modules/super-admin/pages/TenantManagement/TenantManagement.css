@@ -171,9 +171,12 @@
   transition: all 0.22s ease;
 }
 
-.mod-superadmin .tenant-stat-card:hover,
+.mod-superadmin .tenant-stat-card:hover {
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
+}
+
 .mod-superadmin .tenant-stat-card.selected {
-  transform: translateY(-3px);
   border-color: #6ee7d0;
   background: rgba(110, 231, 208, 0.08);
   box-shadow:

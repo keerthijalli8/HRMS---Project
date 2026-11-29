@@ -385,9 +385,8 @@
 }
 
 .mod-admin .payroll-stat-card:hover {
-  transform: translateY(-4px);
-  border-color: #56bda9;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-admin .payroll-stat-icon {

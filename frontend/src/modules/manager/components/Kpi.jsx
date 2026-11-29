@@ -25,8 +25,8 @@ export default function Kpi({
   return (
     <div
       onClick={onClick}
-      className={`glass-card justify-between transition-all duration-200 ${
-        onClick ? 'cursor-pointer hover:border-accent/40 active:scale-[0.99]' : ''
+      className={`glass-card kpi-card justify-between transition-[border-color] duration-200 ${
+        onClick ? 'cursor-pointer hover:border-[var(--brand-logo,#e7173d)]' : ''
       } ${className}`}
       style={{
         padding: '10px 14px',

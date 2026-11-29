@@ -30,6 +30,9 @@ html.dark {
   --accent: #6ee7d0;
   --on-accent: #032a24;
   --accent2: #9b8cff;
+  --brand-logo: #e7173d;
+  --brand-logo-deep: #de032d;
+  --brand-logo-soft: rgba(231, 23, 61, 0.14);
 
   --good: #5eead4;
   --warn: #fcd34d;
@@ -40,6 +43,8 @@ html.dark {
   --pad: 20px;
   --gap: 14px;
   --rail: 236px;
+  --brand-logo-w: 198px;
+  --brand-logo-h: 44px;
   --h-weight: 700;
   --card-border: 1px solid var(--line);
   --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
@@ -68,6 +73,9 @@ html.light,
   --accent: #0f766e;
   --on-accent: #ffffff;
   --accent2: #4f46e5;
+  --brand-logo: #e7173d;
+  --brand-logo-deep: #de032d;
+  --brand-logo-soft: rgba(231, 23, 61, 0.10);
 
   --good: #047857;
   --warn: #b45309;
@@ -78,6 +86,8 @@ html.light,
   --pad: 20px;
   --gap: 14px;
   --rail: 236px;
+  --brand-logo-w: 198px;
+  --brand-logo-h: 44px;
   --h-weight: 700;
   --card-border: 1px solid rgba(15, 23, 42, 0.14);
   --card-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.10);

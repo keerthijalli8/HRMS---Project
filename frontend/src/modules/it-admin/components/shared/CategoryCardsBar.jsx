@@ -79,10 +79,10 @@ export function CategoryCardsBar({
               boxShadow: isActive ? '0 8px 25px -4px rgba(110, 231, 208, 0.22)' : 'var(--card-shadow)',
               borderRadius: 'var(--radius)',
             }}
-            className={`group p-3.5 transition-all text-left flex flex-col justify-between gap-2.5 cursor-pointer relative overflow-hidden select-none ${
+            className={`group p-3.5 transition-[border-color] text-left flex flex-col justify-between gap-2.5 cursor-pointer relative overflow-hidden select-none ${
               isActive
                 ? 'ring-1 ring-accent/40 text-ink'
-                : 'hover:border-line hover:bg-surface2'
+                : 'hover:border-[var(--brand-logo,#e7173d)]'
             }`}
           >
             {/* Active Accent Top Indicator Line */}

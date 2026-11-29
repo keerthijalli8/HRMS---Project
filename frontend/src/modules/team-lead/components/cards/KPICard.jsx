@@ -73,6 +73,7 @@ export const KPICard = ({
         : {})}
       className={`
         group
+        kpi-card
         relative
         flex
         w-full
@@ -90,20 +91,16 @@ export const KPICard = ({
         text-left
         font-body
         backdrop-blur-xl
-        transition-all
+        transition-[border-color]
         duration-200
 
         ${isClickable
           ? `
             cursor-pointer
-            hover:-translate-y-0.5
-            hover:border-[#6ee7d04d]
-            hover:bg-surface2
-            hover:shadow-lg
+            hover:border-[var(--brand-logo,#e7173d)]
             focus-visible:outline-none
             focus-visible:ring-2
             focus-visible:ring-[#6ee7d066]
-            motion-reduce:transform-none
           `
           : ''
         }
@@ -125,11 +122,11 @@ export const KPICard = ({
             min-w-0
             flex-1
             font-body
-            text-[12px]
+            text-[10px]
             font-semibold
             uppercase
             leading-relaxed
-            tracking-wider
+            tracking-[0.08em]
             text-muted
           "
           title={title}
@@ -184,17 +181,18 @@ export const KPICard = ({
             kpi-value
             min-w-0
             break-words
-            font-data
+            font-display
             text-kpi
             font-bold
-            leading-tight
+            leading-none
             tracking-tight
             tabular-nums
             text-ink
           "
           style={{
             fontFamily:
-              "var(--hrms-data, 'Space Mono', monospace)"
+              "var(--font-display, 'Syne', sans-serif)",
+            fontSize: 'clamp(18px, 1.6vw, 22px)'
           }}
         >
           {value ?? '—'}

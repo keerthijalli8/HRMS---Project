@@ -15,7 +15,7 @@ const DEFAULT_DARK_LOGO_URLS = new Set([
 export function BrandLogo({
   customSrc = null,
   alt = 'Technomold IT Solutions Pvt Ltd',
-  className = 'block w-full max-w-[210px] h-auto object-contain',
+  className = 'block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none',
   style,
 }) {
   const { isLight } = useTheme();

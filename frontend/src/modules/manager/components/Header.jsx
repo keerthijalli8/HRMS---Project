@@ -151,17 +151,16 @@ export default function Header({
                 type="button"
                 onClick={onToggleNotifications}
                 aria-label={`Notifications, ${pendingCount} pending`}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors relative active:scale-95 ${
+                className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors relative active:scale-95 ${
                   isNotificationsOpen
                     ? 'bg-accent/20 border-accent text-accent'
                     : 'bg-surface2 border-line text-muted hover:text-ink hover:border-accent'
                 }`}
               >
-                <Bell size={15} />
+                <Bell size={16} />
                 {pendingCount > 0 && (
                   <span
-                    className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9.5px] font-bold text-white flex items-center justify-center shadow-sm select-none"
-                    style={{ backgroundColor: 'var(--accent2)' }}
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] font-bold text-white flex items-center justify-center shadow-md select-none bg-accent2"
                   >
                     {pendingCount}
                   </span>
@@ -169,7 +168,7 @@ export default function Header({
               </button>
             </div>
 
-            {/* Manager 34px Avatar Button triggering AccountMenu */}
+            {/* Manager Circular Avatar Button triggering AccountMenu */}
             <div className="relative shrink-0">
               <button
                 ref={avatarBtnRef}
@@ -178,21 +177,21 @@ export default function Header({
                 aria-label="Account menu"
                 aria-haspopup="menu"
                 aria-expanded={isAccountMenuOpen}
-                className="w-[34px] h-[34px] rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-accent shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-accent shrink-0"
               >
                 {user?.photoUrl ? (
                   <img
                     src={user.photoUrl}
-                    alt={user.name || 'Lokesh Kumar'}
-                    className="w-[34px] h-[34px] rounded-full object-cover ring-1 ring-accent shrink-0"
+                    alt={user.name || 'Manager'}
+                    className="w-9 h-9 rounded-full object-cover ring-1 ring-accent shrink-0"
                   />
                 ) : (
                   <div
-                    className="w-[34px] h-[34px] rounded-full flex items-center justify-center font-display font-bold text-white text-[12px] shadow-sm select-none shrink-0"
-                    style={{ backgroundColor: '#548a28' }}
-                    aria-label={user?.name || 'Lokesh Kumar'}
+                    className="w-9 h-9 rounded-full flex items-center justify-center font-display font-bold text-white text-[12px] shadow-sm select-none shrink-0"
+                    style={{ backgroundColor: '#1e8e7e' }}
+                    aria-label={user?.name || 'Manager'}
                   >
-                    LK
+                    {(user?.name || 'Manager').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()}
                   </div>
                 )}
               </button>

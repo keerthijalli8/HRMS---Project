@@ -1421,11 +1421,11 @@ export const Tasks = () => {
             }`}
           >
 
-            <span className={`text-xs font-medium uppercase tracking-wider ${kpi.labelTone}`}>
+            <span className={`text-[10px] font-semibold uppercase tracking-[0.08em] ${kpi.labelTone}`}>
               {kpi.label}
             </span>
 
-            <div className={`mt-1 font-data text-[34px] font-bold ${kpi.tone}`}>
+            <div className={`mt-1 font-display text-[clamp(18px,1.6vw,22px)] font-bold leading-none tabular-nums ${kpi.tone}`}>
               {kpi.value}
             </div>
 

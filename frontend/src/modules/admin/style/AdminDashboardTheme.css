@@ -32,31 +32,31 @@
 }
 
 .mod-admin .admin-main-content {
-  padding: 18px 0 28px;
+  padding: 12px 0 24px;
 }
 
 .mod-admin .admin-main-content :is( .dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page ) {
   width: 100%;
   min-height: 0;
-  padding: 8px 18px 24px;
+  padding: 0 12px 24px;
   background: transparent;
   color: var(--ink);
   font-family: var(--font-body);
 }
 
 .mod-admin .admin-main-content :is( .dashboard-header, .attendance-page-header, .employees-header, .departments-header, .documents-header, .leaves-header, .payroll-header, .settings-header, .module-page-header ) {
-  min-height: 66px;
-  padding-bottom: 16px;
+  min-height: 0;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .mod-admin .admin-main-content h1 {
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: clamp(26px, 3vw, 34px);
+  font-size: clamp(20px, 2.6vw, 32px);
   font-weight: 700;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
 }
 
 .mod-admin .admin-main-content :is(h2, h3, h4) {
@@ -84,7 +84,7 @@
 }
 
 .mod-admin .admin-main-content [class*="card"]:hover {
-  border-color: rgba(110, 231, 208, 0.28);
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-admin .admin-main-content :is( .overview-attendance, .dashboard-calendar-card, .dashboard-activity-card, .attendance-calendar-card, .attendance-records-card, .employee-table-card, .employee-detail-card, .department-table-card, .documents-panel, .leaves-calendar-card, .payroll-table-card, .settings-card, .module-card, .module-metric-card ) {
@@ -178,12 +178,17 @@
 }
 
 .mod-admin .admin-main-content :is( .dashboard-stat-info h2, .attendance-summary-card h2, .department-stat-card h2, .leaves-stat-card h2, .document-stat-card h2, .payroll-stat-card h2, .ann-kpi-card strong, .module-metric-card > strong, .automation-payroll-primary .automation-payroll-kpis .kpi-card > strong ) {
-  font-size: 22px;
-  line-height: 1.1;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 700;
+  line-height: 1.05;
 }
 
 .mod-admin .admin-main-content :is( .dashboard-stat-info p, .attendance-summary-card p, .leaves-stat-card p, .document-stat-card p, .payroll-stat-card p, .ann-kpi-label, .module-metric-heading, .automation-payroll-primary .automation-payroll-kpis .kpi-card > span ) {
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .mod-admin .admin-main-content .employee-summary-card {
@@ -191,7 +196,11 @@
   padding: 15px;
 }
 
-.mod-admin .admin-main-content .employee-summary-card h2 { font-size: 22px; }
+.mod-admin .admin-main-content .employee-summary-card h2 {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 700;
+}
 
 .mod-admin .admin-main-content .automation-payroll-primary .automation-payroll-kpis {
   overflow-x: visible;

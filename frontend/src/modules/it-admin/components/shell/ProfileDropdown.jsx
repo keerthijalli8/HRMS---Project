@@ -325,7 +325,7 @@ function ProfileMenuItem({
       onClick={onClick}
       className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
         danger
-          ? 'text-rose-300 hover:bg-rose-500/10'
+          ? 'text-bad hover:bg-bad/10'
           : 'text-ink hover:bg-surface2/80'
       }`}
     >
@@ -333,7 +333,7 @@ function ProfileMenuItem({
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
           danger
-            ? 'bg-rose-400/10 text-rose-300'
+            ? 'bg-bad/10 text-bad'
             : 'bg-surface2 text-accent group-hover:bg-accent/10'
         }`}
       >
@@ -2454,10 +2454,10 @@ function ProfileDropdownContent({
             ? `${profileName} · ${profileRole}`
             : 'Sign In'
         }
-        className={`group flex shrink-0 items-center gap-1.5 rounded-lg border px-1 py-0.5 transition-all cursor-pointer focus-visible:outline-accent ${
+        className={`group flex shrink-0 items-center justify-center w-9 h-9 rounded-full border p-0 transition-all cursor-pointer focus-visible:outline-accent ${
           isOpen
-            ? 'border-accent/50 bg-accent/10'
-            : 'border-line/60 bg-surface2/40 hover:border-accent/40 hover:bg-surface2'
+            ? 'border-accent ring-2 ring-accent/30'
+            : 'border-transparent hover:border-line'
         }`}
       >
 
@@ -2470,67 +2470,9 @@ function ProfileDropdownContent({
                 ? profileAvatar
                 : null
             }
-            size={30}
+            size={32}
           />
-
-          {/* AUTHENTICATION STATUS DOT */}
-
-          <span
-            data-testid="auth-status-dot"
-            title={
-              hasActiveSession
-                ? 'Active Session'
-                : 'Signed Out'
-            }
-            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-surface ${
-              hasActiveSession
-                ? 'bg-good'
-                : 'bg-muted'
-            }`}
-          />
-
         </div>
-
-        {/* OPTIONAL HEADER NAME */}
-
-        {hasActiveSession &&
-          preferences.showNameInHeader && (
-
-          <div className="hidden min-w-0 max-w-[110px] flex-col text-left sm:flex">
-
-            <span className="truncate text-[11.5px] font-semibold text-ink">
-
-              {displayName}
-
-            </span>
-
-            <span className="truncate text-[10px] text-muted">
-
-              {profileRole}
-
-            </span>
-
-          </div>
-
-        )}
-
-        {!hasActiveSession && (
-
-          <span className="hidden text-xs font-semibold text-ink sm:inline">
-
-            Sign In
-
-          </span>
-
-        )}
-
-        <IconChevronDown
-          className={`h-3 w-3 shrink-0 text-muted transition-transform duration-200 ${
-            isOpen
-              ? 'rotate-180 text-accent'
-              : ''
-          }`}
-        />
 
       </button>
 
@@ -2623,9 +2565,9 @@ function ProfileDropdownContent({
 
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
 
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-good">
 
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-good" />
 
                       Active Session
 
@@ -2830,7 +2772,7 @@ function ProfileDropdownContent({
                   type="button"
                   data-testid="sign-out-button"
                   onClick={handleSignOut}
-                  className="group flex w-full items-center justify-between gap-2 rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2.5 text-[12px] font-semibold text-rose-300 transition-colors hover:border-rose-400/40 hover:bg-rose-400/15"
+                  className="group flex w-full items-center justify-between gap-2 rounded-lg border border-bad/25 bg-bad/5 px-3 py-2.5 text-[12px] font-semibold text-bad transition-colors hover:border-bad/45 hover:bg-bad/15"
                 >
 
                   <span className="flex items-center gap-2">

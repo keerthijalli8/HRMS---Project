@@ -136,16 +136,16 @@ export const ProfilePanel = ({
         role="dialog"
         aria-modal="true"
         aria-label="User Profile Menu"
-        className="fixed top-16 right-3 sm:right-6 md:right-8 w-[calc(100vw-1.5rem)] sm:w-[330px] z-50 bg-[#0d1f28]/95 backdrop-blur-2xl border border-[#203a45] rounded-2xl p-4 shadow-2xl text-white animate-in fade-in slide-in-from-top-3 duration-200 select-none font-sans max-h-[calc(100vh-5rem)] overflow-y-auto"
+        className="fixed top-16 right-3 sm:right-6 md:right-8 w-[calc(100vw-1.5rem)] sm:w-[330px] z-50 bg-card-bg backdrop-blur-2xl border border-line rounded-2xl p-4 shadow-2xl text-ink animate-in fade-in slide-in-from-top-3 duration-200 select-none font-sans max-h-[calc(100vh-5rem)] overflow-y-auto"
       >
         {isEditing ? (
           <div>
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#203a45]">
-              <span className="font-bold text-sm text-white">Edit Profile</span>
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-line">
+              <span className="font-bold text-sm text-ink">Edit Profile</span>
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
+                className="p-1.5 rounded-lg text-muted hover:text-ink transition cursor-pointer"
               >
                 <Icon name="x" className="w-4 h-4" />
               </button>
@@ -159,9 +159,9 @@ export const ProfilePanel = ({
         ) : (
           <div className="flex flex-col gap-2.5">
             {/* 1. Top Profile Header Card */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-[#132934] border border-[#23404d]">
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-surface2 border border-line">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-full bg-[#629632] text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden shadow-sm">
+                <div className="w-11 h-11 rounded-full bg-[#1e8e7e] text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden shadow-sm">
                   {profile?.avatarUrl ? (
                     <img
                       src={profile.avatarUrl}
@@ -173,10 +173,10 @@ export const ProfilePanel = ({
                   )}
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="font-bold text-[14px] text-white truncate">
+                  <span className="font-bold text-[14px] text-ink truncate">
                     {profile?.name || "Pooja Patel"}
                   </span>
-                  <span className="text-[11.5px] text-slate-400 truncate mt-0.5">
+                  <span className="text-[11.5px] text-muted truncate mt-0.5">
                     {profile?.role || "Senior HRBP"}
                   </span>
                 </div>
@@ -186,7 +186,7 @@ export const ProfilePanel = ({
                 ref={closeButtonRef}
                 type="button"
                 onClick={onClose}
-                className="text-slate-400 hover:text-white p-1.5 rounded-lg transition cursor-pointer self-start"
+                className="text-muted hover:text-ink p-1.5 rounded-lg transition cursor-pointer self-start"
                 aria-label="Close profile menu"
               >
                 <Icon name="x" className="w-4 h-4" />
@@ -200,25 +200,25 @@ export const ProfilePanel = ({
                   key={item.id}
                   type="button"
                   onClick={item.action}
-                  className="flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-200 hover:bg-[#152e39] hover:text-white transition group cursor-pointer text-left"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl text-ink hover:bg-surface2 transition group cursor-pointer text-left"
                 >
                   <div className="flex items-center gap-3.5">
                     <Icon
                       name={item.icon}
-                      className="w-4 h-4 text-slate-400 group-hover:text-emerald-400 transition-colors"
+                      className="w-4 h-4 text-muted group-hover:text-accent transition-colors"
                     />
                     <span className="font-medium text-[13px]">{item.label}</span>
                   </div>
                   <Icon
                     name="chevron-right"
-                    className="w-3.5 h-3.5 text-slate-500 group-hover:text-white transition"
+                    className="w-3.5 h-3.5 text-muted group-hover:text-ink transition"
                   />
                 </button>
               ))}
             </div>
 
             {/* Dotted Separator Line */}
-            <div className="border-t border-dashed border-[#264350] my-0.5" />
+            <div className="border-t border-dashed border-line my-0.5" />
 
             {/* 3. Bottom Sign Out Button */}
             <button
@@ -227,7 +227,7 @@ export const ProfilePanel = ({
                 onClose();
                 onLogout();
               }}
-              className="flex items-center justify-center gap-2.5 w-full py-2.5 rounded-xl bg-[#132934]/70 hover:bg-red-500/15 text-[#f27474] hover:text-red-300 border border-[#23404d] hover:border-red-500/30 font-semibold text-[13px] transition cursor-pointer"
+              className="flex items-center justify-center gap-2.5 w-full py-2.5 rounded-xl bg-bad/10 hover:bg-bad/20 text-bad border border-bad/30 font-semibold text-[13px] transition cursor-pointer"
             >
               <Icon name="log-out" className="w-4 h-4" />
               <span>Sign out</span>

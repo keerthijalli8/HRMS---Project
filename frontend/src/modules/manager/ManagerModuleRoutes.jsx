@@ -312,14 +312,10 @@ function ManagerAppContent() {
     >
       {/* 1. Left Navigation Rail */}
       <Rail
-        onNavigate={handleNavigate}
-        onOpenUserDetail={() => handleNavigate('/manager/profile')}
         pendingCounts={{
           leavePending: pendingLeaves.length,
           unreadNotifs: unreadCount,
         }}
-        managerProfile={user || managerProfile}
-        onSignOut={handleSignOut}
       />
 
       {/* 2. Main Workspace Layout */}

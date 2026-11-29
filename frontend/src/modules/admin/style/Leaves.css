@@ -75,8 +75,8 @@
 }
 
 .mod-admin .leaves-stat-card:hover {
-  transform: translateY(-4px);
-  border-color: #56bda9;
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-admin .leaves-stat-icon {
@@ -919,8 +919,8 @@
 }
 
 .mod-admin .leaves-stat-clickable:hover {
-  transform: translateY(-3px);
-  border-color: rgba(66, 214, 176, 0.5);
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-admin .leaves-stat-active {

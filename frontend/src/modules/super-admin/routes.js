@@ -4,8 +4,8 @@
 export const SUPERADMIN_BASE = '/super-admin';
 
 export const SUPERADMIN_PAGE_NAMES = {
-  '/super-admin': 'Dashboard',
-  '/super-admin/dashboard': 'Dashboard',
+  '/super-admin': 'Overview',
+  '/super-admin/dashboard': 'Overview',
   '/super-admin/tenants': 'Tenant Management',
   '/super-admin/organizations': 'Organization Details',
   '/super-admin/subscriptions': 'Subscription Details',

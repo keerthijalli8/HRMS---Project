@@ -393,13 +393,13 @@ export const BenefitsSelector = ({ currentUser, onTriggerToast }) => {
                             <div
                               className={`w-[18px] h-[18px] rounded-[4px] border flex items-center justify-center flex-shrink-0 transition-colors ${
                                 isSelected
-                                  ? 'bg-accent border-accent text-[#04131d]'
+                                  ? 'bg-accent border-accent text-on-accent'
                                   : 'border-line bg-transparent text-transparent'
                               }`}
                             >
                               {isSelected && (
                                 item.locked ? (
-                                  <Icon name="lock" className="w-3 h-3 text-[#04131d]" />
+                                  <Icon name="lock" className="w-3 h-3 text-on-accent" />
                                 ) : (
                                   <Icon name="check" className="w-3.5 h-3.5 stroke-[2.5]" />
                                 )

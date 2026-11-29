@@ -295,7 +295,7 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
   };
 
   const renderOverlay = () => (
-    <div className="fixed inset-0 z-50 bg-[#06141c]/95 backdrop-blur-xl p-4 flex flex-col gap-3 animate-in fade-in">
+    <div className="fixed inset-0 z-50 bg-card-bg backdrop-blur-xl p-4 flex flex-col gap-3 animate-in fade-in">
       <div className="flex items-center gap-2">
         <div className="relative flex-1 flex items-center bg-surface2 border border-line focus-within:border-accent rounded-full px-3.5 py-2">
           <Icon name="search" className="w-4 h-4 text-muted mr-2 shrink-0" />
@@ -417,7 +417,7 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
         ref={containerRef}
         className={`relative hidden lg:flex flex-[1_1_320px] min-w-[200px] max-w-[320px] xl:max-w-[480px] h-[44px] ${className}`}
       >
-        <div className="relative w-full h-[44px] flex items-center bg-surface2/60 hover:bg-surface2/80 focus-within:bg-surface2/95 border border-line focus-within:border-accent/80 focus-within:ring-2 focus-within:ring-accent/20 rounded-[14px] px-3.5 transition-all shadow-sm">
+        <div className="relative w-full h-9 flex items-center bg-surface2 border border-line focus-within:border-accent rounded-full px-3 transition-all">
           <Icon name="search" className="w-4 h-4 text-muted group-focus-within:text-accent transition-colors shrink-0 mr-2" />
           
           <input
@@ -460,7 +460,7 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
         {isOpen && query.trim() && (
           <div
             ref={resultsListRef}
-            className="absolute top-full left-0 right-0 mt-2 bg-[#061720]/95 backdrop-blur-2xl border border-line rounded-2xl p-2.5 shadow-2xl z-50 max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2 flex flex-col gap-2"
+            className="absolute top-full left-0 right-0 mt-2 bg-card-bg backdrop-blur-2xl border border-line rounded-2xl p-2.5 shadow-2xl z-50 max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2 flex flex-col gap-2"
             role="listbox"
           >
             {searchResults.totalCount === 0 ? (

@@ -2,26 +2,17 @@
 // Left rail navigation (sticky 100vh on desktop, horizontal bar on mobile) matching Monsoon Glass HRMS shell.
 
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   UserCheck,
   Sliders,
-  LogOut,
-  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../../../../auth/AuthContext.jsx';
 import { getHomeRouteForRoles } from '../../../../auth/roles.js';
-import { Avatar } from '../common/Avatar.jsx';
 
 export function Rail({ className = '' }) {
-  const { logout, user, isHR } = useAuth();
-  const navigate = useNavigate();
-
-  const handleSignOut = () => {
-    logout();
-    navigate('/login');
-  };
+  const { user, isHR } = useAuth();
 
   const homeRoute = getHomeRouteForRoles(user?.roles);
 
@@ -60,24 +51,14 @@ export function Rail({ className = '' }) {
           <img
             src="/technomold-logo-dark.png"
             alt="Technomold IT Solutions Pvt Ltd"
-            className="hidden dark:block h-8 sm:h-9 w-auto max-w-[190px] object-contain drop-shadow-sm"
+            className="hidden dark:block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain"
           />
           <img
             src="/technomold-logo-light.png"
             alt="Technomold IT Solutions Pvt Ltd"
-            className="block dark:hidden h-8 sm:h-9 w-auto max-w-[190px] object-contain drop-shadow-sm"
+            className="block dark:hidden w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain"
           />
         </div>
-
-        {/* Mobile Sign Out Pill */}
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="md:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-tpl text-[12px] font-medium text-muted hover:text-bad hover:bg-bad/10 border border-line/50 transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" strokeWidth={1.8} />
-          <span>Sign out</span>
-        </button>
       </div>
 
       {/* Nav List Grouped */}
@@ -125,30 +106,6 @@ export function Rail({ className = '' }) {
           </div>
         ))}
       </nav>
-
-      {/* Pinned Bottom User Card & Sign Out (Desktop) */}
-      <div className="hidden md:block pt-3 px-2 border-t border-line/40 space-y-2 shrink-0">
-        <div className="w-full flex items-center gap-3 p-2.5 rounded-tpl bg-surface2/50 border border-line/60 text-left">
-          <Avatar name={user?.name || 'Employee'} size={34} />
-          <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-bold text-ink truncate leading-tight">
-              {user?.name || 'Employee'}
-            </div>
-            <div className="text-[11px] font-mono text-accent truncate mt-0.5">
-              {user?.employee_id} · {user?.designation || user?.role || 'Staff'}
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-tpl text-[12px] font-medium text-muted hover:text-bad hover:bg-bad/10 border border-line/50 transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" strokeWidth={1.8} />
-          <span>Sign out</span>
-        </button>
-      </div>
     </aside>
   );
 }

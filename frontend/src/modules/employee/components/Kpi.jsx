@@ -51,11 +51,11 @@ export function KpiTile({
       data-clickable={isInteractive ? 'true' : undefined}
       className={`kpi-tile overflow-hidden ${
         isInteractive
-          ? 'cursor-pointer select-none transition-all duration-200 hover:border-accent/60 hover:bg-surface2/70 hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-accent group'
+          ? 'cursor-pointer select-none transition-[border-color] duration-200 hover:border-[var(--brand-logo,#e7173d)] focus-visible:outline-2 focus-visible:outline-accent group'
           : ''
       } ${className}`}
     >
-      <div className="flex items-start justify-between gap-1.5 text-muted text-[11.5px] font-medium min-w-0">
+      <div className="flex items-start justify-between gap-1.5 text-muted text-[10px] font-semibold uppercase tracking-[0.08em] min-w-0">
         <span className="leading-tight min-w-0 group-hover:text-ink transition-colors">{label}</span>
         {Icon && (
           <Icon
@@ -65,14 +65,14 @@ export function KpiTile({
         )}
       </div>
       <div
-        className={`font-display font-bold text-ink leading-tight tracking-tight tabular-nums min-w-0 max-w-full break-words ${
-          valueClassName || 'text-[clamp(19px,1.6vw,24px)]'
+        className={`font-display font-bold text-ink leading-none tracking-tight tabular-nums min-w-0 max-w-full break-words ${
+          valueClassName || 'text-[clamp(18px,1.6vw,22px)]'
         }`}
       >
         {value}
       </div>
       {(delta || subtext) && (
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] leading-tight min-w-0">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-tight min-w-0">
           {delta && (
             <span className={`font-semibold ${isPositive ? 'text-good' : isPositive === false ? 'text-bad' : 'text-muted'}`}>
               {delta}

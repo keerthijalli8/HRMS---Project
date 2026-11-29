@@ -76,31 +76,31 @@ const EMPLOYEE_PAGE_TITLES = {
 // REFERENCE TYPOGRAPHY
 // ============================================================
 
-const BODY_FONT = "var(--hrms-font, 'Inter', 'Segoe UI', Arial, sans-serif)";
+const BODY_FONT = "var(--font-body, 'Manrope', sans-serif)";
 
-const DISPLAY_FONT = "var(--hrms-display, 'Syne', 'Inter', sans-serif)";
+const DISPLAY_FONT = "var(--font-display, 'Syne', sans-serif)";
 
-const DATA_FONT = "var(--hrms-data, 'Space Mono', 'Consolas', monospace)";
+const DATA_FONT = "var(--font-data, 'Manrope', monospace)";
 
 // ============================================================
 // COMMON UI STYLES
 // ============================================================
 
 const ICON_BUTTON = `
-  relative flex h-10 w-10 shrink-0
-  items-center justify-center rounded-lg
-  border border-transparent text-muted
+  relative flex h-9 w-9 shrink-0
+  items-center justify-center rounded-full
+  border border-line bg-surface2 text-muted
   transition-all duration-200
-  hover:bg-white/[0.06] hover:text-ink
+  hover:text-ink
   focus-visible:outline-none
   focus-visible:ring-2 focus-visible:ring-[#6ee7d080]
 `;
 
 const ATTENDANCE_BUTTON = `
-  inline-flex min-h-[40px] items-center
-  justify-center gap-2 rounded-lg
-  px-3.5 py-2 text-[14px]
-  font-body font-medium
+  inline-flex h-9 items-center
+  justify-center gap-1.5 rounded-full
+  px-3.5 py-1.5 text-[12px]
+  font-body font-semibold
   whitespace-nowrap transition-all duration-200
   disabled:cursor-not-allowed disabled:opacity-60
 `;
@@ -422,8 +422,8 @@ const PROFILE_MENU_ITEM = `
   flex min-h-[48px] w-full items-center
   gap-3 rounded-xl px-4 py-3
   text-left text-sm font-medium
-  text-muted transition
-  hover:bg-white/[0.06] hover:text-ink
+  text-ink transition
+  hover:bg-surface2 hover:text-ink
   focus-visible:outline-none
   focus-visible:ring-2 focus-visible:ring-accent/40
 `;
@@ -1489,41 +1489,25 @@ export const Header = ({
 
       <header
         className="
-          relative z-30 flex min-h-[68px]
+          relative z-30 flex min-h-[60px]
           flex-wrap items-center justify-between
-          gap-x-5 gap-y-3 px-1 py-2 sm:px-2
+          gap-x-4 gap-y-3 py-3 border-b border-line/30
           font-body
         "
         style={{ fontFamily: BODY_FONT }}
       >
-        {/* PAGE TITLE AND BREADCRUMB */}
+        {/* PAGE TITLE */}
 
-        <div className="min-w-[220px] max-w-full flex-1">
-          <div className="
-            mb-1.5 flex items-center gap-1.5
-            font-body text-[12px] font-normal text-muted
-          ">
-            <span>HRMS</span>
-
-            <ChevronRight size={13} strokeWidth={1.5} />
-
-            <span>
-              {portalLabel}
-            </span>
-          </div>
-
-          {/* REFERENCE STYLE SYNE HEADING */}
-
+        <div className="min-w-0 shrink-0">
           <h1
             className="
-              font-display text-page-title
-              font-bold leading-tight tracking-tight
+              font-display font-bold text-[clamp(24px,3.2vw,34px)]
+              leading-[1.05] tracking-tight
               break-words text-ink
             "
             style={{
               fontFamily: DISPLAY_FONT,
-              fontWeight: 700,
-              letterSpacing: '-0.035em'
+              fontWeight: 700
             }}
           >
             {currentTitle}
@@ -1534,14 +1518,168 @@ export const Header = ({
 
         <div className="
           flex min-w-0 flex-wrap
-          items-center justify-end gap-2 sm:gap-3
+          items-center justify-end gap-2.5 flex-1
         ">
+          <DashboardSwitcher />
+
+          {/* ==================================================
+              GLOBAL SEARCH (Visible Pill Input)
+          ================================================== */}
+
+          <div
+            ref={searchContainerRef}
+            className="relative flex items-center"
+          >
+            <div className="relative flex items-center">
+              <Search
+                size={14}
+                strokeWidth={1.8}
+                className="pointer-events-none absolute left-3 text-muted"
+              />
+              <input
+                ref={searchRef}
+                value={headerSearchQuery}
+                onChange={event =>
+                  setHeaderSearchQuery(event.target.value)
+                }
+                onFocus={() => setIsSearchOpen(true)}
+                onKeyDown={event => {
+                  if (event.key === 'Escape') {
+                    setIsSearchOpen(false);
+                  } else if (
+                    event.key === 'Enter' &&
+                    matchedPages.length > 0
+                  ) {
+                    handleSearchNavigate(matchedPages[0].path);
+                  }
+                }}
+                placeholder={
+                  isEmployee
+                    ? 'Search modules...'
+                    : 'Search modules...'
+                }
+                className="
+                  h-9 w-48 lg:w-64
+                  rounded-full border border-line
+                  bg-surface2 pl-8 pr-8
+                  font-body text-[12px] font-normal text-ink
+                  outline-none placeholder:text-muted/70
+                  focus:border-accent transition-colors
+                "
+              />
+
+              {headerSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setHeaderSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 text-muted hover:text-ink"
+                >
+                  <X size={14} />
+                </button>
+              )}
+
+              {normalizedQuery && (
+                <div className="
+                  absolute right-0 top-[44px] z-50
+                  w-72 sm:w-96 max-w-[85vw]
+                  max-h-[420px] overflow-y-auto
+                  rounded-xl border border-line
+                  bg-card-bg p-3
+                  shadow-2xl backdrop-blur-xl font-body
+                ">
+                  {!hasSearchResults ? (
+                    <div className="py-8 text-center text-[14px] text-muted">
+                      No results found for "{headerSearchQuery}"
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {matchedPages.length > 0 && (
+                        <div>
+                          <div className={SEARCH_SECTION_TITLE}>Pages</div>
+                          {matchedPages.map(page => (
+                            <button
+                              key={page.path}
+                              type="button"
+                              onClick={() => handleSearchNavigate(page.path)}
+                              className={`${SEARCH_RESULT_CLASS} justify-between text-[14px] font-medium text-ink`}
+                            >
+                              <span>{page.title}</span>
+                              <ArrowRight size={16} className="text-accent" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {matchedMembers.length > 0 && (
+                        <div>
+                          <div className={SEARCH_SECTION_TITLE}>Team Members</div>
+                          {matchedMembers.slice(0, 4).map(member => (
+                            <button
+                              key={member.id}
+                              type="button"
+                              onClick={() => handleSearchNavigate('/team-lead/team')}
+                              className={SEARCH_RESULT_CLASS}
+                            >
+                              <Users size={18} className="shrink-0 text-accent" />
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[14px] font-medium text-ink">{member.name}</div>
+                                <div className="mt-0.5 truncate text-[12px] text-muted">{member.designation}</div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {matchedTasks.length > 0 && (
+                        <div>
+                          <div className={SEARCH_SECTION_TITLE}>Tasks</div>
+                          {matchedTasks.slice(0, 3).map(task => (
+                            <button
+                              key={task.id}
+                              type="button"
+                              onClick={() => handleSearchNavigate('/team-lead/tasks')}
+                              className={SEARCH_RESULT_CLASS}
+                            >
+                              <CheckSquare size={18} className="shrink-0 text-accent2" />
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[14px] font-medium text-ink">{task.title}</div>
+                                <div className="mt-0.5 truncate text-[12px] text-muted">{task.status}</div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {matchedApprovals.length > 0 && (
+                        <div>
+                          <div className={SEARCH_SECTION_TITLE}>Approvals</div>
+                          {matchedApprovals.slice(0, 3).map(approval => (
+                            <button
+                              key={approval.id}
+                              type="button"
+                              onClick={() => handleSearchNavigate('/team-lead/approvals')}
+                              className={`${SEARCH_RESULT_CLASS} justify-between`}
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-[14px] font-medium text-ink">{approval.employeeName}</div>
+                                <div className="mt-0.5 truncate text-[12px] text-muted">{approval.requestType}</div>
+                              </div>
+                              <span className="text-[12px] font-medium capitalize text-warn">{approval.status}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* PERSONAL ATTENDANCE - BOTH PORTALS */}
 
           {canUseAttendance && (
             <div className="
               flex flex-wrap items-center
-              gap-2.5 rounded-xl py-1.5
+              gap-2 rounded-full
             ">
               <AttendanceStatus
                 status={status}
@@ -1567,7 +1705,7 @@ export const Header = ({
                 >
                   {attendanceBusy
                     ? <LoadingSpinner />
-                    : <LogIn size={18} strokeWidth={1.8} />
+                    : <LogIn size={15} strokeWidth={1.8} />
                   }
 
                   {locationLoading
@@ -1588,20 +1726,21 @@ export const Header = ({
                   aria-busy={pendingAttendanceAction === 'break'}
                   className={`
                     ${ATTENDANCE_BUTTON}
+                    border border-line
                     ${isOnBreak
                       ? 'bg-accent text-on-accent'
-                      : 'bg-white/[0.06] text-ink'}
+                      : 'bg-surface2 text-ink'}
                   `}
                 >
                   {pendingAttendanceAction === 'break' ? (
                     <LoadingSpinner />
                   ) : isOnBreak ? (
-                    <Play size={16} strokeWidth={1.7} />
+                    <Play size={14} strokeWidth={1.7} />
                   ) : (
-                    <Coffee size={17} strokeWidth={1.7} />
+                    <Coffee size={14} strokeWidth={1.7} />
                   )}
 
-                  {isOnBreak ? 'Resume Work' : 'Take Break'}
+                  {isOnBreak ? 'Resume Work' : 'Break'}
                 </button>
               )}
 
@@ -1615,22 +1754,19 @@ export const Header = ({
                   aria-busy={pendingAttendanceAction === 'check-out'}
                   className={`
                     ${ATTENDANCE_BUTTON}
-                    text-bad hover:brightness-110
+                    bg-accent text-on-accent hover:brightness-110
                   `}
-                  style={{
-                    backgroundColor: 'rgba(253,164,175,0.12)'
-                  }}
                 >
                   {pendingAttendanceAction === 'check-out'
                     ? <LoadingSpinner />
-                    : <LogOut size={17} strokeWidth={1.7} />
+                    : <LogOut size={14} strokeWidth={1.7} />
                   }
 
                   {pendingAttendanceAction === 'check-out'
                     ? locationLoading
                       ? 'Getting Location'
                       : 'Checking Out'
-                    : 'Check Out'}
+                    : 'Check out'}
                 </button>
               )}
 
@@ -1644,11 +1780,11 @@ export const Header = ({
                   }
                   className={`
                     ${ATTENDANCE_BUTTON}
-                    bg-white/[0.04] text-muted
-                    hover:text-accent
+                    border border-line bg-surface2 text-muted
+                    hover:text-ink
                   `}
                 >
-                  <CalendarDays size={17} strokeWidth={1.7} />
+                  <CalendarDays size={14} strokeWidth={1.7} />
                   View Attendance
                 </button>
               )}
@@ -1667,7 +1803,7 @@ export const Header = ({
                 className={ICON_BUTTON}
               >
                 <MapPin
-                  size={20}
+                  size={16}
                   strokeWidth={1.7}
                   className={
                     hasAttendanceLocation
@@ -1678,239 +1814,13 @@ export const Header = ({
 
                 {hasAttendanceLocation && (
                   <span className="
-                    absolute right-1 top-1
+                    absolute right-0.5 top-0.5
                     h-2 w-2 rounded-full bg-good
                   " />
                 )}
               </button>
             </div>
           )}
-
-          {canUseAttendance && (
-            <div className="hidden xl:block h-8 w-px bg-white/10" />
-          )}
-
-          {/* ==================================================
-              GLOBAL SEARCH
-          ================================================== */}
-
-          <div
-            ref={searchContainerRef}
-            className="relative flex items-center gap-2"
-          >
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(open => !open)}
-              aria-label="Search"
-              aria-expanded={isSearchOpen}
-              title="Search"
-              className={ICON_BUTTON}
-            >
-              <Search size={21} strokeWidth={1.7} />
-            </button>
-
-            {isSearchOpen && (
-              <div className="relative flex items-center">
-                <input
-                  ref={searchRef}
-                  value={headerSearchQuery}
-                  onChange={event =>
-                    setHeaderSearchQuery(event.target.value)
-                  }
-                  onKeyDown={event => {
-                    if (event.key === 'Escape') {
-                      setIsSearchOpen(false);
-                    } else if (
-                      event.key === 'Enter' &&
-                      matchedPages.length > 0
-                    ) {
-                      handleSearchNavigate(matchedPages[0].path);
-                    }
-                  }}
-                  placeholder={
-                    isEmployee
-                      ? 'Search sections...'
-                      : 'Search pages, team, tasks...'
-                  }
-                  className="
-                    h-10 w-40 sm:w-64
-                    rounded-xl border border-white/10
-                    bg-white/[0.04] pl-3 pr-9
-                    font-body text-[14px] font-normal text-ink
-                    outline-none placeholder:text-muted
-                    focus:border-teal-300/40
-                  "
-                />
-
-                {headerSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setHeaderSearchQuery('')}
-                    aria-label="Clear search"
-                    className="absolute right-3 text-muted hover:text-ink"
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-
-                {normalizedQuery && (
-                  <div className="
-                    absolute right-0 top-[48px] z-50
-                    w-72 sm:w-96 max-w-[85vw]
-                    max-h-[420px] overflow-y-auto
-                    rounded-xl border border-white/10
-                    bg-[#091c26]/95 p-3
-                    shadow-2xl backdrop-blur-xl font-body
-                  ">
-                    {!hasSearchResults ? (
-                      <div className="py-8 text-center text-[14px] text-muted">
-                        No results found for "{headerSearchQuery}"
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {/* MATCHED PAGES */}
-
-                        {matchedPages.length > 0 && (
-                          <div>
-                            <div className={SEARCH_SECTION_TITLE}>
-                              Pages
-                            </div>
-
-                            {matchedPages.map(page => (
-                              <button
-                                key={page.path}
-                                type="button"
-                                onClick={() =>
-                                  handleSearchNavigate(page.path)
-                                }
-                                className={`
-                                  ${SEARCH_RESULT_CLASS}
-                                  justify-between text-[14px]
-                                  font-medium text-ink
-                                `}
-                              >
-                                <span>{page.title}</span>
-                                <ArrowRight size={16} className="text-accent" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* MATCHED MEMBERS */}
-
-                        {matchedMembers.length > 0 && (
-                          <div>
-                            <div className={SEARCH_SECTION_TITLE}>
-                              Team Members
-                            </div>
-
-                            {matchedMembers.slice(0, 4).map(member => (
-                              <button
-                                key={member.id}
-                                type="button"
-                                onClick={() =>
-                                  handleSearchNavigate('/team-lead/team')
-                                }
-                                className={SEARCH_RESULT_CLASS}
-                              >
-                                <Users size={18} className="shrink-0 text-accent" />
-
-                                <div className="min-w-0 flex-1">
-                                  <div className="truncate text-[14px] font-medium text-ink">
-                                    {member.name}
-                                  </div>
-
-                                  <div className="mt-0.5 truncate text-[12px] text-muted">
-                                    {member.designation}
-                                  </div>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* MATCHED TASKS */}
-
-                        {matchedTasks.length > 0 && (
-                          <div>
-                            <div className={SEARCH_SECTION_TITLE}>
-                              Tasks
-                            </div>
-
-                            {matchedTasks.slice(0, 3).map(task => (
-                              <button
-                                key={task.id}
-                                type="button"
-                                onClick={() =>
-                                  handleSearchNavigate('/team-lead/tasks')
-                                }
-                                className={SEARCH_RESULT_CLASS}
-                              >
-                                <CheckSquare
-                                  size={18}
-                                  className="shrink-0 text-accent2"
-                                />
-
-                                <div className="min-w-0 flex-1">
-                                  <div className="truncate text-[14px] font-medium text-ink">
-                                    {task.title}
-                                  </div>
-
-                                  <div className="mt-0.5 truncate text-[12px] text-muted">
-                                    {task.status}
-                                  </div>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* MATCHED APPROVALS */}
-
-                        {matchedApprovals.length > 0 && (
-                          <div>
-                            <div className={SEARCH_SECTION_TITLE}>
-                              Approvals
-                            </div>
-
-                            {matchedApprovals.slice(0, 3).map(approval => (
-                              <button
-                                key={approval.id}
-                                type="button"
-                                onClick={() =>
-                                  handleSearchNavigate('/team-lead/approvals')
-                                }
-                                className={`
-                                  ${SEARCH_RESULT_CLASS}
-                                  justify-between
-                                `}
-                              >
-                                <div className="min-w-0">
-                                  <div className="truncate text-[14px] font-medium text-ink">
-                                    {approval.employeeName}
-                                  </div>
-
-                                  <div className="mt-0.5 truncate text-[12px] text-muted">
-                                    {approval.requestType}
-                                  </div>
-                                </div>
-
-                                <span className="text-[12px] font-medium capitalize text-warn">
-                                  {approval.status}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <DashboardSwitcher />
 
           {/* ==================================================
               NOTIFICATION ICON
@@ -1934,17 +1844,16 @@ export const Header = ({
             title="Notifications"
             className={ICON_BUTTON}
           >
-            <Bell size={21} strokeWidth={1.7} />
+            <Bell size={16} strokeWidth={1.8} />
 
             {unreadNotificationCount > 0 && (
               <span className="
-                absolute right-0 top-0
-                flex h-[19px] min-w-[19px]
+                absolute -right-1 -top-1
+                flex h-4 w-4
                 items-center justify-center
-                rounded-full bg-accent px-1
-                font-data text-[10px]
-                font-bold text-on-accent
-                ring-2 ring-[#10242e]
+                rounded-full bg-accent2
+                font-data text-[9px]
+                font-bold text-white shadow-md
               ">
                 {unreadNotificationCount > 99
                   ? '99+'
@@ -1952,10 +1861,6 @@ export const Header = ({
               </span>
             )}
           </button>
-
-          
-
-          <div className="hidden sm:block h-7 w-px bg-white/10 mx-1" />
 
           {/* PROFILE AVATAR */}
 
@@ -1968,18 +1873,17 @@ export const Header = ({
               )
             }
             className="
-              flex h-11 w-11 shrink-0
+              flex h-9 w-9 shrink-0
               items-center justify-center
               overflow-hidden rounded-full
-              font-display text-[17px] font-bold text-accent
+              font-display text-[12px] font-bold text-white
               transition-all hover:brightness-110
               focus-visible:outline-none
               focus-visible:ring-2
               focus-visible:ring-[#6ee7d080]
             "
             style={{
-              backgroundColor: 'rgba(110,231,208,0.12)',
-              border: '1px solid rgba(110,231,208,0.20)',
+              backgroundColor: '#1e8e7e',
               fontFamily: DISPLAY_FONT
             }}
             aria-label="Open profile panel"
@@ -2032,8 +1936,8 @@ export const Header = ({
                 ? `
                   relative w-[min(22rem,100%)]
                   max-h-[85vh] overflow-y-auto
-                  rounded-2xl border border-white/10
-                  bg-[#0c232d] p-4
+                  rounded-2xl border border-line
+                  bg-card-bg p-4
                   font-body text-ink shadow-2xl
                 `
 
@@ -2042,16 +1946,16 @@ export const Header = ({
                   ? `
                     relative my-auto w-full max-w-4xl
                     max-h-[92vh] overflow-y-auto
-                    rounded-2xl border border-[#34515b]
-                    bg-[#142c37] p-5 sm:p-6
+                    rounded-2xl border border-line
+                    bg-card-bg p-5 sm:p-6
                     font-body text-ink shadow-2xl
                   `
 
                   : `
                     relative my-auto max-h-[94vh]
                     w-full max-w-lg overflow-y-auto
-                    rounded-2xl border border-[#34515b]
-                    bg-[#142c37] p-4 sm:p-5
+                    rounded-2xl border border-line
+                    bg-card-bg p-4 sm:p-5
                     font-body text-ink shadow-2xl
                   `
             }
@@ -2654,8 +2558,8 @@ export const Header = ({
 
                 <div className="
                   flex items-center gap-3
-                  rounded-full border border-white/10
-                  bg-white/[0.02] p-3 pr-10
+                  rounded-full border border-line
+                  bg-surface2 p-3 pr-10
                 ">
 
                   <div className="
@@ -2794,7 +2698,7 @@ export const Header = ({
 
                 <div className="
                   border-t border-dashed
-                  border-white/10 pt-4
+                  border-line pt-4
                 ">
 
                   {!signOutAvailable && (
@@ -2821,12 +2725,13 @@ export const Header = ({
                       flex min-h-[46px] w-full
                       items-center justify-center
                       gap-3 rounded-full
-                      border border-white/10
+                      border border-bad/30
+                      bg-bad/10
                       px-4 py-3 text-sm
                       font-semibold text-bad
                       transition
-                      hover:border-bad/30
-                      hover:bg-bad/10
+                      hover:border-bad/50
+                      hover:bg-bad/20
                       disabled:cursor-not-allowed
                       disabled:opacity-60
                     "

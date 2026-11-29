@@ -118,11 +118,14 @@
   transition: .25s ease;
 }
 
-.mod-superadmin .subscription-stat-card:hover,
+.mod-superadmin .subscription-stat-card:hover {
+  border-color: var(--brand-logo, #e7173d);
+  transform: none;
+}
+
 .mod-superadmin .subscription-stat-card.selected {
   border-color: rgba(110,231,208,.55);
   background: rgba(110,231,208,.08);
-  transform: translateY(-3px);
 }
 
 .mod-superadmin .subscription-stat-card span {

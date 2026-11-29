@@ -31,17 +31,17 @@ export const KPITile = ({ metric, label, icon, trend, unit, isWarn = false, hide
   return (
     <div 
       onClick={onClick}
-      className={`glass-card !p-4 rounded-2xl !gap-1.5 border border-line ${onClick ? 'cursor-pointer hover:border-accent transition-colors' : ''}`}
+      className={`glass-card kpi-card !p-4 rounded-2xl !gap-1.5 border border-line transition-[border-color] duration-200 ${onClick ? 'cursor-pointer hover:border-[var(--brand-logo,#e7173d)]' : ''}`}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
     >
       <div className="flex items-center justify-between text-muted">
-        <span className="text-[12px] uppercase tracking-wider font-semibold">{label}</span>
+        <span className="text-[10px] uppercase tracking-[0.08em] font-semibold">{label}</span>
         <Icon name={icon} className="w-4 h-4 text-accent" />
       </div>
-      <div className="text-[26px] md:text-[32px] text-ink leading-tight flex items-baseline">
-        <Num value={metric} unit={unit} weight="font-extrabold" />
+      <div className="text-[clamp(18px,1.6vw,22px)] font-display font-bold text-ink leading-none flex items-baseline">
+        <Num value={metric} unit={unit} weight="font-bold" />
       </div>
       {trend && (
         <div className="flex items-center gap-1 text-[11px]">

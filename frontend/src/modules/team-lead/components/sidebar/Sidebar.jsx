@@ -109,16 +109,16 @@ const teamLeadNavItems = [
 // ============================================================
 
 const BODY_FONT =
-  "var(--hrms-font, 'Calibri', 'Segoe UI', Arial, sans-serif)";
+  "var(--font-body, 'Manrope', sans-serif)";
 
 const DATA_FONT =
-  "var(--hrms-data, 'Calibri', 'Segoe UI', Arial, sans-serif)";
+  "var(--font-data, 'Manrope', monospace)";
 
 const menuTextStyle = {
   fontFamily: BODY_FONT,
-  fontSize: '15px',
-  fontWeight: 400,
-  lineHeight: '22px',
+  fontSize: '13px',
+  fontWeight: 500,
+  lineHeight: '19px',
   letterSpacing: '0'
 };
 
@@ -133,9 +133,9 @@ const portalLabelStyle = {
 const sectionLabelStyle = {
   fontFamily: BODY_FONT,
   fontSize: '11px',
-  fontWeight: 600,
-  lineHeight: '18px',
-  letterSpacing: '0.05em'
+  fontWeight: 700,
+  lineHeight: '16px',
+  letterSpacing: '0.06em'
 };
 
 // ============================================================
@@ -364,7 +364,7 @@ export const Sidebar = ({
     <aside
       className="
         w-full
-        md:w-[280px]
+        md:w-[var(--rail,236px)]
         md:shrink-0
         flex
         flex-col
@@ -379,25 +379,17 @@ export const Sidebar = ({
       "
       style={{
         fontFamily: BODY_FONT,
-        backgroundColor:
-          'var(--surface)',
-        borderColor:
-          'var(--line)'
+        backgroundColor: 'transparent',
+        borderColor: 'var(--line)'
       }}
     >
 
       {/* COMPANY LOGO */}
 
-      <div className="shrink-0 px-4 pt-4 pb-3">
+      <div className="shrink-0 px-4 pt-3 pb-2">
 
         <BrandLogo
-          className="
-            h-auto
-            w-full
-            max-w-[210px]
-            object-contain
-            rounded-lg
-          "
+          className="block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none"
         />
 
         {/* TEAM LEAD PORTAL LABEL */}

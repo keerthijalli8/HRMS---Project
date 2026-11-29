@@ -80,11 +80,11 @@ export function Overview() {
               </span>
             </div>
 
-            <h2 className="font-display font-bold text-[clamp(21px,2.4vw,29px)] text-ink leading-tight tracking-tight">
+            <h2 className="font-display font-bold text-[clamp(18px,1.8vw,24px)] text-ink leading-snug tracking-tight">
               {getGreeting(nowDate)}, {user?.preferredName || user?.name?.split(/\s+/)[0] || 'Aarav'}!
             </h2>
 
-            <p className="text-[13px] text-muted leading-relaxed">
+            <p className="text-[12.5px] text-muted leading-relaxed">
               2 tasks due this week, 1 leave pending review, payslip for Oct is ready.
             </p>
 

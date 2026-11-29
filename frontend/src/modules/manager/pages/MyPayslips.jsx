@@ -23,7 +23,7 @@ import {
   downloadForm16,
   printPayslip,
 } from '../utils/exportUtils';
-import { TECHNOMOLD_LOGO_DATA_URL } from '../utils/logoData';
+import BrandLogo from '../../../components/BrandLogo';
 
 const PAYSLIP_HISTORY = [
   {
@@ -403,10 +403,9 @@ export default function MyPayslips({ onTriggerToast }) {
           {/* Header Identity Box */}
           <div className="p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <img
-                src={TECHNOMOLD_LOGO_DATA_URL}
+              <BrandLogo
                 alt="Technomold IT Solutions Pvt Ltd"
-                className="h-10 max-w-[200px] object-contain rounded-md"
+                className="h-10 w-auto max-w-[220px] object-contain"
               />
             </div>
 

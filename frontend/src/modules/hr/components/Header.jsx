@@ -180,50 +180,36 @@ export const Header = ({
   );
 
   return (
-    <header className="glass-card !px-4 !py-2.5 border border-line/80 rounded-2xl z-30 relative w-full box-border min-w-0 overflow-visible">
+    <header className="flex flex-col gap-3 py-3 border-b border-line/30 z-30 relative w-full box-border min-w-0 overflow-visible">
 
       {/* ================= DESKTOP LAYOUT (>= 640px) ================= */}
-      <div className="hidden sm:flex items-center justify-between gap-3 w-full min-w-0">
-        
-        {/* LEFT: Breadcrumb + Search */}
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate("dashboard")}
-              className="text-muted hover:text-accent font-semibold tracking-wide uppercase transition cursor-pointer"
-            >
-              {COMPANY_CONFIG?.branch || "HRMS HYDERABAD"}
-            </button>
-            <span className="text-muted/50">/</span>
-            <span className="font-display font-bold text-ink text-sm truncate max-w-[160px]">
-              {pageTitle}
-            </span>
-          </div>
+      <div className="hidden sm:flex items-center justify-between gap-4 w-full min-w-0">
 
-          <div className="h-4 w-[1px] bg-line/70 shrink-0 hidden lg:block" />
+        {/* LEFT: Page h1 */}
+        <h1 className="font-display font-bold text-[clamp(20px,2.6vw,32px)] text-ink leading-tight tracking-tight truncate">
+          {pageTitle}
+        </h1>
 
-          <div className="flex-1 max-w-[380px] min-w-[180px]">
+        {/* RIGHT: Switcher + Search + Attendance + Notifications + Circular Profile */}
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap justify-end">
+          <DashboardSwitcher />
+
+          <div className="w-48 lg:w-64 min-w-[160px]">
             <HeaderSearch onNavigate={onNavigate} />
           </div>
-        </div>
 
-        {/* RIGHT: Live Time -> Break -> Check-Out + Switcher + Notifications + Profile */}
-        <div className="flex items-center gap-2.5 shrink-0">
           {renderAttendanceControls()}
-
-          <DashboardSwitcher />
 
           <button
             type="button"
             onClick={() => onNavigate("notifications")}
-            className="w-10 h-10 rounded-xl bg-surface2/80 border border-line text-muted hover:text-ink hover:border-accent/60 relative transition flex items-center justify-center cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full bg-surface2 border border-line text-muted hover:text-ink hover:border-accent/60 relative transition flex items-center justify-center cursor-pointer shrink-0"
             title={`Notifications (${unreadCount} unread)`}
             aria-label={`Notifications (${unreadCount} unread)`}
           >
             <Icon name="bell" className="w-4 h-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 bg-accent text-on-accent text-[10px] font-bold font-data rounded-full flex items-center justify-center border-2 border-surface shadow-sm select-none pointer-events-none">
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent2 text-white font-bold text-[9px] flex items-center justify-center shadow-md">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}

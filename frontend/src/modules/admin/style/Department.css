@@ -420,8 +420,8 @@
 }
 
 .mod-admin .department-stat-clickable:hover {
-  transform: translateY(-3px);
-  border-color: #62e6c1;
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-admin .department-stat-clickable > div:last-child > span {

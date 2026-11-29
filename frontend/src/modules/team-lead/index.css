@@ -5,23 +5,26 @@
 
 .team-lead-module,
 .team-lead-module-portal {
-  --hrms-font: 'Inter', 'Segoe UI', Arial, sans-serif;
-  --hrms-display: 'Syne', 'Inter', sans-serif;
-  --hrms-data: 'Space Mono', 'Consolas', monospace;
-  --hrms-calibri: Calibri, "Carlito", "Segoe UI", Arial, sans-serif;
+  --hrms-font: 'Manrope', sans-serif;
+  --hrms-display: 'Syne', sans-serif;
+  --hrms-data: 'Manrope', monospace;
+  --hrms-calibri: 'Manrope', sans-serif;
+  --font-body: 'Manrope', sans-serif;
+  --font-display: 'Syne', sans-serif;
+  --font-data: 'Manrope', monospace;
 
   --font-regular: 400;
   --font-medium: 500;
   --font-semibold: 600;
 
-  --font-caption: 12px;
-  --font-small: 13px;
+  --font-caption: 11px;
+  --font-small: 12px;
   --font-body-size: 14px;
-  --font-navigation: 15px;
+  --font-navigation: 13px;
   --font-card-heading: 17px;
-  --font-section-heading: 21px;
-  --font-page-heading: 32px;
-  --font-welcome-heading: 40px;
+  --font-section-heading: 17px;
+  --font-page-heading: clamp(20px, 2.6vw, 32px);
+  --font-welcome-heading: clamp(18px, 1.8vw, 24px);
 
   --bg: #06141c;
 
@@ -44,7 +47,7 @@
   --radius: 16px;
   --pad: 18px;
   --gap: 14px;
-  --rail: 280px;
+  --rail: 236px;
 
   --h-weight: 600;
 
@@ -67,101 +70,57 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Scoped Tailwind font-size & typography tokens from TL Dashboard tailwind.config.js */
-:is(.team-lead-module, .team-lead-module-portal) .text-xs {
-  font-size: 0.75rem;
-  line-height: 1.125rem;
-  letter-spacing: 0;
-}
-
-:is(.team-lead-module, .team-lead-module-portal) .text-sm {
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-  letter-spacing: 0;
-}
-
+/* Keep Team Lead utility scale aligned with Employee dashboard Tailwind sizing */
 :is(.team-lead-module, .team-lead-module-portal) .text-base {
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.5rem;
-  letter-spacing: 0;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-lg {
-  font-size: 1.0625rem;
-  line-height: 1.5rem;
-  letter-spacing: -0.01em;
-}
-
-:is(.team-lead-module, .team-lead-module-portal) .text-xl {
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   line-height: 1.75rem;
-  letter-spacing: -0.015em;
-}
-
-:is(.team-lead-module, .team-lead-module-portal) .text-2xl {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  letter-spacing: -0.02em;
-}
-
-:is(.team-lead-module, .team-lead-module-portal) .text-3xl {
-  font-size: 2rem;
-  line-height: 2.5rem;
-  letter-spacing: -0.025em;
-}
-
-:is(.team-lead-module, .team-lead-module-portal) .text-4xl {
-  font-size: 2.25rem;
-  line-height: 2.75rem;
-  letter-spacing: -0.025em;
-}
-
-:is(.team-lead-module, .team-lead-module-portal) .text-5xl {
-  font-size: 2.75rem;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-page-title {
-  font-size: 2rem;
+  font-size: clamp(20px, 2.6vw, 32px);
   line-height: 1.15;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-welcome {
-  font-size: 2.75rem;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
+  font-size: clamp(18px, 1.8vw, 24px);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-section-title {
-  font-size: 1.3125rem;
-  line-height: 1.35;
+  font-size: 17px;
+  line-height: 1.3;
   letter-spacing: -0.02em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-card-title {
-  font-size: 1.0625rem;
-  line-height: 1.4;
-  letter-spacing: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-kpi {
-  font-size: 2.125rem;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  font-size: clamp(18px, 1.6vw, 22px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-navigation {
-  font-size: 0.9375rem;
-  line-height: 1.375rem;
+  font-size: 13px;
+  line-height: 1.35;
   letter-spacing: 0;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-timer {
-  font-size: 1.1875rem;
-  line-height: 1.4;
-  letter-spacing: -0.02em;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
 }
 
 /* ============================================================
@@ -308,11 +267,11 @@
 :is(.team-lead-module, .team-lead-module-portal)
 header h1 {
   font-family: var(--hrms-display) !important;
-  font-size: var(--font-page-heading) !important;
+  font-size: clamp(20px, 2.6vw, 32px) !important;
   font-weight: 700 !important;
 
   line-height: 1.15;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
 }
 
 /* ============================================================
@@ -324,15 +283,11 @@ header h1 {
 :is(.welcome-heading, .hero-heading) {
   font-family: var(--hrms-display) !important;
 
-  font-size: clamp(
-    30px,
-    2.7vw,
-    var(--font-welcome-heading)
-  ) !important;
+  font-size: clamp(18px, 1.8vw, 24px) !important;
 
   font-weight: 700 !important;
-  line-height: 1.15 !important;
-  letter-spacing: -0.025em !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.02em !important;
 
   overflow-wrap: anywhere;
 }
@@ -355,9 +310,9 @@ header h1 {
 :is(.team-lead-module, .team-lead-module-portal)
 .section-heading {
   font-family: var(--hrms-display) !important;
-  font-size: var(--font-section-heading);
-  font-weight: 600;
-  line-height: 1.35;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
   letter-spacing: -0.02em;
 }
 
@@ -367,11 +322,11 @@ header h1 {
 
 :is(.team-lead-module, .team-lead-module-portal)
 .card-heading {
-  font-family: var(--hrms-font) !important;
-  font-size: var(--font-card-heading);
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  font-family: var(--hrms-display) !important;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
 }
 
 /* ============================================================
@@ -389,13 +344,13 @@ header h1 {
 .team-lead-module aside nav button {
   font-family: var(--hrms-font) !important;
 
-  font-size: 15px !important;
-  font-weight: 400 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
 
-  line-height: 22px !important;
+  line-height: 19px !important;
   letter-spacing: 0 !important;
 
-  min-height: 44px;
+  min-height: 38px;
 
   transition:
     color 0.18s ease,
@@ -409,10 +364,10 @@ header h1 {
 .team-lead-module aside nav button span {
   font-family: var(--hrms-font) !important;
 
-  font-size: 15px !important;
-  font-weight: 400 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
 
-  line-height: 22px !important;
+  line-height: 19px !important;
   letter-spacing: 0 !important;
 }
 
@@ -420,18 +375,18 @@ header h1 {
 
 .team-lead-module aside nav a[aria-current="page"],
 .team-lead-module aside nav a[aria-current="page"] span {
-  font-weight: 500 !important;
+  font-weight: 600 !important;
 }
 
 /* Sidebar icons */
 
 .team-lead-module aside nav a > svg,
 .team-lead-module aside nav button > svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 17px !important;
+  height: 17px !important;
 
   flex-shrink: 0;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
 }
 
 /* Employee and Team Lead role selector */
@@ -516,13 +471,13 @@ header .tabular-nums {
 
 :is(.team-lead-module, .team-lead-module-portal)
 :is(.kpi-value, .stat-value, .metric-value) {
-  font-family: var(--hrms-data) !important;
+  font-family: var(--font-display) !important;
 
-  font-size: 34px !important;
+  font-size: clamp(18px, 1.6vw, 22px) !important;
   font-weight: 700 !important;
 
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 
   font-variant-numeric: tabular-nums;
 }
@@ -533,11 +488,11 @@ header .tabular-nums {
 :is(.kpi-label, .stat-label, .metric-label) {
   font-family: var(--hrms-font) !important;
 
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
 
   text-transform: uppercase;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.08em;
 }
 
 /* KPI descriptions */
@@ -834,10 +789,7 @@ td {
 
 :is(.team-lead-module, .team-lead-module-portal)
 .glass-card-hover:hover {
-  border-color: rgba(110, 231, 208, 0.25);
-
-  box-shadow:
-    0 12px 30px -18px rgba(110, 231, 208, 0.15);
+  border-color: var(--brand-logo, #e7173d);
 }
 
 /* ============================================================
@@ -1024,11 +976,15 @@ td {
 }
 
 /* ==========================================
-   SCOPED CALIBRI FONT FAMILY & NUMERIC RULES
+   SCOPED EMPLOYEE-ALIGNED FONT & NUMERIC RULES
    ========================================== */
 
 :is(.team-lead-module, .team-lead-module-portal) *:not(svg):not(svg *) {
-  font-family: Calibri, "Carlito", "Segoe UI", Arial, sans-serif !important;
+  font-family: var(--font-body);
+}
+
+:is(.team-lead-module, .team-lead-module-portal) :is(h1, h2, .font-display, .display-font, .display-heading, .welcome-heading, .hero-heading, .section-heading) {
+  font-family: var(--font-display) !important;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .font-data,
@@ -1045,7 +1001,7 @@ td {
 :is(.team-lead-module, .team-lead-module-portal) svg textPath,
 :is(.team-lead-module, .team-lead-module-portal) .recharts-text,
 :is(.team-lead-module, .team-lead-module-portal) .recharts-cartesian-axis-tick-value {
-  font-family: Calibri, "Carlito", "Segoe UI", Arial, sans-serif !important;
+  font-family: var(--font-data);
   font-variant-numeric: lining-nums tabular-nums !important;
 }
 
@@ -1085,6 +1041,7 @@ html.light .team-lead-module {
     radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
     radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
     #f8fafc;
+  background-attachment: fixed;
 }
 
 :root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) .border-line,
@@ -1112,8 +1069,8 @@ html.light :is(.team-lead-module, .team-lead-module-portal) .glass-pill {
   border-color: rgba(15, 23, 42, 0.14);
 }
 
-:root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"]),
-html.light :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"]) {
+:root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"], [class*="bg-[#0c232d]"], [class*="bg-[#091c26]"]),
+html.light :is(.team-lead-module, .team-lead-module-portal) :is([class*="bg-[#141824]"], [class*="bg-[#142c37]"], [class*="bg-[#06141c]"], [class*="bg-[#0a222b]"], [class*="bg-[#0c232d]"], [class*="bg-[#091c26]"]) {
   background-color: #ffffff !important;
   color: #000000 !important;
   border-color: rgba(15, 23, 42, 0.18) !important;
@@ -1135,4 +1092,13 @@ html.light :is(.team-lead-module, .team-lead-module-portal) select {
 html.light :is(.team-lead-module, .team-lead-module-portal) select option {
   background-color: #ffffff !important;
   color: #000000 !important;
+}
+
+:is(.team-lead-module, .team-lead-module-portal) .kpi-card {
+  transition: border-color 0.2s ease;
+}
+
+:is(.team-lead-module, .team-lead-module-portal) .kpi-card:hover {
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }

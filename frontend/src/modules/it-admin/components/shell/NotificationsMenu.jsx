@@ -371,7 +371,7 @@ export function NotificationsMenu() {
             : undefined
         }
         title={`Notifications (${unreadCount} unread)`}
-        className="relative p-2 rounded-xl bg-surface2/50 hover:bg-surface2 border border-line/60 hover:border-accent/40 text-muted hover:text-ink transition-colors focus-visible:outline-accent cursor-pointer"
+        className="relative w-9 h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink transition-colors focus-visible:outline-accent cursor-pointer"
       >
         <IconBell className="w-4 h-4" />
 
@@ -380,7 +380,7 @@ export function NotificationsMenu() {
         {unreadCount > 0 && (
           <span
             data-testid="notification-unread-count"
-            className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-accent2 text-white text-[10px] font-bold flex items-center justify-center shadow-sm"
+            className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent2 text-white text-[9px] font-bold flex items-center justify-center shadow-md"
           >
             {unreadCount > 99
               ? '99+'

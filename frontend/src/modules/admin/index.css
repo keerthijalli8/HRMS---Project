@@ -49,7 +49,7 @@ html.light .mod-admin[data-tpl="glass"] {
   --warn: #b45309;
   --bad: #be123c;
   --info: #0369a1;
-  --sidebar-bg: rgba(255, 255, 255, 0.92);
+  --sidebar-bg: transparent;
   --sidebar-text: #000000;
   --dashboard-bg: #f8fafc;
   --card-border: 1px solid rgba(15, 23, 42, 0.14);
@@ -58,6 +58,7 @@ html.light .mod-admin[data-tpl="glass"] {
     radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
     radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
     #f8fafc;
+  background-attachment: fixed;
   color: var(--ink);
 }
 

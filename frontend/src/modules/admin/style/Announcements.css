@@ -123,9 +123,12 @@
   transition: border-color 150ms ease, transform 150ms ease, background 150ms ease;
 }
 
-.mod-admin .ann-kpi-card:hover,
+.mod-admin .ann-kpi-card:hover {
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
+}
+
 .mod-admin .ann-kpi-card.is-active {
-  transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--accent) 56%, var(--line));
   background: rgba(255, 255, 255, 0.105);
 }

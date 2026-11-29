@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell, BriefcaseBusiness, Building2, CalendarDays, ChevronDown, Clock3,
-  FileText, Megaphone, Search, Users, X,
+  FileText, HelpCircle, KeyRound, Megaphone, Search, Settings, User, Users, X,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import { DashboardSwitcher } from "../../../components/DashboardSwitcher.jsx";
 import { readAdminProfile } from "../services/adminProfile";
@@ -65,9 +65,43 @@ function NotificationItems({ items, onOpen, onRead, onDismiss }) {
   </div>;
 }
 
+const ADMIN_PAGE_TITLES = [
+  ["/admin/dashboard", "Overview"],
+  ["/admin/employees", "Employees"],
+  ["/admin/departments", "Departments"],
+  ["/admin/attendance", "Attendance"],
+  ["/admin/leave", "Leave Requests"],
+  ["/admin/leaves", "Leave Requests"],
+  ["/admin/payroll", "Payroll"],
+  ["/admin/performance", "Performance"],
+  ["/admin/announcements", "Announcements"],
+  ["/admin/reports", "Reports & Audits"],
+  ["/admin/notifications", "Notifications"],
+  ["/admin/organization", "Organization Profile"],
+  ["/admin/users", "User Management"],
+  ["/admin/roles", "Role Management"],
+  ["/admin/permissions", "Permissions"],
+  ["/admin/hr-configuration", "HR Configuration"],
+  ["/admin/workflows", "Workflow Management"],
+  ["/admin/integrations", "Integrations"],
+  ["/admin/settings/branding", "Company Branding"],
+  ["/admin/settings", "Settings"],
+  ["/admin/profile", "Settings"],
+];
+
+function getAdminPageTitle(pathname) {
+  const normalized = String(pathname || "").replace(/\/+$/, "");
+  const match = ADMIN_PAGE_TITLES.find(([prefix]) =>
+    normalized === prefix || normalized.startsWith(`${prefix}/`)
+  );
+  return match ? match[1] : "Overview";
+}
+
 export default function TopNavigation() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user: authUser } = useAuth();
+  const pageTitle = getAdminPageTitle(location.pathname);
   const rootRef = useRef(null);
   const searchInputRef = useRef(null);
   const [query, setQuery] = useState("");
@@ -111,6 +145,12 @@ export default function TopNavigation() {
       }
     };
     const handleEscape = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setMobileSearchOpen(true);
+        searchInputRef.current?.focus();
+        return;
+      }
       if (event.key === "Escape") {
         setIsSearchOpen(false);
         setIsProfileOpen(false);
@@ -196,8 +236,9 @@ export default function TopNavigation() {
 
   return (
     <header className="overview-topnav" ref={rootRef}>
+      <h1 className="topnav-page-title">{pageTitle}</h1>
       <div className={`topnav-search${mobileSearchOpen ? " is-mobile-open" : ""}`}>
-        {isSearching ? <span className="global-search-spinner" aria-label="Searching" /> : <Search size={17} aria-hidden="true" />}
+        {isSearching ? <span className="global-search-spinner" aria-label="Searching" /> : <Search size={15} aria-hidden="true" />}
         <input
           ref={searchInputRef}
           type="text"
@@ -205,15 +246,19 @@ export default function TopNavigation() {
           onChange={(event) => updateQuery(event.target.value)}
           onFocus={() => query.trim() && setIsSearchOpen(true)}
           onKeyDown={handleSearchKeyDown}
-          placeholder="Search anything in your organization..."
+          placeholder="Search modules..."
           aria-label="Search all admin records"
           aria-expanded={isSearchOpen}
           aria-controls="global-search-results"
         />
-        {query && <button type="button" className="topnav-search-clear" aria-label="Clear search" onClick={() => {
-          updateQuery("");
-          searchInputRef.current?.focus();
-        }}><X size={15} /></button>}
+        {query ? (
+          <button type="button" className="topnav-search-clear" aria-label="Clear search" onClick={() => {
+            updateQuery("");
+            searchInputRef.current?.focus();
+          }}><X size={15} /></button>
+        ) : (
+          <kbd className="topnav-search-kbd">Ctrl K</kbd>
+        )}
         {isSearchOpen && <div className="global-search-dropdown" id="global-search-results">
           {searchError ? <p className="global-search-empty" role="alert">{searchError}</p>
             : !results.length ? <p className="global-search-empty">No matching records found.</p>
@@ -272,20 +317,23 @@ export default function TopNavigation() {
           </section>}
         </div>
         <div className="topnav-popover-anchor">
-          <button type="button" className="topnav-profile-button" aria-expanded={isProfileOpen} onClick={() => {
+          <button type="button" className="topnav-profile-button" aria-label={`Profile menu for ${profileName}`} title={profileName} aria-expanded={isProfileOpen} onClick={() => {
             setIsProfileOpen((open) => !open);
             setIsNotificationOpen(false);
             setIsSearchOpen(false);
           }}>
             <span className="topnav-avatar">{profile.photo ? <img src={profile.photo} alt="" /> : initials}</span>
-            <span className="topnav-profile-copy"><strong>{profileName}</strong><small>Administrator</small></span>
-            <ChevronDown size={16} />
           </button>
           {isProfileOpen && <nav className="topnav-popover topnav-profile-menu" aria-label="Admin profile menu">
-            <Link to="/admin/settings?tab=Profile" onClick={() => setIsProfileOpen(false)}>My Profile</Link>
-            <Link to="/admin/settings" onClick={() => setIsProfileOpen(false)}>Account Settings</Link>
-            <Link to="/admin/settings?tab=Security" onClick={() => setIsProfileOpen(false)}>Change Password</Link>
-            <Link to="/admin/support" onClick={() => setIsProfileOpen(false)}>Help &amp; Support</Link>
+            <div className="topnav-profile-header">
+              <strong>{profileName}</strong>
+              <small>{authUser?.email || profile.email || "admin@company.in"}</small>
+            </div>
+            <Link to="/admin/settings?tab=Profile" onClick={() => setIsProfileOpen(false)}><User size={14} /><span>My Profile</span></Link>
+            <Link to="/admin/settings" onClick={() => setIsProfileOpen(false)}><Settings size={14} /><span>Account Settings</span></Link>
+            <Link to="/admin/settings?tab=Security" onClick={() => setIsProfileOpen(false)}><KeyRound size={14} /><span>Change Password</span></Link>
+            <Link to="/admin/support" onClick={() => setIsProfileOpen(false)}><HelpCircle size={14} /><span>Help &amp; Support</span></Link>
+            <div className="topnav-profile-divider" />
             <LogoutButton className="topnav-profile-logout" />
           </nav>}
         </div>

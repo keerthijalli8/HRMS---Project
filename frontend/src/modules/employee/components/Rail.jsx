@@ -2,29 +2,13 @@
 // Left rail navigation (sticky 100vh, grouped nav, count badges, pinned user card).
 
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
-import { useAuth } from '../../../auth/AuthContext.jsx';
+import { NavLink } from 'react-router-dom';
 import { useNotifications } from '../context/NotificationContext.jsx';
-import { useToast } from '../context/ToastContext.jsx';
-import { Avatar } from './Avatar.jsx';
 import { BrandLogo } from '../../../components/BrandLogo.jsx';
-import { INITIAL_EMPLOYEE } from '../data/employee.js';
 import { NAV_GROUPS } from '../config/navigation.js';
 
 export function Rail({ className = '' }) {
-  const { logout, user } = useAuth();
   const { unreadCount } = useNotifications();
-  const { showToast } = useToast();
-  const navigate = useNavigate();
-
-  const handleSignOut = () => {
-    logout();
-    if (showToast) {
-      showToast('Signed out of session.');
-    }
-    navigate('/login', { replace: true });
-  };
 
   const getBadgeValue = (key) => {
     if (key === 'notifs') return unreadCount > 0 ? unreadCount : null;
@@ -37,8 +21,8 @@ export function Rail({ className = '' }) {
       className={`w-full md:w-[var(--rail)] md:sticky md:top-0 md:h-screen flex flex-col justify-between py-4 select-none shrink-0 border-b md:border-b-0 md:border-r border-line/30 overflow-y-auto ${className}`}
     >
       {/* Top Brand Section */}
-      <div className="px-3 pb-4">
-        <BrandLogo className="block w-full max-w-[210px] h-auto object-contain" />
+      <div className="px-4 py-2.5">
+        <BrandLogo className="block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none" />
       </div>
 
       {/* Nav List Grouped */}
@@ -48,7 +32,7 @@ export function Rail({ className = '' }) {
       >
         {NAV_GROUPS.map((group) => (
           <div key={group.label} className="space-y-1 shrink-0">
-            <div className="px-3 text-[10px] uppercase font-bold tracking-[0.08em] text-muted/70 mb-1 hidden md:block">
+            <div className="px-3 text-[11px] uppercase font-bold tracking-wider text-muted/70 mb-1 hidden md:block">
               {group.label}
             </div>
 
@@ -87,35 +71,6 @@ export function Rail({ className = '' }) {
           </div>
         ))}
       </nav>
-
-      {/* Pinned Bottom User Card & Sign Out */}
-      <div className="pt-3 px-2 border-t border-line/40 space-y-2 shrink-0">
-        <button
-          type="button"
-          onClick={() => navigate('/employee/profile')}
-          className="w-full flex items-center gap-2.5 p-2 rounded-tpl bg-surface2/40 hover:bg-surface2 border border-line/50 transition-colors text-left"
-          title="Open My Profile"
-        >
-          <Avatar name={user?.name || INITIAL_EMPLOYEE.name} src={user?.avatarUrl} size={32} />
-          <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-semibold text-ink truncate leading-tight">
-              {user?.name || INITIAL_EMPLOYEE.name}
-            </div>
-            <div className="text-[11px] text-muted truncate">
-              {user?.designation || INITIAL_EMPLOYEE.designation}
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-tpl text-[12px] font-medium text-muted hover:text-bad hover:bg-bad/10 border border-line/50 transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" strokeWidth={1.8} />
-          <span>Sign out</span>
-        </button>
-      </div>
     </aside>
   );
 }

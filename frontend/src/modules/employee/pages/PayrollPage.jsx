@@ -90,12 +90,15 @@ const clean = (value, fallback = "Demo - Not Provided") =>
 
 const COMPANY = {
   id: "COMP-001",
-  name: "TECHNOMOLD IT SOLUTIONS PRIVATE LIMITED",
+  name: "Technomold IT Solutions Pvt Ltd",
+  address: "Plot No. 24, Hitech City Road, Madhapur, Hyderabad, Telangana - 500081",
   addressLine1: "Plot No. 24, Hitech City Road,",
   addressLine2: "Madhapur, Hyderabad,",
   addressLine3: "Telangana - 500081",
+  cin: "U72200TG2020PTC145892",
   phone: "+91 90000 00000",
-  email: "hr@technomold.com",
+  email: "hr@technomoldit.com",
+  signatory: "R. Vinay",
   logoText: "T",
 };
 
@@ -448,19 +451,19 @@ function getPayslipRows(employee) {
     {
       earning: "CONVEYANCE & SPECIAL",
       amount: employee.csa,
-      deduction: "TDS / INCOME TAX",
+      deduction: "TDS",
       deductionAmount: employee.tds,
     },
     {
       earning: "BONUS",
       amount: employee.bonus,
-      deduction: "LEAVE DEDUCTION (LOP)",
+      deduction: "LEAVE DEDUCTION LOP",
       deductionAmount: employee.leaveDeduction,
     },
     {
       earning: "OTHER ALLOWANCE",
       amount: employee.other,
-      deduction: "",
+      deduction: "-",
       deductionAmount: null,
     },
   ];
@@ -775,17 +778,16 @@ function CompanyLogo() {
       style={{
         display: "flex",
         alignItems: "center",
-        justifyContent: "center",
-        padding: "4px 8px",
+        justifyContent: "flex-start",
       }}
     >
       <img
-        src="/technomold-logo.png"
-        alt="Technomold IT Solutions"
+        src={TECHNOMOLD_LOGO_BASE64}
+        alt="Technomold IT Solutions Pvt Ltd"
         style={{
-          height: 48,
+          height: 46,
           width: "auto",
-          maxWidth: 170,
+          maxWidth: 230,
           objectFit: "contain",
           display: "block",
         }}
@@ -795,11 +797,14 @@ function CompanyLogo() {
 }
 
 // ============================================================
-// PDF PAYSLIP
+// PDF PAYSLIP (OFFICIAL TECHNOMOLD PAYSLIP TEMPLATE)
 // ============================================================
+
+const cleanSlip = (value) => clean(value, "Not Provided");
 
 function downloadPayslip(rawEmployee) {
   const employee = normalizePayroll(rawEmployee);
+  const monthUpper = (employee.month || MONTH).toUpperCase();
 
   const pdf = new jsPDF({
     orientation: "portrait",
@@ -810,58 +815,74 @@ function downloadPayslip(rawEmployee) {
   const left = 12;
   const right = 198;
   const width = right - left; // 186mm
+  const top = 14;
+  const bottom = 198;
+  const docHeight = bottom - top; // 184mm matching official layout
 
   const drawText = (
     text,
     x,
     y,
     size = 8,
-    bold = false,
+    fontStyle = "normal",
     align = "left",
-    color = [25, 35, 45]
+    color = [26, 26, 26],
+    fontName = "helvetica"
   ) => {
-    pdf.setFont("helvetica", bold ? "bold" : "normal");
+    pdf.setFont(fontName, fontStyle);
     pdf.setFontSize(size);
     pdf.setTextColor(color[0], color[1], color[2]);
     pdf.text(String(text), x, y, { align });
   };
 
-  const line = (x1, y1, x2, y2, color = [160, 175, 185], lineWidth = 0.25) => {
+  const line = (x1, y1, x2, y2, color = [68, 68, 68], lineWidth = 0.25) => {
     pdf.setDrawColor(color[0], color[1], color[2]);
     pdf.setLineWidth(lineWidth);
     pdf.line(x1, y1, x2, y2);
   };
 
-  // Outer border
-  pdf.setDrawColor(140, 160, 175);
-  pdf.setLineWidth(0.4);
-  pdf.rect(left, 10, width, 275);
+  // 1. OUTER BORDER BOX
+  pdf.setDrawColor(51, 51, 51);
+  pdf.setLineWidth(0.32);
+  pdf.rect(left, top, width, docHeight);
 
-  // Logo on Left
+  // 2. HEADER SECTION: Official Logo Left + Company Info Right
   try {
-    // 3.45 aspect ratio (width 46, height ~13.3)
-    pdf.addImage(TECHNOMOLD_LOGO_BASE64, "PNG", 16, 14, 46, 13.3);
+    // 4.42 aspect ratio (width 58mm, height 13.1mm)
+    pdf.addImage(TECHNOMOLD_LOGO_BASE64, "PNG", 16.5, 18.2, 58, 13.1);
   } catch (err) {
     console.warn("Logo draw error:", err);
   }
 
-  // Centered Company Information
-  const headerCenterX = 120;
-  drawText("TECHNOMOLD IT SOLUTIONS PRIVATE LIMITED", headerCenterX, 16, 10.5, true, "center", [18, 40, 56]);
-  drawText("Plot No. 24, Hitech City Road,", headerCenterX, 21.5, 8, false, "center", [55, 71, 79]);
-  drawText("Madhapur, Hyderabad,", headerCenterX, 26, 8, false, "center", [55, 71, 79]);
-  drawText("Telangana - 500081", headerCenterX, 30.5, 8, false, "center", [55, 71, 79]);
+  const infoX = 86;
+  drawText(COMPANY.name, infoX, 20.5, 10, "bold", "left", [26, 26, 26]);
+  drawText(COMPANY.address, infoX, 25.2, 7.5, "normal", "left", [77, 77, 77]);
+  drawText(
+    `CIN: ${COMPANY.cin}  |  Email: ${COMPANY.email}`,
+    infoX,
+    29.3,
+    7,
+    "normal",
+    "left",
+    [115, 115, 115]
+  );
 
-  // Divider below header
-  line(left, 35, right, 35, [140, 160, 175], 0.35);
+  // Header bottom divider
+  line(left, 34, right, 34, [68, 68, 68], 0.3);
 
-  // Title: Payslip for the month of NOVEMBER 2026
-  drawText(`Payslip for the month of ${MONTH.toUpperCase()}`, 105, 41.5, 10.5, true, "center", [16, 37, 50]);
+  // 3. TITLE STRIP: EMPLOYEE PAYSLIP - MONTH YEAR
+  drawText(
+    `EMPLOYEE PAYSLIP - ${monthUpper}`,
+    left + width / 2,
+    40,
+    10.5,
+    "bold",
+    "center",
+    [26, 26, 26]
+  );
+  line(left, 43.2, right, 43.2, [68, 68, 68], 0.28);
 
-  // Divider below title
-  line(left, 45, right, 45, [140, 160, 175], 0.35);
-
-  // Employee Details (4 columns)
+  // 4. EMPLOYEE DETAILS TABLE (4 columns, 8 rows)
   const employeeRows = [
     ["Employee ID", employee.id, "Date of Joining", employee.doj],
     ["Employee Name", employee.name, "Date of Birth", employee.dob],
@@ -873,63 +894,54 @@ function downloadPayslip(rawEmployee) {
     ["ESI Number", employee.esiNumber, "Payment Mode", employee.paymentMode],
   ];
 
-  // Col widths: 36, 57, 36, 57 = 186
-  const colX = [12, 48, 105, 141, 198];
-  const rowHeight = 7.2;
-  let y = 45;
+  const colX = [12, 44, 101, 139, 198];
+  const rowHeight = 5.4;
+  let y = 43.2;
+
+  for (let i = 1; i < colX.length - 1; i++) {
+    line(colX[i], y, colX[i], y + rowHeight * employeeRows.length, [68, 68, 68], 0.22);
+  }
 
   employeeRows.forEach((row) => {
-    // Fill label backgrounds
-    pdf.setFillColor(243, 246, 248);
-    pdf.rect(colX[0], y, colX[1] - colX[0], rowHeight, "F");
-    pdf.rect(colX[2], y, colX[3] - colX[2], rowHeight, "F");
+    drawText(row[0], colX[0] + 2.2, y + 3.8, 7.5, "bold", "left", [34, 34, 34]);
 
-    line(left, y + rowHeight, right, y + rowHeight, [176, 190, 197], 0.2);
+    const value1 = pdf.splitTextToSize(cleanSlip(row[1]), colX[2] - colX[1] - 4)[0];
+    drawText(value1, colX[1] + 2.2, y + 3.8, 7.5, "normal", "left", [51, 51, 51]);
 
-    for (let i = 1; i < colX.length - 1; i++) {
-      line(colX[i], y, colX[i], y + rowHeight, [176, 190, 197], 0.2);
-    }
+    drawText(row[2], colX[2] + 2.2, y + 3.8, 7.5, "bold", "left", [34, 34, 34]);
 
-    drawText(row[0], colX[0] + 2.5, y + 4.9, 6.8, true, "left", [44, 62, 80]);
-
-    const value1 = pdf.splitTextToSize(
-      clean(row[1]),
-      colX[2] - colX[1] - 4
-    )[0];
-    drawText(value1, colX[1] + 2.5, y + 4.9, 6.8, false, "left", [28, 40, 51]);
-
-    drawText(row[2], colX[2] + 2.5, y + 4.9, 6.8, true, "left", [44, 62, 80]);
-
-    const value2 = pdf.splitTextToSize(
-      clean(row[3]),
-      colX[4] - colX[3] - 4
-    )[0];
-    drawText(value2, colX[3] + 2.5, y + 4.9, 6.8, false, "left", [28, 40, 51]);
+    const value2 = pdf.splitTextToSize(cleanSlip(row[3]), colX[4] - colX[3] - 4)[0];
+    drawText(value2, colX[3] + 2.2, y + 3.8, 7.5, "normal", "left", [51, 51, 51]);
 
     y += rowHeight;
+    line(left, y, right, y, [68, 68, 68], 0.22);
   });
 
-  // Attendance Summary Strip (single bar, 4 items)
-  const attHeight = 8;
-  pdf.setFillColor(235, 243, 245);
-  pdf.rect(left, y, width, attHeight, "F");
-  line(left, y + attHeight, right, y + attHeight, [176, 190, 197], 0.25);
-
-  const attW = width / 4;
-  drawText(`Standard Days: ${employee.standardDays}`, left + attW * 0.5, y + 5.2, 7.2, true, "center", [30, 58, 71]);
-  drawText(`Payable Days: ${employee.payableDays}`, left + attW * 1.5, y + 5.2, 7.2, true, "center", [30, 58, 71]);
-  drawText(`LOP Days: ${employee.lopDays}`, left + attW * 2.5, y + 5.2, 7.2, true, "center", [30, 58, 71]);
-  drawText(`Arrear Days: ${employee.arrearDays}`, left + attW * 3.5, y + 5.2, 7.2, true, "center", [30, 58, 71]);
-
+  // 5. DAYS SUMMARY STRIP
+  const attHeight = 6.4;
+  drawText(
+    `Standard Days: ${employee.standardDays}   Payable Days: ${employee.payableDays}   LOP Days: ${employee.lopDays}   Arrear Days: ${employee.arrearDays}`,
+    left + width / 2,
+    y + 4.3,
+    8,
+    "bold",
+    "center",
+    [26, 26, 26]
+  );
   y += attHeight;
+  line(left, y, right, y, [68, 68, 68], 0.25);
 
-  // Earnings & Deductions Table (7 columns)
-  // [EARNINGS, MONTHLY, CURRENT, ARREAR, TOTAL, DEDUCTIONS, TOTAL]
-  const x = [12, 56, 78, 100, 120, 142, 176, 198];
-  const tableHeaderHeight = 8.5;
+  // 6. SALARY BREAKDOWN TABLE (7 columns)
+  const x = [12, 53, 76, 99, 119, 140, 174, 198];
+  const tableHeaderHeight = 6.4;
 
-  pdf.setFillColor(226, 237, 240);
+  // Header fill: #daf0ee
+  pdf.setFillColor(218, 240, 238);
   pdf.rect(left, y, width, tableHeaderHeight, "F");
+
+  for (let i = 1; i < x.length - 1; i++) {
+    line(x[i], y, x[i], y + tableHeaderHeight, [68, 68, 68], 0.22);
+  }
 
   const headers = [
     "EARNINGS",
@@ -941,27 +953,23 @@ function downloadPayslip(rawEmployee) {
     "TOTAL",
   ];
 
-  for (let i = 1; i < x.length - 1; i++) {
-    line(x[i], y, x[i], y + tableHeaderHeight, [176, 190, 197], 0.2);
-  }
-
   headers.forEach((header, i) => {
     drawText(
       header,
-      (x[i] + x[i + 1]) / 2,
-      y + 5.5,
-      6.5,
-      true,
-      "center",
-      [26, 54, 68]
+      i === 0 || i === 5 ? x[i] + 2 : (x[i] + x[i + 1]) / 2,
+      y + 4.3,
+      7,
+      "bold",
+      i === 0 || i === 5 ? "left" : "center",
+      [34, 34, 34]
     );
   });
 
   y += tableHeaderHeight;
-  line(left, y, right, y, [176, 190, 197], 0.25);
+  line(left, y, right, y, [68, 68, 68], 0.22);
 
   const rows = getPayslipRows(employee);
-  const dataRowHeight = 7.8;
+  const dataRowHeight = 5.6;
 
   rows.forEach((row) => {
     const values = [
@@ -970,44 +978,28 @@ function downloadPayslip(rawEmployee) {
       pdfMoney(row.amount),
       pdfMoney(0),
       pdfMoney(row.amount),
-      row.deduction || "—",
-      row.deductionAmount === null
-        ? "—"
-        : pdfMoney(row.deductionAmount),
+      row.deduction || "-",
+      row.deductionAmount === null ? "-" : pdfMoney(row.deductionAmount),
     ];
 
-    values.forEach((value, i) => {
-      if (i === 0 || i === 5) {
-        const text = pdf.splitTextToSize(
-          value,
-          x[i + 1] - x[i] - 3
-        )[0];
-        drawText(text, x[i] + 2, y + 5.2, 6.4, false, "left", [28, 40, 51]);
-      } else {
-        drawText(
-          value,
-          x[i + 1] - 2,
-          y + 5.2,
-          6.4,
-          false,
-          "right",
-          [28, 40, 51]
-        );
-      }
-    });
-
     for (let i = 1; i < x.length - 1; i++) {
-      line(x[i], y, x[i], y + dataRowHeight, [176, 190, 197], 0.2);
+      line(x[i], y, x[i], y + dataRowHeight, [68, 68, 68], 0.22);
     }
 
+    values.forEach((value, i) => {
+      const text = pdf.splitTextToSize(value, x[i + 1] - x[i] - 3)[0];
+      drawText(text, x[i] + 2, y + 3.9, 6.8, "normal", "left", [40, 40, 40]);
+    });
+
     y += dataRowHeight;
-    line(left, y, right, y, [176, 190, 197], 0.2);
+    line(left, y, right, y, [68, 68, 68], 0.22);
   });
 
-  // Totals Row
-  const totalsHeight = 8.5;
-  pdf.setFillColor(235, 243, 245);
-  pdf.rect(left, y, width, totalsHeight, "F");
+  // Totals Row: GROSS EARNINGS | TOTAL DEDUCTIONS
+  const totalsHeight = 5.8;
+  for (let i = 1; i < x.length - 1; i++) {
+    line(x[i], y, x[i], y + totalsHeight, [68, 68, 68], 0.22);
+  }
 
   const totals = [
     "GROSS EARNINGS",
@@ -1020,83 +1012,204 @@ function downloadPayslip(rawEmployee) {
   ];
 
   totals.forEach((value, i) => {
-    const text = pdf.splitTextToSize(
-      value,
-      x[i + 1] - x[i] - 3
-    )[0];
-
-    drawText(
-      text,
-      i === 0 || i === 5 ? x[i] + 2 : x[i + 1] - 2,
-      y + 5.5,
-      6.3,
-      true,
-      i === 0 || i === 5 ? "left" : "right",
-      [20, 42, 54]
-    );
+    const text = pdf.splitTextToSize(value, x[i + 1] - x[i] - 3)[0];
+    drawText(text, x[i] + 2, y + 4.1, 7, "bold", "left", [26, 26, 26]);
   });
 
-  for (let i = 1; i < x.length - 1; i++) {
-    line(x[i], y, x[i], y + totalsHeight, [176, 190, 197], 0.2);
-  }
-
   y += totalsHeight;
-  line(left, y, right, y, [140, 160, 175], 0.35);
+  line(left, y, right, y, [68, 68, 68], 0.25);
 
-  // Net Pay Strip
-  const netHeight = 11;
-  pdf.setFillColor(235, 243, 245);
+  // 7. NET PAY STRIP (#daf0ee)
+  const netHeight = 7.8;
+  pdf.setFillColor(218, 240, 238);
   pdf.rect(left, y, width, netHeight, "F");
 
-  drawText("NET PAY", 16, y + 7.2, 10, true, "left", [19, 41, 56]);
-  drawText(`Rs. ${pdfMoney(employee.net)}`, 194, y + 7.2, 11, true, "right", [15, 81, 50]);
+  drawText("NET PAY", left + 5, y + 5.2, 10, "bold", "left", [26, 26, 26]);
+  drawText(pdfMoney(employee.net), right - 12, y + 5.3, 11, "bold", "right", [26, 26, 26]);
 
   y += netHeight;
-  line(left, y, right, y, [176, 190, 197], 0.25);
+  line(left, y, right, y, [68, 68, 68], 0.25);
 
-  // Amount in Words Box
-  drawText("AMOUNT IN WORDS:", 16, y + 6.2, 7.5, true, "left", [44, 62, 80]);
+  // 8. AMOUNT IN WORDS
+  drawText("AMOUNT IN WORDS:", left + 5, y + 5.2, 7.5, "bold", "left", [34, 34, 34]);
+  const wrappedWords = pdf.splitTextToSize(amountInWords(employee.net), 170);
+  drawText(wrappedWords, left + 5, y + 10, 8, "normal", "left", [34, 34, 34]);
 
-  const wrappedWords = pdf.splitTextToSize(
-    amountInWords(employee.net),
-    170
-  );
-  drawText(wrappedWords, 16, y + 11.2, 7.8, false, "left", [28, 40, 51]);
-
-  // Authorized Signatory Block (Right side)
-  drawText("Authorized Signatory", 192, 252, 8.5, true, "right", [26, 37, 47]);
-  drawText("Technomold IT Solutions Private Limited", 192, 257, 7.5, false, "right", [84, 110, 122]);
-
-  // Bottom Disclaimer
-  line(left, 268, right, 268, [207, 216, 220], 0.25);
+  // 9. AUTHORIZED SIGNATORY BLOCK (Bottom Right inside box)
+  drawText(COMPANY.signatory, 161, bottom - 19.5, 14, "bold", "center", [34, 34, 34], "courier");
+  line(134, bottom - 16.5, 189, bottom - 16.5, [34, 34, 34], 0.28);
   drawText(
-    "Sample Payroll Record - Not Valid as Proof of Salary",
-    105,
-    274,
+    `Authorized Signatory ${COMPANY.signatory}`,
+    161.5,
+    bottom - 12.2,
     7.5,
-    false,
+    "normal",
     "center",
-    [120, 144, 156]
+    [34, 34, 34]
   );
+  drawText(COMPANY.name, 161.5, bottom - 8.2, 7.5, "normal", "center", [34, 34, 34]);
+
+  // Outer border crisp redraw
+  pdf.setDrawColor(51, 51, 51);
+  pdf.setLineWidth(0.32);
+  pdf.rect(left, top, width, docHeight);
 
   pdf.save(
-    `Payslip_${employee.id}_${MONTH.replace(" ", "_")}.pdf`
+    `Technomold-Payslip-${employee.id}-${monthUpper.replace(/\s+/g, "-")}.pdf`
   );
 }
 
+function printPayslipDocument(rawEmployee) {
+  const employee = normalizePayroll(rawEmployee);
+  const monthUpper = (employee.month || MONTH).toUpperCase();
+  const rows = getPayslipRows(employee);
+  const printWin = window.open("", "_blank", "width=900,height=780");
+  if (!printWin) return;
+
+  const esc = (v) =>
+    String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  const infoRowsHtml = [
+    ["Employee ID", employee.id, "Date of Joining", employee.doj],
+    ["Employee Name", employee.name, "Date of Birth", employee.dob],
+    ["Designation", employee.role, "Gender", employee.gender],
+    ["Department", employee.department, "Grade", employee.grade],
+    ["Bank Name", employee.bankName, "Location", employee.location],
+    ["Bank Account", employee.bankAccount, "PAN", employee.pan],
+    ["PF Number", employee.pfNumber, "UAN", employee.uan],
+    ["ESI Number", employee.esiNumber, "Payment Mode", employee.paymentMode],
+  ]
+    .map(
+      (r) => `
+      <tr>
+        <td class="lbl">${esc(r[0])}</td>
+        <td>${esc(cleanSlip(r[1]))}</td>
+        <td class="lbl">${esc(r[2])}</td>
+        <td>${esc(cleanSlip(r[3]))}</td>
+      </tr>`
+    )
+    .join("");
+
+  const salRowsHtml = rows
+    .map(
+      (r) => `
+      <tr>
+        <td>${esc(r.earning)}</td>
+        <td>${esc(pdfMoney(r.amount))}</td>
+        <td>${esc(pdfMoney(r.amount))}</td>
+        <td>${esc(pdfMoney(0))}</td>
+        <td>${esc(pdfMoney(r.amount))}</td>
+        <td>${esc(r.deduction || "-")}</td>
+        <td>${r.deductionAmount === null ? "-" : esc(pdfMoney(r.deductionAmount))}</td>
+      </tr>`
+    )
+    .join("");
+
+  printWin.document.open();
+  printWin.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Technomold Payslip - ${esc(monthUpper)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 15mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px; font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; background: #fff; }
+    .sheet { max-width: 780px; margin: 0 auto; border: 1.4px solid #333; background: #fff; }
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1.2px solid #444; gap: 16px; }
+    .header img { height: 46px; width: auto; max-width: 240px; object-fit: contain; display: block; }
+    .address { text-align: left; font-size: 10px; color: #4d4d4d; line-height: 1.45; }
+    .comp-name { font-size: 13px; font-weight: 700; color: #111; margin-bottom: 2px; }
+    .title { text-align: center; padding: 8px; font-size: 13px; font-weight: 700; border-bottom: 1px solid #444; letter-spacing: 0.4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    td, th { border: 1px solid #444; padding: 5px 8px; text-align: left; }
+    .lbl { font-weight: 700; width: 19%; color: #222; }
+    .days { text-align: center; padding: 6px; font-size: 11px; font-weight: 700; border-bottom: 1px solid #444; }
+    thead th { background: #daf0ee; font-weight: 700; font-size: 9.5px; }
+    .gross td { font-weight: 700; }
+    .net { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px; background: #daf0ee; font-weight: 700; border-top: 1px solid #444; border-bottom: 1px solid #444; }
+    .net-lbl { font-size: 13px; }
+    .net-val { font-size: 14px; }
+    .bottom { padding: 14px 18px 20px; display: flex; flex-direction: column; justify-content: space-between; min-height: 145px; }
+    .words { font-size: 10.5px; line-height: 1.5; }
+    .sig-wrap { display: flex; justify-content: flex-end; margin-top: 32px; }
+    .sig-box { text-align: center; min-width: 210px; }
+    .sig-name { font-family: "Courier New", Courier, monospace; font-size: 19px; font-weight: 700; margin-bottom: 4px; }
+    .sig-line { border-top: 1px solid #222; margin-bottom: 5px; }
+    .sig-role { font-size: 10px; line-height: 1.35; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      <img src="${TECHNOMOLD_LOGO_BASE64}" alt="Technomold IT Solutions Pvt Ltd" />
+      <div class="address">
+        <div class="comp-name">${esc(COMPANY.name)}</div>
+        <div>${esc(COMPANY.address)}</div>
+        <div style="font-size:9px;color:#666;margin-top:2px;">CIN: ${esc(COMPANY.cin)}  |  Email: ${esc(COMPANY.email)}</div>
+      </div>
+    </div>
+    <div class="title">EMPLOYEE PAYSLIP - ${esc(monthUpper)}</div>
+    <table><tbody>${infoRowsHtml}</tbody></table>
+    <div class="days">Standard Days: ${employee.standardDays} &nbsp;&nbsp; Payable Days: ${employee.payableDays} &nbsp;&nbsp; LOP Days: ${employee.lopDays} &nbsp;&nbsp; Arrear Days: ${employee.arrearDays}</div>
+    <table>
+      <thead>
+        <tr>
+          <th>EARNINGS</th><th>MONTHLY</th><th>CURRENT</th><th>ARREAR</th><th>TOTAL</th><th>DEDUCTIONS</th><th>TOTAL</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${salRowsHtml}
+        <tr class="gross">
+          <td>GROSS EARNINGS</td>
+          <td>${esc(pdfMoney(employee.totalEarnings))}</td>
+          <td>${esc(pdfMoney(employee.totalEarnings))}</td>
+          <td>${esc(pdfMoney(0))}</td>
+          <td>${esc(pdfMoney(employee.totalEarnings))}</td>
+          <td>TOTAL DEDUCTIONS</td>
+          <td>${esc(pdfMoney(employee.totalDeductions))}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="net">
+      <span class="net-lbl">NET PAY</span>
+      <span class="net-val">${esc(pdfMoney(employee.net))}</span>
+    </div>
+    <div class="bottom">
+      <div class="words"><strong>AMOUNT IN WORDS:</strong><br/>${esc(amountInWords(employee.net))}</div>
+      <div class="sig-wrap">
+        <div class="sig-box">
+          <div class="sig-name">${esc(COMPANY.signatory)}</div>
+          <div class="sig-line"></div>
+          <div class="sig-role">Authorized Signatory ${esc(COMPANY.signatory)}<br/>${esc(COMPANY.name)}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>window.onload = function () { setTimeout(function () { window.print(); }, 300); };</script>
+</body>
+</html>`);
+  printWin.document.close();
+}
+
 // ============================================================
-// PAYSLIP PREVIEW
+// PAYSLIP PREVIEW (MATCHES OFFICIAL PRINT & PDF PAYSLIP)
 // ============================================================
 
 function PayslipPreview({ employee: rawEmployee, onClose, show }) {
   const employee = normalizePayroll(rawEmployee);
+  const monthUpper = (employee.month || MONTH).toUpperCase();
   const rows = getPayslipRows(employee);
 
   const cell = {
-    border: "1px solid #b0bec5",
-    padding: "8px 10px",
-    fontSize: 11,
-    color: "#1c2833",
+    border: "1px solid #444",
+    padding: "6px 9px",
+    fontSize: 11.5,
+    color: "#222",
     verticalAlign: "middle",
     overflowWrap: "anywhere",
   };
@@ -1104,22 +1217,22 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
   const labelCell = {
     ...cell,
     fontWeight: 700,
-    background: "#f3f6f8",
-    color: "#2c3e50",
+    background: "#ffffff",
+    color: "#1a1a1a",
   };
 
   const headerCell = {
     ...cell,
-    background: "#e2edf0",
-    fontWeight: 800,
-    textAlign: "center",
-    fontSize: 10,
-    color: "#1a3644",
+    background: "#daf0ee",
+    fontWeight: 700,
+    textAlign: "left",
+    fontSize: 10.5,
+    color: "#1a1a1a",
   };
 
   const amountCell = {
     ...cell,
-    textAlign: "right",
+    textAlign: "left",
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
   };
@@ -1132,12 +1245,7 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
     ["Bank Name", employee.bankName, "Location", employee.location],
     ["Bank Account", employee.bankAccount, "PAN", employee.pan],
     ["PF Number", employee.pfNumber, "UAN", employee.uan],
-    [
-      "ESI Number",
-      employee.esiNumber,
-      "Payment Mode",
-      employee.paymentMode,
-    ],
+    ["ESI Number", employee.esiNumber, "Payment Mode", employee.paymentMode],
   ];
 
   return (
@@ -1148,75 +1256,67 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
       <div
         style={{
           background: "#fff",
-          color: "#172b35",
-          border: "1.5px solid #90a4ae",
-          borderRadius: 4,
-          overflow: "hidden",
-          maxWidth: 880,
+          color: "#1a1a1a",
+          border: "1.4px solid #333",
+          maxWidth: 860,
           margin: "0 auto",
-          boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
+          boxShadow: "0 4px 20px rgba(0,0,0,0.16)",
         }}
       >
-        {/* Header with Logo and Company Info */}
+        {/* Top Header */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 20,
-            padding: "18px 24px 14px",
-            borderBottom: "1.5px solid #90a4ae",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 16,
+            padding: "16px 24px",
+            borderBottom: "1.2px solid #444",
           }}
         >
           <CompanyLogo />
 
           <div
             style={{
-              flex: 1,
-              textAlign: "center",
+              textAlign: "left",
               minWidth: 0,
+              lineHeight: 1.45,
             }}
           >
-            <h2
+            <div
               style={{
-                fontSize: 16,
-                fontWeight: 800,
-                margin: "0 0 4px",
-                color: "#132938",
-                letterSpacing: "0.02em",
-                textTransform: "uppercase",
+                fontSize: 14,
+                fontWeight: 700,
+                color: "#111",
+                marginBottom: 2,
               }}
             >
               {COMPANY.name}
-            </h2>
-
-            <p style={{ fontSize: 11, margin: "2px 0", color: "#37474f" }}>
-              {COMPANY.addressLine1}
-            </p>
-
-            <p style={{ fontSize: 11, margin: "2px 0", color: "#37474f" }}>
-              {COMPANY.addressLine2}
-            </p>
-
-            <p style={{ fontSize: 11, margin: "2px 0", color: "#37474f" }}>
-              {COMPANY.addressLine3}
-            </p>
+            </div>
+            <div style={{ fontSize: 11, color: "#4d4d4d" }}>
+              {COMPANY.address}
+            </div>
+            <div style={{ fontSize: 10, color: "#666", marginTop: 2 }}>
+              CIN: {COMPANY.cin} &nbsp;|&nbsp; Email: {COMPANY.email}
+            </div>
           </div>
         </div>
 
-        {/* Payslip Month Title */}
+        {/* Title */}
         <div
           style={{
             textAlign: "center",
-            padding: "10px 16px",
-            fontSize: 13,
-            fontWeight: 800,
-            borderBottom: "1px solid #b0bec5",
+            padding: "9px 16px",
+            fontSize: 14,
+            fontWeight: 700,
+            borderBottom: "1px solid #444",
             background: "#ffffff",
-            color: "#102a36",
+            color: "#1a1a1a",
             letterSpacing: "0.03em",
           }}
         >
-          Payslip for the month of {MONTH.toUpperCase()}
+          EMPLOYEE PAYSLIP - {monthUpper}
         </div>
 
         {/* Employee Details 4-Column Table */}
@@ -1230,19 +1330,19 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
             }}
           >
             <colgroup>
-              <col style={{ width: "20%" }} />
-              <col style={{ width: "30%" }} />
-              <col style={{ width: "20%" }} />
-              <col style={{ width: "30%" }} />
+              <col style={{ width: "19%" }} />
+              <col style={{ width: "31%" }} />
+              <col style={{ width: "19%" }} />
+              <col style={{ width: "31%" }} />
             </colgroup>
 
             <tbody>
               {details.map((row, index) => (
                 <tr key={index}>
                   <td style={labelCell}>{row[0]}</td>
-                  <td style={cell}>{clean(row[1])}</td>
+                  <td style={cell}>{cleanSlip(row[1])}</td>
                   <td style={labelCell}>{row[2]}</td>
-                  <td style={cell}>{clean(row[3])}</td>
+                  <td style={cell}>{cleanSlip(row[3])}</td>
                 </tr>
               ))}
             </tbody>
@@ -1252,34 +1352,16 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
         {/* Attendance Summary Strip */}
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            background: "#ebf3f5",
-            borderTop: "1px solid #b0bec5",
-            borderBottom: "1px solid #b0bec5",
-            padding: "9px 16px",
-            fontSize: 11.5,
+            background: "#ffffff",
+            borderBottom: "1px solid #444",
+            padding: "7px 16px",
+            fontSize: 12,
             fontWeight: 700,
-            color: "#1e3a47",
+            color: "#1a1a1a",
             textAlign: "center",
           }}
         >
-          <div>
-            <span style={{ fontWeight: 600, color: "#455a64" }}>Standard Days: </span>
-            {employee.standardDays}
-          </div>
-          <div>
-            <span style={{ fontWeight: 600, color: "#455a64" }}>Payable Days: </span>
-            {employee.payableDays}
-          </div>
-          <div>
-            <span style={{ fontWeight: 600, color: "#455a64" }}>LOP Days: </span>
-            {employee.lopDays}
-          </div>
-          <div>
-            <span style={{ fontWeight: 600, color: "#455a64" }}>Arrear Days: </span>
-            {employee.arrearDays}
-          </div>
+          Standard Days: {employee.standardDays} &nbsp;&nbsp; Payable Days: {employee.payableDays} &nbsp;&nbsp; LOP Days: {employee.lopDays} &nbsp;&nbsp; Arrear Days: {employee.arrearDays}
         </div>
 
         {/* Earnings & Deductions Table */}
@@ -1287,7 +1369,7 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
           <table
             style={{
               width: "100%",
-              minWidth: 720,
+              minWidth: 700,
               borderCollapse: "collapse",
             }}
           >
@@ -1301,8 +1383,8 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
                   "TOTAL",
                   "DEDUCTIONS",
                   "TOTAL",
-                ].map((heading) => (
-                  <th key={heading} style={headerCell}>
+                ].map((heading, idx) => (
+                  <th key={`${heading}-${idx}`} style={headerCell}>
                     {heading}
                   </th>
                 ))}
@@ -1313,36 +1395,34 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
               {rows.map((row) => (
                 <tr key={row.earning}>
                   <td style={cell}>{row.earning}</td>
-                  <td style={amountCell}>{money(row.amount)}</td>
-                  <td style={amountCell}>{money(row.amount)}</td>
-                  <td style={amountCell}>{money(0)}</td>
-                  <td style={amountCell}>{money(row.amount)}</td>
-                  <td style={cell}>{row.deduction || "—"}</td>
+                  <td style={amountCell}>{pdfMoney(row.amount)}</td>
+                  <td style={amountCell}>{pdfMoney(row.amount)}</td>
+                  <td style={amountCell}>{pdfMoney(0)}</td>
+                  <td style={amountCell}>{pdfMoney(row.amount)}</td>
+                  <td style={cell}>{row.deduction || "-"}</td>
                   <td style={amountCell}>
-                    {row.deductionAmount === null
-                      ? "—"
-                      : money(row.deductionAmount)}
+                    {row.deductionAmount === null ? "-" : pdfMoney(row.deductionAmount)}
                   </td>
                 </tr>
               ))}
 
-              <tr style={{ background: "#ebf3f5" }}>
+              <tr style={{ background: "#ffffff" }}>
                 <td style={labelCell}>GROSS EARNINGS</td>
-                <td style={amountCell}>
-                  <b>{money(employee.totalEarnings)}</b>
+                <td style={{ ...amountCell, fontWeight: 700 }}>
+                  {pdfMoney(employee.totalEarnings)}
                 </td>
-                <td style={amountCell}>
-                  <b>{money(employee.totalEarnings)}</b>
+                <td style={{ ...amountCell, fontWeight: 700 }}>
+                  {pdfMoney(employee.totalEarnings)}
                 </td>
-                <td style={amountCell}>
-                  <b>{money(0)}</b>
+                <td style={{ ...amountCell, fontWeight: 700 }}>
+                  {pdfMoney(0)}
                 </td>
-                <td style={amountCell}>
-                  <b>{money(employee.totalEarnings)}</b>
+                <td style={{ ...amountCell, fontWeight: 700 }}>
+                  {pdfMoney(employee.totalEarnings)}
                 </td>
                 <td style={labelCell}>TOTAL DEDUCTIONS</td>
-                <td style={amountCell}>
-                  <b>{money(employee.totalDeductions)}</b>
+                <td style={{ ...amountCell, fontWeight: 700 }}>
+                  {pdfMoney(employee.totalDeductions)}
                 </td>
               </tr>
             </tbody>
@@ -1355,17 +1435,15 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            padding: "14px 20px",
-            background: "#ebf3f5",
-            borderTop: "1.5px solid #90a4ae",
-            borderBottom: "1px solid #b0bec5",
+            padding: "9px 18px",
+            background: "#daf0ee",
+            borderBottom: "1px solid #444",
           }}
         >
           <strong
             style={{
-              fontSize: 14,
-              letterSpacing: "0.05em",
-              color: "#132938",
+              fontSize: 13.5,
+              color: "#1a1a1a",
             }}
           >
             NET PAY
@@ -1373,81 +1451,79 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
 
           <strong
             style={{
-              fontSize: 18,
-              color: "#0f5132",
+              fontSize: 15,
+              color: "#1a1a1a",
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            Rs. {money(employee.net)}
+            {pdfMoney(employee.net)}
           </strong>
         </div>
 
-        {/* Amount in Words */}
+        {/* Amount in Words + Signatory */}
         <div
           style={{
-            padding: "12px 18px",
-            borderBottom: "1px solid #b0bec5",
-            background: "#fafcfc",
-          }}
-        >
-          <strong style={{ fontSize: 11, color: "#2c3e50" }}>
-            AMOUNT IN WORDS:
-          </strong>
-
-          <p
-            style={{
-              margin: "4px 0 0",
-              fontSize: 12,
-              fontWeight: 600,
-              color: "#1c2833",
-            }}
-          >
-            {amountInWords(employee.net)}
-          </p>
-        </div>
-
-        {/* Authorized Signatory Block */}
-        <div
-          style={{
-            padding: "24px 24px 16px",
+            padding: "14px 20px 22px",
             display: "flex",
-            justifyContent: "flex-end",
-            textAlign: "right",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            minHeight: 150,
+            background: "#ffffff",
           }}
         >
           <div>
-            <div
+            <strong style={{ fontSize: 11, color: "#1a1a1a" }}>
+              AMOUNT IN WORDS:
+            </strong>
+            <p
               style={{
+                margin: "4px 0 0",
                 fontSize: 12,
-                fontWeight: 700,
-                color: "#1a252f",
-                marginBottom: 4,
+                color: "#222",
               }}
             >
-              Authorized Signatory
-            </div>
-            <div style={{ fontSize: 11, color: "#546e7a" }}>
-              Technomold IT Solutions Private Limited
+              {amountInWords(employee.net)}
+            </p>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              marginTop: 28,
+            }}
+          >
+            <div style={{ textAlign: "center", minWidth: 220 }}>
+              <div
+                style={{
+                  fontFamily: '"Courier New", Courier, monospace',
+                  fontSize: 21,
+                  fontWeight: 700,
+                  color: "#222",
+                  marginBottom: 4,
+                }}
+              >
+                {COMPANY.signatory}
+              </div>
+              <div style={{ borderTop: "1px solid #222", marginBottom: 5 }} />
+              <div style={{ fontSize: 10.5, color: "#222", lineHeight: 1.35 }}>
+                Authorized Signatory {COMPANY.signatory}
+                <br />
+                {COMPANY.name}
+              </div>
             </div>
           </div>
-        </div>
-
-        {/* Bottom Disclaimer */}
-        <div
-          style={{
-            padding: "10px 16px",
-            textAlign: "center",
-            fontSize: 10,
-            color: "#78909c",
-            borderTop: "1px solid #cfd8dc",
-            background: "#f8fafd",
-          }}
-        >
-          Sample Payroll Record - Not Valid as Proof of Salary
         </div>
       </div>
 
       <div className="flex justify-end gap-3 mt-5">
+        <button
+          type="button"
+          className="btn2"
+          onClick={() => printPayslipDocument(employee)}
+        >
+          Print
+        </button>
         <button
           type="button"
           className="btn"
@@ -2387,8 +2463,8 @@ export default function PayrollPage({
               type="button"
               className={`tab px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
                 isSelected
-                  ? "bg-accent text-[#06141c] shadow-sm font-bold"
-                  : "text-muted hover:text-white hover:bg-surface2"
+                  ? "bg-accent text-on-accent shadow-sm font-bold"
+                  : "text-muted hover:text-ink hover:bg-surface2"
               }`}
               aria-pressed={isSelected}
               onClick={() => {
@@ -2623,7 +2699,7 @@ export default function PayrollPage({
                   </Pill>,
                   <div
                     key="payslip"
-                    className="flex w-full justify-center"
+                    className="flex w-full justify-center gap-1.5"
                   >
                     <button
                       type="button"
@@ -2635,6 +2711,18 @@ export default function PayrollPage({
                       }
                     >
                       <Icon k="eye" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn2 text-xs p-2 inline-flex items-center justify-center"
+                      title={`Download PDF payslip for ${employee.name}`}
+                      aria-label={`Download PDF payslip for ${employee.name}`}
+                      onClick={() => {
+                        downloadPayslip(employee);
+                        show?.(`Downloaded payslip PDF for ${employee.name}.`);
+                      }}
+                    >
+                      <Icon k="download" />
                     </button>
                   </div>,
                 ])}
@@ -2690,19 +2778,50 @@ export default function PayrollPage({
                       type="button"
                       className="btn2 text-xs px-2.5 py-1 inline-flex items-center gap-1 text-accent"
                       title={`Preview ${slip.month} payslip`}
-                      onClick={() =>
+                      onClick={() => {
+                        const base = payrollList[0];
+                        const sameGross = num(slip.gross) === num(base.gross);
                         setPayslipTarget({
-                          ...payrollList[0],
+                          ...base,
                           month: slip.month,
                           period: slip.period,
                           paidDate: slip.paidDate,
                           gross: slip.gross,
-                          net: slip.net,
-                        })
-                      }
+                          basic: sameGross ? base.basic : undefined,
+                          hra: sameGross ? base.hra : undefined,
+                          tds: sameGross
+                            ? base.tds
+                            : Math.max(0, num(slip.deductions) - num(base.epf) - num(base.pt)),
+                        });
+                      }}
                     >
                       <Icon k="eye" size={13} />
                       <span>View</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn2 text-xs px-2.5 py-1 inline-flex items-center gap-1"
+                      title={`Download ${slip.month} payslip PDF`}
+                      onClick={() => {
+                        const base = payrollList[0];
+                        const sameGross = num(slip.gross) === num(base.gross);
+                        downloadPayslip({
+                          ...base,
+                          month: slip.month,
+                          period: slip.period,
+                          paidDate: slip.paidDate,
+                          gross: slip.gross,
+                          basic: sameGross ? base.basic : undefined,
+                          hra: sameGross ? base.hra : undefined,
+                          tds: sameGross
+                            ? base.tds
+                            : Math.max(0, num(slip.deductions) - num(base.epf) - num(base.pt)),
+                        });
+                        show?.(`Downloaded ${slip.month} payslip PDF.`);
+                      }}
+                    >
+                      <Icon k="download" size={13} />
+                      <span>PDF</span>
                     </button>
                   </div>,
                 ])}

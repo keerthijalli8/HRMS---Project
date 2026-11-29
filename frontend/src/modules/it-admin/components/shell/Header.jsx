@@ -87,7 +87,7 @@ export function Header() {
 
   return (
     <header
-      className="relative z-30 flex w-full min-w-0 flex-col gap-2 pb-3 pt-1 border-b border-line"
+      className="relative z-30 flex w-full min-w-0 flex-col gap-2 py-3 border-b border-line/30"
     >
 
       <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -100,7 +100,7 @@ export function Header() {
 
           <h1
             style={{
-              fontSize: 'clamp(22px, 2.2vw, 30px)',
+              fontSize: 'clamp(20px, 2.6vw, 32px)',
               lineHeight: 1.15,
               textWrap: 'balance',
             }}

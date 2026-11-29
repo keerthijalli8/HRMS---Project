@@ -394,7 +394,7 @@ export default function Dashboard() {
       <div className="dash-welcome">
         <div>
           <div className="dash-eyebrow">
-            SUPER ADMIN / OVERVIEW
+            SUPER ADMIN · OVERVIEW
           </div>
 
           <h1>
@@ -406,20 +406,17 @@ export default function Dashboard() {
           </p>
         </div>
 
-      </div>
+        <div className="dash-quick-actions">
+          <button onClick={() => navigate("/super-admin/tenants")}>
+            <Plus size={16} />
+            Create Tenant
+          </button>
 
-      {/* QUICK ACTIONS */}
-
-      <div className="dash-quick-actions">
-        <button onClick={() => navigate("/super-admin/tenants")}>
-          <Plus size={16} />
-          Create Tenant
-        </button>
-
-        <button onClick={() => navigate("/super-admin/plans")}>
-          <FileText size={16} />
-          Manage Plans
-        </button>
+          <button onClick={() => navigate("/super-admin/plans")}>
+            <FileText size={16} />
+            Manage Plans
+          </button>
+        </div>
       </div>
 
       {/* DASHBOARD SECTION PILLS */}

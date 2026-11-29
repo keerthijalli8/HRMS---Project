@@ -116,7 +116,7 @@ export const GreetingBlock = ({ currentUser: propUser, showDate = false }) => {
       </div>
 
       {/* Line 2: Big Greeting Heading */}
-      <h2 className="font-display font-bold text-ink text-3xl xl:text-4xl leading-tight truncate max-w-full">
+      <h2 className="font-display font-bold text-ink text-[clamp(18px,1.8vw,24px)] leading-snug tracking-tight truncate max-w-full">
         {greeting}, {firstName} 👋
       </h2>
 

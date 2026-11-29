@@ -197,9 +197,12 @@
   pointer-events: none;
 }
 
-.mod-admin .module-metric-card-clickable:hover,
+.mod-admin .module-metric-card-clickable:hover {
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
+}
+
 .mod-admin .module-metric-card-active {
-  transform: translateY(-2px);
   border-color: rgba(110, 231, 208, 0.55);
   background: rgba(110, 231, 208, 0.09);
   box-shadow: 0 0 0 1px rgba(110, 231, 208, 0.12), var(--card-shadow);

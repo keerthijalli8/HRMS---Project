@@ -1,0 +1,447 @@
+/* Scoped Login Page Styling, Dual-Theme CSS Variables & Motion */
+
+.login-page {
+  --brand-red: #e63329;
+  --brand-red-hover: #c9251c;
+  --brand-red-focus: rgba(239, 68, 68, 0.2);
+  --brand-teal: #052e2b;
+  --brand-teal-hover: #0a4944;
+
+  /* Light Theme Palette (WCAG AA compliant contrast) */
+  --login-bg: linear-gradient(
+    125deg,
+    #e0f2fe 0%,
+    #dcfce7 35%,
+    #fee2e2 70%,
+    #e0f2fe 100%
+  );
+  --login-ink: #0f172a;
+  --login-desc: #334155;
+  --login-highlight-grad: linear-gradient(90deg, #052e2b 0%, #1e293b 52%, #b91c1c 100%);
+
+  --login-card-bg: rgba(255, 255, 255, 0.85);
+  --login-card-border: 1px solid rgba(15, 23, 42, 0.12);
+  --login-card-shadow: 0 20px 50px rgba(15, 23, 42, 0.15);
+  --login-card-top-bar: linear-gradient(90deg, var(--brand-red) 0%, var(--brand-teal) 100%);
+
+  --login-surface: rgba(255, 255, 255, 0.82);
+  --login-surface-hover: rgba(255, 255, 255, 0.96);
+  --login-surface-border: rgba(15, 23, 42, 0.14);
+  --login-feature-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  --login-feature-hover-shadow: 0 12px 26px rgba(15, 23, 42, 0.12);
+
+  --login-control-bg: rgba(255, 255, 255, 0.94);
+  --login-control-border: rgba(15, 23, 42, 0.24);
+  --login-input-bg: rgba(255, 255, 255, 0.96);
+  --login-input-border: rgba(15, 23, 42, 0.22);
+  --login-input-placeholder: #475569;
+
+  --login-step-bg: rgba(241, 245, 249, 0.95);
+  --login-step-border: rgba(15, 23, 42, 0.15);
+  --login-step-track: rgba(15, 23, 42, 0.12);
+  --login-step-inactive-pill: rgba(15, 23, 42, 0.1);
+
+  --login-status-bg: rgba(5, 150, 105, 0.14);
+  --login-status-border: rgba(5, 150, 105, 0.36);
+  --login-status-ink: #065f46;
+  --login-status-dot: #059669;
+
+  --login-warn-bg: rgba(245, 158, 11, 0.16);
+  --login-warn-border: rgba(180, 83, 9, 0.42);
+  --login-warn-ink: #92400e;
+
+  --login-bad-bg: rgba(220, 38, 38, 0.09);
+  --login-bad-border: rgba(220, 38, 38, 0.38);
+  --login-bad-ink: #991b1b;
+
+  --login-good-ink: #065f46;
+  --login-stat-bg: rgba(255, 255, 255, 0.78);
+  --login-stat-border: rgba(15, 23, 42, 0.14);
+  --login-tip-bg: rgba(255, 255, 255, 0.76);
+  --login-tip-border: rgba(15, 23, 42, 0.14);
+  --login-security-bg: rgba(5, 46, 43, 0.06);
+  --login-security-border: rgba(5, 46, 43, 0.16);
+  --login-overlay-bg: rgba(255, 255, 255, 0.88);
+  --login-footer-border: rgba(15, 23, 42, 0.14);
+  --login-link: #b91c1c;
+  --login-btn-text: #ffffff;
+  --login-submit-border: transparent;
+
+  background: var(--login-bg);
+  background-size: 300% 300%;
+  color: var(--login-ink);
+}
+
+/* Dark Theme Overrides */
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .login-page {
+  --login-bg: linear-gradient(
+    125deg,
+    #06141c 0%,
+    #0b363e 35%,
+    #25183d 68%,
+    #2a111a 100%
+  );
+  --login-ink: #f8fafc;
+  --login-desc: #cbd5e1;
+  --login-highlight-grad: linear-gradient(90deg, #6ee7d0 0%, #e2e8f0 55%, #fda4af 100%);
+
+  --login-card-bg: rgba(9, 25, 34, 0.85);
+  --login-card-border: 1px solid rgba(255, 255, 255, 0.16);
+  --login-card-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+
+  --login-surface: rgba(255, 255, 255, 0.08);
+  --login-surface-hover: rgba(255, 255, 255, 0.13);
+  --login-surface-border: rgba(255, 255, 255, 0.16);
+  --login-feature-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  --login-feature-hover-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+
+  --login-control-bg: rgba(15, 35, 48, 0.88);
+  --login-control-border: rgba(255, 255, 255, 0.26);
+  --login-input-bg: rgba(6, 20, 28, 0.78);
+  --login-input-border: rgba(255, 255, 255, 0.22);
+  --login-input-placeholder: #94a3b8;
+
+  --login-step-bg: rgba(255, 255, 255, 0.08);
+  --login-step-border: rgba(255, 255, 255, 0.16);
+  --login-step-track: rgba(255, 255, 255, 0.14);
+  --login-step-inactive-pill: rgba(255, 255, 255, 0.14);
+
+  --login-status-bg: rgba(16, 185, 129, 0.16);
+  --login-status-border: rgba(94, 234, 212, 0.36);
+  --login-status-ink: #6ee7d0;
+  --login-status-dot: #5eead4;
+
+  --login-warn-bg: rgba(245, 158, 11, 0.2);
+  --login-warn-border: rgba(251, 191, 36, 0.45);
+  --login-warn-ink: #fde68a;
+
+  --login-bad-bg: rgba(239, 68, 68, 0.16);
+  --login-bad-border: rgba(252, 165, 165, 0.42);
+  --login-bad-ink: #fecaca;
+
+  --login-good-ink: #6ee7d0;
+  --login-stat-bg: rgba(255, 255, 255, 0.08);
+  --login-stat-border: rgba(255, 255, 255, 0.16);
+  --login-tip-bg: rgba(255, 255, 255, 0.07);
+  --login-tip-border: rgba(255, 255, 255, 0.16);
+  --login-security-bg: rgba(94, 234, 212, 0.08);
+  --login-security-border: rgba(94, 234, 212, 0.22);
+  --login-overlay-bg: rgba(6, 20, 28, 0.86);
+  --login-footer-border: rgba(255, 255, 255, 0.14);
+  --login-link: #fca5a5;
+  --login-btn-text: #ffffff;
+  --login-submit-border: rgba(94, 234, 212, 0.28);
+}
+
+.login-highlight-text {
+  background-image: var(--login-highlight-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-desc {
+  color: var(--login-desc);
+}
+
+.login-ink {
+  color: var(--login-ink);
+}
+
+.login-link {
+  color: var(--login-link);
+}
+
+.login-link:hover {
+  color: var(--brand-red);
+}
+
+.login-card {
+  background: var(--login-card-bg);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: var(--login-card-border);
+  box-shadow: var(--login-card-shadow);
+}
+
+.login-card-top-bar {
+  background: var(--login-card-top-bar);
+}
+
+.login-control {
+  background: var(--login-control-bg);
+  border: 1px solid var(--login-control-border);
+  color: var(--login-ink);
+}
+
+.login-feature-card {
+  background: var(--login-surface);
+  border: 1px solid var(--login-surface-border);
+  box-shadow: var(--login-feature-shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.login-feature-card:hover {
+  border-color: rgba(230, 51, 41, 0.35);
+}
+
+.login-stats-strip {
+  background: var(--login-stat-bg);
+  border: 1px solid var(--login-stat-border);
+  color: var(--login-ink);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.login-tip-banner {
+  background: var(--login-tip-bg);
+  border: 1px solid var(--login-tip-border);
+  color: var(--login-desc);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.login-input {
+  background: var(--login-input-bg);
+  border: 1px solid var(--login-input-border);
+  color: var(--login-ink);
+}
+
+.login-input::placeholder {
+  color: var(--login-input-placeholder);
+  opacity: 0.9;
+}
+
+.login-input[aria-invalid="true"] {
+  border-color: var(--brand-red);
+}
+
+.login-submit-btn {
+  background-color: var(--brand-teal);
+  color: var(--login-btn-text);
+  border: 1px solid var(--login-submit-border);
+  box-shadow: 0 6px 18px rgba(5, 46, 43, 0.22);
+}
+
+.login-submit-btn:disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+
+.login-security-badge {
+  background: var(--login-security-bg);
+  border: 1px solid var(--login-security-border);
+  color: var(--login-desc);
+}
+
+.login-caps-badge {
+  background: var(--login-warn-bg);
+  border: 1px solid var(--login-warn-border);
+  color: var(--login-warn-ink);
+}
+
+.login-alert-bad {
+  background: var(--login-bad-bg);
+  border: 1px solid var(--login-bad-border);
+  color: var(--login-bad-ink);
+}
+
+.login-status-pill {
+  background: var(--login-status-bg);
+  border: 1px solid var(--login-status-border);
+  color: var(--login-status-ink);
+}
+
+.login-status-dot {
+  background: var(--login-status-dot);
+}
+
+.login-step-pill {
+  background: var(--login-step-bg);
+  border: 1px solid var(--login-step-border);
+  color: var(--login-desc);
+}
+
+.login-step-track {
+  background: var(--login-step-track);
+}
+
+.login-step-bar-fill {
+  background: linear-gradient(90deg, var(--brand-red) 0%, var(--brand-teal) 100%);
+}
+
+.login-footer {
+  border-top: 1px solid var(--login-footer-border);
+  color: var(--login-desc);
+}
+
+/* Brand Red Focus Ring (#ef4444, 3px, 20% opacity) */
+.login-page input:focus,
+.login-page input:focus-visible,
+.login-page select:focus,
+.login-page select:focus-visible,
+.login-page button:focus-visible,
+.login-page a:focus-visible {
+  outline: none;
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px var(--brand-red-focus);
+}
+
+@keyframes loginGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes loginCardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginStepEnter {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes loginShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes loginTipFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginPulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes loginSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-page {
+    animation: loginGradientShift 14s ease infinite;
+  }
+
+  .login-card {
+    animation: loginCardFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .login-feature-card {
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      border-color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .login-feature-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--login-feature-hover-shadow);
+    background-color: var(--login-surface-hover);
+  }
+
+  .login-submit-btn {
+    transition:
+      transform 0.2s ease,
+      background-color 0.2s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+  }
+
+  .login-submit-btn:not(:disabled):hover {
+    transform: translateY(-2px);
+    background-color: var(--brand-teal-hover);
+    box-shadow: 0 10px 24px rgba(5, 46, 43, 0.32);
+  }
+
+  .login-submit-btn:not(:disabled):active {
+    transform: translateY(0);
+  }
+
+  .login-step-enter {
+    animation: loginStepEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .login-step-badge {
+    transition:
+      transform 0.25s ease,
+      background-color 0.25s ease,
+      color 0.25s ease;
+  }
+
+  .login-step-bar-fill {
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .login-error-shake {
+    animation: loginShake 0.36s ease-in-out both;
+  }
+
+  .login-tip-fade {
+    animation: loginTipFade 0.45s ease both;
+  }
+
+  .login-status-dot {
+    animation: loginPulseDot 2s ease-in-out infinite;
+  }
+
+  .login-spinner {
+    animation: loginSpin 0.8s linear infinite;
+  }
+}

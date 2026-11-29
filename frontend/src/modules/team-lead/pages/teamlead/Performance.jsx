@@ -404,7 +404,7 @@ const PerformanceTrendChart = ({ points }) => {
               fill="var(--muted)"
               fontSize="12"
               style={{
-                fontFamily: 'Calibri, Arial, sans-serif'
+                fontFamily: "'Manrope', sans-serif"
               }}
             >
               {value}%
@@ -446,7 +446,7 @@ const PerformanceTrendChart = ({ points }) => {
               fill="var(--muted)"
               fontSize="12"
               style={{
-                fontFamily: 'Calibri, Arial, sans-serif'
+                fontFamily: "'Manrope', sans-serif"
               }}
             >
               {point.label.split(' ').slice(0, 2).join(' ')}
@@ -471,7 +471,7 @@ const PerformanceTrendChart = ({ points }) => {
           fontSize="14"
           fontWeight="700"
           style={{
-            fontFamily: 'Calibri, Arial, sans-serif'
+            fontFamily: "'Manrope', sans-serif"
           }}
         >
           {last.score}%

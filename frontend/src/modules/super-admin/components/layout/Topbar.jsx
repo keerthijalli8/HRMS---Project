@@ -303,7 +303,7 @@ export default function Topbar({ onMenuClick }) {
     const handleShortcut = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        searchRef.current?.focus();
+        searchRef.current?.querySelector("input")?.focus();
       }
     };
 
@@ -432,54 +432,40 @@ export default function Topbar({ onMenuClick }) {
           <Menu size={21} />
         </button>
 
-        <div className="breadcrumb">
-          <span>Super Admin</span>
-          <span className="breadcrumb-separator">/</span>
-          <strong>{pageName}</strong>
-        </div>
+        <h1 className="topbar-page-title">{pageName}</h1>
       </div>
 
       <div className="topbar-right">
-        <div className="topbar-search-wrap">
-          <button
-            type="button"
-            className="topbar-icon-button topbar-search-trigger"
-            title="Search pages and companies"
-            aria-label="Search pages and companies"
-            aria-expanded={searchOpen}
-            onClick={() => {
-              setPopover("");
-              setSearchOpen((open) => !open);
-            }}
-          >
-            <Search size={19} />
-          </button>
+        <div className="topbar-search-wrap" ref={searchRef}>
+          <div className="topbar-search">
+            <Search size={15} />
+            <input
+              type="search"
+              placeholder="Search modules..."
+              aria-label="Search pages and companies"
+              value={search}
+              onFocus={() => setSearchOpen(true)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setSearchOpen(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setSearchOpen(false);
+                if (event.key === "Enter" && searchResults[0]) {
+                  navigate(searchResults[0].path);
+                  setSearch("");
+                  setSearchOpen(false);
+                }
+              }}
+            />
+            {!search && <kbd className="topbar-search-kbd">Ctrl K</kbd>}
+          </div>
 
-          {searchOpen && (
+          {searchOpen && search.trim() && (
             <div className="topbar-popover topbar-search-popover">
-              <div className="topbar-search">
-                <Search size={17} />
-                <input
-                  ref={searchRef}
-                  autoFocus
-                  type="search"
-                  placeholder="Search pages, companies..."
-                  aria-label="Search pages and companies"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") setSearchOpen(false);
-                    if (event.key === "Enter" && searchResults[0]) {
-                      navigate(searchResults[0].path);
-                      setSearch("");
-                      setSearchOpen(false);
-                    }
-                  }}
-                />
-              </div>
-              {search.trim() ? (
+              {searchResults.length ? (
                 <div className="topbar-search-results" role="listbox">
-                  {searchResults.length ? searchResults.map((item) => (
+                  {searchResults.map((item) => (
                     <button
                       type="button"
                       role="option"
@@ -493,59 +479,13 @@ export default function Topbar({ onMenuClick }) {
                       <span>{highlightSearchText(item.label, search)}</span>
                       <small>{item.parent ? `${item.kind} · ${item.parent}` : item.kind}</small>
                     </button>
-                  )) : (
-                    <p className="topbar-empty">No matching pages or companies.</p>
-                  )}
+                  ))}
                 </div>
               ) : (
-                <p className="topbar-empty">Search pages, companies and records.</p>
+                <p className="topbar-empty">No matching pages or companies.</p>
               )}
             </div>
           )}
-        </div>
-
-        <div className="topbar-action-wrap topbar-theme-wrap">
-          <button
-            type="button"
-            className="topbar-icon-button"
-            title="Choose theme"
-            aria-label="Choose theme"
-            aria-expanded={popover === "theme"}
-            onClick={() => {
-              setSearchOpen(false);
-              setPopover(popover === "theme" ? "" : "theme");
-            }}
-          >
-            <Sun size={19} />
-          </button>
-          {popover === "theme" && (
-            <div className="topbar-popover topbar-menu">
-              <span className="topbar-menu-heading">Appearance</span>
-              {[
-                ["monsoon", "Monsoon Glass"],
-                ["dark", "Dark"],
-                ["light", "Light"],
-              ].map(([value, label]) => (
-                <button
-                  type="button"
-                  key={value}
-                  onClick={() => {
-                    setTheme(value);
-                    setGlobalTheme(value === "light" ? "light" : "dark");
-                    setPopover("");
-                  }}
-                >
-                  <span>{label}</span>
-                  {theme === value && <Check size={15} />}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="topbar-date" aria-label={`Today is ${dateLabel}`}>
-          <CalendarDays size={15} />
-          <span>{dateLabel}</span>
         </div>
 
         <div className="topbar-action-wrap topbar-notification-wrap">
@@ -560,7 +500,7 @@ export default function Topbar({ onMenuClick }) {
               setPopover(popover === "notifications" ? "" : "notifications");
             }}
           >
-            <Bell size={19} />
+            <Bell size={17} />
             {unreadCount > 0 && (
               <span className="notification-count" aria-label={`${unreadCount} new notifications`}>
                 {unreadCount > 99 ? "99+" : unreadCount}
@@ -598,11 +538,11 @@ export default function Topbar({ onMenuClick }) {
           <DashboardSwitcher />
         </div>
 
-        <div className="topbar-divider" />
-
         <button
           type="button"
           className="profile-menu"
+          title={authUser?.name || firstName}
+          aria-label="Open profile menu"
           aria-expanded={popover === "profile"}
           onClick={() => {
             setSearchOpen(false);
@@ -612,16 +552,13 @@ export default function Topbar({ onMenuClick }) {
           <div className="profile-avatar">
             {firstName.charAt(0).toUpperCase()}
           </div>
-
-          <div className="profile-text">
-            <strong>{firstName}</strong>
-            <span>{authUser?.designation || "Super Administrator"}</span>
-          </div>
-
-          <ChevronDown size={16} />
         </button>
         {popover === "profile" && (
           <div className="topbar-popover topbar-menu topbar-profile-menu">
+            <div className="topbar-profile-header">
+              <strong>{authUser?.name || firstName}</strong>
+              <small>{authUser?.email || "sa@company.in"}</small>
+            </div>
             <button type="button" onClick={() => { navigate("/super-admin/settings/profile"); setPopover(""); }}>
               <UserRound size={15} />
               Profile settings
@@ -630,8 +567,10 @@ export default function Topbar({ onMenuClick }) {
               <Settings size={15} />
               General settings
             </button>
+            <div className="topbar-profile-divider" />
             <button
               type="button"
+              className="topbar-profile-signout"
               onClick={() => {
                 setPopover("");
                 logout();

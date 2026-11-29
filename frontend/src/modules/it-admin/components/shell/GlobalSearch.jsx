@@ -1182,7 +1182,7 @@ export function GlobalSearch() {
           }
           autoComplete="off"
           spellCheck={false}
-          className={`w-full min-w-0 h-[34px] pl-8 py-1.5 text-[12px] rounded-lg bg-surface2/60 hover:bg-surface2/80 focus:bg-surface2 border border-line/60 focus:border-accent text-ink placeholder:text-muted/70 focus:outline-none transition-all shadow-inner ${
+          className={`w-full min-w-0 h-9 pl-9 py-1.5 text-[12px] rounded-full bg-surface2 border border-line focus:border-accent text-ink placeholder:text-muted/70 focus:outline-none transition-all ${
             query
               ? 'pr-[65px]'
               : 'pr-3'

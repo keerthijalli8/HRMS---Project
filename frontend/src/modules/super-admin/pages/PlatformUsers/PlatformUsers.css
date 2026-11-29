@@ -249,8 +249,8 @@
 }
 
 .mod-superadmin .pu-stat-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(98, 221, 200, 0.7);
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
 }
 
 .mod-superadmin .pu-stat-card > div:first-child {

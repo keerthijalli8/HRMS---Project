@@ -182,8 +182,8 @@ export function downloadPayslipPDF(slip = {}, employee = {}) {
   rect(left, bottom, width, height);
 
   // 2. HEADER SECTION
-  // Embed Official Company Logo (XObject /Im1): x=48, y=745, width=135, height=39
-  stream += `q 135 0 0 39 48 745 cm /Im1 Do Q\n`;
+  // Embed Official Company Logo (XObject /Im1): x=46, y=748, width=168, height=38 (4.42:1 aspect)
+  stream += `q 168 0 0 38 46 748 cm /Im1 Do Q\n`;
 
   // Right Header Address
   setFillColor(0.1, 0.1, 0.1);
@@ -668,7 +668,7 @@ export function printPayslip(slip = {}, employee = {}) {
     <!-- Top Header -->
     <div class="header">
       <div class="brand">
-        <img src="${TECHNOMOLD_LOGO_DATA_URL}" alt="Technomold IT Solutions Pvt Ltd" style="height: 44px; max-width: 220px; object-fit: contain;" />
+        <img src="${TECHNOMOLD_LOGO_DATA_URL}" alt="Technomold IT Solutions Pvt Ltd" style="height: 46px; width: auto; max-width: 240px; object-fit: contain; display: block;" />
       </div>
       <div class="address">
         <div class="comp-name">Technomold IT Solutions Pvt Ltd</div>

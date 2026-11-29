@@ -77,13 +77,13 @@ const getMemberId = member =>
 // ============================================================
 
 const DISPLAY_FONT =
-  "'Syne', 'Inter', sans-serif";
+  "'Syne', sans-serif";
 
 const BODY_FONT =
-  "'Inter', 'Segoe UI', Arial, sans-serif";
+  "'Manrope', sans-serif";
 
 const DATA_FONT =
-  "'Space Mono', 'Consolas', monospace";
+  "'Manrope', monospace";
 
 const PANEL_CLASS = `
   glass-card !p-5
@@ -127,8 +127,8 @@ const SECTION_HEADING = `
 `;
 
 const METRIC_NUMBER = `
-  font-data text-[32px]
-  font-bold leading-tight
+  font-display text-[clamp(18px,1.6vw,22px)]
+  font-bold leading-none
   tracking-tight tabular-nums
 `;
 

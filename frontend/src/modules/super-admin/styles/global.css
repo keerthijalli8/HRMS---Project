@@ -30,7 +30,7 @@
   --pad: 20px;
   --gap: 14px;
 
-  --rail: 180px;
+  --rail: 236px;
   --rail-collapsed: 64px;
 
   --card-border: 1px solid var(--line);
@@ -63,18 +63,8 @@
   line-height: 1.45;
 
   background:
-    radial-gradient(
-      ellipse 900px 850px at 0% 0%,
-      rgba(15, 74, 82, 0.72) 0%,
-      rgba(15, 74, 82, 0.25) 45%,
-      transparent 75%
-    ),
-    radial-gradient(
-      ellipse 850px 750px at 100% 0%,
-      rgba(58, 42, 122, 0.65) 0%,
-      rgba(58, 42, 122, 0.22) 48%,
-      transparent 78%
-    ),
+    radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
+    radial-gradient(800px 700px at 100% 10%, #3a2a7a 0, transparent 55%),
     #06141c;
 
   background-attachment: fixed;
@@ -200,15 +190,15 @@
 
 .mod-superadmin .sidebar-brand {
   width: 100%;
-  min-height: 92px;
-  height: 92px;
+  min-height: 54px;
+  height: auto;
   flex-shrink: 0;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  padding: 10px 4px;
+  padding: 8px 4px 4px;
   overflow: visible;
   border: 0;
   background: transparent;
@@ -216,9 +206,9 @@
 }
 
 .mod-superadmin .brand-logo {
-  width: 224px;
-  max-width: calc(100% - 8px);
-  height: auto;
+  width: var(--brand-logo-w, 198px);
+  max-width: 100%;
+  height: var(--brand-logo-h, 44px);
   flex-shrink: 0;
   display: block;
   object-fit: contain;
@@ -319,8 +309,8 @@
 
   color: var(--muted);
 
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
 
   transition:
@@ -343,6 +333,7 @@
   color: var(--ink);
   background: var(--surface2);
   border-color: var(--line);
+  font-weight: 600;
 }
 
 .mod-superadmin .sidebar-link.active svg {
@@ -407,24 +398,20 @@
 .mod-superadmin .topbar {
   width: 100%;
   min-width: 0;
-  min-height: 66px;
+  min-height: 44px;
 
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 20;
 
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
 
-  padding: 10px 0;
+  padding: 10px 0 12px;
 
-  background: rgba(6, 20, 28, 0.45);
+  background: transparent;
   border-bottom: 1px solid var(--line);
-
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
 }
 
 .mod-superadmin .topbar-left,
@@ -435,13 +422,41 @@
   align-items: center;
 }
 
+.mod-superadmin .topbar-page-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.6vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.mod-superadmin .topbar-search-kbd {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-data);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .mod-superadmin .breadcrumb {
   display: flex;
   align-items: center;
   gap: 9px;
 
   color: var(--muted);
-  font-size: 12px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .mod-superadmin .breadcrumb strong {
@@ -455,7 +470,7 @@
 
 .mod-superadmin .topbar-right {
   position: relative;
-  gap: 12px;
+  gap: 10px;
 }
 
 /* =========================================
@@ -468,7 +483,7 @@
 }
 
 .mod-superadmin .topbar-search {
-  width: 220px;
+  width: 240px;
   max-width: 100%;
   height: 36px;
 
@@ -476,13 +491,13 @@
   align-items: center;
   gap: 8px;
 
-  padding: 0 10px;
+  padding: 0 12px;
 
   border: 1px solid var(--line);
   border-radius: 999px;
 
   color: var(--muted);
-  background: var(--surface);
+  background: var(--surface2);
 }
 
 .mod-superadmin .topbar-search input {
@@ -495,7 +510,7 @@
   color: var(--ink);
   background: transparent;
 
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mod-superadmin .topbar-search input::placeholder {
@@ -522,21 +537,18 @@
   flex-shrink: 0;
 }
 
-.mod-superadmin .topbar-search-wrap { order: 2; }
-.mod-superadmin .topbar-theme-wrap { order: 1; }
-.mod-superadmin .topbar-date { order: 3; }
-.mod-superadmin .topbar-notification-wrap { order: 4; }
-.mod-superadmin .topbar-switcher-wrap { order: 5; flex-shrink: 0; }
-.mod-superadmin .topbar-divider { order: 6; }
-.mod-superadmin .profile-menu { order: 7; }
+.mod-superadmin .topbar-search-wrap { order: 1; }
+.mod-superadmin .topbar-switcher-wrap { order: 2; flex-shrink: 0; }
+.mod-superadmin .topbar-notification-wrap { order: 3; }
+.mod-superadmin .profile-menu { order: 4; }
 
 /* =========================================
    TOPBAR ICONS
 ========================================= */
 
 .mod-superadmin .topbar-icon-button {
-  width: 35px;
-  height: 35px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
 
   position: relative;
@@ -544,16 +556,17 @@
   display: grid;
   place-items: center;
 
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
   border-radius: 50%;
 
   color: var(--muted);
-  background: transparent;
+  background: var(--surface2);
 }
 
 .mod-superadmin .topbar-icon-button:hover {
-  color: var(--accent);
-  background: var(--surface2);
+  color: var(--ink);
+  border-color: var(--brand-logo, #e7173d);
+  background: color-mix(in srgb, var(--brand-logo, #e7173d) 14%, var(--surface2));
 }
 
 .mod-superadmin .notification-dot {
@@ -699,7 +712,7 @@
   color: var(--ink);
   background: transparent;
   text-align: left;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .mod-superadmin .topbar-search-results button:hover,
@@ -743,7 +756,35 @@
 
 .mod-superadmin .topbar-profile-menu {
   top: calc(100% + 9px);
-  width: 200px;
+  width: 220px;
+}
+
+.mod-superadmin .topbar-profile-header {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px 9px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mod-superadmin .topbar-profile-header strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.mod-superadmin .topbar-profile-header small {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mod-superadmin .topbar-profile-divider {
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
 }
 
 .mod-superadmin .topbar-profile-menu button {
@@ -752,6 +793,15 @@
 
 .mod-superadmin .topbar-profile-menu button svg {
   color: var(--muted);
+}
+
+.mod-superadmin .topbar-profile-menu button.topbar-profile-signout,
+.mod-superadmin .topbar-profile-menu button.topbar-profile-signout svg {
+  color: var(--bad, #fda4af);
+}
+
+.mod-superadmin .topbar-profile-menu button.topbar-profile-signout:hover {
+  background: rgba(239, 68, 68, 0.1);
 }
 
 .mod-superadmin .topbar-notifications {
@@ -871,19 +921,20 @@
 }
 
 .mod-superadmin[data-theme="dark"] .topbar {
-  background: rgba(2, 11, 18, 0.78);
+  background: transparent;
 }
 
 .mod-superadmin[data-theme="light"] {
   color: var(--ink);
   background:
-    radial-gradient(ellipse 900px 850px at 0% 0%, rgba(15, 74, 82, 0.12), transparent 75%),
-    radial-gradient(ellipse 850px 750px at 100% 0%, rgba(58, 42, 122, 0.1), transparent 78%),
-    #edf4f3;
+    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
+    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
+    #f8fafc;
+  background-attachment: fixed;
 }
 
 .mod-superadmin[data-theme="light"] .topbar {
-  background: rgba(237, 244, 243, 0.76);
+  background: transparent;
 }
 
 .mod-superadmin[data-theme="light"] .topbar-popover {
@@ -891,11 +942,16 @@
   box-shadow: 0 16px 38px rgba(16, 44, 50, 0.16);
 }
 
-.mod-superadmin[data-theme="light"] :is(h1, h2, h3, h4, strong, td, label, span),
+.mod-superadmin[data-theme="light"] :is(h1, h2, h3, h4, strong, td, label),
+.mod-superadmin[data-theme="light"] span:not(button span):not(.profile-avatar):not([class*="badge"]):not([class*="status"]):not([class*="tag"]),
 .mod-superadmin[data-theme="light"] .sidebar-link,
 .mod-superadmin[data-theme="light"] .topbar-icon-button,
 .mod-superadmin[data-theme="light"] .profile-text strong {
   color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .profile-avatar {
+  color: #ffffff;
 }
 
 .mod-superadmin[data-theme="light"] :is(p, small, th, .sidebar-section-label, .profile-text span) {
@@ -909,6 +965,10 @@
 .mod-superadmin[data-theme="light"] :is(.sa-main-kpi-card, .dash-kpi-card, .tenant-stat-card, .org-kpi, .subscription-stat-card, .plan-v3-kpi, .bill-stat-card, .mm-overview-stat, .mm-stat-card, .pu-stat-card, .ua-stat-card, .mon-metric, .sal-stat, .sup-stat-card) {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(15, 23, 42, 0.14);
+}
+
+.mod-superadmin[data-theme="light"] :is(.sa-main-kpi-card, .dash-kpi-card, .tenant-stat-card, .org-kpi, .subscription-stat-card, .plan-v3-kpi, .bill-stat-card, .mm-overview-stat, .mm-stat-card, .pu-stat-card, .ua-stat-card, .mon-metric, .sal-stat, .sup-stat-card):hover {
+  border-color: var(--brand-logo, #e7173d);
 }
 
 /* =========================================
@@ -937,9 +997,9 @@
 .mod-superadmin .page-content {
   width: 100%;
   min-width: 0;
-  min-height: calc(100vh - 66px);
+  min-height: calc(100vh - 58px);
 
-  padding: 28px 0 24px;
+  padding: 14px 0 24px;
 }
 
 .mod-superadmin .global-back-button {
@@ -1005,6 +1065,100 @@
   flex-direction: column;
   justify-content: space-between;
   text-align: left;
+  transition: border-color 0.2s ease;
+}
+
+.mod-superadmin .page-content :is(
+  .sa-main-kpi-card,
+  .dash-kpi-grid > .dash-kpi-card,
+  .tenant-stats-grid > .tenant-stat-card,
+  .org-kpi-grid > .org-kpi,
+  .subscription-stats-grid > .subscription-stat-card,
+  .plan-v3-kpi-grid > .plan-v3-kpi,
+  .bill-overview-stats > .bill-stat-card,
+  .bill-stats > .bill-stat-card,
+  .mm-overview-stats > .mm-overview-stat,
+  .mm-stats > .mm-stat-card,
+  .pu-stats > .pu-stat-card,
+  .ua-stats > .ua-stat-card,
+  .mon-stats > .mon-metric,
+  .sal-stats > .sal-stat,
+  .sup-stats > .sup-stat-card
+):hover {
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
+}
+
+.mod-superadmin .page-content button:not(:disabled) {
+  transition: background 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease, filter 0.2s ease;
+}
+
+.mod-superadmin .page-content button:not(:disabled):not(:where(.sa-main-kpi-card, [class*="danger"], [class*="delete"], [class*="suspend"], [class*="reject"], .tenant-add-btn, .tenant-submit-btn, .tenant-approve-btn, .org-primary-btn, .bill-button, .bill-mark, .plan-v3-primary, .subscription-btn:not(.secondary), .subscription-pill.active, .subscription-csv-btn, .mm-primary, .pu-primary, .st-primary, .sup-primary, .request-submit-btn, .sal-export, .profile-save, .ua-button, .mon-primary, .company-save-button, .company-activation-form button, .primary, [class*="-primary"])):hover {
+  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 66%, transparent);
+  background-color: color-mix(in srgb, var(--brand-logo, #e7173d) 14%, var(--surface2));
+  color: var(--ink);
+  box-shadow: 0 6px 16px -6px rgba(231, 23, 61, 0.26);
+}
+
+.mod-superadmin .page-content :is(
+  .tenant-add-btn,
+  .tenant-submit-btn,
+  .tenant-approve-btn,
+  .org-primary-btn,
+  .bill-button,
+  .bill-mark,
+  .plan-v3-primary,
+  .subscription-btn:not(.secondary),
+  .subscription-pill.active,
+  .subscription-csv-btn,
+  .mm-primary,
+  .pu-primary,
+  .st-primary,
+  .sup-primary,
+  .request-submit-btn,
+  .sal-export,
+  .profile-save,
+  .ua-button,
+  .mon-primary,
+  .company-save-button,
+  .company-activation-form button,
+  .sal-btn.primary,
+  .mon-btn.primary,
+  .ua-btn.primary
+):not(:disabled):hover {
+  background: var(--brand-logo, #e7173d);
+  border-color: var(--brand-logo-deep, #de032d);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -6px rgba(231, 23, 61, 0.45);
+}
+
+.mod-superadmin .page-content :is(
+  .tenant-add-btn,
+  .tenant-submit-btn,
+  .tenant-approve-btn,
+  .org-primary-btn,
+  .bill-button,
+  .bill-mark,
+  .plan-v3-primary,
+  .subscription-btn:not(.secondary),
+  .subscription-pill.active,
+  .subscription-csv-btn,
+  .mm-primary,
+  .pu-primary,
+  .st-primary,
+  .sup-primary,
+  .request-submit-btn,
+  .sal-export,
+  .profile-save,
+  .ua-button,
+  .mon-primary,
+  .company-save-button,
+  .company-activation-form button,
+  .sal-btn.primary,
+  .mon-btn.primary,
+  .ua-btn.primary
+):not(:disabled):hover :is(span, svg, small) {
+  color: #ffffff;
 }
 
 .mod-superadmin .page-content .sa-main-kpi-card > strong,
@@ -1023,7 +1177,31 @@
 .mod-superadmin .page-content .mon-stats > .mon-metric > strong,
 .mod-superadmin .page-content .sal-stats > .sal-stat > strong,
 .mod-superadmin .page-content .sup-stats > .sup-stat-card > strong {
-  line-height: 1.1;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.mod-superadmin .page-content .sa-main-kpi-card > span,
+.mod-superadmin .page-content .dash-kpi-grid > .dash-kpi-card > span,
+.mod-superadmin .page-content .tenant-stats-grid > .tenant-stat-card > p,
+.mod-superadmin .page-content .org-kpi-grid > .org-kpi > span,
+.mod-superadmin .page-content .subscription-stats-grid > .subscription-stat-card > span,
+.mod-superadmin .page-content .plan-v3-kpi-grid > .plan-v3-kpi span,
+.mod-superadmin .page-content .bill-overview-stats > .bill-stat-card > span,
+.mod-superadmin .page-content .bill-stats > .bill-stat-card > span,
+.mod-superadmin .page-content .mm-overview-stats > .mm-overview-stat > span,
+.mod-superadmin .page-content .mm-stats > .mm-stat-card > span,
+.mod-superadmin .page-content .pu-stats > .pu-stat-card > span,
+.mod-superadmin .page-content .ua-stats > .ua-stat-card > span,
+.mod-superadmin .page-content .mon-stats > .mon-metric > span,
+.mod-superadmin .page-content .sal-stats > .sal-stat > span,
+.mod-superadmin .page-content .sup-stats > .sup-stat-card > span {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .mod-superadmin .page-content .sa-main-kpi-card > small,
@@ -1041,7 +1219,53 @@
 .mod-superadmin .page-content .mon-stats > .mon-metric > small,
 .mod-superadmin .page-content .sal-stats > .sal-stat > small,
 .mod-superadmin .page-content .sup-stats > .sup-stat-card > small {
+  font-size: 11px;
   line-height: 1.35;
+}
+
+.mod-superadmin .page-content h1 {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.8vw, 24px);
+  font-weight: 700;
+}
+
+.mod-superadmin .page-content h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.mod-superadmin .page-content h3 {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mod-superadmin .page-content :is(
+  button,
+  .org-primary-btn,
+  .org-secondary-btn,
+  .org-cancel-btn,
+  .tenant-add-btn,
+  .tenant-submit-btn,
+  .tenant-pill,
+  .subscription-pill,
+  .bill-mark,
+  .subscription-csv-btn
+) {
+  font-family: var(--font-body);
+  font-size: 12px;
+}
+
+.mod-superadmin .page-content table th {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.mod-superadmin .page-content table td {
+  font-size: 13px;
 }
 
 .mod-superadmin .page-content .sa-main-kpi-card:focus-visible,
@@ -1202,7 +1426,7 @@
   }
 
   .mod-superadmin .sidebar-wrapper {
-    width: 260px;
+    width: 236px;
     max-width: 85vw;
     height: 100vh;
     min-height: 0;
@@ -1246,12 +1470,14 @@
   }
 
   .mod-superadmin .sidebar-brand {
-    min-height: 92px;
-    height: 92px;
+    min-height: 60px;
+    height: auto;
   }
 
   .mod-superadmin .brand-logo {
-    height: auto;
+    width: var(--brand-logo-w, 198px);
+    height: var(--brand-logo-h, 44px);
+    max-width: 100%;
   }
 
   .mod-superadmin .sidebar-collapsed .sidebar-brand {
@@ -1330,6 +1556,10 @@
   }
 
   .mod-superadmin .topbar-search {
+    width: 140px;
+  }
+
+  .mod-superadmin .topbar-search-kbd {
     display: none;
   }
 
@@ -1402,5 +1632,127 @@
   background: rgba(18, 61, 61, 0.96);
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.35);
   font-size: 12px;
+}
+
+/* Light-mode button, tab, and modal contrast across Super Admin pages */
+.mod-superadmin[data-theme="light"] {
+  --card-bg: #ffffff;
+}
+
+.mod-superadmin[data-theme="light"] .page-content :is(
+  .tenant-add-btn,
+  .tenant-submit-btn,
+  .tenant-approve-btn,
+  .org-primary-btn,
+  .bill-button,
+  .plan-v3-primary,
+  .subscription-btn:not(.secondary),
+  .subscription-pill.active,
+  .mm-primary,
+  .pu-primary,
+  .st-primary,
+  .sup-primary,
+  .request-submit-btn,
+  .sal-export,
+  .profile-save,
+  .ua-button,
+  .mon-primary,
+  .company-save-button,
+  .company-activation-form button,
+  .sal-btn.primary,
+  .mon-btn.primary,
+  .ua-btn.primary
+) {
+  background: var(--accent, #0f766e);
+  border-color: var(--accent, #0f766e);
+  color: var(--on-accent, #ffffff);
+}
+
+.mod-superadmin[data-theme="light"] .page-content :is(
+  .tenant-add-btn,
+  .tenant-submit-btn,
+  .tenant-approve-btn,
+  .org-primary-btn,
+  .bill-button,
+  .plan-v3-primary,
+  .subscription-btn:not(.secondary),
+  .subscription-pill.active,
+  .mm-primary,
+  .pu-primary,
+  .st-primary,
+  .sup-primary,
+  .request-submit-btn,
+  .sal-export,
+  .profile-save,
+  .ua-button,
+  .mon-primary,
+  .company-save-button,
+  .company-activation-form button,
+  .sal-btn.primary,
+  .mon-btn.primary,
+  .ua-btn.primary
+) :is(span, svg, small) {
+  color: var(--on-accent, #ffffff);
+}
+
+.mod-superadmin[data-theme="light"] .page-content .subscription-pill.active small {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.mod-superadmin[data-theme="light"] .page-content :is(
+  .bill-secondary,
+  .mm-secondary,
+  .pu-secondary,
+  .plan-v3-secondary,
+  .sup-secondary,
+  .sup-small-button,
+  .ua-secondary,
+  .ua-small-button,
+  .org-secondary-btn,
+  .org-cancel-btn,
+  .org-icon-btn,
+  .org-action-menu button,
+  .mon-tabs button:not(.active),
+  .tenant-pill:not(.active),
+  .subscription-pill:not(.active),
+  .bill-tabs button:not(.active),
+  .sal-tabs button:not(.active),
+  .pu-history-filters .pu-secondary,
+  .company-secondary-button
+) {
+  background: var(--surface2, #f1f5f9);
+  border-color: var(--line, rgba(15, 23, 42, 0.18));
+  color: var(--ink, #000000);
+}
+
+.mod-superadmin[data-theme="light"] .page-content :is(
+  .mon-refresh,
+  .bill-mark,
+  .subscription-csv-btn,
+  .tenant-pill.active,
+  .mon-tabs button.active,
+  .sal-tabs button.active,
+  .bill-tabs button.active
+) {
+  background: color-mix(in srgb, var(--accent, #0f766e) 12%, #ffffff);
+  border-color: color-mix(in srgb, var(--accent, #0f766e) 42%, transparent);
+  color: var(--accent, #0f766e);
+}
+
+.mod-superadmin[data-theme="light"] .page-content :is(.tenant-pill-nav, .mon-tabs, .sal-tabs) {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--line, rgba(15, 23, 42, 0.18));
+}
+
+.mod-superadmin[data-theme="light"] .page-content .tenant-pill-count,
+.mod-superadmin[data-theme="light"] .page-content .subscription-pill:not(.active) small {
+  background: color-mix(in srgb, var(--accent, #0f766e) 14%, #ffffff);
+  color: var(--accent, #0f766e);
+}
+
+.mod-superadmin[data-theme="light"] .page-content :is(.bill-mark, .subscription-csv-btn):not(:disabled):hover {
+  background: var(--brand-logo, #e7173d);
+  border-color: var(--brand-logo-deep, #de032d);
+  color: #ffffff;
 }
 

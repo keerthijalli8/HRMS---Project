@@ -294,8 +294,8 @@
 .mod-hr .att-bar-fill{position:relative;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:0 0 16px color-mix(in srgb,var(--accent) 50%,transparent);transition:width .6s ease;overflow:hidden}
 .mod-hr .att-bar-fill.is-live::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);background-size:200% 100%;animation:att-shine 2.5s linear infinite}
 .mod-hr .att-bar-fill.is-done{background:var(--good);box-shadow:0 0 16px color-mix(in srgb,var(--good) 50%,transparent)}
-.mod-hr .att-card{border-radius:16px;padding:16px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 70%,transparent),color-mix(in srgb,var(--surface) 40%,transparent));transition:border-color .2s,transform .2s,box-shadow .2s}
-.mod-hr .att-card:hover{border-color:color-mix(in srgb,var(--accent) 45%,transparent);transform:translateY(-2px);box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
+.mod-hr .att-card{border-radius:16px;padding:16px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 70%,transparent),color-mix(in srgb,var(--surface) 40%,transparent));transition:border-color .2s}
+.mod-hr .att-card:hover{border-color:var(--brand-logo,#e7173d)}
 .mod-hr .att-card.is-live{border-color:color-mix(in srgb,var(--accent) 40%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .mod-hr .att-card.is-break{border-color:color-mix(in srgb,var(--warn) 60%,transparent);background:color-mix(in srgb,var(--warn) 10%,transparent);box-shadow:0 0 24px -6px color-mix(in srgb,var(--warn) 40%,transparent)}
 .mod-hr .att-icon{width:32px;height:32px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
@@ -429,9 +429,16 @@ html.light .mod-hr :is([class*="bg-[#071b26]"], [class*="bg-[#0e1626]"], [class*
   border-color: rgba(15, 23, 42, 0.16) !important;
 }
 
-:root[data-theme="light"] .mod-hr :is([class*="bg-[#0d1f28]"], [class*="bg-[#132934]"], [class*="bg-[#0e1626]"]) :is(.text-white, .text-slate-300, .text-slate-400),
-html.light .mod-hr :is([class*="bg-[#0d1f28]"], [class*="bg-[#132934]"], [class*="bg-[#0e1626]"]) :is(.text-white, .text-slate-300, .text-slate-400) {
+:root[data-theme="light"] .mod-hr :is([class*="bg-[#0d1f28]"], [class*="bg-[#132934]"], [class*="bg-[#0e1626]"]) :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400),
+html.light .mod-hr :is([class*="bg-[#0d1f28]"], [class*="bg-[#132934]"], [class*="bg-[#0e1626]"]) :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) {
   color: #000000 !important;
+}
+
+:root[data-theme="light"] .mod-hr :is(button[class*="bg-white/"], button[class*="text-white/"]),
+html.light .mod-hr :is(button[class*="bg-white/"], button[class*="text-white/"]) {
+  background-color: var(--surface2);
+  border-color: var(--line);
+  color: var(--ink) !important;
 }
 
 /* Enforce no circle indicator or radio placeholder inside buttons, tabs, pills (scoped to .mod-hr) */

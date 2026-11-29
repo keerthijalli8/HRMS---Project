@@ -1,4 +1,4 @@
-// src/pages/Login.jsx
+// src/modules/auth/pages/Login.jsx
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -11,7 +11,7 @@ import {
   ArrowLeft,
   RefreshCw,
   AlertCircle,
-  KeyRound,
+  AlertTriangle,
   CalendarCheck,
   FileText,
   Sun,
@@ -19,16 +19,18 @@ import {
   Globe,
   HelpCircle,
   Mail,
-  CheckCircle2
+  CheckCircle2,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { getHomeRouteForRoles } from '../../../auth/roles.js';
 import { useToast } from '../../../context/ToastContext.jsx';
-import { PrimaryButton, SecondaryButton } from '../components/common/Buttons.jsx';
 import { WebcamCapture } from '../components/WebcamCapture.jsx';
 import { LivenessChallenge } from '../components/LivenessChallenge.jsx';
+import TechnomoldRevealLogo from '../components/TechnomoldRevealLogo.jsx';
 import { authApi } from '../../../api/index.js';
+import './Login.css';
 
 // Multilingual translations dictionary (English, Hindi, Telugu)
 const i18n = {
@@ -36,6 +38,7 @@ const i18n = {
     heroHeadline: 'Your work day,',
     heroHeadlineHighlight: 'in one place.',
     heroSubtitle: 'Mark attendance, apply for leave and view payslips, securely with face verification.',
+    statsStrip: '500+ Employees · 99.9% Uptime · 1:1 Face Match',
     featFaceTitle: 'Face Attendance',
     featFaceDesc: 'Contactless 1:1 biometric sign-in with live active anti-spoof checks.',
     featLeaveTitle: 'Leave & Approvals',
@@ -46,25 +49,31 @@ const i18n = {
     step2: 'Face verification',
     cardTitle: 'Sign in to your account',
     cardSubtitle: 'Enter your official company credentials to continue',
-    labelEmail: 'Work Email or Employee ID',
+    labelEmail: 'Employee ID or Work Email',
     labelPassword: 'Password',
-    placeholderEmail: 'name@technomold.in',
+    placeholderEmail: 'Employee ID or work email',
+    hintEmail: 'Use your Employee ID (e.g. TM001) or work email (name@technomold.in)',
     placeholderPassword: 'Enter your password',
     rememberTitle: 'Remember this device',
     rememberSub: 'Only on your personal device',
     forgotPassword: 'Forgot password?',
     btnSubmit: 'Sign in & verify face',
+    securityBadge: '256-bit encrypted · Face data is never stored',
     cameraNotice: "You'll be asked to allow camera access for face verification.",
-    orContinueWith: 'or continue with',
-    ssoMicrosoft: 'Microsoft 365',
-    ssoGoogle: 'Google',
     statusOperational: 'All systems operational',
-    helpSupport: 'Need help? Contact support@technomold.in'
+    helpSupport: 'Need help? Contact support@technomold.in',
+    tips: [
+      'Tip: Ensure clear front lighting before starting Step 2 face verification.',
+      'Reminder: Submit planned leave requests 48 hours ahead for faster approvals.',
+      'Security: Never share your corporate password or recovery OTP with anyone.',
+      'Update: Monthly payslips and Form 16 tax summaries are ready in Payroll.'
+    ]
   },
   hi: {
     heroHeadline: 'आपका कार्य दिवस,',
     heroHeadlineHighlight: 'एक ही स्थान पर।',
     heroSubtitle: 'चेहरा प्रमाणीकरण के साथ सुरक्षित रूप से उपस्थिति दर्ज करें, छुट्टी के लिए आवेदन करें और वेतन पर्ची देखें।',
+    statsStrip: '500+ कर्मचारी · 99.9% अपटाइम · 1:1 फेस मैच',
     featFaceTitle: 'फेस अटेंडेंस',
     featFaceDesc: 'लाइव एंटी-स्पूफ सुरक्षा के साथ संपर्क रहित 1:1 बायोमेट्रिक साइन-इन।',
     featLeaveTitle: 'छुट्टी और अनुमोदन',
@@ -75,25 +84,31 @@ const i18n = {
     step2: 'फेस वेरिफिकेशन',
     cardTitle: 'अपने खाते में साइन इन करें',
     cardSubtitle: 'जारी रखने के लिए आधिकारिक कंपनी विवरण दर्ज करें',
-    labelEmail: 'कार्य ईमेल या कर्मचारी आईडी',
+    labelEmail: 'कर्मचारी आईडी या कार्य ईमेल',
     labelPassword: 'पासवर्ड',
-    placeholderEmail: 'name@technomold.in',
+    placeholderEmail: 'कर्मचारी आईडी या कार्य ईमेल',
+    hintEmail: 'अपनी कर्मचारी आईडी (जैसे TM001) या कार्य ईमेल दर्ज करें',
     placeholderPassword: 'अपना पासवर्ड दर्ज करें',
     rememberTitle: 'यह डिवाइस याद रखें',
     rememberSub: 'केवल आपके व्यक्तिगत डिवाइस पर',
     forgotPassword: 'पासवर्ड भूल गए?',
     btnSubmit: 'साइन इन करें और चेहरा सत्यापित करें',
+    securityBadge: '256-बिट एन्क्रिप्टेड · चेहरे का डेटा कभी संग्रहीत नहीं होता',
     cameraNotice: 'चेहरा सत्यापन के लिए आपसे कैमरा अनुमति मांगी जाएगी।',
-    orContinueWith: 'या जारी रखें',
-    ssoMicrosoft: 'माइक्रोसॉफ्ट 365',
-    ssoGoogle: 'गूगल',
     statusOperational: 'सभी प्रणालियां सामान्य रूप से कार्यरत हैं',
-    helpSupport: 'सहायता चाहिए? support@technomold.in पर संपर्क करें'
+    helpSupport: 'सहायता चाहिए? support@technomold.in पर संपर्क करें',
+    tips: [
+      'सुझाव: फेस वेरिफिकेशन शुरू करने से पहले चेहरे पर पर्याप्त रोशनी रखें।',
+      'अनुस्मारक: त्वरित अनुमोदन के लिए छुट्टी का आवेदन 48 घंटे पहले करें।',
+      'सुरक्षा: अपना पासवर्ड या ओटीपी कभी किसी के साथ साझा न करें।',
+      'अपडेट: मासिक पेस्लिप और फॉर्म 16 अब पेरोल अनुभाग में उपलब्ध हैं।'
+    ]
   },
   te: {
     heroHeadline: 'మీ పని దినం,',
     heroHeadlineHighlight: 'ఒకే చోట.',
     heroSubtitle: 'ముఖ గుర్తింపుతో సురక్షితంగా హాజరు నమోదు చేయండి, సెలవులకు దరఖాస్తు చేసుకోండి మరియు పేస్లిప్‌లను చూడండి.',
+    statsStrip: '500+ ఉద్యోగులు · 99.9% అప్‌టైమ్ · 1:1 ఫేస్ మ్యాచ్',
     featFaceTitle: 'ఫేస్ అటెండెన్స్',
     featFaceDesc: 'లైవ్ యాంటీ-స్పూఫ్ రక్షణతో కాంటాక్ట్‌లెస్ 1:1 బయోమెట్రిక్ సైన్-ఇన్.',
     featLeaveTitle: 'సెలవులు & ఆమోదాలు',
@@ -104,22 +119,46 @@ const i18n = {
     step2: 'ఫేస్ వెరిఫికేషన్',
     cardTitle: 'మీ ఖాతాలోకి సైన్ ఇన్ చేయండి',
     cardSubtitle: 'కొనసాగించడానికి అధికారిక కంపెనీ వివరాలను నమోదు చేయండి',
-    labelEmail: 'వర్క్ ఈమెయిల్ లేదా ఉద్యోగి ID',
+    labelEmail: 'ఉద్యోగి ID లేదా వర్క్ ఈమెయిల్',
     labelPassword: 'పాస్‌వర్డ్',
-    placeholderEmail: 'name@technomold.in',
+    placeholderEmail: 'ఉద్యోగి ID లేదా వర్క్ ఈమెయిల్',
+    hintEmail: 'మీ ఉద్యోగి ID (ఉదా. TM001) లేదా వర్క్ ఈమెయిల్ నమోదు చేయండి',
     placeholderPassword: 'మీ పాస్‌వర్డ్ నమోదు చేయండి',
     rememberTitle: 'ఈ పరికరాన్ని గుర్తుంచుకోండి',
     rememberSub: 'మీ వ్యక్తిగత పరికరంలో మాత్రమే',
     forgotPassword: 'పాస్‌వర్డ్ మర్చిపోయారా?',
     btnSubmit: 'సైన్ ఇన్ చేసి ముఖాన్ని ధృవీకరించండి',
+    securityBadge: '256-బిట్ ఎన్‌క్రిప్టెడ్ · ఫేస్ డేటా ఎప్పుడూ సేవ్ చేయబడదు',
     cameraNotice: 'ముఖ ధృవీకరణ కోసం కెమెరా అనుమతి అభ్యర్థించబడుతుంది.',
-    orContinueWith: 'లేదా వీటితో కొనసాగించండి',
-    ssoMicrosoft: 'మైక్రోసాఫ్ట్ 365',
-    ssoGoogle: 'గూగుల్',
     statusOperational: 'అన్ని వ్యవస్థలు సాధారణంగా పనిచేస్తున్నాయి',
-    helpSupport: 'సహాయం కావాలా? support@technomold.in సంప్రదించండి'
+    helpSupport: 'సహాయం కావాలా? support@technomold.in సంప్రదించండి',
+    tips: [
+      'సూచన: ఫేస్ వెరిఫికేషన్ ముందు ముఖంపై స్పష్టమైన వెలుతురు ఉండేలా చూసుకోండి.',
+      'రిమైండర్: త్వరిత ఆమోదం కోసం సెలవు దరఖాస్తును 48 గంటల ముందే సమర్పించండి.',
+      'భద్రత: మీ పాస్‌వర్డ్ లేదా రికవరీ OTP ని ఎవరితోనూ పంచుకోవద్దు.',
+      'అప్‌డేట్: నెలవారీ పేస్లిప్‌లు మరియు ఫారం 16 పేరోల్‌లో అందుబాటులో ఉన్నాయి.'
+    ]
   }
 };
+
+function validateIdentifier(rawValue) {
+  const value = rawValue.trim();
+  if (!value) {
+    return 'Please enter your Employee ID or work email.';
+  }
+  if (value.includes('@')) {
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!emailPattern.test(value)) {
+      return 'Enter a valid work email (e.g. name@technomold.in).';
+    }
+    return '';
+  }
+  const empIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/;
+  if (!empIdPattern.test(value)) {
+    return 'Enter a valid Employee ID (e.g. TM001) or work email.';
+  }
+  return '';
+}
 
 export function Login() {
   const {
@@ -136,20 +175,31 @@ export function Login() {
   const navigate = useNavigate();
   const webcamRef = useRef(null);
   const submittingRef = useRef(false);
+  const emailInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
 
   // Localization & Theme state
   const [lang, setLang] = useState('en');
   const { theme, toggleTheme } = useTheme();
   const t = i18n[lang] || i18n.en;
 
-  // If already authenticated, redirect to enrollment (if required) or highest-priority role dashboard
+  // Rotating announcement / tip index (every 5 seconds)
+  const [tipIndex, setTipIndex] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTipIndex((prev) => (prev + 1) % (t.tips?.length || 4));
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [t.tips?.length]);
+
+  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated || user) {
       navigate(needsFaceEnrollment ? '/enroll' : getHomeRouteForRoles(user?.roles), { replace: true });
     }
   }, [isAuthenticated, user, needsFaceEnrollment, navigate]);
 
-  // Password state
+  // Password & inline validation state
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -158,6 +208,8 @@ export function Login() {
   const [showPwdHint, setShowPwdHint] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({ identifier: '', password: '' });
+  const [shakeKey, setShakeKey] = useState(0);
 
   // 2FA Face Verification state
   const [faceLoading, setFaceLoading] = useState(false);
@@ -188,7 +240,7 @@ export function Login() {
     timer: 0
   });
 
-  // Countdown timer for code resend
+  // Countdown timer for OTP resend
   useEffect(() => {
     if (!forgotState.active || forgotState.timer <= 0) return;
     const interval = setInterval(() => {
@@ -202,14 +254,16 @@ export function Login() {
 
   const handleForgotSendCode = async (e) => {
     if (e) e.preventDefault();
-    if (!forgotState.email || !forgotState.email.trim()) {
-      setForgotState(prev => ({ ...prev, error: 'Please enter your registered work email or employee ID.' }));
+    const idErr = validateIdentifier(forgotState.email || '');
+    if (idErr) {
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({ ...prev, error: idErr }));
       return;
     }
-    setForgotState(prev => ({ ...prev, loading: true, error: '' }));
+    setForgotState((prev) => ({ ...prev, loading: true, error: '' }));
     try {
       const res = await authApi.forgotPasswordRequestCode(forgotState.email.trim());
-      setForgotState(prev => ({
+      setForgotState((prev) => ({
         ...prev,
         loading: false,
         step: 'code',
@@ -221,20 +275,29 @@ export function Login() {
       }));
       showToast('Verification code dispatched to your email!', 'good');
     } catch (err) {
-      setForgotState(prev => ({ ...prev, loading: false, error: err.message || 'Failed to send verification code.' }));
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.message || 'Failed to send verification code.'
+      }));
     }
   };
 
   const handleForgotVerifyCode = async (e) => {
     if (e) e.preventDefault();
     if (!forgotState.otpCode || forgotState.otpCode.trim().length !== 6) {
-      setForgotState(prev => ({ ...prev, error: 'Please enter the 6-digit verification code.' }));
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({ ...prev, error: 'Please enter the 6-digit verification code.' }));
       return;
     }
-    setForgotState(prev => ({ ...prev, loading: true, error: '' }));
+    setForgotState((prev) => ({ ...prev, loading: true, error: '' }));
     try {
-      const res = await authApi.forgotPasswordVerifyCode(forgotState.otpSessionId, forgotState.otpCode.trim());
-      setForgotState(prev => ({
+      const res = await authApi.forgotPasswordVerifyCode(
+        forgotState.otpSessionId,
+        forgotState.otpCode.trim()
+      );
+      setForgotState((prev) => ({
         ...prev,
         loading: false,
         step: 'password',
@@ -243,39 +306,64 @@ export function Login() {
       }));
       showToast('Verification code confirmed! Now enter your new password.', 'good');
     } catch (err) {
-      setForgotState(prev => ({ ...prev, loading: false, error: err.message || 'Verification failed.' }));
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.message || 'Verification failed.'
+      }));
     }
   };
 
   const handleForgotResetPassword = async (e) => {
     if (e) e.preventDefault();
     if (!forgotState.newPassword) {
-      setForgotState(prev => ({ ...prev, error: 'Please enter a new password.' }));
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({ ...prev, error: 'Please enter a new password.' }));
       return;
     }
     if (forgotState.newPassword.length < 8) {
-      setForgotState(prev => ({ ...prev, error: 'Password must be at least 8 characters long.' }));
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({
+        ...prev,
+        error: 'Password must be at least 8 characters long.'
+      }));
       return;
     }
-    if (!/[0-9]/.test(forgotState.newPassword) || !/[^a-zA-Z0-9]/.test(forgotState.newPassword)) {
-      setForgotState(prev => ({ ...prev, error: 'Password must include at least one number and one symbol.' }));
+    if (
+      !/[0-9]/.test(forgotState.newPassword) ||
+      !/[^a-zA-Z0-9]/.test(forgotState.newPassword)
+    ) {
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({
+        ...prev,
+        error: 'Password must include at least one number and one symbol.'
+      }));
       return;
     }
     if (forgotState.newPassword !== forgotState.confirmPassword) {
-      setForgotState(prev => ({ ...prev, error: 'Passwords do not match. Please check and retype.' }));
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({
+        ...prev,
+        error: 'Passwords do not match. Please check and retype.'
+      }));
       return;
     }
 
-    setForgotState(prev => ({ ...prev, loading: true, error: '' }));
+    setForgotState((prev) => ({ ...prev, loading: true, error: '' }));
     try {
       const res = await authApi.forgotPasswordReset(
         forgotState.resetToken,
         forgotState.newPassword,
         forgotState.confirmPassword
       );
-      showToast(res.message || 'Password reset successfully! Please sign in with your new password.', 'good');
+      showToast(
+        res.message || 'Password reset successfully! Please sign in with your new password.',
+        'good'
+      );
       setIdentifier(forgotState.email);
       setPassword('');
+      setFieldErrors({ identifier: '', password: '' });
       setForgotState({
         active: false,
         step: 'email',
@@ -293,7 +381,12 @@ export function Login() {
         timer: 0
       });
     } catch (err) {
-      setForgotState(prev => ({ ...prev, loading: false, error: err.message || 'Failed to reset password.' }));
+      setShakeKey((k) => k + 1);
+      setForgotState((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.message || 'Failed to reset password.'
+      }));
     }
   };
 
@@ -305,13 +398,13 @@ export function Login() {
   };
 
   const handleSelfUnlock = async () => {
-    if (!identifier) {
+    if (!identifier.trim()) {
       showToast('Please enter your Work Email or Employee ID first.', 'warn');
       return;
     }
     setUnlockLoading(true);
     try {
-      const res = await authApi.unlockSelf(identifier, password);
+      const res = await authApi.unlockSelf(identifier.trim(), password);
       showToast(res.message || 'Account successfully unlocked! You can now sign in.', 'good');
       setErrorMessage('');
     } catch (err) {
@@ -324,10 +417,26 @@ export function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+
+    const idError = validateIdentifier(identifier);
+    const pwdError = !password ? 'Please enter your password.' : '';
+
+    if (idError || pwdError) {
+      setFieldErrors({ identifier: idError, password: pwdError });
+      setShakeKey((k) => k + 1);
+      if (idError) {
+        emailInputRef.current?.focus();
+      } else {
+        passwordInputRef.current?.focus();
+      }
+      return;
+    }
+
+    setFieldErrors({ identifier: '', password: '' });
     setLoading(true);
 
     try {
-      const res = await login(identifier, password);
+      const res = await login(identifier.trim(), password);
       if (res.requiresFace) {
         showToast('Password verified! Complete the live anti-spoof challenge to sign in.');
         setAttemptsRemaining(res.employee.failedAttemptsRemaining ?? null);
@@ -335,7 +444,7 @@ export function Login() {
         setFaceError('');
         setLivenessPassed(false);
         setLivenessFrames([]);
-        setLivenessResetKey(k => k + 1);
+        setLivenessResetKey((k) => k + 1);
       } else if (res.needsFaceEnrollment) {
         showToast('First-time setup: Enroll your face via live camera to protect your profile.', 'info');
         navigate('/enroll', { replace: true });
@@ -344,6 +453,7 @@ export function Login() {
         navigate(getHomeRouteForRoles(res.user?.roles), { replace: true });
       }
     } catch (err) {
+      setShakeKey((k) => k + 1);
       setErrorMessage(err.message || 'Login failed. Please check credentials.');
     } finally {
       setLoading(false);
@@ -356,7 +466,7 @@ export function Login() {
       await refreshChallenge();
       setLivenessPassed(false);
       setLivenessFrames([]);
-      setLivenessResetKey(k => k + 1);
+      setLivenessResetKey((k) => k + 1);
       showToast('Issued new one-time liveness challenge (45s TTL).', 'info');
     } catch (err) {
       setFaceError(err.message || 'Failed to refresh liveness challenge.');
@@ -371,7 +481,9 @@ export function Login() {
 
     try {
       const res = await completeFaceLogin(framesToVerify);
-      const matchPct = Math.round((res.matchScore !== undefined ? res.matchScore : res.similarity || 0.95) * 100);
+      const matchPct = Math.round(
+        (res.matchScore !== undefined ? res.matchScore : res.similarity || 0.95) * 100
+      );
       const targetRoute = getHomeRouteForRoles(res.user?.roles);
       showToast(`Face verified (${matchPct}% match). Redirecting to Dashboard...`, 'good');
       navigate(targetRoute, { replace: true });
@@ -384,17 +496,21 @@ export function Login() {
       const msg = err.message || 'Face verification failed. Please retry the live challenge.';
       showToast(msg, 'bad');
 
-      const remaining = err.data?.attemptsRemaining !== undefined ? err.data.attemptsRemaining : attemptsRemaining;
+      const remaining =
+        err.data?.attemptsRemaining !== undefined ? err.data.attemptsRemaining : attemptsRemaining;
       setAttemptsRemaining(remaining);
 
-      if (err.data?.locked || (err.status === 403 && typeof remaining === 'number' && remaining <= 0)) {
+      if (
+        err.data?.locked ||
+        (err.status === 403 && typeof remaining === 'number' && remaining <= 0)
+      ) {
         setIsLocked(true);
         setFaceError(err.message || 'Account has been locked for security. HR has been notified.');
       } else {
         setFaceError(msg);
         setLivenessPassed(false);
         setLivenessFrames([]);
-        setLivenessResetKey(k => k + 1);
+        setLivenessResetKey((k) => k + 1);
         try {
           await refreshChallenge();
         } catch (refreshErr) {
@@ -431,8 +547,8 @@ export function Login() {
       livenessFrames.length >= 2
         ? [livenessFrames[0], livenessFrames[1], finalFrameBase64]
         : livenessFrames.length > 0
-        ? [...livenessFrames, finalFrameBase64]
-        : [finalFrameBase64];
+          ? [...livenessFrames, finalFrameBase64]
+          : [finalFrameBase64];
 
     await executeFaceVerification(sequenceFrames);
   };
@@ -451,25 +567,56 @@ export function Login() {
     }
   };
 
+  const stepProgressWidth = forgotState.active
+    ? forgotState.step === 'email'
+      ? '33%'
+      : forgotState.step === 'code'
+        ? '66%'
+        : '100%'
+    : pending2FA
+      ? '100%'
+      : '50%';
+
+  const activeStepTransitionKey = forgotState.active
+    ? `forgot-${forgotState.step}`
+    : pending2FA
+      ? 'step-face'
+      : 'step-credentials';
+
+  const activeTip = t.tips?.[tipIndex % (t.tips?.length || 1)] || t.tips?.[0];
+
   return (
-    <div className="h-[100dvh] w-full flex flex-col justify-between overflow-hidden relative select-none">
-      
+    <div className="login-page min-h-[100dvh] lg:h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden overflow-y-auto lg:overflow-hidden relative select-none">
       {/* ======================================================================
-          TOP BAR: LANGUAGE SELECTOR & THEME TOGGLE
+          TOP BAR: HIGH-CONTRAST LANGUAGE SELECTOR & THEME TOGGLE
           ====================================================================== */}
-      <header className="w-full max-w-6xl mx-auto px-5 py-[clamp(6px,1vh,12px)] flex items-center justify-end gap-2.5 z-20 flex-shrink-0">
+      <header className="w-full max-w-6xl mx-auto px-4 sm:px-5 py-[clamp(6px,1vh,12px)] flex items-center justify-end gap-2.5 z-20 flex-shrink-0">
         {/* Language Selector */}
         <div className="relative inline-flex items-center">
-          <Globe className="w-3.5 h-3.5 text-accent absolute left-2.5 pointer-events-none" />
+          <Globe
+            className="w-3.5 h-3.5 absolute left-2.5 pointer-events-none"
+            style={{ color: 'var(--brand-red)' }}
+            aria-hidden="true"
+          />
+          <label htmlFor="loginLanguageSelect" className="sr-only">
+            Select language
+          </label>
           <select
+            id="loginLanguageSelect"
             value={lang}
             onChange={(e) => setLang(e.target.value)}
             aria-label="Language selector"
-            className="bg-surface backdrop-blur-md border border-line text-ink text-[clamp(11px,1.2vh,12.5px)] font-semibold pl-7 pr-6 py-[clamp(4px,0.7vh,6px)] rounded-full appearance-none cursor-pointer hover:border-accent transition-all focus:outline-none focus:ring-2 focus:ring-accent"
+            className="login-control text-[clamp(11.5px,1.25vh,12.5px)] font-bold pl-7 pr-6 py-[clamp(4px,0.7vh,6px)] rounded-full appearance-none cursor-pointer transition-colors"
           >
-            <option value="en" className="bg-bg text-ink">English</option>
-            <option value="hi" className="bg-bg text-ink">हिन्दी (Hindi)</option>
-            <option value="te" className="bg-bg text-ink">తెలుగు (Telugu)</option>
+            <option value="en" className="bg-bg text-ink">
+              English
+            </option>
+            <option value="hi" className="bg-bg text-ink">
+              हिन्दी (Hindi)
+            </option>
+            <option value="te" className="bg-bg text-ink">
+              తెలుగు (Telugu)
+            </option>
           </select>
         </div>
 
@@ -477,17 +624,18 @@ export function Login() {
         <button
           type="button"
           onClick={toggleTheme}
-          aria-label="Toggle theme"
-          className="bg-surface backdrop-blur-md border border-line text-ink text-[clamp(11px,1.2vh,12.5px)] font-semibold px-3 py-[clamp(4px,0.7vh,6px)] rounded-full inline-flex items-center gap-1.5 hover:border-accent transition-all focus:outline-none focus:ring-2 focus:ring-accent cursor-pointer"
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+          aria-pressed={theme === 'light'}
+          className="login-control text-[clamp(11.5px,1.25vh,12.5px)] font-bold px-3 py-[clamp(4px,0.7vh,6px)] rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           {theme === 'dark' ? (
             <>
-              <Moon className="w-3.5 h-3.5 text-accent" />
+              <Moon className="w-3.5 h-3.5" style={{ color: 'var(--login-status-dot)' }} />
               <span>Dark</span>
             </>
           ) : (
             <>
-              <Sun className="w-3.5 h-3.5 text-warn" />
+              <Sun className="w-3.5 h-3.5" style={{ color: 'var(--login-warn-ink)' }} />
               <span>Light</span>
             </>
           )}
@@ -495,673 +643,1065 @@ export function Login() {
       </header>
 
       {/* ======================================================================
-          MAIN 2-COLUMN AUTH SECTION (FITS 100VH WITHOUT SCROLL)
+          MAIN 2-COLUMN SECTION (MOBILE: CARD FIRST, FEATURES BELOW)
           ====================================================================== */}
-      <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-5 flex items-center justify-center overflow-hidden">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-[clamp(20px,3.5vw,48px)] items-center max-h-full">
-          
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-5 py-2 lg:py-0 flex items-start lg:items-center justify-center lg:min-h-0 lg:overflow-hidden">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-[clamp(20px,3.5vw,48px)] items-center max-h-full">
           {/* ==================================================================
-              LEFT PANEL: HERO & BRAND (ANCHORED TO TOP, LARGER LOGO)
+              OVERVIEW & FEATURE CARDS (MOBILE ORDER 2, DESKTOP ORDER 1)
               ================================================================== */}
-          <section className="flex flex-col self-start justify-start gap-[clamp(10px,1.8vh,20px)] py-1 min-w-0" aria-label="Technomold Overview">
-            
-            {/* Technomold Official High-Res Brand Logo */}
-            <div className="inline-flex items-center self-start select-none" aria-label="Technomold IT Solutions Pvt Ltd">
-              <img
-                src="/technomold-logo-dark.png"
-                alt="Technomold IT Solutions Pvt Ltd"
-                className="hidden dark:block h-[clamp(50px,7.2vh,66px)] w-auto max-w-[340px] object-contain drop-shadow-sm"
-              />
-              <img
-                src="/technomold-logo-light.png"
-                alt="Technomold IT Solutions Pvt Ltd"
-                className="block dark:hidden h-[clamp(50px,7.2vh,66px)] w-auto max-w-[340px] object-contain drop-shadow-sm"
-              />
-            </div>
+          <section
+            className="order-2 lg:order-1 flex flex-col self-start justify-start gap-[clamp(8px,1.4vh,15px)] py-1 min-w-0"
+            aria-label="Technomold Overview"
+          >
+            {/* Technomold Animated Slide-Reveal Brand Logo */}
+            <TechnomoldRevealLogo
+              theme={theme}
+              className="h-[clamp(66px,9.5vh,104px)] w-auto max-w-full"
+            />
 
-            {/* Headline & Subtitle */}
-            <div className="flex flex-col gap-[clamp(4px,0.8vh,8px)]">
-              <h1 className="font-display font-bold text-[clamp(22px,3.4vh,36px)] text-ink leading-[1.12] tracking-tight">
+            {/* Headline, Subtitle & Stats Strip */}
+            <div className="flex flex-col gap-[clamp(4px,0.75vh,8px)]">
+              <h1 className="font-display font-extrabold text-[clamp(22px,3.2vh,34px)] login-ink leading-[1.12] tracking-tight">
                 {t.heroHeadline} <br />
-                <span className="bg-gradient-to-r from-accent via-emerald-200 to-accent2 bg-clip-text text-transparent">
-                  {t.heroHeadlineHighlight}
-                </span>
+                <span className="login-highlight-text">{t.heroHeadlineHighlight}</span>
               </h1>
-              <p className="text-[clamp(12px,1.5vh,13.5px)] text-ink/80 leading-relaxed max-w-md">
+              <p className="text-[clamp(12px,1.45vh,13.5px)] login-desc font-medium leading-relaxed max-w-md">
                 {t.heroSubtitle}
               </p>
+
+              {/* Stats Strip */}
+              <div
+                className="login-stats-strip inline-flex items-center self-start px-3 py-1 rounded-full text-[clamp(11px,1.25vh,12px)] font-bold tracking-tight mt-0.5"
+                aria-label="Platform highlights"
+              >
+                <span>{t.statsStrip}</span>
+              </div>
             </div>
 
-            {/* 3 Feature Chips with Icons */}
-            <div className="flex flex-col gap-[clamp(5px,0.9vh,8px)]" role="list">
-              
-              {/* Chip 1: Face Attendance */}
-              <div className="flex items-center gap-3 bg-surface backdrop-blur-md border border-line rounded-xl px-3 py-[clamp(6px,1vh,9px)] hover:border-accent/40 transition-all">
-                <div className="w-[clamp(28px,3.6vh,32px)] h-[clamp(28px,3.6vh,32px)] rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
-                  <Camera className="w-[clamp(15px,2vh,17px)] h-[clamp(15px,2vh,17px)]" />
+            {/* 3 Feature Cards (lift on hover) */}
+            <div className="flex flex-col gap-[clamp(5px,0.85vh,8px)]" role="list">
+              {/* Feature 1: Face Attendance */}
+              <div
+                role="listitem"
+                className="login-feature-card flex items-center gap-3 rounded-xl px-3 py-[clamp(6px,0.9vh,9px)]"
+              >
+                <div
+                  className="w-[clamp(28px,3.5vh,32px)] h-[clamp(28px,3.5vh,32px)] rounded-lg flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'rgba(230, 51, 41, 0.12)',
+                    border: '1px solid rgba(230, 51, 41, 0.3)',
+                    color: 'var(--brand-red)'
+                  }}
+                >
+                  <Camera className="w-[clamp(15px,1.9vh,17px)] h-[clamp(15px,1.9vh,17px)]" />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold text-ink leading-tight">
+                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold login-ink leading-tight">
                     {t.featFaceTitle}
                   </span>
-                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] text-muted leading-tight">
+                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] login-desc leading-snug">
                     {t.featFaceDesc}
                   </span>
                 </div>
               </div>
 
-              {/* Chip 2: Leave & Approvals */}
-              <div className="flex items-center gap-3 bg-surface backdrop-blur-md border border-line rounded-xl px-3 py-[clamp(6px,1vh,9px)] hover:border-accent2/40 transition-all">
-                <div className="w-[clamp(28px,3.6vh,32px)] h-[clamp(28px,3.6vh,32px)] rounded-lg bg-accent2/15 border border-accent2/30 flex items-center justify-center text-accent2 shrink-0">
-                  <CalendarCheck className="w-[clamp(15px,2vh,17px)] h-[clamp(15px,2vh,17px)]" />
+              {/* Feature 2: Leave & Approvals */}
+              <div
+                role="listitem"
+                className="login-feature-card flex items-center gap-3 rounded-xl px-3 py-[clamp(6px,0.9vh,9px)]"
+              >
+                <div
+                  className="w-[clamp(28px,3.5vh,32px)] h-[clamp(28px,3.5vh,32px)] rounded-lg flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'rgba(5, 46, 43, 0.12)',
+                    border: '1px solid rgba(5, 46, 43, 0.28)',
+                    color: 'var(--login-ink)'
+                  }}
+                >
+                  <CalendarCheck className="w-[clamp(15px,1.9vh,17px)] h-[clamp(15px,1.9vh,17px)]" />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold text-ink leading-tight">
+                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold login-ink leading-tight">
                     {t.featLeaveTitle}
                   </span>
-                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] text-muted leading-tight">
+                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] login-desc leading-snug">
                     {t.featLeaveDesc}
                   </span>
                 </div>
               </div>
 
-              {/* Chip 3: Payslips */}
-              <div className="flex items-center gap-3 bg-surface backdrop-blur-md border border-line rounded-xl px-3 py-[clamp(6px,1vh,9px)] hover:border-good/40 transition-all">
-                <div className="w-[clamp(28px,3.6vh,32px)] h-[clamp(28px,3.6vh,32px)] rounded-lg bg-good/15 border border-good/30 flex items-center justify-center text-good shrink-0">
-                  <FileText className="w-[clamp(15px,2vh,17px)] h-[clamp(15px,2vh,17px)]" />
+              {/* Feature 3: Payslips */}
+              <div
+                role="listitem"
+                className="login-feature-card flex items-center gap-3 rounded-xl px-3 py-[clamp(6px,0.9vh,9px)]"
+              >
+                <div
+                  className="w-[clamp(28px,3.5vh,32px)] h-[clamp(28px,3.5vh,32px)] rounded-lg flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--login-status-bg)',
+                    border: '1px solid var(--login-status-border)',
+                    color: 'var(--login-status-ink)'
+                  }}
+                >
+                  <FileText className="w-[clamp(15px,1.9vh,17px)] h-[clamp(15px,1.9vh,17px)]" />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold text-ink leading-tight">
+                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold login-ink leading-tight">
                     {t.featPayTitle}
                   </span>
-                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] text-muted leading-tight">
+                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] login-desc leading-snug">
                     {t.featPayDesc}
                   </span>
                 </div>
               </div>
+            </div>
 
+            {/* Rotating Announcement / Security Tip Line */}
+            <div
+              className="login-tip-banner rounded-xl px-3 py-1.5 flex items-center gap-2 text-[clamp(10.5px,1.2vh,11.5px)] font-medium min-h-[30px]"
+              aria-live="polite"
+            >
+              <Sparkles
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: 'var(--brand-red)' }}
+                aria-hidden="true"
+              />
+              <span key={tipIndex} className="login-tip-fade truncate">
+                {activeTip}
+              </span>
             </div>
 
             {/* Left Panel Footer */}
-            <footer className="flex items-center gap-2 text-[clamp(10px,1.15vh,11px)] text-muted flex-wrap">
+            <footer className="flex items-center gap-2 text-[clamp(10.5px,1.2vh,11.5px)] login-desc font-medium flex-wrap pb-2 lg:pb-0">
               <span>&copy; 2026 Technomold IT Solutions Pvt Ltd</span>
-              <span>&middot;</span>
-              <a href="#privacy" onClick={(e) => { e.preventDefault(); alert('Biometric vector templates are SHA-256 encrypted.'); }} className="hover:text-accent hover:underline">
+              <span aria-hidden="true">&middot;</span>
+              <a
+                href="#privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  alert('Biometric vector templates are SHA-256 encrypted.');
+                }}
+                className="login-link font-semibold underline-offset-2 hover:underline rounded px-0.5"
+              >
                 Privacy Policy
               </a>
-              <span>&middot;</span>
-              <a href="#terms" onClick={(e) => { e.preventDefault(); alert('Authorized company personnel and contractors only.'); }} className="hover:text-accent hover:underline">
+              <span aria-hidden="true">&middot;</span>
+              <a
+                href="#terms"
+                onClick={(e) => {
+                  e.preventDefault();
+                  alert('Authorized company personnel and contractors only.');
+                }}
+                className="login-link font-semibold underline-offset-2 hover:underline rounded px-0.5"
+              >
                 Terms
               </a>
             </footer>
-
           </section>
 
           {/* ==================================================================
-              RIGHT PANEL: SIGN-IN CARD (ZERO-SCROLL COMPACT)
+              SIGN-IN CARD (MOBILE ORDER 1, DESKTOP ORDER 2)
               ================================================================== */}
-          <section className="w-full max-w-[430px] mx-auto" aria-label="Sign-in card">
-            <div className={`bg-card-bg backdrop-blur-xl border border-line rounded-2xl shadow-2xl relative overflow-hidden flex flex-col ${
-              pending2FA
-                ? 'p-3 sm:p-3.5 gap-2 max-h-[calc(100dvh-75px)] justify-between'
-                : 'p-[clamp(12px,2vh,20px)_clamp(14px,2vw,22px)] gap-[clamp(8px,1.4vh,13px)]'
-            }`}>
-              <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-accent to-accent2" />
+          <section className="order-1 lg:order-2 w-full max-w-[440px] mx-auto" aria-label="Sign-in card">
+            <div
+              className={`login-card rounded-2xl relative overflow-hidden flex flex-col ${
+                pending2FA
+                  ? 'p-3 sm:p-4 gap-2 lg:max-h-[calc(100dvh-75px)] justify-between'
+                  : 'p-[clamp(14px,2.1vh,22px)_clamp(16px,2.2vw,24px)] gap-[clamp(8px,1.35vh,13px)]'
+              }`}
+            >
+              <div className="login-card-top-bar absolute top-0 left-0 right-0 h-[3px]" />
 
-              {/* Step Progression Indicator & Back Button */}
+              {/* Animated Step Progression Indicator & Back Action */}
               {forgotState.active ? (
-                <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface border border-line text-[clamp(10px,1.2vh,11px)] font-semibold text-muted">
-                    <span className={`inline-flex items-center gap-1 ${forgotState.step === 'email' ? 'text-accent font-bold' : 'text-good'}`}>
-                      <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold ${forgotState.step === 'email' ? 'bg-accent text-on-accent' : 'bg-good text-on-accent'}`}>1</span>
-                      <span>Email</span>
-                    </span>
-                    <span className="opacity-50 text-[9px]">&rarr;</span>
-                    <span className={`inline-flex items-center gap-1 ${forgotState.step === 'code' ? 'text-accent font-bold' : forgotState.step === 'password' ? 'text-good' : 'text-muted'}`}>
-                      <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold ${forgotState.step === 'code' ? 'bg-accent text-on-accent' : forgotState.step === 'password' ? 'bg-good text-on-accent' : 'bg-surface2 text-muted'}`}>2</span>
-                      <span>Verify</span>
-                    </span>
-                    <span className="opacity-50 text-[9px]">&rarr;</span>
-                    <span className={`inline-flex items-center gap-1 ${forgotState.step === 'password' ? 'text-accent font-bold' : 'text-muted'}`}>
-                      <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold ${forgotState.step === 'password' ? 'bg-accent text-on-accent' : 'bg-surface2 text-muted'}`}>3</span>
-                      <span>Password</span>
-                    </span>
-                  </div>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="login-step-pill inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[clamp(10px,1.2vh,11px)] font-semibold">
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          className="login-step-badge w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white"
+                          style={{
+                            backgroundColor:
+                              forgotState.step === 'email' ? 'var(--brand-red)' : 'var(--brand-teal)'
+                          }}
+                        >
+                          1
+                        </span>
+                        <span className={forgotState.step === 'email' ? 'login-ink font-bold' : ''}>
+                          Email
+                        </span>
+                      </span>
+                      <span aria-hidden="true" className="opacity-60 text-[9px]">
+                        &rarr;
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          className="login-step-badge w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold"
+                          style={{
+                            backgroundColor:
+                              forgotState.step === 'code'
+                                ? 'var(--brand-red)'
+                                : forgotState.step === 'password'
+                                  ? 'var(--brand-teal)'
+                                  : 'var(--login-step-inactive-pill)',
+                            color:
+                              forgotState.step === 'code' || forgotState.step === 'password'
+                                ? '#ffffff'
+                                : 'var(--login-ink)'
+                          }}
+                        >
+                          2
+                        </span>
+                        <span className={forgotState.step === 'code' ? 'login-ink font-bold' : ''}>
+                          Verify
+                        </span>
+                      </span>
+                      <span aria-hidden="true" className="opacity-60 text-[9px]">
+                        &rarr;
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          className="login-step-badge w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold"
+                          style={{
+                            backgroundColor:
+                              forgotState.step === 'password'
+                                ? 'var(--brand-red)'
+                                : 'var(--login-step-inactive-pill)',
+                            color: forgotState.step === 'password' ? '#ffffff' : 'var(--login-ink)'
+                          }}
+                        >
+                          3
+                        </span>
+                        <span className={forgotState.step === 'password' ? 'login-ink font-bold' : ''}>
+                          Password
+                        </span>
+                      </span>
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setForgotState(prev => ({ ...prev, active: false }))}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Back to Sign In</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface border border-line text-[clamp(10px,1.2vh,11px)] font-semibold text-muted">
-                    <span className={`inline-flex items-center gap-1 ${!pending2FA ? 'text-accent font-bold' : 'text-good'}`}>
-                      <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold ${!pending2FA ? 'bg-accent text-on-accent' : 'bg-good text-on-accent'}`}>1</span>
-                      <span>{t.step1}</span>
-                    </span>
-                    <span className="opacity-50 text-[9px]">&rarr;</span>
-                    <span className={`inline-flex items-center gap-1 ${pending2FA ? 'text-accent font-bold' : 'text-muted'}`}>
-                      <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold ${pending2FA ? 'bg-accent text-on-accent' : 'bg-surface2 text-muted'}`}>2</span>
-                      <span>{t.step2}</span>
-                    </span>
-                  </div>
-
-                  {pending2FA && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setPending2FA(null);
-                        setFaceError('');
-                      }}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
+                      onClick={() => setForgotState((prev) => ({ ...prev, active: false }))}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-bold login-link hover:underline cursor-pointer rounded px-1"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Back</span>
+                      <span>Back to Sign In</span>
                     </button>
-                  )}
+                  </div>
+                  <div className="login-step-track w-full h-1 rounded-full overflow-hidden">
+                    <div
+                      className="login-step-bar-fill h-full rounded-full"
+                      style={{ width: stepProgressWidth }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className="login-step-pill inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[clamp(10px,1.2vh,11px)] font-semibold"
+                      aria-label="Login step progress"
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          className="login-step-badge w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white"
+                          style={{
+                            backgroundColor: !pending2FA ? 'var(--brand-red)' : 'var(--brand-teal)'
+                          }}
+                        >
+                          {pending2FA ? '✓' : '1'}
+                        </span>
+                        <span className={!pending2FA ? 'login-ink font-bold' : ''}>{t.step1}</span>
+                      </span>
+                      <span aria-hidden="true" className="opacity-60 text-[9px]">
+                        &rarr;
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          className="login-step-badge w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold"
+                          style={{
+                            backgroundColor: pending2FA
+                              ? 'var(--brand-red)'
+                              : 'var(--login-step-inactive-pill)',
+                            color: pending2FA ? '#ffffff' : 'var(--login-ink)'
+                          }}
+                        >
+                          2
+                        </span>
+                        <span className={pending2FA ? 'login-ink font-bold' : ''}>{t.step2}</span>
+                      </span>
+                    </div>
+
+                    {pending2FA && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPending2FA(null);
+                          setFaceError('');
+                        }}
+                        className="inline-flex items-center gap-1 text-[11.5px] font-bold login-link hover:underline cursor-pointer rounded px-1"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Back</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="login-step-track w-full h-1 rounded-full overflow-hidden">
+                    <div
+                      className="login-step-bar-fill h-full rounded-full"
+                      style={{ width: stepProgressWidth }}
+                    />
+                  </div>
                 </div>
               )}
 
               {/* Card Header */}
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <h2 className="font-display font-extrabold text-[clamp(15px,2vh,19px)] text-ink tracking-tight">
+                  <h2 className="font-display font-extrabold text-[clamp(16px,2.1vh,20px)] login-ink tracking-tight">
                     {forgotState.active
                       ? forgotState.step === 'email'
                         ? 'Forgot Password'
                         : forgotState.step === 'code'
-                        ? 'Enter Verification Code'
-                        : 'Set New Password'
+                          ? 'Enter Verification Code'
+                          : 'Set New Password'
                       : pending2FA
-                      ? `Step 2: Face Verification`
-                      : t.cardTitle}
+                        ? 'Step 2: Face Verification'
+                        : t.cardTitle}
                   </h2>
-                  <p className="text-[clamp(10.5px,1.2vh,11.5px)] text-ink/75 leading-tight">
+                  <p className="text-[clamp(11px,1.25vh,12px)] login-desc font-medium leading-tight">
                     {forgotState.active
                       ? forgotState.step === 'email'
                         ? 'Enter your registered work email to receive a 6-digit verification code.'
                         : forgotState.step === 'code'
-                        ? `We sent a 6-digit verification code to ${forgotState.email}`
-                        : 'Enter your new password below and confirm it.'
+                          ? `We sent a 6-digit verification code to ${forgotState.email}`
+                          : 'Enter your new password below and confirm it.'
                       : pending2FA
-                      ? `Identity verification for ${pending2FA.employee.name}`
-                      : t.cardSubtitle}
+                        ? `Identity verification for ${pending2FA.employee.name}`
+                        : t.cardSubtitle}
                   </p>
                 </div>
                 {pending2FA && (
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-good/15 text-good border border-good/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-good animate-pulse" />
+                  <span className="login-status-pill hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0">
+                    <span className="login-status-dot w-1.5 h-1.5 rounded-full" />
                     Live Active
                   </span>
                 )}
               </div>
 
               {/* Accessible Error Alert Banner */}
-              {(forgotState.active ? forgotState.error : errorMessage) && (
-                <div role="alert" className="p-2.5 rounded-lg bg-bad/10 border border-bad/40 text-bad text-[11.5px] flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div className="flex-1 leading-snug">
-                    <span className="font-bold block">{forgotState.active ? 'Password recovery error' : 'Authentication error'}</span>
-                    <span>{forgotState.active ? forgotState.error : errorMessage}</span>
-                    {!forgotState.active && errorMessage.toLowerCase().includes('locked') && (
-                      <div className="mt-1.5 pt-1.5 border-t border-bad/20 flex items-center justify-between">
-                        <span className="text-[10px] text-muted">Self-service:</span>
-                        <button
-                          type="button"
-                          onClick={handleSelfUnlock}
-                          disabled={unlockLoading}
-                          className="px-2.5 py-0.5 rounded bg-accent text-on-accent text-[11px] font-bold hover:brightness-105"
-                        >
-                          {unlockLoading ? 'Unlocking...' : 'Unlock Account'}
-                        </button>
-                      </div>
-                    )}
+              <div aria-live="assertive" id="login-form-error">
+                {(forgotState.active ? forgotState.error : errorMessage) && (
+                  <div
+                    key={`banner-${shakeKey}`}
+                    role="alert"
+                    className="login-alert-bad login-error-shake p-2.5 rounded-lg text-[11.5px] flex items-start gap-2"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="flex-1 leading-snug">
+                      <span className="font-bold block">
+                        {forgotState.active ? 'Password recovery error' : 'Authentication error'}
+                      </span>
+                      <span>{forgotState.active ? forgotState.error : errorMessage}</span>
+                      {!forgotState.active && errorMessage.toLowerCase().includes('locked') && (
+                        <div className="mt-1.5 pt-1.5 border-t border-bad/20 flex items-center justify-between">
+                          <span className="text-[10.5px] login-desc">Self-service:</span>
+                          <button
+                            type="button"
+                            onClick={handleSelfUnlock}
+                            disabled={unlockLoading}
+                            className="login-submit-btn px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer"
+                          >
+                            {unlockLoading ? 'Unlocking...' : 'Unlock Account'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* ==============================================================
-                  STEP 1: CREDENTIALS FORM
+                  ANIMATED STEP BODY (CREDENTIALS / FACE / FORGOT PASSWORD)
                   ============================================================== */}
-              {forgotState.active ? (
-                /* ==============================================================
-                    FORGOT PASSWORD MULTI-STEP FLOW (EMAIL -> OTP -> NEW PASSWORD)
-                    ============================================================== */
-                <div className="flex flex-col gap-[clamp(8px,1.4vh,12px)]">
-                  {/* STEP 1: ENTER EMPLOYEE EMAIL */}
-                  {forgotState.step === 'email' && (
-                    <form onSubmit={handleForgotSendCode} className="flex flex-col gap-[clamp(8px,1.3vh,12px)]">
-                      <div className="flex flex-col gap-1">
-                        <label htmlFor="forgotEmail" className="text-[clamp(11px,1.25vh,12px)] font-semibold text-ink">
-                          Work Email or Employee ID
-                        </label>
-                        <div className="relative flex items-center">
-                          <Mail className="w-4 h-4 text-muted absolute left-2.5 pointer-events-none" />
+              <div key={activeStepTransitionKey} className="login-step-enter flex flex-col">
+                {forgotState.active ? (
+                  /* FORGOT PASSWORD FLOW */
+                  <div className="flex flex-col gap-[clamp(8px,1.4vh,12px)]">
+                    {forgotState.step === 'email' && (
+                      <form
+                        onSubmit={handleForgotSendCode}
+                        className="flex flex-col gap-[clamp(8px,1.3vh,12px)]"
+                        noValidate
+                      >
+                        <div className="flex flex-col gap-1">
+                          <label
+                            htmlFor="forgotEmail"
+                            className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
+                          >
+                            {t.labelEmail}
+                          </label>
+                          <div className="relative flex items-center">
+                            <Mail
+                              className="w-4 h-4 login-desc absolute left-2.5 pointer-events-none"
+                              aria-hidden="true"
+                            />
+                            <input
+                              type="text"
+                              id="forgotEmail"
+                              required
+                              autoFocus
+                              value={forgotState.email}
+                              onChange={(e) =>
+                                setForgotState((prev) => ({
+                                  ...prev,
+                                  email: e.target.value,
+                                  error: ''
+                                }))
+                              }
+                              placeholder={t.placeholderEmail}
+                              className="login-input w-full rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-3 py-[clamp(7px,0.95vh,9px)] transition-colors"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={forgotState.loading}
+                          className="login-submit-btn w-full font-bold text-[clamp(12px,1.4vh,13.5px)] py-[clamp(8px,1.05vh,10px)] px-4 rounded-md flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          {forgotState.loading && (
+                            <RefreshCw className="w-3.5 h-3.5 login-spinner" aria-hidden="true" />
+                          )}
+                          <span>
+                            {forgotState.loading ? 'Sending code...' : 'Send Verification Code'}
+                          </span>
+                        </button>
+
+                        <div className="flex items-center justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setForgotState((prev) => ({ ...prev, active: false }))}
+                            className="text-[clamp(11px,1.2vh,12px)] font-semibold login-desc hover:underline cursor-pointer rounded px-1"
+                          >
+                            Cancel and return to sign in
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {forgotState.step === 'code' && (
+                      <form
+                        onSubmit={handleForgotVerifyCode}
+                        className="flex flex-col gap-[clamp(8px,1.3vh,12px)]"
+                        noValidate
+                      >
+                        {forgotState.demoOtp && (
+                          <div className="login-tip-banner flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-medium">
+                            <span>
+                              Demo verification code:{' '}
+                              <strong className="font-mono login-ink">{forgotState.demoOtp}</strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForgotState((prev) => ({
+                                  ...prev,
+                                  otpCode: forgotState.demoOtp,
+                                  error: ''
+                                }))
+                              }
+                              className="font-bold underline login-link cursor-pointer rounded px-1"
+                            >
+                              Auto-fill
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="flex flex-col gap-1">
+                          <label
+                            htmlFor="forgotOtp"
+                            className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
+                          >
+                            6-Digit Verification Code
+                          </label>
                           <input
                             type="text"
-                            id="forgotEmail"
+                            id="forgotOtp"
                             required
                             autoFocus
-                            value={forgotState.email}
-                            onChange={(e) => setForgotState(prev => ({ ...prev, email: e.target.value, error: '' }))}
-                            placeholder="e.g. aarav.mehta@company.in"
-                            className="w-full bg-input-bg border border-line rounded-md text-ink text-[clamp(11.5px,1.35vh,13px)] pl-8 pr-3 py-[clamp(6px,0.9vh,8px)] placeholder:text-muted/60 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
+                            maxLength={6}
+                            inputMode="numeric"
+                            value={forgotState.otpCode}
+                            onChange={(e) =>
+                              setForgotState((prev) => ({
+                                ...prev,
+                                otpCode: e.target.value.replace(/\D/g, ''),
+                                error: ''
+                              }))
+                            }
+                            placeholder="000000"
+                            className="login-input w-full text-center tracking-[0.45em] font-mono text-[clamp(16px,2vh,20px)] font-bold rounded-md py-[clamp(7px,1vh,9.5px)] transition-colors"
                           />
                         </div>
-                      </div>
 
-                      <button
-                        type="submit"
-                        disabled={forgotState.loading}
-                        className="w-full bg-accent hover:bg-[#5eead4] active:scale-[0.99] text-on-accent font-bold text-[clamp(12px,1.4vh,13.5px)] py-[clamp(7px,1vh,9.5px)] px-4 rounded-md shadow-[0_4px_12px_rgba(110,231,208,0.28)] hover:shadow-[0_6px_18px_rgba(110,231,208,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                      >
-                        {forgotState.loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                        <span>{forgotState.loading ? 'Sending code...' : 'Send Verification Code'}</span>
-                      </button>
+                        <div className="flex items-center justify-between text-[11px] login-desc">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForgotState((prev) => ({ ...prev, step: 'email', error: '' }))
+                            }
+                            className="login-link font-semibold hover:underline cursor-pointer rounded px-0.5"
+                          >
+                            Change email
+                          </button>
+                          {forgotState.timer > 0 ? (
+                            <span className="font-medium">Resend in {forgotState.timer}s</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleForgotSendCode}
+                              disabled={forgotState.loading}
+                              className="login-link font-bold hover:underline cursor-pointer rounded px-0.5"
+                            >
+                              Resend Code
+                            </button>
+                          )}
+                        </div>
 
-                      <div className="flex items-center justify-center">
                         <button
-                          type="button"
-                          onClick={() => setForgotState(prev => ({ ...prev, active: false }))}
-                          className="text-[clamp(10.5px,1.2vh,11.5px)] text-muted hover:text-ink hover:underline cursor-pointer"
+                          type="submit"
+                          disabled={forgotState.loading || forgotState.otpCode.length !== 6}
+                          className="login-submit-btn w-full font-bold text-[clamp(12px,1.4vh,13.5px)] py-[clamp(8px,1.05vh,10px)] px-4 rounded-md flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          Cancel and return to sign in
+                          {forgotState.loading && (
+                            <RefreshCw className="w-3.5 h-3.5 login-spinner" aria-hidden="true" />
+                          )}
+                          <span>{forgotState.loading ? 'Verifying code...' : 'Verify Code'}</span>
                         </button>
-                      </div>
-                    </form>
-                  )}
+                      </form>
+                    )}
 
-                  {/* STEP 2: VERIFY CODE */}
-                  {forgotState.step === 'code' && (
-                    <form onSubmit={handleForgotVerifyCode} className="flex flex-col gap-[clamp(8px,1.3vh,12px)]">
-                      {forgotState.demoOtp && (
-                        <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-accent/10 border border-accent/30 text-[11px] text-accent">
-                          <span>Demo verification code: <strong className="font-mono text-ink">{forgotState.demoOtp}</strong></span>
-                          <button
-                            type="button"
-                            onClick={() => setForgotState(prev => ({ ...prev, otpCode: forgotState.demoOtp, error: '' }))}
-                            className="font-bold underline hover:text-white cursor-pointer"
-                          >
-                            Auto-fill
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-1">
-                        <label htmlFor="forgotOtp" className="text-[clamp(11px,1.25vh,12px)] font-semibold text-ink">
-                          6-Digit Verification Code
-                        </label>
-                        <input
-                          type="text"
-                          id="forgotOtp"
-                          required
-                          autoFocus
-                          maxLength={6}
-                          value={forgotState.otpCode}
-                          onChange={(e) => setForgotState(prev => ({ ...prev, otpCode: e.target.value.replace(/\D/g, ''), error: '' }))}
-                          placeholder="000000"
-                          className="w-full text-center tracking-[0.45em] font-mono text-[clamp(16px,2vh,20px)] font-bold bg-input-bg border border-line rounded-md text-ink py-[clamp(7px,1vh,9.5px)] placeholder:text-muted/40 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-muted">
-                        <button
-                          type="button"
-                          onClick={() => setForgotState(prev => ({ ...prev, step: 'email', error: '' }))}
-                          className="hover:text-accent hover:underline cursor-pointer"
-                        >
-                          Change email
-                        </button>
-                        {forgotState.timer > 0 ? (
-                          <span>Resend in {forgotState.timer}s</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={handleForgotSendCode}
-                            disabled={forgotState.loading}
-                            className="text-accent font-semibold hover:underline cursor-pointer"
-                          >
-                            Resend Code
-                          </button>
-                        )}
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={forgotState.loading || forgotState.otpCode.length !== 6}
-                        className="w-full bg-accent hover:bg-[#5eead4] active:scale-[0.99] text-on-accent font-bold text-[clamp(12px,1.4vh,13.5px)] py-[clamp(7px,1vh,9.5px)] px-4 rounded-md shadow-[0_4px_12px_rgba(110,231,208,0.28)] hover:shadow-[0_6px_18px_rgba(110,231,208,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                    {forgotState.step === 'password' && (
+                      <form
+                        onSubmit={handleForgotResetPassword}
+                        className="flex flex-col gap-[clamp(6px,1.2vh,10px)]"
+                        noValidate
                       >
-                        {forgotState.loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                        <span>{forgotState.loading ? 'Verifying code...' : 'Verify Code'}</span>
-                      </button>
-                    </form>
-                  )}
-
-                  {/* STEP 3: NEW PASSWORD & CONFIRM */}
-                  {forgotState.step === 'password' && (
-                    <form onSubmit={handleForgotResetPassword} className="flex flex-col gap-[clamp(6px,1.2vh,10px)]">
-                      {/* New Password */}
-                      <div className="flex flex-col gap-1">
-                        <label htmlFor="newPassword" className="text-[clamp(11px,1.25vh,12px)] font-semibold text-ink">
-                          New Password
-                        </label>
-                        <div className="relative flex items-center">
-                          <Lock className="w-4 h-4 text-muted absolute left-2.5 pointer-events-none" />
-                          <input
-                            type={forgotState.showNewPassword ? 'text' : 'password'}
-                            id="newPassword"
-                            required
-                            autoFocus
-                            value={forgotState.newPassword}
-                            onChange={(e) => setForgotState(prev => ({ ...prev, newPassword: e.target.value, error: '' }))}
-                            placeholder="Enter new password"
-                            className="w-full bg-input-bg border border-line rounded-md text-ink text-[clamp(11.5px,1.35vh,13px)] pl-8 pr-9 py-[clamp(6px,0.9vh,8px)] placeholder:text-muted/60 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setForgotState(prev => ({ ...prev, showNewPassword: !prev.showNewPassword }))}
-                            className="absolute right-2 text-muted hover:text-ink p-1 rounded transition-colors"
+                        <div className="flex flex-col gap-1">
+                          <label
+                            htmlFor="newPassword"
+                            className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
                           >
-                            {forgotState.showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
-                        <div className="text-[9.5px] text-ink/70">
-                          Min 8 characters, include at least 1 number and 1 special symbol
-                        </div>
-                      </div>
-
-                      {/* Confirm Password */}
-                      <div className="flex flex-col gap-1">
-                        <label htmlFor="confirmPassword" className="text-[clamp(11px,1.25vh,12px)] font-semibold text-ink">
-                          Confirm New Password
-                        </label>
-                        <div className="relative flex items-center">
-                          <Lock className="w-4 h-4 text-muted absolute left-2.5 pointer-events-none" />
-                          <input
-                            type={forgotState.showConfirmPassword ? 'text' : 'password'}
-                            id="confirmPassword"
-                            required
-                            value={forgotState.confirmPassword}
-                            onChange={(e) => setForgotState(prev => ({ ...prev, confirmPassword: e.target.value, error: '' }))}
-                            placeholder="Confirm new password"
-                            className="w-full bg-input-bg border border-line rounded-md text-ink text-[clamp(11.5px,1.35vh,13px)] pl-8 pr-9 py-[clamp(6px,0.9vh,8px)] placeholder:text-muted/60 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setForgotState(prev => ({ ...prev, showConfirmPassword: !prev.showConfirmPassword }))}
-                            className="absolute right-2 text-muted hover:text-ink p-1 rounded transition-colors"
-                          >
-                            {forgotState.showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
-                        {forgotState.confirmPassword && (
-                          <div className={`text-[10px] flex items-center gap-1 ${forgotState.newPassword === forgotState.confirmPassword ? 'text-good' : 'text-bad'}`}>
-                            {forgotState.newPassword === forgotState.confirmPassword ? (
-                              <>
-                                <CheckCircle2 className="w-3 h-3 text-good" />
-                                <span>Passwords match</span>
-                              </>
-                            ) : (
-                              <>
-                                <AlertCircle className="w-3 h-3 text-bad" />
-                                <span>Passwords do not match</span>
-                              </>
-                            )}
+                            New Password
+                          </label>
+                          <div className="relative flex items-center">
+                            <Lock
+                              className="w-4 h-4 login-desc absolute left-2.5 pointer-events-none"
+                              aria-hidden="true"
+                            />
+                            <input
+                              type={forgotState.showNewPassword ? 'text' : 'password'}
+                              id="newPassword"
+                              required
+                              autoFocus
+                              value={forgotState.newPassword}
+                              onChange={(e) =>
+                                setForgotState((prev) => ({
+                                  ...prev,
+                                  newPassword: e.target.value,
+                                  error: ''
+                                }))
+                              }
+                              placeholder="Enter new password"
+                              className="login-input w-full rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-9 py-[clamp(7px,0.95vh,9px)] transition-colors"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForgotState((prev) => ({
+                                  ...prev,
+                                  showNewPassword: !prev.showNewPassword
+                                }))
+                              }
+                              aria-label={
+                                forgotState.showNewPassword ? 'Hide new password' : 'Show new password'
+                              }
+                              className="absolute right-2 login-desc hover:login-ink p-1 rounded cursor-pointer"
+                            >
+                              {forgotState.showNewPassword ? (
+                                <EyeOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Eye className="w-3.5 h-3.5" />
+                              )}
+                            </button>
                           </div>
-                        )}
-                      </div>
+                          <div className="text-[10px] login-desc">
+                            Min 8 characters, include at least 1 number and 1 special symbol
+                          </div>
+                        </div>
 
-                      <button
-                        type="submit"
-                        disabled={forgotState.loading}
-                        className="w-full bg-accent hover:bg-[#5eead4] active:scale-[0.99] text-on-accent font-bold text-[clamp(12px,1.4vh,13.5px)] py-[clamp(7px,1vh,9.5px)] px-4 rounded-md shadow-[0_4px_12px_rgba(110,231,208,0.28)] hover:shadow-[0_6px_18px_rgba(110,231,208,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer mt-1"
-                      >
-                        {forgotState.loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                        <span>{forgotState.loading ? 'Updating password...' : 'Update Password & Sign In'}</span>
-                      </button>
-                    </form>
-                  )}
-                </div>
-              ) : !pending2FA ? (
-                <form onSubmit={handleSubmit} className="flex flex-col gap-[clamp(6px,1.2vh,11px)]" noValidate>
-                  
-                  {/* Work Email or Employee ID */}
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="workEmail" className="text-[clamp(11px,1.25vh,12px)] font-semibold text-ink">
-                      {t.labelEmail}
-                    </label>
-                    <div className="relative flex items-center">
-                      <User className="w-4 h-4 text-muted absolute left-2.5 pointer-events-none" />
-                      <input
-                        type="text"
-                        id="workEmail"
-                        required
-                        autoComplete="username"
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder={t.placeholderEmail}
-                        className="w-full bg-input-bg border border-line rounded-md text-ink text-[clamp(11.5px,1.35vh,13px)] pl-8 pr-3 py-[clamp(6px,0.9vh,8px)] placeholder:text-muted/60 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
-                      />
-                    </div>
-                  </div>
+                        <div className="flex flex-col gap-1">
+                          <label
+                            htmlFor="confirmPassword"
+                            className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
+                          >
+                            Confirm New Password
+                          </label>
+                          <div className="relative flex items-center">
+                            <Lock
+                              className="w-4 h-4 login-desc absolute left-2.5 pointer-events-none"
+                              aria-hidden="true"
+                            />
+                            <input
+                              type={forgotState.showConfirmPassword ? 'text' : 'password'}
+                              id="confirmPassword"
+                              required
+                              value={forgotState.confirmPassword}
+                              onChange={(e) =>
+                                setForgotState((prev) => ({
+                                  ...prev,
+                                  confirmPassword: e.target.value,
+                                  error: ''
+                                }))
+                              }
+                              placeholder="Confirm new password"
+                              className="login-input w-full rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-9 py-[clamp(7px,0.95vh,9px)] transition-colors"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForgotState((prev) => ({
+                                  ...prev,
+                                  showConfirmPassword: !prev.showConfirmPassword
+                                }))
+                              }
+                              aria-label={
+                                forgotState.showConfirmPassword
+                                  ? 'Hide confirm password'
+                                  : 'Show confirm password'
+                              }
+                              className="absolute right-2 login-desc p-1 rounded cursor-pointer"
+                            >
+                              {forgotState.showConfirmPassword ? (
+                                <EyeOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Eye className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                          {forgotState.confirmPassword && (
+                            <div
+                              className="text-[10.5px] font-semibold flex items-center gap-1"
+                              style={{
+                                color:
+                                  forgotState.newPassword === forgotState.confirmPassword
+                                    ? 'var(--login-good-ink)'
+                                    : 'var(--login-bad-ink)'
+                              }}
+                            >
+                              {forgotState.newPassword === forgotState.confirmPassword ? (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>Passwords match</span>
+                                </>
+                              ) : (
+                                <>
+                                  <AlertCircle className="w-3 h-3" />
+                                  <span>Passwords do not match</span>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
 
-                  {/* Password with Eye Toggle, Caps Lock & Hint */}
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="workPassword" className="text-[clamp(11px,1.25vh,12px)] font-semibold text-ink">
-                      {t.labelPassword}
-                    </label>
-                    <div className="relative flex items-center">
-                      <Lock className="w-4 h-4 text-muted absolute left-2.5 pointer-events-none" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        id="workPassword"
-                        required
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        onKeyDown={handleKeyActivity}
-                        onKeyUp={handleKeyActivity}
-                        onFocus={() => setShowPwdHint(true)}
-                        onBlur={() => setShowPwdHint(false)}
-                        placeholder={t.placeholderPassword}
-                        className="w-full bg-input-bg border border-line rounded-md text-ink text-[clamp(11.5px,1.35vh,13px)] pl-8 pr-9 py-[clamp(6px,0.9vh,8px)] placeholder:text-muted/60 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-all"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-2 text-muted hover:text-ink p-1 rounded transition-colors"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-
-                    {/* Caps Lock Warning */}
-                    {capsLockOn && (
-                      <div className="inline-flex items-center gap-1 text-[10px] font-bold text-yellow-200 bg-yellow-500/20 border border-yellow-500/40 px-2 py-0.5 rounded-full self-start mt-0.5">
-                        <span>Caps Lock is ON</span>
-                      </div>
+                        <button
+                          type="submit"
+                          disabled={forgotState.loading}
+                          className="login-submit-btn w-full font-bold text-[clamp(12px,1.4vh,13.5px)] py-[clamp(8px,1.05vh,10px)] px-4 rounded-md flex items-center justify-center gap-2 cursor-pointer mt-1"
+                        >
+                          {forgotState.loading && (
+                            <RefreshCw className="w-3.5 h-3.5 login-spinner" aria-hidden="true" />
+                          )}
+                          <span>
+                            {forgotState.loading
+                              ? 'Updating password...'
+                              : 'Update Password & Sign In'}
+                          </span>
+                        </button>
+                      </form>
                     )}
-
-                    {/* Short Hint on Focus */}
-                    {showPwdHint && (
-                      <div className="text-[10px] text-ink/75 leading-tight mt-0.5">
-                        Minimum 8 characters, include a number and a symbol
-                      </div>
-                    )}
                   </div>
-
-                  {/* Remember Device & Forgot Password */}
-                  <div className="flex items-center justify-between gap-2 mt-0.5">
-                    <label className="inline-flex items-start gap-1.5 cursor-pointer text-[clamp(10.5px,1.2vh,11.5px)] text-ink/80 select-none">
-                      <input
-                        type="checkbox"
-                        checked={rememberDevice}
-                        onChange={(e) => setRememberDevice(e.target.checked)}
-                        className="mt-0.5 rounded border-line bg-surface text-accent focus:ring-accent"
-                      />
-                      <div className="flex flex-col leading-tight">
-                        <span className="font-semibold text-ink">{t.rememberTitle}</span>
-                        <span className="text-[9.5px] text-muted">{t.rememberSub}</span>
-                      </div>
-                    </label>
-
-                    <a
-                      href="#forgot"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setErrorMessage('');
-                        setForgotState({
-                          active: true,
-                          step: 'email',
-                          email: identifier.trim(),
-                          otpSessionId: '',
-                          otpCode: '',
-                          demoOtp: '',
-                          resetToken: '',
-                          newPassword: '',
-                          confirmPassword: '',
-                          showNewPassword: false,
-                          showConfirmPassword: false,
-                          loading: false,
-                          error: '',
-                          timer: 0
-                        });
-                      }}
-                      className="text-[clamp(10.5px,1.2vh,11.5px)] font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
-                    >
-                      {t.forgotPassword}
-                    </a>
-                  </div>
-
-                  {/* Primary Mint Button */}
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full bg-accent hover:bg-[#5eead4] active:scale-[0.99] text-on-accent font-bold text-[clamp(12px,1.4vh,13.5px)] py-[clamp(7px,1vh,9.5px)] px-4 rounded-md shadow-[0_4px_12px_rgba(110,231,208,0.28)] hover:shadow-[0_6px_18px_rgba(110,231,208,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                ) : !pending2FA ? (
+                  /* STEP 1: CREDENTIALS FORM */
+                  <form
+                    onSubmit={handleSubmit}
+                    className="flex flex-col gap-[clamp(7px,1.25vh,12px)]"
+                    noValidate
                   >
-                    {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                    <span>{loading ? 'Verifying...' : t.btnSubmit}</span>
-                  </button>
-
-                  {/* Camera Notice Under Button */}
-                  <div className="flex items-center justify-center gap-1.5 text-[clamp(9.5px,1.1vh,10.5px)] text-ink/75 text-center mt-[-2px]">
-                    <Camera className="w-3 h-3 text-accent shrink-0" />
-                    <span>{t.cameraNotice}</span>
-                  </div>
-
-                </form>
-              ) : (
-                /* ==============================================================
-                    STEP 2: 2FA LIVE FACE VERIFICATION (COMPACT ZERO-SCROLL)
-                    ============================================================== */
-                <div className="flex flex-col gap-2">
-                  
-                  {typeof attemptsRemaining === 'number' && attemptsRemaining <= 3 && (
-                    <div className="p-2 rounded-md bg-warn/15 border border-warn/40 text-warn text-[11px] font-semibold flex items-center justify-between">
-                      <span>Biometric Attempts Left:</span>
-                      <span className="px-2 py-0.5 rounded bg-warn/20 text-warn font-bold">{attemptsRemaining}</span>
-                    </div>
-                  )}
-
-                  {faceError && (
-                    <div className="p-2 rounded-lg bg-bad/10 border border-bad/40 text-bad text-[11px] flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{faceError}</span>
-                    </div>
-                  )}
-
-                  {isLocked ? (
-                    <div className="p-3 rounded-xl bg-bad/10 border border-bad/40 text-center space-y-1.5">
-                      <AlertCircle className="w-7 h-7 text-bad mx-auto" />
-                      <div className="text-xs font-bold text-bad">Account Locked</div>
-                      <p className="text-[11px] text-muted">
-                        Failed maximum biometric attempts. HR notified.
-                      </p>
-                    </div>
-                  ) : (
-                    /* Biometric Face Verification View */
-                    <div className="flex flex-col gap-1.5">
-                      <LivenessChallenge
-                        challengeType={pending2FA.challengeType}
-                        challengeExpiresAt={pending2FA.challengeExpiresAt}
-                        liveDetection={liveDetection}
-                        captureSnapshot={() => webcamRef.current?.captureSnapshot()}
-                        onChallengeSuccess={handleChallengeSuccess}
-                        onRefreshChallenge={handleRefreshChallenge}
-                        resetKey={livenessResetKey}
-                      />
-                      
-                      <div className="relative">
-                        {faceLoading && (
-                          <div className="absolute inset-0 z-30 bg-[#06141c]/85 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center gap-2">
-                            <RefreshCw className="w-7 h-7 text-accent animate-spin" />
-                            <span className="text-xs font-semibold text-ink">
-                              Verifying Anti-Spoof & 1:1 Face Match...
-                            </span>
-                          </div>
-                        )}
-                        <WebcamCapture
-                          ref={webcamRef}
-                          compact={true}
-                          onCapture={handleFaceCapture}
-                          onDetectionUpdate={setLiveDetection}
-                          requireLiveness={true}
-                          livenessPassed={livenessPassed}
-                          captureLabel="Verify Face & Complete Sign-in"
-                          guideText="Center your face inside the circle"
+                    {/* Employee ID or Work Email */}
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="workEmail"
+                        className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
+                      >
+                        {t.labelEmail}
+                      </label>
+                      <div
+                        key={fieldErrors.identifier ? `id-wrap-${shakeKey}` : 'id-wrap'}
+                        className={`relative flex items-center ${
+                          fieldErrors.identifier ? 'login-error-shake' : ''
+                        }`}
+                      >
+                        <User
+                          className="w-4 h-4 login-desc absolute left-2.5 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <input
+                          ref={emailInputRef}
+                          type="text"
+                          id="workEmail"
+                          name="identifier"
+                          required
+                          autoComplete="username"
+                          value={identifier}
+                          onChange={(e) => {
+                            setIdentifier(e.target.value);
+                            if (fieldErrors.identifier) {
+                              setFieldErrors((prev) => ({ ...prev, identifier: '' }));
+                            }
+                            if (errorMessage) setErrorMessage('');
+                          }}
+                          placeholder={t.placeholderEmail}
+                          aria-invalid={Boolean(fieldErrors.identifier)}
+                          aria-describedby={
+                            fieldErrors.identifier ? 'identifier-error identifier-hint' : 'identifier-hint'
+                          }
+                          className="login-input w-full rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-3 py-[clamp(7px,0.95vh,9px)] transition-colors"
                         />
                       </div>
-
-                      {pending2FA.employee.facePolicy === 'OPTIONAL' && (
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            onClick={handleSkipFace}
-                            disabled={faceLoading}
-                            className="bg-white/5 hover:bg-white/10 border border-white/15 text-ink text-[11px] font-semibold py-1.5 px-3 rounded transition-all"
+                      <p id="identifier-hint" className="text-[10.5px] login-desc leading-tight">
+                        {t.hintEmail}
+                      </p>
+                      <div aria-live="polite">
+                        {fieldErrors.identifier && (
+                          <p
+                            key={`id-err-${shakeKey}`}
+                            id="identifier-error"
+                            role="alert"
+                            className="login-error-shake text-[11px] font-semibold flex items-center gap-1 mt-0.5"
+                            style={{ color: 'var(--login-bad-ink)' }}
                           >
-                            Skip Face Scan
-                          </button>
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{fieldErrors.identifier}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Password with Eye Toggle, Caps Lock & Inline Validation */}
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="workPassword"
+                        className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
+                      >
+                        {t.labelPassword}
+                      </label>
+                      <div
+                        key={fieldErrors.password ? `pwd-wrap-${shakeKey}` : 'pwd-wrap'}
+                        className={`relative flex items-center ${
+                          fieldErrors.password ? 'login-error-shake' : ''
+                        }`}
+                      >
+                        <Lock
+                          className="w-4 h-4 login-desc absolute left-2.5 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <input
+                          ref={passwordInputRef}
+                          type={showPassword ? 'text' : 'password'}
+                          id="workPassword"
+                          name="password"
+                          required
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            if (fieldErrors.password) {
+                              setFieldErrors((prev) => ({ ...prev, password: '' }));
+                            }
+                            if (errorMessage) setErrorMessage('');
+                          }}
+                          onKeyDown={handleKeyActivity}
+                          onKeyUp={handleKeyActivity}
+                          onFocus={(e) => {
+                            setShowPwdHint(true);
+                            handleKeyActivity(e);
+                          }}
+                          onBlur={() => setShowPwdHint(false)}
+                          placeholder={t.placeholderPassword}
+                          aria-invalid={Boolean(fieldErrors.password)}
+                          aria-describedby={
+                            [
+                              fieldErrors.password ? 'password-error' : '',
+                              capsLockOn ? 'capslock-warning' : '',
+                              showPwdHint ? 'password-hint' : ''
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
+                          className="login-input w-full rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-9 py-[clamp(7px,0.95vh,9px)] transition-colors"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="absolute right-2 login-desc p-1 rounded cursor-pointer"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          aria-pressed={showPassword}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      <div aria-live="polite">
+                        {fieldErrors.password && (
+                          <p
+                            key={`pwd-err-${shakeKey}`}
+                            id="password-error"
+                            role="alert"
+                            className="login-error-shake text-[11px] font-semibold flex items-center gap-1 mt-0.5"
+                            style={{ color: 'var(--login-bad-ink)' }}
+                          >
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{fieldErrors.password}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Caps Lock Warning */}
+                      <div aria-live="polite">
+                        {capsLockOn && (
+                          <div
+                            id="capslock-warning"
+                            role="status"
+                            className="login-caps-badge inline-flex items-center gap-1.5 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full self-start mt-0.5"
+                          >
+                            <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>Caps Lock is ON</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Password Hint on Focus */}
+                      {showPwdHint && (
+                        <div id="password-hint" className="text-[10.5px] login-desc leading-tight">
+                          Minimum 8 characters, include a number and a symbol
                         </div>
                       )}
                     </div>
-                  )}
 
-                </div>
-              )}
+                    {/* Remember Device & Forgot Password */}
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <label
+                        htmlFor="rememberDevice"
+                        className="inline-flex items-start gap-2 cursor-pointer text-[clamp(11px,1.2vh,12px)] select-none"
+                      >
+                        <input
+                          id="rememberDevice"
+                          type="checkbox"
+                          checked={rememberDevice}
+                          onChange={(e) => setRememberDevice(e.target.checked)}
+                          className="mt-0.5 rounded cursor-pointer accent-[#e63329]"
+                        />
+                        <div className="flex flex-col leading-tight">
+                          <span className="font-bold login-ink">{t.rememberTitle}</span>
+                          <span className="text-[10px] login-desc">{t.rememberSub}</span>
+                        </div>
+                      </label>
 
+                      <a
+                        href="#forgot"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setErrorMessage('');
+                          setFieldErrors({ identifier: '', password: '' });
+                          setForgotState({
+                            active: true,
+                            step: 'email',
+                            email: identifier.trim(),
+                            otpSessionId: '',
+                            otpCode: '',
+                            demoOtp: '',
+                            resetToken: '',
+                            newPassword: '',
+                            confirmPassword: '',
+                            showNewPassword: false,
+                            showConfirmPassword: false,
+                            loading: false,
+                            error: '',
+                            timer: 0
+                          });
+                        }}
+                        className="login-link text-[clamp(11px,1.2vh,12px)] font-bold hover:underline whitespace-nowrap cursor-pointer rounded px-0.5"
+                      >
+                        {t.forgotPassword}
+                      </a>
+                    </div>
+
+                    {/* Dark Teal Sign-In Button */}
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      aria-busy={loading}
+                      className="login-submit-btn w-full font-bold text-[clamp(12.5px,1.45vh,14px)] py-[clamp(8px,1.15vh,11px)] px-4 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {loading && (
+                        <RefreshCw className="w-4 h-4 login-spinner shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{loading ? 'Verifying...' : t.btnSubmit}</span>
+                    </button>
+
+                    {/* Security Badge Near Button */}
+                    <div className="login-security-badge rounded-lg px-2.5 py-1.5 flex items-center justify-center gap-1.5 text-[clamp(10.5px,1.15vh,11.5px)] font-semibold text-center">
+                      <ShieldCheck
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: 'var(--login-good-ink)' }}
+                        aria-hidden="true"
+                      />
+                      <span>{t.securityBadge}</span>
+                    </div>
+
+                    {/* Camera Notice Under Button */}
+                    <div className="flex items-center justify-center gap-1.5 text-[clamp(10px,1.15vh,11px)] login-desc text-center">
+                      <Camera
+                        className="w-3 h-3 shrink-0"
+                        style={{ color: 'var(--brand-red)' }}
+                        aria-hidden="true"
+                      />
+                      <span>{t.cameraNotice}</span>
+                    </div>
+                  </form>
+                ) : (
+                  /* STEP 2: 2FA LIVE FACE VERIFICATION */
+                  <div className="flex flex-col gap-2">
+                    {typeof attemptsRemaining === 'number' && attemptsRemaining <= 3 && (
+                      <div className="login-caps-badge p-2 rounded-md text-[11px] font-semibold flex items-center justify-between">
+                        <span>Biometric Attempts Left:</span>
+                        <span className="px-2 py-0.5 rounded font-bold">{attemptsRemaining}</span>
+                      </div>
+                    )}
+
+                    <div aria-live="polite" id="face-error">
+                      {faceError && (
+                        <div
+                          role="alert"
+                          className="login-alert-bad login-error-shake p-2 rounded-lg text-[11px] flex items-center gap-2"
+                        >
+                          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{faceError}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {isLocked ? (
+                      <div className="login-alert-bad p-3 rounded-xl text-center space-y-1.5">
+                        <AlertCircle className="w-7 h-7 mx-auto" aria-hidden="true" />
+                        <div className="text-xs font-bold">Account Locked</div>
+                        <p className="text-[11px] login-desc">
+                          Failed maximum biometric attempts. HR notified.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1.5">
+                        <LivenessChallenge
+                          challengeType={pending2FA.challengeType}
+                          challengeExpiresAt={pending2FA.challengeExpiresAt}
+                          liveDetection={liveDetection}
+                          captureSnapshot={() => webcamRef.current?.captureSnapshot()}
+                          onChallengeSuccess={handleChallengeSuccess}
+                          onRefreshChallenge={handleRefreshChallenge}
+                          resetKey={livenessResetKey}
+                        />
+
+                        <div className="relative">
+                          {faceLoading && (
+                            <div
+                              className="absolute inset-0 z-30 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center gap-2"
+                              style={{
+                                background: 'var(--login-overlay-bg)',
+                                color: 'var(--login-ink)'
+                              }}
+                            >
+                              <RefreshCw
+                                className="w-7 h-7 login-spinner"
+                                style={{ color: 'var(--brand-red)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="text-xs font-bold">
+                                Verifying Anti-Spoof & 1:1 Face Match...
+                              </span>
+                            </div>
+                          )}
+                          <WebcamCapture
+                            ref={webcamRef}
+                            compact={true}
+                            onCapture={handleFaceCapture}
+                            onDetectionUpdate={setLiveDetection}
+                            requireLiveness={true}
+                            livenessPassed={livenessPassed}
+                            captureLabel="Verify Face & Complete Sign-in"
+                            guideText="Center your face inside the circle"
+                          />
+                        </div>
+
+                        {pending2FA.employee.facePolicy === 'OPTIONAL' && (
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={handleSkipFace}
+                              disabled={faceLoading}
+                              className="login-control text-[11px] font-bold py-1.5 px-3 rounded transition-colors cursor-pointer"
+                            >
+                              Skip Face Scan
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </section>
-
         </div>
       </main>
 
       {/* ======================================================================
-          FOOTER BAR: SYSTEM STATUS & SUPPORT
+          FOOTER BAR: HIGH-CONTRAST OPERATIONAL STATUS & SUPPORT
           ====================================================================== */}
-      <footer className="w-full max-w-6xl mx-auto px-5 py-[clamp(5px,0.8vh,8px)] flex items-center justify-between text-[clamp(10px,1.15vh,11.5px)] text-muted border-t border-line/40 flex-shrink-0 z-10 flex-wrap gap-2">
-        <div className="flex items-center gap-3">
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-good/10 border border-good/25 text-good text-[10px] font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-good shadow-[0_0_5px_#5eead4] animate-pulse" />
+      <footer className="login-footer w-full max-w-6xl mx-auto px-4 sm:px-5 py-[clamp(6px,0.9vh,10px)] flex items-center justify-between text-[clamp(10.5px,1.2vh,12px)] font-medium flex-shrink-0 z-10 flex-wrap gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="login-status-pill inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold">
+            <span className="login-status-dot w-1.5 h-1.5 rounded-full" aria-hidden="true" />
             <span>{t.statusOperational}</span>
           </div>
-          <span>Technomold Face Attendance &middot; v2.6.4</span>
+          <span className="login-desc">Technomold Face Attendance &middot; v2.6.4</span>
         </div>
 
         <div className="flex items-center gap-2">
-          <a href="mailto:support@technomold.in" className="inline-flex items-center gap-1.5 text-ink/80 hover:text-accent transition-colors">
-            <HelpCircle className="w-3.5 h-3.5" />
+          <a
+            href="mailto:support@technomold.in"
+            className="inline-flex items-center gap-1.5 login-ink font-semibold hover:underline rounded px-1"
+          >
+            <HelpCircle className="w-3.5 h-3.5" style={{ color: 'var(--brand-red)' }} aria-hidden="true" />
             <span>{t.helpSupport}</span>
           </a>
         </div>
       </footer>
-
     </div>
   );
 }

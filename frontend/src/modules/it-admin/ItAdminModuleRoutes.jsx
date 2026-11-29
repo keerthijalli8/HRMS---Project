@@ -32,9 +32,9 @@ function ItAdminShell() {
         maxWidth: '1760px',
         paddingLeft: 'max(24px, env(safe-area-inset-left))',
         paddingRight: 'max(24px, env(safe-area-inset-right))',
-        '--rail': sidebarCollapsed ? '76px' : '280px',
+        '--rail': sidebarCollapsed ? '76px' : '236px',
       }}
-      className="mod-it mx-auto min-h-screen grid grid-cols-1 md:grid-cols-[var(--rail,280px)_minmax(0,1fr)] md:gap-8 w-full max-w-full items-start overflow-hidden md:overflow-visible"
+      className="mod-it mx-auto min-h-screen grid grid-cols-1 md:grid-cols-[var(--rail,236px)_minmax(0,1fr)] md:gap-8 w-full max-w-full items-start overflow-hidden md:overflow-visible"
     >
       <LeftRail
         collapsed={sidebarCollapsed}

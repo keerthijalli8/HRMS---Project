@@ -198,8 +198,8 @@
 
 .mod-superadmin .mm-overview-stat:hover,
 .mod-superadmin .mm-stat-card:hover {
-  border-color: rgba(100,212,191,.55);
-  transform: translateY(-2px);
+  border-color: var(--brand-logo, #e7173d);
+  transform: none;
 }
 
 .mod-superadmin .mm-stat-card.selected {

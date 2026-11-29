@@ -173,17 +173,14 @@ export function LeftRail({
     <aside
       aria-label="IT Administration Navigation Sidebar"
       style={{
-        backgroundColor: 'var(--glass-sidebar, var(--surface))',
-        backdropFilter: 'blur(20px) saturate(140%)',
-        WebkitBackdropFilter:
-          'blur(20px) saturate(140%)',
+        backgroundColor: 'transparent',
         borderRight: '1px solid var(--line)',
         padding: '6px 10px 20px',
       }}
-      className={`shrink-0 flex flex-col w-full md:w-[var(--rail,280px)] sticky top-0 z-40 h-auto md:h-screen md:max-h-screen min-w-0 max-w-full overflow-hidden md:overflow-y-auto scrollbar-none shadow-2xl ${
+      className={`shrink-0 flex flex-col w-full md:w-[var(--rail,236px)] sticky top-0 z-40 h-auto md:h-screen md:max-h-screen min-w-0 max-w-full overflow-hidden md:overflow-y-auto scrollbar-none ${
         collapsed
           ? 'md:min-w-[76px]'
-          : 'md:min-w-[280px]'
+          : 'md:min-w-[236px]'
       }`}
     >
       <div className="flex flex-col gap-4 min-w-0 max-w-full w-full">
@@ -237,7 +234,7 @@ export function LeftRail({
             } group relative py-1 ${
               collapsed
                 ? 'md:min-h-[52px]'
-                : 'min-h-[82px]'
+                : 'min-h-[58px]'
             }`}
             title={
               canUpdateBrand
@@ -254,10 +251,10 @@ export function LeftRail({
               <BrandLogo
                 customSrc={appLogo}
                 alt="Technomold IT Solutions Pvt Ltd"
-                className={`select-none object-contain dark:drop-shadow-[0_0_10px_rgba(255,255,255,0.28)] dark:brightness-125 transition-all ${
+                className={`select-none object-contain transition-all block ${
                   collapsed
-                    ? 'w-full h-[76px] md:w-12 md:h-10 md:max-w-[48px]'
-                    : 'w-full max-w-full h-[76px]'
+                    ? 'w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] md:w-12 md:h-10 md:max-w-[48px]'
+                    : 'w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full'
                 }`}
               />
             </div>
@@ -426,7 +423,7 @@ export function LeftRail({
                     borderRadius: 'var(--radius)',
                   })}
                   className={({ isActive }) =>
-                    `group w-full flex items-center px-3 py-2.5 text-[14px] font-semibold transition-all text-left select-none cursor-pointer min-h-[44px] no-underline ${
+                    `group w-full flex items-center px-3 py-2 text-[13px] ${isActive ? 'font-semibold' : 'font-medium'} transition-all text-left select-none cursor-pointer min-h-[40px] no-underline ${
                       collapsed
                         ? 'md:justify-center md:px-2'
                         : 'justify-between'

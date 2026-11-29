@@ -1,33 +1,31 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
-
-/* Central HRMS sizing tokens. Colors and glass effects remain owned by the Monsoon Glass theme. */
+/* Central HRMS sizing tokens aligned with Manager Dashboard (Syne + Manrope). */
 .mod-admin,
 .mod-admin[data-tpl="glass"] {
-  --ds-font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ds-font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
   --ds-base-size: 14px;
-  --ds-page-title: 24px;
-  --ds-section-title: 18px;
-  --ds-card-title: 15px;
+  --ds-page-title: clamp(20px, 2.6vw, 32px);
+  --ds-section-title: 17px;
+  --ds-card-title: 17px;
   --ds-table-text: 13px;
-  --ds-button-text: 14px;
-  --ds-label-text: 13px;
+  --ds-button-text: 12px;
+  --ds-label-text: 12px;
   --ds-supporting-text: 12px;
-  --ds-button-height: 38px;
-  --ds-input-height: 40px;
+  --ds-button-height: 36px;
+  --ds-input-height: 38px;
   --ds-card-padding: 18px;
-  --ds-radius: 11px;
+  --ds-radius: 22px;
   --ds-sidebar-width: 236px;
   --ds-sidebar-collapsed-width: 72px;
   --ds-topbar-height: 64px;
   --ds-content-padding: 20px;
-  --ds-section-gap: 16px;
+  --ds-section-gap: 14px;
   --rail: var(--ds-sidebar-width);
   --radius: var(--ds-radius);
   --gap: var(--ds-section-gap);
   --pad: var(--ds-card-padding);
-  --font-body: var(--ds-font-family);
-  --font-display: var(--ds-font-family);
-  --font-data: var(--ds-font-family);
+  --font-body: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Syne", sans-serif;
+  --font-data: "Manrope", monospace;
   --bs-body-font-family: var(--font-body);
   --bs-body-font-size: var(--ds-base-size);
   --bs-body-color: var(--ink);
@@ -40,13 +38,18 @@
 }
 
 .mod-admin,
-.mod-admin button,
 .mod-admin input,
 .mod-admin select,
 .mod-admin textarea,
 .mod-admin .admin-main-content {
   font-family: var(--font-body);
   font-size: var(--ds-base-size);
+}
+
+.mod-admin button {
+  font-family: var(--font-body);
+  font-size: var(--ds-button-text);
+  font-weight: 600;
 }
 
 .mod-admin .admin-main-content {
@@ -56,14 +59,18 @@
 }
 
 .mod-admin .admin-main-content h1 {
-  font-family: var(--font-body);
+  font-family: var(--font-display);
   font-size: var(--ds-page-title);
-  line-height: 1.2;
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.mod-admin .admin-main-content :is(h2, h3, h4) { font-family: var(--font-body); }
+.mod-admin .admin-main-content :is(h2, h3, h4) {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
 
-.mod-admin .admin-main-content :is(.module-card-heading h2, .ann-list-heading h2, .ann-section-heading h2) { font-size: var(--ds-card-title); }
+.mod-admin .admin-main-content :is(.module-card-heading h2, .ann-list-heading h2, .ann-section-heading h2, .dashboard-calendar-header h2, .dashboard-activity-header h2) { font-size: var(--ds-card-title); }
 
 .mod-admin .admin-main-content :is(.module-card-heading p, .module-page-header p, .ann-page-header p, .ann-help, .ann-muted) { font-size: var(--ds-supporting-text); }
 
@@ -72,11 +79,13 @@
 .mod-admin .admin-main-content :is(button, .module-button, .ann-button) { min-height: var(--ds-button-height); font-size: var(--ds-button-text); }
 .mod-admin .admin-main-content .topnav-switcher-wrap button { min-height: 36px; font-size: 12px; }
 
-.mod-admin .admin-main-content :is(input, select, textarea, .module-input, .module-select, .module-textarea) { min-height: var(--ds-input-height); font-size: var(--ds-base-size); }
+.mod-admin .admin-main-content :is(input, select, textarea, .module-input, .module-select, .module-textarea) { min-height: var(--ds-input-height); font-size: 13px; }
 
 .mod-admin .admin-main-content :is(.module-card, .ann-panel, .payroll-panel, .settings-card) { border-radius: var(--ds-radius); }
 
 .mod-admin .admin-main-content :is(table, .module-table, .ann-table, .payroll-table) { font-size: var(--ds-table-text); }
+.mod-admin .admin-main-content :is(table th, .module-table th, .ann-table th, .payroll-table th) { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.mod-admin .admin-main-content :is(table td, .module-table td, .ann-table td, .payroll-table td) { font-size: 13px; }
 
 .mod-admin .admin-main-content :is(.module-table-wrap, .ann-table-wrap, .table-responsive) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
@@ -94,7 +103,7 @@
 /* Light theme overrides across Admin dashboard & sub-pages */
 :root[data-theme="light"] .mod-admin .admin-sidebar,
 html.light .mod-admin .admin-sidebar {
-  background: rgba(255, 255, 255, 0.92);
+  background: transparent;
   color: #000000;
   border-right-color: rgba(15, 23, 42, 0.16);
 }
@@ -147,18 +156,208 @@ html.light .mod-admin .admin-main-content select option {
   color: #000000;
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(h1, h2, h3, h4, strong, td, label, span),
-html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(h1, h2, h3, h4, strong, td, label, span) {
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(h1, h2, h3, h4, strong, td, label),
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) span:not(button span):not(.topnav-avatar):not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="status"]),
+html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(h1, h2, h3, h4, strong, td, label),
+html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) span:not(button span):not(.topnav-avatar):not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="status"]) {
   color: #000000;
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(p, th, small),
-html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(p, th, small) {
+:root[data-theme="light"] .mod-admin .admin-main-content :is(p, th, small),
+html.light .mod-admin .admin-main-content :is(p, th, small) {
   color: #1e293b;
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn, .settings-save-btn),
-html.light .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn, .settings-save-btn) {
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .payroll-reference-checkin),
+html.light .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .payroll-reference-checkin) {
   background: var(--accent);
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.employee-add-button, .attendance-action-btn, .payroll-action-btn, .documents-upload-btn, .module-button:not(.secondary):not(.danger)),
+html.light .mod-admin .admin-main-content :is(.employee-add-button, .attendance-action-btn, .payroll-action-btn, .documents-upload-btn, .module-button:not(.secondary):not(.danger)) {
+  color: var(--accent);
+  border-color: rgba(15, 118, 110, 0.35);
+  background: rgba(15, 118, 110, 0.10);
+}
+
+/* Border-only hover transitions for KPI boxes across Admin modules (Dark & Light) */
+.mod-admin .admin-main-content :is(
+  .dashboard-stat-card,
+  .attendance-summary-card,
+  .department-stat-card,
+  .leaves-stat-card,
+  .document-stat-card,
+  .payroll-stat-card,
+  .payroll-metric-card,
+  .ann-kpi-card,
+  .module-metric-card,
+  .employee-summary-card,
+  .automation-payroll-primary .automation-payroll-kpis .kpi-card,
+  .kpi-card
+) {
+  transition: border-color 0.2s ease;
+}
+
+.mod-admin .admin-main-content :is(
+  .dashboard-stat-card,
+  .attendance-summary-card,
+  .department-stat-card,
+  .leaves-stat-card,
+  .document-stat-card,
+  .payroll-stat-card,
+  .payroll-metric-card,
+  .ann-kpi-card,
+  .module-metric-card,
+  .employee-summary-card,
+  .automation-payroll-primary .automation-payroll-kpis .kpi-card,
+  .kpi-card
+):hover,
+:root[data-theme="light"] .mod-admin .admin-main-content :is(
+  .dashboard-stat-card,
+  .attendance-summary-card,
+  .department-stat-card,
+  .leaves-stat-card,
+  .document-stat-card,
+  .payroll-stat-card,
+  .payroll-metric-card,
+  .ann-kpi-card,
+  .module-metric-card,
+  .employee-summary-card,
+  .automation-payroll-primary .automation-payroll-kpis .kpi-card,
+  .kpi-card
+):hover,
+html.light .mod-admin .admin-main-content :is(
+  .dashboard-stat-card,
+  .attendance-summary-card,
+  .department-stat-card,
+  .leaves-stat-card,
+  .document-stat-card,
+  .payroll-stat-card,
+  .payroll-metric-card,
+  .ann-kpi-card,
+  .module-metric-card,
+  .employee-summary-card,
+  .automation-payroll-primary .automation-payroll-kpis .kpi-card,
+  .kpi-card
+):hover {
+  transform: none;
+  border-color: var(--brand-logo, #e7173d);
+}
+
+.mod-admin .admin-main-content :is(button, .module-button, .ann-button):not(:disabled) {
+  transition: background-color 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease, filter 0.2s ease;
+}
+
+.mod-admin .admin-main-content :is(
+  button:not(.dashboard-stat-card):not(.attendance-summary-card):not(.department-stat-card):not(.leaves-stat-card):not(.document-stat-card):not(.payroll-stat-card):not(.payroll-metric-card):not(.ann-kpi-card):not(.module-metric-card):not(.kpi-card):not(.checkin-btn):not(.checkout-btn):not(.settings-save-btn):not(.department-add-btn):not(.department-save-btn):not(.leave-approve-btn):not(.payroll-reference-checkin):not(.leave-reject-btn):not(.logout-confirm):not([class*="danger"]):not([class*="reject"]):not([class*="delete"]):not(.topnav-avatar):not(.topnav-profile-button),
+  .department-add-btn.secondary,
+  .module-button.secondary,
+  .ann-button.secondary
+):not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 66%, transparent);
+  background-color: color-mix(in srgb, var(--brand-logo, #e7173d) 14%, var(--surface2));
+  color: var(--ink);
+  box-shadow: 0 6px 16px -6px rgba(231, 23, 61, 0.26);
+}
+
+.mod-admin .admin-main-content :is(
+  .checkin-btn,
+  .checkout-btn,
+  .settings-save-btn,
+  .department-add-btn:not(.secondary),
+  .department-save-btn,
+  .leave-approve-btn,
+  .payroll-reference-checkin,
+  .ann-button-primary,
+  .company-holiday-primary,
+  .payroll-tabs .tab[aria-pressed="true"]
+):not(:disabled):hover {
+  background: var(--brand-logo, #e7173d);
+  border-color: var(--brand-logo-deep, #de032d);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -6px rgba(231, 23, 61, 0.45);
+}
+
+.mod-admin .admin-main-content :is(
+  .checkin-btn,
+  .checkout-btn,
+  .settings-save-btn,
+  .department-add-btn:not(.secondary),
+  .department-save-btn,
+  .leave-approve-btn,
+  .payroll-reference-checkin,
+  .ann-button-primary,
+  .company-holiday-primary,
+  .payroll-tabs .tab[aria-pressed="true"]
+):not(:disabled):hover :is(span, svg) {
+  color: #ffffff;
+}
+
+.mod-admin .sidebar-menu a:not(.active):hover {
+  background: color-mix(in srgb, var(--brand-logo, #e7173d) 12%, var(--surface2));
+  border-color: color-mix(in srgb, var(--brand-logo, #e7173d) 45%, transparent);
+  color: var(--ink);
+}
+
+/* Light-mode safety for secondary, tab, and card buttons across Admin sub-pages */
+:root[data-theme="light"] .mod-admin .admin-main-content :is(
+  .attendance-section-nav button:not(.active),
+  .department-cancel-btn,
+  .documents-back-button,
+  .document-stat-card:not(.document-stat-card-active),
+  .payroll-tabs .tab:not([aria-pressed="true"]),
+  .ann-button-secondary,
+  .leaves-date
+),
+html.light .mod-admin .admin-main-content :is(
+  .attendance-section-nav button:not(.active),
+  .department-cancel-btn,
+  .documents-back-button,
+  .document-stat-card:not(.document-stat-card-active),
+  .payroll-tabs .tab:not([aria-pressed="true"]),
+  .ann-button-secondary,
+  .leaves-date
+) {
+  background: var(--surface2, #f1f5f9);
+  border-color: var(--line, rgba(15, 23, 42, 0.16));
+  color: var(--ink, #000000);
+}
+
+:root[data-theme="light"] .mod-admin .admin-main-content :is(
+  .attendance-download-btn,
+  .attendance-section-nav button.active,
+  .document-stat-card-active
+),
+html.light .mod-admin .admin-main-content :is(
+  .attendance-download-btn,
+  .attendance-section-nav button.active,
+  .document-stat-card-active
+) {
+  background: color-mix(in srgb, var(--accent, #0f766e) 12%, #ffffff);
+  border-color: color-mix(in srgb, var(--accent, #0f766e) 42%, transparent);
+  color: var(--accent, #0f766e);
+}
+
+:root[data-theme="light"] .mod-admin .admin-main-content .document-stat-card p,
+html.light .mod-admin .admin-main-content .document-stat-card p {
+  color: var(--muted, #1e293b);
+}
+
+:root[data-theme="light"] .mod-admin .admin-main-content :is(
+  .document-stat-card h2,
+  .payroll-reference-avatar
+),
+html.light .mod-admin .admin-main-content :is(
+  .document-stat-card h2,
+  .payroll-reference-avatar
+) {
+  color: var(--ink, #000000);
+}
+
+:root[data-theme="light"] .mod-admin .admin-main-content .payroll-tabs .tab[aria-pressed="true"],
+html.light .mod-admin .admin-main-content .payroll-tabs .tab[aria-pressed="true"] {
+  background: var(--accent, #0f766e);
   color: #ffffff;
 }

@@ -64,7 +64,10 @@
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 
-.mod-admin .document-stat-card:hover,
+.mod-admin .document-stat-card:hover {
+  border-color: var(--brand-logo, #e7173d);
+}
+
 .mod-admin .document-stat-card-active {
   background: rgba(105, 229, 197, 0.1);
   border-color: rgba(105, 229, 197, 0.45);

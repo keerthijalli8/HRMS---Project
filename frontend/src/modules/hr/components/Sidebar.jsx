@@ -158,14 +158,14 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
   };
 
   return (
-    <aside className="w-full md:w-[260px] shrink-0 md:sticky md:top-0 h-auto md:h-screen flex flex-col bg-card-bg backdrop-blur-xl border-r border-line z-20 overflow-hidden select-none font-sans">
+    <aside className="w-full md:w-[var(--rail,236px)] shrink-0 md:sticky md:top-0 h-auto md:h-screen flex flex-col bg-transparent border-r border-line z-20 overflow-hidden select-none font-sans">
       {/* 1. Technomold Logo Header */}
-      <div className="flex items-center justify-between p-4 border-b border-line shrink-0">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-line shrink-0">
         <div
           onClick={() => handleSelectRoute("dashboard")}
           className="flex items-center gap-2.5 cursor-pointer group min-w-0"
         >
-          <BrandLogo className="block w-full max-w-[190px] h-auto object-contain" />
+          <BrandLogo className="block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none" />
         </div>
 
         {/* Mobile Hamburger Button */}
@@ -189,7 +189,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
       >
         {groupedSections.map(section => (
           <div key={section.title} className="flex flex-col gap-1">
-            <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted select-none">
+            <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted select-none">
               {section.title}
             </div>
 

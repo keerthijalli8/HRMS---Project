@@ -801,14 +801,20 @@ function Dashboard() {
     <div className="dashboard-page">
       {/* DASHBOARD HEADER */}
 
-      <div className="dashboard-header">
+      <div className="dashboard-header dashboard-welcome-card">
         <div>
-          <h1>Overview</h1>
-          <p>{greeting}, {firstName}</p>
+          <span className="dashboard-welcome-eyebrow">OVERVIEW · {now.toLocaleDateString("en-IN", {
+            timeZone: attendanceSettings.timezone,
+            weekday: "short",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }).toUpperCase()}</span>
+          <h2>{greeting}, {firstName}</h2>
         </div>
 
         <div className="dashboard-date">
-          <CalendarDays size={17} />
+          <CalendarDays size={16} />
 
           <span>
             {now.toLocaleDateString("en-IN", {
