@@ -1,8 +1,19 @@
-// src/api/client.js
+
+// frontend/src/api/client.js
+
 import { getDeviceHash } from '../utils/deviceFingerprint.js';
 
+// ============================================================
+// EXISTING API CONFIGURATION
+// ============================================================
+
 export const API_BASE = '/api';
+
 export const TOKEN_STORAGE_KEY = 'hrms_face_jwt';
+
+// ============================================================
+// TOKEN MANAGEMENT
+// ============================================================
 
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -16,59 +27,508 @@ export function setStoredToken(token) {
   }
 }
 
-export async function buildHeaders(extra = {}, includeAuth = true) {
+// ============================================================
+// REQUEST HEADERS
+// ============================================================
+
+export async function buildHeaders(
+  extra = {},
+  includeAuth = true
+) {
   const deviceHash = await getDeviceHash();
-  const token = includeAuth ? getStoredToken() : null;
+
+  const token = includeAuth
+    ? getStoredToken()
+    : null;
+
   return {
     'X-Device-Hash': deviceHash,
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+
+    ...(token
+      ? { Authorization: `Bearer ${token}` }
+      : {}),
+
     ...extra
   };
 }
 
+// ============================================================
+// RESPONSE HANDLER
+// ============================================================
+
 export async function handleResponse(res) {
   const data = await res.json().catch(() => ({}));
+
   if (!res.ok) {
     const isProxyUnreachable =
       res.status === 502 ||
       res.status === 503 ||
       res.status === 504 ||
       (res.status === 500 && !data.error);
+
     const fallbackMessage = isProxyUnreachable
-      ? 'Backend API server is unreachable on port 5005. Start the backend server (Emp Face Login) and try again.'
+      ? 'Backend API server is unreachable. Start the backend server and try again.'
       : `HTTP error ${res.status}`;
-    const error = new Error(data.error || fallbackMessage);
+
+    const error = new Error(
+      data.error || fallbackMessage
+    );
+
     error.status = res.status;
     error.data = data;
+
     throw error;
   }
+
   return data;
 }
 
-export async function apiRequest(path, { method = 'GET', body, headers = {}, includeAuth = true, signal } = {}) {
-  const isJsonBody = body !== undefined && !(body instanceof FormData);
+// ============================================================
+// EXISTING API REQUEST
+// ============================================================
+
+export async function apiRequest(
+  path,
+  {
+    method = 'GET',
+    body,
+    headers = {},
+    includeAuth = true,
+    signal
+  } = {}
+) {
+  const isJsonBody =
+    body !== undefined &&
+    !(body instanceof FormData);
+
   const finalHeaders = await buildHeaders(
     {
-      ...(isJsonBody ? { 'Content-Type': 'application/json' } : {}),
+      ...(isJsonBody
+        ? { 'Content-Type': 'application/json' }
+        : {}),
+
       ...headers
     },
     includeAuth
   );
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: finalHeaders,
-    body: isJsonBody ? JSON.stringify(body) : body,
-    signal
-  });
+  const res = await fetch(
+    `${API_BASE}${path}`,
+    {
+      method,
+      headers: finalHeaders,
+      body: isJsonBody
+        ? JSON.stringify(body)
+        : body,
+      signal
+    }
+  );
 
   return handleResponse(res);
 }
 
+// ============================================================
+// EXISTING API CLIENT
+// ============================================================
+
 export const apiClient = {
-  get: (path, opts = {}) => apiRequest(path, { ...opts, method: 'GET' }),
-  post: (path, body, opts = {}) => apiRequest(path, { ...opts, method: 'POST', body }),
-  patch: (path, body, opts = {}) => apiRequest(path, { ...opts, method: 'PATCH', body }),
-  put: (path, body, opts = {}) => apiRequest(path, { ...opts, method: 'PUT', body }),
-  delete: (path, opts = {}) => apiRequest(path, { ...opts, method: 'DELETE' })
+  get: (path, opts = {}) =>
+    apiRequest(path, {
+      ...opts,
+      method: 'GET'
+    }),
+
+  post: (path, body, opts = {}) =>
+    apiRequest(path, {
+      ...opts,
+      method: 'POST',
+      body
+    }),
+
+  patch: (path, body, opts = {}) =>
+    apiRequest(path, {
+      ...opts,
+      method: 'PATCH',
+      body
+    }),
+
+  put: (path, body, opts = {}) =>
+    apiRequest(path, {
+      ...opts,
+      method: 'PUT',
+      body
+    }),
+
+  delete: (path, opts = {}) =>
+    apiRequest(path, {
+      ...opts,
+      method: 'DELETE'
+    })
+};
+
+// ============================================================
+// NEW: EMPLOYEE ACCESS MANAGEMENT CONFIGURATION
+// ============================================================
+
+const HRMS_ACCESS_BASE = '/hrms';
+
+function validateEmployeeId(employeeId) {
+  const id = String(employeeId ?? '').trim();
+
+  if (!id) {
+    throw new Error('Employee ID is required.');
+  }
+
+  return encodeURIComponent(id);
+}
+
+function validateRecordId(recordId) {
+  const id = String(recordId ?? '').trim();
+
+  if (!id) {
+    throw new Error('Record ID is required.');
+  }
+
+  return encodeURIComponent(id);
+}
+
+function buildQuery(filters = {}) {
+  const params = new URLSearchParams();
+
+  Object.entries(filters).forEach(
+    ([key, value]) => {
+      if (
+        value !== undefined &&
+        value !== null &&
+        value !== '' &&
+        value !== 'ALL' &&
+        value !== 'All'
+      ) {
+        params.set(key, String(value));
+      }
+    }
+  );
+
+  const query = params.toString();
+
+  return query ? `?${query}` : '';
+}
+
+// ============================================================
+// REQUIRE REAL BACKEND AUTHENTICATION
+// ============================================================
+
+function requireBackendSession() {
+  const token = getStoredToken();
+
+  if (!token) {
+    const error = new Error(
+      'Please sign in to continue.'
+    );
+
+    error.status = 401;
+
+    throw error;
+  }
+
+  if (token.startsWith('hrms-test-only:')) {
+    const error = new Error(
+      'Employee access management requires a backend authenticated account. Local demo accounts are not supported.'
+    );
+
+    error.status = 403;
+
+    throw error;
+  }
+}
+
+// ============================================================
+// EMPLOYEE ACCESS REQUEST HELPER
+// ============================================================
+
+async function accessRequest(
+  path,
+  options = {}
+) {
+  requireBackendSession();
+
+  return apiRequest(
+    `${HRMS_ACCESS_BASE}${path}`,
+    {
+      ...options,
+      includeAuth: true
+    }
+  );
+}
+
+// ============================================================
+// NEW: SUSPENSION AND TERMINATION API
+// ============================================================
+
+export const employeeAccessApi = {
+
+  // ----------------------------------------------------------
+  // VERIFY EMPLOYEE ID
+  // ----------------------------------------------------------
+
+  verifyEmployee(employeeId, options = {}) {
+    const id = validateEmployeeId(employeeId);
+
+    return accessRequest(
+      `/employees/${id}/access-profile`,
+      {
+        ...options,
+        method: 'GET'
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // GET CURRENT EMPLOYEE ACCESS STATUS
+  // ----------------------------------------------------------
+
+  getAccessStatus(employeeId, options = {}) {
+    const id = validateEmployeeId(employeeId);
+
+    return accessRequest(
+      `/employees/${id}/access-status`,
+      {
+        ...options,
+        method: 'GET'
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // GET EMPLOYEE RECORDS
+  // ----------------------------------------------------------
+
+  getEmployees(options = {}) {
+    return accessRequest(
+      '/employees',
+      {
+        ...options,
+        method: 'GET'
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // GET SUSPENSION STATISTICS
+  // ----------------------------------------------------------
+
+  getSummary(options = {}) {
+    return accessRequest(
+      '/suspensions/summary',
+      {
+        ...options,
+        method: 'GET'
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // GET SUSPENSION AND TERMINATION RECORDS
+  // ----------------------------------------------------------
+
+  getSuspensions(filters = {}, options = {}) {
+    const query = buildQuery(filters);
+
+    return accessRequest(
+      `/suspensions${query}`,
+      {
+        ...options,
+        method: 'GET'
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // CREATE TEMPORARY SUSPENSION
+  // ----------------------------------------------------------
+
+  suspendEmployee(payload) {
+    return accessRequest(
+      '/suspensions',
+      {
+        method: 'POST',
+
+        body: {
+          employeeId: String(
+            payload.employeeId ?? ''
+          ).trim(),
+
+          confirmEmployeeId: String(
+            payload.confirmEmployeeId ?? ''
+          ).trim(),
+
+          actionType: 'TEMPORARY_SUSPENSION',
+
+          reason: String(
+            payload.reason ?? ''
+          ).trim(),
+
+          remarks: String(
+            payload.remarks ?? ''
+          ).trim(),
+
+          startDate: payload.startDate,
+
+          endDate: payload.endDate
+        }
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // PERMANENT TERMINATION
+  // ----------------------------------------------------------
+
+  terminateEmployee(payload) {
+    return accessRequest(
+      '/suspensions',
+      {
+        method: 'POST',
+
+        body: {
+          employeeId: String(
+            payload.employeeId ?? ''
+          ).trim(),
+
+          confirmEmployeeId: String(
+            payload.confirmEmployeeId ?? ''
+          ).trim(),
+
+          actionType: 'PERMANENT_TERMINATION',
+
+          reason: String(
+            payload.reason ?? ''
+          ).trim(),
+
+          remarks: String(
+            payload.remarks ?? ''
+          ).trim(),
+
+          startDate: payload.startDate,
+
+          endDate: null
+        }
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // REQUEST SUSPENSION CANCELLATION
+  // OR TERMINATION REVERSAL
+  // ----------------------------------------------------------
+
+  requestCancellation(
+    actionId,
+    payload = {}
+  ) {
+    const id = validateRecordId(actionId);
+
+    return accessRequest(
+      `/suspensions/${id}/requests`,
+      {
+        method: 'POST',
+
+        body: {
+          reason: String(
+            payload.reason ?? ''
+          ).trim(),
+
+          remarks: String(
+            payload.remarks ?? ''
+          ).trim()
+        }
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // GET APPROVAL REQUESTS
+  // ----------------------------------------------------------
+
+  getApprovalRequests(
+    filters = {},
+    options = {}
+  ) {
+    const query = buildQuery(filters);
+
+    return accessRequest(
+      `/approval-requests${query}`,
+      {
+        ...options,
+        method: 'GET'
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // APPROVE CANCELLATION REQUEST
+  // ----------------------------------------------------------
+
+  approveRequest(
+    requestId,
+    reviewReason
+  ) {
+    const id = validateRecordId(requestId);
+
+    return accessRequest(
+      `/approval-requests/${id}`,
+      {
+        method: 'PATCH',
+
+        body: {
+          decision: 'APPROVED',
+
+          reviewReason: String(
+            reviewReason ?? ''
+          ).trim()
+        }
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // REJECT CANCELLATION REQUEST
+  // ----------------------------------------------------------
+
+  rejectRequest(
+    requestId,
+    reviewReason
+  ) {
+    const id = validateRecordId(requestId);
+
+    return accessRequest(
+      `/approval-requests/${id}`,
+      {
+        method: 'PATCH',
+
+        body: {
+          decision: 'REJECTED',
+
+          reviewReason: String(
+            reviewReason ?? ''
+          ).trim()
+        }
+      }
+    );
+  },
+
+  // ----------------------------------------------------------
+  // WITHDRAW PENDING REQUEST
+  // ----------------------------------------------------------
+
+  withdrawRequest(requestId) {
+    const id = validateRecordId(requestId);
+
+    return accessRequest(
+      `/approval-requests/${id}/withdraw`,
+      {
+        method: 'PATCH'
+      }
+    );
+  }
 };
