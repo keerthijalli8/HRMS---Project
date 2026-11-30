@@ -10,7 +10,7 @@ const router = express.Router();
  * Authenticated Decrypted Profile Thumbnail Retrieval
  * GET /api/photos/:filename
  */
-router.get('/:filename', authenticate, (req, res) => {
+router.get('/:filename', authenticate, async (req, res) => {
   const { filename } = req.params;
 
   if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
@@ -21,10 +21,14 @@ router.get('/:filename', authenticate, (req, res) => {
   const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
 
   if (!isHR) {
-    const profileMatch = db.prepare(`
+    const profileMatch = await db.get(
+      `
       SELECT id FROM employees 
       WHERE id = ? AND profile_thumbnail_path = ?
-    `).get(req.user.employee_id, filename);
+    `,
+      req.user.employee_id,
+      filename
+    );
 
     if (!profileMatch) {
       return res.status(403).json({ error: 'Access denied. You do not have permission to view this biometric photo.' });

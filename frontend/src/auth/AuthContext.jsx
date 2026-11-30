@@ -1,6 +1,7 @@
 // src/auth/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi, getStoredToken, setStoredToken } from '../api/index.js';
+import { hydrateDashboardStateFromServer, flushPendingStateWrites } from '../services/pgStateSync.js';
 import { normalizeRoles, getHighestPriorityRole } from './roles.js';
 
 const AuthContext = createContext(null);
@@ -93,7 +94,7 @@ export function AuthProvider({ children }) {
     let active = true;
     const safetyTimer = setTimeout(() => {
       if (active) setLoading(false);
-    }, 2500);
+    }, 5000);
 
     async function loadUser() {
       if (!token) {
@@ -109,6 +110,7 @@ export function AuthProvider({ children }) {
       }
       try {
         const res = await authApi.getMe();
+        await hydrateDashboardStateFromServer();
         if (active) setUser(normalizeUser(res.user));
       } catch (err) {
         console.warn('Session expired or invalid:', err);
@@ -129,12 +131,13 @@ export function AuthProvider({ children }) {
     };
   }, [token, user]);
 
-  const applyAuthenticatedSession = (res) => {
+  const applyAuthenticatedSession = async (res) => {
     const normalized = normalizeUser(res.user);
     if (res.token) {
       setStoredToken(res.token);
       setToken(res.token);
     }
+    await hydrateDashboardStateFromServer();
     setUser(normalized);
     setPending2FA(null);
     return normalized;
@@ -160,7 +163,7 @@ export function AuthProvider({ children }) {
     }
 
     if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
-      const normalized = applyAuthenticatedSession(res);
+      const normalized = await applyAuthenticatedSession(res);
       return {
         requiresFace: false,
         needsFaceEnrollment: Boolean(res.needsFaceEnrollment),
@@ -197,7 +200,7 @@ export function AuthProvider({ children }) {
       skipFace: skip
     });
     if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
-      const normalized = applyAuthenticatedSession(res);
+      const normalized = await applyAuthenticatedSession(res);
       return { ...res, user: normalized };
     }
     return res;
@@ -217,13 +220,14 @@ export function AuthProvider({ children }) {
       otpCode
     });
     if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
-      const normalized = applyAuthenticatedSession(res);
+      const normalized = await applyAuthenticatedSession(res);
       return { ...res, user: normalized };
     }
     return res;
   };
 
   const logout = () => {
+    flushPendingStateWrites({ keepalive: true });
     setStoredToken(null);
     setToken(null);
     setUser(null);

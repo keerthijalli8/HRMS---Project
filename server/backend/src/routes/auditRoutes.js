@@ -10,7 +10,7 @@ const router = express.Router();
  * Get Login Audit records (Employee sees own logins; HR sees all with filters)
  * GET /api/audit/logins
  */
-router.get('/logins', authenticate, (req, res) => {
+router.get('/logins', authenticate, async (req, res) => {
   const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
   const filterEmployeeId = isHR ? req.query.employeeId : req.user.employee_id;
 
@@ -50,7 +50,7 @@ router.get('/logins', authenticate, (req, res) => {
   query += ' ORDER BY l.login_time DESC LIMIT ? OFFSET ?';
   params.push(parseInt(limit, 10), parseInt(offset, 10));
 
-  const rows = db.prepare(query).all(...params);
+  const rows = await db.all(query, ...params);
   res.json({
     count: rows.length,
     data: rows,
@@ -62,7 +62,7 @@ router.get('/logins', authenticate, (req, res) => {
  * Get Face Attempt Logs (Employee sees own attempts; HR sees all)
  * GET /api/audit/attempts
  */
-router.get('/attempts', authenticate, (req, res) => {
+router.get('/attempts', authenticate, async (req, res) => {
   const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
   const filterEmployeeId = isHR ? req.query.employeeId : req.user.employee_id;
   const { attemptType, success, limit = 100 } = req.query;
@@ -94,7 +94,7 @@ router.get('/attempts', authenticate, (req, res) => {
   query += ' ORDER BY f.created_at DESC LIMIT ?';
   params.push(parseInt(limit, 10));
 
-  const rows = db.prepare(query).all(...params);
+  const rows = await db.all(query, ...params);
   res.json({ count: rows.length, data: rows });
 });
 
@@ -102,16 +102,16 @@ router.get('/attempts', authenticate, (req, res) => {
  * Get HR Security Notifications (Lockouts, Spoof Alerts, Pending Enrollments)
  * GET /api/audit/notifications
  */
-router.get('/notifications', authenticate, requireHR, (req, res) => {
+router.get('/notifications', authenticate, requireHR, async (req, res) => {
   const db = getDb();
-  const rows = db.prepare(`
+  const rows = await db.all(`
     SELECT n.id, n.employee_id, e.name as employee_name, e.department,
            n.event_type, n.message, n.is_resolved, n.resolved_by, n.created_at
     FROM hr_notifications n
     LEFT JOIN employees e ON n.employee_id = e.id
     ORDER BY n.is_resolved ASC, n.created_at DESC
     LIMIT 100
-  `).all();
+  `);
 
   res.json({ count: rows.length, data: rows });
 });
@@ -120,16 +120,20 @@ router.get('/notifications', authenticate, requireHR, (req, res) => {
  * Resolve an HR Security Notification (HR Only)
  * POST /api/audit/notifications/:id/resolve
  */
-router.post('/notifications/:id/resolve', authenticate, requireHR, (req, res) => {
+router.post('/notifications/:id/resolve', authenticate, requireHR, async (req, res) => {
   const { id } = req.params;
   const db = getDb();
 
-  const result = db.prepare(`
+  const result = await db.run(
+    `
     UPDATE hr_notifications SET
       is_resolved = 1,
       resolved_by = ?
     WHERE id = ?
-  `).run(req.user.employee_id, id);
+  `,
+    req.user.employee_id,
+    id
+  );
 
   if (result.changes === 0) {
     return res.status(404).json({ error: 'Notification not found.' });
@@ -142,7 +146,7 @@ router.post('/notifications/:id/resolve', authenticate, requireHR, (req, res) =>
  * Export Login Audit Report to CSV (HR Only)
  * GET /api/audit/export
  */
-router.get('/export', authenticate, requireHR, (req, res) => {
+router.get('/export', authenticate, requireHR, async (req, res) => {
   const { startDate, endDate, employeeId, department, status } = req.query;
   const db = getDb();
 
@@ -177,7 +181,7 @@ router.get('/export', authenticate, requireHR, (req, res) => {
   }
 
   query += ' ORDER BY l.login_time DESC LIMIT 5000';
-  const rows = db.prepare(query).all(...params);
+  const rows = await db.all(query, ...params);
 
   const headers = [
     'Login Time (Server ISO)',

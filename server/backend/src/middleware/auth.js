@@ -7,7 +7,7 @@ export function extractDeviceHash(req) {
   return (req.headers['x-device-hash'] || req.body?.deviceHash || '').toString().trim() || null;
 }
 
-export function authenticate(req, res, next) {
+export async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Authentication required. Missing Bearer token.' });
@@ -29,13 +29,16 @@ export function authenticate(req, res, next) {
     }
 
     const db = getDb();
-    const user = db.prepare(`
+    const user = await db.get(
+      `
       SELECT u.id, u.employee_id, u.email, u.role, u.face_login_policy, u.is_locked,
              e.name, e.department, e.designation, e.face_enrolled, e.enrollment_status
       FROM users u
       JOIN employees e ON u.employee_id = e.id
       WHERE u.id = ?
-    `).get(decoded.userId);
+    `,
+      decoded.userId
+    );
 
     if (!user) {
       return res.status(401).json({ error: 'User account no longer exists.' });
@@ -57,7 +60,8 @@ export function authenticate(req, res, next) {
 }
 
 export function requireHR(req, res, next) {
-  if (!req.user || (req.user.role !== 'HR_ADMIN' && req.user.role !== 'ADMIN' && req.user.role !== 'MANAGER')) {
+  const allowed = ['SUPER_ADMIN', 'ADMIN', 'HR_ADMIN', 'HR', 'MANAGER'];
+  if (!req.user || !allowed.includes(req.user.role)) {
     return res.status(403).json({ error: 'Access denied. HR Administrator permissions required.' });
   }
   next();

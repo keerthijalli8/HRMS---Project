@@ -16,13 +16,22 @@ if (fs.existsSync(envPath)) {
     const eqIdx = trimmed.indexOf('=');
     if (eqIdx > 0) {
       const key = trimmed.slice(0, eqIdx).trim();
-      const val = trimmed.slice(eqIdx + 1).trim();
-      if (!process.env[key]) {
+      let val = trimmed.slice(eqIdx + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (process.env[key] === undefined) {
         process.env[key] = val;
       }
     }
   });
 }
+
+const databaseUrl = (process.env.DATABASE_URL || '').trim();
+const dbSsl = process.env.DB_SSL === 'true' || /sslmode=(require|verify-full|verify-ca)/i.test(databaseUrl);
 
 export const config = {
   port: parseInt(process.env.PORT || '5005', 10),
@@ -49,13 +58,16 @@ export const config = {
   dpdpConsentVersion: process.env.DPDP_CONSENT_VERSION || '2026.1-DPDP-IN',
   photoRetentionDays: parseInt(process.env.PHOTO_RETENTION_DAYS || '90', 10),
 
-  // Storage
+  // Storage & Database
+  databaseUrl,
+  dbSsl,
+  dbType: databaseUrl ? 'postgres' : (process.env.DB_TYPE || 'sqlite').toLowerCase(),
   dbPath: path.resolve(rootDir, process.env.DB_PATH || './backend/data/hrms_face.sqlite'),
   photosDir: path.resolve(rootDir, './backend/secure_storage/photos'),
   tempDir: path.resolve(rootDir, './backend/secure_storage/temp')
 };
 
-if (!fs.existsSync(path.dirname(config.dbPath))) {
+if (!config.databaseUrl && !fs.existsSync(path.dirname(config.dbPath))) {
   fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
 }
 if (!fs.existsSync(config.photosDir)) {

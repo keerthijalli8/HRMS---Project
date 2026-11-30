@@ -1,5 +1,5 @@
 // scripts/dev.js
-// Starts the Vite frontend (:5174) and automatically starts the Emp Face Login backend (:5005) if not already running.
+// Starts Vite (:5174), Face Login server (:5005), and HRMS Dashboards backend (:5006) if not already running.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -9,8 +9,10 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
-const backendRoot = path.resolve(rootDir, '../Emp Face Login');
-const backendEntry = path.join(backendRoot, 'backend', 'src', 'server.js');
+const faceServerRoot = path.resolve(rootDir, '../server');
+const faceServerEntry = path.join(faceServerRoot, 'backend', 'src', 'server.js');
+const hrmsBackendRoot = path.resolve(rootDir, '../backend');
+const hrmsBackendEntry = path.join(hrmsBackendRoot, 'src', 'server.js');
 const viteEntry = path.join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
 
 function isPortListening(port, host = '127.0.0.1') {
@@ -28,32 +30,49 @@ function isPortListening(port, host = '127.0.0.1') {
   });
 }
 
-let backendProc = null;
+let faceServerProc = null;
+let hrmsBackendProc = null;
 let frontendProc = null;
 
-async function main() {
-  const backendAlreadyUp = await isPortListening(5005);
-
-  if (backendAlreadyUp) {
-    console.log('Backend API already running on http://127.0.0.1:5005');
-  } else if (fs.existsSync(backendEntry)) {
-    console.log('Starting HRMS Face Login Backend on http://127.0.0.1:5005...');
-    backendProc = spawn(process.execPath, ['backend/src/server.js'], {
-      cwd: backendRoot,
-      stdio: 'inherit',
-      env: { ...process.env }
-    });
-    backendProc.on('exit', (code) => {
-      if (code !== null && code !== 0) {
-        console.error(`Backend exited with code ${code}`);
-      }
-      backendProc = null;
-    });
-  } else {
-    console.warn(
-      `[warn] Backend entry not found at ${backendEntry}. Make sure the HRMS backend API is running on port 5005.`
-    );
+async function startServiceIfNeeded(port, entryPath, cwd, relEntry, label) {
+  const alreadyUp = await isPortListening(port);
+  if (alreadyUp) {
+    console.log(`${label} already running on http://127.0.0.1:${port}`);
+    return null;
   }
+  if (!fs.existsSync(entryPath)) {
+    console.warn(`[warn] ${label} entry not found at ${entryPath}.`);
+    return null;
+  }
+  console.log(`Starting ${label} on http://127.0.0.1:${port}...`);
+  const proc = spawn(process.execPath, [relEntry], {
+    cwd,
+    stdio: 'inherit',
+    env: { ...process.env }
+  });
+  proc.on('exit', (code) => {
+    if (code !== null && code !== 0) {
+      console.error(`${label} exited with code ${code}`);
+    }
+  });
+  return proc;
+}
+
+async function main() {
+  faceServerProc = await startServiceIfNeeded(
+    5005,
+    faceServerEntry,
+    faceServerRoot,
+    'backend/src/server.js',
+    'Face Login Server (server/)'
+  );
+  hrmsBackendProc = await startServiceIfNeeded(
+    5006,
+    hrmsBackendEntry,
+    hrmsBackendRoot,
+    'src/server.js',
+    'HRMS Dashboards Backend (backend/)'
+  );
 
   frontendProc = spawn(process.execPath, [viteEntry], {
     cwd: rootDir,
@@ -62,20 +81,16 @@ async function main() {
   });
 
   frontendProc.on('exit', (code) => {
-    if (backendProc && !backendProc.killed) {
-      backendProc.kill('SIGTERM');
-    }
+    if (faceServerProc && !faceServerProc.killed) faceServerProc.kill('SIGTERM');
+    if (hrmsBackendProc && !hrmsBackendProc.killed) hrmsBackendProc.kill('SIGTERM');
     process.exit(code ?? 0);
   });
 }
 
 function shutdown(signal) {
-  if (frontendProc && !frontendProc.killed) {
-    frontendProc.kill(signal);
-  }
-  if (backendProc && !backendProc.killed) {
-    backendProc.kill(signal);
-  }
+  if (frontendProc && !frontendProc.killed) frontendProc.kill(signal);
+  if (faceServerProc && !faceServerProc.killed) faceServerProc.kill(signal);
+  if (hrmsBackendProc && !hrmsBackendProc.killed) hrmsBackendProc.kill(signal);
   process.exit(0);
 }
 

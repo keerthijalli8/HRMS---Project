@@ -28,16 +28,16 @@ function hashOtp(code) {
  * List all employees with biometric enrollment, approval & lock status (HR Only)
  * GET /api/face/employees
  */
-router.get('/employees', authenticate, requireHR, (req, res) => {
+router.get('/employees', authenticate, requireHR, async (req, res) => {
   const db = getDb();
-  const rows = db.prepare(`
+  const rows = await db.all(`
     SELECT e.id, e.name, e.work_email, e.department, e.designation, e.role,
            e.face_enrolled, e.enrollment_status,
            u.face_login_policy, u.failed_face_attempts, u.is_locked, u.locked_at
     FROM employees e
     JOIN users u ON u.employee_id = e.id
     ORDER BY e.name ASC
-  `).all();
+  `);
 
   res.json({ count: rows.length, data: rows });
 });
@@ -46,7 +46,7 @@ router.get('/employees', authenticate, requireHR, (req, res) => {
  * Check enrollment status for an employee
  * GET /api/face/status/:employeeId
  */
-router.get('/status/:employeeId', authenticate, (req, res) => {
+router.get('/status/:employeeId', authenticate, async (req, res) => {
   const { employeeId } = req.params;
 
   if (req.user.employee_id !== employeeId && req.user.role !== 'HR_ADMIN' && req.user.role !== 'ADMIN' && req.user.role !== 'MANAGER') {
@@ -54,13 +54,13 @@ router.get('/status/:employeeId', authenticate, (req, res) => {
   }
 
   const db = getDb();
-  const emp = db.prepare('SELECT id, name, face_enrolled, enrollment_status FROM employees WHERE id = ?').get(employeeId);
+  const emp = await db.get('SELECT id, name, face_enrolled, enrollment_status FROM employees WHERE id = ?', employeeId);
   if (!emp) {
     return res.status(404).json({ error: 'Employee not found.' });
   }
 
-  const embeddings = db.prepare('SELECT pose_type, created_at FROM face_embeddings WHERE employee_id = ? AND is_active = 1').all(employeeId);
-  const consent = db.prepare('SELECT consent_given, consent_version, consented_at FROM face_consent WHERE employee_id = ? ORDER BY consented_at DESC LIMIT 1').get(employeeId);
+  const embeddings = await db.all('SELECT pose_type, created_at FROM face_embeddings WHERE employee_id = ? AND is_active = 1', employeeId);
+  const consent = await db.get('SELECT consent_given, consent_version, consented_at FROM face_consent WHERE employee_id = ? ORDER BY consented_at DESC LIMIT 1', employeeId);
 
   res.json({
     employeeId: emp.id,
@@ -78,7 +78,7 @@ router.get('/status/:employeeId', authenticate, (req, res) => {
  * Request 6-digit OTP to authorize self-service live biometric enrollment
  * POST /api/face/enroll/request-otp
  */
-router.post('/enroll/request-otp', authenticate, faceEndpointRateLimiter, (req, res) => {
+router.post('/enroll/request-otp', authenticate, faceEndpointRateLimiter, async (req, res) => {
   const targetEmployeeId = req.body?.employeeId || req.user.employee_id;
   const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
 
@@ -87,22 +87,28 @@ router.post('/enroll/request-otp', authenticate, faceEndpointRateLimiter, (req, 
   }
 
   const db = getDb();
-  const employee = db.prepare('SELECT id, name, work_email FROM employees WHERE id = ?').get(targetEmployeeId);
+  const employee = await db.get('SELECT id, name, work_email FROM employees WHERE id = ?', targetEmployeeId);
   if (!employee) {
     return res.status(404).json({ error: 'Employee not found.' });
   }
 
   const now = Date.now();
-  db.prepare("DELETE FROM otp_codes WHERE employee_id = ? AND purpose = 'enroll'").run(targetEmployeeId);
+  await db.run("DELETE FROM otp_codes WHERE employee_id = ? AND purpose = 'enroll'", targetEmployeeId);
 
   const otpCode = String(crypto.randomInt(100000, 999999));
   const otpSessionId = `otp_enroll_${now}_${crypto.randomBytes(5).toString('hex')}`;
   const expiresAt = now + config.otpTtlSeconds * 1000;
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO otp_codes (id, employee_id, purpose, code_hash, used, expires_at)
     VALUES (?, ?, 'enroll', ?, 0, ?)
-  `).run(otpSessionId, targetEmployeeId, hashOtp(otpCode), expiresAt);
+  `,
+    otpSessionId,
+    targetEmployeeId,
+    hashOtp(otpCode),
+    expiresAt
+  );
 
   console.log(`[ENROLL OTP] Employee=${targetEmployeeId} (${employee.work_email}) OTP=${otpCode} expiresIn=${config.otpTtlSeconds}s`);
 
@@ -137,7 +143,7 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
   }
 
   const db = getDb();
-  const employee = db.prepare('SELECT * FROM employees WHERE id = ?').get(targetEmployeeId);
+  const employee = await db.get('SELECT * FROM employees WHERE id = ?', targetEmployeeId);
   if (!employee) {
     return res.status(404).json({ error: 'Employee not found.' });
   }
@@ -156,8 +162,12 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
   if (isHR && !requestHrApproval) {
     approvalStatus = 'APPROVED';
   } else if (otpSessionId && otpCode) {
-    const otpRow = db.prepare("SELECT * FROM otp_codes WHERE id = ? AND employee_id = ? AND purpose = 'enroll'").get(otpSessionId, targetEmployeeId);
-    if (!otpRow || otpRow.used || otpRow.expires_at <= Date.now()) {
+    const otpRow = await db.get(
+      "SELECT * FROM otp_codes WHERE id = ? AND employee_id = ? AND purpose = 'enroll'",
+      otpSessionId,
+      targetEmployeeId
+    );
+    if (!otpRow || otpRow.used || Number(otpRow.expires_at) <= Date.now()) {
       return res.status(401).json({ error: 'Enrollment OTP expired or invalid. Please request a fresh OTP.' });
     }
     if (hashOtp(String(otpCode).trim()) !== otpRow.code_hash) {
@@ -211,7 +221,7 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
       const analyzed = await analyzeFaceWithEngine(photos[pose], enginePose);
       validatedEmbeddings.push({ pose, embedding: analyzed.embedding });
     } catch (err) {
-      logFaceAttempt({
+      await logFaceAttempt({
         employeeId: targetEmployeeId,
         attemptType: 'enroll',
         success: false,
@@ -231,7 +241,7 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
 
   // Consume OTP only after all live frames pass checks
   if (consumedOtpId) {
-    const consumeRes = db.prepare('UPDATE otp_codes SET used = 1 WHERE id = ? AND used = 0').run(consumedOtpId);
+    const consumeRes = await db.run('UPDATE otp_codes SET used = 1 WHERE id = ? AND used = 0', consumedOtpId);
     if (consumeRes.changes !== 1) {
       return res.status(401).json({ error: 'Enrollment OTP was already consumed.' });
     }
@@ -242,17 +252,20 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
     deletePhoto(employee.profile_thumbnail_path);
   }
 
-  // 5. Store ONLY AES-256-GCM encrypted 128-d face embeddings in SQLite
-  storeEnrolledEmbeddings(targetEmployeeId, validatedEmbeddings, approvalStatus);
+  // 5. Store ONLY AES-256-GCM encrypted 128-d face embeddings in DB
+  await storeEnrolledEmbeddings(targetEmployeeId, validatedEmbeddings, approvalStatus);
 
   // 6. Enforce Face 2FA once APPROVED
   if (approvalStatus === 'APPROVED') {
-    db.prepare(`
+    await db.run(
+      `
       UPDATE users SET face_login_policy = 'REQUIRED'
       WHERE employee_id = ? AND face_login_policy != 'OFF'
-    `).run(targetEmployeeId);
+    `,
+      targetEmployeeId
+    );
   } else {
-    createHrNotification({
+    await createHrNotification({
       employeeId: targetEmployeeId,
       eventType: 'ENROLLMENT_PENDING',
       message: `${employee.name} (${targetEmployeeId}) completed ${validatedEmbeddings.length}-frame live enrollment and awaits HR Admin approval.`
@@ -262,10 +275,11 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
   // 7. Record DPDP Biometric Consent
   const consentId = `cst_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const serverTime = getServerTime();
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO face_consent (id, employee_id, consent_given, consent_version, consented_at, ip_address, user_agent)
     VALUES (?, ?, 1, ?, ?, ?, ?)
-  `).run(
+  `,
     consentId,
     targetEmployeeId,
     config.dpdpConsentVersion,
@@ -274,7 +288,7 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
     req.headers['user-agent'] || 'Unknown'
   );
 
-  logFaceAttempt({
+  await logFaceAttempt({
     employeeId: targetEmployeeId,
     attemptType: 'enroll',
     success: true,
@@ -303,30 +317,34 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
  * Approve a pending employee biometric enrollment (HR Only)
  * POST /api/face/approve/:employeeId
  */
-router.post('/approve/:employeeId', authenticate, requireHR, (req, res) => {
+router.post('/approve/:employeeId', authenticate, requireHR, async (req, res) => {
   const { employeeId } = req.params;
   const db = getDb();
 
-  const employee = db.prepare('SELECT id, name, enrollment_status FROM employees WHERE id = ?').get(employeeId);
+  const employee = await db.get('SELECT id, name, enrollment_status FROM employees WHERE id = ?', employeeId);
   if (!employee) {
     return res.status(404).json({ error: 'Employee not found.' });
   }
 
-  const countRow = db.prepare('SELECT COUNT(*) as cnt FROM face_embeddings WHERE employee_id = ? AND is_active = 1').get(employeeId);
-  if (!countRow || countRow.cnt === 0) {
+  const countRow = await db.get('SELECT COUNT(*) as cnt FROM face_embeddings WHERE employee_id = ? AND is_active = 1', employeeId);
+  if (!countRow || Number(countRow.cnt) === 0) {
     return res.status(400).json({ error: 'No active biometric embeddings found to approve for this employee.' });
   }
 
-  db.prepare("UPDATE employees SET face_enrolled = 1, enrollment_status = 'APPROVED' WHERE id = ?").run(employeeId);
-  db.prepare("UPDATE users SET face_login_policy = 'REQUIRED' WHERE employee_id = ? AND face_login_policy != 'OFF'").run(employeeId);
-  db.prepare(`
+  await db.run("UPDATE employees SET face_enrolled = 1, enrollment_status = 'APPROVED' WHERE id = ?", employeeId);
+  await db.run("UPDATE users SET face_login_policy = 'REQUIRED' WHERE employee_id = ? AND face_login_policy != 'OFF'", employeeId);
+  await db.run(
+    `
     UPDATE hr_notifications SET
       is_resolved = 1,
       resolved_by = ?
     WHERE employee_id = ? AND event_type = 'ENROLLMENT_PENDING' AND is_resolved = 0
-  `).run(req.user.employee_id, employeeId);
+  `,
+    req.user.employee_id,
+    employeeId
+  );
 
-  logFaceAttempt({
+  await logFaceAttempt({
     employeeId,
     attemptType: 'enroll',
     success: true,
@@ -347,11 +365,11 @@ router.post('/approve/:employeeId', authenticate, requireHR, (req, res) => {
  * Delete Face Data (HR Only)
  * DELETE /api/face/:employeeId
  */
-router.delete('/:employeeId', authenticate, requireHR, (req, res) => {
+router.delete('/:employeeId', authenticate, requireHR, async (req, res) => {
   const { employeeId } = req.params;
   const db = getDb();
 
-  const employee = db.prepare('SELECT name, profile_thumbnail_path FROM employees WHERE id = ?').get(employeeId);
+  const employee = await db.get('SELECT name, profile_thumbnail_path FROM employees WHERE id = ?', employeeId);
   if (!employee) {
     return res.status(404).json({ error: 'Employee not found.' });
   }
@@ -360,10 +378,13 @@ router.delete('/:employeeId', authenticate, requireHR, (req, res) => {
     deletePhoto(employee.profile_thumbnail_path);
   }
 
-  deleteEmployeeFaceData(employeeId);
-  db.prepare("UPDATE users SET face_login_policy = 'OPTIONAL', failed_face_attempts = 0, is_locked = 0 WHERE employee_id = ?").run(employeeId);
+  await deleteEmployeeFaceData(employeeId);
+  await db.run(
+    "UPDATE users SET face_login_policy = 'OPTIONAL', failed_face_attempts = 0, is_locked = 0 WHERE employee_id = ?",
+    employeeId
+  );
 
-  logFaceAttempt({
+  await logFaceAttempt({
     employeeId,
     attemptType: 'enroll',
     success: true,

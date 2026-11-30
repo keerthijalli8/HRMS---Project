@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import config from './config/index.js';
+import { getDb, closeDb } from './db/connection.js';
 import { runMigrations } from './db/migrations.js';
 import { seedDatabase } from './db/seed.js';
 import { getServerTime } from './utils/serverTime.js';
@@ -25,8 +26,8 @@ const app = express();
 
 // Initialize database schema and default seeds
 try {
-  runMigrations();
-  seedDatabase();
+  await runMigrations();
+  await seedDatabase();
 } catch (err) {
   console.error('Database initialization error:', err);
 }
@@ -59,10 +60,20 @@ app.get('/api/health', async (req, res) => {
     // Offline
   }
 
+  let database = { engine: 'unknown', connected: false };
+  try {
+    const db = getDb();
+    await db.ping();
+    database = { engine: db.isPostgres ? 'postgres' : 'sqlite', connected: true };
+  } catch (err) {
+    database = { engine: config.dbType, connected: false, error: err.message };
+  }
+
   res.json({
     status: 'UP',
     version: '1.0.0',
     mode: 'FACE_LOGIN_ONLY',
+    database,
     faceEngine,
     serverTime: getServerTime(),
     dpdpVersion: config.dpdpConsentVersion
@@ -159,12 +170,14 @@ function stopPythonFaceEngine() {
 if (process.env.NODE_ENV !== 'test') {
   startPythonFaceEngine();
 
-  process.on('SIGINT', () => {
+  process.on('SIGINT', async () => {
     stopPythonFaceEngine();
+    await closeDb();
     process.exit(0);
   });
-  process.on('SIGTERM', () => {
+  process.on('SIGTERM', async () => {
     stopPythonFaceEngine();
+    await closeDb();
     process.exit(0);
   });
   process.on('exit', stopPythonFaceEngine);

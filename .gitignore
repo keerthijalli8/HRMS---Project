@@ -28,6 +28,7 @@ Thumbs.db
 .vscode/
 
 # Local database files
+backend/data/
 server/backend/data/
 *.sqlite
 *.sqlite3

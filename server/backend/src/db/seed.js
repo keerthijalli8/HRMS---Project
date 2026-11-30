@@ -14,65 +14,163 @@ export function verifyPassword(password, storedHash) {
   return hash === originalHash;
 }
 
-export function seedDatabase() {
-  const db = getDb();
+async function ensureSeedAccount(db, acct) {
+  const existingEmp = await db.get(
+    'SELECT id FROM employees WHERE id = ? OR LOWER(work_email) = LOWER(?)',
+    acct.id,
+    acct.email
+  );
 
-  const count = db.prepare('SELECT COUNT(*) as cnt FROM employees').get().cnt;
-  if (count > 0) {
-    return;
+  if (!existingEmp) {
+    await db.run(
+      `
+      INSERT INTO employees (id, name, work_email, department, designation, role, is_active, face_enrolled)
+      VALUES (?, ?, ?, ?, ?, ?, 1, 0)
+    `,
+      acct.id,
+      acct.name,
+      acct.email,
+      acct.department,
+      acct.designation,
+      acct.role
+    );
   }
 
-  const insertEmp = db.prepare(`
-    INSERT INTO employees (id, name, work_email, department, designation, role, is_active, face_enrolled)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const insertUser = db.prepare(`
-    INSERT INTO users (id, employee_id, email, password_hash, role, face_login_policy)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `);
-
-  const defaultPassword = hashPassword('Employee@123');
-  const hrPassword = hashPassword('Admin@123');
-
-  // 1. Lokesh Kumar Duba (Employee)
-  insertEmp.run(
-    'EMP-1187',
-    'Lokesh Kumar Duba',
-    'lokeshkumarduba123@gmail.com',
-    'Engineering',
-    'Frontend Developer',
-    'EMPLOYEE',
-    1,
-    0
+  const empId = existingEmp ? existingEmp.id : acct.id;
+  const existingUser = await db.get(
+    'SELECT id FROM users WHERE employee_id = ? OR LOWER(email) = LOWER(?)',
+    empId,
+    acct.email
   );
-  insertUser.run('usr-1', 'EMP-1187', 'lokeshkumarduba123@gmail.com', hashPassword('Duba@2003'), 'EMPLOYEE', 'OPTIONAL');
 
-  // 2. Priya Nair (Manager)
-  insertEmp.run(
-    'MGR-1042',
-    'Priya Nair',
-    'priya.nair@company.in',
-    'Engineering',
-    'Engineering Manager',
-    'MANAGER',
-    1,
-    0
-  );
-  insertUser.run('usr-2', 'MGR-1042', 'priya.nair@company.in', defaultPassword, 'MANAGER', 'OPTIONAL');
+  if (!existingUser) {
+    await db.run(
+      `
+      INSERT INTO users (id, employee_id, email, password_hash, role, face_login_policy)
+      VALUES (?, ?, ?, ?, ?, 'OPTIONAL')
+    `,
+      acct.userId,
+      empId,
+      acct.email,
+      hashPassword(acct.password),
+      acct.role
+    );
+  }
+}
 
-  // 3. Rohit Verma (HR Admin)
-  insertEmp.run(
-    'HR-1001',
-    'Rohit Verma',
-    'hr.admin@company.in',
-    'Human Resources',
-    'HR Operations Lead',
-    'HR_ADMIN',
-    1,
-    0
-  );
-  insertUser.run('usr-3', 'HR-1001', 'hr.admin@company.in', hrPassword, 'HR_ADMIN', 'OPTIONAL');
+export async function seedDatabase() {
+  const db = getDb();
 
-  console.log('✅ Seed data initialized successfully.');
+  const existingBefore = Number((await db.get('SELECT COUNT(*) as cnt FROM employees'))?.cnt || 0);
+
+  const seedAccounts = [
+    {
+      id: 'EMP-1187',
+      userId: 'usr-1',
+      name: 'Lokesh Kumar Duba',
+      email: 'lokeshkumarduba123@gmail.com',
+      department: 'Engineering',
+      designation: 'Frontend Developer',
+      role: 'EMPLOYEE',
+      password: 'Duba@2003'
+    },
+    {
+      id: 'MGR-1042',
+      userId: 'usr-2',
+      name: 'Priya Nair',
+      email: 'priya.nair@company.in',
+      department: 'Engineering',
+      designation: 'Engineering Manager',
+      role: 'MANAGER',
+      password: 'Employee@123'
+    },
+    {
+      id: 'HR-1001',
+      userId: 'usr-3',
+      name: 'Rohit Verma',
+      email: 'hr.admin@company.in',
+      department: 'Human Resources',
+      designation: 'HR Operations Lead',
+      role: 'HR_ADMIN',
+      password: 'Admin@123'
+    },
+    {
+      id: 'SA-1001',
+      userId: 'usr-sa-1',
+      name: 'Super Admin',
+      email: 'sa@company.in',
+      department: 'Platform Operations',
+      designation: 'Platform Super Administrator',
+      role: 'SUPER_ADMIN',
+      password: 'Super@123'
+    },
+    {
+      id: 'ADM-1001',
+      userId: 'usr-adm-1',
+      name: 'Organization Admin',
+      email: 'admin@company.in',
+      department: 'Administration',
+      designation: 'Organization Administrator',
+      role: 'ADMIN',
+      password: 'Admin@123'
+    },
+    {
+      id: 'IT-1001',
+      userId: 'usr-it-1',
+      name: 'IT Administrator',
+      email: 'itadmin@company.in',
+      department: 'IT Infrastructure',
+      designation: 'IT Systems Lead',
+      role: 'IT_ADMIN',
+      password: 'ITAdmin@123'
+    },
+    {
+      id: 'HR-1002',
+      userId: 'usr-hr-2',
+      name: 'HR Manager',
+      email: 'hr@company.in',
+      department: 'Human Resources',
+      designation: 'HR Lead',
+      role: 'HR',
+      password: 'HR@123'
+    },
+    {
+      id: 'MGR-1043',
+      userId: 'usr-mgr-2',
+      name: 'Department Manager',
+      email: 'manager@company.in',
+      department: 'Engineering',
+      designation: 'Engineering Manager',
+      role: 'MANAGER',
+      password: 'Manager@123'
+    },
+    {
+      id: 'TL-1001',
+      userId: 'usr-tl-1',
+      name: 'Team Lead',
+      email: 'tl@company.in',
+      department: 'Engineering',
+      designation: 'Tech Lead',
+      role: 'TEAM_LEAD',
+      password: 'TL@123'
+    },
+    {
+      id: 'EMP-1002',
+      userId: 'usr-emp-2',
+      name: 'Employee User',
+      email: 'employee@company.in',
+      department: 'Engineering',
+      designation: 'Software Engineer',
+      role: 'EMPLOYEE',
+      password: 'Employee@123'
+    }
+  ];
+
+  for (const acct of seedAccounts) {
+    await ensureSeedAccount(db, acct);
+  }
+
+  if (existingBefore === 0) {
+    console.log('✅ Seed data initialized successfully.');
+  }
 }

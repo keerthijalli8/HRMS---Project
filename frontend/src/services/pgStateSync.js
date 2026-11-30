@@ -1,0 +1,165 @@
+// src/services/pgStateSync.js
+import { API_BASE, buildHeaders, getStoredToken } from '../api/client.js';
+
+const LOCAL_ONLY_KEYS = new Set([
+  'hrms_face_jwt',
+  'hrms_device_hash',
+  'hrms_pending_2fa',
+  'hrms_theme',
+  'hrms_color_scheme',
+  'theme',
+  'loglevel',
+  'hrms_test_only_face_enrollment_v1'
+]);
+
+const LOCAL_ONLY_PREFIXES = ['hrms_test_only_', 'vite-', '__'];
+
+let installed = false;
+let isHydrating = false;
+let flushTimer = null;
+const pendingUpserts = new Map();
+const pendingDeletes = new Set();
+
+function isSyncableKey(key) {
+  if (!key || typeof key !== 'string') return false;
+  if (LOCAL_ONLY_KEYS.has(key)) return false;
+  return !LOCAL_ONLY_PREFIXES.some(prefix => key.startsWith(prefix));
+}
+
+function hasRealBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
+
+export async function flushPendingStateWrites({ keepalive = false } = {}) {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+
+  if (!hasRealBackendSession()) {
+    pendingUpserts.clear();
+    pendingDeletes.clear();
+    return;
+  }
+
+  const entries = Object.fromEntries(pendingUpserts.entries());
+  const deletes = Array.from(pendingDeletes.values());
+  pendingUpserts.clear();
+  pendingDeletes.clear();
+
+  const keysToUpsert = Object.keys(entries);
+  if (keysToUpsert.length > 0) {
+    try {
+      const headers = await buildHeaders({ 'Content-Type': 'application/json' }, true);
+      await fetch(`${API_BASE}/state/bulk`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ entries }),
+        keepalive
+      });
+    } catch (err) {
+      console.warn('Failed to sync dashboard state batch to PostgreSQL:', err);
+    }
+  }
+
+  for (const key of deletes) {
+    try {
+      const headers = await buildHeaders({}, true);
+      await fetch(`${API_BASE}/state/${encodeURIComponent(key)}`, {
+        method: 'DELETE',
+        headers,
+        keepalive
+      });
+    } catch (err) {
+      console.warn(`Failed to delete dashboard key "${key}" in PostgreSQL:`, err);
+    }
+  }
+}
+
+function scheduleFlush() {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+  }
+  flushTimer = setTimeout(() => {
+    flushPendingStateWrites();
+  }, 150);
+}
+
+export async function hydrateDashboardStateFromServer() {
+  if (typeof window === 'undefined' || !hasRealBackendSession()) {
+    return false;
+  }
+
+  try {
+    const headers = await buildHeaders({}, true);
+    const res = await fetch(`${API_BASE}/state`, {
+      method: 'GET',
+      headers
+    });
+
+    if (!res.ok) {
+      return false;
+    }
+
+    const json = await res.json();
+    const entries = json?.data;
+    if (!entries || typeof entries !== 'object') {
+      return false;
+    }
+
+    isHydrating = true;
+    try {
+      for (const [key, value] of Object.entries(entries)) {
+        if (isSyncableKey(key) && typeof value === 'string') {
+          window.localStorage.setItem(key, value);
+        }
+      }
+    } finally {
+      isHydrating = false;
+    }
+
+    window.dispatchEvent(new CustomEvent('hrms:state-hydrated', { detail: { count: Object.keys(entries).length } }));
+    return true;
+  } catch (err) {
+    console.warn('Unable to hydrate dashboard state from PostgreSQL:', err);
+    return false;
+  }
+}
+
+export function installPgStateSync() {
+  if (installed || typeof window === 'undefined' || typeof Storage === 'undefined') {
+    return;
+  }
+  installed = true;
+
+  const origSetItem = Storage.prototype.setItem;
+  const origRemoveItem = Storage.prototype.removeItem;
+
+  Storage.prototype.setItem = function patchedSetItem(key, value) {
+    const strValue = String(value);
+    origSetItem.call(this, key, strValue);
+
+    if (this === window.localStorage && !isHydrating && isSyncableKey(key) && hasRealBackendSession()) {
+      pendingDeletes.delete(key);
+      pendingUpserts.set(key, strValue);
+      scheduleFlush();
+    }
+  };
+
+  Storage.prototype.removeItem = function patchedRemoveItem(key) {
+    origRemoveItem.call(this, key);
+
+    if (this === window.localStorage && !isHydrating && isSyncableKey(key) && hasRealBackendSession()) {
+      pendingUpserts.delete(key);
+      pendingDeletes.add(key);
+      scheduleFlush();
+    }
+  };
+
+  window.addEventListener('pagehide', () => {
+    flushPendingStateWrites({ keepalive: true });
+  });
+}
+
+installPgStateSync();

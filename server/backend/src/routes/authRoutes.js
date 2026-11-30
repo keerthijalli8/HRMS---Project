@@ -34,19 +34,27 @@ function formatUserResponse(user) {
   };
 }
 
-function issueOneTimeChallenge(db, employeeId, deviceHash) {
+async function issueOneTimeChallenge(db, employeeId, deviceHash) {
   const now = Date.now();
-  db.prepare('DELETE FROM challenge_tokens WHERE expires_at < ?').run(now);
+  await db.run('DELETE FROM challenge_tokens WHERE expires_at < ?', now);
 
   const challengeId = `chg_${now}_${crypto.randomBytes(6).toString('hex')}`;
   const nonce = crypto.randomBytes(16).toString('hex');
   const challengeType = CHALLENGE_TYPES[crypto.randomInt(0, CHALLENGE_TYPES.length)];
   const expiresAt = now + config.challengeTtlSeconds * 1000;
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO challenge_tokens (id, employee_id, nonce, challenge_type, device_hash, used, expires_at)
     VALUES (?, ?, ?, ?, ?, 0, ?)
-  `).run(challengeId, employeeId, nonce, challengeType, deviceHash, expiresAt);
+  `,
+    challengeId,
+    employeeId,
+    nonce,
+    challengeType,
+    deviceHash,
+    expiresAt
+  );
 
   const challengeToken = jwt.sign(
     {
@@ -69,25 +77,26 @@ function issueOneTimeChallenge(db, employeeId, deviceHash) {
   };
 }
 
-function recordFailedFaceAttempt(db, user, { reason, matchScore = 0, livenessPassed = false, isSpoof = false, deviceHash, req }) {
+async function recordFailedFaceAttempt(db, user, { reason, matchScore = 0, livenessPassed = false, isSpoof = false, deviceHash, req }) {
   const isLockoutEnabled = typeof config.maxFaceLoginAttempts === 'number' && config.maxFaceLoginAttempts > 0 && config.maxFaceLoginAttempts < 1000;
   const newFailedCount = isLockoutEnabled ? (user.failed_face_attempts || 0) + 1 : 0;
   const isNowLocked = isLockoutEnabled && newFailedCount >= config.maxFaceLoginAttempts;
 
-  db.prepare(`
+  await db.run(
+    `
     UPDATE users SET
       failed_face_attempts = ?,
       is_locked = ?,
       locked_at = ?
     WHERE id = ?
-  `).run(
+  `,
     newFailedCount,
     isNowLocked ? 1 : 0,
     isNowLocked ? getServerTime().iso : null,
     user.id
   );
 
-  logFaceAttempt({
+  await logFaceAttempt({
     employeeId: user.employee_id,
     attemptType: 'login',
     success: false,
@@ -98,10 +107,11 @@ function recordFailedFaceAttempt(db, user, { reason, matchScore = 0, livenessPas
   });
 
   const auditStatus = isNowLocked ? 'LOCKED' : isSpoof ? 'SPOOF_SUSPECTED' : 'FAILED_FACE';
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
+  `,
     `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
     user.employee_id,
     getServerTime().iso,
@@ -113,7 +123,7 @@ function recordFailedFaceAttempt(db, user, { reason, matchScore = 0, livenessPas
   );
 
   if (isSpoof) {
-    createHrNotification({
+    await createHrNotification({
       employeeId: user.employee_id,
       eventType: 'SPOOF_DETECTED',
       message: `Anti-spoofing rejected login attempt for ${user.employee_id} (${reason}) from IP ${req.ip || '127.0.0.1'}.`
@@ -121,7 +131,7 @@ function recordFailedFaceAttempt(db, user, { reason, matchScore = 0, livenessPas
   }
 
   if (isNowLocked) {
-    createHrNotification({
+    await createHrNotification({
       employeeId: user.employee_id,
       eventType: 'LOCKED',
       message: `Account ${user.employee_id} locked after ${config.maxFaceLoginAttempts} consecutive failed face verifications.`
@@ -150,12 +160,19 @@ router.post('/login', async (req, res) => {
   }
 
   const db = getDb();
-  const user = db.prepare(`
+  const user = await db.get(
+    `
     SELECT u.*, e.name, e.department, e.designation, e.face_enrolled, e.enrollment_status
     FROM users u
     JOIN employees e ON u.employee_id = e.id
     WHERE LOWER(u.email) = LOWER(?) OR LOWER(u.email) = ? OR UPPER(u.employee_id) = UPPER(?) OR LOWER(e.work_email) = LOWER(?) OR LOWER(e.work_email) = ?
-  `).get(loginKey, normalizedKey, loginKey, loginKey, normalizedKey);
+  `,
+    loginKey,
+    normalizedKey,
+    loginKey,
+    loginKey,
+    normalizedKey
+  );
 
   if (!user) {
     return res.status(401).json({ error: 'Invalid Email/Employee ID or password credentials' });
@@ -169,7 +186,7 @@ router.post('/login', async (req, res) => {
         locked: true
       });
     } else {
-      db.prepare('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?').run(user.id);
+      await db.run('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?', user.id);
       user.is_locked = 0;
     }
   }
@@ -196,7 +213,7 @@ router.post('/login', async (req, res) => {
       { expiresIn: '5m' }
     );
 
-    const challenge = issueOneTimeChallenge(db, user.employee_id, deviceHash);
+    const challenge = await issueOneTimeChallenge(db, user.employee_id, deviceHash);
 
     return res.json({
       status: 'FACE_VERIFICATION_REQUIRED',
@@ -222,10 +239,11 @@ router.post('/login', async (req, res) => {
   const needsFaceEnrollment = config.faceAuthEnabled && !Boolean(user.face_enrolled) && enrollmentStatus !== 'PENDING_HR' && user.face_login_policy !== 'OFF';
   const token = generateToken(user, deviceHash);
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
     VALUES (?, ?, ?, NULL, 'PASSWORD_ONLY', ?, ?, ?)
-  `).run(
+  `,
     `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
     user.employee_id,
     getServerTime().iso,
@@ -246,7 +264,7 @@ router.post('/login', async (req, res) => {
  * Request fresh 45s one-time random challenge token for retry
  * POST /api/auth/challenge
  */
-router.post('/challenge', faceEndpointRateLimiter, (req, res) => {
+router.post('/challenge', faceEndpointRateLimiter, async (req, res) => {
   const { tempToken } = req.body;
   const deviceHash = extractDeviceHash(req);
 
@@ -269,7 +287,7 @@ router.post('/challenge', faceEndpointRateLimiter, (req, res) => {
   }
 
   const db = getDb();
-  const user = db.prepare('SELECT id, employee_id, is_locked FROM users WHERE id = ?').get(payload.userId);
+  const user = await db.get('SELECT id, employee_id, is_locked FROM users WHERE id = ?', payload.userId);
   if (!user) {
     return res.status(404).json({ error: 'User account not found.' });
   }
@@ -279,12 +297,12 @@ router.post('/challenge', faceEndpointRateLimiter, (req, res) => {
     if (isLockoutEnabled) {
       return res.status(403).json({ error: 'Account locked or unavailable.', locked: true });
     } else {
-      db.prepare('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?').run(user.id);
+      await db.run('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?', user.id);
       user.is_locked = 0;
     }
   }
 
-  const challenge = issueOneTimeChallenge(db, user.employee_id, deviceHash);
+  const challenge = await issueOneTimeChallenge(db, user.employee_id, deviceHash);
   return res.json({
     challengeToken: challenge.challengeToken,
     challengeType: challenge.challengeType,
@@ -323,12 +341,15 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
   }
 
   const db = getDb();
-  const user = db.prepare(`
+  const user = await db.get(
+    `
     SELECT u.*, e.name, e.department, e.designation, e.face_enrolled, e.enrollment_status
     FROM users u
     JOIN employees e ON u.employee_id = e.id
     WHERE u.id = ?
-  `).get(payload.userId);
+  `,
+    payload.userId
+  );
 
   if (!user) {
     return res.status(404).json({ error: 'User account not found.' });
@@ -339,17 +360,18 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
     if (isLockoutEnabled) {
       return res.status(403).json({ error: 'Account locked or unavailable.', locked: true });
     } else {
-      db.prepare('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?').run(user.id);
+      await db.run('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?', user.id);
       user.is_locked = 0;
     }
   }
 
   if (skipFace && user.face_login_policy === 'OPTIONAL') {
     const token = generateToken(user, deviceHash);
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
       VALUES (?, ?, ?, NULL, 'PASSWORD_ONLY', ?, ?, ?)
-    `).run(
+    `,
       `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
       user.employee_id,
       getServerTime().iso,
@@ -384,7 +406,7 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
     return res.status(403).json({ error: 'Challenge token does not match current user or device.' });
   }
 
-  const challengeRow = db.prepare('SELECT * FROM challenge_tokens WHERE id = ?').get(challengePayload.challengeId);
+  const challengeRow = await db.get('SELECT * FROM challenge_tokens WHERE id = ?', challengePayload.challengeId);
   if (!challengeRow || challengeRow.nonce !== challengePayload.nonce || challengeRow.device_hash !== deviceHash) {
     return res.status(401).json({ error: 'Invalid or unrecognized liveness challenge token.' });
   }
@@ -396,8 +418,8 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
     });
   }
 
-  if (challengeRow.expires_at <= Date.now()) {
-    db.prepare('UPDATE challenge_tokens SET used = 1 WHERE id = ?').run(challengeRow.id);
+  if (Number(challengeRow.expires_at) <= Date.now()) {
+    await db.run('UPDATE challenge_tokens SET used = 1 WHERE id = ?', challengeRow.id);
     return res.status(401).json({
       error: `Challenge token expired (${config.challengeTtlSeconds}s limit). Please request a new challenge.`,
       code: 'CHALLENGE_EXPIRED'
@@ -405,7 +427,7 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
   }
 
   // Atomically mark challenge token used so concurrent replays fail
-  const consumeResult = db.prepare('UPDATE challenge_tokens SET used = 1 WHERE id = ? AND used = 0').run(challengeRow.id);
+  const consumeResult = await db.run('UPDATE challenge_tokens SET used = 1 WHERE id = ? AND used = 0', challengeRow.id);
   if (consumeResult.changes !== 1) {
     return res.status(401).json({
       error: 'Challenge token replay detected: token already consumed.',
@@ -431,7 +453,7 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
     sequenceResult = await verifyFaceSequenceWithEngine(sequenceFrames, challengeRow.challenge_type);
   } catch (err) {
     const isSpoof = err.code === 'SPOOF_SUSPECTED' || err.code === 'ACTIVE_LIVENESS_FAILED';
-    const failureState = recordFailedFaceAttempt(db, user, {
+    const failureState = await recordFailedFaceAttempt(db, user, {
       reason: isSpoof ? `spoof_or_liveness_failed: ${err.message}` : err.message,
       matchScore: 0,
       livenessPassed: false,
@@ -468,10 +490,10 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
   }
 
   // 1:1 Cosine Similarity Match against employee's own encrypted embeddings ONLY
-  const matchResult = matchEmployeeFace(user.employee_id, sequenceResult.embedding);
+  const matchResult = await matchEmployeeFace(user.employee_id, sequenceResult.embedding);
 
   if (!matchResult.matched) {
-    const failureState = recordFailedFaceAttempt(db, user, {
+    const failureState = await recordFailedFaceAttempt(db, user, {
       reason: `Face mismatch (cosine_distance: ${matchResult.distance}, threshold: ${matchResult.threshold})`,
       matchScore: matchResult.matchScore,
       livenessPassed: true,
@@ -498,15 +520,18 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
   }
 
   // Successful verification
-  db.prepare(`
+  await db.run(
+    `
     UPDATE users SET
       failed_face_attempts = 0,
       is_locked = 0,
       locked_at = NULL
     WHERE id = ?
-  `).run(user.id);
+  `,
+    user.id
+  );
 
-  logFaceAttempt({
+  await logFaceAttempt({
     employeeId: user.employee_id,
     attemptType: 'login',
     success: true,
@@ -516,10 +541,11 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
     req
   });
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
     VALUES (?, ?, ?, ?, 'SUCCESS', ?, ?, ?)
-  `).run(
+  `,
     `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
     user.employee_id,
     getServerTime().iso,
@@ -545,7 +571,7 @@ router.post('/face-verify', faceEndpointRateLimiter, async (req, res) => {
  * Fallback Second Factor: Request 6-digit OTP when face verification fails or camera is unavailable
  * POST /api/auth/request-fallback-otp
  */
-router.post('/request-fallback-otp', faceEndpointRateLimiter, (req, res) => {
+router.post('/request-fallback-otp', faceEndpointRateLimiter, async (req, res) => {
   const { tempToken, identifier, password } = req.body;
   const deviceHash = extractDeviceHash(req);
   const db = getDb();
@@ -560,18 +586,25 @@ router.post('/request-fallback-otp', faceEndpointRateLimiter, (req, res) => {
       if (payload.deviceHash && payload.deviceHash !== deviceHash) {
         return res.status(403).json({ error: 'Device binding mismatch.' });
       }
-      user = db.prepare('SELECT u.*, e.name, e.department, e.designation, e.face_enrolled, e.enrollment_status FROM users u JOIN employees e ON u.employee_id = e.id WHERE u.id = ?').get(payload.userId);
+      user = await db.get(
+        'SELECT u.*, e.name, e.department, e.designation, e.face_enrolled, e.enrollment_status FROM users u JOIN employees e ON u.employee_id = e.id WHERE u.id = ?',
+        payload.userId
+      );
     } catch {
       return res.status(401).json({ error: 'Session expired. Sign in again with password.' });
     }
   } else if (identifier && password) {
     const loginKey = identifier.trim();
-    user = db.prepare(`
+    user = await db.get(
+      `
       SELECT u.*, e.name, e.department, e.designation, e.face_enrolled, e.enrollment_status
       FROM users u
       JOIN employees e ON u.employee_id = e.id
       WHERE LOWER(u.email) = LOWER(?) OR UPPER(u.employee_id) = UPPER(?)
-    `).get(loginKey, loginKey);
+    `,
+      loginKey,
+      loginKey
+    );
     if (!user || !verifyPassword(password, user.password_hash)) {
       return res.status(401).json({ error: 'Invalid credentials for OTP fallback.' });
     }
@@ -591,22 +624,28 @@ router.post('/request-fallback-otp', faceEndpointRateLimiter, (req, res) => {
         locked: true
       });
     } else {
-      db.prepare('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?').run(user.id);
+      await db.run('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?', user.id);
       user.is_locked = 0;
     }
   }
 
   const now = Date.now();
-  db.prepare("DELETE FROM otp_codes WHERE employee_id = ? AND purpose = 'login_fallback'").run(user.employee_id);
+  await db.run("DELETE FROM otp_codes WHERE employee_id = ? AND purpose = 'login_fallback'", user.employee_id);
 
   const otpCode = String(crypto.randomInt(100000, 999999));
   const otpSessionId = `otp_${now}_${crypto.randomBytes(6).toString('hex')}`;
   const expiresAt = now + config.otpTtlSeconds * 1000;
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO otp_codes (id, employee_id, purpose, code_hash, used, expires_at)
     VALUES (?, ?, 'login_fallback', ?, 0, ?)
-  `).run(otpSessionId, user.employee_id, hashOtp(otpCode), expiresAt);
+  `,
+    otpSessionId,
+    user.employee_id,
+    hashOtp(otpCode),
+    expiresAt
+  );
 
   console.log(`[OTP FALLBACK] Employee=${user.employee_id} (${user.email}) OTP=${otpCode} expiresIn=${config.otpTtlSeconds}s`);
 
@@ -625,7 +664,7 @@ router.post('/request-fallback-otp', faceEndpointRateLimiter, (req, res) => {
  * Fallback Second Factor: Verify 6-digit OTP & issue device-bound JWT
  * POST /api/auth/verify-fallback-otp
  */
-router.post('/verify-fallback-otp', faceEndpointRateLimiter, (req, res) => {
+router.post('/verify-fallback-otp', faceEndpointRateLimiter, async (req, res) => {
   const { tempToken, otpSessionId, otpCode } = req.body;
   const deviceHash = extractDeviceHash(req);
 
@@ -634,13 +673,13 @@ router.post('/verify-fallback-otp', faceEndpointRateLimiter, (req, res) => {
   }
 
   const db = getDb();
-  const otpRow = db.prepare("SELECT * FROM otp_codes WHERE id = ? AND purpose = 'login_fallback'").get(otpSessionId);
+  const otpRow = await db.get("SELECT * FROM otp_codes WHERE id = ? AND purpose = 'login_fallback'", otpSessionId);
   if (!otpRow || otpRow.used) {
     return res.status(401).json({ error: 'Invalid or already consumed OTP code.' });
   }
 
-  if (otpRow.expires_at <= Date.now()) {
-    db.prepare('UPDATE otp_codes SET used = 1 WHERE id = ?').run(otpRow.id);
+  if (Number(otpRow.expires_at) <= Date.now()) {
+    await db.run('UPDATE otp_codes SET used = 1 WHERE id = ?', otpRow.id);
     return res.status(401).json({ error: 'OTP code expired. Please request a new code.' });
   }
 
@@ -659,12 +698,15 @@ router.post('/verify-fallback-otp', faceEndpointRateLimiter, (req, res) => {
     return res.status(401).json({ error: 'Incorrect 6-digit OTP code.' });
   }
 
-  const user = db.prepare(`
+  const user = await db.get(
+    `
     SELECT u.*, e.name, e.department, e.designation, e.face_enrolled, e.enrollment_status
     FROM users u
     JOIN employees e ON u.employee_id = e.id
     WHERE u.employee_id = ?
-  `).get(otpRow.employee_id);
+  `,
+    otpRow.employee_id
+  );
 
   if (!user) {
     return res.status(404).json({ error: 'User account not found.' });
@@ -675,20 +717,21 @@ router.post('/verify-fallback-otp', faceEndpointRateLimiter, (req, res) => {
     if (isLockoutEnabled) {
       return res.status(403).json({ error: 'Account locked or unavailable.', locked: true });
     } else {
-      db.prepare('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?').run(user.id);
+      await db.run('UPDATE users SET is_locked = 0, failed_face_attempts = 0, locked_at = NULL WHERE id = ?', user.id);
       user.is_locked = 0;
     }
   }
 
-  const consumeOtp = db.prepare('UPDATE otp_codes SET used = 1 WHERE id = ? AND used = 0').run(otpRow.id);
+  const consumeOtp = await db.run('UPDATE otp_codes SET used = 1 WHERE id = ? AND used = 0', otpRow.id);
   if (consumeOtp.changes !== 1) {
     return res.status(401).json({ error: 'OTP replay rejected.' });
   }
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
     VALUES (?, ?, ?, NULL, 'OTP_FALLBACK', ?, ?, ?)
-  `).run(
+  `,
     `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
     user.employee_id,
     getServerTime().iso,
@@ -697,7 +740,7 @@ router.post('/verify-fallback-otp', faceEndpointRateLimiter, (req, res) => {
     deviceHash
   );
 
-  logFaceAttempt({
+  await logFaceAttempt({
     employeeId: user.employee_id,
     attemptType: 'login',
     success: true,
@@ -720,34 +763,42 @@ router.post('/verify-fallback-otp', faceEndpointRateLimiter, (req, res) => {
  * Unlock locked employee account (HR Only)
  * POST /api/auth/unlock/:employeeId
  */
-router.post('/unlock/:employeeId', authenticate, requireHR, (req, res) => {
+router.post('/unlock/:employeeId', authenticate, requireHR, async (req, res) => {
   const { employeeId } = req.params;
   const db = getDb();
 
-  const user = db.prepare('SELECT id, employee_id FROM users WHERE employee_id = ?').get(employeeId);
+  const user = await db.get('SELECT id, employee_id FROM users WHERE employee_id = ?', employeeId);
   if (!user) {
     return res.status(404).json({ error: 'Employee account not found.' });
   }
 
-  db.prepare(`
+  await db.run(
+    `
     UPDATE users SET
       failed_face_attempts = 0,
       is_locked = 0,
       locked_at = NULL
     WHERE employee_id = ?
-  `).run(employeeId);
+  `,
+    employeeId
+  );
 
-  db.prepare(`
+  await db.run(
+    `
     UPDATE hr_notifications SET
       is_resolved = 1,
       resolved_by = ?
     WHERE employee_id = ? AND event_type IN ('LOCKED', 'SPOOF_DETECTED') AND is_resolved = 0
-  `).run(req.user.employee_id, employeeId);
+  `,
+    req.user.employee_id,
+    employeeId
+  );
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
     VALUES (?, ?, ?, NULL, 'UNLOCKED', ?, ?, ?)
-  `).run(
+  `,
     `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
     employeeId,
     getServerTime().iso,
@@ -756,7 +807,7 @@ router.post('/unlock/:employeeId', authenticate, requireHR, (req, res) => {
     extractDeviceHash(req)
   );
 
-  logFaceAttempt({
+  await logFaceAttempt({
     employeeId,
     attemptType: 'login',
     success: true,
@@ -774,19 +825,23 @@ router.post('/unlock/:employeeId', authenticate, requireHR, (req, res) => {
  * Self-Service Unlock: Reset locked status with verified credentials
  * POST /api/auth/unlock-self
  */
-router.post('/unlock-self', (req, res) => {
+router.post('/unlock-self', async (req, res) => {
   const { identifier, password } = req.body;
   if (!identifier) {
     return res.status(400).json({ error: 'Employee ID or email is required.' });
   }
 
   const db = getDb();
-  const user = db.prepare(`
+  const user = await db.get(
+    `
     SELECT u.id, u.employee_id, u.email, u.password_hash, u.is_locked, e.name
     FROM users u
     JOIN employees e ON u.employee_id = e.id
     WHERE LOWER(u.email) = LOWER(?) OR LOWER(u.employee_id) = LOWER(?)
-  `).get(identifier, identifier);
+  `,
+    identifier,
+    identifier
+  );
 
   if (!user) {
     return res.status(404).json({ error: 'User account not found.' });
@@ -796,25 +851,32 @@ router.post('/unlock-self', (req, res) => {
     return res.status(401).json({ error: 'Invalid password. Cannot verify identity to unlock.' });
   }
 
-  db.prepare(`
+  await db.run(
+    `
     UPDATE users SET
       failed_face_attempts = 0,
       is_locked = 0,
       locked_at = NULL
     WHERE id = ?
-  `).run(user.id);
+  `,
+    user.id
+  );
 
-  db.prepare(`
+  await db.run(
+    `
     UPDATE hr_notifications SET
       is_resolved = 1,
       resolved_by = 'SELF_UNLOCK'
     WHERE employee_id = ? AND event_type = 'LOCKED' AND is_resolved = 0
-  `).run(user.employee_id);
+  `,
+    user.employee_id
+  );
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
     VALUES (?, ?, ?, NULL, 'UNLOCKED', ?, ?, ?)
-  `).run(
+  `,
     `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
     user.employee_id,
     getServerTime().iso,
@@ -833,7 +895,7 @@ router.post('/unlock-self', (req, res) => {
  * Update Face Login Policy (REQUIRED | OPTIONAL | OFF) - HR Only
  * PATCH /api/auth/face-policy/:employeeId
  */
-router.patch('/face-policy/:employeeId', authenticate, requireHR, (req, res) => {
+router.patch('/face-policy/:employeeId', authenticate, requireHR, async (req, res) => {
   const { employeeId } = req.params;
   const { policy } = req.body;
 
@@ -842,7 +904,7 @@ router.patch('/face-policy/:employeeId', authenticate, requireHR, (req, res) => 
   }
 
   const db = getDb();
-  const result = db.prepare('UPDATE users SET face_login_policy = ? WHERE employee_id = ?').run(policy, employeeId);
+  const result = await db.run('UPDATE users SET face_login_policy = ? WHERE employee_id = ?', policy, employeeId);
   if (result.changes === 0) {
     return res.status(404).json({ error: 'Employee user record not found.' });
   }
@@ -859,7 +921,7 @@ router.patch('/face-policy/:employeeId', authenticate, requireHR, (req, res) => 
  * Request Password Reset Verification Code
  * POST /api/auth/forgot-password/request-code
  */
-router.post('/forgot-password/request-code', (req, res) => {
+router.post('/forgot-password/request-code', async (req, res) => {
   const { email } = req.body;
   if (!email || typeof email !== 'string' || !email.trim()) {
     return res.status(400).json({ error: 'Please enter your registered work email or employee ID.' });
@@ -868,12 +930,19 @@ router.post('/forgot-password/request-code', (req, res) => {
   const cleanIdentifier = email.trim().toLowerCase();
   const normalizedIdentifier = cleanIdentifier.replace(/\.{2,}/g, '.');
   const db = getDb();
-  const user = db.prepare(`
+  const user = await db.get(
+    `
     SELECT u.id, u.employee_id, u.email, e.name, e.work_email, e.is_active
     FROM users u
     JOIN employees e ON u.employee_id = e.id
     WHERE LOWER(u.email) = ? OR LOWER(u.email) = ? OR LOWER(u.employee_id) = ? OR LOWER(e.work_email) = ? OR LOWER(e.work_email) = ?
-  `).get(cleanIdentifier, normalizedIdentifier, cleanIdentifier, cleanIdentifier, normalizedIdentifier);
+  `,
+    cleanIdentifier,
+    normalizedIdentifier,
+    cleanIdentifier,
+    cleanIdentifier,
+    normalizedIdentifier
+  );
 
   if (!user || user.is_active === 0) {
     return res.status(404).json({ error: 'No active employee account found with this email or ID.' });
@@ -881,17 +950,23 @@ router.post('/forgot-password/request-code', (req, res) => {
 
   const now = Date.now();
   // Clean up any stale reset OTPs for this employee
-  db.prepare("DELETE FROM otp_codes WHERE employee_id = ? AND purpose = 'password_reset'").run(user.employee_id);
+  await db.run("DELETE FROM otp_codes WHERE employee_id = ? AND purpose = 'password_reset'", user.employee_id);
 
   const otpCode = String(crypto.randomInt(100000, 999999));
   const otpSessionId = `pwreset_${now}_${crypto.randomBytes(6).toString('hex')}`;
   const ttlSeconds = config.otpTtlSeconds || 300;
   const expiresAt = now + ttlSeconds * 1000;
 
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO otp_codes (id, employee_id, purpose, code_hash, used, expires_at)
     VALUES (?, ?, 'password_reset', ?, 0, ?)
-  `).run(otpSessionId, user.employee_id, hashOtp(otpCode), expiresAt);
+  `,
+    otpSessionId,
+    user.employee_id,
+    hashOtp(otpCode),
+    expiresAt
+  );
 
   console.log(`[PASSWORD RESET OTP] Employee=${user.employee_id} (${user.email}) OTP=${otpCode} (Expires in ${ttlSeconds}s)`);
 
@@ -911,38 +986,41 @@ router.post('/forgot-password/request-code', (req, res) => {
  * Verify Password Reset Code
  * POST /api/auth/forgot-password/verify-code
  */
-router.post('/forgot-password/verify-code', (req, res) => {
+router.post('/forgot-password/verify-code', async (req, res) => {
   const { otpSessionId, otpCode } = req.body;
   if (!otpSessionId || !otpCode) {
     return res.status(400).json({ error: 'Verification session and 6-digit code are required.' });
   }
 
   const db = getDb();
-  const otpRow = db.prepare("SELECT * FROM otp_codes WHERE id = ? AND purpose = 'password_reset'").get(otpSessionId);
+  const otpRow = await db.get("SELECT * FROM otp_codes WHERE id = ? AND purpose = 'password_reset'", otpSessionId);
 
   if (!otpRow || otpRow.used) {
     return res.status(401).json({ error: 'Invalid or already consumed verification code. Please request a new one.' });
   }
 
-  if (otpRow.expires_at <= Date.now()) {
-    db.prepare('UPDATE otp_codes SET used = 1 WHERE id = ?').run(otpRow.id);
+  if (Number(otpRow.expires_at) <= Date.now()) {
+    await db.run('UPDATE otp_codes SET used = 1 WHERE id = ?', otpRow.id);
     return res.status(401).json({ error: 'Verification code has expired. Please request a new code.' });
   }
 
   if (hashOtp(String(otpCode).trim()) !== otpRow.code_hash) {
-    db.prepare('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?').run(otpRow.id);
+    await db.run('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?', otpRow.id);
     return res.status(401).json({ error: 'Incorrect 6-digit verification code. Please check and try again.' });
   }
 
   // Mark code consumed
-  db.prepare('UPDATE otp_codes SET used = 1 WHERE id = ?').run(otpRow.id);
+  await db.run('UPDATE otp_codes SET used = 1 WHERE id = ?', otpRow.id);
 
-  const user = db.prepare(`
+  const user = await db.get(
+    `
     SELECT u.id, u.employee_id, u.email, e.name
     FROM users u
     JOIN employees e ON u.employee_id = e.id
     WHERE u.employee_id = ?
-  `).get(otpRow.employee_id);
+  `,
+    otpRow.employee_id
+  );
 
   if (!user) {
     return res.status(404).json({ error: 'Employee account not found.' });
@@ -972,7 +1050,7 @@ router.post('/forgot-password/verify-code', (req, res) => {
  * Set New Password & Confirm
  * POST /api/auth/forgot-password/reset-password
  */
-router.post('/forgot-password/reset-password', (req, res) => {
+router.post('/forgot-password/reset-password', async (req, res) => {
   const { resetToken, newPassword, confirmPassword } = req.body;
 
   if (!resetToken) {
@@ -1006,38 +1084,46 @@ router.post('/forgot-password/reset-password', (req, res) => {
   }
 
   const db = getDb();
-  const user = db.prepare('SELECT id, employee_id, email FROM users WHERE employee_id = ?').get(payload.employeeId);
+  const user = await db.get('SELECT id, employee_id, email FROM users WHERE employee_id = ?', payload.employeeId);
   if (!user) {
     return res.status(404).json({ error: 'Employee account not found.' });
   }
 
   const newHash = hashPassword(newPassword);
 
-  db.prepare(`
+  await db.run(
+    `
     UPDATE users SET
       password_hash = ?,
       failed_face_attempts = 0,
       is_locked = 0,
       locked_at = NULL
     WHERE employee_id = ?
-  `).run(newHash, user.employee_id);
+  `,
+    newHash,
+    user.employee_id
+  );
 
   // Auto-resolve any pending LOCKED notifications in HR portal
   try {
-    db.prepare(`
+    await db.run(
+      `
       UPDATE hr_notifications SET
         is_resolved = 1,
         resolved_by = 'PASSWORD_RESET'
       WHERE employee_id = ? AND is_resolved = 0
-    `).run(user.employee_id);
+    `,
+      user.employee_id
+    );
   } catch {}
 
   // Record in audit log
   try {
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO login_audit (id, employee_id, login_time, match_score, status, ip_address, user_agent, device_hash)
       VALUES (?, ?, ?, NULL, 'PASSWORD_RESET', ?, ?, ?)
-    `).run(
+    `,
       `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
       user.employee_id,
       getServerTime().iso,

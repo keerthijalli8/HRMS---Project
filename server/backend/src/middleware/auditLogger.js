@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { getDb } from '../db/connection.js';
 
-export function logFaceAttempt({
+export async function logFaceAttempt({
   employeeId,
   attemptType, // 'login' | 'enroll'
   success,
@@ -19,12 +19,13 @@ export function logFaceAttempt({
     const deviceInfo = req ? (req.headers['user-agent'] || 'Unknown Device') : 'Direct API';
     const resolvedDeviceHash = deviceHash || (req ? req.headers['x-device-hash'] : null) || null;
 
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO face_attempt_log (
-        id, employee_id, attempt_type, success, match_score, 
+        id, employee_id, attempt_type, success, match_score,
         liveness_passed, reason, ip_address, device_info, device_hash
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
+    `,
       id,
       employeeId || null,
       attemptType,
@@ -41,14 +42,20 @@ export function logFaceAttempt({
   }
 }
 
-export function createHrNotification({ employeeId, eventType, message }) {
+export async function createHrNotification({ employeeId, eventType, message }) {
   try {
     const db = getDb();
     const id = `hrn_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO hr_notifications (id, employee_id, event_type, message)
       VALUES (?, ?, ?, ?)
-    `).run(id, employeeId, eventType, message);
+    `,
+      id,
+      employeeId,
+      eventType,
+      message
+    );
     console.warn(`[HR ALERT][${eventType}] ${employeeId}: ${message}`);
   } catch (err) {
     console.error('Failed to record HR notification:', err);

@@ -20,13 +20,13 @@ const {
 } = await import('../src/services/faceEngine.js');
 const { evaluatePassiveLiveness } = await import('../src/services/antiSpoofService.js');
 
-runMigrations();
-seedDatabase();
+await runMigrations();
+await seedDatabase();
 
 const mockBase64 = 'data:image/jpeg;base64,' + Buffer.from('TEST_WEBCAM_JPEG_MOCK_IMAGE_DATA_PADDING_FOR_QUALITY_CHECK_'.repeat(25)).toString('base64');
 
-test.after(() => {
-  closeDb();
+test.after(async () => {
+  await closeDb();
   const resolved = path.resolve(process.cwd(), testDbRelative);
   for (const suffix of ['', '-wal', '-shm']) {
     if (fs.existsSync(resolved + suffix)) {
@@ -45,18 +45,18 @@ test('Integration: Enroll 5 Poses and 1:1 Face Login Match', async () => {
     posesWithEmbeddings.push({ pose, embedding: emb });
   }
 
-  storeEnrolledEmbeddings(employeeId, posesWithEmbeddings);
+  await storeEnrolledEmbeddings(employeeId, posesWithEmbeddings);
 
   // Verify 1:1 match succeeds for the enrolled employee
   const queryEmbedding = await extractFaceEmbedding(mockBase64, 'straight');
-  const match = matchEmployeeFace(employeeId, queryEmbedding);
+  const match = await matchEmployeeFace(employeeId, queryEmbedding);
 
   assert.equal(match.matched, true);
   assert.ok(match.distance <= 0.50);
   assert.ok(match.matchScore >= 0.75);
 
   // Verify employee with NO enrollment returns unmatched
-  const unmatched = matchEmployeeFace('MGR-1042', queryEmbedding);
+  const unmatched = await matchEmployeeFace('MGR-1042', queryEmbedding);
   assert.equal(unmatched.matched, false);
   assert.ok(unmatched.error.includes('No active face profile'));
 });
@@ -71,8 +71,8 @@ test('Integration: Passive Anti-Spoof & Delete Face Biometrics', async () => {
   assert.ok(spoofCheck.reason.includes('spoof_suspected'));
 
   // Delete biometric data resets enrollment flag
-  deleteEmployeeFaceData(employeeId);
+  await deleteEmployeeFaceData(employeeId);
   const db = getDb();
-  const emp = db.prepare('SELECT face_enrolled FROM employees WHERE id = ?').get(employeeId);
+  const emp = await db.get('SELECT face_enrolled FROM employees WHERE id = ?', employeeId);
   assert.equal(emp.face_enrolled, 0);
 });

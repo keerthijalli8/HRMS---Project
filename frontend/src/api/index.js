@@ -104,25 +104,37 @@ function isLocalTestRequest() {
 
 export const authApi = {
   async login(identifier, password) {
-    const email = String(identifier || '').trim().toLowerCase();
-    const account = getLocalTestAccount(email);
-    if (account) {
-      if (account.password !== password) {
-        throw localTestError('Invalid test account credentials.', 401);
-      }
-      const testUser = localTestUser(email);
-      return localTestAuthResponse(
-        email,
-        testUser.face_enrolled && testUser.face_login_policy !== 'OFF'
-          ? 'FACE_VERIFICATION_REQUIRED'
-          : 'AUTHENTICATED'
+    try {
+      return await apiClient.post(
+        '/auth/login',
+        { identifier, email: identifier, password },
+        { includeAuth: false }
       );
+    } catch (err) {
+      const isServerOffline =
+        err?.status === 502 ||
+        err?.status === 503 ||
+        err?.status === 504 ||
+        err?.name === 'TypeError';
+
+      if (isServerOffline) {
+        const email = String(identifier || '').trim().toLowerCase();
+        const account = getLocalTestAccount(email);
+        if (account) {
+          if (account.password !== password) {
+            throw localTestError('Invalid test account credentials.', 401);
+          }
+          const testUser = localTestUser(email);
+          return localTestAuthResponse(
+            email,
+            testUser.face_enrolled && testUser.face_login_policy !== 'OFF'
+              ? 'FACE_VERIFICATION_REQUIRED'
+              : 'AUTHENTICATED'
+          );
+        }
+      }
+      throw err;
     }
-    return apiClient.post(
-      '/auth/login',
-      { identifier, email: identifier, password },
-      { includeAuth: false }
-    );
   },
 
   async requestChallenge(tempToken) {

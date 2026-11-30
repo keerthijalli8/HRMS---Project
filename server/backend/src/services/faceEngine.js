@@ -414,13 +414,16 @@ export function calculateCosineDistance(vec1, vec2) {
   return 1 - similarity;
 }
 
-export function matchEmployeeFace(employeeId, inputEmbedding) {
+export async function matchEmployeeFace(employeeId, inputEmbedding) {
   const db = getDb();
-  const rows = db.prepare(`
+  const rows = await db.all(
+    `
     SELECT id, pose_type, embedding 
     FROM face_embeddings 
     WHERE employee_id = ? AND is_active = 1
-  `).all(employeeId);
+  `,
+    employeeId
+  );
 
   if (!rows || rows.length === 0) {
     return {
@@ -465,37 +468,45 @@ export function matchEmployeeFace(employeeId, inputEmbedding) {
   };
 }
 
-export function storeEnrolledEmbeddings(employeeId, posesWithEmbeddings, approvalStatus = 'APPROVED') {
+export async function storeEnrolledEmbeddings(employeeId, posesWithEmbeddings, approvalStatus = 'APPROVED') {
   const db = getDb();
 
-  db.prepare('UPDATE face_embeddings SET is_active = 0 WHERE employee_id = ?').run(employeeId);
+  await db.run('UPDATE face_embeddings SET is_active = 0 WHERE employee_id = ?', employeeId);
 
-  const insert = db.prepare(`
+  const insertSql = `
     INSERT INTO face_embeddings (id, employee_id, embedding, pose_type, is_active)
     VALUES (?, ?, ?, ?, 1)
-  `);
+  `;
 
   for (const item of posesWithEmbeddings) {
     const id = `emb_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const encryptedVector = encryptText(JSON.stringify(item.embedding));
-    insert.run(id, employeeId, encryptedVector, item.pose);
+    await db.run(insertSql, id, employeeId, encryptedVector, item.pose);
   }
 
   // Store ONLY encrypted face embeddings — never raw images (clear thumbnail path)
-  db.prepare(`
+  await db.run(
+    `
     UPDATE employees SET 
       face_enrolled = ?, 
       enrollment_status = ?,
       profile_thumbnail_path = NULL 
     WHERE id = ?
-  `).run(approvalStatus === 'APPROVED' ? 1 : 0, approvalStatus, employeeId);
+  `,
+    approvalStatus === 'APPROVED' ? 1 : 0,
+    approvalStatus,
+    employeeId
+  );
 
   return true;
 }
 
-export function deleteEmployeeFaceData(employeeId) {
+export async function deleteEmployeeFaceData(employeeId) {
   const db = getDb();
-  db.prepare('DELETE FROM face_embeddings WHERE employee_id = ?').run(employeeId);
-  db.prepare("UPDATE employees SET face_enrolled = 0, enrollment_status = 'NONE', profile_thumbnail_path = NULL WHERE id = ?").run(employeeId);
+  await db.run('DELETE FROM face_embeddings WHERE employee_id = ?', employeeId);
+  await db.run(
+    "UPDATE employees SET face_enrolled = 0, enrollment_status = 'NONE', profile_thumbnail_path = NULL WHERE id = ?",
+    employeeId
+  );
   return true;
 }

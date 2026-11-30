@@ -98,8 +98,8 @@ function api(route, { method = 'GET', body, token, deviceHash = DEV_A } = {}) {
   });
 }
 
-test.after(() => {
-  closeDb();
+test.after(async () => {
+  await closeDb();
   const resolved = path.resolve(process.cwd(), testDbRelative);
   for (const suffix of ['', '-wal', '-shm']) {
     if (fs.existsSync(resolved + suffix)) {
@@ -157,7 +157,7 @@ test('Security Flow: Live Enrollment (No File Upload, No Raw Image Storage, OTP 
 
   // Verify zero raw image stored in DB
   const db = getDb();
-  const empRow = db.prepare('SELECT face_enrolled, enrollment_status, profile_thumbnail_path FROM employees WHERE id = ?').get('EMP-1187');
+  const empRow = await db.get('SELECT face_enrolled, enrollment_status, profile_thumbnail_path FROM employees WHERE id = ?', 'EMP-1187');
   assert.equal(empRow.face_enrolled, 1);
   assert.equal(empRow.enrollment_status, 'APPROVED');
   assert.equal(empRow.profile_thumbnail_path, null);
@@ -204,7 +204,7 @@ test('Anti-Spoof & Anti-Replay: Reject Static Replayed Frames, Flat Spoofs, Reus
   // Attack 4: Expired challenge token must be rejected
   const chgExpired = await api('/api/auth/challenge', { method: 'POST', body: { tempToken } });
   const db = getDb();
-  db.prepare('UPDATE challenge_tokens SET expires_at = ? WHERE employee_id = ? AND used = 0').run(Date.now() - 5000, 'EMP-1187');
+  await db.run('UPDATE challenge_tokens SET expires_at = ? WHERE employee_id = ? AND used = 0', Date.now() - 5000, 'EMP-1187');
   const expiredRes = await api('/api/auth/face-verify', {
     method: 'POST',
     body: { tempToken, challengeToken: chgExpired.data.challengeToken, frames: [FRAME_0, FRAME_1, FRAME_0] }
