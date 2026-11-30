@@ -746,10 +746,10 @@ export const PayrollView = ({
 
   const tabClass = (tab) =>
     `px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
-      activePayrollTab === tab ? "bg-emerald-400 text-slate-950 shadow font-bold" : "text-slate-300 hover:text-white"
+      activePayrollTab === tab ? "bg-accent text-on-accent shadow-sm font-bold" : "text-muted hover:text-ink"
     }`;
 
-  const inputClass = "w-full bg-white/5 border border-[#203a45] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400 disabled:opacity-60";
+  const inputClass = "w-full bg-surface2 border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-accent disabled:opacity-60";
 
   const f = structureForm;
   const breakupRows = [
@@ -767,7 +767,7 @@ export const PayrollView = ({
   return (
     <div className="flex flex-col gap-4 font-sans select-none">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 relative z-10">
-        <div className="flex bg-[#10242e] p-1 rounded-xl border border-[#203a45] w-fit">
+        <div className="flex bg-surface p-1 rounded-xl border border-line w-fit shadow-sm">
           <button type="button" onClick={() => setActivePayrollTab("structures")} className={tabClass("structures")}>
             <Icon name="layers" className="w-3.5 h-3.5" />
             <span>Salary Structures</span>
@@ -786,9 +786,9 @@ export const PayrollView = ({
           <button
             type="button"
             onClick={openCreateStructureModal}
-            className="h-[38px] px-4 rounded-xl bg-emerald-400 text-slate-950 text-xs font-bold shadow-md hover:brightness-105 transition flex items-center gap-1.5 cursor-pointer border-0"
+            className="h-[38px] px-4 rounded-xl bg-accent text-on-accent text-xs font-bold shadow-sm hover:brightness-105 transition flex items-center gap-1.5 cursor-pointer border-0"
           >
-            <Icon name="plus" className="w-4 h-4 text-slate-950" />
+            <Icon name="plus" className="w-4 h-4 text-on-accent" />
             <span>Create Salary Structure</span>
           </button>
 
@@ -799,8 +799,8 @@ export const PayrollView = ({
               setSalaryUnlocked(next);
               onTriggerToast?.(next ? "Authorized salary view unlocked." : "Confidential salary fields hidden.");
             }}
-            className={`h-[38px] text-xs px-3.5 rounded-xl border-0 transition font-semibold flex items-center gap-1.5 cursor-pointer ${
-              salaryUnlocked ? "bg-emerald-500/20 text-emerald-300" : "bg-white/5 text-slate-300 hover:text-white"
+            className={`h-[38px] text-xs px-3.5 rounded-xl border transition font-semibold flex items-center gap-1.5 cursor-pointer ${
+              salaryUnlocked ? "bg-accent/15 text-accent border-accent/35" : "bg-surface text-ink border-line hover:border-accent/50"
             }`}
           >
             <Icon name={salaryUnlocked ? "check" : "eye"} className="w-3.5 h-3.5" />
@@ -818,15 +818,15 @@ export const PayrollView = ({
       {/* TAB 1: SALARY STRUCTURES */}
       {activePayrollTab === "structures" && (
         <div className="flex flex-col gap-4 animate-in fade-in duration-200">
-          <div className="bg-[#10242e] border-0 rounded-2xl p-4 overflow-hidden shadow-sm" style={{ border: "none" }}>
-            <div className="pb-3 border-b border-[#203a45]">
-              <div className="font-display font-bold text-white text-[16px]">Onboarding & Employee Salary Structures</div>
-              <div className="text-[12px] text-slate-400">Once confirmed during Onboarding / Offer Release, salary structures are locked.</div>
+          <div className="bg-surface border border-line rounded-2xl p-4 overflow-hidden shadow-sm">
+            <div className="pb-3 border-b border-line">
+              <div className="font-display font-bold text-ink text-[16px]">Onboarding & Employee Salary Structures</div>
+              <div className="text-[12px] text-muted">Once confirmed during Onboarding / Offer Release, salary structures are locked.</div>
             </div>
 
             <div className="overflow-x-auto pt-2">
               <table className="w-full text-left text-xs">
-                <thead className="text-slate-400 uppercase text-[10.5px] font-semibold border-b border-[#203a45]">
+                <thead className="text-muted uppercase text-[10.5px] font-semibold border-b border-line">
                   <tr>
                     <th className="py-3 px-4">Employee & Email</th>
                     <th className="py-3 px-4">Grade</th>
@@ -837,29 +837,29 @@ export const PayrollView = ({
                     <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#203a45]">
+                <tbody className="divide-y divide-line/60">
                   {allEmployeesList.map((emp) => {
                     const calc = getComputedPayroll(emp);
                     return (
-                      <tr key={emp.id} className="hover:bg-white/5">
+                      <tr key={emp.id} className="hover:bg-surface2/60 transition-colors">
                         <td className="py-3 px-4">
-                          <span className="font-semibold text-white block">{emp.name}</span>
-                          <span className="text-[11px] text-slate-400">{calc.email}</span>
+                          <span className="font-semibold text-ink block">{emp.name}</span>
+                          <span className="text-[11px] text-muted">{calc.email}</span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{calc.grade}</span>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-accent/10 text-accent border border-accent/30">{calc.grade}</span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="text-white font-medium block">{calc.role}</span>
-                          <span className="text-[11px] text-slate-400">{calc.department}</span>
+                          <span className="text-ink font-medium block">{calc.role}</span>
+                          <span className="text-[11px] text-muted">{calc.department}</span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className="text-white block">{calc.experience} yrs exp</span>
-                          <span className="text-[11px] text-slate-400">📍 {calc.location}</span>
+                          <span className="text-ink block">{calc.experience} yrs exp</span>
+                          <span className="text-[11px] text-muted">📍 {calc.location}</span>
                         </td>
-                        <td className="py-3 px-4 text-right font-num font-bold text-emerald-400">{mask(calc.annualCTC)}</td>
+                        <td className="py-3 px-4 text-right font-num font-bold text-accent">{mask(calc.annualCTC)}</td>
                         <td className="py-3 px-4 text-right">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-good/10 text-good border border-good/30">
                             <Icon name="lock" className="w-3 h-3" />
                             <span>{calc.isConfirmed ? "Confirmed & Locked" : "Pending Confirmation"}</span>
                           </span>
@@ -870,7 +870,7 @@ export const PayrollView = ({
                               <button
                                 type="button"
                                 onClick={() => openBonusModal(emp)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 font-semibold cursor-pointer transition border-0"
+                                className="px-2.5 py-1 rounded-lg bg-accent/10 text-accent hover:bg-accent/20 font-semibold cursor-pointer transition border border-accent/25"
                               >
                                 + Add Bonus
                               </button>
@@ -878,7 +878,7 @@ export const PayrollView = ({
                             <button
                               type="button"
                               onClick={() => openEditStructureModal(emp)}
-                              className="px-3 py-1 rounded-lg bg-white/5 text-emerald-400 hover:text-white font-semibold cursor-pointer transition border-0"
+                              className="px-3 py-1 rounded-lg bg-surface2 border border-line text-ink hover:border-accent/60 hover:text-accent font-semibold cursor-pointer transition"
                             >
                               {calc.isConfirmed ? "View Details" : "Confirm & Lock"}
                             </button>
@@ -904,21 +904,21 @@ export const PayrollView = ({
             <KPITile metric={summary.paymentAuth} label="Run Status" icon="check" trend={isDisbursed ? "Disbursed & Locked" : "Ready for Approval"} />
           </div>
 
-          <div className="bg-[#10242e] rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div className="bg-surface border border-line rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-sm">
             <div className="flex flex-wrap items-center gap-3">
               <div>
-                <div className="font-display font-bold text-white text-[16px]">Payroll Run — {selectedCycle}</div>
-                <div className="text-[12px] text-slate-400">
+                <div className="font-display font-bold text-ink text-[16px]">Payroll Run — {selectedCycle}</div>
+                <div className="text-[12px] text-muted">
                   {isDisbursed ? "Snapshot saved. Later salary changes will not affect this month." : "Synced with Confirmed Salary Structures"}
                 </div>
               </div>
               <select
                 value={selectedCycle}
                 onChange={(e) => setSelectedCycle(e.target.value)}
-                className="bg-white/5 border border-[#203a45] rounded-xl px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
+                className="bg-surface2 border border-line rounded-xl px-3 py-1.5 text-xs font-semibold text-ink focus:outline-none focus:border-accent cursor-pointer"
               >
-                <option value="November 2026" className="bg-[#10242e]">November 2026 (Current)</option>
-                <option value="October 2026" className="bg-[#10242e]">October 2026</option>
+                <option value="November 2026">November 2026 (Current)</option>
+                <option value="October 2026">October 2026</option>
               </select>
             </div>
 
@@ -926,19 +926,19 @@ export const PayrollView = ({
               type="button"
               onClick={handleDisburseSalaries}
               disabled={isDisbursed}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-lg flex items-center gap-2 border-0 ${
-                isDisbursed ? "bg-emerald-500/20 text-emerald-300 cursor-default" : "bg-emerald-400 text-slate-950 hover:brightness-105 cursor-pointer"
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-2 border ${
+                isDisbursed ? "bg-good/15 text-good border-good/35 cursor-default" : "bg-accent text-on-accent border-transparent hover:brightness-105 cursor-pointer"
               }`}
             >
-              <Icon name={isDisbursed ? "check-circle" : "send"} className="w-4 h-4 text-slate-950" />
+              <Icon name={isDisbursed ? "check-circle" : "send"} className={`w-4 h-4 ${isDisbursed ? "text-good" : "text-on-accent"}`} />
               <span>{isDisbursed ? "Salaries Disbursed ✅" : "Approve & Disburse Salaries 🚀"}</span>
             </button>
           </div>
 
-          <div className="bg-[#10242e] rounded-2xl p-4 overflow-hidden">
+          <div className="bg-surface border border-line rounded-2xl p-4 overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-slate-400 uppercase text-[10.5px] font-semibold border-b border-[#203a45]">
+                <thead className="text-muted uppercase text-[10.5px] font-semibold border-b border-line">
                   <tr>
                     <th className="py-3 px-4">ID</th>
                     <th className="py-3 px-4">Employee</th>
@@ -951,26 +951,26 @@ export const PayrollView = ({
                     <th className="py-3 px-4 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#203a45]">
+                <tbody className="divide-y divide-line/60">
                   {allEmployeesList.map((e) => {
                     const calc = getPayrollFor(e);
                     return (
-                      <tr key={e.id} className="hover:bg-white/5">
-                        <td className="py-3 px-4 font-semibold text-emerald-400 font-mono">{e.id}</td>
-                        <td className="py-3 px-4 font-semibold text-white">
+                      <tr key={e.id} className="hover:bg-surface2/60 transition-colors">
+                        <td className="py-3 px-4 font-semibold text-accent font-mono">{e.id}</td>
+                        <td className="py-3 px-4 font-semibold text-ink">
                           <div>{e.name}</div>
                           {calc.bonusReason && (
-                            <span className="text-[10px] text-emerald-400">Bonus: {calc.bonusReason}</span>
+                            <span className="text-[10px] text-good">Bonus: {calc.bonusReason}</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-slate-400"><span className="text-white font-semibold">{calc.grade}</span> • {calc.department}</td>
-                        <td className="py-3 px-4 text-right font-num">{mask(calc.basic)}</td>
-                        <td className="py-3 px-4 text-right font-num text-emerald-400 font-semibold">{mask(calc.bonusAmount || 0)}</td>
-                        <td className="py-3 px-4 text-right font-num text-white font-semibold">{mask(calc.grossSalary)}</td>
-                        <td className="py-3 px-4 text-right font-num text-red-400">{mask(calc.deductions)}</td>
-                        <td className="py-3 px-4 text-right font-num text-emerald-400 font-bold">{mask(calc.netPayable)}</td>
+                        <td className="py-3 px-4 text-muted"><span className="text-ink font-semibold">{calc.grade}</span> • {calc.department}</td>
+                        <td className="py-3 px-4 text-right font-num text-ink">{mask(calc.basic)}</td>
+                        <td className="py-3 px-4 text-right font-num text-accent font-semibold">{mask(calc.bonusAmount || 0)}</td>
+                        <td className="py-3 px-4 text-right font-num text-ink font-semibold">{mask(calc.grossSalary)}</td>
+                        <td className="py-3 px-4 text-right font-num text-bad">{mask(calc.deductions)}</td>
+                        <td className="py-3 px-4 text-right font-num text-good font-bold">{mask(calc.netPayable)}</td>
                         <td className="py-3 px-4 text-right">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${isDisbursed ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/35" : "bg-amber-500/15 text-amber-300 border-amber-500/35"}`}>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${isDisbursed ? "bg-good/15 text-good border-good/35" : "bg-warn/15 text-warn border-warn/35"}`}>
                             {isDisbursed ? "Paid" : "Pending"}
                           </span>
                         </td>
@@ -987,13 +987,13 @@ export const PayrollView = ({
       {/* TAB 3: PAYSLIPS */}
       {activePayrollTab === "payslips" && (
         <div className="flex flex-col gap-4 animate-in fade-in duration-200">
-          <div className="flex justify-between items-center bg-[#10242e] p-2 rounded-2xl">
-            <div className="flex bg-[#142c37] p-1 rounded-xl border border-[#203a45]">
+          <div className="flex justify-between items-center bg-surface border border-line p-2 rounded-2xl shadow-sm">
+            <div className="flex bg-surface2 p-1 rounded-xl border border-line">
               <button
                 type="button"
                 onClick={() => setPayslipSubTab("employee")}
                 className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  payslipSubTab === "employee" ? "bg-emerald-400 text-slate-950 shadow-md" : "text-slate-300 hover:text-white"
+                  payslipSubTab === "employee" ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"
                 }`}
               >
                 <Icon name="users" className="w-3.5 h-3.5" />
@@ -1004,7 +1004,7 @@ export const PayrollView = ({
                 type="button"
                 onClick={() => setPayslipSubTab("my")}
                 className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  payslipSubTab === "my" ? "bg-emerald-400 text-slate-950 shadow-md" : "text-slate-300 hover:text-white"
+                  payslipSubTab === "my" ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"
                 }`}
               >
                 <Icon name="file-text" className="w-3.5 h-3.5" />
@@ -1018,23 +1018,23 @@ export const PayrollView = ({
                 value={payslipSearch}
                 onChange={(e) => setPayslipSearch(e.target.value)}
                 placeholder="Search employee..."
-                className="px-3 py-1.5 rounded-xl bg-white/5 border border-[#203a45] text-xs text-white focus:outline-none focus:border-emerald-400 w-60"
+                className="px-3 py-1.5 rounded-xl bg-surface2 border border-line text-xs text-ink placeholder:text-muted focus:outline-none focus:border-accent w-60"
               />
             )}
           </div>
 
           {payslipSubTab === "employee" && (
-            <div className="bg-[#10242e] rounded-2xl p-4 overflow-hidden">
-              <div className="pb-3 border-b border-[#203a45] flex justify-between items-center">
+            <div className="bg-surface border border-line rounded-2xl p-4 overflow-hidden shadow-sm">
+              <div className="pb-3 border-b border-line flex justify-between items-center">
                 <div>
-                  <div className="font-display font-bold text-white text-[16px]">Employee Payslips — {selectedCycle}</div>
-                  <div className="text-[12px] text-slate-400">Preview and download official salary slips for team members</div>
+                  <div className="font-display font-bold text-ink text-[16px]">Employee Payslips — {selectedCycle}</div>
+                  <div className="text-[12px] text-muted">Preview and download official salary slips for team members</div>
                 </div>
               </div>
 
               <div className="overflow-x-auto pt-2">
                 <table className="w-full text-left text-xs">
-                  <thead className="text-slate-400 uppercase text-[10.5px] font-semibold border-b border-[#203a45]">
+                  <thead className="text-muted uppercase text-[10.5px] font-semibold border-b border-line">
                     <tr>
                       <th className="py-3 px-4">Payslip ID</th>
                       <th className="py-3 px-4">Employee</th>
@@ -1043,20 +1043,20 @@ export const PayrollView = ({
                       <th className="py-3 px-4 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#203a45]">
+                  <tbody className="divide-y divide-line/60">
                     {filteredPayslipEmployees.map((e) => {
                       const calc = getPayrollFor(e);
                       return (
-                        <tr key={e.id} className="hover:bg-white/5">
-                          <td className="py-3 px-4 font-mono font-semibold text-emerald-400">PS-{e.id}-1126</td>
-                          <td className="py-3 px-4"><span className="font-semibold text-white block">{e.name}</span><span className="text-[11px] text-slate-400">Grade {calc.grade}</span></td>
-                          <td className="py-3 px-4"><span className="text-white block">{e.role}</span><span className="text-[11px] text-slate-400">{e.department}</span></td>
-                          <td className="py-3 px-4 text-right font-num font-bold text-emerald-400">{mask(calc.netPayable)}</td>
+                        <tr key={e.id} className="hover:bg-surface2/60 transition-colors">
+                          <td className="py-3 px-4 font-mono font-semibold text-accent">PS-{e.id}-1126</td>
+                          <td className="py-3 px-4"><span className="font-semibold text-ink block">{e.name}</span><span className="text-[11px] text-muted">Grade {calc.grade}</span></td>
+                          <td className="py-3 px-4"><span className="text-ink block">{e.role}</span><span className="text-[11px] text-muted">{e.department}</span></td>
+                          <td className="py-3 px-4 text-right font-num font-bold text-good">{mask(calc.netPayable)}</td>
                           <td className="py-3 px-4 text-right">
                             <button
                               type="button"
                               onClick={() => handleViewPayslip(calc, selectedCycle)}
-                              className="px-3 py-1.5 rounded-lg bg-white/5 text-emerald-400 hover:text-white font-semibold cursor-pointer transition border-0"
+                              className="px-3 py-1.5 rounded-lg bg-surface2 border border-line text-ink hover:border-accent/60 hover:text-accent font-semibold cursor-pointer transition"
                             >
                               View Payslip
                             </button>
@@ -1071,17 +1071,17 @@ export const PayrollView = ({
           )}
 
           {payslipSubTab === "my" && (
-            <div className="bg-[#10242e] rounded-2xl p-4 overflow-hidden">
-              <div className="pb-3 border-b border-[#203a45] flex justify-between items-center">
+            <div className="bg-surface border border-line rounded-2xl p-4 overflow-hidden shadow-sm">
+              <div className="pb-3 border-b border-line flex justify-between items-center">
                 <div>
-                  <div className="font-display font-bold text-white text-[16px]">My Past Payslips (Last 6 Months)</div>
-                  <div className="text-[12px] text-slate-400">Pooja Patel • HR Manager • Human Resources</div>
+                  <div className="font-display font-bold text-ink text-[16px]">My Past Payslips (Last 6 Months)</div>
+                  <div className="text-[12px] text-muted">Pooja Patel • HR Manager • Human Resources</div>
                 </div>
               </div>
 
               <div className="overflow-x-auto pt-2">
                 <table className="w-full text-left text-xs">
-                  <thead className="text-slate-400 uppercase text-[10.5px] font-semibold border-b border-[#203a45]">
+                  <thead className="text-muted uppercase text-[10.5px] font-semibold border-b border-line">
                     <tr>
                       <th className="py-3 px-4">Payslip ID</th>
                       <th className="py-3 px-4">Salary Cycle / Month</th>
@@ -1090,25 +1090,25 @@ export const PayrollView = ({
                       <th className="py-3 px-4 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#203a45]">
+                  <tbody className="divide-y divide-line/60">
                     {pastSixMonths.map((item) => {
                       const calc = getComputedPayroll(myProfileData);
                       return (
-                        <tr key={item.id} className="hover:bg-white/5">
-                          <td className="py-3 px-4 font-mono font-semibold text-emerald-400">{item.id}</td>
-                          <td className="py-3 px-4 font-semibold text-white flex items-center gap-2">
-                            <Icon name="calendar" className="w-3.5 h-3.5 text-slate-400" />
+                        <tr key={item.id} className="hover:bg-surface2/60 transition-colors">
+                          <td className="py-3 px-4 font-mono font-semibold text-accent">{item.id}</td>
+                          <td className="py-3 px-4 font-semibold text-ink flex items-center gap-2">
+                            <Icon name="calendar" className="w-3.5 h-3.5 text-muted" />
                             <span>{item.cycle}</span>
                           </td>
-                          <td className="py-3 px-4 text-slate-400">Direct Bank Transfer (NEFT)</td>
-                          <td className="py-3 px-4 text-right font-num font-bold text-emerald-400">
+                          <td className="py-3 px-4 text-muted">Direct Bank Transfer (NEFT)</td>
+                          <td className="py-3 px-4 text-right font-num font-bold text-good">
                             {formatCurrency(calc.netPayable)}
                           </td>
                           <td className="py-3 px-4 text-right">
                             <button
                               type="button"
                               onClick={() => handleViewPayslip(calc, item.cycle)}
-                              className="px-3 py-1.5 rounded-lg bg-white/5 text-emerald-400 hover:text-white font-semibold cursor-pointer transition border-0"
+                              className="px-3 py-1.5 rounded-lg bg-surface2 border border-line text-ink hover:border-accent/60 hover:text-accent font-semibold cursor-pointer transition"
                             >
                               View & Download
                             </button>
@@ -1127,31 +1127,31 @@ export const PayrollView = ({
       {/* ADD BONUS MODAL */}
       {bonusModalEmp && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="bg-[#10242e] border border-[#203a45] rounded-2xl shadow-2xl w-full max-w-md font-sans overflow-hidden text-white">
-            <div className="bg-[#142c37] border-b border-[#203a45] p-4 flex justify-between items-center">
+          <div className="border border-line rounded-2xl shadow-2xl w-full max-w-md font-sans overflow-hidden text-ink" style={{ backgroundColor: "var(--surface-dark)" }}>
+            <div className="bg-surface2 border-b border-line p-4 flex justify-between items-center">
               <div>
-                <h3 className="font-semibold text-sm text-white font-display">Add Employee Bonus</h3>
-                <p className="text-[11px] text-slate-400">{bonusModalEmp.name} • {selectedCycle}</p>
+                <h3 className="font-semibold text-sm text-ink font-display">Add Employee Bonus</h3>
+                <p className="text-[11px] text-muted">{bonusModalEmp.name} • {selectedCycle}</p>
               </div>
-              <button type="button" onClick={() => setBonusModalEmp(null)} className="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">×</button>
+              <button type="button" onClick={() => setBonusModalEmp(null)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>
             </div>
 
             <form onSubmit={handleSaveBonus} className="p-5 space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-400 mb-1">Bonus Amount (₹) *</label>
+                <label className="block font-semibold text-muted mb-1">Bonus Amount (₹) *</label>
                 <input type="number" min="1" step="1" required placeholder="e.g. 5000" value={bonusForm.amount}
                   onChange={(e) => setBonusForm((prev) => ({ ...prev, amount: e.target.value }))} className={inputClass} />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-400 mb-1">Reason for Bonus *</label>
+                <label className="block font-semibold text-muted mb-1">Reason for Bonus *</label>
                 <textarea rows="3" required placeholder="e.g. Quarterly Performance Bonus..." value={bonusForm.reason}
                   onChange={(e) => setBonusForm((prev) => ({ ...prev, reason: e.target.value }))} className={inputClass} />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#203a45]">
-                <button type="button" onClick={() => setBonusModalEmp(null)} className="bg-white/5 text-white px-4 py-2 rounded-xl font-semibold border-0 cursor-pointer">Cancel</button>
-                <button type="submit" className="bg-emerald-400 text-slate-950 px-4 py-2 rounded-xl font-bold cursor-pointer shadow border-0">Save Bonus</button>
+              <div className="flex justify-end gap-2 pt-3 border-t border-line">
+                <button type="button" onClick={() => setBonusModalEmp(null)} className="bg-surface2 border border-line text-ink px-4 py-2 rounded-xl font-semibold cursor-pointer">Cancel</button>
+                <button type="submit" className="bg-accent text-on-accent px-4 py-2 rounded-xl font-bold cursor-pointer shadow border-0">Save Bonus</button>
               </div>
             </form>
           </div>
@@ -1161,10 +1161,10 @@ export const PayrollView = ({
       {/* PAYSLIP PREVIEW MODAL */}
       {previewPayslipData && (
         <div className="fixed inset-0 bg-black/78 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="bg-[#142c37] text-white border border-[#34515b] rounded-2xl w-full max-w-[1120px] max-h-[94vh] overflow-y-auto p-5 shadow-2xl font-sans">
+          <div className="text-ink border border-line rounded-2xl w-full max-w-[1120px] max-h-[94vh] overflow-y-auto p-5 shadow-2xl font-sans" style={{ backgroundColor: "var(--surface-dark)" }}>
             <div className="flex items-center justify-between gap-3 mb-5">
-              <h2 className="text-lg font-bold">Payslip Preview - {previewPayslipData.calc.name}</h2>
-              <button type="button" onClick={() => setPreviewPayslipData(null)} className="px-3 py-1.5 rounded-lg bg-[#193440] border border-[#34515b] text-white font-bold cursor-pointer hover:bg-[#34515b]">✕</button>
+              <h2 className="text-lg font-bold text-ink">Payslip Preview - {previewPayslipData.calc.name}</h2>
+              <button type="button" onClick={() => setPreviewPayslipData(null)} className="px-3 py-1.5 rounded-lg bg-surface2 border border-line text-ink font-bold cursor-pointer hover:border-accent/60">✕</button>
             </div>
 
             <div className="bg-white text-[#172b35] border-2 border-[#52616b] rounded-md overflow-hidden p-5">
@@ -1259,8 +1259,8 @@ export const PayrollView = ({
             </div>
 
             <div className="flex justify-end gap-3 mt-5">
-              <button type="button" onClick={() => setPreviewPayslipData(null)} className="px-4 py-2 rounded-xl bg-[#193440] border border-[#34515b] text-white font-semibold cursor-pointer">Close</button>
-              <button type="button" onClick={() => downloadPayslipPDF(previewPayslipData.calc, previewPayslipData.cycle)} className="px-5 py-2 rounded-xl bg-emerald-400 text-slate-950 font-bold cursor-pointer hover:brightness-105 border-0">Download PDF</button>
+              <button type="button" onClick={() => setPreviewPayslipData(null)} className="px-4 py-2 rounded-xl bg-surface2 border border-line text-ink font-semibold cursor-pointer">Close</button>
+              <button type="button" onClick={() => downloadPayslipPDF(previewPayslipData.calc, previewPayslipData.cycle)} className="px-5 py-2 rounded-xl bg-accent text-on-accent font-bold cursor-pointer hover:brightness-105 border-0">Download PDF</button>
             </div>
           </div>
         </div>
@@ -1269,26 +1269,26 @@ export const PayrollView = ({
       {/* CREATE / CONFIRM SALARY STRUCTURE MODAL */}
       {isStructureModalOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="bg-[#10242e] border border-[#203a45] rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto font-sans text-white">
-            <div className="bg-[#142c37] border-b border-[#203a45] p-4 flex justify-between items-center sticky top-0 z-10">
+          <div className="border border-line rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto font-sans text-ink" style={{ backgroundColor: "var(--surface-dark)" }}>
+            <div className="bg-surface2 border-b border-line p-4 flex justify-between items-center sticky top-0 z-10">
               <div className="flex items-center gap-2">
-                <h3 className="font-semibold text-sm text-white font-display">
+                <h3 className="font-semibold text-sm text-ink font-display">
                   {f.isConfirmed ? "View Confirmed Salary Structure" : "Confirm & Lock Salary Structure"}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400 text-slate-950">Grade {f.grade}</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent text-on-accent">Grade {f.grade}</span>
               </div>
-              <button type="button" onClick={() => setIsStructureModalOpen(false)} className="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">×</button>
+              <button type="button" onClick={() => setIsStructureModalOpen(false)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>
             </div>
 
             <form onSubmit={handleSaveStructure} className="p-5 space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-400 mb-1">Full Name *</label>
+                  <label className="block font-semibold text-muted mb-1">Full Name *</label>
                   <input type="text" required disabled={f.isConfirmed} value={f.name}
                     onChange={(e) => handleFormFieldChange("name", e.target.value)} className={inputClass} />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-400 mb-1">Email *</label>
+                  <label className="block font-semibold text-muted mb-1">Email *</label>
                   <input type="email" required disabled={f.isConfirmed} value={f.email}
                     onChange={(e) => handleFormFieldChange("email", e.target.value)} className={inputClass} />
                 </div>
@@ -1296,30 +1296,30 @@ export const PayrollView = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-400 mb-1">Role *</label>
+                  <label className="block font-semibold text-muted mb-1">Role *</label>
                   <select disabled={f.isConfirmed} value={f.role}
                     onChange={(e) => handleFormFieldChange("role", e.target.value)} className={inputClass}>
-                    <option value="Software Engineer" className="bg-[#10242e]">Software Engineer</option>
-                    <option value="Senior Software Engineer" className="bg-[#10242e]">Senior Software Engineer</option>
-                    <option value="Frontend Developer" className="bg-[#10242e]">Frontend Developer</option>
-                    <option value="UI/UX Designer" className="bg-[#10242e]">UI/UX Designer</option>
-                    <option value="BDA" className="bg-[#10242e]">BDA</option>
-                    <option value="BDE" className="bg-[#10242e]">BDE</option>
-                    <option value="Telecaller" className="bg-[#10242e]">Telecaller</option>
+                    <option value="Software Engineer">Software Engineer</option>
+                    <option value="Senior Software Engineer">Senior Software Engineer</option>
+                    <option value="Frontend Developer">Frontend Developer</option>
+                    <option value="UI/UX Designer">UI/UX Designer</option>
+                    <option value="BDA">BDA</option>
+                    <option value="BDE">BDE</option>
+                    <option value="Telecaller">Telecaller</option>
                     {!["Software Engineer", "Senior Software Engineer", "Frontend Developer", "UI/UX Designer", "BDA", "BDE", "Telecaller"].includes(f.role) && (
-                      <option value={f.role} className="bg-[#10242e]">{f.role}</option>
+                      <option value={f.role}>{f.role}</option>
                     )}
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-400 mb-1">Department *</label>
+                  <label className="block font-semibold text-muted mb-1">Department *</label>
                   <select disabled={f.isConfirmed} value={f.department}
                     onChange={(e) => handleFormFieldChange("department", e.target.value)} className={inputClass}>
-                    <option value="Engineering" className="bg-[#10242e]">Engineering</option>
-                    <option value="Product & Design" className="bg-[#10242e]">Product & Design</option>
-                    <option value="HR & Operations" className="bg-[#10242e]">HR & Operations</option>
+                    <option value="Engineering">Engineering</option>
+                    <option value="Product & Design">Product & Design</option>
+                    <option value="HR & Operations">HR & Operations</option>
                     {!["Engineering", "Product & Design", "HR & Operations"].includes(f.department) && (
-                      <option value={f.department} className="bg-[#10242e]">{f.department}</option>
+                      <option value={f.department}>{f.department}</option>
                     )}
                   </select>
                 </div>
@@ -1327,63 +1327,63 @@ export const PayrollView = ({
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-400 mb-1">Location</label>
+                  <label className="block font-semibold text-muted mb-1">Location</label>
                   <select disabled={f.isConfirmed} value={LOCATIONS.includes(f.location) ? f.location : "Other"}
                     onChange={(e) => handleFormFieldChange("location", e.target.value)} className={inputClass}>
-                    {LOCATIONS.map((l) => <option key={l} value={l} className="bg-[#10242e]">{l}</option>)}
+                    {LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-400 mb-1">Experience (yrs)</label>
+                  <label className="block font-semibold text-muted mb-1">Experience (yrs)</label>
                   <input type="number" min="0" step="1" disabled={f.isConfirmed} value={f.experience}
                     onChange={(e) => handleFormFieldChange("experience", e.target.value)} className={inputClass} />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-400 mb-1">Package (LPA) *</label>
+                  <label className="block font-semibold text-muted mb-1">Package (LPA) *</label>
                   <input type="number" min="0" step="0.1" required disabled={f.isConfirmed} value={f.lpa}
                     onChange={(e) => handleLpaChange(e.target.value)} className={inputClass} />
                 </div>
               </div>
 
               <div className="flex items-center gap-5">
-                <label className="flex items-center gap-2 text-white cursor-pointer">
+                <label className="flex items-center gap-2 text-ink cursor-pointer">
                   <input type="checkbox" disabled={f.isConfirmed} checked={f.pfApplicable}
                     onChange={(e) => handleFormFieldChange("pfApplicable", e.target.checked)} />
                   PF applicable
                 </label>
-                <label className="flex items-center gap-2 text-white cursor-pointer">
+                <label className="flex items-center gap-2 text-ink cursor-pointer">
                   <input type="checkbox" disabled={f.isConfirmed} checked={f.ptApplicable}
                     onChange={(e) => handleFormFieldChange("ptApplicable", e.target.checked)} />
                   Professional tax applicable
                 </label>
               </div>
 
-              <div className="rounded-xl border-0 overflow-hidden bg-white/5">
-                <div className="px-3 py-2 bg-white/10 flex justify-between text-[11px] font-semibold text-slate-400 uppercase">
+              <div className="rounded-xl border border-line overflow-hidden bg-surface2">
+                <div className="px-3 py-2 bg-surface border-b border-line flex justify-between text-[11px] font-semibold text-muted uppercase">
                   <span>Breakup</span>
                   <span>Monthly / Annual</span>
                 </div>
                 <table className="w-full text-[11.5px]">
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-line/60">
                     {breakupRows.map(([label, value, strong]) => (
-                      <tr key={label} className={strong ? "bg-white/10 font-bold text-white" : "text-white"}>
+                      <tr key={label} className={strong ? "bg-surface font-bold text-ink" : "text-ink"}>
                         <td className="py-1.5 px-3">{label}</td>
                         <td className="py-1.5 px-3 text-right font-num">
-                          {formatCurrency(value || 0)} <span className="text-slate-400">/ {formatCurrency((value || 0) * 12)}</span>
+                          {formatCurrency(value || 0)} <span className="text-muted">/ {formatCurrency((value || 0) * 12)}</span>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <p className="text-[10.5px] text-slate-400">
+              <p className="text-[10.5px] text-muted">
                 CTC = Gross + Employer PF + Gratuity + Insurance. Special allowance is the balancing amount. Rates are policy settings; confirm with your CA.
               </p>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#203a45]">
-                <button type="button" onClick={() => setIsStructureModalOpen(false)} className="bg-white/5 text-white px-4 py-2 rounded-xl font-semibold border-0 cursor-pointer">Close</button>
+              <div className="flex justify-end gap-2 pt-3 border-t border-line">
+                <button type="button" onClick={() => setIsStructureModalOpen(false)} className="bg-surface2 border border-line text-ink px-4 py-2 rounded-xl font-semibold cursor-pointer">Close</button>
                 {!f.isConfirmed && (
-                  <button type="submit" className="bg-emerald-400 text-slate-950 px-4 py-2 rounded-xl font-bold cursor-pointer shadow border-0">Confirm & Lock</button>
+                  <button type="submit" className="bg-accent text-on-accent px-4 py-2 rounded-xl font-bold cursor-pointer shadow border-0">Confirm & Lock</button>
                 )}
               </div>
             </form>

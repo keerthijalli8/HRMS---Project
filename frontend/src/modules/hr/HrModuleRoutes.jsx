@@ -156,7 +156,7 @@ function HrShell() {
 
   return (
     <div className="mod-hr min-h-screen text-ink flex flex-col items-center">
-      <div className="w-full max-w-[1440px] px-4 md:px-6 py-4 flex flex-col md:flex-row gap-6">
+      <div className="w-full max-w-[1440px] px-4 md:px-6 py-2.5 flex flex-col md:flex-row gap-6">
         <Sidebar
           currentRoute={currentRoute}
           setCurrentRoute={navigateTo}
@@ -165,7 +165,7 @@ function HrShell() {
           onTriggerToast={triggerToast}
         />
 
-        <main className="flex-1 flex flex-col gap-6 min-w-0">
+        <main className="flex-1 flex flex-col gap-3 min-w-0">
           <Header
             currentRoute={currentRoute}
             currentUser={currentUser}

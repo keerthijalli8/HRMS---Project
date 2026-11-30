@@ -792,7 +792,7 @@ const ApprovalWorkspace = ({
               }}
               className={`
                 glass-card kpi-card
-                !h-[140px] !p-5
+                !h-[88px] !p-3
                 flex flex-col justify-between
                 text-left cursor-pointer transition
                 ${active ? card.activeBorder : ''}
@@ -802,7 +802,7 @@ const ApprovalWorkspace = ({
               <div className="flex items-start justify-between gap-2">
 
                 <span className={`
-                  text-xs font-medium
+                  text-[10.5px] font-semibold
                   uppercase tracking-wider
                   ${card.key === 'all'
                     ? 'text-muted'
@@ -814,15 +814,15 @@ const ApprovalWorkspace = ({
                 </span>
 
                 <Icon
-                  size={18}
+                  size={15}
                   className={`${card.color} shrink-0`}
                 />
 
               </div>
 
               <div className={`
-                text-2xl font-display
-                font-bold mt-1
+                text-lg font-display
+                font-bold mt-0.5
                 ${card.color}
               `}>
 

@@ -67,70 +67,21 @@
   --login-btn-text: #ffffff;
   --login-submit-border: transparent;
 
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
   background: var(--login-bg);
   background-size: 300% 300%;
   color: var(--login-ink);
+  color-scheme: light;
 }
 
-/* Dark Theme Overrides */
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .login-page {
-  --login-bg: linear-gradient(
-    125deg,
-    #06141c 0%,
-    #0b363e 35%,
-    #25183d 68%,
-    #2a111a 100%
-  );
-  --login-ink: #f8fafc;
-  --login-desc: #cbd5e1;
-  --login-highlight-grad: linear-gradient(90deg, #6ee7d0 0%, #e2e8f0 55%, #fda4af 100%);
-
-  --login-card-bg: rgba(9, 25, 34, 0.85);
-  --login-card-border: 1px solid rgba(255, 255, 255, 0.16);
-  --login-card-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-
-  --login-surface: rgba(255, 255, 255, 0.08);
-  --login-surface-hover: rgba(255, 255, 255, 0.13);
-  --login-surface-border: rgba(255, 255, 255, 0.16);
-  --login-feature-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  --login-feature-hover-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-
-  --login-control-bg: rgba(15, 35, 48, 0.88);
-  --login-control-border: rgba(255, 255, 255, 0.26);
-  --login-input-bg: rgba(6, 20, 28, 0.78);
-  --login-input-border: rgba(255, 255, 255, 0.22);
-  --login-input-placeholder: #94a3b8;
-
-  --login-step-bg: rgba(255, 255, 255, 0.08);
-  --login-step-border: rgba(255, 255, 255, 0.16);
-  --login-step-track: rgba(255, 255, 255, 0.14);
-  --login-step-inactive-pill: rgba(255, 255, 255, 0.14);
-
-  --login-status-bg: rgba(16, 185, 129, 0.16);
-  --login-status-border: rgba(94, 234, 212, 0.36);
-  --login-status-ink: #6ee7d0;
-  --login-status-dot: #5eead4;
-
-  --login-warn-bg: rgba(245, 158, 11, 0.2);
-  --login-warn-border: rgba(251, 191, 36, 0.45);
-  --login-warn-ink: #fde68a;
-
-  --login-bad-bg: rgba(239, 68, 68, 0.16);
-  --login-bad-border: rgba(252, 165, 165, 0.42);
-  --login-bad-ink: #fecaca;
-
-  --login-good-ink: #6ee7d0;
-  --login-stat-bg: rgba(255, 255, 255, 0.08);
-  --login-stat-border: rgba(255, 255, 255, 0.16);
-  --login-tip-bg: rgba(255, 255, 255, 0.07);
-  --login-tip-border: rgba(255, 255, 255, 0.16);
-  --login-security-bg: rgba(94, 234, 212, 0.08);
-  --login-security-border: rgba(94, 234, 212, 0.22);
-  --login-overlay-bg: rgba(6, 20, 28, 0.86);
-  --login-footer-border: rgba(255, 255, 255, 0.14);
-  --login-link: #fca5a5;
-  --login-btn-text: #ffffff;
-  --login-submit-border: rgba(94, 234, 212, 0.28);
+.login-page h1,
+.login-page h2 {
+  font-family: var(--font-display);
 }
 
 .login-highlight-text {

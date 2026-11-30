@@ -1414,7 +1414,7 @@ export const Tasks = () => {
             type="button"
             aria-pressed={statusFilter === kpi.filter}
             onClick={() => setStatusFilter(kpi.filter)}
-            className={`glass-card kpi-card !h-[140px] !p-5 flex flex-col justify-between text-left cursor-pointer transition ${
+            className={`glass-card kpi-card !h-[84px] !p-3 flex flex-col justify-between text-left cursor-pointer transition ${
               statusFilter === kpi.filter
                 ? kpi.border
                 : ''
@@ -1425,7 +1425,7 @@ export const Tasks = () => {
               {kpi.label}
             </span>
 
-            <div className={`mt-1 font-display text-[clamp(18px,1.6vw,22px)] font-bold leading-none tabular-nums ${kpi.tone}`}>
+            <div className={`mt-1 font-display text-[clamp(16px,1.35vw,19px)] font-bold leading-none tabular-nums ${kpi.tone}`}>
               {kpi.value}
             </div>
 

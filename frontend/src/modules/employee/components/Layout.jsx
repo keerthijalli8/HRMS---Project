@@ -29,9 +29,9 @@ export function Layout({ children, title }) {
       <div className="flex flex-col md:grid md:grid-cols-[var(--rail)_minmax(0,1fr)] md:gap-6">
         <Rail />
 
-        <main className="flex-1 min-w-0 py-2 pb-12">
+        <main className="flex-1 min-w-0 py-1.5 pb-10">
           <Header title={title} />
-          <div className="mt-2">{children}</div>
+          <div className="mt-1">{children}</div>
         </main>
       </div>
     </div>

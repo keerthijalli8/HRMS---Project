@@ -6,24 +6,16 @@ import {
   EyeOff,
   Lock,
   User,
-  ShieldCheck,
-  Camera,
   ArrowLeft,
   RefreshCw,
   AlertCircle,
   AlertTriangle,
-  CalendarCheck,
-  FileText,
-  Sun,
-  Moon,
   Globe,
   HelpCircle,
   Mail,
-  CheckCircle2,
-  Sparkles
+  CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
-import { useTheme } from '../../../context/ThemeContext.jsx';
 import { getHomeRouteForRoles } from '../../../auth/roles.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { WebcamCapture } from '../components/WebcamCapture.jsx';
@@ -178,19 +170,9 @@ export function Login() {
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
 
-  // Localization & Theme state
+  // Localization state
   const [lang, setLang] = useState('en');
-  const { theme, toggleTheme } = useTheme();
   const t = i18n[lang] || i18n.en;
-
-  // Rotating announcement / tip index (every 5 seconds)
-  const [tipIndex, setTipIndex] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTipIndex((prev) => (prev + 1) % (t.tips?.length || 4));
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [t.tips?.length]);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -583,12 +565,13 @@ export function Login() {
       ? 'step-face'
       : 'step-credentials';
 
-  const activeTip = t.tips?.[tipIndex % (t.tips?.length || 1)] || t.tips?.[0];
-
   return (
-    <div className="login-page min-h-[100dvh] lg:h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden overflow-y-auto lg:overflow-hidden relative select-none">
+    <div
+      data-theme="light"
+      className="login-page min-h-[100dvh] lg:h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden overflow-y-auto lg:overflow-hidden relative select-none"
+    >
       {/* ======================================================================
-          TOP BAR: HIGH-CONTRAST LANGUAGE SELECTOR & THEME TOGGLE
+          TOP BAR: HIGH-CONTRAST LANGUAGE SELECTOR
           ====================================================================== */}
       <header className="w-full max-w-6xl mx-auto px-4 sm:px-5 py-[clamp(6px,1vh,12px)] flex items-center justify-end gap-2.5 z-20 flex-shrink-0">
         {/* Language Selector */}
@@ -608,38 +591,17 @@ export function Login() {
             aria-label="Language selector"
             className="login-control text-[clamp(11.5px,1.25vh,12.5px)] font-bold pl-7 pr-6 py-[clamp(4px,0.7vh,6px)] rounded-full appearance-none cursor-pointer transition-colors"
           >
-            <option value="en" className="bg-bg text-ink">
+            <option value="en" className="bg-white text-slate-900">
               English
             </option>
-            <option value="hi" className="bg-bg text-ink">
+            <option value="hi" className="bg-white text-slate-900">
               हिन्दी (Hindi)
             </option>
-            <option value="te" className="bg-bg text-ink">
+            <option value="te" className="bg-white text-slate-900">
               తెలుగు (Telugu)
             </option>
           </select>
         </div>
-
-        {/* Theme Toggle */}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-          aria-pressed={theme === 'light'}
-          className="login-control text-[clamp(11.5px,1.25vh,12.5px)] font-bold px-3 py-[clamp(4px,0.7vh,6px)] rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-        >
-          {theme === 'dark' ? (
-            <>
-              <Moon className="w-3.5 h-3.5" style={{ color: 'var(--login-status-dot)' }} />
-              <span>Dark</span>
-            </>
-          ) : (
-            <>
-              <Sun className="w-3.5 h-3.5" style={{ color: 'var(--login-warn-ink)' }} />
-              <span>Light</span>
-            </>
-          )}
-        </button>
       </header>
 
       {/* ======================================================================
@@ -651,125 +613,24 @@ export function Login() {
               OVERVIEW & FEATURE CARDS (MOBILE ORDER 2, DESKTOP ORDER 1)
               ================================================================== */}
           <section
-            className="order-2 lg:order-1 flex flex-col self-start justify-start gap-[clamp(8px,1.4vh,15px)] py-1 min-w-0"
+            className="order-2 lg:order-1 flex flex-col self-center justify-center gap-[clamp(10px,1.8vh,18px)] py-1 min-w-0"
             aria-label="Technomold Overview"
           >
             {/* Technomold Animated Slide-Reveal Brand Logo */}
             <TechnomoldRevealLogo
-              theme={theme}
+              theme="light"
               className="h-[clamp(66px,9.5vh,104px)] w-auto max-w-full"
             />
 
-            {/* Headline, Subtitle & Stats Strip */}
-            <div className="flex flex-col gap-[clamp(4px,0.75vh,8px)]">
-              <h1 className="font-display font-extrabold text-[clamp(22px,3.2vh,34px)] login-ink leading-[1.12] tracking-tight">
+            {/* Headline & Subtitle */}
+            <div className="flex flex-col gap-[clamp(6px,0.85vh,10px)]">
+              <h1 className="font-display font-bold text-[clamp(24px,3.2vh,36px)] login-ink leading-[1.16] tracking-[-0.025em]">
                 {t.heroHeadline} <br />
                 <span className="login-highlight-text">{t.heroHeadlineHighlight}</span>
               </h1>
-              <p className="text-[clamp(12px,1.45vh,13.5px)] login-desc font-medium leading-relaxed max-w-md">
+              <p className="text-[clamp(13px,1.5vh,14.5px)] login-desc font-normal leading-relaxed max-w-md">
                 {t.heroSubtitle}
               </p>
-
-              {/* Stats Strip */}
-              <div
-                className="login-stats-strip inline-flex items-center self-start px-3 py-1 rounded-full text-[clamp(11px,1.25vh,12px)] font-bold tracking-tight mt-0.5"
-                aria-label="Platform highlights"
-              >
-                <span>{t.statsStrip}</span>
-              </div>
-            </div>
-
-            {/* 3 Feature Cards (lift on hover) */}
-            <div className="flex flex-col gap-[clamp(5px,0.85vh,8px)]" role="list">
-              {/* Feature 1: Face Attendance */}
-              <div
-                role="listitem"
-                className="login-feature-card flex items-center gap-3 rounded-xl px-3 py-[clamp(6px,0.9vh,9px)]"
-              >
-                <div
-                  className="w-[clamp(28px,3.5vh,32px)] h-[clamp(28px,3.5vh,32px)] rounded-lg flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor: 'rgba(230, 51, 41, 0.12)',
-                    border: '1px solid rgba(230, 51, 41, 0.3)',
-                    color: 'var(--brand-red)'
-                  }}
-                >
-                  <Camera className="w-[clamp(15px,1.9vh,17px)] h-[clamp(15px,1.9vh,17px)]" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold login-ink leading-tight">
-                    {t.featFaceTitle}
-                  </span>
-                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] login-desc leading-snug">
-                    {t.featFaceDesc}
-                  </span>
-                </div>
-              </div>
-
-              {/* Feature 2: Leave & Approvals */}
-              <div
-                role="listitem"
-                className="login-feature-card flex items-center gap-3 rounded-xl px-3 py-[clamp(6px,0.9vh,9px)]"
-              >
-                <div
-                  className="w-[clamp(28px,3.5vh,32px)] h-[clamp(28px,3.5vh,32px)] rounded-lg flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor: 'rgba(5, 46, 43, 0.12)',
-                    border: '1px solid rgba(5, 46, 43, 0.28)',
-                    color: 'var(--login-ink)'
-                  }}
-                >
-                  <CalendarCheck className="w-[clamp(15px,1.9vh,17px)] h-[clamp(15px,1.9vh,17px)]" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold login-ink leading-tight">
-                    {t.featLeaveTitle}
-                  </span>
-                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] login-desc leading-snug">
-                    {t.featLeaveDesc}
-                  </span>
-                </div>
-              </div>
-
-              {/* Feature 3: Payslips */}
-              <div
-                role="listitem"
-                className="login-feature-card flex items-center gap-3 rounded-xl px-3 py-[clamp(6px,0.9vh,9px)]"
-              >
-                <div
-                  className="w-[clamp(28px,3.5vh,32px)] h-[clamp(28px,3.5vh,32px)] rounded-lg flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor: 'var(--login-status-bg)',
-                    border: '1px solid var(--login-status-border)',
-                    color: 'var(--login-status-ink)'
-                  }}
-                >
-                  <FileText className="w-[clamp(15px,1.9vh,17px)] h-[clamp(15px,1.9vh,17px)]" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[clamp(11.5px,1.35vh,12.5px)] font-bold login-ink leading-tight">
-                    {t.featPayTitle}
-                  </span>
-                  <span className="text-[clamp(10.5px,1.2vh,11.5px)] login-desc leading-snug">
-                    {t.featPayDesc}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Rotating Announcement / Security Tip Line */}
-            <div
-              className="login-tip-banner rounded-xl px-3 py-1.5 flex items-center gap-2 text-[clamp(10.5px,1.2vh,11.5px)] font-medium min-h-[30px]"
-              aria-live="polite"
-            >
-              <Sparkles
-                className="w-3.5 h-3.5 shrink-0"
-                style={{ color: 'var(--brand-red)' }}
-                aria-hidden="true"
-              />
-              <span key={tipIndex} className="login-tip-fade truncate">
-                {activeTip}
-              </span>
             </div>
 
             {/* Left Panel Footer */}
@@ -958,7 +819,7 @@ export function Login() {
               {/* Card Header */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <h2 className="font-display font-extrabold text-[clamp(16px,2.1vh,20px)] login-ink tracking-tight">
+                  <h2 className="font-display font-bold text-[clamp(18px,2.1vh,22px)] login-ink leading-snug tracking-[-0.018em]">
                     {forgotState.active
                       ? forgotState.step === 'email'
                         ? 'Forgot Password'
@@ -969,7 +830,7 @@ export function Login() {
                         ? 'Step 2: Face Verification'
                         : t.cardTitle}
                   </h2>
-                  <p className="text-[clamp(11px,1.25vh,12px)] login-desc font-medium leading-tight">
+                  <p className="text-[clamp(12px,1.3vh,13px)] login-desc font-normal leading-snug">
                     {forgotState.active
                       ? forgotState.step === 'email'
                         ? 'Enter your registered work email to receive a 6-digit verification code.'
@@ -1343,7 +1204,7 @@ export function Login() {
                     <div className="flex flex-col gap-1">
                       <label
                         htmlFor="workEmail"
-                        className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
+                        className="text-[clamp(11.5px,1.3vh,12.5px)] font-semibold login-ink"
                       >
                         {t.labelEmail}
                       </label>
@@ -1403,7 +1264,7 @@ export function Login() {
                     <div className="flex flex-col gap-1">
                       <label
                         htmlFor="workPassword"
-                        className="text-[clamp(11px,1.25vh,12px)] font-bold login-ink"
+                        className="text-[clamp(11.5px,1.3vh,12.5px)] font-semibold login-ink"
                       >
                         {t.labelPassword}
                       </label>
@@ -1518,8 +1379,8 @@ export function Login() {
                           className="mt-0.5 rounded cursor-pointer accent-[#e63329]"
                         />
                         <div className="flex flex-col leading-tight">
-                          <span className="font-bold login-ink">{t.rememberTitle}</span>
-                          <span className="text-[10px] login-desc">{t.rememberSub}</span>
+                          <span className="font-semibold login-ink">{t.rememberTitle}</span>
+                          <span className="text-[10.5px] login-desc">{t.rememberSub}</span>
                         </div>
                       </label>
 
@@ -1546,7 +1407,7 @@ export function Login() {
                             timer: 0
                           });
                         }}
-                        className="login-link text-[clamp(11px,1.2vh,12px)] font-bold hover:underline whitespace-nowrap cursor-pointer rounded px-0.5"
+                        className="login-link text-[clamp(11.5px,1.25vh,12.5px)] font-semibold hover:underline whitespace-nowrap cursor-pointer rounded px-0.5"
                       >
                         {t.forgotPassword}
                       </a>
@@ -1557,33 +1418,13 @@ export function Login() {
                       type="submit"
                       disabled={loading}
                       aria-busy={loading}
-                      className="login-submit-btn w-full font-bold text-[clamp(12.5px,1.45vh,14px)] py-[clamp(8px,1.15vh,11px)] px-4 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                      className="login-submit-btn w-full font-semibold text-[clamp(13px,1.45vh,14px)] py-[clamp(8px,1.15vh,11px)] px-4 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {loading && (
                         <RefreshCw className="w-4 h-4 login-spinner shrink-0" aria-hidden="true" />
                       )}
                       <span>{loading ? 'Verifying...' : t.btnSubmit}</span>
                     </button>
-
-                    {/* Security Badge Near Button */}
-                    <div className="login-security-badge rounded-lg px-2.5 py-1.5 flex items-center justify-center gap-1.5 text-[clamp(10.5px,1.15vh,11.5px)] font-semibold text-center">
-                      <ShieldCheck
-                        className="w-3.5 h-3.5 shrink-0"
-                        style={{ color: 'var(--login-good-ink)' }}
-                        aria-hidden="true"
-                      />
-                      <span>{t.securityBadge}</span>
-                    </div>
-
-                    {/* Camera Notice Under Button */}
-                    <div className="flex items-center justify-center gap-1.5 text-[clamp(10px,1.15vh,11px)] login-desc text-center">
-                      <Camera
-                        className="w-3 h-3 shrink-0"
-                        style={{ color: 'var(--brand-red)' }}
-                        aria-hidden="true"
-                      />
-                      <span>{t.cameraNotice}</span>
-                    </div>
                   </form>
                 ) : (
                   /* STEP 2: 2FA LIVE FACE VERIFICATION */

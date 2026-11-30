@@ -1336,21 +1336,21 @@ const ReportCard = ({
   description
 }) => (
   <div className="
-    rounded-2xl bg-surface
-    border border-line p-5
+    kpi-card rounded-xl bg-surface
+    border border-line p-3
   ">
 
     <div className="
-      flex items-center justify-between gap-3
+      flex items-center justify-between gap-2
     ">
 
       <div className="
-        w-11 h-11 rounded-xl
+        w-8 h-8 rounded-lg
         bg-surface2 border border-line
         flex items-center justify-center
       ">
 
-        <Icon className={`w-5 h-5 ${color}`} />
+        <Icon className={`w-4 h-4 ${color}`} />
 
       </div>
 
@@ -1359,20 +1359,20 @@ const ReportCard = ({
     </div>
 
     <p className="
-      mt-4 text-sm text-muted
+      mt-2 text-xs text-muted
     ">
       {title}
     </p>
 
     <p className="
-      mt-1 text-2xl font-bold text-ink
+      mt-0.5 text-lg font-bold text-ink
     ">
       {displayValue(value)}
     </p>
 
     {description && (
       <p className="
-        mt-2 text-xs text-muted
+        mt-1 text-[11px] text-muted
       ">
         {description}
       </p>
@@ -2251,7 +2251,7 @@ leave: [
 
       <div className="
         grid grid-cols-1 sm:grid-cols-2
-        xl:grid-cols-4 gap-4
+        xl:grid-cols-4 gap-3
       ">
 
         {summary.map(item => (

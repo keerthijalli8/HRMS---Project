@@ -45,7 +45,7 @@ function ItAdminShell() {
 
       <main
         id="main-content"
-        className="flex flex-col gap-6 min-w-0 pb-12 pt-4"
+        className="flex flex-col gap-3 min-w-0 pb-12 pt-2"
         tabIndex={-1}
       >
         <Header />

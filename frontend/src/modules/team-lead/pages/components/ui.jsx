@@ -36,8 +36,8 @@ export function Pagination({ currentPage = 1, totalItems = 0, pageSize = 10, onP
 }
 
 export function Kpis({ items = [], onItemClick }) {
-  return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">{items.map((item, index) => {
+  return <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">{items.map((item, index) => {
     const [title, value, sub, active] = item;
-    return <button key={`${title}-${index}`} type="button" onClick={() => onItemClick?.({ title, value, sub, active })} aria-pressed={!!active} className={`glass-card min-w-0 p-3 text-left transition hover:border-accent/50 ${active ? 'border-accent/60' : ''}`}><span className="block truncate text-[10px] font-bold uppercase text-muted">{title}</span><b className="mt-1 block truncate font-display text-lg text-ink">{value}</b><small className="text-muted">{sub}</small></button>;
+    return <button key={`${title}-${index}`} type="button" onClick={() => onItemClick?.({ title, value, sub, active })} aria-pressed={!!active} className={`glass-card kpi-card min-w-0 !p-2.5 text-left transition hover:border-accent/50 ${active ? 'border-accent/60' : ''}`}><span className="block truncate text-[10px] font-bold uppercase text-muted">{title}</span><b className="mt-0.5 block truncate font-display text-base text-ink">{value}</b><small className="text-[11px] text-muted">{sub}</small></button>;
   })}</div>;
 }

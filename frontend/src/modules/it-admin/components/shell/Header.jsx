@@ -87,10 +87,10 @@ export function Header() {
 
   return (
     <header
-      className="relative z-30 flex w-full min-w-0 flex-col gap-2 py-3 border-b border-line/30"
+      className="relative z-30 flex w-full min-w-0 flex-col gap-1.5 py-1.5 border-b border-line/30"
     >
 
-      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
 
         {/* ================================================
             ACTIVE PAGE TITLE
@@ -100,11 +100,11 @@ export function Header() {
 
           <h1
             style={{
-              fontSize: 'clamp(20px, 2.6vw, 32px)',
+              fontSize: 'clamp(18px, 1.55vw, 22px)',
               lineHeight: 1.15,
               textWrap: 'balance',
             }}
-            className="font-display font-bold text-ink tracking-tight"
+            className="font-display font-bold text-ink tracking-tight whitespace-nowrap"
           >
 
             {pageTitle}
@@ -117,13 +117,13 @@ export function Header() {
             COMMON HEADER ACTIONS
         ================================================= */}
 
-        <div className="ml-auto flex min-w-0 max-w-full flex-1 flex-wrap items-center justify-end gap-x-2 gap-y-2">
+        <div className="ml-auto flex min-w-0 max-w-full flex-1 flex-wrap xl:flex-nowrap items-center justify-end gap-x-2 gap-y-1.5">
 
           {/* ==============================================
               GLOBAL SEARCH
           =============================================== */}
 
-          <div className="flex min-w-[140px] max-w-[260px] flex-1 items-center">
+          <div className="flex min-w-[130px] max-w-[200px] flex-1 items-center">
 
             <GlobalSearch />
 

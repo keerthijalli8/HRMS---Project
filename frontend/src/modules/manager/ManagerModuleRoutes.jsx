@@ -319,7 +319,7 @@ function ManagerAppContent() {
       />
 
       {/* 2. Main Workspace Layout */}
-      <div className="flex-1 min-w-0 flex flex-col px-3 sm:px-6 md:px-8 py-4 md:py-6 gap-[var(--gap)]">
+      <div className="flex-1 min-w-0 flex flex-col px-3 sm:px-6 md:px-8 py-2 md:py-2.5 gap-3">
         <Header
           pageTitle={pageTitle}
           searchQuery={searchQuery}

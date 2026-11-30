@@ -1684,7 +1684,7 @@ const TeamLeadDashboard = () => {
           grid grid-cols-1
           sm:grid-cols-2
           xl:grid-cols-4
-          gap-4 items-stretch
+          gap-3 items-stretch
         ">
           {visibleKpiCards.map(card => (
             <KPICard

@@ -1596,8 +1596,8 @@ export const TeamCalendar = ({
                 )
               }
               className={`
-                rounded-2xl border bg-surface
-                p-4 text-left transition
+                kpi-card rounded-xl border bg-surface
+                p-3 text-left transition
                 hover:border-accent/40
 
                 ${
@@ -1614,20 +1614,20 @@ export const TeamCalendar = ({
               ">
 
                 <div className={`
-                  flex h-10 w-10
+                  flex h-8 w-8
                   items-center justify-center
-                  rounded-xl
+                  rounded-lg
                   ${style.background}
                 `}>
 
                   <Icon className={`
-                    h-5 w-5 ${style.color}
+                    h-4 w-4 ${style.color}
                   `} />
 
                 </div>
 
                 <span className="
-                  text-[11px] text-muted
+                  text-[10.5px] text-muted
                 ">
 
                   {monthLabel}
@@ -1637,7 +1637,7 @@ export const TeamCalendar = ({
               </div>
 
               <p className="
-                mt-3 text-sm text-muted
+                mt-2 text-xs text-muted
               ">
 
                 {item.title}
@@ -1645,7 +1645,7 @@ export const TeamCalendar = ({
               </p>
 
               <p className="
-                mt-1 text-2xl
+                mt-0.5 text-lg
                 font-bold text-ink
                 tabular-nums
               ">

@@ -1298,7 +1298,7 @@ export const LeaveManagement = () => {
 
             className={`
               glass-card kpi-card
-              !min-h-[132px] !p-4
+              !min-h-[88px] !p-3
               flex flex-col justify-between
               text-left cursor-pointer transition
 
@@ -1309,20 +1309,20 @@ export const LeaveManagement = () => {
           >
 
             <span className={`
-              text-xs font-medium uppercase
+              text-[10px] font-semibold uppercase
               tracking-wider ${card.color}
             `}>
               {card.label}
             </span>
 
             <div className={`
-              font-data text-2xl font-bold
+              font-data text-lg font-bold
               tabular-nums ${card.color}
             `}>
               {card.value}
             </div>
 
-            <span className="text-xs text-muted">
+            <span className="text-[11px] text-muted truncate">
               {card.caption}
             </span>
 

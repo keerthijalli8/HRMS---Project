@@ -174,24 +174,24 @@ const MetricCard = ({
   color = 'text-ink'
 }) => (
   <div className="
-    glass-card !p-4 min-w-0
+    glass-card kpi-card !p-3 min-w-0
     !flex !flex-col !items-start
-    !justify-between !gap-3
+    !justify-between !gap-1.5
   ">
 
-    <span className="text-xs font-medium text-muted">
+    <span className="text-[11px] font-medium text-muted">
       {label}
     </span>
 
     <span className={`
-      text-xl sm:text-2xl font-bold
+      text-base sm:text-lg font-bold
       tabular-nums break-words ${color}
     `}>
       {value}
     </span>
 
     {caption && (
-      <span className="text-xs text-muted">
+      <span className="text-[11px] text-muted">
         {caption}
       </span>
     )}

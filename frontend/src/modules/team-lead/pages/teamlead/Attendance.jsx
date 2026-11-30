@@ -1920,7 +1920,7 @@ export const Attendance = () => {
             }
             className={`
               glass-card kpi-card
-              !h-[125px] !p-4
+              !h-[88px] !p-3
               flex flex-col justify-between
               text-left cursor-pointer transition
 
@@ -1930,20 +1930,20 @@ export const Attendance = () => {
             `}
           >
             <span className={`
-              text-xs font-medium uppercase
+              text-[10px] font-semibold uppercase
               tracking-wider ${card.color}
             `}>
               {card.label}
             </span>
 
             <div className={`
-              text-2xl font-data font-bold
+              text-lg font-data font-bold
               tabular-nums ${card.color}
             `}>
               {card.value}
             </div>
 
-            <span className="text-xs text-muted">
+            <span className="text-[11px] text-muted truncate">
               {card.caption}
             </span>
           </button>

@@ -78,16 +78,16 @@ export const KPICard = ({
         flex
         w-full
         min-w-0
-        min-h-[128px]
+        min-h-[84px]
         flex-col
         justify-between
         overflow-hidden
-        rounded-[20px]
+        rounded-[14px]
         border
         border-white/[0.09]
         bg-surface
-        px-5
-        py-4
+        px-3.5
+        py-2.5
         text-left
         font-body
         backdrop-blur-xl
@@ -113,7 +113,7 @@ export const KPICard = ({
 
       <div className="
         flex min-w-0 items-center
-        justify-between gap-3
+        justify-between gap-2
       ">
 
         <span
@@ -125,7 +125,7 @@ export const KPICard = ({
             text-[10px]
             font-semibold
             uppercase
-            leading-relaxed
+            leading-snug
             tracking-[0.08em]
             text-muted
           "
@@ -138,12 +138,12 @@ export const KPICard = ({
           <span
             className={`
               flex
-              h-9
-              w-9
+              h-7
+              w-7
               shrink-0
               items-center
               justify-center
-              rounded-xl
+              rounded-lg
               border
               ${theme.text}
             `}
@@ -153,7 +153,7 @@ export const KPICard = ({
             }}
           >
             <Icon
-              size={19}
+              size={15}
               strokeWidth={1.6}
               aria-hidden="true"
             />
@@ -167,13 +167,13 @@ export const KPICard = ({
       ==================================================== */}
 
       <div className="
-        mt-2
+        mt-1
         flex
         min-w-0
         flex-wrap
         items-center
         justify-between
-        gap-2
+        gap-1.5
       ">
 
         <span
@@ -192,7 +192,7 @@ export const KPICard = ({
           style={{
             fontFamily:
               "var(--font-display, 'Syne', sans-serif)",
-            fontSize: 'clamp(18px, 1.6vw, 22px)'
+            fontSize: 'clamp(16px, 1.35vw, 19px)'
           }}
         >
           {value ?? '—'}
@@ -205,10 +205,10 @@ export const KPICard = ({
             className="
               rounded-md
               border
-              px-2
-              py-1
+              px-1.5
+              py-0.5
               font-body
-              text-[11px]
+              text-[10px]
               font-medium
               text-good
             "
@@ -233,13 +233,13 @@ export const KPICard = ({
         <span
           className={`
             kpi-description
-            mt-1.5
+            mt-1
             block
             break-words
             font-body
-            text-[13px]
+            text-[11.5px]
             font-normal
-            leading-relaxed
+            leading-snug
 
             ${color === 'accent'
               ? 'text-muted'

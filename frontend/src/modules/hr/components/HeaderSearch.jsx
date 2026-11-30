@@ -415,7 +415,7 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
       {/* ================= DESKTOP SEARCH BAR (>= 1024px) ================= */}
       <div
         ref={containerRef}
-        className={`relative hidden lg:flex flex-[1_1_320px] min-w-[200px] max-w-[320px] xl:max-w-[480px] h-[44px] ${className}`}
+        className={`relative hidden lg:flex w-full min-w-0 items-center h-9 ${className}`}
       >
         <div className="relative w-full h-9 flex items-center bg-surface2 border border-line focus-within:border-accent rounded-full px-3 transition-all">
           <Icon name="search" className="w-4 h-4 text-muted group-focus-within:text-accent transition-colors shrink-0 mr-2" />
@@ -433,7 +433,7 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
             }}
             onKeyDown={handleKeyDown}
             placeholder="Search modules..."
-            className="bg-transparent text-ink placeholder:text-muted/70 text-xs focus:outline-none w-full"
+            className="bg-transparent text-ink placeholder:text-muted/70 text-xs focus:outline-none w-full min-w-0"
             aria-label="Search modules..."
             aria-autocomplete="list"
             aria-expanded={isOpen && Boolean(query.trim())}
@@ -460,7 +460,7 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
         {isOpen && query.trim() && (
           <div
             ref={resultsListRef}
-            className="absolute top-full left-0 right-0 mt-2 bg-card-bg backdrop-blur-2xl border border-line rounded-2xl p-2.5 shadow-2xl z-50 max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2 flex flex-col gap-2"
+            className="absolute top-full right-0 mt-2 w-72 max-w-[90vw] bg-card-bg backdrop-blur-2xl border border-line rounded-2xl p-2.5 shadow-2xl z-50 max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2 flex flex-col gap-2"
             role="listbox"
           >
             {searchResults.totalCount === 0 ? (

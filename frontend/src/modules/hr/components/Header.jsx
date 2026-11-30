@@ -112,7 +112,7 @@ export const Header = ({
 
   // Render Attendance Controls: [Check-In Live Time] -> [Break] -> [Check Out / Checked Out] (Without Reset button)
   const renderAttendanceControls = () => (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 shrink-0">
       {hasCheckedOutToday ? (
         <div
           title={`Checked out at ${checkOutFormatted} • Total Break: ${formattedBreak}`}
@@ -180,21 +180,21 @@ export const Header = ({
   );
 
   return (
-    <header className="flex flex-col gap-3 py-3 border-b border-line/30 z-30 relative w-full box-border min-w-0 overflow-visible">
+    <header className="flex flex-col gap-2 py-1.5 border-b border-line/30 z-30 relative w-full box-border min-w-0 overflow-visible">
 
       {/* ================= DESKTOP LAYOUT (>= 640px) ================= */}
-      <div className="hidden sm:flex items-center justify-between gap-4 w-full min-w-0">
+      <div className="hidden sm:flex items-center justify-between gap-3 w-full min-w-0">
 
         {/* LEFT: Page h1 */}
-        <h1 className="font-display font-bold text-[clamp(20px,2.6vw,32px)] text-ink leading-tight tracking-tight truncate">
+        <h1 className="font-display font-bold text-[clamp(18px,1.55vw,22px)] text-ink leading-tight tracking-tight truncate whitespace-nowrap">
           {pageTitle}
         </h1>
 
         {/* RIGHT: Switcher + Search + Attendance + Notifications + Circular Profile */}
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap justify-end">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap xl:flex-nowrap justify-end">
           <DashboardSwitcher />
 
-          <div className="w-48 lg:w-64 min-w-[160px]">
+          <div className="hidden lg:block w-48 xl:w-52 shrink-0">
             <HeaderSearch onNavigate={onNavigate} />
           </div>
 

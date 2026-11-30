@@ -2391,7 +2391,7 @@ export const Performance = () => {
 
         {/* KPI CARDS */}
 
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 pt-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 pt-2.5">
 
           {[
             {
@@ -2428,16 +2428,16 @@ export const Performance = () => {
 
             <div
               key={card.label}
-              className="kpi-card h-[125px] rounded-xl bg-surface2/50 border border-line/40 p-4 text-center flex flex-col justify-between"
+              className="kpi-card h-[88px] rounded-xl bg-surface2/50 border border-line/40 p-3 text-center flex flex-col justify-between"
             >
 
-              <span className="text-xs text-muted uppercase font-medium tracking-wider">
+              <span className="text-[10px] text-muted uppercase font-semibold tracking-wider">
 
                 {card.label}
 
               </span>
 
-              <div className={`font-display font-bold text-2xl ${card.color}`}>
+              <div className={`font-display font-bold text-lg ${card.color}`}>
 
                 {card.value}
 

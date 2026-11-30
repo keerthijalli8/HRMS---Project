@@ -6,7 +6,7 @@ import {
 } from "../utils/companyPortal";
 import superAdminEmblem from "/technomold-emblem.png";
 
-const SUPER_ADMIN_DOCUMENT_TITLE = "Technomold IT Solutions";
+const SUPER_ADMIN_DOCUMENT_TITLE = "Technomold IT Solutions - Enterprise IT Services";
 const APP_FAVICON_ID = "app-favicon";
 
 function getCompanyBranding() {

@@ -674,19 +674,19 @@ export default function EmployeeTimesheet({
             aria-pressed={filter === key}
             onClick={() => setFilter(key)}
             className={`
-              rounded-xl border
-              bg-surface2/35 p-4 text-left
+              kpi-card rounded-xl border
+              bg-surface2/35 p-3 text-left
               ${filter === key
                 ? 'border-accent'
                 : 'border-line/50'}
             `}
           >
 
-            <p className="text-xs text-muted">
+            <p className="text-[11px] text-muted">
               {label}
             </p>
 
-            <p className={`mt-2 text-2xl font-bold ${color}`}>
+            <p className={`mt-1 text-lg font-bold ${color}`}>
 
               {requests.filter(item =>
                 normalize(item.status) === key

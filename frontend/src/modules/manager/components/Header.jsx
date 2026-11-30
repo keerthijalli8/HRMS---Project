@@ -58,23 +58,23 @@ export default function Header({
   }, [searchQuery]);
 
   return (
-    <header className="flex flex-col gap-2.5 pb-3 border-b border-line/40 pt-1">
+    <header className="flex flex-col gap-2 pb-2 border-b border-line/40 pt-0.5">
       {/* Main Title & Action Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex flex-col gap-1 min-w-0 shrink">
           {/* Page H1 */}
           <h1
-            className="font-display font-bold text-ink tracking-tight leading-tight truncate sm:overflow-visible sm:whitespace-normal"
-            style={{ fontSize: 'clamp(20px, 2.6vw, 32px)' }}
+            className="font-display font-bold text-ink tracking-tight leading-tight truncate whitespace-nowrap"
+            style={{ fontSize: 'clamp(18px, 1.55vw, 22px)' }}
           >
             {pageTitle}
           </h1>
         </div>
 
         {/* Search, Punch Control, Notifications & Account */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 flex-nowrap justify-between sm:justify-end">
+        <div className="flex items-center gap-2 shrink-0 flex-nowrap justify-between sm:justify-end">
           {/* Global Search Input with Live Dropdown & Keyboard Shortcut */}
-          <div className="relative flex-1 sm:flex-initial w-auto sm:w-56 md:w-64 lg:w-72 xl:w-80 min-w-[120px]" ref={searchContainerRef}>
+          <div className="relative flex-1 sm:flex-initial w-auto sm:w-44 md:w-48 lg:w-52 xl:w-56 min-w-[120px]" ref={searchContainerRef}>
             <Search
               size={14}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"

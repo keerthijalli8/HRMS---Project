@@ -365,10 +365,9 @@ const AccountWorkspace = ({
             min-w-0
             flex-1
             flex-col
-            px-4
-            sm:px-5
-            lg:px-6
-            xl:px-7
+            px-3
+            sm:px-4
+            lg:px-5
           ">
 
             {/* ==============================================
@@ -380,8 +379,8 @@ const AccountWorkspace = ({
               z-30
               w-full
               min-w-0
-              pt-3
-              pb-3
+              pt-1.5
+              pb-1.5
             ">
 
               <Header
@@ -399,7 +398,7 @@ const AccountWorkspace = ({
             ============================================== */}
 
             <div className="
-              mb-5
+              mb-3
               h-px
               w-full
               shrink-0

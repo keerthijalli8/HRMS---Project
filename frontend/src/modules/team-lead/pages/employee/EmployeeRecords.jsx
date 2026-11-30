@@ -2346,13 +2346,13 @@ export const EmployeeAttendance = () => {
         {monthlySummary.map(([label, value]) => (
           <article
             key={label}
-            className={`${cardClass} kpi-card !h-[140px] !p-5 flex flex-col justify-between`}
+            className={`${cardClass} kpi-card !h-[84px] !p-3 flex flex-col justify-between`}
           >
             <p className={eyebrowClass}>
               {label}
             </p>
 
-            <p className="mt-3 font-data text-2xl font-bold text-ink">
+            <p className="mt-1 font-data text-lg font-bold text-ink">
               {value}
             </p>
           </article>
@@ -2638,23 +2638,23 @@ const LeaveBalanceCard = ({
 
   return (
     <article
-      className={`${cardClass} kpi-card !min-h-[140px] !p-5 flex flex-col justify-between`}
+      className={`${cardClass} kpi-card !min-h-[92px] !p-3 flex flex-col justify-between`}
     >
       <div className="flex items-center justify-between gap-2">
         <p className={eyebrowClass}>
           {label}
         </p>
 
-        <CalendarDays className="h-4 w-4 text-accent" />
+        <CalendarDays className="h-3.5 w-3.5 text-accent" />
       </div>
 
-      <p className="mt-3 font-data text-2xl font-bold text-ink">
+      <p className="mt-1 font-data text-lg font-bold text-ink">
         {remaining !== null
           ? `${remaining} days`
           : '—'}
       </p>
 
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface2">
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2">
         <div
           className="h-full rounded-full bg-accent transition-all"
           style={{ width: `${progress}%` }}
@@ -3995,13 +3995,13 @@ export const EmployeePerformance = () => {
         {scoreCards.map(([label, value]) => (
           <article
             key={label}
-            className={`${cardClass} kpi-card !h-[140px] !p-5 flex flex-col justify-between`}
+            className={`${cardClass} kpi-card !h-[84px] !p-3 flex flex-col justify-between`}
           >
             <p className={eyebrowClass}>
               {label}
             </p>
 
-            <p className="mt-3 font-data text-2xl font-bold text-ink">
+            <p className="mt-1 font-data text-lg font-bold text-ink">
               {value}
             </p>
           </article>

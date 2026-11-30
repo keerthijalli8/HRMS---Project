@@ -693,9 +693,9 @@ function MetricCard({
       title={`${label}: ${fullValue || value}`}
       style={{
         minWidth: 0,
-        height: 132,
-        padding: "16px 13px",
-        borderRadius: 14,
+        height: 92,
+        padding: "10px 11px",
+        borderRadius: 12,
         border: `1px solid ${COLORS.border}`,
         background:
           "linear-gradient(145deg, #193440 0%, #10242e 100%)",
@@ -703,7 +703,7 @@ function MetricCard({
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        gap: 8,
+        gap: 4,
         overflow: "hidden",
         textAlign: "left",
         color: COLORS.text,
@@ -717,8 +717,8 @@ function MetricCard({
           fontSize: 10,
           color: COLORS.muted,
           fontWeight: 700,
-          lineHeight: 1.4,
-          minHeight: 28,
+          lineHeight: 1.25,
+          minHeight: 20,
           textTransform: "uppercase",
           letterSpacing: 0.25,
         }}
@@ -728,7 +728,7 @@ function MetricCard({
 
       <div
         style={{
-          fontSize: "clamp(17px, 1.55vw, 23px)",
+          fontSize: "clamp(15px, 1.3vw, 18px)",
           fontWeight: 800,
           color: accent,
           lineHeight: 1.15,
@@ -775,10 +775,10 @@ function SummaryCard({
       style={{
         background: COLORS.surface,
         border: isActive ? `1px solid ${COLORS.accent}` : `1px solid ${COLORS.border}`,
-        borderRadius: 12,
-        padding: "14px 12px",
+        borderRadius: 10,
+        padding: "9px 11px",
         minWidth: 0,
-        height: 98,
+        height: 74,
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
@@ -795,7 +795,7 @@ function SummaryCard({
           fontSize: 10,
           color: COLORS.muted,
           fontWeight: 600,
-          lineHeight: 1.3,
+          lineHeight: 1.25,
         }}
       >
         {label}
@@ -803,7 +803,7 @@ function SummaryCard({
 
       <strong
         style={{
-          fontSize: "clamp(15px, 1.3vw, 20px)",
+          fontSize: "clamp(14px, 1.2vw, 17px)",
           fontWeight: 800,
           color: accent,
           whiteSpace: "nowrap",

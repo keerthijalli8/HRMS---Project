@@ -87,7 +87,7 @@ const DATA_FONT = "var(--font-data, 'Manrope', monospace)";
 // ============================================================
 
 const ICON_BUTTON = `
-  relative flex h-9 w-9 shrink-0
+  relative flex h-8 w-8 shrink-0
   items-center justify-center rounded-full
   border border-line bg-surface2 text-muted
   transition-all duration-200
@@ -97,9 +97,9 @@ const ICON_BUTTON = `
 `;
 
 const ATTENDANCE_BUTTON = `
-  inline-flex h-9 items-center
+  inline-flex h-8 items-center
   justify-center gap-1.5 rounded-full
-  px-3.5 py-1.5 text-[12px]
+  px-3 py-1 text-[12px]
   font-body font-semibold
   whitespace-nowrap transition-all duration-200
   disabled:cursor-not-allowed disabled:opacity-60
@@ -196,24 +196,24 @@ const AttendanceStatus = ({
 
   if (status === 'Not Checked In') {
     return (
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2">
         <div className="
-          flex h-9 w-9 shrink-0 items-center
+          flex h-8 w-8 shrink-0 items-center
           justify-center rounded-lg bg-white/[0.04]
         ">
           <Clock
-            size={19}
+            size={16}
             strokeWidth={1.7}
             className="text-muted"
           />
         </div>
 
-        <div className="flex flex-col leading-snug">
-          <span className="font-body text-[14px] font-medium text-ink">
+        <div className="flex flex-col leading-tight">
+          <span className="font-body text-[12.5px] font-medium text-ink whitespace-nowrap">
             Not Checked In
           </span>
 
-          <span className="mt-0.5 font-body text-[12px] font-normal text-muted">
+          <span className="font-body text-[11px] font-normal text-muted whitespace-nowrap">
             Ready to start
           </span>
         </div>
@@ -1489,9 +1489,9 @@ export const Header = ({
 
       <header
         className="
-          relative z-30 flex min-h-[60px]
-          flex-wrap items-center justify-between
-          gap-x-4 gap-y-3 py-3 border-b border-line/30
+          relative z-30 flex min-h-[44px]
+          flex-wrap lg:flex-nowrap items-center justify-between
+          gap-x-3 gap-y-2 py-1
           font-body
         "
         style={{ fontFamily: BODY_FONT }}
@@ -1501,9 +1501,9 @@ export const Header = ({
         <div className="min-w-0 shrink-0">
           <h1
             className="
-              font-display font-bold text-[clamp(24px,3.2vw,34px)]
-              leading-[1.05] tracking-tight
-              break-words text-ink
+              font-display font-bold text-[clamp(18px,1.55vw,22px)]
+              leading-tight tracking-tight
+              whitespace-nowrap text-ink
             "
             style={{
               fontFamily: DISPLAY_FONT,
@@ -1517,8 +1517,8 @@ export const Header = ({
         {/* RIGHT HEADER ACTIONS */}
 
         <div className="
-          flex min-w-0 flex-wrap
-          items-center justify-end gap-2.5 flex-1
+          flex min-w-0 flex-wrap lg:flex-nowrap
+          items-center justify-end gap-2 flex-1
         ">
           <DashboardSwitcher />
 
@@ -1559,9 +1559,9 @@ export const Header = ({
                     : 'Search modules...'
                 }
                 className="
-                  h-9 w-48 lg:w-64
+                  h-8 w-36 sm:w-40 xl:w-48
                   rounded-full border border-line
-                  bg-surface2 pl-8 pr-8
+                  bg-surface2 pl-8 pr-7
                   font-body text-[12px] font-normal text-ink
                   outline-none placeholder:text-muted/70
                   focus:border-accent transition-colors
@@ -1678,8 +1678,8 @@ export const Header = ({
 
           {canUseAttendance && (
             <div className="
-              flex flex-wrap items-center
-              gap-2 rounded-full
+              flex flex-wrap sm:flex-nowrap items-center
+              gap-1.5 rounded-full shrink-0
             ">
               <AttendanceStatus
                 status={status}
@@ -1873,7 +1873,7 @@ export const Header = ({
               )
             }
             className="
-              flex h-9 w-9 shrink-0
+              flex h-8 w-8 shrink-0
               items-center justify-center
               overflow-hidden rounded-full
               font-display text-[12px] font-bold text-white
