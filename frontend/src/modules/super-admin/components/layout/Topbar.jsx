@@ -161,7 +161,7 @@ const initialNotifications = [
     id: "notification-9",
     type: "licenseActivationPending",
     relatedModule: "Tenant Management",
-    targetSubmodule: "Company Activation",
+    targetSubmodule: "License Management",
     filterType: "status",
     filterValue: "Awaiting Activation",
     title: "License activation pending",

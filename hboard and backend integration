@@ -1,5 +1,0 @@
- backend/src/db/migrations.js     |  251 [32m++++[m[31m-[m
- backend/src/middleware/auth.js   |  408 [32m+++++++[m[31m-[m
- backend/src/routes/hrmsRoutes.js | 2087 [32m++++++++++++++++++++++++++++++++++[m[31m----[m
- frontend/src/api/client.js       |  500 [32m++++++++[m[31m-[m
- 4 files changed, 2983 insertions(+), 263 deletions(-)

@@ -8,6 +8,7 @@ import {
   TrendingUp, CalendarDays, MoreVertical
 } from "lucide-react";
 import { downloadPdf } from "../../utils/pdfDownload";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import "./Billing.css";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 
@@ -50,7 +51,10 @@ const readHistory = () => readStorage(HISTORY_KEY, readStorage(LEGACY_HISTORY_KE
 const invoiceTotal = (invoice) => Number(invoice.amount || 0) + Number(invoice.tax || 0);
 const normalizedInvoice = (invoice) => { const total = invoiceTotal(invoice); const paidAmount = invoice.paidAmount ?? (invoice.status === "Paid" ? total : 0); return { ...invoice, paidAmount, outstandingAmount: invoice.outstandingAmount ?? Math.max(total - paidAmount, 0) }; };
 const csvCell = (value) => { const text = String(value ?? ""); const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text; return `"${safe.replace(/"/g, '""')}"`; };
-const downloadCSV = (filename, rows) => { const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n"); const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); };
+const downloadCSV = (filename, rows) => {
+  const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  return downloadAuthorizedCsv(filename, csv);
+};
 const downloadInvoice = (invoice) => downloadPdf(`${invoice.id}.pdf`, `Invoice ${invoice.id}`, [
   { heading: "Invoice details", rows: [
     { label: "Invoice number", value: invoice.id },

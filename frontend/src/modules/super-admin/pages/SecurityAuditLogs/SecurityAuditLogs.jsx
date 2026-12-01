@@ -22,6 +22,7 @@ import {
   XCircle
 } from "lucide-react";
 import "./SecurityAuditLogs.css";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const PAGE_SIZE = 6;
 
@@ -379,20 +380,7 @@ export default function SecurityAuditLogs() {
       .map((row) => row.map(escapeCsv).join(","))
       .join("\r\n");
 
-    const blob = new Blob(["\uFEFF", csv], {
-      type: "text/csv;charset=utf-8;"
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "security-audit-logs.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return downloadAuthorizedCsv("security-audit-logs.csv", csv);
   };
 
   const renderTable = () => (

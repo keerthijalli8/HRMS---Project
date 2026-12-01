@@ -28,6 +28,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import "./Monitoring.css";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const INITIAL_SERVICES = [
   {
@@ -386,6 +387,9 @@ export default function Monitoring() {
   const [incidentServiceFilter, setIncidentServiceFilter] = useState("All");
   const [incidentSeverityFilter, setIncidentSeverityFilter] = useState("All");
   const [incidentStatusFilter, setIncidentStatusFilter] = useState("All");
+  const [apiMetricFilter, setApiMetricFilter] = useState("All");
+  const [databaseMetricFilter, setDatabaseMetricFilter] = useState("All");
+  const [performanceMetricFilter, setPerformanceMetricFilter] = useState("All");
   const [historyCategoryFilter, setHistoryCategoryFilter] = useState("All");
   const [historyStart, setHistoryStart] = useState("");
   const [historyEnd, setHistoryEnd] = useState("");
@@ -454,6 +458,9 @@ export default function Monitoring() {
       setIncidentServiceFilter("All");
       setIncidentSeverityFilter("All");
       setIncidentStatusFilter("All");
+      setApiMetricFilter("All");
+      setDatabaseMetricFilter("All");
+      setPerformanceMetricFilter("All");
       setHistoryCategoryFilter("All");
       setHistoryStart("");
       setHistoryEnd("");
@@ -470,6 +477,9 @@ export default function Monitoring() {
     setIncidentServiceFilter(filter.incidentService || "All");
     setIncidentSeverityFilter(filter.incidentSeverity || "All");
     setIncidentStatusFilter(filter.incidentStatus || "All");
+    setApiMetricFilter(filter.apiMetric || "All");
+    setDatabaseMetricFilter(filter.databaseMetric || "All");
+    setPerformanceMetricFilter(filter.performanceMetric || "All");
     changeTab(nextTab, true);
     setActiveFilter(title);
   };
@@ -485,6 +495,9 @@ export default function Monitoring() {
     setIncidentServiceFilter("All");
     setIncidentSeverityFilter("All");
     setIncidentStatusFilter("All");
+    setApiMetricFilter("All");
+    setDatabaseMetricFilter("All");
+    setPerformanceMetricFilter("All");
     setHistoryCategoryFilter("All");
     setHistoryStart("");
     setHistoryEnd("");
@@ -505,9 +518,12 @@ export default function Monitoring() {
     () => apis.filter((item) =>
       item.endpoint.toLowerCase().includes(search.toLowerCase()) &&
       (apiStatusFilter === "All" || item.status === apiStatusFilter) &&
-      (apiMethodFilter === "All" || item.method === apiMethodFilter)
+      (apiMethodFilter === "All" || item.method === apiMethodFilter) &&
+      (apiMetricFilter === "All" ||
+        (apiMetricFilter === "requests" && item.requests >= totalRequests / Math.max(apis.length, 1)) ||
+        (apiMetricFilter === "latency" && item.latency >= avgLatency))
     ),
-    [apis, search, apiStatusFilter, apiMethodFilter]
+    [apis, search, apiStatusFilter, apiMethodFilter, apiMetricFilter, totalRequests, avgLatency]
   );
 
   const filteredJobs = useMemo(
@@ -545,8 +561,27 @@ export default function Monitoring() {
     [history, search, historyCategoryFilter, historyStart, historyEnd]
   );
 
-  const filteredServices = services.filter(
-    (item) => serviceStatusFilter === "All" || item.status === serviceStatusFilter
+  const filteredServices = services.filter((item) =>
+    (serviceStatusFilter === "All" || item.status === serviceStatusFilter) &&
+    (activeFilter !== "Service uptime" || item.uptime >= Number(averageUptime))
+  );
+
+  const filteredDatabases = databases.filter((item) =>
+    databaseMetricFilter === "All" ||
+    (databaseMetricFilter === "connected" && item.status === "Connected") ||
+    (databaseMetricFilter === "connections" && item.connections >= databases.reduce((sum, db) => sum + db.connections, 0) / Math.max(databases.length, 1))
+  );
+
+  const filteredPerformance = PERFORMANCE.filter((item) =>
+    performanceMetricFilter === "All" ||
+    performanceMetricFilter === "latency" ||
+    (performanceMetricFilter === "cpu" && item.cpu >= 58) ||
+    (performanceMetricFilter === "memory" && item.memory >= 56) ||
+    (performanceMetricFilter === "requests" && item.requests >= 68)
+  );
+
+  const filteredPerformanceApis = apis.filter((item) =>
+    performanceMetricFilter !== "latency" || item.latency >= avgLatency
   );
 
   const reportRows = useMemo(() => {
@@ -613,16 +648,9 @@ export default function Monitoring() {
   const exportCSV = (filename, headers, rows) => {
     const escape = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const csv = [headers, ...rows].map((row) => row.map(escape).join(",")).join("\r\n");
-    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    addHistory(`Exported ${filename}`, "Report");
+    if (downloadAuthorizedCsv(filename, csv)) {
+      addHistory(`Exported ${filename}`, "Report");
+    }
   };
 
   const exportReport = () => {
@@ -829,8 +857,8 @@ export default function Monitoring() {
             <div><h2>API Monitoring</h2><p>Endpoint traffic, latency, error rates and availability.</p></div>
           </div>
           <div className="mon-stats">
-            <MetricCard title="Total API Requests" value={formatNumber(totalRequests)} subtitle="Across monitored endpoints" icon={Wifi} onClick={() => filterMonitoring("All API endpoints", "api")} />
-            <MetricCard title="Average Response Time" value={`${avgLatency} ms`} subtitle="Mean endpoint latency" icon={Clock3} onClick={() => filterMonitoring("API response time", "api")} />
+            <MetricCard title="Total API Requests" value={formatNumber(totalRequests)} subtitle="Across monitored endpoints" icon={Wifi} onClick={() => filterMonitoring("High-volume API endpoints", "api", { apiMetric: "requests" })} />
+            <MetricCard title="Average Response Time" value={`${avgLatency} ms`} subtitle="Mean endpoint latency" icon={Clock3} onClick={() => filterMonitoring("High-latency API endpoints", "api", { apiMetric: "latency" })} />
             <MetricCard title="API Error Rate" value={`${errorRate}%`} subtitle={`${totalErrors} total errors`} icon={AlertCircle} tone="warning" onClick={() => filterMonitoring("API warnings", "api", { apiStatus: "Warning" })} />
           </div>
           <section className="mon-panel">
@@ -869,7 +897,7 @@ export default function Monitoring() {
           </section>
           <section className="mon-panel">
             <PanelHeading title="Endpoint Request Distribution" subtitle="Relative request volume" />
-            {apis.map((api) => (
+            {filteredApis.map((api) => (
               <div className="mon-utilization" key={api.id}>
                 <div><span>{api.endpoint}</span><strong>{formatNumber(api.requests)}</strong></div>
                 <ProgressBar value={(api.requests / Math.max(...apis.map((x) => x.requests))) * 100} />
@@ -885,12 +913,12 @@ export default function Monitoring() {
             <div><h2>Database Monitoring</h2><p>Database connectivity, active connections and storage usage.</p></div>
           </div>
           <div className="mon-stats">
-            <MetricCard title="Databases" value={databases.length} subtitle="Configured databases" icon={Database} />
-            <MetricCard title="Connected" value={databases.filter((db) => db.status === "Connected").length} subtitle="Available connections" icon={CheckCircle2} tone="success" />
-            <MetricCard title="Active Connections" value={databases.reduce((sum, db) => sum + db.connections, 0)} subtitle="Across databases" icon={Activity} />
+            <MetricCard title="Databases" value={databases.length} subtitle="Configured databases" icon={Database} onClick={() => filterMonitoring("All databases", "database", { databaseMetric: "All" })} />
+            <MetricCard title="Connected" value={databases.filter((db) => db.status === "Connected").length} subtitle="Available connections" icon={CheckCircle2} tone="success" onClick={() => filterMonitoring("Connected databases", "database", { databaseMetric: "connected" })} />
+            <MetricCard title="Active Connections" value={databases.reduce((sum, db) => sum + db.connections, 0)} subtitle="Across databases" icon={Activity} onClick={() => filterMonitoring("High-connection databases", "database", { databaseMetric: "connections" })} />
           </div>
           <div className="mon-database-grid">
-            {databases.map((db) => (
+            {filteredDatabases.map((db) => (
               <section className="mon-panel" key={db.id}>
                 <div className="mon-db-top">
                   <div className="mon-service-icon"><Database size={21} /></div>
@@ -1066,24 +1094,45 @@ export default function Monitoring() {
             <div><h2>Performance</h2><p>System utilization, memory consumption and request load.</p></div>
           </div>
           <div className="mon-stats">
-            <MetricCard title="CPU Utilization" value="58%" subtitle="Sample system load" icon={Cpu} />
-            <MetricCard title="Memory Usage" value="56%" subtitle="Sample memory utilization" icon={HardDrive} />
-            <MetricCard title="Average API Latency" value={`${avgLatency} ms`} subtitle="Across monitored APIs" icon={Zap} />
+            <MetricCard title="CPU Utilization" value="58%" subtitle="Sample system load" icon={Cpu} onClick={() => filterMonitoring("High CPU readings", "performance", { performanceMetric: "cpu" })} />
+            <MetricCard title="Memory Usage" value="56%" subtitle="Sample memory utilization" icon={HardDrive} onClick={() => filterMonitoring("High memory readings", "performance", { performanceMetric: "memory" })} />
+            <MetricCard title="Average API Latency" value={`${avgLatency} ms`} subtitle="Across monitored APIs" icon={Zap} onClick={() => filterMonitoring("High-latency API details", "performance", { performanceMetric: "latency" })} />
           </div>
           <div className="mon-two-columns">
             <section className="mon-panel">
               <PanelHeading title="CPU Utilization" subtitle="Sample usage trend throughout the day" />
-              <BarChart data={PERFORMANCE} field="cpu" />
+              <BarChart data={filteredPerformance} field="cpu" />
             </section>
             <section className="mon-panel">
               <PanelHeading title="Memory Utilization" subtitle="Sample memory usage trend" />
-              <BarChart data={PERFORMANCE} field="memory" />
+              <BarChart data={filteredPerformance} field="memory" />
             </section>
           </div>
           <section className="mon-panel">
             <PanelHeading title="Request Load" subtitle="Relative request traffic over time" />
-            <BarChart data={PERFORMANCE} field="requests" suffix="%" />
+            <BarChart data={filteredPerformance} field="requests" suffix="%" />
           </section>
+          {performanceMetricFilter === "latency" && (
+            <section className="mon-panel">
+              <PanelHeading title="High-Latency API Details" subtitle="Endpoints at or above the current average response time" />
+              <div className="mon-table-wrap">
+                <table className="mon-table">
+                  <thead><tr><th>Endpoint</th><th>Method</th><th>Latency</th><th>Requests</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {filteredPerformanceApis.map((api) => (
+                      <tr key={api.id}>
+                        <td className="mon-strong-cell">{api.endpoint}</td>
+                        <td><span className="mon-method">{api.method}</span></td>
+                        <td>{api.latency} ms</td>
+                        <td>{formatNumber(api.requests)}</td>
+                        <td><StatusBadge status={api.status} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
 
@@ -1141,9 +1190,9 @@ export default function Monitoring() {
             <div><h2>Monitoring Reports</h2><p>Export service, API, job and incident monitoring records.</p></div>
           </div>
           <div className="mon-stats">
-            <MetricCard title="Monitored Services" value={services.length} subtitle="Available for reporting" icon={Server} />
-            <MetricCard title="API Endpoints" value={apis.length} subtitle="Tracked API endpoints" icon={Wifi} />
-            <MetricCard title="Recorded Incidents" value={incidents.length} subtitle="Current incident records" icon={FileText} />
+            <MetricCard title="Monitored Services" value={services.length} subtitle="Available for reporting" icon={Server} onClick={() => { setReportType("All Services"); setReportStatusFilter("All"); setReportStart(""); setReportEnd(""); setActiveFilter("Service report records"); }} />
+            <MetricCard title="API Endpoints" value={apis.length} subtitle="Tracked API endpoints" icon={Wifi} onClick={() => { setReportType("API Monitoring"); setReportStatusFilter("All"); setReportStart(""); setReportEnd(""); setActiveFilter("API report records"); }} />
+            <MetricCard title="Recorded Incidents" value={incidents.length} subtitle="Current incident records" icon={FileText} onClick={() => { setReportType("Incidents"); setReportStatusFilter("All"); setReportStart(""); setReportEnd(""); setActiveFilter("Incident report records"); }} />
           </div>
           <section className="mon-panel">
             <PanelHeading title="Generate Monitoring Report" subtitle="Filter the preview, then export the same records to CSV" />
@@ -1182,6 +1231,7 @@ export default function Monitoring() {
                 setReportStatusFilter("All");
                 setReportStart("");
                 setReportEnd("");
+                setActiveFilter("");
               }}>
                 Reset Filters
               </button>

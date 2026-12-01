@@ -31,6 +31,7 @@ import {
   X
 } from "lucide-react";
 import "./Support.css";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 
 const STORAGE_KEY = "hrms_super_admin_support_v2";
@@ -272,20 +273,7 @@ function downloadCSV(filename, headers, rows) {
     .map((row) => row.map(escapeCell).join(","))
     .join("\r\n");
 
-  const blob = new Blob(["\uFEFF", csv], {
-    type: "text/csv;charset=utf-8;"
-  });
-
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return downloadAuthorizedCsv(filename, csv);
 }
 
 function StatCard({ title, value, subtitle, icon: Icon, tone = "", onClick }) {

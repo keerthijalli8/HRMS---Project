@@ -867,7 +867,8 @@
 
 .mod-superadmin .mm-tenant-selector {
   display: grid;
-  grid-template-columns: minmax(180px, 2fr) 1fr 1fr;
+  grid-template-columns: minmax(0, 2.4fr) minmax(150px, 0.8fr) minmax(150px, 0.8fr);
+  align-items: start;
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -880,12 +881,77 @@
   font-size: 12px;
 }
 
+.mod-superadmin .mm-tenant-search-shell {
+  position: relative;
+  min-width: 0;
+}
+
+.mod-superadmin .mm-tenant-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.mod-superadmin .mm-tenant-search > svg {
+  position: absolute;
+  left: 13px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.mod-superadmin .mm-tenant-search .mm-select {
+  width: 100%;
+  padding-left: 38px;
+}
+
+.mod-superadmin .mm-tenant-results {
+  display: grid;
+  gap: 4px;
+  max-height: 144px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.mod-superadmin .mm-tenant-results button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-superadmin .mm-tenant-results button:hover,
+.mod-superadmin .mm-tenant-results button.selected {
+  background: var(--surface2);
+  color: var(--accent);
+}
+
+.mod-superadmin .mm-tenant-results small,
+.mod-superadmin .mm-tenant-no-results {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .mod-superadmin .mm-tenant-summary {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 8px;
-  padding: 13px 16px;
+  align-self: start;
+  gap: 5px;
+  min-height: 96px;
+  height: 96px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--surface);

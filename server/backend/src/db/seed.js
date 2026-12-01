@@ -2,6 +2,11 @@
 import crypto from 'node:crypto';
 import { getDb } from './connection.js';
 
+export const developmentAccountPasswords = Object.freeze({
+  itAdmin: 'ITAdmin@123',
+  teamLead: 'TL@123'
+});
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
@@ -122,7 +127,7 @@ export async function seedDatabase() {
       department: 'IT Infrastructure',
       designation: 'IT Systems Lead',
       role: 'IT_ADMIN',
-      password: 'ITAdmin@123'
+      password: developmentAccountPasswords.itAdmin
     },
     {
       id: 'HR-1002',
@@ -152,7 +157,7 @@ export async function seedDatabase() {
       department: 'Engineering',
       designation: 'Tech Lead',
       role: 'TEAM_LEAD',
-      password: 'TL@123'
+      password: developmentAccountPasswords.teamLead
     },
     {
       id: 'EMP-1002',

@@ -22,7 +22,6 @@ const nestedPages = [
   ["Recently Added", "Tenant Management", "/super-admin/tenants?view=recent"],
   ["Pending Approval", "Tenant Management", "/super-admin/tenants?status=pending"],
   ["License Management", "Tenant Management", "/super-admin/tenants?view=licenses"],
-  ["Company Activation", "Tenant Management", "/super-admin/tenants?view=activation"],
   ["All Plans", "Plan Management", "/super-admin/plans?tab=plans"],
   ["Features & Limits", "Plan Management", "/super-admin/plans?tab=features"],
   ["Activity History", "Plan Management", "/super-admin/plans?tab=history"],

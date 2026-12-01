@@ -1,13 +1,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { createPortal } from "react-dom";
 import {
   Plus, Search, Pencil, Trash2, Eye, Power,
   Layers3, CheckCircle2, GitCompareArrows,
   RotateCcw, X, Check, Users, Building2,
   HardDrive, ShieldCheck, LayoutDashboard,
   List, SlidersHorizontal, History, IndianRupee,
-  ArrowRight, Clock3, Activity, CalendarDays
+  ArrowRight, Clock3, Activity, CalendarDays, MoreVertical
 } from "lucide-react";
 import "./PlanManagement.css";
 import { PLAN_PRICING } from "../../utils/planPricing";
@@ -279,6 +280,30 @@ export default function PlanManagement() {
   const [viewId, setViewId] = useState(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [compareIds, setCompareIds] = useState([]);
+  const [openPlanMenu, setOpenPlanMenu] = useState(null);
+
+  useEffect(() => {
+    if (!openPlanMenu) return undefined;
+    const closeMenu = (event) => {
+      if (!event.target.closest(".plan-v3-action-menu") && !event.target.closest(".plan-v3-action-menu-trigger")) {
+        setOpenPlanMenu(null);
+      }
+    };
+    const closeOnViewportChange = () => setOpenPlanMenu(null);
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setOpenPlanMenu(null);
+    };
+    document.addEventListener("mousedown", closeMenu);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("scroll", closeOnViewportChange, true);
+    window.addEventListener("resize", closeOnViewportChange);
+    return () => {
+      document.removeEventListener("mousedown", closeMenu);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("scroll", closeOnViewportChange, true);
+      window.removeEventListener("resize", closeOnViewportChange);
+    };
+  }, [openPlanMenu]);
 
   useEffect(() => {
     const requestedTab = searchParams.get("tab");
@@ -452,6 +477,25 @@ export default function PlanManagement() {
     setStatusFilter("All");
     setTierFilter(value);
     navigate("plans");
+  };
+
+  const togglePlanMenu = (event, plan) => {
+    event.stopPropagation();
+    if (openPlanMenu?.planId === plan.id) {
+      setOpenPlanMenu(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const width = 248;
+    const menuHeight = 190;
+    const topBelow = rect.bottom + 5;
+    setOpenPlanMenu({
+      planId: plan.id,
+      top: topBelow + menuHeight <= window.innerHeight - 8
+        ? topBelow
+        : Math.max(8, rect.top - menuHeight - 5),
+      left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+    });
   };
 
   const addPlan = () => {
@@ -1299,32 +1343,41 @@ export default function PlanManagement() {
                         </td>
                         <td>
                           <div className="plan-v3-actions">
-                            <IconButton
-                              icon={Eye}
-                              title={`View ${plan.name}`}
-                              onClick={() => setViewId(plan.id)}
-                            />
-                            <IconButton
-                              icon={Pencil}
-                              title={`Edit ${plan.name}`}
-                              onClick={() => editPlan(plan)}
-                            />
-                            <IconButton
-                              icon={Power}
-                              title={`${
-                                plan.status === "Active"
-                                  ? "Deactivate"
-                                  : "Activate"
-                              } ${plan.name}`}
-                              onClick={() => toggleStatus(plan)}
-                            />
-                            <IconButton
-                              icon={Trash2}
-                              title={`Delete ${plan.name}`}
-                              onClick={() => removePlan(plan)}
-                              danger
-                            />
+                            <button
+                              type="button"
+                              className="plan-v3-action-menu-trigger"
+                              onClick={(event) => togglePlanMenu(event, plan)}
+                              aria-label={`Actions for ${plan.name}`}
+                              aria-haspopup="menu"
+                              aria-expanded={openPlanMenu?.planId === plan.id}
+                            >
+                              <MoreVertical size={18} />
+                            </button>
                           </div>
+                          {openPlanMenu?.planId === plan.id && createPortal(
+                              <div
+                              className="plan-v3-action-menu"
+                              role="menu"
+                              aria-label={`${plan.name} actions`}
+                              style={{ position: "fixed", top: openPlanMenu.top, left: openPlanMenu.left }}
+                            >
+                              <button type="button" role="menuitem" onClick={() => { setOpenPlanMenu(null); setViewId(plan.id); }}>
+                                <Eye size={15} /> View plan
+                              </button>
+                              <div className="plan-v3-action-menu-separator" />
+                              <button type="button" role="menuitem" onClick={() => { setOpenPlanMenu(null); editPlan(plan); }}>
+                                <Pencil size={15} /> Edit plan
+                              </button>
+                              <button type="button" role="menuitem" onClick={() => { setOpenPlanMenu(null); toggleStatus(plan); }}>
+                                <Power size={15} /> {plan.status === "Active" ? "Deactivate" : "Activate"}
+                              </button>
+                              <div className="plan-v3-action-menu-separator" />
+                              <button type="button" role="menuitem" className="danger" onClick={() => { setOpenPlanMenu(null); removePlan(plan); }}>
+                                <Trash2 size={15} /> Delete plan
+                              </button>
+                            </div>,
+                            document.querySelector(".mod-superadmin") || document.body
+                          )}
                         </td>
                       </tr>
                     ))}

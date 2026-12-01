@@ -51,5 +51,15 @@ npm test
 npm run dev
 ```
 
+### Recover Development Login Accounts
+
+The normal startup seed creates missing accounts but never changes existing passwords. If the existing development IT Admin or Team Lead account password hashes are out of sync, run this explicit recovery command from the `server` directory:
+
+```bash
+npm run auth:recover-dev-accounts
+```
+
+The command updates password hashes only for the existing `itadmin@company.in` and `tl@company.in` accounts. It uses the same password hashing and verification functions as login, verifies their employee links and roles, and refuses to run outside development or against any database other than `server/backend/data/hrms_face.sqlite`. It does not create accounts or run automatically at server startup. The development passwords are `ITAdmin@123` and `TL@123`.
+
 ### HTTPS Configuration
 Set `SSL_CERT_PATH` and `SSL_KEY_PATH` in `.env` to boot the Express API directly over TLS (`https://localhost:5000`).

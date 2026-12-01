@@ -27,6 +27,7 @@ import {
   X
 } from "lucide-react";
 import "./UsageAnalytics.css";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 // Frontend demonstration data.
 // Replace with real API data when backend integration is ready.
@@ -197,21 +198,7 @@ function exportCSV(filename, headers, rows) {
     .map((row) => row.map(escapeCell).join(","))
     .join("\r\n");
 
-  const blob = new Blob(["\uFEFF", csv], {
-    type: "text/csv;charset=utf-8;"
-  });
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = filename;
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return downloadAuthorizedCsv(filename, csv);
 }
 
 function StatCard({ title, value, subtitle, icon: Icon, tone, onClick }) {

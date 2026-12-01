@@ -16,20 +16,17 @@ import {
   Eye,
   Pencil,
   RefreshCw,
-  ArrowUpRight,
-  ArrowDownRight,
   X,
   History,
   Ban,
-  Check,
   CalendarDays,
   Download,
   Users,
-  Layers3,
   Building2,
 } from "lucide-react";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import "./SubscriptionDetails.css";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const EXPIRING_DAYS = 7;
 
@@ -495,30 +492,6 @@ export default function SubscriptionDetails() {
       count: subscriptions.filter((item) => item.billing === "Annual").length,
       icon: CalendarDays,
     },
-    {
-      label: "Starter Plan",
-      value: "Starter",
-      count: subscriptions.filter((item) => item.plan === "Starter").length,
-      icon: Layers3,
-    },
-    {
-      label: "Professional Plan",
-      value: "Professional",
-      count: subscriptions.filter((item) => item.plan === "Professional").length,
-      icon: Layers3,
-    },
-    {
-      label: "Enterprise Plan",
-      value: "Enterprise",
-      count: subscriptions.filter((item) => item.plan === "Enterprise").length,
-      icon: Layers3,
-    },
-    {
-      label: "Subscription Plans",
-      value: "Subscription Plans",
-      count: plans.length,
-      icon: CreditCard,
-    },
   ];
 
   const filteredSubscriptions = useMemo(() => {
@@ -552,13 +525,7 @@ export default function SubscriptionDetails() {
         case "Annual Billing":
           matchesPill = subscription.billing === "Annual";
           break;
-        case "Starter":
-        case "Professional":
-        case "Enterprise":
-          matchesPill = subscription.plan === activeTab;
-          break;
         case "Overview":
-        case "Subscription Plans":
         default:
           matchesPill = true;
       }
@@ -607,19 +574,6 @@ export default function SubscriptionDetails() {
     expiringLimit,
   ]);
 
-  const showPlanCatalogue =
-    activeTab === "Overview" || activeTab === "Subscription Plans";
-  const availablePlans = ["Starter", "Professional", "Enterprise"]
-    .map((tier) => plans.find((plan) => plan.tier === tier))
-    .filter(Boolean);
-
-  const openSubscriptionForm = (plan) => {
-    const url = new URL("/super-admin/subscribe", window.location.origin);
-    url.searchParams.set("plan", plan.name);
-
-    window.open(url.toString(), "_blank", "noopener,noreferrer");
-  };
-
   const selectPill = (value) => {
     setActiveTab(value);
     setStatusFilter("All");
@@ -647,7 +601,6 @@ export default function SubscriptionDetails() {
   const openEdit = (subscription) => {
     setSelected(subscription);
     setForm({
-      plan: subscription.plan,
       billing: subscription.billing,
       employeeCount: subscription.employeeCount,
       renewalDate: subscription.renewalDate,
@@ -656,22 +609,12 @@ export default function SubscriptionDetails() {
     setModal("edit");
   };
 
-  const openPlanChange = (subscription) => {
-    setSelected(subscription);
-    setForm({
-      plan: subscription.plan,
-      billing: subscription.billing,
-      employeeCount: subscription.employeeCount,
-    });
-    setModal("change");
-  };
-
   const updateForm = (name, value) => {
     setForm((previous) => ({ ...previous, [name]: value }));
   };
 
   const formAmount = getAmount(
-    form.plan,
+    selected?.plan,
     form.billing,
     form.employeeCount,
     plans
@@ -684,13 +627,13 @@ export default function SubscriptionDetails() {
       ...selected,
       ...form,
       employeeCount: Number(form.employeeCount),
-      amount: getAmount(form.plan, form.billing, form.employeeCount, plans),
+      amount: getAmount(selected.plan, form.billing, form.employeeCount, plans),
       history: [
         ...(selected.history || []),
         {
           date: today,
           action: "Subscription details updated",
-          details: `Plan: ${form.plan}, Billing: ${form.billing}, Employees: ${form.employeeCount}`,
+          details: `Billing: ${form.billing}, Employees: ${form.employeeCount}`,
         },
       ],
     };
@@ -701,44 +644,6 @@ export default function SubscriptionDetails() {
     setSelected(updated);
     setModal("details");
     notifySaveSuccess("Subscription details updated successfully.");
-  };
-
-  const savePlanChange = (event) => {
-    event.preventDefault();
-
-    const oldPlanIndex = plans.findIndex(
-      (plan) => plan.name === selected.plan
-    );
-    const newPlanIndex = plans.findIndex(
-      (plan) => plan.name === form.plan
-    );
-
-    let action = "Plan updated";
-    if (newPlanIndex > oldPlanIndex) action = "Plan upgraded";
-    if (newPlanIndex < oldPlanIndex) action = "Plan downgraded";
-
-    const updated = {
-      ...selected,
-      plan: form.plan,
-      billing: form.billing,
-      employeeCount: Number(form.employeeCount),
-      amount: getAmount(form.plan, form.billing, form.employeeCount, plans),
-      history: [
-        ...(selected.history || []),
-        {
-          date: today,
-          action,
-          details: `${selected.plan} → ${form.plan}; employee count: ${form.employeeCount}`,
-        },
-      ],
-    };
-
-    setSubscriptions((previous) =>
-      previous.map((item) => (item.id === selected.id ? updated : item))
-    );
-    setSelected(updated);
-    setModal("details");
-    notifySaveSuccess(`Subscription ${action.toLowerCase()} successfully.`);
   };
 
   const renewSubscription = (subscription) => {
@@ -847,18 +752,7 @@ export default function SubscriptionDetails() {
       ...rows.map((row) => row.map(csvEscape).join(",")),
     ].join("\r\n");
 
-    const blob = new Blob(["\uFEFF" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "subscription-register.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    return downloadAuthorizedCsv("subscription-register.csv", csvContent);
   };
 
   return (
@@ -866,7 +760,7 @@ export default function SubscriptionDetails() {
       <div className="subscription-page-heading">
         <div>
           <p>
-            Manage plans, renewals, upgrades, downgrades and cancellations.
+            Review organization subscriptions, billing, renewals, and payment status.
           </p>
         </div>
       </div>
@@ -920,7 +814,6 @@ export default function SubscriptionDetails() {
       </div>
 
       {/* Subscription register */}
-      {activeTab !== "Subscription Plans" && (
       <section className="subscription-section">
         <div className="subscription-section-heading">
           <div>
@@ -1120,82 +1013,6 @@ export default function SubscriptionDetails() {
           </table>
         </div>
       </section>
-      )}
-
-      {/* Available plan summary */}
-      {showPlanCatalogue && (
-        <section className="subscription-section subscription-plan-section">
-          <div className="subscription-section-heading">
-            <div>
-              <h2>Available Subscription Plans</h2>
-              <p>
-                Per-employee pricing. Total cost depends on the organization's
-                employee count.
-              </p>
-            </div>
-          </div>
-
-          <div className="subscription-plan-grid">
-            {availablePlans.map((plan) => (
-              <article
-                className="subscription-plan-card"
-                key={plan.name}
-                onClick={() => openSubscriptionForm(plan)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openSubscriptionForm(plan);
-                  }
-                }}
-              >
-                <div className="subscription-plan-card-heading">
-                  <span>{plan.name}</span>
-                  <span>Per employee</span>
-                </div>
-
-                <h3>
-                  {formatCurrency(plan.price)}
-                  <small> / employee / month</small>
-                </h3>
-
-                <p className="subscription-annual-price">
-                  {formatCurrency(plan.annualPrice)} / employee / year
-                </p>
-
-                <div className="subscription-features">
-                  {plan.features.map((feature) => (
-                    <div key={feature}>
-                      <Check size={15} />
-                      {feature}
-                    </div>
-                  ))}
-                  {(plan.customFeatures || []).filter((feature) => feature.enabled !== false).map((feature) => (
-                    <div key={feature.id} className="subscription-custom-feature">
-                      <Check size={15} />
-                      <span>{feature.name}<small>{feature.description}</small></span>
-                    </div>
-                  ))}
-                </div>
-
-                <span className="subscription-plan-assigned">
-                  {
-                    subscriptions.filter(
-                      (item) => item.plan === plan.name
-                    ).length
-                  }{" "}
-                  organizations assigned
-                </span>
-
-                <span className="subscription-plan-cta">
-                  Select plan <ArrowUpRight size={14} />
-                </span>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Subscription details modal */}
       {selected && modal === "details" && (
@@ -1219,7 +1036,6 @@ export default function SubscriptionDetails() {
               <div><span>Current Plan</span><strong>{selected.plan}</strong></div>
               <div><span>Billing Cycle</span><strong>{selected.billing}</strong></div>
               <div><span>Number of Employees</span><strong>{selected.employeeCount}</strong></div>
-              <div><span>Per Employee Rate</span><strong>{formatCurrency(plans.find((plan) => plan.name === selected.plan)?.[selected.billing === "Annual" ? "annualPrice" : "price"] || 0)}</strong></div>
               <div><span>Subscription Amount</span><strong>{formatCurrency(selected.amount)}</strong></div>
               <div><span>Subscription Status</span><strong>{selected.status}</strong></div>
               <div><span>Start Date</span><strong>{formatDate(selected.startDate)}</strong></div>
@@ -1267,13 +1083,6 @@ export default function SubscriptionDetails() {
                   <button
                     type="button"
                     className="subscription-btn secondary"
-                    onClick={() => openPlanChange(selected)}
-                  >
-                    <ArrowUpRight size={15} /> Change Plan
-                  </button>
-                  <button
-                    type="button"
-                    className="subscription-btn secondary"
                     onClick={() => renewSubscription(selected)}
                   >
                     <RefreshCw size={15} /> Renew
@@ -1310,18 +1119,6 @@ export default function SubscriptionDetails() {
             </div>
 
             <form onSubmit={saveEdit} className="subscription-form">
-              <label>
-                Subscription Plan
-                <select
-                  value={form.plan}
-                  onChange={(event) => updateForm("plan", event.target.value)}
-                >
-                  {plans.map((plan) => (
-                    <option key={plan.name} value={plan.name}>{plan.name}</option>
-                  ))}
-                </select>
-              </label>
-
               <label>
                 Number of Employees
                 <input
@@ -1376,98 +1173,6 @@ export default function SubscriptionDetails() {
                 </button>
                 <button type="submit" className="subscription-btn primary">
                   Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Change plan modal */}
-      {selected && modal === "change" && (
-        <div className="subscription-overlay" onClick={closeModal}>
-          <div
-            className="subscription-modal compact"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="subscription-modal-header">
-              <div>
-                <span>PLAN CHANGE</span>
-                <h2>{selected.organization}</h2>
-              </div>
-              <button type="button" onClick={closeModal} aria-label="Close">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="subscription-comparison">
-              <div>
-                <span>Current Plan</span>
-                <strong>{selected.plan}</strong>
-              </div>
-              {plans.findIndex((p) => p.name === form.plan) >=
-              plans.findIndex((p) => p.name === selected.plan) ? (
-                <ArrowUpRight size={20} />
-              ) : (
-                <ArrowDownRight size={20} />
-              )}
-              <div>
-                <span>New Plan</span>
-                <strong>{form.plan}</strong>
-              </div>
-            </div>
-
-            <form onSubmit={savePlanChange} className="subscription-form">
-              <label>
-                Select New Plan
-                <select
-                  value={form.plan}
-                  onChange={(event) => updateForm("plan", event.target.value)}
-                >
-                  {plans.map((plan) => (
-                    <option key={plan.name} value={plan.name}>{plan.name}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Number of Employees
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={form.employeeCount}
-                  onChange={(event) => updateForm("employeeCount", event.target.value)}
-                />
-              </label>
-
-              <label>
-                Billing Cycle
-                <select
-                  value={form.billing}
-                  onChange={(event) => updateForm("billing", event.target.value)}
-                >
-                  <option value="Monthly">Monthly</option>
-                  <option value="Annual">Annual</option>
-                </select>
-              </label>
-
-              <div className="subscription-live-total">
-                <span>New subscription amount</span>
-                <strong>{formatCurrency(formAmount)}</strong>
-              </div>
-
-              <p className="subscription-change-note">
-                The selected plan, employee count and billing cycle determine
-                the new subscription amount.
-              </p>
-
-              <div className="subscription-modal-actions">
-                <button type="button" className="subscription-btn secondary" onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className="subscription-btn primary">
-                  Confirm Plan Change
                 </button>
               </div>
             </form>

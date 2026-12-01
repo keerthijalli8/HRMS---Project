@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import "./TenantManagement.css";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
+import { downloadPdf } from "../../utils/pdfDownload";
 import {
   addMonthsISO,
   createLicenseKey,
@@ -178,6 +179,7 @@ const emptyForm = {
   address: "",
   plan: "Starter",
   users: "",
+  licenseKey: "",
   licenseStartDate: todayISO(),
   validityMonths: "12",
   licenseExpiryDate: addMonthsISO(todayISO(), 12),
@@ -200,11 +202,6 @@ const pillOptions = [
     label: "License Management",
     value: "License Management",
     icon: KeyRound,
-  },
-  {
-    label: "Company Activation",
-    value: "Company Activation",
-    icon: CheckCircle2,
   },
 ];
 
@@ -394,6 +391,7 @@ export default function TenantManagement() {
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [tenantDetailsSource, setTenantDetailsSource] = useState("Tenant Management");
   const [licenseMessage, setLicenseMessage] = useState(activationHistoryRead.error);
+  const [licenseFormMessage, setLicenseFormMessage] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [openMenu, setOpenMenu] = useState(null);
   const [openLicenseMenu, setOpenLicenseMenu] = useState(null);
@@ -412,9 +410,9 @@ export default function TenantManagement() {
 
   useEffect(() => {
     setSearch(searchParams.get("search") || "");
-    if (requestedView === "activation" || requestedView === "licenses") {
-      setViewMode(requestedView);
-      setActivationStatusFilter(searchParams.get("status") || "All");
+    if (requestedView === "licenses" || requestedView === "activation") {
+      setViewMode("licenses");
+      setActivationStatusFilter("All");
       setTenantView("Overview");
     } else {
       setViewMode("tenants");
@@ -480,12 +478,17 @@ export default function TenantManagement() {
       }
     };
     const closeOnScroll = () => setOpenLicenseMenu(null);
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setOpenLicenseMenu(null);
+    };
 
     document.addEventListener("mousedown", closeMenu);
+    document.addEventListener("keydown", closeOnEscape);
     window.addEventListener("scroll", closeOnScroll, true);
     window.addEventListener("resize", closeOnScroll);
     return () => {
       document.removeEventListener("mousedown", closeMenu);
+      document.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("scroll", closeOnScroll, true);
       window.removeEventListener("resize", closeOnScroll);
     };
@@ -687,8 +690,8 @@ export default function TenantManagement() {
   }, [tenants, search, statusFilter, tenantView, kpiFilter]);
 
   const handlePillClick = (value) => {
-    if (value === "License Management" || value === "Company Activation") {
-      setViewMode(value === "License Management" ? "licenses" : "activation");
+    if (value === "License Management") {
+      setViewMode("licenses");
       setLicenseMessage("");
       return;
     }
@@ -821,6 +824,28 @@ export default function TenantManagement() {
   const handleAddTenant = (event) => {
     event.preventDefault();
 
+    const { licenseKey: formLicenseKey, ...tenantForm } = form;
+    const licenseKey = String(formLicenseKey || "").trim().toUpperCase();
+    const existingLicenses = [...readLicenseRecords(), ...licenses];
+    const existingLicenseKeys = new Set(
+      existingLicenses.map((license) => String(license.key || "").toUpperCase())
+    );
+    if (!licenseKey || existingLicenseKeys.has(licenseKey)) {
+      if (licenseKey && existingLicenseKeys.has(licenseKey)) {
+        try {
+          const replacementKey = createLicenseKey(existingLicenses);
+          setForm((previous) => ({ ...previous, licenseKey: replacementKey }));
+          setLicenseFormMessage("That key is already in use. A new key was generated; review it and submit again.");
+        } catch (error) {
+          console.error("Unable to generate a replacement tenant license key.", error);
+          setLicenseFormMessage("Unable to generate a unique license key. Try again.");
+        }
+      } else {
+        setLicenseFormMessage("Generate a license key before creating this tenant.");
+      }
+      return;
+    }
+
     const nextNumber =
       Math.max(
         0,
@@ -830,7 +855,7 @@ export default function TenantManagement() {
       ) + 1;
 
     const newTenant = {
-      ...form,
+      ...tenantForm,
       id: `TEN-${String(nextNumber).padStart(3, "0")}`,
       users: Number(form.users || 0),
       status: "Pending",
@@ -844,7 +869,7 @@ export default function TenantManagement() {
       newLicense = {
         tenantId: newTenant.id,
         company: newTenant.name,
-        key: createLicenseKey(licenses),
+        key: licenseKey,
         plan: newTenant.plan,
         modules: [...newTenant.enabledModules],
         issueDate: todayISO(),
@@ -854,16 +879,28 @@ export default function TenantManagement() {
         activatedAt: "",
         previousKeys: [],
       };
-      saveTenantRecords([newTenant, ...tenants]);
-      saveLicenseRecords([newLicense, ...licenses]);
-    } catch {
-      setLicenseMessage("Unable to generate and save a unique company license.");
+      const nextTenants = [newTenant, ...tenants];
+      const nextLicenses = [newLicense, ...licenses];
+      saveTenantRecords(nextTenants);
+      saveLicenseRecords(nextLicenses);
+    } catch (error) {
+      console.error("Unable to save the tenant and its generated license.", error);
+      try {
+        saveTenantRecords(tenants);
+        saveLicenseRecords(licenses);
+      } catch (rollbackError) {
+        console.error("Unable to restore tenant and license records after the save failed.", rollbackError);
+        setLicenseFormMessage("Tenant creation failed and the saved records could not be restored. Review Tenant Management before retrying.");
+        return;
+      }
+      setLicenseFormMessage("Unable to save the tenant and its license. Please try again.");
       return;
     }
 
     setTenants((previous) => [newTenant, ...previous]);
     setLicenses((previous) => [newLicense, ...previous]);
     setForm(emptyForm);
+    setLicenseFormMessage("");
     setShowModal(false);
     setSelectedTenant(newTenant);
     setTenantView("Pending");
@@ -947,6 +984,35 @@ export default function TenantManagement() {
   const closeAddModal = () => {
     setShowModal(false);
     setForm(emptyForm);
+    setLicenseFormMessage("");
+  };
+
+  const generateFormLicenseKey = () => {
+    try {
+      const nextKey = createLicenseKey([...readLicenseRecords(), ...licenses]);
+      setForm((previous) => ({ ...previous, licenseKey: nextKey }));
+      setLicenseFormMessage("");
+    } catch (error) {
+      console.error("Unable to generate a unique tenant license key.", error);
+      setLicenseFormMessage("Unable to generate a unique license key. Try again.");
+    }
+  };
+
+  const openAddModal = () => {
+    setForm(emptyForm);
+    setLicenseFormMessage("");
+    setShowModal(true);
+    generateFormLicenseKey();
+  };
+
+  const copyFormLicenseKey = async () => {
+    try {
+      await navigator.clipboard.writeText(form.licenseKey);
+      setLicenseFormMessage("License key copied.");
+    } catch (error) {
+      console.error("Unable to copy the generated tenant license key.", error);
+      setLicenseFormMessage("Copy is unavailable here. Select and copy the license key manually.");
+    }
   };
 
   const clearFilters = () => {
@@ -967,31 +1033,50 @@ export default function TenantManagement() {
 
   const downloadLicenseDetails = (license) => {
     const tenant = tenants.find((item) => item.id === license.tenantId);
-    const detail = {
-      tenantId: license.tenantId,
-      companyName: license.company,
-      companyEmail: tenant?.email || "",
-      key: license.key,
-      plan: license.plan,
-      enabledModules: license.modules,
-      issueDate: license.issueDate,
-      startDate: license.startsAt,
-      expiryDate: license.expiresAt,
-      activationDate: license.activatedAt || null,
-      status: getLicenseStatus(license),
-    };
-    const blob = new Blob([JSON.stringify(detail, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${license.tenantId}-license-details.json`;
-    link.style.display = "none";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadPdf(
+      `License_Details_${license.tenantId}.pdf`,
+      `License Details - ${license.tenantId}`,
+      [
+        {
+          heading: "Company details",
+          rows: [
+            { label: "Company name", value: tenant?.name || license.company },
+            { label: "Tenant ID", value: license.tenantId },
+            { label: "Email", value: tenant?.email || "Not provided" },
+            { label: "Phone", value: tenant?.phone || "Not provided" },
+            { label: "Location", value: tenant?.location || "Not provided" },
+            { label: "Company address", value: tenant?.address || "Not provided" },
+            { label: "User count", value: Number(tenant?.users || 0).toLocaleString("en-IN") },
+            { label: "Subscription plan", value: tenant?.plan || license.plan || "Not assigned" },
+            { label: "Registration date", value: tenant?.date || "Not provided" },
+          ],
+        },
+        {
+          heading: "License details",
+          rows: [
+            { label: "License key", value: license.key },
+            { label: "Status", value: getLicenseStatus(license) },
+            { label: "License start date", value: license.startsAt || "Not provided" },
+            { label: "Expiry date", value: license.expiresAt || "Not provided" },
+            { label: "Activation date", value: license.activatedAt || "Not activated" },
+          ],
+        },
+        {
+          heading: "Enabled modules",
+          fullWidth: true,
+          rows: [
+            {
+              label: "Modules",
+              value: license.modules?.length ? license.modules.join(", ") : "None",
+            },
+          ],
+        },
+      ],
+      {
+        reportTitle: "LICENSE DETAILS",
+        subtitle: `${tenant?.name || license.company} | Tenant ID: ${license.tenantId}`,
+      }
+    );
     setLicenseMessage(`License details downloaded for ${license.company}.`);
   };
 
@@ -1130,14 +1215,14 @@ export default function TenantManagement() {
     }
   };
 
-  const toggleLicenseMenu = (event, license, menuHeight = 278) => {
+  const toggleLicenseMenu = (event, license, menuHeight = 250) => {
     if (openLicenseMenu?.licenseId === license.tenantId) {
       setOpenLicenseMenu(null);
       return;
     }
 
     const bounds = event.currentTarget.getBoundingClientRect();
-    const width = 240;
+    const width = 248;
     const topBelow = bounds.bottom + 5;
     const top = topBelow + menuHeight <= window.innerHeight - 8
       ? topBelow
@@ -1526,7 +1611,7 @@ export default function TenantManagement() {
         <button
           type="button"
           className="tenant-add-btn"
-          onClick={() => setShowModal(true)}
+          onClick={openAddModal}
         >
           <Plus size={18} />
           Add New Tenant
@@ -1536,10 +1621,9 @@ export default function TenantManagement() {
       <nav className="tenant-pill-nav" role="tablist" aria-label="Tenant Management navigation">
         {pillOptions.map((pill) => {
           const Icon = pill.icon;
-          const isSpecialView = pill.value === "License Management" ||
-            pill.value === "Company Activation";
+          const isSpecialView = pill.value === "License Management";
           const isActive = isSpecialView
-            ? viewMode === (pill.value === "License Management" ? "licenses" : "activation")
+            ? viewMode === "licenses"
             : viewMode === "tenants" && tenantView === pill.value;
 
           return (
@@ -1934,7 +2018,7 @@ export default function TenantManagement() {
                         {openLicenseMenu?.licenseId === license.tenantId &&
                           createPortal(
                             <div
-                              className="mod-superadmin tenant-license-menu"
+                              className="tenant-license-menu"
                               role="menu"
                               aria-label={`${license.company} license actions`}
                               style={{
@@ -1945,12 +2029,6 @@ export default function TenantManagement() {
                             >
                               <button type="button" role="menuitem" onClick={() => runLicenseAction("view", license)}>
                                 <Eye size={15} /> View License Details
-                              </button>
-                              <button type="button" role="menuitem" onClick={() => runLicenseAction("copy", license)}>
-                                <Copy size={15} /> Copy License Key
-                              </button>
-                              <button type="button" role="menuitem" onClick={() => runLicenseAction("download", license)}>
-                                <Download size={15} /> Download License Details
                               </button>
                               <div className="tenant-license-menu-separator" />
                               <button type="button" role="menuitem" onClick={() => runLicenseAction("regenerate", license)}>
@@ -1967,7 +2045,7 @@ export default function TenantManagement() {
                                 <Ban size={15} /> Revoke License
                               </button>
                             </div>,
-                            document.body
+                            document.querySelector(".mod-superadmin") || document.body
                           )}
                       </td>
                     </tr>
@@ -2150,7 +2228,7 @@ export default function TenantManagement() {
                           {openLicenseMenu?.licenseId === license.tenantId &&
                             createPortal(
                               <div
-                                className="mod-superadmin tenant-license-menu"
+                                className="tenant-license-menu"
                                 role="menu"
                                 aria-label={`${license.company} activation actions`}
                                 style={{
@@ -2177,7 +2255,7 @@ export default function TenantManagement() {
                                   </button>
                                 ))}
                               </div>,
-                              document.body
+                              document.querySelector(".mod-superadmin") || document.body
                             )}
                         </td>
                       </tr>
@@ -2362,6 +2440,41 @@ export default function TenantManagement() {
                   />
                 </label>
 
+                <div className="tenant-form-full tenant-license-key-field">
+                  <label htmlFor="new-tenant-license-key">License Key *</label>
+                  <div className="tenant-license-key-controls">
+                    <input
+                      id="new-tenant-license-key"
+                      type="text"
+                      value={form.licenseKey}
+                      readOnly
+                      aria-label="Generated license key"
+                    />
+                    <button
+                      type="button"
+                      className="tenant-license-key-action"
+                      onClick={generateFormLicenseKey}
+                    >
+                      <RefreshCw size={14} />
+                      Generate License Key
+                    </button>
+                    <button
+                      type="button"
+                      className="tenant-license-key-action"
+                      onClick={copyFormLicenseKey}
+                      disabled={!form.licenseKey}
+                    >
+                      <Copy size={14} />
+                      Copy
+                    </button>
+                  </div>
+                  {licenseFormMessage && (
+                    <p className="tenant-license-message" role="status">
+                      {licenseFormMessage}
+                    </p>
+                  )}
+                </div>
+
                 <fieldset className="tenant-module-picker tenant-form-full">
                   <legend>Enabled HRMS Modules *</legend>
                   <div>
@@ -2392,7 +2505,7 @@ export default function TenantManagement() {
                 <button
                   type="submit"
                   className="tenant-submit-btn"
-                  disabled={!form.enabledModules.length}
+                  disabled={!form.enabledModules.length || !form.licenseKey}
                 >
                   <KeyRound size={17} />
                   Create Tenant &amp; Generate License
@@ -2637,10 +2750,6 @@ export default function TenantManagement() {
                     Enabled modules: {(selectedLicense.modules || []).join(", ")}
                   </span>
                   <div className="tenant-license-actions">
-                    <button type="button" onClick={() => copyLicenseKey(selectedLicense)}>
-                      <Copy size={14} />
-                      Copy key
-                    </button>
                     <button type="button" onClick={() => downloadLicenseDetails(selectedLicense)}>
                       <Download size={14} />
                       Download details
@@ -2670,10 +2779,6 @@ export default function TenantManagement() {
                       Revoke
                       </button>
                     )}
-                    <Link to="/super-admin/activate" className="tenant-license-link">
-                      <ExternalLink size={14} />
-                      Open company activation form
-                    </Link>
                   </div>
                 </>
               ) : (
@@ -2716,14 +2821,6 @@ export default function TenantManagement() {
                 {selectedTenant.status}
               </span>
 
-              <button
-                type="button"
-                className="tenant-cancel-btn"
-                onClick={() => setSelectedTenant(null)}
-              >
-                <ArrowLeft size={14} />
-                Back to {tenantDetailsSource}
-              </button>
             </div>
           </div>
         </div>

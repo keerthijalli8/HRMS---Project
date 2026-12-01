@@ -128,6 +128,8 @@ export default function ModuleManagement() {
   const [form, setForm] = useState(blankForm);
   const [selected, setSelected] = useState(null);
   const [selectedTenant, setSelectedTenant] = useState(defaultTenants[0].id);
+  const [tenantSearch, setTenantSearch] = useState("");
+  const [tenantSearchOpen, setTenantSearchOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState("starter");
   const [notice, setNotice] = useState("");
   const [historySearch, setHistorySearch] = useState("");
@@ -205,6 +207,33 @@ export default function ModuleManagement() {
 
   const currentTenant = tenants.find(t => t.id === selectedTenant);
   const activePlan = plans.find(p => p.id === selectedPlan);
+  const matchingTenants = useMemo(() => {
+    const query = tenantSearch.trim().toLowerCase();
+    if (!query) return tenants;
+    return tenants.filter((tenant) =>
+      `${tenant.name} ${tenant.id}`.toLowerCase().includes(query)
+    );
+  }, [tenantSearch, tenants]);
+
+  useEffect(() => {
+    if (!tenantSearchOpen) return undefined;
+
+    const closeTenantSearch = (event) => {
+      if (!event.target.closest(".mm-tenant-selector")) {
+        setTenantSearchOpen(false);
+      }
+    };
+    const closeTenantSearchOnEscape = (event) => {
+      if (event.key === "Escape") setTenantSearchOpen(false);
+    };
+
+    document.addEventListener("mousedown", closeTenantSearch);
+    document.addEventListener("keydown", closeTenantSearchOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeTenantSearch);
+      document.removeEventListener("keydown", closeTenantSearchOnEscape);
+    };
+  }, [tenantSearchOpen]);
 
   const filtered = useMemo(() => {
     const query = search.toLowerCase().trim();
@@ -974,17 +1003,52 @@ export default function ModuleManagement() {
           <div className="mm-tenant-selector">
             <label>
               Select Organization
-              <select
-                className="mm-select"
-                value={selectedTenant}
-                onChange={e => setSelectedTenant(e.target.value)}
-              >
-                {tenants.map(tenant => (
-                  <option key={tenant.id} value={tenant.id}>
-                    {tenant.name}
-                  </option>
-                ))}
-              </select>
+              <div className="mm-tenant-search-shell">
+                <div className="mm-tenant-search">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    className="mm-select"
+                    type="search"
+                    value={tenantSearch}
+                    onFocus={() => setTenantSearchOpen(true)}
+                    onChange={(event) => {
+                      setTenantSearch(event.target.value);
+                      setTenantSearchOpen(true);
+                    }}
+                    placeholder="Search organization name or ID..."
+                    aria-label="Search organizations by name or ID"
+                    aria-expanded={tenantSearchOpen}
+                    aria-controls="tenant-organization-results"
+                  />
+                </div>
+                {tenantSearchOpen && tenantSearch.trim().length > 0 && (
+                  <div
+                    id="tenant-organization-results"
+                    className="mm-tenant-results"
+                    role="listbox"
+                    aria-label="Matching organizations"
+                  >
+                    {matchingTenants.map((tenant) => (
+                      <button
+                        type="button"
+                        key={tenant.id}
+                        className={selectedTenant === tenant.id ? "selected" : ""}
+                        onClick={() => {
+                          setSelectedTenant(tenant.id);
+                          setTenantSearch(tenant.name);
+                          setTenantSearchOpen(false);
+                        }}
+                        role="option"
+                        aria-selected={selectedTenant === tenant.id}
+                      >
+                        <span>{tenant.name}</span>
+                        <small>{tenant.id}</small>
+                      </button>
+                    ))}
+                    {!matchingTenants.length && <span className="mm-tenant-no-results">No organizations found</span>}
+                  </div>
+                )}
+              </div>
             </label>
 
             <div className="mm-tenant-summary">

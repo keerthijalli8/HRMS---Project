@@ -8,6 +8,7 @@
     "dev": "node scripts/dev.js",
     "dev:backend": "node --watch backend/src/server.js",
     "dev:frontend": "vite",
+    "auth:recover-dev-accounts": "node scripts/recover-dev-accounts.js",
     "build": "vite build",
     "test": "node --test backend/tests/*.test.js"
   },
