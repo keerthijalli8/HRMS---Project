@@ -1,9 +1,10 @@
 /* eslint-disable no-unused-vars */
-import { useMemo, useState } from "react";
-import { Building2, Check, ChevronRight, CircleAlert, Clock3, Download, KeyRound, Link2, Mail, Plus, Save, ShieldCheck, Trash2, Users, Workflow } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Building2, Check, ChevronRight, CircleAlert, Clock3, CreditCard, Download, KeyRound, Link2, Mail, Plus, Save, ShieldCheck, Trash2, Users, Workflow } from "lucide-react";
 import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
 import { downloadCsv } from "../utils/downloadCsv";
+import { readTenantRecords, TENANT_STORAGE_KEY } from "../../super-admin/utils/licenseKeys.js";
 
 const STORAGE_KEY = "hrms-organization-admin";
 const configs = {
@@ -31,7 +32,221 @@ export default function OrganizationAdmin({ section = "profile" }) {
   const rows = useMemo(() => Array.isArray(store[section]) ? store[section].filter((row) => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase())) : [], [store, section, query]);
   return <div className="module-page"><header className="module-page-header"><div><p>{description}</p></div><div className="module-stat-icon"><Icon size={22} /></div></header>{notice && <div className="module-notice"><Check size={16} />{notice}</div>}{section === "profile" && <Profile store={store} persist={persist} />}{section === "hrConfig" && <HrConfig store={store} persist={persist} />}{section === "integrations" && <Integrations rows={rows} store={store} persist={persist} />}{["users", "permissions"].includes(section) && <Collection section={section} rows={rows} query={query} setQuery={setQuery} store={store} persist={persist} showForm={showForm} setShowForm={setShowForm} />}</div>;
 }
-function Profile({ store, persist }) { const [form, setForm] = useState(store.profile); const [selected, setSelected] = useState(""); const update = (e) => setForm({ ...form, [e.target.name]: e.target.value }); const metrics = [{ label: "Locations", value: store.profile.locations.length, icon: Building2, key: "locations", detail: "View locations" }, { label: "Business calendar", value: "2026", icon: Clock3, tone: "violet", key: "calendar", detail: "View calendar" }, { label: "Brand status", value: "Ready", icon: Check, tone: "amber", key: "branding", detail: "Review branding" }, { label: "Data scope", value: "Isolated", icon: ShieldCheck, tone: "rose", key: "scope", detail: "Review data scope" }]; return <><div className="module-metrics">{metrics.map((metric) => <Metric key={metric.key} {...metric} onClick={() => setSelected(metric.key)} active={selected === metric.key} />)}</div>{selected && <div className="module-card module-kpi-detail"><Heading title={`${metrics.find((metric) => metric.key === selected)?.label} details`} description="Selected KPI detail for this organization." action={<button className="module-button secondary" onClick={() => setSelected("")}>Close</button>} />{selected === "locations" && <ul className="module-detail-list">{store.profile.locations.map((location) => <li key={location}><Building2 size={15} />{location}<span>Active location</span></li>)}</ul>}{selected === "calendar" && <ul className="module-detail-list"><li><Clock3 size={15} />2026 business calendar<span>Configured</span></li><li><Check size={15} />3 company holidays<span>Included</span></li></ul>}{selected === "branding" && <ul className="module-detail-list"><li><Check size={15} />{store.profile.branding}<span>Active theme</span></li></ul>}{selected === "scope" && <ul className="module-detail-list"><li><ShieldCheck size={15} />Organization-wide isolation<span>RLS required for production</span></li></ul>}</div>}<div className="module-card"><Heading title="Company information" description="These details are shown across organization communications." action={<button className="module-button" onClick={() => persist({ ...store, profile: { ...form, locations: form.locations.split(",").map((x) => x.trim()).filter(Boolean) } })}><Save size={15} />Save profile</button>} /><div className="module-form-grid">{[["companyName", "Company name"], ["legalName", "Legal name"], ["email", "Admin email"], ["phone", "Phone"], ["timezone", "Timezone"], ["branding", "Branding"]].map(([name, label]) => <Field key={name} name={name} label={label} value={form[name]} onChange={update} />)}<Field name="locations" label="Locations (comma separated)" value={form.locations.join(", ")} onChange={update} full /></div></div></>; }
+function Profile({ store, persist }) {
+  const [form, setForm] = useState(store.profile);
+  const [selected, setSelected] = useState("");
+  const [tenants, setTenants] = useState(readTenantRecords);
+
+  useEffect(() => {
+    const refreshTenants = (event) => {
+      if (event.type === "storage" && event.key !== TENANT_STORAGE_KEY) return;
+      setTenants(readTenantRecords());
+    };
+
+    window.addEventListener("hrms:tenant-updated", refreshTenants);
+    window.addEventListener("storage", refreshTenants);
+    return () => {
+      window.removeEventListener("hrms:tenant-updated", refreshTenants);
+      window.removeEventListener("storage", refreshTenants);
+    };
+  }, []);
+
+  const assignedTenant = useMemo(() => {
+    const activeTenantId = localStorage.getItem("hrms-active-tenant-id");
+    if (activeTenantId) {
+      return tenants.find((tenant) => tenant.id === activeTenantId) || null;
+    }
+
+    const companyName = String(store.profile.companyName || "").trim().toLowerCase();
+    return tenants.find(
+      (tenant) => String(tenant.name || "").trim().toLowerCase() === companyName
+    ) || null;
+  }, [store.profile.companyName, tenants]);
+  const assignedPlan =
+    typeof assignedTenant?.plan === "string" ? assignedTenant.plan.trim() : "";
+  const update = (event) =>
+    setForm({ ...form, [event.target.name]: event.target.value });
+  const metrics = [
+    {
+      label: "Subscription Plans",
+      value: assignedPlan || "Unassigned",
+      icon: CreditCard,
+      key: "subscription",
+      detail: assignedPlan ? "View assigned plan" : "No plan assigned",
+    },
+    {
+      label: "Locations",
+      value: store.profile.locations.length,
+      icon: Building2,
+      key: "locations",
+      detail: "View locations",
+    },
+    {
+      label: "Business calendar",
+      value: "2026",
+      icon: Clock3,
+      tone: "violet",
+      key: "calendar",
+      detail: "View calendar",
+    },
+    {
+      label: "Brand status",
+      value: "Ready",
+      icon: Check,
+      tone: "amber",
+      key: "branding",
+      detail: "Review branding",
+    },
+    {
+      label: "Data scope",
+      value: "Isolated",
+      icon: ShieldCheck,
+      tone: "rose",
+      key: "scope",
+      detail: "Review data scope",
+    },
+  ];
+
+  return (
+    <>
+      <div className="module-metrics organization-profile-metrics">
+        {metrics.map(({ key, ...metric }) => (
+          <Metric
+            key={key}
+            {...metric}
+            onClick={() => setSelected(key)}
+            active={selected === key}
+          />
+        ))}
+      </div>
+      {selected && (
+        <div className="module-card module-kpi-detail">
+          <Heading
+            title={`${metrics.find((metric) => metric.key === selected)?.label} details`}
+            description="Selected KPI detail for this organization."
+            action={
+              <button
+                className="module-button secondary"
+                onClick={() => setSelected("")}
+              >
+                Close
+              </button>
+            }
+          />
+          {selected === "subscription" &&
+            (assignedPlan ? (
+              <ul className="module-detail-list">
+                <li>
+                  <CreditCard size={15} />
+                  {assignedPlan}
+                  <span>Assigned plan</span>
+                </li>
+              </ul>
+            ) : (
+              <div className="module-empty">
+                <CircleAlert size={18} />
+                No subscription plan is assigned to this organization.
+              </div>
+            ))}
+          {selected === "locations" && (
+            <ul className="module-detail-list">
+              {store.profile.locations.map((location) => (
+                <li key={location}>
+                  <Building2 size={15} />
+                  {location}
+                  <span>Active location</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {selected === "calendar" && (
+            <ul className="module-detail-list">
+              <li>
+                <Clock3 size={15} />
+                2026 business calendar
+                <span>Configured</span>
+              </li>
+              <li>
+                <Check size={15} />
+                3 company holidays
+                <span>Included</span>
+              </li>
+            </ul>
+          )}
+          {selected === "branding" && (
+            <ul className="module-detail-list">
+              <li>
+                <Check size={15} />
+                {store.profile.branding}
+                <span>Active theme</span>
+              </li>
+            </ul>
+          )}
+          {selected === "scope" && (
+            <ul className="module-detail-list">
+              <li>
+                <ShieldCheck size={15} />
+                Organization-wide isolation
+                <span>RLS required for production</span>
+              </li>
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="module-card">
+        <Heading
+          title="Company information"
+          description="These details are shown across organization communications."
+          action={
+            <button
+              className="module-button"
+              onClick={() =>
+                persist({
+                  ...store,
+                  profile: {
+                    ...form,
+                    locations: form.locations
+                      .split(",")
+                      .map((location) => location.trim())
+                      .filter(Boolean),
+                  },
+                })
+              }
+            >
+              <Save size={15} />
+              Save profile
+            </button>
+          }
+        />
+        <div className="module-form-grid">
+          {[
+            ["companyName", "Company name"],
+            ["legalName", "Legal name"],
+            ["email", "Admin email"],
+            ["phone", "Phone"],
+            ["timezone", "Timezone"],
+            ["branding", "Branding"],
+          ].map(([name, label]) => (
+            <Field
+              key={name}
+              name={name}
+              label={label}
+              value={form[name]}
+              onChange={update}
+            />
+          ))}
+          <Field
+            name="locations"
+            label="Locations (comma separated)"
+            value={form.locations.join(", ")}
+            onChange={update}
+            full
+          />
+        </div>
+      </div>
+    </>
+  );
+}
 function HrConfig({ store, persist }) { const [form, setForm] = useState(store.hrConfig); return <div className="module-card"><Heading title="Rules and defaults" description="Centralize attendance, shift, holiday and leave behavior." action={<button className="module-button" onClick={() => persist({ ...store, hrConfig: form })}><Save size={15} />Save configuration</button>} /><div className="module-form-grid"><SelectField label="Attendance mode" value={form.attendanceMode} options={["Biometric + web", "Web only", "Biometric only"]} onChange={(e) => setForm({ ...form, attendanceMode: e.target.value })} /><SelectField label="Leave approval" value={form.leaveApproval} options={["Reporting manager first", "HR manager only", "Two-level approval"]} onChange={(e) => setForm({ ...form, leaveApproval: e.target.value })} /><TextField label="Active shift rules" value={form.shifts.join("\n")} onChange={(e) => setForm({ ...form, shifts: e.target.value.split("\n") })} /><TextField label="Holiday calendar" value={form.holidays.join("\n")} onChange={(e) => setForm({ ...form, holidays: e.target.value.split("\n") })} /></div></div>; }
 function Integrations({ rows, store, persist }) { const toggle = (row) => persist({ ...store, integrations: store.integrations.map((item) => item.id === row.id ? { ...item, status: item.status === "Connected" ? "Not connected" : "Connected", lastSync: item.status === "Connected" ? "—" : "Just now" } : item) }); return <div className="module-card"><Heading title="Connected services" description="Credentials are represented here as configuration placeholders until a secure backend is connected." action={<button className="module-button secondary"><KeyRound size={15} />Manage credentials</button>} /><div className="module-list">{rows.map((row) => <div className="module-list-row" key={row.id}><div className="module-row-icon"><Link2 size={17} /></div><div className="module-row-main"><strong>{row.name}</strong><span>{row.category} · {row.detail}</span></div><span className={`module-status ${row.status === "Connected" ? "success" : "muted"}`}>{row.status}</span><small>Last sync: {row.lastSync}</small><button className="module-button secondary" onClick={() => toggle(row)}>{row.status === "Connected" ? "Disconnect" : "Connect"}</button></div>)}</div></div>; }
 function Collection({ section, rows, query, setQuery, store, persist, showForm, setShowForm }) { const labels = { users: ["Organization members", "Invite user", Mail, ["name", "email", "role", "status", "lastLogin"]], permissions: ["Role permission policies", "Add policy", ShieldCheck, ["role", "module", "actions", "scope"]], workflows: ["Approval workflows", "Create workflow", Workflow, ["name", "type", "approvers", "escalation", "status"]] }; const [title, addLabel, ActionIcon, columns] = labels[section]; const [draft, setDraft] = useState({}); const add = () => { if (!Object.values(draft).some(Boolean)) return; const extra = section === "users" ? { status: "Invited", lastLogin: "Never" } : section === "workflows" ? { status: "Draft" } : {}; persist({ ...store, [section]: [...store[section], { ...draft, ...extra, id: Date.now() }] }); setDraft({}); setShowForm(false); }; const remove = (id) => persist({ ...store, [section]: store[section].filter((row) => row.id !== id) }); const exportRows = () => downloadCsv(`${section}-records.csv`, columns.map((column) => column.replace(/([A-Z])/g, " $1")), rows.map((row) => columns.map((column) => row[column]))); return <><div className="module-card"><Heading title={title} description={`${rows.length} records configured for this organization.`} action={<div className="module-header-actions"><button className="module-button secondary" onClick={exportRows}><Download size={15} />Export CSV</button><button className="module-button" onClick={() => setShowForm(!showForm)}><Plus size={15} />{addLabel}</button></div>} />{showForm && <div className="module-inline-form"><div className="module-form-grid">{columns.filter((x) => x !== "status" && x !== "lastLogin").map((name) => <Field key={name} name={name} label={name.replace(/([A-Z])/g, " $1")} value={draft[name] || ""} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })} />)}<button className="module-button" onClick={add}><Save size={15} />Add record</button></div></div>}<input className="module-input" placeholder="Search records..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><div className="module-card module-table-wrap"><table className="module-table"><thead><tr>{columns.map((column) => <th key={column}>{column.replace(/([A-Z])/g, " $1")}</th>)}<th>Actions</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column}>{column === "status" ? <span className={`module-status ${row[column] === "Active" ? "success" : row[column] === "Draft" || row[column] === "Invited" ? "warning" : "muted"}`}>{row[column]}</span> : row[column]}</td>)}<td><button className="module-icon-button danger" title="Delete" onClick={() => remove(row.id)}><Trash2 size={16} /></button></td></tr>)}</tbody></table>{!rows.length && <div className="module-empty"><CircleAlert size={18} />No matching records found.</div>}</div></>; }
