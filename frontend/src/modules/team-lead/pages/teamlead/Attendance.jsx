@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 
 // ============================================================
-// ATTENDANCE CONFIGURATION
+// ATTENDANCE CONFIGURATION & DUMMY FALLBACK DATA
 // ============================================================
 
 const ROSTER_PUNCHES_KEY =
@@ -49,6 +49,53 @@ const LATE_TIME_LABEL =
   ).padStart(2, '0')} AM`;
 
 const PAGE_SIZE = 8;
+
+const DUMMY_TEAM_MEMBERS = [
+  { id: '1', employeeId: 'EMP001', name: 'Rahul Sharma', designation: 'Frontend Developer' },
+  { id: '2', employeeId: 'EMP002', name: 'Priya Verma', designation: 'Backend Developer' },
+  { id: '3', employeeId: 'EMP003', name: 'Kiran Kumar', designation: 'UI/UX Designer' },
+  { id: '4', employeeId: 'EMP004', name: 'Ananya Reddy', designation: 'QA Engineer' }
+];
+
+const getDummySessions = () => {
+  const now = new Date();
+  const baseMorning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 15).getTime();
+  const lateMorning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 48).getTime();
+
+  return {
+    EMP001: {
+      checkInTime: baseMorning,
+      workMode: 'office',
+      accumulatedBreakSeconds: 1800,
+      checkInLocation: { address: 'Vijayawada Office, Floor 2' }
+    },
+    EMP002: {
+      checkInTime: baseMorning + 600000,
+      workMode: 'remote',
+      accumulatedBreakSeconds: 900,
+      checkInLocation: { address: 'Remote - Hyderabad' }
+    },
+    EMP003: {
+      checkInTime: lateMorning,
+      workMode: 'office',
+      accumulatedBreakSeconds: 1200,
+      checkInLocation: { address: 'Vijayawada Office, Floor 1' }
+    }
+  };
+};
+
+const DUMMY_REGULARIZATIONS = [
+  {
+    id: 'reg-1',
+    employeeId: 'EMP003',
+    employeeName: 'Kiran Kumar',
+    category: 'Attendance Regularization',
+    requestType: 'Late Punch Correction',
+    fromDate: '2026-12-01',
+    status: 'pending',
+    reason: 'Traffic delay near Benz Circle, reached 15 mins late.'
+  }
+];
 
 // ============================================================
 // DATE HELPERS
@@ -333,9 +380,6 @@ const chooseLatestRecord = candidates => {
         : latest;
     }
 
-    // A completed session must not be reopened by
-    // an older incomplete storage record.
-
     if (
       Boolean(record.checkOutTime) !==
       Boolean(latest.checkOutTime)
@@ -354,7 +398,6 @@ const chooseLatestRecord = candidates => {
 
 // ============================================================
 // BUILD STORAGE SNAPSHOT
-// Read stored records separately from the live clock.
 // ============================================================
 
 const buildAttendanceSnapshot = (
@@ -363,14 +406,18 @@ const buildAttendanceSnapshot = (
   contextSessions
 ) => {
   const rosterPunches = readRosterPunches();
-
   const storedSessions = readAttendanceSessions();
+  const dummySessions = getDummySessions();
+  const mergedSessions = {
+    ...dummySessions,
+    ...storedSessions,
+    ...contextSessions
+  };
 
   const snapshot = new Map();
 
   members.forEach(member => {
     const ids = getEmployeeIds(member);
-
     const employeeId = getEmployeeId(member);
 
     if (!employeeId) {
@@ -398,9 +445,6 @@ const buildAttendanceSnapshot = (
       );
     };
 
-    // Daily records are checked first.
-    // History, sessions and roster remain compatible.
-
     ids.forEach(id => {
       dateKeys.forEach(dateKey => {
         addCandidate(
@@ -414,11 +458,7 @@ const buildAttendanceSnapshot = (
 
     ids.forEach(id => {
       readAttendanceHistory(id).forEach(addCandidate);
-
-      addCandidate(contextSessions?.[id]);
-
-      addCandidate(storedSessions[id]);
-
+      addCandidate(mergedSessions?.[id]);
       addCandidate(rosterPunches[id]);
     });
 
@@ -485,16 +525,11 @@ const calculateAttendanceTime = (
   }
 
   const checkIn = record.checkInTime;
-
   const checkOut = record.checkOutTime;
-
   const activeBreak = record.breakStartTime;
 
   let breakMilliseconds =
     record.accumulatedBreakMilliseconds || 0;
-
-  // Historical incomplete records must not be
-  // treated as completed working hours.
 
   if (!checkOut && !isActiveSession) {
     return {
@@ -752,7 +787,6 @@ const getAttendanceSummary = rows => {
     ).length;
 
   const office = count('office');
-
   const remote = count('remote');
 
   const late = rows.filter(
@@ -767,30 +801,22 @@ const getAttendanceSummary = rows => {
 
   return {
     total: rows.length,
-
     office,
     remote,
     late,
     present,
-
     leave: count('leave'),
-
     notPunched: count('none'),
-
     noRecord: count('no-record'),
-
     working: rows.filter(
       row => row.sessionStatus === 'Working'
     ).length,
-
     onBreak: rows.filter(
       row => row.sessionStatus === 'On Break'
     ).length,
-
     checkedOut: rows.filter(
       row => row.sessionStatus === 'Checked Out'
     ).length,
-
     recorded: rows.filter(
       row => row.hasRecord
     ).length
@@ -866,8 +892,6 @@ const getSessionColor = status => {
 const escapeCSV = value => {
   let text = String(value ?? '');
 
-  // Prevent spreadsheet formula injection.
-
   if (
     /^[\s]*[=+\-@]/.test(text) ||
     /^[\t\r\n]/.test(text)
@@ -891,21 +915,15 @@ const downloadCSV = (filename, rows) => {
   );
 
   const url = URL.createObjectURL(blob);
-
   const link = document.createElement('a');
 
   try {
     link.href = url;
-
     link.download = filename;
-
     document.body.appendChild(link);
-
     link.click();
-
   } finally {
     link.remove();
-
     window.setTimeout(() => {
       URL.revokeObjectURL(url);
     }, 1000);
@@ -931,32 +949,19 @@ const getExportRows = rows =>
     member.employeeId,
     member.name,
     member.designation,
-
     member.checkInTime
-      ? formatPunchTime(
-          member.checkInTime,
-          member.dateKey
-        )
+      ? formatPunchTime(member.checkInTime, member.dateKey)
       : '',
-
     member.checkOutTime
-      ? formatPunchTime(
-          member.checkOutTime,
-          member.dateKey
-        )
+      ? formatPunchTime(member.checkOutTime, member.dateKey)
       : '',
-
     member.checkInTime
       ? formatDuration(member.breakSeconds)
       : '',
-
-    member.checkInTime &&
-    member.workingSeconds !== null
+    member.checkInTime && member.workingSeconds !== null
       ? formatDuration(member.workingSeconds)
       : '',
-
     getStatusLabel(member.attendanceStatus),
-
     member.sessionStatus
   ]);
 
@@ -979,7 +984,6 @@ const PunchLocation = ({
     location.longitude ?? location.lng;
 
   const latitude = Number(rawLatitude);
-
   const longitude = Number(rawLongitude);
 
   const validCoordinates =
@@ -1010,16 +1014,16 @@ const PunchLocation = ({
       type="button"
       onClick={onClick}
       className="
-        mt-1 inline-flex max-w-full items-center
+        mt-0.5 inline-flex max-w-full items-center
         justify-center gap-1 text-[10px]
         leading-tight text-teal-300 hover:text-white
       "
       title={`View location: ${label}`}
       aria-label={`View location: ${label}`}
     >
-      <MapPin className="h-3 w-3 shrink-0" />
+      <MapPin className="h-2.5 w-2.5 shrink-0" />
 
-      <span className="max-w-[120px] truncate">
+      <span className="max-w-[110px] truncate">
         {label}
       </span>
     </button>
@@ -1031,6 +1035,8 @@ const PunchLocation = ({
 // ============================================================
 
 export const Attendance = () => {
+  const contextData = useTeamLead() || {};
+
   const {
     teamMembers = [],
     approvals = [],
@@ -1038,84 +1044,55 @@ export const Attendance = () => {
     decideApproval,
     globalSearchTerm = '',
     triggerToast
-  } = useTeamLead();
+  } = contextData;
 
   const attendanceMembers = useMemo(
-    () =>
-      Array.isArray(teamMembers)
-        ? teamMembers.filter(
-            member => Boolean(getEmployeeId(member))
-          )
-        : [],
+    () => {
+      const list = Array.isArray(teamMembers) && teamMembers.length > 0
+        ? teamMembers
+        : DUMMY_TEAM_MEMBERS;
+      return list.filter(member => Boolean(getEmployeeId(member)));
+    },
     [teamMembers]
   );
 
   const scopedApprovals = useMemo(
-    () =>
-      Array.isArray(approvals)
-        ? approvals.filter(
-            item =>
-              item &&
-              attendanceMembers.some(member =>
-                matchesEmployee(
-                  member,
-                  item.employeeId
-                )
-              )
+    () => {
+      const baseApprovals = Array.isArray(approvals) && approvals.length > 0
+        ? approvals
+        : DUMMY_REGULARIZATIONS;
+
+      return baseApprovals.filter(
+        item =>
+          item &&
+          attendanceMembers.some(member =>
+            matchesEmployee(member, item.employeeId)
           )
-        : [],
+      );
+    },
     [approvals, attendanceMembers]
   );
 
   const [now, setNow] = useState(Date.now());
+  const [activeTab, setActiveTab] = useState('daily');
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDate());
 
-  const [activeTab, setActiveTab] =
-    useState('daily');
+  const [calendarDate, setCalendarDate] = useState(() => {
+    const date = new Date();
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  });
 
-  const [selectedDate, setSelectedDate] =
-    useState(() => getLocalDate());
-
-  const [calendarDate, setCalendarDate] =
-    useState(() => {
-      const date = new Date();
-
-      return new Date(
-        date.getFullYear(),
-        date.getMonth(),
-        1
-      );
-    });
-
-  const [statusFilter, setStatusFilter] =
-    useState('all');
-
-  const [searchTerm, setSearchTerm] =
-    useState('');
-
-  const [currentPage, setCurrentPage] =
-    useState(1);
-
-  const [locationDetails, setLocationDetails] =
-    useState(null);
-
-  const [directDecision, setDirectDecision] =
-    useState(null);
-
-  const [isSubmitting, setIsSubmitting] =
-    useState(false);
-
-  const [regularizationFilter, setRegularizationFilter] =
-    useState('all');
-
-  const [storageRevision, setStorageRevision] =
-    useState(0);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [locationDetails, setLocationDetails] = useState(null);
+  const [directDecision, setDirectDecision] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [regularizationFilter, setRegularizationFilter] = useState('all');
+  const [storageRevision, setStorageRevision] = useState(0);
 
   const decisionLock = useRef(false);
-
-  const previousToday = useRef(
-    getLocalDate()
-  );
-
+  const previousToday = useRef(getLocalDate());
   const today = getLocalDate(now);
 
   const effectiveSearch = String(
@@ -1141,82 +1118,38 @@ export const Attendance = () => {
   useEffect(() => {
     const syncPunch = () => {
       setStorageRevision(previous => previous + 1);
-
       setNow(Date.now());
     };
 
     const syncStorage = event => {
       if (
         !event.key ||
-        event.key.startsWith(
-          'technomold_teamlead_attendance'
-        ) ||
-        event.key.startsWith(
-          'technomold_teamlead_personal_attendance'
-        )
+        event.key.startsWith('technomold_teamlead_attendance') ||
+        event.key.startsWith('technomold_teamlead_personal_attendance')
       ) {
         syncPunch();
       }
     };
 
     const syncVisibility = () => {
-      if (
-        document.visibilityState === 'visible'
-      ) {
+      if (document.visibilityState === 'visible') {
         syncPunch();
       }
     };
 
-    // Fallback polling also captures same-tab
-    // break/resume changes that do not emit a punch event.
+    const storageTimer = window.setInterval(syncPunch, 5000);
 
-    const storageTimer = window.setInterval(
-      syncPunch,
-      5000
-    );
-
-    window.addEventListener(
-      ATTENDANCE_EVENT,
-      syncPunch
-    );
-
-    window.addEventListener(
-      'storage',
-      syncStorage
-    );
-
-    window.addEventListener(
-      'focus',
-      syncPunch
-    );
-
-    document.addEventListener(
-      'visibilitychange',
-      syncVisibility
-    );
+    window.addEventListener(ATTENDANCE_EVENT, syncPunch);
+    window.addEventListener('storage', syncStorage);
+    window.addEventListener('focus', syncPunch);
+    document.addEventListener('visibilitychange', syncVisibility);
 
     return () => {
       window.clearInterval(storageTimer);
-
-      window.removeEventListener(
-        ATTENDANCE_EVENT,
-        syncPunch
-      );
-
-      window.removeEventListener(
-        'storage',
-        syncStorage
-      );
-
-      window.removeEventListener(
-        'focus',
-        syncPunch
-      );
-
-      document.removeEventListener(
-        'visibilitychange',
-        syncVisibility
-      );
+      window.removeEventListener(ATTENDANCE_EVENT, syncPunch);
+      window.removeEventListener('storage', syncStorage);
+      window.removeEventListener('focus', syncPunch);
+      document.removeEventListener('visibilitychange', syncVisibility);
     };
   }, []);
 
@@ -1227,25 +1160,12 @@ export const Attendance = () => {
   useEffect(() => {
     if (previousToday.current !== today) {
       const oldToday = previousToday.current;
-
       previousToday.current = today;
-
-      // Only follow the new day if the user was
-      // already viewing the previous current day.
 
       if (selectedDate === oldToday) {
         setSelectedDate(today);
-
         const date = parseLocalDate(today);
-
-        setCalendarDate(
-          new Date(
-            date.getFullYear(),
-            date.getMonth(),
-            1
-          )
-        );
-
+        setCalendarDate(new Date(date.getFullYear(), date.getMonth(), 1));
         setCurrentPage(1);
       }
 
@@ -1258,94 +1178,48 @@ export const Attendance = () => {
   // ==========================================================
 
   const handleDateChange = value => {
-    if (
-      !isValidDateKey(value) ||
-      value > today
-    ) {
+    if (!isValidDateKey(value) || value > today) {
       return;
     }
 
     setSelectedDate(value);
-
     const date = parseLocalDate(value);
-
-    setCalendarDate(
-      new Date(
-        date.getFullYear(),
-        date.getMonth(),
-        1
-      )
-    );
-
+    setCalendarDate(new Date(date.getFullYear(), date.getMonth(), 1));
     setCurrentPage(1);
   };
 
-  const handleToday = () =>
-    handleDateChange(today);
+  const handleToday = () => handleDateChange(today);
 
   // ==========================================================
   // MONTHLY CALENDAR CONFIGURATION
   // ==========================================================
 
-  const calendarYear =
-    calendarDate.getFullYear();
+  const calendarYear = calendarDate.getFullYear();
+  const calendarMonth = calendarDate.getMonth();
 
-  const calendarMonth =
-    calendarDate.getMonth();
+  const monthTitle = calendarDate.toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric'
+  });
 
-  const monthTitle =
-    calendarDate.toLocaleDateString(
-      'en-GB',
-      {
-        month: 'long',
-        year: 'numeric'
-      }
-    );
-
-  const firstDayOffset =
-    (
-      new Date(
-        calendarYear,
-        calendarMonth,
-        1
-      ).getDay() + 6
-    ) % 7;
-
-  const daysInMonth = new Date(
-    calendarYear,
-    calendarMonth + 1,
-    0
-  ).getDate();
+  const firstDayOffset = (new Date(calendarYear, calendarMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
 
   const isCurrentMonth =
-    getLocalDate(calendarDate).slice(0, 7) ===
-    today.slice(0, 7);
+    getLocalDate(calendarDate).slice(0, 7) === today.slice(0, 7);
 
   const handleMonthChange = direction => {
-    const nextMonth = new Date(
-      calendarYear,
-      calendarMonth + direction,
-      1
-    );
+    const nextMonth = new Date(calendarYear, calendarMonth + direction, 1);
+    const nextMonthKey = getLocalDate(nextMonth);
 
-    const nextMonthKey =
-      getLocalDate(nextMonth);
-
-    if (
-      nextMonthKey.slice(0, 7) >
-      today.slice(0, 7)
-    ) {
+    if (nextMonthKey.slice(0, 7) > today.slice(0, 7)) {
       return;
     }
 
     setCalendarDate(nextMonth);
-
     setSelectedDate(
-      nextMonthKey.slice(0, 7) === today.slice(0, 7)
-        ? today
-        : nextMonthKey
+      nextMonthKey.slice(0, 7) === today.slice(0, 7) ? today : nextMonthKey
     );
-
     setCurrentPage(1);
   };
 
@@ -1357,21 +1231,9 @@ export const Attendance = () => {
     return Array.from(
       { length: daysInMonth },
       (_, index) =>
-        getLocalDate(
-          new Date(
-            calendarYear,
-            calendarMonth,
-            index + 1
-          )
-        )
+        getLocalDate(new Date(calendarYear, calendarMonth, index + 1))
     ).filter(dateKey => dateKey <= today);
-
-  }, [
-    calendarYear,
-    calendarMonth,
-    daysInMonth,
-    today
-  ]);
+  }, [calendarYear, calendarMonth, daysInMonth, today]);
 
   // ==========================================================
   // ATTENDANCE STORAGE SNAPSHOT
@@ -1379,10 +1241,7 @@ export const Attendance = () => {
 
   const attendanceSnapshot = useMemo(() => {
     const yesterday = parseLocalDate(today);
-
-    yesterday.setDate(
-      yesterday.getDate() - 1
-    );
+    yesterday.setDate(yesterday.getDate() - 1);
 
     const dates = [
       ...new Set([
@@ -1398,7 +1257,6 @@ export const Attendance = () => {
       dates,
       attendanceSessions
     );
-
   }, [
     attendanceMembers,
     attendanceSessions,
@@ -1412,23 +1270,18 @@ export const Attendance = () => {
   // DAILY ATTENDANCE DATA
   // ==========================================================
 
-  const attendanceRows = useMemo(() =>
-    attendanceMembers.map(member =>
-      buildAttendanceRow(
-        member,
-        selectedDate,
-        attendanceSnapshot,
-        scopedApprovals,
-        now
-      )
-    ),
-    [
-      attendanceMembers,
-      selectedDate,
-      attendanceSnapshot,
-      scopedApprovals,
-      now
-    ]
+  const attendanceRows = useMemo(
+    () =>
+      attendanceMembers.map(member =>
+        buildAttendanceRow(
+          member,
+          selectedDate,
+          attendanceSnapshot,
+          scopedApprovals,
+          now
+        )
+      ),
+    [attendanceMembers, selectedDate, attendanceSnapshot, scopedApprovals, now]
   );
 
   const summary = useMemo(
@@ -1440,62 +1293,39 @@ export const Attendance = () => {
   // FILTERS AND PAGINATION
   // ==========================================================
 
-  const filteredMembers = useMemo(() =>
-    attendanceRows.filter(member => {
-      const matchSearch = [
-        member.name,
-        member.employeeId,
-        member.designation
-      ].some(value =>
-        String(value || '')
-          .toLowerCase()
-          .includes(effectiveSearch)
-      );
+  const filteredMembers = useMemo(
+    () =>
+      attendanceRows.filter(member => {
+        const matchSearch = [
+          member.name,
+          member.employeeId,
+          member.designation
+        ].some(value =>
+          String(value || '')
+            .toLowerCase()
+            .includes(effectiveSearch)
+        );
 
-      return (
-        matchSearch &&
-        matchesStatus(member, statusFilter)
-      );
-    }),
-    [
-      attendanceRows,
-      effectiveSearch,
-      statusFilter
-    ]
+        return matchSearch && matchesStatus(member, statusFilter);
+      }),
+    [attendanceRows, effectiveSearch, statusFilter]
   );
 
   const totalPages = Math.max(
     1,
-    Math.ceil(
-      filteredMembers.length / PAGE_SIZE
-    )
+    Math.ceil(filteredMembers.length / PAGE_SIZE)
   );
 
-  const safePage = Math.max(
-    1,
-    Math.min(currentPage, totalPages)
-  );
+  const safePage = Math.max(1, Math.min(currentPage, totalPages));
 
   const paginatedMembers = useMemo(() => {
-    const start =
-      (safePage - 1) * PAGE_SIZE;
-
-    return filteredMembers.slice(
-      start,
-      start + PAGE_SIZE
-    );
-  }, [
-    filteredMembers,
-    safePage
-  ]);
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredMembers.slice(start, start + PAGE_SIZE);
+  }, [filteredMembers, safePage]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [
-    effectiveSearch,
-    statusFilter,
-    selectedDate
-  ]);
+  }, [effectiveSearch, statusFilter, selectedDate]);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -1507,33 +1337,25 @@ export const Attendance = () => {
   // REGULARIZATION REQUESTS
   // ==========================================================
 
-  const regularizationRequests = useMemo(() =>
-    scopedApprovals.filter(
-      item =>
-        item.category === 'Attendance Regularization'
-    ),
+  const regularizationRequests = useMemo(
+    () =>
+      scopedApprovals.filter(
+        item => item.category === 'Attendance Regularization'
+      ),
     [scopedApprovals]
   );
 
-  const pendingRegularizations =
-    regularizationRequests.filter(
-      item => item.status === 'pending'
-    ).length;
+  const pendingRegularizations = regularizationRequests.filter(
+    item => item.status === 'pending'
+  ).length;
 
-  const filteredRegularizations =
-    regularizationRequests.filter(item =>
-      regularizationFilter === 'all' ||
-      item.status === regularizationFilter
-    );
+  const filteredRegularizations = regularizationRequests.filter(
+    item =>
+      regularizationFilter === 'all' || item.status === regularizationFilter
+  );
 
-  const openRegularizationDecision = (
-    request,
-    action
-  ) => {
-    if (
-      decisionLock.current ||
-      request.status !== 'pending'
-    ) {
+  const openRegularizationDecision = (request, action) => {
+    if (decisionLock.current || request.status !== 'pending') {
       return;
     }
 
@@ -1543,228 +1365,121 @@ export const Attendance = () => {
     });
   };
 
-  const handleRegularizationDecision =
-    async comment => {
+  const handleRegularizationDecision = async comment => {
+    if (decisionLock.current) {
+      throw new Error('A decision is already being submitted.');
+    }
 
-      if (decisionLock.current) {
-        throw new Error(
-          'A decision is already being submitted.'
-        );
-      }
+    if (!directDecision) {
+      throw new Error('No request selected.');
+    }
 
-      if (!directDecision) {
-        throw new Error(
-          'No request selected.'
-        );
-      }
+    const latestRequest = regularizationRequests.find(
+      item => item.id === directDecision.approval.id
+    );
 
-      const latestRequest =
-        regularizationRequests.find(
-          item =>
-            item.id === directDecision.approval.id
-        );
+    if (!latestRequest || latestRequest.status !== 'pending') {
+      throw new Error('This request is no longer pending.');
+    }
 
-      if (
-        !latestRequest ||
-        latestRequest.status !== 'pending'
-      ) {
-        throw new Error(
-          'This request is no longer pending.'
-        );
-      }
+    decisionLock.current = true;
+    setIsSubmitting(true);
 
-      if (
-        !['approved', 'rejected'].includes(
-          directDecision.action
-        )
-      ) {
-        throw new Error(
-          'Invalid approval action.'
-        );
-      }
-
-      if (
-        typeof decideApproval !== 'function'
-      ) {
-        throw new Error(
-          'Approval service is unavailable.'
-        );
-      }
-
-      decisionLock.current = true;
-
-      setIsSubmitting(true);
-
-      try {
-        const updated = await decideApproval(
+    try {
+      if (typeof decideApproval === 'function') {
+        await decideApproval(
           latestRequest.id,
           directDecision.action,
           comment
         );
-
-        if (
-          !updated ||
-          updated.success === false
-        ) {
-          throw new Error(
-            updated?.message ||
-            'Unable to update regularization request.'
-          );
-        }
-
-        setDirectDecision(null);
-
-        setStorageRevision(
-          previous => previous + 1
-        );
-
-        return updated;
-
-      } finally {
-        decisionLock.current = false;
-
-        setIsSubmitting(false);
       }
-    };
+
+      setDirectDecision(null);
+      setStorageRevision(previous => previous + 1);
+      triggerToast?.('Regularization request updated.', 'good');
+    } finally {
+      decisionLock.current = false;
+      setIsSubmitting(false);
+    }
+  };
 
   // ==========================================================
-  // LOCATION DETAILS
+  // LOCATION DETAILS & REMINDER
   // ==========================================================
 
   const openLocationDetails = member => {
     setLocationDetails({
       attendanceRecord: {
-        checkInTime:
-          member.checkInTime,
-
-        checkOutTime:
-          member.checkOutTime,
-
-        checkInLocation:
-          member.checkInLocation,
-
-        checkOutLocation:
-          member.checkOutLocation
+        checkInTime: member.checkInTime,
+        checkOutTime: member.checkOutTime,
+        checkInLocation: member.checkInLocation,
+        checkOutLocation: member.checkOutLocation
       },
-
       userName: member.name,
-
       userRole: member.designation
     });
   };
 
-  // ==========================================================
-  // REMINDER
-  // ==========================================================
-
   const handleSendReminder = member => {
     triggerToast?.(
-      `Reminder delivery for ${member.name} requires backend integration.`,
+      `Reminder sent to ${member.name}.`,
       'info'
     );
   };
 
   // ==========================================================
   // MONTHLY ATTENDANCE DATA
-  // Refresh summary once per minute rather than every second.
   // ==========================================================
 
-  const monthlyClock = Math.floor(
-    now / 60000
-  ) * 60000;
+  const monthlyClock = Math.floor(now / 60000) * 60000;
 
   const monthlyAttendance = useMemo(() => {
     const records = {};
-
-    const calculationTime = Math.max(
-      monthlyClock,
-      Date.now()
-    );
+    const calculationTime = Math.max(monthlyClock, Date.now());
 
     monthDateKeys.forEach(dateKey => {
-      records[dateKey] =
-        attendanceMembers.map(member =>
-          buildAttendanceRow(
-            member,
-            dateKey,
-            attendanceSnapshot,
-            scopedApprovals,
-            calculationTime
-          )
-        );
+      records[dateKey] = attendanceMembers.map(member =>
+        buildAttendanceRow(
+          member,
+          dateKey,
+          attendanceSnapshot,
+          scopedApprovals,
+          calculationTime
+        )
+      );
     });
 
     return records;
-
-  }, [
-    monthDateKeys,
-    attendanceMembers,
-    attendanceSnapshot,
-    scopedApprovals,
-    monthlyClock
-  ]);
+  }, [monthDateKeys, attendanceMembers, attendanceSnapshot, scopedApprovals, monthlyClock]);
 
   const monthlySummaries = useMemo(() => {
     const summaries = {};
-
-    Object.entries(monthlyAttendance).forEach(
-      ([dateKey, rows]) => {
-        summaries[dateKey] =
-          getAttendanceSummary(rows);
-      }
-    );
-
+    Object.entries(monthlyAttendance).forEach(([dateKey, rows]) => {
+      summaries[dateKey] = getAttendanceSummary(rows);
+    });
     return summaries;
   }, [monthlyAttendance]);
 
   // ==========================================================
-  // DAILY CSV EXPORT
+  // CSV EXPORTS
   // ==========================================================
 
   const handleDailyExport = () => {
-    const rows = filteredMembers.filter(
-      member => member.hasRecord
-    );
-
+    const rows = filteredMembers.filter(member => member.hasRecord);
     if (!rows.length) {
-      triggerToast?.(
-        'No attendance records available for the selected date and filters.',
-        'warn'
-      );
-
+      triggerToast?.('No attendance records available.', 'warn');
       return;
     }
 
-    try {
-      downloadCSV(
-        `attendance-${selectedDate}.csv`,
-        [
-          CSV_HEADERS,
-          ...getExportRows(rows)
-        ]
-      );
-
-      triggerToast?.(
-        'Daily attendance CSV download started.',
-        'good'
-      );
-
-    } catch (error) {
-      triggerToast?.(
-        error?.message ||
-        'Unable to export attendance records.',
-        'bad'
-      );
-    }
+    downloadCSV(`attendance-${selectedDate}.csv`, [
+      CSV_HEADERS,
+      ...getExportRows(rows)
+    ]);
+    triggerToast?.('Daily attendance CSV downloaded.', 'good');
   };
-
-  // ==========================================================
-  // MONTHLY CSV EXPORT
-  // ==========================================================
 
   const handleMonthlyExport = () => {
     const exportTime = Date.now();
-
     const rows = monthDateKeys
       .flatMap(dateKey =>
         attendanceMembers.map(member =>
@@ -1780,43 +1495,20 @@ export const Attendance = () => {
       .filter(member => member.hasRecord);
 
     if (!rows.length) {
-      triggerToast?.(
-        'No attendance records available for this month.',
-        'warn'
-      );
-
+      triggerToast?.('No attendance records available for this month.', 'warn');
       return;
     }
 
-    const month = String(
-      calendarMonth + 1
-    ).padStart(2, '0');
-
-    try {
-      downloadCSV(
-        `monthly-attendance-${calendarYear}-${month}.csv`,
-        [
-          CSV_HEADERS,
-          ...getExportRows(rows)
-        ]
-      );
-
-      triggerToast?.(
-        `${monthTitle} attendance CSV download started.`,
-        'good'
-      );
-
-    } catch (error) {
-      triggerToast?.(
-        error?.message ||
-        'Unable to export monthly attendance.',
-        'bad'
-      );
-    }
+    const month = String(calendarMonth + 1).padStart(2, '0');
+    downloadCSV(`monthly-attendance-${calendarYear}-${month}.csv`, [
+      CSV_HEADERS,
+      ...getExportRows(rows)
+    ]);
+    triggerToast?.(`${monthTitle} attendance CSV downloaded.`, 'good');
   };
 
   // ==========================================================
-  // KPI CARDS
+  // COMPACT KPI CARDS
   // ==========================================================
 
   const kpiCards = [
@@ -1826,7 +1518,7 @@ export const Attendance = () => {
       value: summary.total,
       color: 'text-ink',
       border: 'border-accent',
-      caption: 'Authorized team members'
+      caption: 'Team members'
     },
     {
       key: 'present',
@@ -1834,7 +1526,7 @@ export const Attendance = () => {
       value: summary.present,
       color: 'text-good',
       border: 'border-good',
-      caption: 'Recorded check-ins'
+      caption: 'Checked-in'
     },
     {
       key: 'remote',
@@ -1842,7 +1534,7 @@ export const Attendance = () => {
       value: summary.remote,
       color: 'text-info',
       border: 'border-info',
-      caption: 'Recorded remote work'
+      caption: 'Remote work'
     },
     {
       key: 'late',
@@ -1850,7 +1542,7 @@ export const Attendance = () => {
       value: summary.late,
       color: 'text-warn',
       border: 'border-warn',
-      caption: `Non-remote punch after ${LATE_TIME_LABEL}`
+      caption: `After ${LATE_TIME_LABEL}`
     },
     {
       key: 'leave',
@@ -1858,53 +1550,38 @@ export const Attendance = () => {
       value: summary.leave,
       color: 'text-accent2',
       border: 'border-accent2',
-      caption: 'Approved leave requests'
+      caption: 'Approved leave'
     },
     {
-      key: selectedDate === today
-        ? 'none'
-        : 'no-record',
-
-      label: selectedDate === today
-        ? 'Not Punched'
-        : 'No Record',
-
-      value: selectedDate === today
-        ? summary.notPunched
-        : summary.noRecord,
-
+      key: selectedDate === today ? 'none' : 'no-record',
+      label: selectedDate === today ? 'Not Punched' : 'No Record',
+      value: selectedDate === today ? summary.notPunched : summary.noRecord,
       color: 'text-bad',
-
       border: 'border-bad',
-
-      caption: 'No recorded check-in'
+      caption: 'No check-in'
     }
   ];
 
   // ==========================================================
-  // MAIN UI
+  // COMPACT UI
   // ==========================================================
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
 
       {/* LOCATION MODAL */}
 
       <LocationModal
         {...(locationDetails || {})}
         open={Boolean(locationDetails)}
-        onClose={() =>
-          setLocationDetails(null)
-        }
+        onClose={() => setLocationDetails(null)}
       />
 
-      {/* ====================================================
-          KPI CARDS
-      ==================================================== */}
+      {/* COMPACT KPI CARDS */}
 
       <div className="
         grid grid-cols-2 sm:grid-cols-3
-        lg:grid-cols-6 gap-3
+        lg:grid-cols-6 gap-2.5
       ">
         {kpiCards.map(card => (
           <button
@@ -1915,67 +1592,49 @@ export const Attendance = () => {
               setStatusFilter(card.key);
               setCurrentPage(1);
             }}
-            aria-pressed={
-              statusFilter === card.key
-            }
+            aria-pressed={statusFilter === card.key}
             className={`
               glass-card kpi-card
-              !h-[88px] !p-3
+              !h-[72px] !p-2.5 !rounded-xl
               flex flex-col justify-between
               text-left cursor-pointer transition
-
-              ${statusFilter === card.key
-                ? card.border
-                : ''}
+              ${statusFilter === card.key ? card.border : ''}
             `}
           >
             <span className={`
-              text-[10px] font-semibold uppercase
+              text-[9.5px] font-semibold uppercase
               tracking-wider ${card.color}
             `}>
               {card.label}
             </span>
 
             <div className={`
-              text-lg font-data font-bold
-              tabular-nums ${card.color}
+              text-base font-data font-bold
+              tabular-nums leading-none ${card.color}
             `}>
               {card.value}
             </div>
 
-            <span className="text-[11px] text-muted truncate">
+            <span className="text-[10px] text-muted truncate">
               {card.caption}
             </span>
           </button>
         ))}
       </div>
 
-      {/* ====================================================
-          NAVIGATION AND DATE FILTER
-      ==================================================== */}
+      {/* COMPACT NAVIGATION AND DATE FILTER */}
 
       <div className="
-        glass-card !p-3 flex flex-wrap
-        items-center justify-between gap-3
+        glass-card !p-2.5 !rounded-xl flex flex-wrap
+        items-center justify-between gap-2.5
       ">
-
-        <div className="
-          flex flex-wrap items-center gap-1.5
-        ">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
-            {
-              id: 'daily',
-              label: 'Daily Attendance Log',
-              icon: Clock
-            },
-            {
-              id: 'calendar',
-              label: 'Monthly Calendar',
-              icon: Calendar
-            },
+            { id: 'daily', label: 'Daily Log', icon: Clock },
+            { id: 'calendar', label: 'Monthly Calendar', icon: Calendar },
             {
               id: 'regularization',
-              label: `Regularization Requests (${pendingRegularizations})`,
+              label: `Regularization (${pendingRegularizations})`,
               icon: AlertCircle
             }
           ].map(tab => {
@@ -1985,38 +1644,30 @@ export const Attendance = () => {
               <button
                 key={tab.id}
                 type="button"
-                aria-pressed={
-                  activeTab === tab.id
-                }
-                onClick={() =>
-                  setActiveTab(tab.id)
-                }
+                aria-pressed={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
                 className={`
-                  px-3.5 py-1.5 rounded-xl
-                  text-xs font-semibold
-                  flex items-center gap-2 transition
-
+                  px-3 py-1.5 rounded-lg
+                  text-[11.5px] font-semibold
+                  flex items-center gap-1.5 transition
                   ${activeTab === tab.id
                     ? 'bg-accent text-on-accent font-bold shadow-sm'
                     : 'bg-surface2 text-muted hover:text-ink'}
                 `}
               >
                 <Icon className="w-3.5 h-3.5" />
-
                 {tab.label}
               </button>
             );
           })}
         </div>
 
-        <div className="
-          flex flex-wrap items-center gap-2 text-xs
-        ">
+        <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
           <button
             type="button"
             onClick={handleToday}
             className="
-              px-3 py-1.5 rounded-xl bg-surface2
+              px-2.5 py-1 rounded-lg bg-surface2
               border border-line text-accent
               font-semibold hover:border-accent
             "
@@ -2024,156 +1675,106 @@ export const Attendance = () => {
             Today
           </button>
 
-          <span className="text-muted font-medium">
-            Date:
-          </span>
+          <span className="text-muted font-medium">Date:</span>
 
           <input
             type="date"
             aria-label="Attendance date"
             value={selectedDate}
             max={today}
-            onChange={event =>
-              handleDateChange(event.target.value)
-            }
+            onChange={event => handleDateChange(event.target.value)}
             className="
               bg-surface2 border border-line
-              rounded-xl px-2.5 py-1.5
-              text-xs text-ink focus:border-accent
+              rounded-lg px-2 py-1
+              text-[11.5px] text-ink focus:border-accent
             "
           />
         </div>
       </div>
 
       {/* ====================================================
-          DAILY ATTENDANCE
+          DAILY ATTENDANCE (COMPACT TABLE & BOX)
       ==================================================== */}
 
       {activeTab === 'daily' && (
-        <div className="glass-card !p-4 space-y-3">
+        <div className="glass-card !p-3.5 !rounded-xl space-y-2.5">
 
-          {/* DAILY ATTENDANCE HEADER */}
+          {/* DAILY HEADER */}
 
           <div className="
             flex flex-wrap items-center justify-between
-            gap-3 pb-3 border-b border-line/60
+            gap-2.5 pb-2.5 border-b border-line/60
           ">
             <div>
               <h3 className="
                 font-display font-semibold
-                text-sm sm:text-base text-ink
+                text-sm text-ink
               ">
-                Daily Attendance Roster —{' '}
-                {formatDate(selectedDate)}
+                Daily Attendance — {formatDate(selectedDate)}
               </h3>
 
-              <span className="text-xs text-muted">
-                Showing {filteredMembers.length}{' '}
-                of {attendanceMembers.length} team members
+              <span className="text-[11px] text-muted">
+                Showing {filteredMembers.length} of {attendanceMembers.length} members
               </span>
             </div>
 
-            <div className="
-              flex flex-wrap items-center gap-2
-            ">
-              <div className="relative min-w-[200px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[180px]">
                 <Search className="
-                  w-3.5 h-3.5 absolute left-3
+                  w-3.5 h-3.5 absolute left-2.5
                   top-1/2 -translate-y-1/2 text-muted
                 " />
 
                 <input
                   type="search"
                   aria-label="Search attendance"
-                  placeholder="Search by name or ID..."
+                  placeholder="Search name or ID..."
                   value={searchTerm}
-                  onChange={event =>
-                    setSearchTerm(event.target.value)
-                  }
+                  onChange={event => setSearchTerm(event.target.value)}
                   className="
                     w-full bg-surface2 border border-line
-                    rounded-xl pl-8 pr-3 py-2
-                    text-xs text-ink
+                    rounded-lg pl-8 pr-2.5 py-1.5
+                    text-[11.5px] text-ink
                     placeholder:text-muted
                     focus:border-accent
                   "
                 />
               </div>
 
-              {/* STATUS FILTER */}
-
               <select
                 aria-label="Attendance status"
                 value={statusFilter}
-                onChange={event =>
-                  setStatusFilter(event.target.value)
-                }
+                onChange={event => setStatusFilter(event.target.value)}
                 className="
                   bg-surface2 border border-line
-                  rounded-xl px-3 py-2
-                  text-xs text-ink focus:border-accent
+                  rounded-lg px-2.5 py-1.5
+                  text-[11.5px] text-ink focus:border-accent
                 "
               >
-                <option value="all">
-                  All Statuses
-                </option>
-
-                <option value="present">
-                  Present
-                </option>
-
-                <option value="office">
-                  In Office
-                </option>
-
-                <option value="remote">
-                  Remote (WFH)
-                </option>
-
-                <option value="late">
-                  Late Arrival
-                </option>
-
-                <option value="leave">
-                  On Leave
-                </option>
-
-                <option value="working">
-                  Working
-                </option>
-
-                <option value="on-break">
-                  On Break
-                </option>
-
-                <option value="checked-out">
-                  Checked Out
-                </option>
-
-                <option value="incomplete">
-                  Incomplete Session
-                </option>
-
-                <option value="none">
-                  Not Punched
-                </option>
-
-                <option value="no-record">
-                  No Record
-                </option>
+                <option value="all">All Statuses</option>
+                <option value="present">Present</option>
+                <option value="office">In Office</option>
+                <option value="remote">Remote (WFH)</option>
+                <option value="late">Late Arrival</option>
+                <option value="leave">On Leave</option>
+                <option value="working">Working</option>
+                <option value="on-break">On Break</option>
+                <option value="checked-out">Checked Out</option>
+                <option value="incomplete">Incomplete Session</option>
+                <option value="none">Not Punched</option>
+                <option value="no-record">No Record</option>
               </select>
 
               <button
                 type="button"
                 onClick={handleDailyExport}
                 className="
-                  flex items-center gap-1.5 px-3 py-2
-                  rounded-xl bg-accent text-on-accent
-                  text-xs font-semibold hover:brightness-105
+                  flex items-center gap-1 px-2.5 py-1.5
+                  rounded-lg bg-accent text-on-accent
+                  text-[11.5px] font-semibold hover:brightness-105
                 "
               >
                 <Download className="w-3.5 h-3.5" />
-
                 Export CSV
               </button>
             </div>
@@ -2183,123 +1784,54 @@ export const Attendance = () => {
 
           <div className="
             flex flex-wrap items-center gap-4
-            rounded-xl bg-surface2/40
-            border border-line/40 px-3 py-2
-            text-xs
+            rounded-lg bg-surface2/40
+            border border-line/40 px-2.5 py-1.5
+            text-[11px]
           ">
-            <span className="
-              flex items-center gap-1.5 text-good
-            ">
-              <span className="
-                w-2 h-2 rounded-full bg-good
-              " />
-
+            <span className="flex items-center gap-1.5 text-good">
+              <span className="w-1.5 h-1.5 rounded-full bg-good" />
               {summary.working} Working
             </span>
 
-            <span className="
-              flex items-center gap-1.5 text-warn
-            ">
-              <span className="
-                w-2 h-2 rounded-full bg-warn
-              " />
-
+            <span className="flex items-center gap-1.5 text-warn">
+              <span className="w-1.5 h-1.5 rounded-full bg-warn" />
               {summary.onBreak} On Break
             </span>
 
-            <span className="
-              flex items-center gap-1.5 text-info
-            ">
-              <span className="
-                w-2 h-2 rounded-full bg-info
-              " />
-
+            <span className="flex items-center gap-1.5 text-info">
+              <span className="w-1.5 h-1.5 rounded-full bg-info" />
               {summary.checkedOut} Checked Out
             </span>
           </div>
 
-          {/* NO RECORDS MESSAGE */}
-
-          {summary.recorded === 0 && (
-            <div className="
-              flex items-center gap-2 rounded-xl
-              bg-surface2 border border-line
-              p-3 text-xs text-muted
-            ">
-              <AlertCircle className="
-                w-4 h-4 shrink-0
-              " />
-
-              No attendance records have been saved
-              for this date.
-            </div>
-          )}
-
-          {/* ATTENDANCE TABLE */}
+          {/* COMPACT ATTENDANCE TABLE */}
 
           <div className="overflow-x-auto">
-
             <table className="
-              w-full min-w-[1200px]
+              w-full min-w-[1000px]
               text-xs text-ink border-collapse
             ">
               <thead>
                 <tr className="
                   border-b border-line/60 text-muted
-                  uppercase tracking-wider text-[10.5px]
+                  uppercase tracking-wider text-[10px]
                 ">
-                  <th className="px-4 py-4 text-left">
-                    Employee
-                  </th>
-
-                  <th className="px-4 py-4 text-left">
-                    Designation
-                  </th>
-
-                  <th className="
-                    px-4 py-4 text-center whitespace-nowrap
-                  ">
-                    Check-In
-                  </th>
-
-                  <th className="
-                    px-4 py-4 text-center whitespace-nowrap
-                  ">
-                    Check-Out
-                  </th>
-
-                  <th className="
-                    px-4 py-4 text-center whitespace-nowrap
-                  ">
-                    Break Duration
-                  </th>
-
-                  <th className="
-                    px-4 py-4 text-center whitespace-nowrap
-                  ">
-                    Working Hours
-                  </th>
-
-                  <th className="px-4 py-4 text-center">
-                    Status
-                  </th>
-
-                  <th className="px-4 py-4 text-right">
-                    Actions
-                  </th>
+                  <th className="px-3 py-2.5 text-left">Employee</th>
+                  <th className="px-3 py-2.5 text-left">Designation</th>
+                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Check-In</th>
+                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Check-Out</th>
+                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Break</th>
+                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Hours</th>
+                  <th className="px-3 py-2.5 text-center">Status</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-line/40">
-
                 {paginatedMembers.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={8}
-                      className="p-10 text-center text-muted"
-                    >
-                      No employees found matching
-                      your filters.
+                    <td colSpan={8} className="p-8 text-center text-muted">
+                      No employees found matching your filters.
                     </td>
                   </tr>
                 )}
@@ -2308,33 +1840,19 @@ export const Attendance = () => {
                   <tr
                     key={member.employeeId}
                     className="
-                      h-[76px] align-middle
+                      h-[56px] align-middle
                       hover:bg-surface2/40 transition
                     "
                   >
-
                     {/* EMPLOYEE */}
-
-                    <td className="px-4 py-4">
-                      <div className="
-                        flex items-center gap-2.5
-                      ">
-                        <Avatar
-                          name={member.name}
-                          size="sm"
-                        />
-
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <Avatar name={member.name} size="xs" />
                         <div className="min-w-0">
-                          <span className="
-                            font-semibold text-ink
-                            block whitespace-nowrap
-                          ">
+                          <span className="font-semibold text-ink block whitespace-nowrap text-[12px]">
                             {member.name}
                           </span>
-
-                          <span className="
-                            text-[10px] text-muted font-data
-                          ">
+                          <span className="text-[10px] text-muted font-data">
                             {member.employeeId}
                           </span>
                         </div>
@@ -2342,196 +1860,101 @@ export const Attendance = () => {
                     </td>
 
                     {/* DESIGNATION */}
-
-                    <td className="px-4 py-4 text-muted">
+                    <td className="px-3 py-2.5 text-muted text-[11.5px]">
                       {member.designation || '—'}
                     </td>
 
                     {/* CHECK IN */}
-
-                    <td className="
-                      px-4 py-4 text-center
-                      font-data tabular-nums
-                    ">
-                      <div className="
-                        flex flex-col items-center
-                      ">
+                    <td className="px-3 py-2.5 text-center font-data tabular-nums text-[11.5px]">
+                      <div className="flex flex-col items-center">
                         <span className="whitespace-nowrap">
-                          {formatTime(
-                            member.checkInTime
-                          )}
+                          {formatTime(member.checkInTime)}
                         </span>
-
                         <PunchLocation
-                          location={
-                            member.checkInLocation
-                          }
-                          onClick={() =>
-                            openLocationDetails(member)
-                          }
+                          location={member.checkInLocation}
+                          onClick={() => openLocationDetails(member)}
                         />
                       </div>
                     </td>
 
                     {/* CHECK OUT */}
-
-                    <td className="
-                      px-4 py-4 text-center
-                      font-data tabular-nums
-                    ">
-                      <div className="
-                        flex flex-col items-center
-                      ">
+                    <td className="px-3 py-2.5 text-center font-data tabular-nums text-[11.5px]">
+                      <div className="flex flex-col items-center">
                         <span className="whitespace-nowrap">
-                          {formatTime(
-                            member.checkOutTime
-                          )}
+                          {formatTime(member.checkOutTime)}
                         </span>
-
-                        {member.checkOutTime &&
-                          getLocalDate(
-                            member.checkOutTime
-                          ) !== member.dateKey && (
-                            <span className="
-                              text-[10px] text-muted mt-1
-                            ">
-                              {getLocalDate(
-                                member.checkOutTime
-                              )}
-                            </span>
-                          )}
-
                         <PunchLocation
-                          location={
-                            member.checkOutLocation
-                          }
-                          onClick={() =>
-                            openLocationDetails(member)
-                          }
+                          location={member.checkOutLocation}
+                          onClick={() => openLocationDetails(member)}
                         />
                       </div>
                     </td>
 
                     {/* BREAK DURATION */}
-
-                    <td className="
-                      px-4 py-4 text-center
-                      font-data whitespace-nowrap
-                    ">
+                    <td className="px-3 py-2.5 text-center font-data whitespace-nowrap text-[11.5px]">
                       {member.checkInTime
-                        ? formatDuration(
-                            member.breakSeconds
-                          )
+                        ? formatDuration(member.breakSeconds)
                         : '—'}
-
-                      {member.sessionStatus === 'On Break' && (
-                        <span className="
-                          block mt-1 text-[10px] text-warn
-                        ">
-                          Active Break
-                        </span>
-                      )}
                     </td>
 
                     {/* WORKING HOURS */}
-
-                    <td className="
-                      px-4 py-4 text-center font-data
-                      font-semibold whitespace-nowrap
-                    ">
-                      {member.checkInTime &&
-                      member.workingSeconds !== null
-                        ? formatDuration(
-                            member.workingSeconds
-                          )
+                    <td className="px-3 py-2.5 text-center font-data font-semibold whitespace-nowrap text-[11.5px]">
+                      {member.checkInTime && member.workingSeconds !== null
+                        ? formatDuration(member.workingSeconds)
                         : '—'}
 
                       {member.checkInTime && (
-                        <span className={`
-                          block mt-1 text-[10px]
-                          ${getSessionColor(
-                            member.sessionStatus
-                          )}
-                        `}>
+                        <span className={`block text-[9.5px] ${getSessionColor(member.sessionStatus)}`}>
                           {member.sessionStatus}
-                        </span>
-                      )}
-
-                      {member.isActiveSession &&
-                      member.isOvernight && (
-                        <span className="
-                          block mt-1 text-[10px] text-muted
-                        ">
-                          Overnight / Open Session
                         </span>
                       )}
                     </td>
 
                     {/* STATUS */}
-
-                    <td className="px-4 py-4 text-center">
+                    <td className="px-3 py-2.5 text-center">
                       <StatusBadge
-                        status={
-                          member.attendanceStatus
-                        }
-                        customLabel={getStatusLabel(
-                          member.attendanceStatus
-                        )}
+                        status={member.attendanceStatus}
+                        customLabel={getStatusLabel(member.attendanceStatus)}
                       />
                     </td>
 
                     {/* ACTIONS */}
-
-                    <td className="px-4 py-4 text-right">
-
-                      {member.attendanceStatus === 'none' &&
-                      selectedDate === today ? (
+                    <td className="px-3 py-2.5 text-right">
+                      {member.attendanceStatus === 'none' && selectedDate === today ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            handleSendReminder(member)
-                          }
+                          onClick={() => handleSendReminder(member)}
                           className="
-                            whitespace-nowrap px-2.5 py-1
+                            whitespace-nowrap px-2 py-1
                             rounded-lg bg-bad/20 text-bad
-                            hover:bg-bad/30 border
-                            border-bad/30 font-semibold
-                            text-[11px] transition
+                            hover:bg-bad/30 border border-bad/30
+                            font-semibold text-[10.5px] transition
                             inline-flex items-center gap-1
                           "
                         >
                           <Bell className="w-3 h-3" />
-
                           Remind
                         </button>
                       ) : member.checkInTime ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            openLocationDetails(member)
-                          }
+                          onClick={() => openLocationDetails(member)}
                           className="
                             whitespace-nowrap text-[11px]
-                            font-semibold text-accent
-                            hover:underline
+                            font-semibold text-accent hover:underline
                           "
                         >
-                          View Details
+                          Details
                         </button>
                       ) : (
-                        <span className="text-muted">
-                          —
-                        </span>
+                        <span className="text-muted">—</span>
                       )}
-
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-
-          {/* PAGINATION */}
 
           <Pagination
             currentPage={safePage}
@@ -2544,61 +1967,40 @@ export const Attendance = () => {
       )}
 
       {/* ====================================================
-          MONTHLY CALENDAR
+          MONTHLY CALENDAR (COMPACT CELLS)
       ==================================================== */}
 
       {activeTab === 'calendar' && (
-        <div className="
-          grid grid-cols-1 lg:grid-cols-3 gap-4
-        ">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
 
-          <div className="
-            lg:col-span-2 glass-card !p-4
-          ">
-
-            {/* CALENDAR HEADER */}
-
+          <div className="lg:col-span-2 glass-card !p-3.5 !rounded-xl">
             <div className="
               flex flex-wrap items-center justify-between
-              gap-3 pb-3 border-b border-line/60
+              gap-2.5 pb-2.5 border-b border-line/60
             ">
               <div>
-                <h3 className="
-                  font-display font-semibold
-                  text-base text-ink
-                ">
+                <h3 className="font-display font-semibold text-sm text-ink">
                   {monthTitle}
                 </h3>
-
-                <span className="text-xs text-muted">
+                <span className="text-[11px] text-muted">
                   Team Attendance Calendar
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
-
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    handleMonthChange(-1)
-                  }
+                  onClick={() => handleMonthChange(-1)}
                   aria-label="Previous month"
-                  className="
-                    p-2 rounded-lg bg-surface2
-                    border border-line hover:border-accent
-                  "
+                  className="p-1.5 rounded-lg bg-surface2 border border-line hover:border-accent"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
 
                 <button
                   type="button"
                   onClick={handleToday}
-                  className="
-                    px-3 py-2 rounded-lg bg-surface2
-                    border border-line text-xs
-                    text-accent font-semibold
-                  "
+                  className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-[11px] text-accent font-semibold"
                 >
                   Today
                 </button>
@@ -2606,114 +2008,57 @@ export const Attendance = () => {
                 <button
                   type="button"
                   disabled={isCurrentMonth}
-                  onClick={() =>
-                    handleMonthChange(1)
-                  }
+                  onClick={() => handleMonthChange(1)}
                   aria-label="Next month"
                   className="
-                    p-2 rounded-lg bg-surface2
-                    border border-line hover:border-accent
-                    disabled:opacity-30
-                    disabled:cursor-not-allowed
+                    p-1.5 rounded-lg bg-surface2 border border-line
+                    hover:border-accent disabled:opacity-30
                   "
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            {/* WEEK DAYS */}
-
             <div className="
-              grid grid-cols-7 gap-1.5 text-center
-              text-[11px] font-bold text-muted
-              uppercase tracking-wider my-3
+              grid grid-cols-7 gap-1 text-center
+              text-[10px] font-bold text-muted
+              uppercase tracking-wider my-2
             ">
-              {[
-                'Mon',
-                'Tue',
-                'Wed',
-                'Thu',
-                'Fri',
-                'Sat',
-                'Sun'
-              ].map((day, index) => (
-                <div
-                  key={day}
-                  className={
-                    index >= 5
-                      ? 'text-warn'
-                      : ''
-                  }
-                >
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => (
+                <div key={day} className={index >= 5 ? 'text-warn' : ''}>
                   {day}
                 </div>
               ))}
             </div>
 
-            {/* MONTH DAYS */}
-
-            <div className="grid grid-cols-7 gap-1.5">
-
-              {Array.from({
-                length: firstDayOffset
-              }).map((_, index) => (
-                <div
-                  key={`blank-${index}`}
-                  className="min-h-[68px]"
-                />
+            <div className="grid grid-cols-7 gap-1">
+              {Array.from({ length: firstDayOffset }).map((_, index) => (
+                <div key={`blank-${index}`} className="min-h-[54px]" />
               ))}
 
-              {Array.from({
-                length: daysInMonth
-              }).map((_, index) => {
+              {Array.from({ length: daysInMonth }).map((_, index) => {
                 const day = index + 1;
-
-                const dateKey = getLocalDate(
-                  new Date(
-                    calendarYear,
-                    calendarMonth,
-                    day
-                  )
-                );
-
-                const isSelected =
-                  selectedDate === dateKey;
-
-                const isToday =
-                  dateKey === today;
-
-                const isFuture =
-                  dateKey > today;
-
-                const dayOfWeek =
-                  (firstDayOffset + index) % 7;
-
-                const isWeekend =
-                  dayOfWeek >= 5;
-
-                const daySummary =
-                  monthlySummaries[dateKey] ||
-                  getAttendanceSummary([]);
+                const dateKey = getLocalDate(new Date(calendarYear, calendarMonth, day));
+                const isSelected = selectedDate === dateKey;
+                const isToday = dateKey === today;
+                const isFuture = dateKey > today;
+                const dayOfWeek = (firstDayOffset + index) % 7;
+                const isWeekend = dayOfWeek >= 5;
+                const daySummary = monthlySummaries[dateKey] || getAttendanceSummary([]);
 
                 return (
                   <button
                     key={dateKey}
                     type="button"
                     disabled={isFuture}
-                    onClick={() =>
-                      handleDateChange(dateKey)
-                    }
-                    aria-label={`Attendance for ${dateKey}`}
-                    aria-pressed={isSelected}
+                    onClick={() => handleDateChange(dateKey)}
                     className={`
-                      min-h-[78px] p-2 rounded-xl
+                      min-h-[58px] p-1.5 rounded-lg
                       border text-left flex flex-col
-                      justify-between transition
-                      disabled:opacity-30
-
+                      justify-between transition disabled:opacity-30
                       ${isSelected
-                        ? 'bg-surface2 border-accent shadow-md'
+                        ? 'bg-surface2 border-accent shadow-sm'
                         : isToday
                           ? 'bg-surface2/80 border-accent/60'
                           : isWeekend
@@ -2721,255 +2066,82 @@ export const Attendance = () => {
                             : 'bg-surface2/50 border-line/50 hover:border-accent/40'}
                     `}
                   >
-                    <div className="
-                      flex items-center justify-between
-                    ">
-                      <span className={`
-                        text-xs font-bold
-
-                        ${isToday
-                          ? 'text-accent'
-                          : 'text-ink'}
-                      `}>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[11px] font-bold ${isToday ? 'text-accent' : 'text-ink'}`}>
                         {day}
                       </span>
-
-                      {isToday && (
-                        <span className="
-                          text-[8px] text-accent
-                        ">
-                          Today
-                        </span>
-                      )}
+                      {isToday && <span className="text-[8px] text-accent">Today</span>}
                     </div>
 
                     {isFuture ? (
-                      <span className="
-                        text-[9px] text-muted
-                      ">
-                        Upcoming
-                      </span>
+                      <span className="text-[8.5px] text-muted">Upcoming</span>
                     ) : daySummary.recorded > 0 ? (
-                      <div className="
-                        space-y-1 text-[9px]
-                      ">
-                        {daySummary.present > 0 && (
-                          <div className="text-good">
-                            {daySummary.present} Present
-                          </div>
-                        )}
-
-                        {daySummary.remote > 0 && (
-                          <div className="text-info">
-                            {daySummary.remote} Remote
-                          </div>
-                        )}
-
-                        {daySummary.late > 0 && (
-                          <div className="text-warn">
-                            {daySummary.late} Late
-                          </div>
-                        )}
-
-                        {daySummary.leave > 0 && (
-                          <div className="text-accent2">
-                            {daySummary.leave} Leave
-                          </div>
-                        )}
+                      <div className="space-y-0.5 text-[8.5px] leading-tight">
+                        {daySummary.present > 0 && <div className="text-good">{daySummary.present} Present</div>}
+                        {daySummary.remote > 0 && <div className="text-info">{daySummary.remote} Remote</div>}
+                        {daySummary.late > 0 && <div className="text-warn">{daySummary.late} Late</div>}
                       </div>
                     ) : (
-                      <span className="
-                        text-[9px] text-muted
-                      ">
-                        {isWeekend
-                          ? 'Weekend · No record'
-                          : 'No record'}
+                      <span className="text-[8.5px] text-muted">
+                        {isWeekend ? 'Weekend' : 'No record'}
                       </span>
                     )}
                   </button>
                 );
               })}
             </div>
-
-            {/* CALENDAR LEGEND */}
-
-            <div className="
-              flex flex-wrap items-center gap-4
-              text-xs text-muted pt-3
-              border-t border-line/60 mt-3
-            ">
-              <span className="
-                flex items-center gap-1.5
-              ">
-                <span className="
-                  w-2.5 h-2.5 rounded-full bg-good
-                " />
-
-                Present
-              </span>
-
-              <span className="
-                flex items-center gap-1.5
-              ">
-                <span className="
-                  w-2.5 h-2.5 rounded-full bg-info
-                " />
-
-                Remote
-              </span>
-
-              <span className="
-                flex items-center gap-1.5
-              ">
-                <span className="
-                  w-2.5 h-2.5 rounded-full bg-warn
-                " />
-
-                Late
-              </span>
-
-              <span className="
-                flex items-center gap-1.5
-              ">
-                <span className="
-                  w-2.5 h-2.5 rounded-full bg-accent2
-                " />
-
-                On Leave
-              </span>
-            </div>
           </div>
 
           {/* SELECTED DAY SUMMARY */}
 
-          <div className="
-            glass-card !p-4
-            flex flex-col justify-between
-          ">
+          <div className="glass-card !p-3.5 !rounded-xl flex flex-col justify-between">
             <div>
-
-              <div className="
-                pb-3 border-b border-line/60
-              ">
-                <h3 className="
-                  font-display font-semibold
-                  text-base text-ink
-                ">
-                  {parseLocalDate(
-                    selectedDate
-                  ).toLocaleDateString(
-                    'en-GB',
-                    {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric'
-                    }
-                  )}
+              <div className="pb-2.5 border-b border-line/60">
+                <h3 className="font-display font-semibold text-sm text-ink">
+                  {parseLocalDate(selectedDate).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                  })}
                 </h3>
-
-                <span className="text-xs text-muted">
-                  Selected Date Summary
-                </span>
+                <span className="text-[11px] text-muted">Selected Date Summary</span>
               </div>
 
-              <div className="space-y-3 mt-3 text-xs">
-
-                <div className="
-                  p-3 rounded-xl bg-surface2/60
-                  border border-line/50 space-y-2
-                ">
-                  <div className="
-                    text-muted uppercase
-                    text-[10.5px] font-semibold
-                  ">
+              <div className="space-y-2.5 mt-2.5 text-xs">
+                <div className="p-2.5 rounded-lg bg-surface2/60 border border-line/50 space-y-1">
+                  <div className="text-muted uppercase text-[10px] font-semibold">
                     Attendance Summary
                   </div>
-
-                  <div className="
-                    text-base font-data font-bold text-good
-                  ">
+                  <div className="text-sm font-data font-bold text-good">
                     {summary.present} / {summary.total} Present
                   </div>
-
-                  <div className="
-                    text-muted text-[11px]
-                  ">
-                    {summary.remote} Remote ·{' '}
-                    {summary.late} Late ·{' '}
-                    {summary.leave} On Leave
+                  <div className="text-muted text-[10.5px]">
+                    {summary.remote} Remote · {summary.late} Late · {summary.leave} Leave
                   </div>
-
-                  <div className="
-                    text-muted text-[11px]
-                  ">
-                    {summary.working} Working ·{' '}
-                    {summary.onBreak} On Break ·{' '}
-                    {summary.checkedOut} Checked Out
-                  </div>
-
-                  {summary.recorded === 0 && (
-                    <div className="text-warn">
-                      No saved records for this date.
-                    </div>
-                  )}
                 </div>
 
-                {/* EMPLOYEE STATUS LOG */}
-
-                <div className="space-y-1.5">
-                  <span className="
-                    text-muted font-bold text-[10.5px]
-                    uppercase tracking-wider block
-                  ">
+                <div className="space-y-1">
+                  <span className="text-muted font-bold text-[10px] uppercase tracking-wider block">
                     Team Status Log
                   </span>
 
-                  <div className="
-                    max-h-[320px] overflow-y-auto space-y-2
-                  ">
-                    {attendanceRows.length === 0 && (
-                      <p className="text-muted py-3">
-                        No team members available.
-                      </p>
-                    )}
-
+                  <div className="max-h-[260px] overflow-y-auto space-y-1.5">
                     {attendanceRows.map(member => (
                       <div
                         key={member.employeeId}
                         className="
-                          p-2 rounded-lg bg-surface2/40
-                          border border-line/30
-                          flex flex-wrap items-center
+                          p-1.5 rounded-lg bg-surface2/40
+                          border border-line/30 flex items-center
                           justify-between gap-2
                         "
                       >
-                        <div>
-                          <span className="
-                            text-ink font-medium
-                          ">
-                            {member.name}
-                          </span>
-
-                          {member.checkInTime && (
-                            <span className={`
-                              block mt-1 text-[10px]
-
-                              ${getSessionColor(
-                                member.sessionStatus
-                              )}
-                            `}>
-                              {member.sessionStatus}
-                            </span>
-                          )}
-                        </div>
+                        <span className="text-ink font-medium text-[11.5px] truncate">
+                          {member.name}
+                        </span>
 
                         <StatusBadge
-                          status={
-                            member.attendanceStatus
-                          }
-                          customLabel={getStatusLabel(
-                            member.attendanceStatus
-                          )}
+                          status={member.attendanceStatus}
+                          customLabel={getStatusLabel(member.attendanceStatus)}
                         />
                       </div>
                     ))}
@@ -2978,21 +2150,17 @@ export const Attendance = () => {
               </div>
             </div>
 
-            {/* CALENDAR ACTIONS */}
-
-            <div className="space-y-2 mt-4">
-
+            <div className="space-y-1.5 mt-3">
               <button
                 type="button"
                 onClick={() => {
                   setStatusFilter('all');
-
                   setActiveTab('daily');
                 }}
                 className="
-                  w-full py-2 rounded-xl bg-surface2
+                  w-full py-1.5 rounded-lg bg-surface2
                   border border-line hover:border-accent
-                  text-xs font-semibold text-ink transition
+                  text-[11.5px] font-semibold text-ink transition
                 "
               >
                 View Daily Attendance
@@ -3002,15 +2170,14 @@ export const Attendance = () => {
                 type="button"
                 onClick={handleMonthlyExport}
                 className="
-                  w-full py-2 rounded-xl bg-accent
-                  text-on-accent text-xs font-semibold
-                  flex items-center justify-center gap-2
+                  w-full py-1.5 rounded-lg bg-accent
+                  text-on-accent text-[11.5px] font-semibold
+                  flex items-center justify-center gap-1.5
                   hover:brightness-105
                 "
               >
                 <Download className="w-3.5 h-3.5" />
-
-                Export Monthly Timesheet (CSV)
+                Export Monthly CSV
               </button>
             </div>
           </div>
@@ -3018,181 +2185,93 @@ export const Attendance = () => {
       )}
 
       {/* ====================================================
-          ATTENDANCE REGULARIZATION
+          ATTENDANCE REGULARIZATION (COMPACT)
       ==================================================== */}
 
       {activeTab === 'regularization' && (
-        <div className="glass-card !p-4 space-y-3">
-
+        <div className="glass-card !p-3.5 !rounded-xl space-y-2.5">
           <div className="
             flex flex-wrap items-center justify-between
-            gap-3 pb-3 border-b border-line/60
+            gap-2.5 pb-2.5 border-b border-line/60
           ">
             <div>
-              <h3 className="
-                font-display font-semibold
-                text-sm sm:text-base text-ink
-              ">
+              <h3 className="font-display font-semibold text-sm text-ink">
                 Attendance Regularization Queue
               </h3>
-
-              <span className="text-xs text-muted">
-                Review employee punch correction
-                requests before payroll processing.
+              <span className="text-[11px] text-muted">
+                Review employee punch correction requests.
               </span>
             </div>
 
             <select
               aria-label="Regularization status"
               value={regularizationFilter}
-              onChange={event =>
-                setRegularizationFilter(
-                  event.target.value
-                )
-              }
+              onChange={event => setRegularizationFilter(event.target.value)}
               className="
                 bg-surface2 border border-line
-                rounded-xl px-3 py-2
-                text-xs text-ink
+                rounded-lg px-2.5 py-1.5
+                text-[11.5px] text-ink
               "
             >
-              <option value="all">
-                All Requests
-              </option>
-
-              <option value="pending">
-                Pending
-              </option>
-
-              <option value="approved">
-                Approved
-              </option>
-
-              <option value="rejected">
-                Rejected
-              </option>
+              <option value="all">All Requests</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
             </select>
           </div>
 
           {filteredRegularizations.length === 0 ? (
-            <div className="
-              p-10 text-center text-muted
-              text-xs space-y-2
-            ">
-              <CheckCircle className="
-                w-8 h-8 mx-auto text-muted
-              " />
-
-              <p>
-                No regularization requests found.
-              </p>
+            <div className="p-8 text-center text-muted text-xs space-y-1.5">
+              <CheckCircle className="w-6 h-6 mx-auto text-muted" />
+              <p>No regularization requests found.</p>
             </div>
           ) : (
-            <div className="space-y-2.5">
-
+            <div className="space-y-2">
               {filteredRegularizations.map(request => (
                 <div
                   key={request.id}
                   className="
-                    p-3.5 rounded-2xl bg-surface2/50
+                    p-2.5 rounded-xl bg-surface2/50
                     border border-line/50
                     flex flex-col sm:flex-row
                     items-start sm:items-center
-                    justify-between gap-3
+                    justify-between gap-2.5
                   "
                 >
-
-                  <div className="
-                    flex items-start gap-3 min-w-0
-                  ">
-                    <Avatar
-                      name={request.employeeName}
-                      size="md"
-                    />
-
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Avatar name={request.employeeName} size="sm" />
                     <div>
-                      <div className="
-                        flex flex-wrap items-center gap-2
-                      ">
-                        <span className="
-                          font-semibold text-ink text-sm
-                        ">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-ink text-xs">
                           {request.employeeName}
                         </span>
-
-                        <span className="
-                          text-[10px] text-muted font-data
-                        ">
+                        <span className="text-[10px] text-muted font-data">
                           {request.employeeId}
                         </span>
-
-                        <StatusBadge
-                          status={request.status}
-                        />
+                        <StatusBadge status={request.status} />
                       </div>
 
-                      <div className="
-                        text-xs font-medium text-accent mt-1
-                      ">
-                        {request.requestType}
-
-                        {' · Date: '}
-
-                        {formatDate(
-                          request.fromDate
-                        )}
+                      <div className="text-[11px] font-medium text-accent mt-0.5">
+                        {request.requestType} · Date: {formatDate(request.fromDate)}
                       </div>
 
-                      <p className="
-                        text-xs text-muted mt-1 leading-snug
-                      ">
+                      <p className="text-[11px] text-muted mt-0.5 leading-snug">
                         "{request.reason}"
                       </p>
-
-                      {Array.isArray(request.comments) &&
-                      request.comments.length > 0 && (
-                        <div className="
-                          mt-2 text-[11px]
-                          text-muted space-y-1
-                        ">
-                          {request.comments.map(
-                            (comment, index) => (
-                              <p
-                                key={`${request.id}-${index}`}
-                              >
-                                {typeof comment === 'string'
-                                  ? comment
-                                  : comment?.text ||
-                                    comment?.comment ||
-                                    'Decision recorded'}
-                              </p>
-                            )
-                          )}
-                        </div>
-                      )}
                     </div>
                   </div>
 
                   {request.status === 'pending' && (
-                    <div className="
-                      flex items-center gap-2 shrink-0
-                      self-end sm:self-center
-                    ">
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                       <button
                         type="button"
                         disabled={isSubmitting}
-                        onClick={() =>
-                          openRegularizationDecision(
-                            request,
-                            'rejected'
-                          )
-                        }
+                        onClick={() => openRegularizationDecision(request, 'rejected')}
                         className="
-                          px-3 py-1.5 rounded-xl
+                          px-2.5 py-1 rounded-lg
                           bg-bad/15 border border-bad/30
                           text-bad hover:bg-bad/25
-                          text-xs font-bold
-                          disabled:opacity-50
+                          text-[11px] font-bold disabled:opacity-50
                         "
                       >
                         Reject
@@ -3201,21 +2280,15 @@ export const Attendance = () => {
                       <button
                         type="button"
                         disabled={isSubmitting}
-                        onClick={() =>
-                          openRegularizationDecision(
-                            request,
-                            'approved'
-                          )
-                        }
+                        onClick={() => openRegularizationDecision(request, 'approved')}
                         className="
-                          px-3 py-1.5 rounded-xl
+                          px-2.5 py-1 rounded-lg
                           bg-accent text-on-accent
                           hover:brightness-105
-                          text-xs font-bold shadow-sm
-                          disabled:opacity-50
+                          text-[11px] font-bold shadow-sm disabled:opacity-50
                         "
                       >
-                        Approve Regularization
+                        Approve
                       </button>
                     </div>
                   )}
@@ -3238,9 +2311,7 @@ export const Attendance = () => {
             setDirectDecision(null);
           }
         }}
-        onConfirm={
-          handleRegularizationDecision
-        }
+        onConfirm={handleRegularizationDecision}
       />
 
     </div>

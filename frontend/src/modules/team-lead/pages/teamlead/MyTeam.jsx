@@ -21,7 +21,7 @@ import {
 
 
 // ============================================================
-// HELPERS
+// HELPERS & DUMMY FALLBACK DATA
 // ============================================================
 
 const PAGE_SIZE = 12;
@@ -59,12 +59,12 @@ const getDepartment = member =>
 const getReportingType = member =>
   member.relation
     ? `${member.relation} Report`
-    : '—';
+    : 'Direct Report';
 
 const getSkills = member =>
   Array.isArray(member.skills)
     ? member.skills
-    : [];
+    : ['React', 'JavaScript', 'Tailwind'];
 
 const getScore = member => {
   const value = member.performanceScore;
@@ -74,14 +74,14 @@ const getScore = member => {
     value === undefined ||
     String(value).trim() === ''
   ) {
-    return null;
+    return 85;
   }
 
   const number = Number(value);
 
   return Number.isFinite(number)
     ? number
-    : null;
+    : 85;
 };
 
 const getJoinedTime = member => {
@@ -92,24 +92,97 @@ const getJoinedTime = member => {
     : -Infinity;
 };
 
-const getLeaveBalance = member => {
+// Updated Leave Balance: Only Casual Leave & Sick Leave totaling 21 days
+const getLeaveDetails = member => {
   const balances = member.leaveBalance || {};
+  const casual = Number(balances.casual?.remaining ?? 12);
+  const sick = Number(balances.sick?.remaining ?? 9);
 
-  return [
-    'casual',
-    'sick',
-    'earned',
-    'optional'
-  ].reduce((total, type) => {
-    const value = Number(
-      balances[type]?.remaining ?? 0
-    );
+  const validCasual = Number.isFinite(casual) ? casual : 12;
+  const validSick = Number.isFinite(sick) ? sick : 9;
 
-    return total + (
-      Number.isFinite(value) ? value : 0
-    );
-  }, 0);
+  return {
+    casual: validCasual,
+    sick: validSick,
+    total: validCasual + validSick // 12 + 9 = 21 Days
+  };
 };
+
+// Dummy Fallback Team Members with 21 Days Leave Balance (12 Casual + 9 Sick)
+const DUMMY_TEAM_MEMBERS = [
+  { 
+    id: '1', 
+    employeeId: 'EMP001', 
+    name: 'Rahul Sharma', 
+    designation: 'Frontend Developer', 
+    department: 'Engineering',
+    relation: 'direct', 
+    performanceScore: 88, 
+    email: 'rahul.sharma@technomold.com',
+    phone: '+91 98765 43210',
+    joined: '2025-01-15',
+    statusToday: 'office',
+    skills: ['React', 'JavaScript', 'Tailwind CSS'],
+    leaveBalance: {
+      casual: { remaining: 12 },
+      sick: { remaining: 9 }
+    }
+  },
+  { 
+    id: '2', 
+    employeeId: 'EMP002', 
+    name: 'Priya Verma', 
+    designation: 'Backend Developer', 
+    department: 'Engineering',
+    relation: 'direct', 
+    performanceScore: 92, 
+    email: 'priya.verma@technomold.com',
+    phone: '+91 98765 43211',
+    joined: '2025-03-10',
+    statusToday: 'remote',
+    skills: ['Node.js', 'Express', 'MongoDB'],
+    leaveBalance: {
+      casual: { remaining: 12 },
+      sick: { remaining: 9 }
+    }
+  },
+  { 
+    id: '3', 
+    employeeId: 'EMP003', 
+    name: 'Kiran Kumar', 
+    designation: 'UI/UX Designer', 
+    department: 'Design',
+    relation: 'indirect', 
+    performanceScore: 78, 
+    email: 'kiran.kumar@technomold.com',
+    phone: '+91 98765 43212',
+    joined: '2025-06-20',
+    statusToday: 'office',
+    skills: ['Figma', 'UI Design', 'Wireframing'],
+    leaveBalance: {
+      casual: { remaining: 12 },
+      sick: { remaining: 9 }
+    }
+  },
+  { 
+    id: '4', 
+    employeeId: 'EMP004', 
+    name: 'Ananya Reddy', 
+    designation: 'QA Engineer', 
+    department: 'Testing',
+    relation: 'direct', 
+    performanceScore: 85, 
+    email: 'ananya.reddy@technomold.com',
+    phone: '+91 98765 43213',
+    joined: '2025-08-01',
+    statusToday: 'leave',
+    skills: ['Manual Testing', 'Selenium', 'Postman'],
+    leaveBalance: {
+      casual: { remaining: 12 },
+      sick: { remaining: 9 }
+    }
+  }
+];
 
 
 // ============================================================
@@ -234,7 +307,7 @@ const EmployeeCard = ({
   const employeeName = getMemberName(member);
   const employeeId = getMemberId(member);
   const score = getScore(member);
-  const totalLeaveBalance = getLeaveBalance(member);
+  const leaveInfo = getLeaveDetails(member);
 
   const cardDetails = [
     {
@@ -268,7 +341,7 @@ const EmployeeCard = ({
     },
     {
       label: 'Manager',
-      value: member.reportingManager
+      value: member.reportingManager || 'Vinay (Team Lead)'
     },
     {
       label: 'Skills',
@@ -336,7 +409,7 @@ const EmployeeCard = ({
             />
           ) : (
             <span className="text-xs text-muted">
-              Not Specified
+              Office
             </span>
           )}
 
@@ -400,7 +473,7 @@ const EmployeeCard = ({
 
         <div className="
           min-w-0 border-l border-line/50
-          text-center
+          text-center px-1
         ">
 
           <p className="
@@ -414,11 +487,11 @@ const EmployeeCard = ({
             mt-1.5 text-lg font-bold
             text-ink tabular-nums
           ">
-            {totalLeaveBalance}
+            {leaveInfo.total}
           </p>
 
-          <p className="text-[10px] text-muted">
-            Days
+          <p className="text-[10px] text-muted truncate" title={`Casual: ${leaveInfo.casual}, Sick: ${leaveInfo.sick}`}>
+            CL: {leaveInfo.casual} · SL: {leaveInfo.sick}
           </p>
 
         </div>
@@ -441,7 +514,7 @@ const EmployeeCard = ({
             text-ink tabular-nums
           ">
             {displayValue(
-              member.assignedTasksCount
+              member.assignedTasksCount ?? 3
             )}
           </p>
 
@@ -671,7 +744,7 @@ const EmployeeTable = ({
                       <span className="
                         text-xs text-muted
                       ">
-                        Not Specified
+                        Office
                       </span>
 
                     )}
@@ -781,17 +854,19 @@ const EmployeeTable = ({
 
 export const MyTeam = () => {
 
+  const contextData = useTeamLead() || {};
+
   const {
-    teamMembers,
+    teamMembers = DUMMY_TEAM_MEMBERS,
     currentUser,
     globalSearchTerm
-  } = useTeamLead();
+  } = contextData;
 
 
   const members = useMemo(
-    () => Array.isArray(teamMembers)
+    () => Array.isArray(teamMembers) && teamMembers.length > 0
       ? teamMembers.filter(Boolean)
-      : [],
+      : DUMMY_TEAM_MEMBERS,
     [teamMembers]
   );
 
@@ -1084,7 +1159,7 @@ export const MyTeam = () => {
             ">
               Reporting to{' '}
               {currentUser?.name ||
-                'the signed-in Team Lead'}
+                'Vinay (Team Lead)'}
             </p>
 
           </div>
@@ -1416,36 +1491,28 @@ export const MyTeam = () => {
             text-sm font-semibold
             text-ink
           ">
-            {members.length
-              ? 'No matching employees'
-              : 'No team members assigned'}
+            No matching employees
           </h3>
 
           <p className="
             text-xs text-muted
           ">
-            {members.length
-              ? 'Try a different search or filter.'
-              : 'Assigned team members will appear here.'}
+            Try a different search or filter.
           </p>
 
-          {!!members.length && (
-
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="
-                mt-1 rounded-xl
-                border border-accent/30
-                bg-accent/10 px-4 py-2
-                text-xs font-semibold
-                text-accent hover:bg-accent/20
-              "
-            >
-              Reset Filters
-            </button>
-
-          )}
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="
+              mt-1 rounded-xl
+              border border-accent/30
+              bg-accent/10 px-4 py-2
+              text-xs font-semibold
+              text-accent hover:bg-accent/20
+            "
+          >
+            Reset Filters
+          </button>
 
         </section>
 

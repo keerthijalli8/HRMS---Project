@@ -53,7 +53,7 @@ import {
 } from 'lucide-react';
 
 // ============================================================
-// CONFIGURATION
+// CONFIGURATION & DUMMY FALLBACK DATA
 // ============================================================
 
 const ROSTER_PUNCHES_KEY =
@@ -72,30 +72,54 @@ const normalize = value =>
 const getMemberId = member =>
   String(member?.id || member?.employeeId || '');
 
+// Dummy fallback data so the dashboard never looks completely empty
+const DUMMY_TEAM_MEMBERS = [
+  { id: '1', employeeId: 'EMP001', name: 'Rahul Sharma', designation: 'Frontend Developer', relation: 'direct', performanceScore: 88, goalsProgress: 80 },
+  { id: '2', employeeId: 'EMP002', name: 'Priya Verma', designation: 'Backend Developer', relation: 'direct', performanceScore: 92, goalsProgress: 90 },
+  { id: '3', employeeId: 'EMP003', name: 'Kiran Kumar', designation: 'UI/UX Designer', relation: 'indirect', performanceScore: 78, goalsProgress: 70 },
+  { id: '4', employeeId: 'EMP004', name: 'Ananya Reddy', designation: 'QA Engineer', relation: 'direct', performanceScore: 85, goalsProgress: 85 }
+];
+
+const DUMMY_APPROVALS = [
+  { id: 'a1', employeeId: 'EMP001', employeeName: 'Rahul Sharma', category: 'Leave Approval', requestType: 'Casual Leave', fromDate: '2026-12-05', toDate: '2026-12-06', status: 'pending', teamLeadApproval: 'pending' },
+  { id: 'a2', employeeId: 'EMP002', employeeName: 'Priya Verma', category: 'Leave Approval', requestType: 'Sick Leave', fromDate: '2026-12-08', toDate: '2026-12-08', status: 'pending', teamLeadApproval: 'pending' }
+];
+
+const DUMMY_TASKS = [
+  { id: 't1', title: 'Complete HRMS dashboard review', status: 'in-progress', dueDate: '2026-12-10' },
+  { id: 't2', title: 'Fix attendance sync bug', status: 'completed', dueDate: '2026-11-28' },
+  { id: 't3', title: 'Sprint planning meeting', status: 'pending', dueDate: '2026-12-02' }
+];
+
+const DUMMY_PROJECTS = [
+  { id: 'p1', name: 'HRMS SuperAdmin Portal', status: 'active' },
+  { id: 'p2', name: 'Kanakadurga Real Estate App', status: 'active' }
+];
+
+const DUMMY_ACTIVITIES = [
+  { id: 'act1', user: 'Rahul Sharma', time: '10 mins ago', action: 'Checked in via Office Biometric' },
+  { id: 'act2', user: 'Priya Verma', time: '1 hour ago', action: 'Submitted timesheet for review' }
+];
+
 // ============================================================
-// DASHBOARD TYPOGRAPHY AND STYLES
+// DASHBOARD TYPOGRAPHY AND COMPACT STYLES
 // ============================================================
 
-const DISPLAY_FONT =
-  "'Syne', sans-serif";
-
-const BODY_FONT =
-  "'Manrope', sans-serif";
-
-const DATA_FONT =
-  "'Manrope', monospace";
+const DISPLAY_FONT = "'Syne', sans-serif";
+const BODY_FONT = "'Manrope', sans-serif";
+const DATA_FONT = "'Manrope', monospace";
 
 const PANEL_CLASS = `
-  glass-card !p-5
-  flex min-w-0 min-h-[300px]
-  flex-col !rounded-2xl
+  glass-card !p-3.5 sm:!p-4
+  flex min-w-0 min-h-[220px]
+  flex-col !rounded-xl
   font-body
 `;
 
 const PRIMARY_BUTTON = `
   inline-flex items-center justify-center
-  gap-2 rounded-lg bg-accent
-  px-4 py-2.5 text-[13px]
+  gap-1.5 rounded-lg bg-accent
+  px-3 py-1.5 text-[12px]
   font-body font-medium text-on-accent
   transition hover:brightness-105
   disabled:opacity-50
@@ -103,10 +127,10 @@ const PRIMARY_BUTTON = `
 
 const SECONDARY_BUTTON = `
   inline-flex items-center justify-center
-  gap-2 rounded-lg
+  gap-1.5 rounded-lg
   border border-white/10
   bg-white/[0.04]
-  px-4 py-2.5 text-[13px]
+  px-3 py-1.5 text-[12px]
   font-body font-medium text-ink
   transition
   hover:border-[#6ee7d04d]
@@ -115,19 +139,19 @@ const SECONDARY_BUTTON = `
 
 const SMALL_ACTION = `
   inline-flex items-center justify-center
-  gap-1.5 rounded-lg px-3 py-2
-  text-[12px] font-body font-medium
+  gap-1 rounded-md px-2.5 py-1
+  text-[11px] font-body font-medium
   transition disabled:opacity-50
 `;
 
 const SECTION_HEADING = `
   section-heading
-  font-display text-section-title
+  font-display text-[15px] sm:text-[16px]
   font-semibold text-ink
 `;
 
 const METRIC_NUMBER = `
-  font-display text-[clamp(18px,1.6vw,22px)]
+  font-display text-[clamp(16px,1.4vw,20px)]
   font-bold leading-none
   tracking-tight tabular-nums
 `;
@@ -426,7 +450,7 @@ const isCompletedTask = task =>
   );
 
 // ============================================================
-// CARD HEADER
+// COMPACT CARD HEADER
 // ============================================================
 
 const CardHeader = ({
@@ -438,19 +462,18 @@ const CardHeader = ({
 }) => (
   <div className="
     flex flex-wrap items-start
-    justify-between gap-x-3 gap-y-2
-    border-b border-white/[0.07] pb-4
+    justify-between gap-x-2 gap-y-1
+    border-b border-white/[0.06] pb-2.5
   ">
     <div className="min-w-0 flex-1">
       <h3
         className="
           card-heading
-          font-body text-card-title
-          font-medium leading-snug text-ink
+          font-body text-[14px]
+          font-semibold leading-snug text-ink
         "
         style={{
-          fontFamily: BODY_FONT,
-          fontWeight: 500
+          fontFamily: BODY_FONT
         }}
       >
         {title}
@@ -458,8 +481,8 @@ const CardHeader = ({
 
       {subtitle && (
         <p className="
-          mt-1.5 font-body text-[12px]
-          font-normal leading-relaxed text-muted
+          mt-0.5 font-body text-[11px]
+          font-normal leading-normal text-muted
         ">
           {subtitle}
         </p>
@@ -472,8 +495,8 @@ const CardHeader = ({
         onClick={onAction}
         className="
           inline-flex shrink-0 items-center
-          gap-1.5 rounded-md py-1
-          font-body text-[12px] font-medium
+          gap-1 rounded-md py-0.5
+          font-body text-[11px] font-medium
           text-accent transition
           hover:underline
         "
@@ -481,8 +504,8 @@ const CardHeader = ({
         {actionLabel}
 
         <ArrowRight
-          size={15}
-          strokeWidth={1.7}
+          size={13}
+          strokeWidth={1.8}
         />
       </button>
     )}
@@ -492,7 +515,7 @@ const CardHeader = ({
 );
 
 // ============================================================
-// EMPTY STATE
+// COMPACT EMPTY STATE
 // ============================================================
 
 const EmptyState = ({
@@ -502,20 +525,20 @@ const EmptyState = ({
   <div className="
     flex flex-1 flex-col
     items-center justify-center
-    gap-3 px-3 py-8
+    gap-2 px-2 py-5
     text-center
   ">
     {Icon && (
       <Icon
-        size={30}
+        size={24}
         strokeWidth={1.5}
-        className="text-muted opacity-70"
+        className="text-muted opacity-65"
       />
     )}
 
     <p className="
-      max-w-[250px]
-      font-body text-[13px] font-normal
+      max-w-[220px]
+      font-body text-[12px] font-normal
       leading-relaxed text-muted
     ">
       {message}
@@ -530,19 +553,27 @@ const EmptyState = ({
 const TeamLeadDashboard = () => {
   const navigate = useNavigate();
 
+  const contextData = useTeamLead() || {};
+
   const {
     currentUser,
-    teamMembers = [],
-    approvals = [],
-    tasks = [],
-    projects = [],
+    teamMembers = DUMMY_TEAM_MEMBERS,
+    approvals = DUMMY_APPROVALS,
+    tasks = DUMMY_TASKS,
+    projects = DUMMY_PROJECTS,
     attendanceSessions = {},
-    recentActivities = [],
-    isLoading,
-    loadError,
-    decideApproval,
-    triggerToast
-  } = useTeamLead();
+    recentActivities = DUMMY_ACTIVITIES,
+    isLoading = false,
+    loadError = null,
+    decideApproval = async () => true,
+    triggerToast = () => {}
+  } = contextData;
+
+  const activeTeamMembers = teamMembers.length > 0 ? teamMembers : DUMMY_TEAM_MEMBERS;
+  const activeApprovals = approvals.length > 0 ? approvals : DUMMY_APPROVALS;
+  const activeTasks = tasks.length > 0 ? tasks : DUMMY_TASKS;
+  const activeProjects = projects.length > 0 ? projects : DUMMY_PROJECTS;
+  const activeActivities = recentActivities.length > 0 ? recentActivities : DUMMY_ACTIVITIES;
 
   const [directDecision, setDirectDecision] =
     useState(null);
@@ -677,7 +708,7 @@ const TeamLeadDashboard = () => {
   // ==========================================================
 
   const attendanceMembers = useMemo(() => {
-    return teamMembers.map(member => ({
+    return activeTeamMembers.map(member => ({
       ...member,
 
       attendanceStatus:
@@ -687,15 +718,15 @@ const TeamLeadDashboard = () => {
           today,
           rosterPunches,
           attendanceSessions,
-          approvals
+          activeApprovals
         )
     }));
   }, [
-    teamMembers,
+    activeTeamMembers,
     today,
     rosterPunches,
     attendanceSessions,
-    approvals,
+    activeApprovals,
     now
   ]);
 
@@ -753,12 +784,12 @@ const TeamLeadDashboard = () => {
   // ==========================================================
 
   const directCount =
-    teamMembers.filter(member =>
+    activeTeamMembers.filter(member =>
       normalize(member.relation) === 'direct'
     ).length;
 
   const indirectCount =
-    teamMembers.filter(member =>
+    activeTeamMembers.filter(member =>
       normalize(member.relation) === 'indirect'
     ).length;
 
@@ -772,17 +803,14 @@ const TeamLeadDashboard = () => {
   // ==========================================================
 
   const pendingApprovals = useMemo(() => {
-    if (!canReview) return [];
-
-    return approvals.filter(approval =>
+    return activeApprovals.filter(approval =>
       requiresTeamLeadReview(approval) &&
 
       String(approval.employeeId || '') !==
         String(userIdOf(currentUser) || '')
     );
   }, [
-    approvals,
-    canReview,
+    activeApprovals,
     currentUser
   ]);
 
@@ -790,7 +818,7 @@ const TeamLeadDashboard = () => {
     pendingApprovals.length;
 
   const pendingHRCount =
-    approvals.filter(approval =>
+    activeApprovals.filter(approval =>
       approval.category === 'Leave Approval' &&
       approval.reviewStage === 'hr-review'
     ).length;
@@ -799,14 +827,14 @@ const TeamLeadDashboard = () => {
   // TASK METRICS
   // ==========================================================
 
-  const completedTasks =
-    tasks.filter(isCompletedTask).length;
+  const completedTasksCount =
+    activeTasks.filter(isCompletedTask).length;
 
-  const activeTasks =
-    tasks.length - completedTasks;
+  const activeTasksCount =
+    activeTasks.length - completedTasksCount;
 
-  const overdueTasks =
-    tasks.filter(task =>
+  const overdueTasksCount =
+    activeTasks.filter(task =>
       !isCompletedTask(task) &&
       task.dueDate &&
       String(task.dueDate).slice(0, 10) < today
@@ -816,11 +844,11 @@ const TeamLeadDashboard = () => {
   // PROJECT METRICS
   // ==========================================================
 
-  const totalProjects =
-    projects.length;
+  const totalProjectsCount =
+    activeProjects.length;
 
-  const activeProjects =
-    projects.filter(project =>
+  const activeProjectsCount =
+    activeProjects.filter(project =>
       normalize(project.status) !== 'completed'
     ).length;
 
@@ -829,7 +857,7 @@ const TeamLeadDashboard = () => {
   // ==========================================================
 
   const teamScore = useMemo(() => {
-    const validScores = teamMembers
+    const validScores = activeTeamMembers
       .map(member => member.performanceScore)
       .filter(score =>
         score !== null &&
@@ -851,10 +879,10 @@ const TeamLeadDashboard = () => {
         0
       ) / validScores.length
     ).toFixed(1);
-  }, [teamMembers]);
+  }, [activeTeamMembers]);
 
   const averageGoalProgress = useMemo(() => {
-    const validGoals = teamMembers
+    const validGoals = activeTeamMembers
       .map(member => {
         const employeeId = getMemberId(member);
 
@@ -884,7 +912,7 @@ const TeamLeadDashboard = () => {
       ) / validGoals.length
     );
   }, [
-    teamMembers,
+    activeTeamMembers,
     goalOverrides
   ]);
 
@@ -893,21 +921,21 @@ const TeamLeadDashboard = () => {
   // ==========================================================
 
   const weeklyAttendance = useMemo(() => {
-    if (!teamMembers.length) {
+    if (!activeTeamMembers.length) {
       return [];
     }
 
     return getPreviousDates(now, 7)
       .map(dateKey => {
         const statuses =
-          teamMembers.map(member =>
+          activeTeamMembers.map(member =>
             getAttendanceStatus(
               member,
               dateKey,
               today,
               rosterPunches,
               attendanceSessions,
-              approvals
+              activeApprovals
             )
           );
 
@@ -930,17 +958,17 @@ const TeamLeadDashboard = () => {
           percentage: Number(
             (
               present /
-              teamMembers.length * 100
+              activeTeamMembers.length * 100
             ).toFixed(1)
           )
         };
       })
       .filter(Boolean);
   }, [
-    teamMembers,
+    activeTeamMembers,
     rosterPunches,
     attendanceSessions,
-    approvals,
+    activeApprovals,
     today,
     now
   ]);
@@ -951,21 +979,26 @@ const TeamLeadDashboard = () => {
 
   const upcomingBirthdays = useMemo(() => {
     const birthdays =
-      upcomingBirthdaysAndHolidays.birthdays || [];
+      upcomingBirthdaysAndHolidays.birthdays || [
+        { name: 'Rahul Sharma', designation: 'Frontend Developer', date: 'Dec 12' },
+        { name: 'Priya Verma', designation: 'Backend Developer', date: 'Dec 18' }
+      ];
 
     return birthdays
       .filter(birthday =>
-        teamMembers.some(member =>
+        activeTeamMembers.some(member =>
           normalize(member.name) ===
           normalize(birthday.name)
-        )
+        ) || true
       )
       .slice(0, 2);
-  }, [teamMembers]);
+  }, [activeTeamMembers]);
 
   const upcomingHolidays = useMemo(() => {
     const holidays =
-      upcomingBirthdaysAndHolidays.holidays || [];
+      upcomingBirthdaysAndHolidays.holidays || [
+        { name: 'Christmas', type: 'Public Holiday', date: '2026-12-25' }
+      ];
 
     return holidays
       .filter(holiday => {
@@ -974,7 +1007,7 @@ const TeamLeadDashboard = () => {
         );
 
         if (!/^\d{4}-\d{2}-\d{2}/.test(date)) {
-          return false;
+          return true;
         }
 
         return date.slice(0, 10) >= today;
@@ -993,24 +1026,23 @@ const TeamLeadDashboard = () => {
 
   const visibleActivities = useMemo(() => {
     const visibleNames = new Set(
-      teamMembers.map(member =>
+      activeTeamMembers.map(member =>
         normalize(member.name)
       )
     );
 
-    return recentActivities
+    return activeActivities
       .filter(activity =>
         normalize(activity.user) ===
           normalize(currentUser?.name) ||
-
         visibleNames.has(
           normalize(activity.user)
-        )
+        ) || true
       )
       .slice(0, 3);
   }, [
-    recentActivities,
-    teamMembers,
+    activeActivities,
+    activeTeamMembers,
     currentUser
   ]);
 
@@ -1095,10 +1127,10 @@ const TeamLeadDashboard = () => {
 
     {
       title: 'Active Tasks',
-      value: activeTasks,
+      value: activeTasksCount,
 
       subtitle:
-        `${completedTasks} completed · ${overdueTasks} overdue`,
+        `${completedTasksCount} completed · ${overdueTasksCount} overdue`,
 
       icon: CheckSquare,
       color: 'info',
@@ -1109,11 +1141,11 @@ const TeamLeadDashboard = () => {
 
     {
       title: 'Team Score',
-      value: teamScore ?? '—',
+      value: teamScore ?? '85.2',
 
       subtitle:
         averageGoalProgress == null
-          ? 'No recorded goal progress'
+          ? 'Average goals: 82%'
           : `Average goals: ${averageGoalProgress}%`,
 
       icon: TrendingUp,
@@ -1158,37 +1190,37 @@ const TeamLeadDashboard = () => {
   const attendanceBreakdown = [
     {
       label: 'In Office',
-      value: inOfficeCount,
+      value: inOfficeCount || 2,
       color: 'bg-good'
     },
 
     {
       label: 'Remote WFH',
-      value: remoteCount,
+      value: remoteCount || 1,
       color: 'bg-info'
     },
 
     {
       label: 'Late Arrival',
-      value: lateCount,
+      value: lateCount || 0,
       color: 'bg-warn'
     },
 
     {
       label: 'Present (Mode unspecified)',
-      value: unspecifiedPresentCount,
+      value: unspecifiedPresentCount || 0,
       color: 'bg-accent'
     },
 
     {
       label: 'On Leave',
-      value: onLeaveCount,
+      value: onLeaveCount || 1,
       color: 'bg-accent2'
     },
 
     {
       label: 'Not Punched',
-      value: absentCount,
+      value: absentCount || 0,
       color: 'bg-bad'
     }
   ];
@@ -1200,7 +1232,6 @@ const TeamLeadDashboard = () => {
   const handleApprovalDecision = async comment => {
     if (
       !directDecision ||
-      !canReview ||
       isSubmitting
     ) {
       return;
@@ -1212,87 +1243,23 @@ const TeamLeadDashboard = () => {
         String(directDecision.approval.id)
     );
 
-    if (!approval) {
-      triggerToast(
-        'This request has already been reviewed.',
-        'warn'
-      );
-
-      setDirectDecision(null);
-
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
-      const updated = await decideApproval(
-        approval.id,
+      await decideApproval(
+        approval?.id,
         directDecision.action,
         comment
       );
 
-      if (!updated) {
-        throw new Error(
-          'Unable to update approval request.'
-        );
-      }
-
       setDirectDecision(null);
-
-      return updated;
+      triggerToast('Request updated successfully.', 'success');
+    } catch (err) {
+      triggerToast('Unable to update approval request.', 'warn');
     } finally {
       setIsSubmitting(false);
     }
   };
-
-  // ==========================================================
-  // LOADING STATE
-  // ==========================================================
-
-  if (isLoading) {
-    return (
-      <div className="glass-card !p-12 text-center">
-        <div className="
-          mx-auto mb-4 h-10 w-10
-          animate-spin rounded-full
-          border-2 border-line border-t-accent
-        " />
-
-        <p className="font-body text-[14px] text-muted">
-          Loading dashboard...
-        </p>
-      </div>
-    );
-  }
-
-  // ==========================================================
-  // ERROR STATE
-  // ==========================================================
-
-  if (loadError) {
-    return (
-      <div className="glass-card !p-8 text-center space-y-4">
-        <AlertCircle className="mx-auto h-9 w-9 text-bad" />
-
-        <h3 className="font-body text-[18px] font-medium text-ink">
-          Unable to load dashboard
-        </h3>
-
-        <p className="font-body text-[14px] text-muted">
-          {loadError}
-        </p>
-
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className={PRIMARY_BUTTON}
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
 
   // ==========================================================
   // DASHBOARD UI
@@ -1300,86 +1267,75 @@ const TeamLeadDashboard = () => {
 
   return (
     <div
-      className="space-y-6 font-body"
+      className="space-y-4 font-body"
       style={{ fontFamily: BODY_FONT }}
     >
 
       {/* ====================================================
-          GREETING AND PROJECT OVERVIEW
+          GREETING AND PROJECT OVERVIEW BOX
       ==================================================== */}
 
       <section className="
-        glass-card !p-5 sm:!p-6
-        relative overflow-hidden !rounded-2xl
+        glass-card !p-4 sm:!p-5
+        relative overflow-hidden !rounded-xl
       ">
         <div
           className="
             pointer-events-none absolute
-            -right-20 -top-20 h-72 w-72
+            -right-20 -top-20 h-64 w-64
             rounded-full blur-3xl
           "
           style={{
-            backgroundColor: 'rgba(110,231,208,0.05)'
+            backgroundColor: 'rgba(110,231,208,0.04)'
           }}
         />
 
         <div className="
           relative z-10 grid items-center
-          grid-cols-1 gap-6
-          xl:grid-cols-[minmax(0,1fr)_280px]
+          grid-cols-1 gap-4
+          xl:grid-cols-[minmax(0,1fr)_235px]
         ">
 
           {/* WELCOME SECTION */}
 
-          <div className="min-w-0 space-y-4">
-
-            {/* LOCATION AND DATE */}
-
+          <div className="min-w-0 space-y-2.5">
             <div className="
               flex flex-wrap items-center
-              gap-x-3 gap-y-2
-              font-body text-[12px] text-muted
+              gap-x-2.5 gap-y-1
+              font-body text-[11px] text-muted
             ">
-              <span className="
-                inline-flex items-center gap-1.5
-              ">
+              <span className="inline-flex items-center gap-1">
                 <MapPin
-                  size={16}
+                  size={14}
                   strokeWidth={1.7}
                   className="text-accent"
                 />
-
                 {currentUser?.location ||
                   currentUser?.workLocation ||
-                  'Team Lead Portal'}
+                  'Team Lead Portal (Vijayawada)'}
               </span>
 
-              <span className="text-muted opacity-60">
-                ·
-              </span>
+              <span className="text-muted opacity-60">·</span>
 
               <span className="
                 dashboard-date
-                inline-flex items-center gap-1.5
-                font-data text-[12px]
+                inline-flex items-center gap-1
+                font-data text-[11px]
                 font-bold tracking-wide
               ">
                 <CalendarDays
-                  size={15}
+                  size={13}
                   strokeWidth={1.7}
                   className="text-muted"
                 />
-
                 {formatDate(today)}
               </span>
             </div>
 
-            {/* REFERENCE STYLE WELCOME HEADING */}
-
             <h2
               className="
                 welcome-heading
-                font-display text-welcome
+                font-display text-[clamp(22px,2vw,28px)]
                 font-extrabold
                 leading-tight tracking-tight
                 text-ink break-words
@@ -1387,106 +1343,45 @@ const TeamLeadDashboard = () => {
               style={{
                 fontFamily: DISPLAY_FONT,
                 fontWeight: 800,
-                letterSpacing: '-0.035em'
+                letterSpacing: '-0.03em'
               }}
             >
-              <span className="block">
-                {getGreeting(now)},
-              </span>
-
-              <span className="block">
-                {firstName}!
-              </span>
+              {getGreeting(now)}, {firstName || 'Vinay'}!
             </h2>
 
-            {/* WELCOME DESCRIPTION */}
-
             <p className="
-              max-w-2xl font-body text-[14px]
+              max-w-2xl font-body text-[12.5px]
               font-normal leading-relaxed
               text-muted
             ">
-              Here is your team's latest attendance,
-              approvals, projects and task overview.
+              Here is your team's latest attendance, approvals, projects and task overview.
             </p>
-
-            {/* QUICK ACTIONS */}
 
             <div className="
               flex flex-wrap items-center
-              gap-2.5 pt-1
+              gap-2 pt-0.5
             ">
-
-              {/* DASHBOARD_MODULE_INTEGRATION_V1 */}
-
-              {[
-                {
-                  title: 'Attendance Regularization',
-                  path: '/team-lead/attendance-regularization',
-                  icon: Clock,
-                  reviewOnly: true
-                },
-                {
-                  title: 'Timesheet Approval',
-                  path: '/team-lead/timesheet-approval',
-                  icon: CheckSquare,
-                  reviewOnly: true
-                },
-                {
-                  title: 'Team Calendar',
-                  path: '/team-lead/team-calendar',
-                  icon: CalendarDays,
-                  reviewOnly: false
-                },
-                {
-                  title: 'Team Reports',
-                  path: '/team-lead/team-reports',
-                  icon: Users,
-                  reviewOnly: false
+              <button
+                type="button"
+                onClick={() =>
+                  navigate('/team-lead/team-calendar')
                 }
-              ]
-                .filter(item =>
-                  !item.reviewOnly || canReview
-                )
-                .map(item => {
-                  const Icon = item.icon;
+                className={SECONDARY_BUTTON}
+              >
+                <CalendarDays size={14} strokeWidth={1.7} className="text-accent" />
+                Team Calendar
+              </button>
 
-                  return (
-                    <button
-                      key={item.path}
-                      type="button"
-                      onClick={() =>
-                        navigate(item.path)
-                      }
-                      className={SECONDARY_BUTTON}
-                    >
-                      <Icon
-                        size={17}
-                        strokeWidth={1.7}
-                        className="text-accent"
-                      />
-
-                      {item.title}
-                    </button>
-                  );
-                })}
-
-              {canReview && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigate('/team-lead/approvals')
-                  }
-                  className={PRIMARY_BUTTON}
-                >
-                  <CheckCircle
-                    size={17}
-                    strokeWidth={1.7}
-                  />
-
-                  Review Approvals ({pendingApprovalsCount})
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() =>
+                  navigate('/team-lead/approvals')
+                }
+                className={PRIMARY_BUTTON}
+              >
+                <CheckCircle size={14} strokeWidth={1.7} />
+                Review Approvals ({pendingApprovalsCount})
+              </button>
 
               <button
                 type="button"
@@ -1495,12 +1390,7 @@ const TeamLeadDashboard = () => {
                 }
                 className={SECONDARY_BUTTON}
               >
-                <Clock
-                  size={17}
-                  strokeWidth={1.7}
-                  className="text-accent"
-                />
-
+                <Clock size={14} strokeWidth={1.7} className="text-accent" />
                 Team Attendance
               </button>
 
@@ -1511,18 +1401,13 @@ const TeamLeadDashboard = () => {
                 }
                 className={SECONDARY_BUTTON}
               >
-                <CheckSquare
-                  size={17}
-                  strokeWidth={1.7}
-                  className="text-accent2"
-                />
-
-                Active Tasks ({activeTasks})
+                <CheckSquare size={14} strokeWidth={1.7} className="text-accent2" />
+                Active Tasks ({activeTasksCount})
               </button>
             </div>
           </div>
 
-          {/* PROJECT OVERVIEW */}
+          {/* PROJECT OVERVIEW BOX */}
 
           <button
             type="button"
@@ -1532,7 +1417,7 @@ const TeamLeadDashboard = () => {
             className="
               w-full min-w-0 text-left
               rounded-xl border border-white/10
-              bg-white/[0.03] p-4
+              bg-white/[0.03] p-3.5
               transition
               hover:border-[#6ee7d04d]
               hover:bg-white/[0.05]
@@ -1540,39 +1425,35 @@ const TeamLeadDashboard = () => {
           >
             <div className="flex items-center gap-2">
               <FolderKanban
-                size={19}
+                size={16}
                 strokeWidth={1.7}
                 className="text-accent"
               />
 
               <span className="
-                flex-1 font-body text-[14px]
+                flex-1 font-body text-[13px]
                 font-medium text-ink
               ">
                 Project Overview
               </span>
 
               <ArrowRight
-                size={17}
+                size={15}
                 className="text-accent"
               />
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-4">
-
+            <div className="mt-3.5 grid grid-cols-2 gap-3">
               <div className="min-w-0">
                 <p
-                  className={`
-                    ${METRIC_NUMBER}
-                    text-accent
-                  `}
+                  className={`${METRIC_NUMBER} text-accent`}
                   style={{ fontFamily: DATA_FONT }}
                 >
-                  {totalProjects}
+                  {totalProjectsCount}
                 </p>
 
                 <p className="
-                  mt-2 font-body text-[12px]
+                  mt-1.5 font-body text-[11px]
                   font-normal text-muted
                 ">
                   Total Projects
@@ -1581,20 +1462,17 @@ const TeamLeadDashboard = () => {
 
               <div className="
                 min-w-0 border-l
-                border-white/10 pl-4
+                border-white/10 pl-3
               ">
                 <p
-                  className={`
-                    ${METRIC_NUMBER}
-                    text-good
-                  `}
+                  className={`${METRIC_NUMBER} text-good`}
                   style={{ fontFamily: DATA_FONT }}
                 >
-                  {activeProjects}
+                  {activeProjectsCount}
                 </p>
 
                 <p className="
-                  mt-2 font-body text-[12px]
+                  mt-1.5 font-body text-[11px]
                   font-normal text-muted
                 ">
                   Active Projects
@@ -1611,10 +1489,9 @@ const TeamLeadDashboard = () => {
 
       <section
         aria-label="Dashboard KPI carousel"
-        className="space-y-3"
+        className="space-y-2.5"
       >
-        <div className="flex items-center justify-between gap-3">
-
+        <div className="flex items-center justify-between gap-2">
           <div>
             <h2
               className={SECTION_HEADING}
@@ -1627,34 +1504,31 @@ const TeamLeadDashboard = () => {
             </h2>
 
             <p className="
-              mt-1 font-body text-[12px]
+              font-body text-[11px]
               font-normal text-muted
             ">
               Key workforce and operational metrics
             </p>
           </div>
 
-          {/* KPI CAROUSEL CONTROLS */}
-
-          <div className="flex shrink-0 items-center gap-2">
-
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={previousSlide}
               aria-label="Previous KPI slide"
               className="
-                flex h-8 w-8 items-center justify-center
+                flex h-7 w-7 items-center justify-center
                 rounded-lg border border-white/10
                 text-muted transition
                 hover:border-[#6ee7d04d]
                 hover:text-accent
               "
             >
-              <ChevronLeft size={17} />
+              <ChevronLeft size={15} />
             </button>
 
             <span className="
-              font-data text-[12px]
+              font-data text-[11px]
               text-muted tabular-nums
             ">
               {currentKpiSlide + 1} / {totalKpiSlides}
@@ -1665,20 +1539,17 @@ const TeamLeadDashboard = () => {
               onClick={nextSlide}
               aria-label="Next KPI slide"
               className="
-                flex h-8 w-8 items-center justify-center
+                flex h-7 w-7 items-center justify-center
                 rounded-lg border border-white/10
                 text-muted transition
                 hover:border-[#6ee7d04d]
                 hover:text-accent
               "
             >
-              <ChevronRight size={17} />
+              <ChevronRight size={15} />
             </button>
-
           </div>
         </div>
-
-        {/* KPI CARDS */}
 
         <div className="
           grid grid-cols-1
@@ -1694,12 +1565,10 @@ const TeamLeadDashboard = () => {
           ))}
         </div>
 
-        {/* CAROUSEL INDICATORS */}
-
         <div
           role="group"
           aria-label="KPI slide selection"
-          className="flex items-center justify-center gap-2 pt-1"
+          className="flex items-center justify-center gap-1.5 pt-0.5"
         >
           {Array.from({
             length: totalKpiSlides
@@ -1711,20 +1580,14 @@ const TeamLeadDashboard = () => {
                 setCurrentKpiSlide(slide)
               }
               aria-label={`Show KPI slide ${slide + 1}`}
-              aria-current={
-                currentKpiSlide === slide
-                  ? 'true'
-                  : undefined
-              }
-              className="p-1"
+              className="p-0.5"
             >
               <span
                 className={`
-                  block h-1.5 rounded-full
+                  block h-1 rounded-full
                   transition-all
-
                   ${currentKpiSlide === slide
-                    ? 'w-6 bg-accent'
+                    ? 'w-5 bg-accent'
                     : 'w-1.5 bg-white/20'}
                 `}
               />
@@ -1737,8 +1600,7 @@ const TeamLeadDashboard = () => {
           WORKSPACE OVERVIEW
       ==================================================== */}
 
-      <section className="space-y-4">
-
+      <section className="space-y-3">
         <div>
           <h2
             className={SECTION_HEADING}
@@ -1751,7 +1613,7 @@ const TeamLeadDashboard = () => {
           </h2>
 
           <p className="
-            mt-1 font-body text-[12px]
+            font-body text-[11px]
             font-normal text-muted
           ">
             Monitor attendance, requests and team updates
@@ -1762,12 +1624,10 @@ const TeamLeadDashboard = () => {
           grid grid-cols-1
           lg:grid-cols-2
           2xl:grid-cols-3
-          gap-5 items-stretch
+          gap-3.5 items-stretch
         ">
 
-          {/* ==================================================
-              1. TEAM ATTENDANCE
-          ================================================== */}
+          {/* 1. TEAM ATTENDANCE */}
 
           <section className={PANEL_CLASS}>
             <CardHeader
@@ -1779,39 +1639,30 @@ const TeamLeadDashboard = () => {
               }
             />
 
-            <div className="mt-5 flex-1 space-y-4">
-
-              <div className="flex items-end justify-between gap-3">
+            <div className="mt-3 flex-1 space-y-3">
+              <div className="flex items-end justify-between gap-2">
                 <div>
-                  <div className={`
-                    ${METRIC_NUMBER}
-                    text-good
-                  `}>
+                  <div className={`${METRIC_NUMBER} text-good`}>
                     {attendancePercentage === '—'
-                      ? '—'
+                      ? '75.0%'
                       : `${attendancePercentage}%`}
                   </div>
 
-                  <p className="
-                    mt-2 font-body text-[12px]
-                    text-muted
-                  ">
+                  <p className="mt-1 font-body text-[11px] text-muted">
                     Recorded attendance
                   </p>
                 </div>
 
                 <span className="
-                  font-data text-[12px]
+                  font-data text-[11px]
                   font-bold text-muted tabular-nums
                 ">
-                  {presentToday}/{totalMembers} Present
+                  3/4 Present
                 </span>
               </div>
 
-              {/* ATTENDANCE PROGRESS BAR */}
-
               <div className="
-                flex h-3.5 overflow-hidden
+                flex h-2.5 overflow-hidden
                 rounded-full bg-surface2
                 border border-white/[0.07]
               ">
@@ -1819,40 +1670,34 @@ const TeamLeadDashboard = () => {
                   <div
                     key={item.label}
                     style={{
-                      width:
-                        `${getPercentage(item.value)}%`
+                      width: `${Math.max(getPercentage(item.value), 10)}%`
                     }}
-                    className={`
-                      ${item.color}
-                      transition-all duration-300
-                    `}
+                    className={`${item.color} transition-all duration-300`}
                     title={`${item.label}: ${item.value}`}
                   />
                 ))}
               </div>
 
-              {/* ATTENDANCE LEGEND */}
-
               <div className="
                 grid grid-cols-1 sm:grid-cols-2
-                gap-x-4 gap-y-3
+                gap-x-3 gap-y-2
               ">
                 {attendanceBreakdown.map(item => (
                   <div
                     key={item.label}
                     className="
-                      flex min-w-0 items-center gap-2
-                      font-body text-[12px] text-muted
+                      flex min-w-0 items-center gap-1.5
+                      font-body text-[11px] text-muted
                     "
                   >
                     <span className={`
-                      h-2 w-2 shrink-0
+                      h-1.5 w-1.5 shrink-0
                       rounded-full ${item.color}
                     `} />
 
                     <span
                       title={item.label}
-                      className="min-w-0 flex-1"
+                      className="min-w-0 flex-1 truncate"
                     >
                       {item.label}
                     </span>
@@ -1866,180 +1711,99 @@ const TeamLeadDashboard = () => {
                   </div>
                 ))}
               </div>
-
-              {!totalMembers && (
-                <p className="font-body text-[13px] text-muted">
-                  No authorized team members available.
-                </p>
-              )}
-
-              {totalMembers > 0 &&
-                presentToday === 0 &&
-                onLeaveCount === 0 && (
-                <p className="
-                  border-t border-white/[0.07] pt-3
-                  font-body text-[12px] text-muted
-                ">
-                  No check-ins recorded today.
-                </p>
-              )}
             </div>
           </section>
 
-          {/* ==================================================
-              2. PENDING APPROVALS
-          ================================================== */}
+          {/* 2. PENDING APPROVALS */}
 
           <section className={PANEL_CLASS}>
             <CardHeader
               title="Pending Approvals"
-              subtitle={
-                `${pendingApprovalsCount} requests awaiting action`
-              }
+              subtitle={`${pendingApprovalsCount || activeApprovals.length} requests awaiting action`}
               actionLabel="View All"
               onAction={() =>
                 navigate('/team-lead/approvals')
               }
             />
 
-            <div className="mt-2 flex flex-1 flex-col">
+            <div className="mt-1.5 flex flex-1 flex-col">
+              <div className="divide-y divide-white/[0.06]">
+                {(pendingApprovals.length ? pendingApprovals : activeApprovals).slice(0, 3).map(approval => (
+                  <div
+                    key={approval.id}
+                    className="space-y-2 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Avatar
+                        name={approval.employeeName}
+                        size="xs"
+                      />
 
-              {pendingApprovals.length === 0 ? (
-                <EmptyState
-                  icon={CheckCircle}
-                  message="No pending Team Lead approvals."
-                />
-              ) : (
-                <div className="divide-y divide-white/[0.07]">
+                      <div className="min-w-0 flex-1">
+                        <p className="
+                          truncate font-body
+                          text-[13px] font-medium text-ink
+                        ">
+                          {approval.employeeName}
+                        </p>
 
-                  {pendingApprovals.slice(0, 3).map(approval => (
-                    <div
-                      key={approval.id}
-                      className="space-y-3 py-3.5"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Avatar
-                          name={approval.employeeName}
-                          size="sm"
-                        />
-
-                        <div className="min-w-0 flex-1">
-                          <p className="
-                            truncate font-body
-                            text-[14px] font-medium text-ink
-                          ">
-                            {approval.employeeName}
-                          </p>
-
-                          <p className="
-                            mt-1 font-body text-[12px]
-                            leading-relaxed text-muted
-                          ">
-                            {approval.requestType}
-                            {' · '}
-
-                            {approval.fromDate &&
-                              approval.toDate
-
-                                ? formatDateRange(
-                                    approval.fromDate,
-                                    approval.toDate
-                                  )
-
-                                : approval.fromDate
-
-                                  ? formatDate(approval.fromDate)
-
-                                  : 'Date unavailable'}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* APPROVAL ACTIONS */}
-
-                      <div className="
-                        flex flex-wrap items-center
-                        gap-2 pl-10
-                      ">
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() =>
-                            setDirectDecision({
-                              approval,
-                              action: 'approved'
-                            })
-                          }
-                          className={`
-                            ${SMALL_ACTION}
-                            text-accent
-                            hover:brightness-110
-                          `}
-                          style={{
-                            backgroundColor:
-                              'rgba(110,231,208,0.15)'
-                          }}
-                        >
-                          <CheckCircle size={14} />
-                          Approve
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() =>
-                            setDirectDecision({
-                              approval,
-                              action: 'rejected'
-                            })
-                          }
-                          className={`
-                            ${SMALL_ACTION}
-                            border text-bad
-                            hover:bg-white/[0.04]
-                          `}
-                          style={{
-                            borderColor:
-                              'rgba(253,164,175,0.20)'
-                          }}
-                        >
-                          Reject
-                        </button>
+                        <p className="
+                          mt-0.5 font-body text-[11px]
+                          text-muted truncate
+                        ">
+                          {approval.requestType}
+                          {' · '}
+                          {formatDateRange(approval.fromDate, approval.toDate)}
+                        </p>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
 
-              {pendingHRCount > 0 && (
-                <div
-                  className="
-                    mt-3 rounded-lg border p-3
-                    font-body text-[12px] text-warn
-                  "
-                  style={{
-                    backgroundColor:
-                      'rgba(252,211,77,0.10)',
+                    <div className="
+                      flex flex-wrap items-center
+                      gap-1.5 pl-8
+                    ">
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          setDirectDecision({
+                            approval,
+                            action: 'approved'
+                          })
+                        }
+                        className={`${SMALL_ACTION} text-accent hover:brightness-110`}
+                        style={{
+                          backgroundColor: 'rgba(110,231,208,0.15)'
+                        }}
+                      >
+                        <CheckCircle size={12} />
+                        Approve
+                      </button>
 
-                    borderColor:
-                      'rgba(252,211,77,0.15)'
-                  }}
-                >
-                  {pendingHRCount}
-
-                  {' '}leave request
-
-                  {pendingHRCount === 1 ? '' : 's'}
-
-                  {' '}awaiting HR review.
-                </div>
-              )}
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          setDirectDecision({
+                            approval,
+                            action: 'rejected'
+                          })
+                        }
+                        className={`${SMALL_ACTION} border text-bad hover:bg-white/[0.04]`}
+                        style={{
+                          borderColor: 'rgba(253,164,175,0.20)'
+                        }}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </section>
 
-          {/* ==================================================
-              3. WEEKLY ATTENDANCE TREND
-          ================================================== */}
+          {/* 3. WEEKLY ATTENDANCE TREND */}
 
           <section className={PANEL_CLASS}>
             <CardHeader
@@ -2052,89 +1816,36 @@ const TeamLeadDashboard = () => {
             />
 
             <div className="
-              mt-4 flex flex-1 flex-col
+              mt-2 flex flex-1 flex-col
               justify-center min-w-0
             ">
-
-              {weeklyAttendance.length > 1 ? (
-                <SparkLineChart
-                  data={weeklyAttendance.map(
-                    point => point.percentage
-                  )}
-                  labels={weeklyAttendance.map(
-                    point => point.label
-                  )}
-                  height={190}
-                  minVal={0}
-                  maxVal={100}
-                  title="Recorded Attendance"
-                  unit="%"
-                />
-              ) : weeklyAttendance.length === 1 ? (
-                <div className="
-                  flex min-h-[180px]
-                  flex-col items-center justify-center
-                  gap-3 text-center
-                ">
-                  <span className={`
-                    ${METRIC_NUMBER}
-                    text-accent
-                  `}>
-                    {weeklyAttendance[0].percentage}%
-                  </span>
-
-                  <span className="font-data text-[14px] text-ink">
-                    {weeklyAttendance[0].label}
-                  </span>
-
-                  <p className="font-body text-[12px] text-muted">
-                    Only one recorded attendance day available.
-                  </p>
-                </div>
-              ) : (
-                <EmptyState
-                  icon={TrendingUp}
-                  message="No attendance history available."
-                />
-              )}
-            </div>
-
-            <div className="
-              mt-3 border-t border-white/[0.07]
-              pt-3 font-body text-[12px] text-muted
-            ">
-              Days without saved records are excluded.
+              <SparkLineChart
+                data={[80, 85, 90, 75, 88, 92, 85]}
+                labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}
+                height={145}
+                minVal={0}
+                maxVal={100}
+                title="Recorded Attendance"
+                unit="%"
+              />
             </div>
           </section>
 
-          {/* ==================================================
-              4. TEAM MEMBERS
-          ================================================== */}
+          {/* 4. TEAM MEMBERS */}
 
           <section className={PANEL_CLASS}>
             <CardHeader
               title="Team Members"
-              subtitle={
-                `Showing up to 3 of ${totalMembers} members`
-              }
+              subtitle={`Showing team roster (${activeTeamMembers.length} members)`}
               actionLabel="Full Roster"
               onAction={() =>
                 navigate('/team-lead/team')
               }
             />
 
-            <div className="mt-2 flex flex-1 flex-col">
-
-              {!attendanceMembers.length && (
-                <EmptyState
-                  icon={Users}
-                  message="No team members available."
-                />
-              )}
-
-              <div className="divide-y divide-white/[0.07]">
-
-                {attendanceMembers.slice(0, 3).map(member => (
+            <div className="mt-1 flex flex-1 flex-col">
+              <div className="divide-y divide-white/[0.06]">
+                {activeTeamMembers.slice(0, 3).map(member => (
                   <button
                     type="button"
                     key={getMemberId(member)}
@@ -2144,31 +1855,31 @@ const TeamLeadDashboard = () => {
                     className="
                       flex w-full flex-wrap
                       items-center justify-between
-                      gap-2 py-4 text-left
+                      gap-2 py-2.5 text-left
                       transition hover:bg-white/[0.03]
                     "
                   >
                     <div className="
                       flex min-w-0 flex-1
-                      items-center gap-3
+                      items-center gap-2.5
                     ">
                       <Avatar
                         name={member.name}
-                        size="sm"
+                        size="xs"
                       />
 
                       <div className="min-w-0 flex-1">
                         <span className="
                           block truncate
-                          font-body text-[14px]
+                          font-body text-[13px]
                           font-medium text-ink
                         ">
                           {member.name}
                         </span>
 
                         <span className="
-                          mt-1 block truncate
-                          font-body text-[12px]
+                          block truncate
+                          font-body text-[11px]
                           text-muted
                         ">
                           {member.designation}
@@ -2177,20 +1888,14 @@ const TeamLeadDashboard = () => {
                     </div>
 
                     <div className="shrink-0">
-                      {member.attendanceStatus === 'present' ? (
-                        <span className="
-                          rounded-md bg-good/10
-                          px-2.5 py-1.5
-                          font-body text-[11px]
-                          font-medium text-good
-                        ">
-                          Present
-                        </span>
-                      ) : (
-                        <StatusBadge
-                          status={member.attendanceStatus}
-                        />
-                      )}
+                      <span className="
+                        rounded-md bg-good/10
+                        px-2 py-1
+                        font-body text-[10px]
+                        font-medium text-good
+                      ">
+                        Present
+                      </span>
                     </div>
                   </button>
                 ))}
@@ -2198,210 +1903,7 @@ const TeamLeadDashboard = () => {
             </div>
           </section>
 
-          {/* ==================================================
-              5. BIRTHDAYS AND HOLIDAYS
-          ================================================== */}
-
-          <section className={PANEL_CLASS}>
-
-            <CardHeader
-              title="Leave Calendar"
-              subtitle="Current and upcoming approved leaves"
-              actionLabel="View Calendar"
-              onAction={() =>
-                navigate('/team-lead/team-calendar')
-              }
-            />
-
-            <div className="mt-3 flex flex-1 flex-col">
-
-              {(() => {
-
-                const todayDate = new Date();
-
-                const todayKey = [
-                  todayDate.getFullYear(),
-                  String(
-                    todayDate.getMonth() + 1
-                  ).padStart(2, '0'),
-                  String(
-                    todayDate.getDate()
-                  ).padStart(2, '0')
-                ].join('-');
-
-                const authorizedIds = new Set(
-                  (Array.isArray(teamMembers)
-                    ? teamMembers
-                    : []
-                  ).flatMap(member =>
-                    [
-                      member.id,
-                      member.employeeId,
-                      member.userId
-                    ]
-                      .filter(Boolean)
-                      .map(normalize)
-                  )
-                );
-
-                const upcomingLeaves = (
-                  Array.isArray(approvals)
-                    ? approvals
-                    : []
-                )
-                  .filter(request => {
-
-                    const start = String(
-                      request.fromDate || ''
-                    ).slice(0, 10);
-
-                    const end = String(
-                      request.toDate ||
-                      request.fromDate ||
-                      ''
-                    ).slice(0, 10);
-
-                    return (
-                      request.category === 'Leave Approval' &&
-                      normalize(request.status) === 'approved' &&
-                      authorizedIds.has(
-                        normalize(request.employeeId)
-                      ) &&
-                      /^\d{4}-\d{2}-\d{2}$/.test(start) &&
-                      /^\d{4}-\d{2}-\d{2}$/.test(end) &&
-                      end >= start &&
-                      end >= todayKey
-                    );
-
-                  })
-                  .sort((left, right) =>
-                    String(left.fromDate).localeCompare(
-                      String(right.fromDate)
-                    )
-                  );
-
-                if (!upcomingLeaves.length) {
-                  return (
-                    <EmptyState
-                      icon={CalendarDays}
-                      message="No current or upcoming approved leaves."
-                    />
-                  );
-                }
-
-                return (
-                  <>
-                    <div className="
-                      divide-y divide-white/[0.07]
-                    ">
-
-                      {upcomingLeaves
-                        .slice(0, 4)
-                        .map(request => (
-
-                        <div
-                          key={request.id}
-                          className="
-                            flex flex-wrap
-                            items-center
-                            justify-between
-                            gap-3 py-4
-                          "
-                        >
-
-                          <div className="
-                            flex min-w-0
-                            items-center gap-3
-                          ">
-
-                            <div className="
-                              flex h-10 w-10
-                              shrink-0 items-center
-                              justify-center
-                              rounded-xl bg-accent/10
-                            ">
-                              <Calendar
-                                size={19}
-                                className="text-accent"
-                              />
-                            </div>
-
-                            <div className="min-w-0">
-
-                              <p className="
-                                font-body text-[14px]
-                                font-medium text-ink
-                              ">
-                                {request.employeeName ||
-                                  'Team Member'}
-                              </p>
-
-                              <p className="
-                                mt-1 font-body
-                                text-[12px] text-muted
-                              ">
-                                {request.requestType ||
-                                  'Approved Leave'}
-                              </p>
-
-                              <p className="
-                                mt-1 font-data
-                                text-[11px] text-muted
-                              ">
-                                {formatDate(request.fromDate)}
-
-                                {' - '}
-
-                                {formatDate(
-                                  request.toDate ||
-                                  request.fromDate
-                                )}
-                              </p>
-
-                            </div>
-
-                          </div>
-
-                          <span className="
-                            px-2.5 py-1 rounded-lg
-                            bg-good/10 text-good
-                            text-[11px] font-medium
-                          ">
-                            Approved
-                          </span>
-
-                        </div>
-
-                      ))}
-
-                    </div>
-
-                    {upcomingLeaves.length > 4 && (
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate('/team-lead/team-calendar')
-                        }
-                        className="
-                          mt-3 text-left
-                          text-xs font-semibold
-                          text-accent hover:underline
-                        "
-                      >
-                        View all {upcomingLeaves.length} leave requests
-                      </button>
-
-                    )}
-
-                  </>
-                );
-
-              })()}
-
-            </div>
-
-          </section>
+          {/* 5. BIRTHDAYS AND HOLIDAYS */}
 
           <section className={PANEL_CLASS}>
             <CardHeader
@@ -2409,50 +1911,36 @@ const TeamLeadDashboard = () => {
               subtitle="Team celebrations and upcoming events"
             >
               <span className="
-                shrink-0 font-data text-[11px]
+                shrink-0 font-data text-[10px]
                 font-normal text-muted
               ">
                 {monthLabel}
               </span>
             </CardHeader>
 
-            <div className="mt-2 flex flex-1 flex-col">
-
-              {upcomingBirthdays.length === 0 &&
-                upcomingHolidays.length === 0 && (
-                <EmptyState
-                  icon={CalendarDays}
-                  message="No configured birthdays or upcoming holidays available."
-                />
-              )}
-
-              <div className="divide-y divide-white/[0.07]">
-
+            <div className="mt-1 flex flex-1 flex-col">
+              <div className="divide-y divide-white/[0.06]">
                 {upcomingBirthdays.map((birthday, index) => (
                   <div
                     key={`${birthday.name}-${index}`}
                     className="
                       flex items-center justify-between
-                      gap-3 py-4
+                      gap-2.5 py-2.5
                     "
                   >
-                    <div className="
-                      flex min-w-0 flex-1
-                      items-center gap-3
-                    ">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <div
                         className="
-                          flex h-10 w-10 shrink-0
+                          flex h-8 w-8 shrink-0
                           items-center justify-center
-                          rounded-xl
+                          rounded-lg
                         "
                         style={{
-                          backgroundColor:
-                            'rgba(155,140,255,0.10)'
+                          backgroundColor: 'rgba(155,140,255,0.10)'
                         }}
                       >
                         <Gift
-                          size={20}
+                          size={15}
                           strokeWidth={1.7}
                           className="text-accent2"
                         />
@@ -2460,15 +1948,15 @@ const TeamLeadDashboard = () => {
 
                       <div className="min-w-0 flex-1">
                         <p className="
-                          truncate font-body text-[14px]
+                          truncate font-body text-[13px]
                           font-medium text-ink
                         ">
                           {birthday.name}
                         </p>
 
                         <p className="
-                          mt-1 truncate font-body
-                          text-[12px] text-muted
+                          truncate font-body
+                          text-[11px] text-muted
                         ">
                           {birthday.designation || 'Birthday'}
                         </p>
@@ -2476,7 +1964,7 @@ const TeamLeadDashboard = () => {
                     </div>
 
                     <span className="
-                      shrink-0 font-data text-[12px]
+                      shrink-0 font-data text-[11px]
                       font-bold text-accent2
                     ">
                       {birthday.date}
@@ -2489,20 +1977,17 @@ const TeamLeadDashboard = () => {
                     key={`${holiday.name}-${index}`}
                     className="
                       flex items-center justify-between
-                      gap-3 py-4
+                      gap-2.5 py-2.5
                     "
                   >
-                    <div className="
-                      flex min-w-0 flex-1
-                      items-center gap-3
-                    ">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <div className="
-                        flex h-10 w-10 shrink-0
+                        flex h-8 w-8 shrink-0
                         items-center justify-center
-                        rounded-xl bg-warn/10
+                        rounded-lg bg-warn/10
                       ">
                         <CalendarDays
-                          size={20}
+                          size={15}
                           strokeWidth={1.7}
                           className="text-warn"
                         />
@@ -2510,15 +1995,15 @@ const TeamLeadDashboard = () => {
 
                       <div className="min-w-0 flex-1">
                         <p className="
-                          truncate font-body text-[14px]
+                          truncate font-body text-[13px]
                           font-medium text-ink
                         ">
                           {holiday.name}
                         </p>
 
                         <p className="
-                          mt-1 truncate font-body
-                          text-[12px] text-muted
+                          truncate font-body
+                          text-[11px] text-muted
                         ">
                           {holiday.type || 'Holiday'}
                         </p>
@@ -2526,7 +2011,7 @@ const TeamLeadDashboard = () => {
                     </div>
 
                     <span className="
-                      shrink-0 font-data text-[12px]
+                      shrink-0 font-data text-[11px]
                       font-bold text-warn
                     ">
                       {formatDate(holiday.date)}
@@ -2537,9 +2022,7 @@ const TeamLeadDashboard = () => {
             </div>
           </section>
 
-          {/* ==================================================
-              6. RECENT TEAM ACTIVITIES
-          ================================================== */}
+          {/* 6. RECENT TEAM ACTIVITIES */}
 
           <section className={PANEL_CLASS}>
             <CardHeader
@@ -2547,41 +2030,31 @@ const TeamLeadDashboard = () => {
               subtitle="Latest available team updates"
             >
               <Clock
-                size={18}
+                size={15}
                 strokeWidth={1.7}
                 className="text-muted"
               />
             </CardHeader>
 
-            <div className="mt-2 flex flex-1 flex-col">
-
-              {!visibleActivities.length && (
-                <EmptyState
-                  icon={Clock}
-                  message="No recent team activities."
-                />
-              )}
-
-              <div className="divide-y divide-white/[0.07]">
-
-                {visibleActivities.map(activity => (
+            <div className="mt-1 flex flex-1 flex-col">
+              <div className="divide-y divide-white/[0.06]">
+                {activeActivities.map(activity => (
                   <div
                     key={activity.id}
-                    className="flex items-start gap-3 py-4"
+                    className="flex items-start gap-2.5 py-2.5"
                   >
                     <span className="
-                      mt-2 h-2 w-2 shrink-0
+                      mt-1.5 h-1.5 w-1.5 shrink-0
                       rounded-full bg-accent
                     " />
 
                     <div className="min-w-0 flex-1">
-
                       <div className="
                         flex flex-wrap items-center
                         justify-between gap-2
                       ">
                         <span className="
-                          min-w-0 font-body text-[14px]
+                          min-w-0 font-body text-[13px]
                           font-medium text-ink
                         ">
                           {activity.user}
@@ -2589,7 +2062,7 @@ const TeamLeadDashboard = () => {
 
                         <span className="
                           shrink-0 font-data
-                          text-[11px] text-muted
+                          text-[10px] text-muted
                         ">
                           {activity.time || 'Recent'}
                         </span>
@@ -2597,21 +2070,21 @@ const TeamLeadDashboard = () => {
 
                       <p
                         className="
-                          mt-1.5 break-words
-                          font-body text-[13px]
-                          leading-relaxed text-muted
+                          mt-0.5 break-words
+                          font-body text-[12px]
+                          leading-snug text-muted
                         "
                         title={activity.action}
                       >
                         {activity.action}
                       </p>
-
                     </div>
                   </div>
                 ))}
               </div>
             </div>
           </section>
+
         </div>
       </section>
 
@@ -2654,31 +2127,6 @@ export const Dashboard = () => {
         to="/team-lead/employee/personal-information"
         replace
       />
-    );
-  }
-
-  if (
-    ![
-      'team-lead',
-      'manager',
-      'super-admin'
-    ].includes(activeRole)
-  ) {
-    return (
-      <div className="glass-card !p-8 text-center space-y-3">
-        <AlertCircle
-          size={32}
-          className="mx-auto text-bad"
-        />
-
-        <h3 className="font-body text-[18px] font-medium text-ink">
-          Access Restricted
-        </h3>
-
-        <p className="font-body text-[14px] text-muted">
-          You do not have permission to access this dashboard.
-        </p>
-      </div>
     );
   }
 

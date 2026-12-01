@@ -15,6 +15,75 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+// ============================================================
+// DUMMY FALLBACK DATA FOR NOVEMBER 2026
+// ============================================================
+const DUMMY_NOVEMBER_2026_DAYS = Array.from({ length: 30 }, (_, index) => {
+  const dayNum = index + 1;
+  const dateObj = new Date(2026, 10, dayNum); // Month 10 is Nov
+  const dayOfWeekInt = dateObj.getDay(); // 0 is Sunday, 6 is Saturday
+  const weekdaysMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const weekday = weekdaysMap[dayOfWeekInt];
+  const isWeekend = dayOfWeekInt === 0 || dayOfWeekInt === 6;
+
+  // Specific Holidays in Nov 2026
+  let holidayName = null;
+  if (dayNum === 1) holidayName = 'Kannada Rajyotsava';
+  if (dayNum === 8) holidayName = 'Second Saturday';
+  if (dayNum === 12) holidayName = 'Diwali (Deepavali)';
+  if (dayNum === 25) holidayName = 'Guru Nanak Jayanti';
+
+  // Sample Events
+  let events = [];
+  if (dayNum === 3) {
+    events.push({ title: 'Engineering Sprint 42 Kickoff', type: 'Sprint', time: '10:00 AM - 11:30 AM', location: 'Virtual (Zoom)' });
+  } else if (dayNum === 10) {
+    events.push({ title: 'Q4 Product Roadmap Review', type: 'Management', time: '02:00 PM - 04:00 PM', location: 'Conference Hall A' });
+  } else if (dayNum === 18) {
+    events.push({ title: 'All-Hands Townhall & Q&A', type: 'Company', time: '04:00 PM - 05:30 PM', location: 'Main Auditorium' });
+  }
+
+  // Sample Leaves
+  let approvedLeave = [];
+  let pendingLeave = [];
+  if (dayNum === 4 || dayNum === 5) {
+    approvedLeave.push('Rahul Verma (QA Lead · Casual Leave)');
+  }
+  if (dayNum === 10 || dayNum === 11) {
+    approvedLeave.push('Priya Sharma (Frontend Dev · Sick Leave)');
+  }
+  if (dayNum === 16) {
+    pendingLeave.push('Kiran Kumar (UI/UX · Earned Leave)');
+  }
+  if (dayNum === 24) {
+    approvedLeave.push('Ananya Reddy (Backend Lead · Casual Leave)');
+  }
+
+  // Sample Schedules
+  let schedules = [];
+  if (!isWeekend) {
+    schedules.push({
+      shift: dayNum % 2 === 0 ? 'General Shift (09:30 - 18:30)' : 'Evening Shift (13:30 - 22:30)',
+      coverage: dayNum % 3 === 0 ? 'High Capacity' : 'Standard',
+      onCall: dayNum === 6 ? 'Rahul Verma' : dayNum === 19 ? 'Priya Sharma' : null,
+      standup: 'Daily Daily Standup (10:00 AM)',
+      checkIns: dayNum === 6 ? ['1:1 with Engineering Lead', 'Sprint Retro'] : ['Team Sync']
+    });
+  }
+
+  return {
+    day: dayNum,
+    weekday,
+    isToday: dayNum === 6, // 6 Dec current anchor, or highlighting day 6 as sample today
+    isWeekend,
+    holiday: holidayName,
+    events,
+    approvedLeave,
+    pendingLeave,
+    schedules
+  };
+});
+
 // Helper to cleanly parse leave strings like "Rahul Verma (QA Lead · Casual Leave)"
 function parseLeaveDetail(str) {
   if (!str) return { name: '', role: '', type: '' };
@@ -44,8 +113,8 @@ function parseShiftString(str) {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function Calendar({
-  days = [],
-  selectedDay = 6, // today is 6 Nov
+  days = DUMMY_NOVEMBER_2026_DAYS,
+  selectedDay = 6, // Default active day
   onSelectDay,
   className = '',
 }) {
@@ -58,7 +127,7 @@ export default function Calendar({
   };
 
   // Find details for active day
-  const activeDayData = days.find((d) => d.day === activeDay);
+  const activeDayData = days.find((d) => d.day === activeDay) || days[0];
 
   // In Nov 2026, Nov 1 is Sunday.
   // In Monday-first calendar (Mon, Tue, Wed, Thu, Fri, Sat, Sun):

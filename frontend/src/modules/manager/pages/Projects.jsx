@@ -25,9 +25,107 @@ import {
   Flag,
 } from 'lucide-react';
 
+// ============================================================
+// DUMMY FALLBACK DATA
+// ============================================================
+
+const DUMMY_PROJECTS = [
+  {
+    id: 'PRJ-01',
+    code: 'HRMS',
+    title: 'HRMS SuperAdmin & Team Lead Portal',
+    pod: 'Frontend Guild',
+    lead: 'Vinay Rayapudi',
+    leadRole: 'Team Lead',
+    priority: 'High',
+    status: 'On Track',
+    health: 'on-track',
+    progress: 78,
+    startDate: '01 Oct 2026',
+    targetDate: '2026-12-30',
+    description: 'End-to-end workforce management system featuring attendance tracking, leave workflows, timesheets, and performance analytics.',
+    teamMembers: [
+      { id: 'EMP001', name: 'Rahul Sharma', avatar: 'RS', role: 'Frontend' },
+      { id: 'EMP002', name: 'Priya Verma', avatar: 'PV', role: 'Backend' }
+    ],
+    milestones: [
+      { id: 'm-1', title: 'Attendance & Biometric Sync', dueDate: '15 Nov 2026', status: 'Completed' },
+      { id: 'm-2', title: '3-Step Leave Approval SLA', dueDate: '28 Nov 2026', status: 'Completed' },
+      { id: 'm-3', title: 'Payroll & Payslip Generation', dueDate: '15 Dec 2026', status: 'In Progress' },
+      { id: 'm-4', title: 'Production Rollout', dueDate: '30 Dec 2026', status: 'Upcoming' }
+    ],
+    blockers: []
+  },
+  {
+    id: 'PRJ-02',
+    code: 'KRE',
+    title: 'Kanakadurga Real Estate Web Platform',
+    pod: 'Platform Pod',
+    lead: 'Priya Verma',
+    leadRole: 'Backend Lead',
+    priority: 'Critical',
+    status: 'At Risk',
+    health: 'at-risk',
+    progress: 55,
+    startDate: '15 Oct 2026',
+    targetDate: '2027-01-15',
+    description: 'Interactive property showcase portal for Amaravati developments with virtual tours, plot availability maps, and lead capture.',
+    teamMembers: [
+      { id: 'EMP002', name: 'Priya Verma', avatar: 'PV', role: 'Lead' },
+      { id: 'EMP003', name: 'Kiran Kumar', avatar: 'KK', role: 'UI/UX' }
+    ],
+    milestones: [
+      { id: 'm-5', title: 'UI/UX Wireframes & Branding', dueDate: '01 Nov 2026', status: 'Completed' },
+      { id: 'm-6', title: 'Interactive Map Pin Integration', dueDate: '05 Dec 2026', status: 'Blocked' },
+      { id: 'm-7', title: 'CRM Lead Webhook Sync', dueDate: '22 Dec 2026', status: 'In Progress' },
+      { id: 'm-8', title: 'Public Beta Launch', dueDate: '15 Jan 2027', status: 'Upcoming' }
+    ],
+    blockers: [
+      {
+        id: 'blk-101',
+        title: 'GIS Parcel Boundary API Rate Limiting',
+        severity: 'High',
+        reportedBy: 'Priya Verma',
+        reportedAt: 'Yesterday',
+        impact: 'Delays interactive plot selection rendering on mobile viewports.',
+        owner: 'Platform Infra Team',
+        status: 'Open'
+      }
+    ]
+  },
+  {
+    id: 'PRJ-03',
+    code: 'GATE',
+    title: 'Zero-Trust VPN & Network Telemetry',
+    pod: 'Core Backend Pod',
+    lead: 'Ananya Reddy',
+    leadRole: 'QA & SecOps Lead',
+    priority: 'Medium',
+    status: 'On Track',
+    health: 'on-track',
+    progress: 92,
+    startDate: '10 Sep 2026',
+    targetDate: '2026-12-10',
+    description: 'Enterprise WireGuard tunnel monitoring and automated SNMP switch health alerting across Hyderabad and Vijayawada offices.',
+    teamMembers: [
+      { id: 'EMP004', name: 'Ananya Reddy', avatar: 'AR', role: 'Lead' }
+    ],
+    milestones: [
+      { id: 'm-9', title: 'FortiGate & Cisco SNMP Polling', dueDate: '20 Oct 2026', status: 'Completed' },
+      { id: 'm-10', title: 'Prometheus Alertmanager Rules', dueDate: '25 Nov 2026', status: 'Completed' },
+      { id: 'm-11', title: 'Final Failover Drill', dueDate: '10 Dec 2026', status: 'In Progress' }
+    ],
+    blockers: []
+  }
+];
+
 export default function Projects({ employees = [], onTriggerToast }) {
-  const [projects, setProjects] = useState(initialProjects);
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'on-track' | 'at-risk' | 'delayed'
+  const [projects, setProjects] = useState(() =>
+    Array.isArray(initialProjects) && initialProjects.length > 0
+      ? initialProjects
+      : DUMMY_PROJECTS
+  );
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'on-track' | 'at-risk' | 'behind'
   const [selectedProject, setSelectedProject] = useState(null);
 
   // Report Blocker Drawer State
@@ -45,7 +143,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
     title: '',
     code: '',
     pod: 'Frontend Guild',
-    lead: 'Sneha Reddy',
+    lead: 'Rahul Sharma',
     priority: 'High',
     targetDate: '2026-12-30',
     description: '',
@@ -76,7 +174,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
       id: `blk-${Date.now()}`,
       title: blockerForm.title,
       severity: blockerForm.severity,
-      reportedBy: 'Lokesh Kumar (Manager)',
+      reportedBy: 'Vinay (Team Lead)',
       reportedAt: 'Today',
       impact: blockerForm.impact || 'Delays critical path milestone delivery.',
       owner: blockerForm.owner || 'Assigned Eng Lead',
@@ -89,6 +187,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
         p.id === blockerTargetProject.id
           ? {
               ...p,
+              status: 'At Risk',
               health: 'at-risk',
               blockers: [newBlocker, ...(p.blockers || [])],
             }
@@ -110,6 +209,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
         const remaining = (p.blockers || []).filter((b) => b.id !== blockerId);
         return {
           ...p,
+          status: remaining.length === 0 ? 'On Track' : p.status,
           health: remaining.length === 0 ? 'on-track' : p.health,
           blockers: remaining,
         };
@@ -134,14 +234,14 @@ export default function Projects({ employees = [], onTriggerToast }) {
       status: 'On Track',
       health: 'on-track',
       progress: 0,
-      startDate: '06 Nov 2026',
+      startDate: '01 Dec 2026',
       targetDate: newProjectForm.targetDate,
       description: newProjectForm.description || 'Sprint initiative in progress.',
       teamMembers: [
-        { id: 'EMP-003', name: newProjectForm.lead, avatar: newProjectForm.lead.slice(0, 2).toUpperCase(), role: 'Lead' },
+        { id: 'EMP001', name: newProjectForm.lead, avatar: newProjectForm.lead.slice(0, 2).toUpperCase(), role: 'Lead' },
       ],
       milestones: [
-        { id: `m-${Date.now()}-1`, title: 'Technical Architecture & Scope RFC', dueDate: '15 Nov 2026', status: 'In Progress' },
+        { id: `m-${Date.now()}-1`, title: 'Technical Architecture & Scope RFC', dueDate: '12 Dec 2026', status: 'In Progress' },
         { id: `m-${Date.now()}-2`, title: 'Staging Alpha Milestone', dueDate: newProjectForm.targetDate, status: 'Upcoming' },
       ],
       blockers: [],
@@ -149,13 +249,22 @@ export default function Projects({ employees = [], onTriggerToast }) {
 
     setProjects([created, ...projects]);
     setIsNewProjectOpen(false);
+    setNewProjectForm({
+      title: '',
+      code: '',
+      pod: 'Frontend Guild',
+      lead: 'Rahul Sharma',
+      priority: 'High',
+      targetDate: '2026-12-30',
+      description: '',
+    });
     notify(`Created project: "${created.title}"`);
   };
 
   return (
-    <div className="flex flex-col gap-5 w-full">
+    <div className="flex flex-col gap-4 w-full">
       {/* 1. Top Strip: Description & Quick Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-line/40">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line/40">
         <div>
           <p className="text-[12.5px] text-muted">
             Track milestone delivery, sprint deadlines, technical dependencies, and active blockers.
@@ -165,7 +274,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
         <button
           type="button"
           onClick={() => setIsNewProjectOpen(true)}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-[12.5px] shadow-sm hover:brightness-110 active:scale-95 transition-all cursor-pointer self-start sm:self-auto"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs shadow-sm hover:brightness-110 active:scale-95 transition-all cursor-pointer self-start sm:self-auto"
           style={{
             backgroundColor: 'var(--accent)',
             color: 'var(--on-accent)',
@@ -176,37 +285,39 @@ export default function Projects({ employees = [], onTriggerToast }) {
         </button>
       </div>
 
-      {/* 2. Project Health KPI Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-surface2/50 border border-line flex flex-col justify-between">
-          <span className="text-[11px] font-mono uppercase text-muted tracking-wider">Active Initiatives</span>
+      {/* 2. Project Health KPI Metrics (Compact) */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        <div className="p-3 rounded-xl bg-surface2/50 border border-line flex flex-col justify-between">
+          <span className="text-[10px] font-mono uppercase text-muted tracking-wider">Active Initiatives</span>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-[22px] font-bold font-mono text-ink">{totalProjects}</span>
-            <span className="text-[11px] text-muted font-mono">across 4 pods</span>
+            <span className="text-xl font-bold font-mono text-ink">{totalProjects}</span>
+            <span className="text-[10.5px] text-muted font-mono">across pods</span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-surface2/50 border border-good/30 flex flex-col justify-between">
-          <span className="text-[11px] font-mono uppercase text-muted tracking-wider">On Track</span>
+        <div className="p-3 rounded-xl bg-surface2/50 border border-good/30 flex flex-col justify-between">
+          <span className="text-[10px] font-mono uppercase text-muted tracking-wider">On Track</span>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-[22px] font-bold font-mono text-good">{onTrackCount}</span>
-            <span className="text-[11px] text-good font-mono">{Math.round((onTrackCount / totalProjects) * 100)}% healthy</span>
+            <span className="text-xl font-bold font-mono text-good">{onTrackCount}</span>
+            <span className="text-[10.5px] text-good font-mono">
+              {totalProjects > 0 ? Math.round((onTrackCount / totalProjects) * 100) : 0}% healthy
+            </span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-surface2/50 border border-warn/30 flex flex-col justify-between">
-          <span className="text-[11px] font-mono uppercase text-muted tracking-wider">At Risk / Delayed</span>
+        <div className="p-3 rounded-xl bg-surface2/50 border border-warn/30 flex flex-col justify-between">
+          <span className="text-[10px] font-mono uppercase text-muted tracking-wider">At Risk / Delayed</span>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-[22px] font-bold font-mono text-warn">{atRiskCount}</span>
-            <span className="text-[11px] text-muted font-mono">need unblocking</span>
+            <span className="text-xl font-bold font-mono text-warn">{atRiskCount}</span>
+            <span className="text-[10.5px] text-muted font-mono">need unblocking</span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-surface2/50 border border-bad/30 flex flex-col justify-between">
-          <span className="text-[11px] font-mono uppercase text-muted tracking-wider">Active Blockers</span>
+        <div className="p-3 rounded-xl bg-surface2/50 border border-bad/30 flex flex-col justify-between">
+          <span className="text-[10px] font-mono uppercase text-muted tracking-wider">Active Blockers</span>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-[22px] font-bold font-mono text-bad">{totalBlockers}</span>
-            <span className="text-[11px] text-bad font-mono">critical hurdles</span>
+            <span className="text-xl font-bold font-mono text-bad">{totalBlockers}</span>
+            <span className="text-[10.5px] text-bad font-mono">critical hurdles</span>
           </div>
         </div>
       </div>
@@ -214,7 +325,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
       {/* 3. Filter Navigation & Projects Grid */}
       <Card
         title="Engineering Initiatives & Deliverables"
-        subtitle="Sprint 44–46 roadmap milestones and blocker management"
+        subtitle="Sprint roadmap milestones and blocker management"
         action={
           <div className="flex items-center gap-1 bg-surface2 rounded-lg p-0.5 border border-line text-[11px] font-semibold">
             {[
@@ -227,7 +338,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                 key={t.id}
                 type="button"
                 onClick={() => setStatusFilter(t.id)}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                   statusFilter === t.id ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
                 }`}
               >
@@ -237,7 +348,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
           </div>
         }
       >
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-3.5">
           {filteredProjects.map((project) => {
             const hasBlockers = project.blockers && project.blockers.length > 0;
             const completedMilestones = project.milestones.filter((m) => m.status === 'Completed').length;
@@ -245,25 +356,25 @@ export default function Projects({ employees = [], onTriggerToast }) {
             return (
               <div
                 key={project.id}
-                className={`p-4 rounded-xl border transition-all flex flex-col gap-4 ${
+                className={`p-3.5 rounded-xl border transition-all flex flex-col gap-3.5 ${
                   hasBlockers
                     ? 'bg-surface2/50 border-warn/50 hover:border-warn'
                     : 'bg-surface2/30 border-line hover:border-line/80'
                 }`}
               >
                 {/* Project Header */}
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-surface2 border border-line flex items-center justify-center font-mono font-bold text-accent shrink-0">
-                      {project.code.slice(0, 3)}
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-surface2 border border-line flex items-center justify-center font-mono font-bold text-xs text-accent shrink-0">
+                      {project.code.slice(0, 4)}
                     </div>
 
                     <div className="flex flex-col min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-[14.5px] text-ink">{project.title}</span>
+                        <span className="font-bold text-sm text-ink">{project.title}</span>
                         <Tag variant="default">{project.pod}</Tag>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                             project.health === 'on-track'
                               ? 'bg-good/15 text-good border-good/40'
                               : project.health === 'at-risk'
@@ -275,26 +386,26 @@ export default function Projects({ employees = [], onTriggerToast }) {
                         </span>
                       </div>
 
-                      <p className="text-[12px] text-muted mt-1 leading-relaxed">{project.description}</p>
+                      <p className="text-xs text-muted mt-1 leading-relaxed">{project.description}</p>
                     </div>
                   </div>
 
-                  {/* Actions & Report Blocker */}
+                  {/* Report Blocker Button */}
                   <div className="flex items-center gap-2 shrink-0 self-end md:self-start">
                     <button
                       type="button"
                       onClick={() => setBlockerTargetProject(project)}
-                      className="px-2.5 py-1.5 rounded-xl bg-surface2 border border-line hover:border-warn text-muted hover:text-warn text-[11.5px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-surface2 border border-line hover:border-warn text-muted hover:text-warn text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <Flag size={13} />
+                      <Flag size={12} />
                       <span>Report Blocker</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Progress Bar & Key Stats */}
-                <div className="flex flex-col gap-1.5 p-3 rounded-lg bg-surface/50 border border-line/40">
-                  <div className="flex items-center justify-between text-[11.5px]">
+                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-surface/50 border border-line/40">
+                  <div className="flex items-center justify-between text-[11px]">
                     <span className="text-muted font-mono flex items-center gap-1.5">
                       <TrendingUp size={12} className="text-accent" />
                       <span>Delivery Progress</span>
@@ -302,7 +413,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                     <span className="font-mono font-bold text-ink">{project.progress}% Complete</span>
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-surface2 overflow-hidden border border-line/30">
+                  <div className="w-full h-1.5 rounded-full bg-surface2 overflow-hidden border border-line/30">
                     <div
                       className={`h-full rounded-full transition-all ${
                         project.health === 'on-track' ? 'bg-good' : project.health === 'at-risk' ? 'bg-warn' : 'bg-bad'
@@ -311,8 +422,8 @@ export default function Projects({ employees = [], onTriggerToast }) {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-muted pt-1 mt-0.5 border-t border-line/20">
-                    <span>Target Delivery: <strong className="text-ink font-mono">{project.targetDate}</strong></span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-muted pt-1 mt-0.5 border-t border-line/20">
+                    <span>Target: <strong className="text-ink font-mono">{project.targetDate}</strong></span>
                     <span>Lead: <strong className="text-ink">{project.lead}</strong> ({project.leadRole})</span>
                     <span>Milestones: <strong className="text-ink font-mono">{completedMilestones}/{project.milestones.length}</strong></span>
                   </div>
@@ -320,7 +431,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
 
                 {/* Milestones Horizontal Row */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-mono uppercase text-muted tracking-wider font-semibold">
+                  <span className="text-[10.5px] font-mono uppercase text-muted tracking-wider font-semibold">
                     Key Milestones:
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
@@ -332,7 +443,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                       return (
                         <div
                           key={ms.id}
-                          className={`p-2.5 rounded-lg border text-[11.5px] flex flex-col justify-between gap-1.5 ${
+                          className={`p-2 rounded-lg border text-[11px] flex flex-col justify-between gap-1 ${
                             isDone
                               ? 'bg-good/10 border-good/30'
                               : isBlocked
@@ -343,7 +454,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                           }`}
                         >
                           <span className="font-medium text-ink leading-tight">{ms.title}</span>
-                          <div className="flex items-center justify-between text-[10px] font-mono pt-1 border-t border-line/30">
+                          <div className="flex items-center justify-between text-[9.5px] font-mono pt-1 border-t border-line/30">
                             <span className="text-muted">{ms.dueDate}</span>
                             <span
                               className={`font-bold ${
@@ -367,13 +478,13 @@ export default function Projects({ employees = [], onTriggerToast }) {
 
                 {/* Blockers Callout if present */}
                 {hasBlockers && (
-                  <div className="flex flex-col gap-2 p-3 rounded-xl bg-warn/15 border border-warn/40 text-[12px]">
+                  <div className="flex flex-col gap-2 p-2.5 rounded-xl bg-warn/15 border border-warn/40 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-warn flex items-center gap-1.5">
-                        <AlertTriangle size={14} className="shrink-0" />
+                      <span className="font-bold text-warn flex items-center gap-1.5 text-[11.5px]">
+                        <AlertTriangle size={13} className="shrink-0" />
                         <span>Active Blocker ({project.blockers.length}):</span>
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-warn text-black font-bold uppercase">
+                      <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-warn text-black font-bold uppercase">
                         Requires Action
                       </span>
                     </div>
@@ -381,12 +492,12 @@ export default function Projects({ employees = [], onTriggerToast }) {
                     {project.blockers.map((blk) => (
                       <div
                         key={blk.id}
-                        className="p-2.5 rounded-lg bg-surface/80 border border-warn/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        className="p-2 rounded-lg bg-surface/80 border border-warn/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                       >
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-bold text-ink text-[12.5px]">{blk.title}</span>
-                          <span className="text-[11.5px] text-muted">{blk.impact}</span>
-                          <span className="text-[10.5px] text-muted/80 font-mono">
+                          <span className="font-bold text-ink text-xs">{blk.title}</span>
+                          <span className="text-[11px] text-muted">{blk.impact}</span>
+                          <span className="text-[10px] text-muted/80 font-mono">
                             Reported by {blk.reportedBy} · Owner: {blk.owner}
                           </span>
                         </div>
@@ -394,7 +505,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                         <button
                           type="button"
                           onClick={() => handleResolveBlocker(project.id, blk.id)}
-                          className="px-3 py-1 rounded-lg bg-good/20 border border-good text-good hover:bg-good/30 text-[11px] font-bold flex items-center gap-1 self-start sm:self-center transition-colors cursor-pointer shrink-0"
+                          className="px-2.5 py-1 rounded-lg bg-good/20 border border-good text-good hover:bg-good/30 text-[10.5px] font-bold flex items-center gap-1 self-start sm:self-center transition-colors cursor-pointer shrink-0"
                         >
                           <Check size={12} strokeWidth={2.5} />
                           <span>Resolve</span>
@@ -415,9 +526,9 @@ export default function Projects({ employees = [], onTriggerToast }) {
         onClose={() => setBlockerTargetProject(null)}
         title="Report Project Blocker"
         subtitle={blockerTargetProject?.title || 'Engineering Initiative'}
-        width="480px"
+        width="460px"
       >
-        <form onSubmit={handleAddBlocker} className="flex flex-col gap-4 text-[13px]">
+        <form onSubmit={handleAddBlocker} className="flex flex-col gap-3.5 text-xs">
           <FormField label="Blocker Title / Issue" id="blk-title" required>
             <input
               id="blk-title"
@@ -425,7 +536,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
               value={blockerForm.title}
               onChange={(e) => setBlockerForm({ ...blockerForm, title: e.target.value })}
               placeholder="e.g. AWS DirectConnect VPC peering latency timeout"
-              className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2.5 rounded-xl border border-line focus:border-accent outline-none"
+              className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none"
               required
             />
           </FormField>
@@ -435,7 +546,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
               id="blk-sev"
               value={blockerForm.severity}
               onChange={(e) => setBlockerForm({ ...blockerForm, severity: e.target.value })}
-              className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2.5 rounded-xl border border-line focus:border-accent outline-none font-sans"
+              className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none font-sans"
             >
               <option value="Critical">Critical — Blocks deployment / releases</option>
               <option value="High">High — Impacts secondary milestones</option>
@@ -461,28 +572,28 @@ export default function Projects({ employees = [], onTriggerToast }) {
               value={blockerForm.owner}
               onChange={(e) => setBlockerForm({ ...blockerForm, owner: e.target.value })}
               placeholder="e.g. Network Infrastructure Team / DevOps"
-              className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2.5 rounded-xl border border-line focus:border-accent outline-none"
+              className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none"
               required
             />
           </FormField>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line mt-2">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-line mt-1">
             <button
               type="button"
               onClick={() => setBlockerTargetProject(null)}
-              className="px-4 py-2 rounded-xl bg-surface2 text-muted hover:text-ink text-[12.5px] font-semibold transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-surface2 text-muted hover:text-ink text-xs font-semibold transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl font-bold text-[12.5px] shadow-sm hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl font-bold text-xs shadow-sm hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--on-accent)',
               }}
             >
-              <Flag size={14} />
+              <Flag size={13} />
               <span>Submit Blocker</span>
             </button>
           </div>
@@ -494,10 +605,10 @@ export default function Projects({ employees = [], onTriggerToast }) {
         isOpen={isNewProjectOpen}
         onClose={() => setIsNewProjectOpen(false)}
         title="Create New Project Initiative"
-        subtitle="Sprint 44–46 Engineering Deliverables"
-        width="480px"
+        subtitle="Sprint Engineering Deliverables"
+        width="460px"
       >
-        <form onSubmit={handleCreateProject} className="flex flex-col gap-4 text-[13px]">
+        <form onSubmit={handleCreateProject} className="flex flex-col gap-3.5 text-xs">
           <FormField label="Project Title" id="np-title" required>
             <input
               id="np-title"
@@ -505,7 +616,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
               value={newProjectForm.title}
               onChange={(e) => setNewProjectForm({ ...newProjectForm, title: e.target.value })}
               placeholder="e.g. Graph Database Recommendation Engine"
-              className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2.5 rounded-xl border border-line focus:border-accent outline-none"
+              className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none"
               required
             />
           </FormField>
@@ -518,7 +629,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                 value={newProjectForm.code}
                 onChange={(e) => setNewProjectForm({ ...newProjectForm, code: e.target.value.toUpperCase() })}
                 placeholder="e.g. GRAPH"
-                className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line focus:border-accent outline-none font-mono"
+                className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none font-mono"
               />
             </FormField>
 
@@ -528,7 +639,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                 type="date"
                 value={newProjectForm.targetDate}
                 onChange={(e) => setNewProjectForm({ ...newProjectForm, targetDate: e.target.value })}
-                className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line focus:border-accent outline-none font-mono"
+                className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none font-mono"
               />
             </FormField>
           </div>
@@ -539,7 +650,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
                 id="np-pod"
                 value={newProjectForm.pod}
                 onChange={(e) => setNewProjectForm({ ...newProjectForm, pod: e.target.value })}
-                className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2.5 rounded-xl border border-line focus:border-accent outline-none font-sans"
+                className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none font-sans"
               >
                 <option value="Frontend Guild">Frontend Guild</option>
                 <option value="Platform Pod">Platform Pod</option>
@@ -553,12 +664,12 @@ export default function Projects({ employees = [], onTriggerToast }) {
                 id="np-lead"
                 value={newProjectForm.lead}
                 onChange={(e) => setNewProjectForm({ ...newProjectForm, lead: e.target.value })}
-                className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2.5 rounded-xl border border-line focus:border-accent outline-none font-sans"
+                className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none font-sans"
               >
-                <option value="Sneha Reddy">Sneha Reddy (Lead Engineer)</option>
-                <option value="Aarav Mehta">Aarav Mehta (Senior Architect)</option>
-                <option value="Karthik Iyer">Karthik Iyer (Staff Backend)</option>
-                <option value="Rahul Verma">Rahul Verma (QA Lead)</option>
+                <option value="Rahul Sharma">Rahul Sharma (Frontend Lead)</option>
+                <option value="Priya Verma">Priya Verma (Backend Lead)</option>
+                <option value="Kiran Kumar">Kiran Kumar (Design Lead)</option>
+                <option value="Ananya Reddy">Ananya Reddy (QA Lead)</option>
               </select>
             </FormField>
           </div>
@@ -573,23 +684,23 @@ export default function Projects({ employees = [], onTriggerToast }) {
             />
           </FormField>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line mt-2">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-line mt-1">
             <button
               type="button"
               onClick={() => setIsNewProjectOpen(false)}
-              className="px-4 py-2 rounded-xl bg-surface2 text-muted hover:text-ink text-[12.5px] font-semibold transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-surface2 text-muted hover:text-ink text-xs font-semibold transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl font-bold text-[12.5px] shadow-sm hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl font-bold text-xs shadow-sm hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--on-accent)',
               }}
             >
-              <Send size={14} />
+              <Send size={13} />
               <span>Create Project</span>
             </button>
           </div>
