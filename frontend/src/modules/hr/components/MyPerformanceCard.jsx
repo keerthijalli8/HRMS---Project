@@ -1,131 +1,434 @@
-import React from 'react';
-import { ScoreRing } from './ScoreRing.jsx';
-import { MetricBar } from './MetricBar.jsx';
-import { Icon } from './Icon.jsx';
-import { formatRating, formatDelta, deltaClass } from '../utils/format.js';
 
-export const MyPerformanceCard = ({ record, onViewFull }) => {
-  // New joiner state or missing record
-  if (!record || record.status === "New joiner") {
-    return (
-      <div className="glass-card !p-4 border border-line rounded-[18px] flex flex-col gap-2.5 text-left">
-        <div className="flex items-center justify-between border-b border-line/40 pb-2.5">
-          <div className="font-display font-semibold text-ink text-[16px]">My Performance</div>
-          <span className="text-[11px] text-accent font-data font-semibold">Q3 FY27</span>
-        </div>
-        <div className="p-3 rounded-xl bg-surface2/50 border border-line text-xs text-muted flex items-center gap-2">
-          <Icon name="clock" className="w-4 h-4 text-accent shrink-0" />
-          <span>Your first review starts after 90 days of service.</span>
-        </div>
-      </div>
-    );
-  }
+import React from "react";
 
-  // Calculate change vs last month from trend (months 4 vs 5)
-  const trend = record.trend || [];
-  let diff = 0;
-  if (trend.length >= 2) {
-    const prev = trend[trend.length - 2].score;
-    const curr = trend[trend.length - 1].score;
-    diff = curr - prev;
-  }
+import { ScoreRing } from "./ScoreRing.jsx";
+import { Icon } from "./Icon.jsx";
 
-  // Three highest metrics
-  const topMetrics = [...(record.metrics || [])]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+import {
+  formatRating,
+  formatDelta,
+  deltaClass
+} from "../utils/format.js";
+
+
+// ============================================================
+// PERFORMANCE HEADER
+// ============================================================
+
+function PerformanceHeader({
+  cycle,
+  onViewFull
+}) {
 
   return (
-    <div className="glass-card !p-4 border border-line rounded-[18px] flex flex-col gap-3 text-left">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-line/40 pb-2.5">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-accent/15 text-accent flex items-center justify-center font-bold shrink-0">
-            <Icon name="trending-up" className="w-3.5 h-3.5 text-accent" />
-          </div>
-          <div>
-            <div className="font-display font-semibold text-ink text-[16px]">My Performance</div>
-            <div className="text-[11px] text-muted -mt-0.5">Appraisal & Goals Summary</div>
-          </div>
+    <div className="
+      flex flex-wrap items-center
+      justify-between gap-2
+      pb-3 border-b border-line/50
+    ">
+
+      <div className="flex items-center gap-2.5">
+
+        <div className="
+          w-9 h-9 rounded-lg
+          bg-accent/10 text-accent
+          flex items-center justify-center
+          shrink-0
+        ">
+
+          <Icon
+            name="trending-up"
+            className="w-[18px] h-[18px]"
+          />
+
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10.5px] font-semibold text-accent font-data px-2 py-0.5 rounded-full bg-surface2 border border-line">
-            {record.cycle}
+        <div>
+
+          <h3 className="
+            font-display font-bold
+            text-ink text-base leading-tight
+          ">
+            My Performance
+          </h3>
+
+          <p className="text-[11px] text-muted mt-0.5">
+            Appraisal & Goals Summary
+          </p>
+
+        </div>
+
+      </div>
+
+
+      <div className="flex items-center gap-2">
+
+        {cycle && (
+          <span className="
+            px-2.5 py-1 rounded-lg
+            bg-accent/10 text-accent
+            font-semibold text-[11px]
+          ">
+            {cycle}
           </span>
-          {onViewFull && (
-            <button
-              type="button"
-              onClick={onViewFull}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-line text-[11px] font-semibold text-ink hover:border-accent hover:text-accent hover:bg-accent/5 transition cursor-pointer"
-            >
-              <span>View full</span>
-              <Icon name="arrow-right" className="w-3 h-3" />
-            </button>
-          )}
-        </div>
-      </div>
+        )}
 
-      {/* Main Content: 2-Column Balanced Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-        
-        {/* Left: Score Ring & Rating info (4 cols) */}
-        <div className="md:col-span-4 flex flex-row items-center gap-3 p-3 rounded-xl bg-surface2/30 border border-line">
-          <ScoreRing score={record.overall} size={78} />
-          <div className="min-w-0">
-            <div className="font-display font-bold text-ink text-xs leading-tight">
-              {record.ratingLabel}
-            </div>
-            <div className="text-[10.5px] font-data text-muted mt-0.5">
-              Rating: <strong className="text-ink font-num">{formatRating(record.rating)}</strong>
-            </div>
-            <div className={`text-[10.5px] font-semibold font-num mt-1 flex items-center gap-1 ${deltaClass(diff)}`}>
-              <span>{formatDelta(diff, { suffix: "" })}</span>
-              <span className="text-muted/80 font-normal">vs last month</span>
-            </div>
-          </div>
-        </div>
+        {onViewFull && (
 
-        {/* Right: Top 3 Metrics with Slimmer Percentage Progress Bar (8 cols) */}
-        <div className="md:col-span-8 flex flex-col gap-2 p-3 rounded-xl bg-surface2/30 border border-line">
-          <div className="text-[10px] uppercase font-semibold tracking-wider text-muted flex justify-between items-center">
-            <span>Key Metric Highlights</span>
-            <span className="text-[10px] text-accent lowercase">out of 100%</span>
-          </div>
-          <div className="flex flex-col gap-2">
-            {topMetrics.map((m) => (
-              <div key={m.key} className="flex flex-col gap-1">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-ink">{m.label}</span>
-                  <span className="font-mono font-bold text-accent">{m.score}%</span>
-                </div>
-                {/* Slimmer progress bar height changed to h-1.5 */}
-                <div className="w-full bg-surface2/80 h-1.5 rounded-full overflow-hidden border border-line/40">
-                  <div 
-                    className="bg-accent h-full rounded-full transition-all duration-500" 
-                    style={{ width: `${Math.min(Math.max(m.score, 0), 100)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-      </div>
-
-      {/* Mobile view full button */}
-      {onViewFull && (
-        <div className="sm:hidden pt-0.5">
           <button
             type="button"
             onClick={onViewFull}
-            className="w-full py-1.5 rounded-lg border border-line text-[11px] font-semibold text-accent hover:border-accent hover:bg-accent/5 transition flex items-center justify-center gap-1.5"
+            className="
+              min-h-[32px]
+              px-3 py-1.5
+              rounded-lg
+              bg-surface2/40
+              border border-line
+              text-ink text-xs font-semibold
+              flex items-center gap-2
+              hover:border-accent
+              hover:text-accent
+              transition cursor-pointer
+            "
           >
-            <span>View full performance</span>
-            <Icon name="arrow-right" className="w-3.5 h-3.5" />
+
+            View Full
+
+            <Icon
+              name="arrow-right"
+              className="w-3.5 h-3.5"
+            />
+
           </button>
-        </div>
-      )}
+
+        )}
+
+      </div>
+
     </div>
   );
+}
+
+
+// ============================================================
+// PERFORMANCE METRIC
+// ============================================================
+
+function PerformanceMetric({
+  label,
+  score
+}) {
+
+  const value = Number(score);
+
+  const valid =
+    score !== null &&
+    score !== undefined &&
+    Number.isFinite(value);
+
+  const percentage =
+    valid
+      ? Math.min(100, Math.max(0, value))
+      : 0;
+
+
+  return (
+    <div className="flex flex-col gap-1.5">
+
+      <div className="
+        flex items-center justify-between
+        gap-2
+      ">
+
+        <span className="
+          text-xs font-medium
+          text-ink leading-snug
+        ">
+          {label}
+        </span>
+
+        <span className="
+          text-xs font-bold
+          font-num tabular-nums
+          text-accent shrink-0
+        ">
+          {valid ? `${percentage}%` : "—"}
+        </span>
+
+      </div>
+
+      <div
+        className="
+          w-full h-2 rounded-full
+          bg-surface2
+          border border-line/40
+          overflow-hidden
+        "
+        role={valid ? "progressbar" : undefined}
+        aria-label={label}
+        aria-valuemin={valid ? 0 : undefined}
+        aria-valuemax={valid ? 100 : undefined}
+        aria-valuenow={valid ? percentage : undefined}
+      >
+
+        <div
+          className="
+            h-full rounded-full
+            bg-accent
+            transition-all duration-300
+          "
+          style={{
+            width: `${percentage}%`
+          }}
+        />
+
+      </div>
+
+    </div>
+  );
+}
+
+
+// ============================================================
+// MY PERFORMANCE CARD
+// ============================================================
+
+export const MyPerformanceCard = ({
+  record,
+  onViewFull
+}) => {
+
+  const isNewJoiner =
+    !record ||
+    record.status === "New joiner";
+
+
+  if (isNewJoiner) {
+
+    return (
+      <section className="
+        glass-card !p-4
+        border border-line rounded-[18px]
+        flex flex-col gap-3
+        w-full min-w-0
+        text-left
+      ">
+
+        <PerformanceHeader
+          cycle={record?.cycle || "Q3 FY27"}
+          onViewFull={onViewFull}
+        />
+
+        <div className="
+          flex items-center gap-3
+          bg-surface2/40 border border-line
+          rounded-xl p-3
+        ">
+
+          <Icon
+            name="clock"
+            className="w-5 h-5 text-accent shrink-0"
+          />
+
+          <div>
+
+            <p className="text-sm font-semibold text-ink">
+              Performance review not yet available
+            </p>
+
+            <p className="text-xs text-muted mt-1">
+              Your first review starts after 90 days of service.
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+    );
+  }
+
+
+  const trend = record.trend || [];
+
+  let difference = 0;
+
+  if (trend.length >= 2) {
+
+    const previous =
+      Number(trend[trend.length - 2].score) || 0;
+
+    const current =
+      Number(trend[trend.length - 1].score) || 0;
+
+    difference = current - previous;
+  }
+
+
+  const topMetrics = [
+    ...(record.metrics || [])
+  ]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+
+
+  return (
+    <section className="
+      glass-card !p-4
+      border border-line
+      rounded-[18px]
+      flex flex-col gap-3
+      w-full min-w-0
+      text-left
+      shadow-sm
+    ">
+
+      <PerformanceHeader
+        cycle={record.cycle}
+        onViewFull={onViewFull}
+      />
+
+
+      {/* COMPACT PERFORMANCE LAYOUT */}
+
+      <div className="
+        grid grid-cols-1
+        md:grid-cols-12
+        gap-4 items-center
+      ">
+
+        {/* OVERALL SCORE */}
+
+        <div className="
+          md:col-span-4
+          flex items-center gap-3.5
+          min-w-0
+          py-1
+        ">
+
+          <ScoreRing
+            score={record.overall}
+            size={92}
+          />
+
+          <div className="
+            flex-1 min-w-0
+            flex flex-col gap-1.5
+          ">
+
+            <h4 className="
+              font-display font-bold
+              text-ink text-sm
+              leading-snug
+            ">
+              {record.ratingLabel || "Not rated"}
+            </h4>
+
+            <p className="text-xs text-muted">
+
+              Rating:{" "}
+
+              <strong className="
+                font-num font-bold text-ink
+              ">
+                {formatRating(record.rating)}
+              </strong>
+
+            </p>
+
+            <div className="
+              flex flex-wrap items-center
+              gap-1.5 text-[11px]
+            ">
+
+              <span className={`
+                px-2 py-0.5 rounded-full
+                bg-surface2 font-bold font-num
+                ${deltaClass(difference)}
+              `}>
+                {formatDelta(difference, {
+                  suffix: ""
+                })}
+              </span>
+
+              <span className="text-muted">
+                vs last month
+              </span>
+
+            </div>
+
+          </div>
+
+        </div>
+
+
+        {/* KEY PERFORMANCE METRICS */}
+
+        <div className="
+          md:col-span-8
+          min-w-0
+          md:border-l md:border-line/50
+          md:pl-5
+          flex flex-col gap-3
+        ">
+
+          <div className="
+            flex items-center
+            justify-between gap-2
+          ">
+
+            <h4 className="
+              uppercase tracking-wide
+              text-[10.5px] font-semibold
+              text-muted
+            ">
+              Key Metric Highlights
+            </h4>
+
+            <span className="
+              text-[11px]
+              text-accent font-medium
+              whitespace-nowrap
+            ">
+              out of 100%
+            </span>
+
+          </div>
+
+
+          {topMetrics.length > 0 ? (
+
+            <div className="flex flex-col gap-2.5">
+
+              {topMetrics.map((metric, index) => (
+
+                <PerformanceMetric
+                  key={metric.key || index}
+                  label={metric.label}
+                  score={metric.score}
+                />
+
+              ))}
+
+            </div>
+
+          ) : (
+
+            <div className="
+              text-xs text-muted
+              text-center py-3
+            ">
+              Performance metrics are not available.
+            </div>
+
+          )}
+
+        </div>
+
+      </div>
+
+    </section>
+  );
 };
+
+export default MyPerformanceCard;

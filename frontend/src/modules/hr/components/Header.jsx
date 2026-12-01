@@ -148,13 +148,13 @@ export const Header = ({
             onClick={handleBreakToggleClick}
             className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
               state === 'on_break'
-                ? 'bg-amber-500/20 border-amber-400 text-amber-300 animate-pulse'
+                ? 'bg-accent/15 border-accent/40 text-accent'
                 : 'bg-surface2/80 border-line text-ink hover:border-line'
             }`}
           >
-            <Icon name="coffee" className="w-3.5 h-3.5 text-amber-400" />
+            <Icon name="coffee" className="w-3.5 h-3.5 text-accent" />
             <span>{state === 'on_break' ? 'End Break' : 'Break'}</span>
-            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/30 text-amber-300">
+            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-surface2 text-accent">
               {formattedBreak}
             </span>
           </button>

@@ -1,14 +1,140 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useProfile } from '../../context/ProfileContext.jsx';
-import { Icon } from '../Icon.jsx';
-import { WfhRequestModal } from '../wfo/WfhRequestModal.jsx';
-import { ReportingLineDrawer } from './ReportingLineDrawer.jsx';
-import { getDashboardSummaryStats } from '../../services/dashboardAttendanceMetrics.js';
-import { CANONICAL_EMPLOYEES_12 } from '../../data/mockDb.js';
 
-export const GreetingHero = ({ 
-  currentUser: propUser, 
-  tasks = [], 
+import React, {
+  useState,
+  useEffect,
+  useMemo
+} from "react";
+
+import { useProfile } from "../../context/ProfileContext.jsx";
+import { useAttendance } from "../../context/AttendanceContext.jsx";
+import { Icon } from "../Icon.jsx";
+import { WfhRequestModal } from "../wfo/WfhRequestModal.jsx";
+
+import {
+  getDashboardSummaryStats
+} from "../../services/dashboardAttendanceMetrics.js";
+
+
+// ============================================================
+// DYNAMIC GREETING
+// ============================================================
+
+function getGreeting() {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date())
+  );
+
+  if (hour >= 5 && hour < 12) {
+    return "Good morning";
+  }
+
+  if (hour >= 12 && hour < 17) {
+    return "Good afternoon";
+  }
+
+  if (hour >= 17 && hour < 21) {
+    return "Good evening";
+  }
+
+  return "Good night";
+}
+
+
+// ============================================================
+// COMPACT QUICK ACTION BUTTON
+// ============================================================
+
+function QuickAction({
+  label,
+  icon,
+  count,
+  active,
+  onClick
+}) {
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`
+        group
+        min-h-[46px]
+        w-full min-w-0
+        px-2.5 py-2
+        rounded-xl border
+        flex items-center gap-2
+        text-left
+        transition-colors
+        cursor-pointer
+        focus-visible:outline-none
+        focus-visible:ring-2
+        focus-visible:ring-accent/40
+
+        ${
+          active
+            ? "bg-accent/10 border-accent/40 text-accent"
+            : "bg-surface2/30 border-line text-ink hover:bg-accent/5 hover:border-accent/50"
+        }
+      `}
+    >
+
+      <Icon
+        name={icon}
+        className="
+          w-4 h-4
+          text-accent shrink-0
+        "
+      />
+
+      <span className="
+        flex-1 min-w-0
+        text-[11.5px]
+        font-semibold
+        leading-snug
+      ">
+        {label}
+      </span>
+
+      {Number(count) > 0 && (
+
+        <span className="
+          min-w-[19px] h-5
+          px-1 rounded-full
+          bg-accent/10 text-accent
+          text-[10px] font-bold
+          flex items-center justify-center
+          shrink-0
+        ">
+          {count}
+        </span>
+
+      )}
+
+      <Icon
+        name="arrow-right"
+        className="
+          w-3 h-3
+          text-muted shrink-0
+          group-hover:text-accent
+        "
+      />
+
+    </button>
+  );
+}
+
+
+// ============================================================
+// GREETING HERO
+// ============================================================
+
+export const GreetingHero = ({
+  currentUser: propUser,
+  tasks = [],
   historyList = [],
   todayData = null,
   currentRoute = "overview",
@@ -16,200 +142,202 @@ export const GreetingHero = ({
   onNavigateToTasks,
   onTriggerToast
 }) => {
-  let ctxUser = null;
-  try {
-    const ctx = useProfile();
-    ctxUser = ctx?.profile;
-  } catch (e) {}
-  const currentUser = ctxUser || propUser;
 
-  const [wfhModalOpen, setWfhModalOpen] = useState(false);
-  const [reportingDrawerOpen, setReportingDrawerOpen] = useState(false);
+  const profileContext = useProfile();
 
-  // Live running time and date state
-  const [currentDateTime, setCurrentDateTime] = useState(() => new Date());
+  const currentUser =
+    profileContext?.profile || propUser;
+
+  const { setAttendanceTab } = useAttendance();
+
+  const [greeting, setGreeting] =
+    useState(getGreeting);
+
+  const [wfhModalOpen, setWfhModalOpen] =
+    useState(false);
+
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentDateTime(new Date()), 1000);
+    const timer = setInterval(() => {
+      setGreeting(getGreeting());
+    }, 60000);
+
     return () => clearInterval(timer);
   }, []);
 
-  const formattedDateTimeString = useMemo(() => {
-    try {
-      const timeStr = currentDateTime.toLocaleTimeString('en-US', {
-        timeZone: 'Asia/Kolkata',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: true
-      });
-      const dateStr = currentDateTime.toLocaleDateString('en-GB', {
-        timeZone: 'Asia/Kolkata',
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      });
-      return `${timeStr} · ${dateStr} · Hyderabad, Telangana`;
-    } catch (e) {
-      return "02:23:32 PM · 17 Nov 2026 · Hyderabad, Telangana";
-    }
-  }, [currentDateTime]);
 
-  // Time of day greeting
-  const greeting = useMemo(() => {
-    try {
-      const hourStr = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Kolkata',
-        hour: 'numeric',
-        hour12: false
-      }).format(currentDateTime);
-      const hour = parseInt(hourStr, 10);
-
-      if (hour >= 5 && hour < 12) return "Good morning";
-      if (hour >= 12 && hour < 17) return "Good afternoon";
-      if (hour >= 17 && hour < 21) return "Good evening";
-      return "Good night";
-    } catch (e) {
-      return "Good afternoon";
-    }
-  }, [currentDateTime]);
-
-  // First name extraction
   const firstName = useMemo(() => {
-    let raw = (currentUser?.firstName || currentUser?.name?.split(/\s+/)[0] || "").trim();
-    raw = raw.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
-    if (!raw) return "VINAY";
-    return raw.toUpperCase();
+    const raw = String(
+      currentUser?.firstName ||
+      currentUser?.name?.trim().split(/\s+/)[0] ||
+      "there"
+    ).trim();
+
+    if (!raw) return "there";
+
+    return (
+      raw.charAt(0).toUpperCase() +
+      raw.slice(1).toLowerCase()
+    );
   }, [currentUser]);
 
-  // Dynamic tags and summary line
+
   const metrics = useMemo(() => {
-    return getDashboardSummaryStats(currentUser, historyList, tasks, todayData);
-  }, [currentUser, historyList, tasks, todayData]);
+    return getDashboardSummaryStats(
+      currentUser,
+      historyList,
+      tasks,
+      todayData
+    );
+  }, [
+    currentUser,
+    historyList,
+    tasks,
+    todayData
+  ]);
+
 
   const handleNavigateHistory = () => {
     try {
-      localStorage.setItem("hrms_attendance_tab", "my");
-      sessionStorage.setItem("hrms_my_attendance_subview", "history");
-      const url = new URL(window.location.href);
-      url.pathname = "/hr/attendance";
-      url.searchParams.set("tab", "my");
-      window.history.replaceState({}, "", url.toString());
-    } catch (e) {}
-    onNavigate?.("attendance");
+      localStorage.setItem(
+        "hrms_attendance_tab",
+        "my"
+      );
+
+      sessionStorage.setItem(
+        "hrms_my_attendance_subview",
+        "history"
+      );
+
+      setAttendanceTab?.("my");
+
+    } catch (error) {
+      console.error(
+        "Attendance navigation error:",
+        error
+      );
+    }
+
+    onNavigate?.("attendance?tab=my");
+
     setTimeout(() => {
-      const el = document.getElementById("my-attendance-history-section");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
-    }, 100);
+      document
+        .getElementById(
+          "my-attendance-history-section"
+        )
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+    }, 300);
   };
 
+
+  const quickActions = [
+    {
+      id: "teams",
+      label: "Teams",
+      icon: "users",
+      action: () => onNavigate?.("teams")
+    },
+    {
+      id: "payroll",
+      label: "Payroll",
+      icon: "dollar-sign",
+      action: () => onNavigate?.("payroll")
+    },
+    {
+      id: "approvals",
+      label: "Approvals",
+      icon: "shield",
+      action: () => onNavigate?.("approvals")
+    },
+    {
+      id: "wfh",
+      label: "Request WFH",
+      icon: "layout",
+      action: () => setWfhModalOpen(true)
+    },
+    {
+      id: "my-tasks",
+      label: "My Tasks",
+      icon: "check-square",
+      count: metrics?.pendingTasks?.count || 0,
+
+      action: () => {
+        if (onNavigateToTasks) {
+          onNavigateToTasks("All");
+        } else {
+          onNavigate?.("my-tasks");
+        }
+      }
+    },
+    {
+      id: "attendance",
+      label: "Attendance History",
+      icon: "calendar",
+      action: handleNavigateHistory
+    }
+  ];
+
+
   return (
-    <div className="glass-card !p-6 border border-line rounded-[20px] flex flex-col justify-between gap-4 h-full text-left">
-      {/* Top Stack: Greeting & Live Time + Date underneath */}
-      <div className="flex flex-col gap-2.5">
-        {/* Top small badge row */}
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold tracking-wider uppercase">
-          <span className="px-2.5 py-0.5 rounded-md bg-surface2 border border-line text-ink">
-            {currentUser?.systemRole || "Employee"}
-          </span>
-          <span className="text-muted tracking-widest">
-            MYWORKSPACE
-          </span>
+    <>
+
+      {/* No separate outer card */}
+
+      <div className="
+        flex flex-col gap-3
+        w-full min-w-0
+        text-left
+      ">
+
+        {/* PROFESSIONAL GREETING */}
+
+        <div className="flex flex-col gap-1.5">
+
+          <h2 className="
+            font-display font-bold text-ink
+            text-[clamp(22px,2vw,29px)]
+            leading-tight tracking-tight
+          ">
+            {greeting}, {firstName}
+          </h2>
+
+          <p className="
+            text-xs text-muted
+            leading-relaxed
+          ">
+            Manage your team, payroll and daily HR operations.
+          </p>
+
         </div>
 
-        {/* Main Greeting Block */}
-        <h2 className="font-display font-bold text-ink leading-[1.15] text-[clamp(28px,3vw,40px)] tracking-tight">
-          {greeting}, {firstName} <span className="inline-block select-none text-[clamp(28px,3vw,40px)] leading-none">👋</span>
-        </h2>
 
-        {/* Live Running Time and Date right below greeting in one line */}
-        <div className="flex items-center gap-2 font-mono font-medium text-xs text-muted mt-0.5">
-          <span className="w-2 h-2 rounded-full bg-good animate-pulse shrink-0" />
-          <span className="text-ink font-bold">{formattedDateTimeString.split(' · ')[0]}</span>
-          <span className="text-line">·</span>
-          <span>{formattedDateTimeString.split(' · ').slice(1).join(' · ')}</span>
+        {/* COMPACT QUICK ACTIONS */}
+
+        <div className="hr-compact-greeting-actions">
+
+          {quickActions.map(item => (
+
+            <QuickAction
+              key={item.id}
+              label={item.label}
+              icon={item.icon}
+              count={item.count}
+              active={currentRoute === item.id}
+              onClick={item.action}
+            />
+
+          ))}
+
         </div>
+
       </div>
 
-      {/* Thin Divider */}
-      <div className="border-t border-line/40 my-0" />
 
-      {/* Quick Action Navigation Buttons */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate?.("teams")}
-          className={`h-11 px-3 rounded-xl text-xs font-semibold flex items-center justify-center text-center transition active:scale-[0.98] cursor-pointer ${
-            currentRoute === "teams"
-              ? "bg-accent/15 border border-accent text-accent shadow-sm"
-              : "bg-surface2/70 hover:bg-surface2 border border-line hover:border-accent text-ink hover:text-accent"
-          }`}
-        >
-          Teams
-        </button>
+      {/* EXISTING WFH REQUEST MODAL */}
 
-        <button
-          type="button"
-          onClick={() => onNavigate?.("payroll")}
-          className={`h-11 px-3 rounded-xl text-xs font-semibold flex items-center justify-center text-center transition active:scale-[0.98] cursor-pointer ${
-            currentRoute === "payroll"
-              ? "bg-accent/15 border border-accent text-accent shadow-sm"
-              : "bg-surface2/70 hover:bg-surface2 border border-line hover:border-accent text-ink hover:text-accent"
-          }`}
-        >
-          Payroll
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate?.("approvals")}
-          className={`h-11 px-3 rounded-xl text-xs font-semibold flex items-center justify-center text-center transition active:scale-[0.98] cursor-pointer ${
-            currentRoute === "approvals"
-              ? "bg-accent/15 border border-accent text-accent shadow-sm"
-              : "bg-surface2/70 hover:bg-surface2 border border-line hover:border-accent text-ink hover:text-accent"
-          }`}
-        >
-          Approvals
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (onNavigateToTasks) onNavigateToTasks("All");
-            else onNavigate?.("tasks");
-          }}
-          className={`h-11 px-3 rounded-xl text-xs font-semibold flex items-center justify-center text-center transition active:scale-[0.98] cursor-pointer ${
-            currentRoute === "tasks"
-              ? "bg-accent/15 border border-accent text-accent shadow-sm"
-              : "bg-surface2/70 hover:bg-surface2 border border-line hover:border-accent text-ink hover:text-accent"
-          }`}
-        >
-          <span>My Tasks</span>
-          {metrics?.pendingTasks?.count != null && metrics.pendingTasks.count > 0 && (
-            <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-accent/20 text-accent font-mono font-bold leading-none">
-              {metrics.pendingTasks.count}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setWfhModalOpen(true)}
-          className="h-11 px-3 rounded-xl text-xs font-semibold flex items-center justify-center text-center transition active:scale-[0.98] cursor-pointer bg-surface2/70 hover:bg-surface2 border border-line hover:border-accent text-ink hover:text-accent"
-        >
-          Request WFH
-        </button>
-
-        <button
-          type="button"
-          onClick={handleNavigateHistory}
-          className="h-11 px-3 rounded-xl text-xs font-semibold flex items-center justify-center text-center transition active:scale-[0.98] cursor-pointer bg-surface2/70 hover:bg-surface2 border border-line hover:border-accent text-ink hover:text-accent"
-        >
-          Attendance History
-        </button>
-      </div>
-
-      {/* WFH Request Modal */}
       <WfhRequestModal
         isOpen={wfhModalOpen}
         onClose={() => setWfhModalOpen(false)}
@@ -217,13 +345,8 @@ export const GreetingHero = ({
         onTriggerToast={onTriggerToast}
       />
 
-      {/* Reporting Line Side Drawer */}
-      <ReportingLineDrawer
-        isOpen={reportingDrawerOpen}
-        onClose={() => setReportingDrawerOpen(false)}
-        currentUser={currentUser}
-        onNavigate={onNavigate}
-      />
-    </div>
+    </>
   );
 };
+
+export default GreetingHero;

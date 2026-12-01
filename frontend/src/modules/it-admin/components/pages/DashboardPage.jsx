@@ -22,8 +22,7 @@ import {
   IconArrowRight,
   IconClock,
   IconCheck,
-  IconAlertTriangle,
-  IconPlus
+  IconAlertTriangle
 } from '../shared/Icons';
 
 // ============================================================
@@ -59,7 +58,7 @@ const number = value => {
 };
 
 const money = value =>
-  `₹${number(value).toLocaleString('en-IN')}`;
+  `â‚¹${number(value).toLocaleString('en-IN')}`;
 
 const percentage = (value, total) =>
   total > 0 ? Math.round((value / total) * 100) : 0;
@@ -255,7 +254,7 @@ function groupCounts(records, getter) {
 function SectionHeading({ title, description }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="font-display font-bold text-[17px] text-ink">
+      <h3 className="font-display font-semibold text-[15px] text-ink">
         {title}
       </h3>
 
@@ -291,34 +290,83 @@ function PreviewMetric({ label, value, color }) {
   );
 }
 
-function QuickAction({ icon: Icon, label, description, onClick }) {
+// ============================================================
+// MAIN DASHBOARD
+// ============================================================
+
+function CompactDashboardKpi({ item, onClick }) {
+  const icons = {
+    users: IconUsers,
+    assets: IconLaptop,
+    tickets: IconHeadphones,
+    alerts: IconShield,
+    available: IconShare,
+    requests: IconKey,
+    licences: IconPackage,
+    renewals: IconClock,
+    resolved: IconCheck,
+    sessions: IconShield,
+    warranties: IconClock,
+    activity: IconChart
+  };
+
+  const Icon = icons[item.id] || IconChart;
+
+  const detailColor = {
+    good: 'text-good',
+    bad: 'text-bad',
+    warn: 'text-warn',
+    neutral: 'text-muted'
+  }[item.deltaType] || 'text-muted';
+
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-3 p-3 rounded-xl border border-line bg-surface2/40 hover:border-accent hover:bg-surface2 transition-all text-left group"
+      aria-label={`${item.label}: ${item.value}`}
+      className="group relative w-full min-w-0 h-full text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
     >
-      <div className="w-9 h-9 shrink-0 rounded-lg border border-line bg-surface flex items-center justify-center text-accent">
-        <Icon className="w-4 h-4" />
-      </div>
+      <div
+        style={{
+          background: 'var(--surface)',
+          border: 'var(--card-border)',
+          boxShadow: 'var(--card-shadow)',
+          backdropFilter: 'var(--blur)',
+          WebkitBackdropFilter: 'var(--blur)',
+          minHeight: '104px'
+        }}
+        className="h-full min-w-0 rounded-xl px-3 py-2.5 flex flex-col justify-between gap-1.5 transition-colors group-hover:border-accent"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span
+            className="text-[11.5px] leading-snug font-semibold text-muted min-w-0"
+            title={item.label}
+          >
+            {item.label}
+          </span>
 
-      <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-        <span className="text-[13px] font-semibold text-ink group-hover:text-accent">
-          {label}
-        </span>
-        <span className="text-[11px] text-muted">
-          {description}
+          <div className="w-7 h-7 shrink-0 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
+            <Icon className="w-3.5 h-3.5" />
+          </div>
+        </div>
+
+        <div
+          className="font-display font-bold text-[25px] leading-none tracking-tight tabular-nums text-ink"
+          title={String(item.value)}
+        >
+          {item.value}
+        </div>
+
+        <span
+          className={`text-[10.5px] font-medium leading-snug break-words ${detailColor}`}
+          title={item.delta}
+        >
+          {item.delta}
         </span>
       </div>
-
-      <IconArrowRight className="w-4 h-4 text-muted shrink-0 group-hover:text-accent" />
     </button>
   );
 }
-
-// ============================================================
-// MAIN DASHBOARD
-// ============================================================
 
 export function DashboardPage() {
   const {
@@ -337,15 +385,12 @@ export function DashboardPage() {
     markLicenceRenewed,
     acknowledgeAlert,
     navigate,
-    setActiveDrawer,
-    setDrawerPayload,
     activeSubDashboard,
     closeSubDashboard,
     hasPermission
   } = useStore();
 
   const canRead = module => hasPermission(module, 'read');
-  const canWrite = module => hasPermission(module, 'write');
   const canUpdate = module => hasPermission(module, 'update');
 
   const canReadUsers = canRead('User Profiles');
@@ -459,7 +504,7 @@ export function DashboardPage() {
 
   const ticketResolutionRate = tickets.length
     ? `${percentage(resolvedTickets.length, tickets.length)}%`
-    : '—';
+    : 'â€”';
 
   // ==========================================================
   // ACCESS MANAGEMENT METRICS
@@ -539,7 +584,7 @@ export function DashboardPage() {
 
   const licenceUtilisation = totalLicenceSeats
     ? `${percentage(usedLicenceSeats, totalLicenceSeats)}%`
-    : '—';
+    : 'â€”';
 
   // ==========================================================
   // SECURITY METRICS
@@ -986,66 +1031,6 @@ export function DashboardPage() {
   };
 
   // ==========================================================
-  // QUICK ACTIONS
-  // ==========================================================
-
-  const openDrawer = drawerId => {
-    closeModulePreview();
-    setDrawerPayload?.(null);
-    setActiveDrawer(drawerId);
-  };
-
-  const quickActions = [
-    {
-      id: 'new_user',
-      icon: IconUsers,
-      label: 'Provision User',
-      description: 'Create an employee account',
-      allowed: canWrite('User Profiles')
-    },
-    {
-      id: 'register_device',
-      icon: IconLaptop,
-      label: 'Register Asset',
-      description: 'Add hardware to inventory',
-      allowed: canWrite('Assets')
-    },
-    {
-      id: 'assign_asset',
-      icon: IconShare,
-      label: 'Assign Asset',
-      description: 'Allocate equipment to an employee',
-      allowed:
-        canReadAssets &&
-        canReadUsers &&
-        canUpdate('Assets')
-    },
-    {
-      id: 'new_ticket',
-      icon: IconHeadphones,
-      label: 'Create Ticket',
-      description: 'Register an IT support request',
-      allowed:
-        canWrite('Helpdesk') &&
-        canReadUsers
-    },
-    {
-      id: 'add_licence',
-      icon: IconPackage,
-      label: 'Add Licence',
-      description: 'Register a software subscription',
-      allowed: canWrite('Software')
-    },
-    {
-      id: 'audit_report',
-      icon: IconChart,
-      label: 'Generate Audit Report',
-      description: 'Export recorded security activity',
-      allowed: canReadReports && canReadSecurity
-    }
-  ].filter(action => action.allowed);
-
-  // ==========================================================
   // APPROVAL AND RENEWAL CONFIRMATIONS
   // ==========================================================
 
@@ -1087,7 +1072,7 @@ export function DashboardPage() {
       permission: 'User Profiles',
       label: 'Total User Accounts',
       value: users.length,
-      delta: `${activeUsers} Active · ${provisioningUsers} Provisioning`,
+      delta: `${activeUsers} Active Â· ${provisioningUsers} Provisioning`,
       deltaType: 'good',
       target: 'accounts'
     },
@@ -1096,7 +1081,7 @@ export function DashboardPage() {
       permission: 'Assets',
       label: 'Total IT Assets',
       value: assets.length,
-      delta: `${assignedAssets} Assigned · ${availableAssets} Available`,
+      delta: `${assignedAssets} Assigned Â· ${availableAssets} Available`,
       deltaType: 'neutral',
       target: 'devices'
     },
@@ -1114,7 +1099,7 @@ export function DashboardPage() {
       permission: 'Security',
       label: 'Security Alerts',
       value: activeAlerts.length,
-      delta: `${criticalAlerts.length} Critical · Pending Review`,
+      delta: `${criticalAlerts.length} Critical Â· Pending Review`,
       deltaType: activeAlerts.length ? 'bad' : 'good',
       target: 'security'
     },
@@ -1150,7 +1135,7 @@ export function DashboardPage() {
       permission: 'Software',
       label: 'Licence Renewals Due',
       value: renewalRecords.length,
-      delta: `${expiredLicences.length} Expired · ${expiringLicences.length} Upcoming`,
+      delta: `${expiredLicences.length} Expired Â· ${expiringLicences.length} Upcoming`,
       deltaType: renewalRecords.length ? 'warn' : 'good',
       target: 'software'
     },
@@ -1197,7 +1182,7 @@ export function DashboardPage() {
   // ==========================================================
 
   return (
-    <div className="flex flex-col gap-6 w-full min-w-0 max-w-full">
+    <div className="flex flex-col gap-3 w-full min-w-0 max-w-full">
 
       {/* SECTION 1: IT OPERATIONS OVERVIEW */}
 
@@ -1205,22 +1190,14 @@ export function DashboardPage() {
         aria-label="IT operations overview"
         className="flex flex-col gap-3"
       >
-        <SectionHeading
-          title="IT Operations Overview"
-          description="Current application records"
-        />
+        
 
         {overviewKPIs.length ? (
-          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
+          <div className="grid w-full min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 items-stretch">
             {overviewKPIs.map(item => (
-              <KpiTile
+              <CompactDashboardKpi
                 key={item.id}
-                label={item.label}
-                value={item.value}
-                delta={item.delta}
-                deltaType={item.deltaType}
-                compact
-                wrapDetails
+                item={item}
                 onClick={() => openModulePreview(item.target)}
               />
             ))}
@@ -1245,7 +1222,7 @@ export function DashboardPage() {
       ) && (
         <Card
           title="Requires Attention"
-          subText="Operational items pending review or follow-up"
+          style={{ padding: '12px', gap: '10px' }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
 
@@ -1253,11 +1230,11 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigate('events')}
-                className="p-3 rounded-xl border border-bad/30 bg-bad/10 text-left flex items-center gap-3 hover:bg-bad/20 transition-colors"
+                className="p-2.5 rounded-lg border border-bad/25 bg-bad/5 text-left flex items-center gap-2 hover:bg-bad/20 transition-colors"
               >
                 <IconShield className="w-5 h-5 text-bad shrink-0" />
                 <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-bad">
+                  <span className="font-semibold text-[13px] text-bad">
                     {activeAlerts.length} Security Alerts
                   </span>
                   <span className="text-[11px] text-muted">
@@ -1271,11 +1248,11 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigate('allocate')}
-                className="p-3 rounded-xl border border-warn/30 bg-warn/10 text-left flex items-center gap-3 hover:bg-warn/20 transition-colors"
+                className="p-2.5 rounded-lg border border-warn/25 bg-warn/5 text-left flex items-center gap-2 hover:bg-warn/20 transition-colors"
               >
                 <IconLaptop className="w-5 h-5 text-warn shrink-0" />
                 <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-warn">
+                  <span className="font-semibold text-[13px] text-warn">
                     {overdueAssets} Overdue Assets
                   </span>
                   <span className="text-[11px] text-muted">
@@ -1289,11 +1266,11 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigate('desk')}
-                className="p-3 rounded-xl border border-bad/30 bg-bad/10 text-left flex items-center gap-3 hover:bg-bad/20 transition-colors"
+                className="p-2.5 rounded-lg border border-bad/25 bg-bad/5 text-left flex items-center gap-2 hover:bg-bad/20 transition-colors"
               >
                 <IconHeadphones className="w-5 h-5 text-bad shrink-0" />
                 <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-bad">
+                  <span className="font-semibold text-[13px] text-bad">
                     {breachedTickets.length} SLA Breaches
                   </span>
                   <span className="text-[11px] text-muted">
@@ -1307,11 +1284,11 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigate('licences')}
-                className="p-3 rounded-xl border border-warn/30 bg-warn/10 text-left flex items-center gap-3 hover:bg-warn/20 transition-colors"
+                className="p-2.5 rounded-lg border border-warn/25 bg-warn/5 text-left flex items-center gap-2 hover:bg-warn/20 transition-colors"
               >
                 <IconPackage className="w-5 h-5 text-warn shrink-0" />
                 <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-warn">
+                  <span className="font-semibold text-[13px] text-warn">
                     {expiredLicences.length} Expired Licences
                   </span>
                   <span className="text-[11px] text-muted">
@@ -1336,7 +1313,7 @@ export function DashboardPage() {
             description="Calculated from stored records"
           />
 
-          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="grid w-full min-w-0 grid-cols-1 lg:grid-cols-2 gap-3">
 
             {canReadAssets && (
               <Card
@@ -1480,27 +1457,6 @@ export function DashboardPage() {
         </section>
       )}
 
-      {/* SECTION 4: QUICK ACTIONS */}
-
-      {quickActions.length > 0 && (
-        <Card
-          title="Quick Actions"
-          subText="Frequently used IT administration operations"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {quickActions.map(action => (
-              <QuickAction
-                key={action.id}
-                icon={action.icon}
-                label={action.label}
-                description={action.description}
-                onClick={() => openDrawer(action.id)}
-              />
-            ))}
-          </div>
-        </Card>
-      )}
-
       {/* SECTION 5: OPERATIONS AND RECENT ACTIVITY */}
 
       <section className="flex flex-col gap-3">
@@ -1543,12 +1499,12 @@ export function DashboardPage() {
                           </span>
 
                           <span className="text-[11px] text-muted truncate">
-                            {event.userName || 'System'} ·
+                            {event.userName || 'System'} Â·
                             {' '}{event.category || 'Activity'}
                           </span>
 
                           <span className="text-[10.5px] text-muted font-data">
-                            {event.time || event.createdAt || '—'}
+                            {event.time || event.createdAt || 'â€”'}
                           </span>
                         </div>
                       </div>
@@ -1608,11 +1564,11 @@ export function DashboardPage() {
                           <span className="text-[11px] text-muted truncate">
                             {record.returnDate
                               ? 'Returned by'
-                              : 'Assigned to'}: {record.userName || '—'}
+                              : 'Assigned to'}: {record.userName || 'â€”'}
                           </span>
 
                           <span className="text-[10.5px] text-muted">
-                            {record.returnDate || record.assignedDate || '—'}
+                            {record.returnDate || record.assignedDate || 'â€”'}
                           </span>
 
                         </div>
@@ -1679,7 +1635,7 @@ export function DashboardPage() {
                           </span>
 
                           <span className="text-[10.5px] text-muted">
-                            {request.requestedDate || request.time || '—'}
+                            {request.requestedDate || request.time || 'â€”'}
                           </span>
 
                         </div>
@@ -1771,7 +1727,7 @@ export function DashboardPage() {
 
                           <span className="text-[11px] text-muted">
                             {licence.expiryDate || licence.renewalDate}
-                            {' · '}
+                            {' Â· '}
                             {licence.seatsUsed}/{licence.totalSeats} Seats
                           </span>
 
@@ -1922,12 +1878,12 @@ export function DashboardPage() {
                           </button>
 
                           <span className="text-[11px] text-muted">
-                            {alert.userName || 'System'} ·
+                            {alert.userName || 'System'} Â·
                             {' '}{alert.severity || 'Unspecified'}
                           </span>
 
                           <span className="text-[10.5px] text-muted">
-                            {alert.time || alert.createdAt || '—'}
+                            {alert.time || alert.createdAt || 'â€”'}
                           </span>
 
                         </div>
@@ -2155,7 +2111,7 @@ export function DashboardPage() {
                   aria-label="Close module preview"
                   className="p-2 rounded-lg text-muted hover:text-ink hover:bg-surface2"
                 >
-                  ✕
+                  âœ•
                 </button>
 
               </div>

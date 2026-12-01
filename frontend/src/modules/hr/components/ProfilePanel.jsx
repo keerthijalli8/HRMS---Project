@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Icon } from './Icon.jsx';
-import { EditProfileForm } from './EditProfileForm.jsx';
-import { useProfile } from '../context/ProfileContext.jsx';
+
+import React, { useEffect, useRef } from "react";
+import { Icon } from "./Icon.jsx";
+import { useProfile } from "../context/ProfileContext.jsx";
 
 export const ProfilePanel = ({
   isOpen,
@@ -11,230 +11,326 @@ export const ProfilePanel = ({
   onNavigate
 }) => {
   const { profile } = useProfile();
-  const [isEditing, setIsEditing] = useState(false);
-
   const panelRef = useRef(null);
   const closeButtonRef = useRef(null);
 
   useEffect(() => {
-    if (!isOpen) {
-      setIsEditing(false);
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+
+    const handleOutsideClick = (event) => {
+      const avatarButton = event.target.closest?.(
+        '[aria-label="User profile account menu"]'
+      );
+
+      if (avatarButton) return;
+
+      if (
+        panelRef.current &&
+        !panelRef.current.contains(event.target)
+      ) {
+        onClose();
+      }
+    };
+
+    document.addEventListener(
+      "pointerdown",
+      handleOutsideClick
+    );
+
+    window.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
+
+    return () => {
+      document.removeEventListener(
+        "pointerdown",
+        handleOutsideClick
+      );
+
+      window.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
+    };
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (isEditing) {
-          setIsEditing(false);
-        } else {
-          onClose();
-        }
-      }
-    };
+    const timer = setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 50);
 
-    const handleOutsideClick = (e) => {
-      if (panelRef.current && !panelRef.current.contains(e.target)) {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handleOutsideClick);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
-  }, [isOpen, isEditing, onClose]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => {
-        closeButtonRef.current?.focus();
-      }, 50);
-    }
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const firstInitial = (profile?.firstName || profile?.name?.split(' ')[0] || "P")[0] || "P";
-  const lastInitial = (profile?.lastName || profile?.name?.split(' ').slice(1).join(' ') || "P")[0] || "P";
-  const initials = `${firstInitial}${lastInitial}`.toUpperCase();
+  const fullName =
+    profile?.name ||
+    `${profile?.firstName || ""} ${
+      profile?.lastName || ""
+    }`.trim() ||
+    "HR User";
+
+  const initials =
+    fullName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "HR";
+
+  const navigateTo = (route) => {
+    onClose();
+    onNavigate?.(route);
+  };
 
   const menuItems = [
     {
       id: "my-profile",
-      label: "My profile",
+      label: "My Profile",
+      description: "Personal and employment information",
       icon: "user",
-      action: () => {
-        onClose();
-        onNavigate?.("my-profile");
-      }
+      action: () => navigateTo("my-profile")
     },
     {
       id: "payroll",
       label: "My Payslips",
+      description: "Salary and payroll information",
       icon: "briefcase",
-      action: () => {
-        onClose();
-        onNavigate?.("payroll");
-      }
+      action: () => navigateTo("payroll")
     },
     {
       id: "settings",
       label: "Settings",
+      description: "Manage preferences and settings",
       icon: "settings",
-      action: () => {
-        onClose();
-        onNavigate?.("settings");
-      }
+      action: () => navigateTo("settings")
     },
     {
       id: "notifications",
       label: "Notifications",
+      description: "View your latest updates",
       icon: "bell",
-      action: () => {
-        onClose();
-        onNavigate?.("notifications");
-      }
+      action: () => navigateTo("notifications")
     },
     {
       id: "reports",
-      label: "Export reports",
+      label: "Export Reports",
+      description: "Access reports and downloads",
       icon: "download",
-      action: () => {
-        onClose();
-        onNavigate?.("reports");
-      }
+      action: () => navigateTo("reports")
     },
     {
       id: "shortcuts",
-      label: "Keyboard shortcuts",
+      label: "Keyboard Shortcuts",
+      description: "Quick navigation commands",
       icon: "command",
       action: () => {
         onClose();
-        onTriggerToast?.("Shortcuts: Ctrl+K (Search) • Alt+D (Dashboard)");
+
+        onTriggerToast?.(
+          "Shortcuts: Ctrl+K (Search) • Alt+D (Dashboard)"
+        );
       }
     }
   ];
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 transition-opacity animate-in fade-in duration-200"
-        aria-hidden="true"
-      />
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label="User profile menu"
+      className="
+        absolute top-full right-0 mt-3
+        w-[calc(100vw-2rem)] sm:w-[350px]
+        max-h-[75vh] overflow-y-auto
+        z-50 rounded-2xl
+        bg-surface border border-line
+        text-ink shadow-2xl
+        font-sans
+      "
+    >
+      {/* Profile Header */}
 
-      {/* Floating Monsoon Glass Dropdown Panel (Matching First Image Design) */}
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="User Profile Menu"
-        className="fixed top-16 right-3 sm:right-6 md:right-8 w-[calc(100vw-1.5rem)] sm:w-[330px] z-50 bg-card-bg backdrop-blur-2xl border border-line rounded-2xl p-4 shadow-2xl text-ink animate-in fade-in slide-in-from-top-3 duration-200 select-none font-sans max-h-[calc(100vh-5rem)] overflow-y-auto"
-      >
-        {isEditing ? (
-          <div>
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-line">
-              <span className="font-bold text-sm text-ink">Edit Profile</span>
-              <button
-                type="button"
-                onClick={() => setIsEditing(false)}
-                className="p-1.5 rounded-lg text-muted hover:text-ink transition cursor-pointer"
-              >
-                <Icon name="x" className="w-4 h-4" />
-              </button>
+      <div className="p-4 border-b border-line bg-surface2 rounded-t-2xl">
+
+        <div className="flex items-start justify-between gap-3">
+
+          <div className="flex items-center gap-3 min-w-0">
+
+            <div className="
+              w-12 h-12 shrink-0
+              rounded-full overflow-hidden
+              bg-accent text-on-accent
+              flex items-center justify-center
+              font-bold text-sm
+            ">
+              {profile?.avatarUrl ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={fullName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                initials
+              )}
             </div>
-            <EditProfileForm
-              onSaveSuccess={() => setIsEditing(false)}
-              onCancel={() => setIsEditing(false)}
-              onTriggerToast={onTriggerToast}
-            />
+
+            <div className="min-w-0">
+              <h3 className="font-display font-bold text-sm text-ink truncate">
+                {fullName}
+              </h3>
+
+              <p className="text-xs text-muted mt-1 truncate">
+                {profile?.role || "Human Resources"}
+              </p>
+
+              <p className="text-[11px] text-muted mt-1 truncate">
+                {profile?.email || ""}
+              </p>
+            </div>
+
           </div>
-        ) : (
-          <div className="flex flex-col gap-2.5">
-            {/* 1. Top Profile Header Card */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-surface2 border border-line">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-full bg-[#1e8e7e] text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden shadow-sm">
-                  {profile?.avatarUrl ? (
-                    <img
-                      src={profile.avatarUrl}
-                      alt={profile.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span>{initials}</span>
-                  )}
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-bold text-[14px] text-ink truncate">
-                    {profile?.name || "Pooja Patel"}
-                  </span>
-                  <span className="text-[11.5px] text-muted truncate mt-0.5">
-                    {profile?.role || "Senior HRBP"}
-                  </span>
-                </div>
-              </div>
 
-              <button
-                ref={closeButtonRef}
-                type="button"
-                onClick={onClose}
-                className="text-muted hover:text-ink p-1.5 rounded-lg transition cursor-pointer self-start"
-                aria-label="Close profile menu"
-              >
-                <Icon name="x" className="w-4 h-4" />
-              </button>
-            </div>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close profile menu"
+            className="
+              p-2 rounded-lg text-muted
+              hover:text-ink hover:bg-surface
+              transition cursor-pointer
+            "
+          >
+            <Icon name="x" className="w-4 h-4" />
+          </button>
 
-            {/* 2. Menu Navigation List */}
-            <div className="flex flex-col gap-0.5 py-1">
-              {menuItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.action}
-                  className="flex items-center justify-between px-3 py-2.5 rounded-xl text-ink hover:bg-surface2 transition group cursor-pointer text-left"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <Icon
-                      name={item.icon}
-                      className="w-4 h-4 text-muted group-hover:text-accent transition-colors"
-                    />
-                    <span className="font-medium text-[13px]">{item.label}</span>
-                  </div>
-                  <Icon
-                    name="chevron-right"
-                    className="w-3.5 h-3.5 text-muted group-hover:text-ink transition"
-                  />
-                </button>
-              ))}
-            </div>
+        </div>
 
-            {/* Dotted Separator Line */}
-            <div className="border-t border-dashed border-line my-0.5" />
+        <div className="flex flex-wrap items-center gap-2 mt-4">
 
-            {/* 3. Bottom Sign Out Button */}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onLogout();
-              }}
-              className="flex items-center justify-center gap-2.5 w-full py-2.5 rounded-xl bg-bad/10 hover:bg-bad/20 text-bad border border-bad/30 font-semibold text-[13px] transition cursor-pointer"
-            >
-              <Icon name="log-out" className="w-4 h-4" />
-              <span>Sign out</span>
-            </button>
-          </div>
-        )}
+          <span className="
+            px-2.5 py-1 rounded-md
+            bg-accent/10 border border-accent/20
+            text-accent text-[10px] font-semibold
+          ">
+            {profile?.systemRole || "HR"}
+          </span>
+
+          <span className="
+            px-2.5 py-1 rounded-md
+            border border-line bg-surface
+            text-muted text-[10px] font-semibold
+          ">
+            {profile?.employeeId || profile?.employee_id || "—"}
+          </span>
+
+        </div>
       </div>
-    </>
+
+      {/* Account Navigation */}
+
+      <div className="p-2">
+
+        <p className="
+          px-3 pt-2 pb-2 text-[10px]
+          font-semibold uppercase tracking-wider
+          text-muted
+        ">
+          My Account
+        </p>
+
+        {menuItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={item.action}
+            className="
+              w-full flex items-center gap-3
+              px-3 py-2.5 rounded-xl
+              text-left text-ink
+              hover:bg-surface2
+              transition group cursor-pointer
+            "
+          >
+
+            <div className="
+              w-9 h-9 shrink-0 rounded-lg
+              border border-line bg-surface2
+              flex items-center justify-center
+              text-accent
+            ">
+              <Icon
+                name={item.icon}
+                className="w-4 h-4"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+
+              <p className="text-sm font-semibold text-ink">
+                {item.label}
+              </p>
+
+              <p className="text-[11px] text-muted mt-0.5">
+                {item.description}
+              </p>
+
+            </div>
+
+            <Icon
+              name="chevron-right"
+              className="
+                w-3.5 h-3.5 text-muted
+                group-hover:text-accent
+              "
+            />
+
+          </button>
+        ))}
+      </div>
+
+      {/* Sign Out */}
+
+      <div className="p-3 border-t border-line">
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onLogout?.();
+          }}
+          className="
+            flex items-center justify-center
+            gap-2.5 w-full py-3 rounded-xl
+            bg-bad/10 hover:bg-bad/20
+            text-bad border border-bad/20
+            font-semibold text-sm
+            transition cursor-pointer
+          "
+        >
+          <Icon
+            name="log-out"
+            className="w-4 h-4"
+          />
+
+          Sign Out
+
+        </button>
+
+      </div>
+    </div>
   );
 };

@@ -148,7 +148,7 @@ function joinFields(...values) {
         value !== undefined &&
         String(value).trim() !== ''
     )
-    .join(' · ');
+    .join(' Â· ');
 }
 
 function matchesQuery(query, ...fields) {
@@ -1113,7 +1113,7 @@ export function GlobalSearch() {
   return (
     <div
       ref={searchRef}
-      className="relative w-full min-w-0 max-w-[260px]"
+      className="relative w-full min-w-0 max-w-[180px]"
     >
 
       {/* ================================================
@@ -1147,10 +1147,10 @@ export function GlobalSearch() {
               setIsOpen(true);
             }
           }}
-          className="absolute left-1.5 p-1 rounded-md text-muted hover:text-accent hover:bg-surface2 transition-all cursor-pointer z-10 focus-visible:outline-accent"
+          className="absolute left-1 flex h-6 w-6 items-center justify-center rounded-md text-muted hover:text-accent transition-colors cursor-pointer z-10 focus-visible:outline-accent"
         >
 
-          <IconSearch className="w-4 h-4 stroke-[2.2]" />
+          <IconSearch className="w-3.5 h-3.5 stroke-[2]" />
 
         </button>
 
@@ -1172,7 +1172,7 @@ export function GlobalSearch() {
             setIsOpen(true)
           }
           onKeyDown={handleInputKeyDown}
-          placeholder="Search users, assets, tickets..."
+          placeholder="Search..."
           aria-label="Search IT administration records"
           aria-expanded={isOpen}
           aria-controls={
@@ -1182,9 +1182,9 @@ export function GlobalSearch() {
           }
           autoComplete="off"
           spellCheck={false}
-          className={`w-full min-w-0 h-9 pl-9 py-1.5 text-[12px] rounded-full bg-surface2 border border-line focus:border-accent text-ink placeholder:text-muted/70 focus:outline-none transition-all ${
+          className={`w-full min-w-0 h-8 pl-8 text-[11px] rounded-lg bg-surface2/40 border border-line/70 focus:border-accent text-ink placeholder:text-muted focus:outline-none transition-colors ${
             query
-              ? 'pr-[65px]'
+              ? 'pr-[56px]'
               : 'pr-3'
           }`}
         />
@@ -1198,7 +1198,7 @@ export function GlobalSearch() {
 
         {query && (
 
-          <div className="absolute right-1.5 flex items-center gap-1 z-10">
+          <div className="absolute right-1 flex items-center gap-0.5 z-10">
 
             <button
               type="button"
@@ -1216,7 +1216,7 @@ export function GlobalSearch() {
               type="submit"
               aria-label="Submit search"
               title="Search now"
-              className="px-2 py-0.5 rounded text-[10.5px] font-bold bg-accent text-on-accent hover:opacity-95 transition-all cursor-pointer select-none shadow-sm"
+              className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-accent text-on-accent hover:opacity-90 transition-colors cursor-pointer select-none"
             >
 
               Go
@@ -1239,8 +1239,7 @@ export function GlobalSearch() {
           id="global-search-dropdown-menu"
           data-testid="global-search-dropdown"
           style={{
-            backgroundColor:
-              'rgba(6, 20, 28, 0.94)',
+            backgroundColor: 'var(--surface)',
 
             backdropFilter:
               'blur(24px) saturate(140%)',
@@ -1248,13 +1247,11 @@ export function GlobalSearch() {
             WebkitBackdropFilter:
               'blur(24px) saturate(140%)',
 
-            border:
-              '1px solid rgba(255, 255, 255, 0.16)',
+            border: '1px solid var(--line)',
 
-            boxShadow:
-              '0 25px 60px rgba(0, 0, 0, 0.85)',
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.16)',
           }}
-          className="absolute left-0 right-0 top-full mt-2 rounded-2xl z-50 p-3.5 flex flex-col gap-3 shadow-2xl max-h-[480px] overflow-y-auto animate-in zoom-in-95 duration-150 sm:right-auto sm:w-[340px] lg:w-[390px] max-w-[calc(100vw-2rem)]"
+          className="absolute left-0 right-0 top-full mt-2 rounded-xl z-50 p-3 flex flex-col gap-2.5 shadow-xl max-h-[480px] overflow-y-auto animate-in zoom-in-95 duration-150 sm:right-auto sm:w-[340px] lg:w-[390px] max-w-[calc(100vw-2rem)]"
         >
 
           {/* ==============================================

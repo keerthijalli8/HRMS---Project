@@ -41,8 +41,7 @@ const STORAGE_UPDATE_EVENT =
 const INPUT_CLASS =
   'min-w-0 rounded-md border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:outline-none focus:border-accent';
 
-const TOOLBAR_BUTTON =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+const TOOLBAR_BUTTON = 'inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 // ============================================================
 // LOCAL ATTENDANCE ICONS
@@ -173,12 +172,12 @@ function getMonthDateRange(date) {
 }
 
 function formatTime(value) {
-  if (!value) return '—';
+  if (!value) return 'â€”';
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return '—';
+    return 'â€”';
   }
 
   return date.toLocaleTimeString(
@@ -239,7 +238,7 @@ function getOfficeHolidayName(
     officeHoliday?.name
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(' Â· ');
 }
 
 function getChargeableLeaveDates(
@@ -1446,7 +1445,7 @@ function AttendanceHistoryModal({
             </h2>
 
             <p className="mt-1 text-sm text-muted">
-              {userName} · Individual attendance records
+              {userName} Â· Individual attendance records
             </p>
 
           </div>
@@ -1500,7 +1499,7 @@ function AttendanceHistoryModal({
                 aria-label="Previous month"
                 className="rounded-lg border border-line px-3 py-1.5 text-lg text-ink hover:bg-surface2"
               >
-                ‹
+                â€¹
               </button>
 
               <h3 className="font-display text-base font-bold text-ink">
@@ -1521,7 +1520,7 @@ function AttendanceHistoryModal({
                 aria-label="Next month"
                 className="rounded-lg border border-line px-3 py-1.5 text-lg text-ink hover:bg-surface2"
               >
-                ›
+                â€º
               </button>
 
             </div>
@@ -1765,7 +1764,7 @@ function AttendanceHistoryModal({
                                 }
                               )}
 
-                              {' · '}
+                              {' Â· '}
 
                               {holiday.name}
 
@@ -1828,7 +1827,7 @@ function AttendanceHistoryModal({
                     'Leave recorded'}
 
                   {selectedRecord.leaveStatus
-                    ? ` · ${selectedRecord.leaveStatus}`
+                    ? ` Â· ${selectedRecord.leaveStatus}`
                     : ''}
 
                 </p>
@@ -1918,7 +1917,7 @@ function AttendanceHistoryModal({
                                 interval.start
                               )}
 
-                              {' – '}
+                              {' â€“ '}
 
                               {interval.end
                                 ? formatTime(
@@ -2147,11 +2146,11 @@ function AttendanceHistoryModal({
 
                           {request.leaveType}
 
-                          {' · '}
+                          {' Â· '}
 
                           {request.startDate}
 
-                          {' – '}
+                          {' â€“ '}
 
                           {request.endDate}
 
@@ -2382,7 +2381,7 @@ function AttendanceHistoryModal({
                         }`}>
 
                           {isLeave
-                            ? `${record.leaveType || 'Leave'}${record.leaveStatus ? ` · ${record.leaveStatus}` : ''}`
+                            ? `${record.leaveType || 'Leave'}${record.leaveStatus ? ` Â· ${record.leaveStatus}` : ''}`
                             : 'Attendance'}
 
                           {record.source ===
@@ -2397,7 +2396,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data text-muted">
 
                           {isLeave
-                            ? '—'
+                            ? 'â€”'
                             : formatTime(
                                 record.checkIn
                               )}
@@ -2407,7 +2406,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data text-muted">
 
                           {isLeave
-                            ? '—'
+                            ? 'â€”'
                             : formatTime(
                                 record.checkOut
                               )}
@@ -2418,7 +2417,7 @@ function AttendanceHistoryModal({
 
                           {isLeave ||
                           !breaks.length
-                            ? '—'
+                            ? 'â€”'
                             : breaks.map(
                                 interval =>
                                   formatTime(
@@ -2432,7 +2431,7 @@ function AttendanceHistoryModal({
 
                           {isLeave ||
                           !breaks.length
-                            ? '—'
+                            ? 'â€”'
                             : breaks.map(
                                 interval =>
                                   interval.end
@@ -2447,7 +2446,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data text-ink">
 
                           {isLeave
-                            ? '—'
+                            ? 'â€”'
                             : formatDuration(
                                 getBreakDurationMs(
                                   record,
@@ -2460,7 +2459,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data font-semibold text-ink">
 
                           {isLeave
-                            ? '—'
+                            ? 'â€”'
                             : formatDuration(
                                 getNetWorkDurationMs(
                                   record,
@@ -2496,7 +2495,7 @@ function AttendanceHistoryModal({
                           ) : (
 
                             <span className="text-muted">
-                              —
+                              â€”
                             </span>
 
                           )}
@@ -3736,13 +3735,7 @@ function AttendanceTrackerContent({
     ? activeBreakMs
     : netWorkMs;
 
-  const timerClass = isOnBreak
-    ? 'border-amber-400/25 bg-amber-400/10 text-amber-200'
-    : isCheckedIn
-      ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300'
-      : isCheckedOut
-        ? 'border-accent/25 bg-accent/10 text-accent'
-        : 'border-line bg-surface2/40 text-muted';
+  const timerClass = 'border-accent/25 bg-accent/10 text-accent hover:bg-accent/15';
 
   const timerTitle = [
     attendanceStatus,
@@ -3772,7 +3765,7 @@ function AttendanceTrackerContent({
       <div
         data-attendance-toolbar
         aria-label="Attendance controls"
-        className="relative inline-flex min-w-0 shrink-0 flex-wrap items-center gap-1.5"
+        className="relative inline-flex min-w-0 shrink-0 flex-wrap items-center gap-1"
       >
 
         {/* LIVE WORKING / BREAK TIMER */}
@@ -3784,7 +3777,7 @@ function AttendanceTrackerContent({
           }
           title={timerTitle}
           aria-label={`${attendanceStatus}. Open attendance history`}
-          className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 transition-colors ${timerClass}`}
+          className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 transition-colors ${timerClass}`}
         >
 
           <AttendanceIcon
@@ -3798,7 +3791,7 @@ function AttendanceTrackerContent({
             className="w-3.5 h-3.5 shrink-0"
           />
 
-          <span className="font-data text-[12px] font-bold tabular-nums tracking-tight">
+          <span className="font-data text-[11px] font-semibold tabular-nums tracking-tight">
 
             {formatDuration(timerValue)}
 
@@ -3829,7 +3822,7 @@ function AttendanceTrackerContent({
               !attendance.ready
             }
             title="Check in using your current device location"
-            className={`${TOOLBAR_BUTTON} border border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20`}
+            className={`${TOOLBAR_BUTTON} border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15`}
           >
 
             <AttendanceIcon
@@ -3868,8 +3861,8 @@ function AttendanceTrackerContent({
             }
             className={`${TOOLBAR_BUTTON} ${
               isOnBreak
-                ? 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20'
-                : 'border border-amber-400/30 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20'
+                ? 'border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15'
+                : 'border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15'
             }`}
           >
 
@@ -3899,7 +3892,7 @@ function AttendanceTrackerContent({
             onClick={registerCheckOut}
             disabled={!attendance.ready}
             title="Complete the current attendance session"
-            className={`${TOOLBAR_BUTTON} border border-rose-400/30 bg-rose-400/10 text-rose-200 hover:bg-rose-400/20`}
+            className={`${TOOLBAR_BUTTON} border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15`}
           >
 
             <AttendanceIcon
@@ -3921,7 +3914,7 @@ function AttendanceTrackerContent({
             title={`Checked out at ${formatTime(
               currentRecord.checkOut
             )}`}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[11px] font-semibold text-emerald-300"
           >
 
             <AttendanceIcon
@@ -3939,7 +3932,7 @@ function AttendanceTrackerContent({
 
         {isOnLeave && (
 
-          <span className="whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-400/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200">
+          <span className="whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-[11px] font-semibold text-amber-200">
 
             On Leave
 
@@ -3956,7 +3949,7 @@ function AttendanceTrackerContent({
           }
           title="Attendance History, Calendar and Leave Management"
           aria-label="Open attendance history"
-          className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-line/60 bg-surface2/30 p-1.5 text-muted transition-colors hover:border-accent/40 hover:text-accent"
+          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-accent transition-colors hover:bg-accent/15"
         >
 
           <AttendanceIcon
