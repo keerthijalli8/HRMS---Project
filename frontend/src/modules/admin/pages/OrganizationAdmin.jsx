@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Building2, Check, ChevronRight, CircleAlert, Clock3, CreditCard, Download, KeyRound, Link2, Mail, Plus, Save, ShieldCheck, Trash2, Users, Workflow } from "lucide-react";
 import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
@@ -33,6 +34,7 @@ export default function OrganizationAdmin({ section = "profile" }) {
   return <div className="module-page"><header className="module-page-header"><div><p>{description}</p></div><div className="module-stat-icon"><Icon size={22} /></div></header>{notice && <div className="module-notice"><Check size={16} />{notice}</div>}{section === "profile" && <Profile store={store} persist={persist} />}{section === "hrConfig" && <HrConfig store={store} persist={persist} />}{section === "integrations" && <Integrations rows={rows} store={store} persist={persist} />}{["users", "permissions"].includes(section) && <Collection section={section} rows={rows} query={query} setQuery={setQuery} store={store} persist={persist} showForm={showForm} setShowForm={setShowForm} />}</div>;
 }
 function Profile({ store, persist }) {
+  const navigate = useNavigate();
   const [form, setForm] = useState(store.profile);
   const [selected, setSelected] = useState("");
   const [tenants, setTenants] = useState(readTenantRecords);
@@ -114,7 +116,9 @@ function Profile({ store, persist }) {
           <Metric
             key={key}
             {...metric}
-            onClick={() => setSelected(key)}
+            onClick={() => key === "subscription"
+              ? navigate("/admin/organization/subscription-plans")
+              : setSelected(key)}
             active={selected === key}
           />
         ))}
