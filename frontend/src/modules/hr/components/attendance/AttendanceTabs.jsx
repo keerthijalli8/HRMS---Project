@@ -33,7 +33,7 @@ export const AttendanceTabs = ({
     <div
       role="tablist"
       aria-label="Attendance views"
-      className="inline-flex items-center p-1 rounded-2xl bg-surface2/80 border border-line backdrop-blur-md shadow-inner gap-1 relative"
+      className="inline-flex flex-wrap items-center p-1 rounded-xl bg-surface2 border border-line gap-1"
     >
       {tabs.map((tab, idx) => {
         const isActive = activeTab === tab.id;
@@ -47,9 +47,9 @@ export const AttendanceTabs = ({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onTabChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`relative px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all duration-200 cursor-pointer select-none ${
+            className={`relative h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-200 cursor-pointer select-none ${
               isActive
-                ? "bg-accent text-on-accent shadow-md shadow-accent/25 font-bold"
+                ? "bg-accent text-on-accent shadow-sm font-semibold"
                 : "text-muted hover:text-ink hover:bg-surface2/50"
             }`}
           >
@@ -60,10 +60,10 @@ export const AttendanceTabs = ({
             <span>{tab.label}</span>
             {tab.badge && (
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                className={`min-w-[18px] h-[18px] px-1 rounded-full inline-flex items-center justify-center text-[10px] font-bold ${
                   isActive
                     ? "bg-black/30 text-white"
-                    : "bg-warn text-bg font-bold animate-pulse"
+                    : "bg-warn/15 text-warn font-bold"
                 }`}
               >
                 {tab.badge}

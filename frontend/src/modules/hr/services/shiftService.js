@@ -923,13 +923,20 @@ export function saveShift(viewer, shiftData) {
     }];
   }
 
-  const currentVer = getShiftVersionForDate(existing, null);
+  const currentVer = getShiftVersionForDate(existing, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
   const timingChanged = (
     currentVer.start !== shiftData.start ||
     currentVer.end !== shiftData.end ||
     Number(currentVer.breakMinutes) !== breakMin ||
     Number(currentVer.graceMinutes) !== graceMin
   );
+
+  if (timingChanged && !shiftData.effectiveFrom) {
+    return {
+      ok: false,
+      error: "Select an effective date for the timing change."
+    };
+  }
 
   if (timingChanged && shiftData.effectiveFrom) {
     // Push new version
@@ -947,12 +954,14 @@ export function saveShift(viewer, shiftData) {
       companyId,
       text: `Timing of ${name} changes to ${formatTime12(shiftData.start)} to ${formatTime12(shiftData.end)} from ${formatDateDisplay(shiftData.effectiveFrom)}.`
     });
-  } else if (!timingChanged) {
-    // Basic edits only
-    existing.name = name;
-    existing.code = code;
-    existing.color = shiftData.color || existing.color;
-    if (shiftData.active !== undefined) existing.active = shiftData.active;
+  }
+
+  existing.name = name;
+  existing.code = code;
+  existing.color = shiftData.color || existing.color;
+
+  if (shiftData.active !== undefined && !existing.isDefault) {
+    existing.active = Boolean(shiftData.active);
   }
 
   saveStore(store);
@@ -966,7 +975,13 @@ export function setShiftActive(viewer, id, active) {
   }
   const store = loadStore();
   const companyId = getCompanyId(viewer);
-  const list = store.shifts[companyId] || [];
+  if (!store.shifts[companyId]) {
+    store.shifts[companyId] = DEFAULT_SHIFTS.map(s => ({
+      ...s,
+      versions: (s.versions || []).map(v => ({ ...v }))
+    }));
+  }
+  const list = store.shifts[companyId];
   const shift = list.find(s => s.id === id);
   if (!shift) return { ok: false, error: "Shift not found." };
   if (shift.isDefault && !active) {
@@ -984,7 +999,13 @@ export function deleteShift(viewer, id) {
   }
   const store = loadStore();
   const companyId = getCompanyId(viewer);
-  const list = store.shifts[companyId] || [];
+  if (!store.shifts[companyId]) {
+    store.shifts[companyId] = DEFAULT_SHIFTS.map(s => ({
+      ...s,
+      versions: (s.versions || []).map(v => ({ ...v }))
+    }));
+  }
+  const list = store.shifts[companyId];
   const shift = list.find(s => s.id === id);
   if (!shift) return { ok: false, error: "Shift not found." };
   if (shift.isDefault) {

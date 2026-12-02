@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { Avatar } from '../components/Avatar.jsx';
-import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
+
 import { formatCurrency } from '../utils/format.js';
 import { BenefitsSelector } from '../components/BenefitsSelector.jsx';
 import {
@@ -46,7 +46,119 @@ import {
 import { isHRorAdmin } from '../services/teamService.js';
 import { formatINR } from '../utils/renderValue.js';
 
-export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onNavigate }) => {
+
+function SummaryCards({ items, selected, onSelect }) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+      {items.map(item => (
+        <button
+          key={item.id}
+          type="button"
+          aria-pressed={selected === item.id}
+          onClick={() => onSelect(item.id)}
+          className="glass-card hr-admin-kpi text-left cursor-pointer"
+          style={{
+            minHeight: 86,
+            borderColor: selected === item.id
+              ? 'var(--accent)'
+              : undefined
+          }}
+        >
+          <div className="flex items-start justify-between gap-2 w-full">
+            <span className="text-xs font-semibold text-ink">
+              {item.label}
+            </span>
+
+            <Icon
+              name={item.icon}
+              className="w-4 h-4 text-accent shrink-0"
+            />
+          </div>
+
+          <span className="text-xl font-bold font-num text-ink break-words">
+            {item.value}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PrimaryButton({
+  children,
+  icon,
+  className = '',
+  type = 'button',
+  ...props
+}) {
+  return (
+    <button
+      type={type}
+      {...props}
+      className={
+        'inline-flex items-center justify-center gap-2 min-h-[34px] px-3 rounded-lg bg-accent text-on-accent text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed ' +
+        className
+      }
+    >
+      {icon && <Icon name={icon} className="w-4 h-4" />}
+      {children}
+    </button>
+  );
+}
+
+function SecondaryButton({
+  children,
+  icon,
+  className = '',
+  type = 'button',
+  ...props
+}) {
+  return (
+    <button
+      type={type}
+      {...props}
+      className={
+        'inline-flex items-center justify-center gap-2 min-h-[34px] px-3 rounded-lg border border-line bg-surface2 text-ink text-xs font-semibold disabled:opacity-50 ' +
+        className
+      }
+    >
+      {icon && <Icon name={icon} className="w-4 h-4" />}
+      {children}
+    </button>
+  );
+}
+
+function BenefitKpis({items,value,onChange}) {
+
+        return (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+
+            {items.map(([id,label,count]) => (
+
+              <button
+                key={id}
+                type="button"
+                className="hr-benefit-kpi"
+                aria-pressed={value===id}
+                onClick={()=>onChange(id)}
+              >
+                <span className="text-xs font-semibold text-muted">
+                  {label}
+                </span>
+
+                <strong className="text-xl font-bold text-ink font-num">
+                  {count}
+                </strong>
+
+              </button>
+
+            ))}
+
+          </div>
+        );
+      }
+
+      export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onNavigate }) => {
   const companyId = currentUser?.companyId || "NEX-IND";
   const company = getCompanyById(companyId);
 
@@ -157,6 +269,12 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
     onTriggerToast?.("Draft discarded.");
   };
 
+  const [componentFilter, setComponentFilter] = useState('all');
+  const [bonusFilter, setBonusFilter] = useState('all');
+  const [benefitFilter,setBenefitFilter]=useState('all');
+  const [benefitBonusFilter,setBenefitBonusFilter]=useState('all');
+  const [insuranceFilter,setInsuranceFilter]=useState('all');
+  const [structureFilter,setStructureFilter]=useState('all');
   const [storeVersion, setStoreVersion] = useState(0);
 
   useEffect(() => {
@@ -483,8 +601,8 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       .filter(item => item.isEnabled);
 
     return (
-      <div className="flex flex-col gap-5">
-        <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-line">
+      <div className="flex flex-col gap-3">
+        <div className="glass-card !p-3 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-line">
           <div>
             <div className="flex items-center gap-2">
               <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
@@ -633,248 +751,425 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
     );
   }
 
+  const visibleComponents = components.filter(c =>
+    componentFilter === 'all' ||
+    (componentFilter === 'active' && c.active) ||
+    (componentFilter === 'inactive' && !c.active) ||
+    (componentFilter === 'benefits' && c.category === 'Benefit')
+  );
+
+  const visibleBonuses = bonusesList.filter(b =>
+    bonusFilter === 'all' ||
+    (bonusFilter === 'approved' && ['Approved', 'Paid'].includes(b.status)) ||
+    (bonusFilter === 'pending' && b.status === 'Pending Approval') ||
+    (bonusFilter === 'paid' && b.status === 'Paid')
+  );
+
   const activeEarnings = components.filter(c => c.active && c.category === "Earning").length;
   const activeBenefits = components.filter(c => c.active && c.category === "Benefit").length;
   const activeStatutory = components.filter(c => c.active && c.category === "Deduction").length;
   const enrolledEmployeesCount = Object.values(enrollments).filter(e => e.enrolled).length;
 
+
+
+  const filteredComponents = components.filter(c =>
+    benefitFilter==='all' ||
+    (benefitFilter==='active' && c.active) ||
+    (benefitFilter==='inactive' && !c.active) ||
+    (benefitFilter==='benefits' && c.category==='Benefit')
+  );
+
+  const filteredBonuses = bonusesList.filter(b =>
+    benefitBonusFilter==='all' ||
+    b.status===benefitBonusFilter
+  );
+
+  const enrolled = emp =>
+    Boolean(enrollments[emp.id]?.enrolled);
+
+  const coveredCount =
+    companyEmployees.filter(enrolled).length;
+
+  const hasStructure = emp =>
+    (employeeStructures[emp.id]||[]).some(c=>c.enabled);
+
+  const hasOverride = emp =>
+    (employeeStructures[emp.id]||[])
+      .some(c=>c.enabled && c.overrideValue);
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border border-line">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
-              {currentUser?.systemRole || "HR"} Mode
-            </span>
-          </div>
-          <p className="text-xs text-muted mt-1">
-            Compensation components, group health insurance & employee structures for <span className="text-ink font-semibold">{company.name}</span> ({company.city}, {company.state})
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-          <div className="flex items-center bg-surface2/60 p-1 rounded-xl border border-line/80 text-xs">
-            {[
-              { id: "allowances", label: "Allowances" },
-              ...(isHrOrAdmin ? [{ id: "bonus", label: "Bonus" }] : []),
-              { id: "insurance", label: "Health Insurance" },
-              { id: "structure", label: "Employee Structure" },
-              { id: "export", label: "Export", icon: "download" }
-            ].map(tab => {
-              const isSelected = activeTab === tab.id || (tab.id === "allowances" && activeTab === "components");
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => handleTabChange(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition cursor-pointer ${
-                    isSelected
-                      ? "bg-accent text-on-accent shadow-sm"
-                      : "text-muted hover:text-ink hover:bg-surface2"
-                  }`}
+    <div className="hr-admin-page hr-benefits-v2 flex flex-col gap-3 w-full min-w-0">
+
+      <style>{`
+
+        .mod-hr .hr-benefits-v2 {
+          font-family:Manrope,sans-serif;
+          --radius:10px;
+          --pad:12px;
+        }
+
+        .mod-hr .hr-benefits-v2 .glass-card {
+          min-width:0;
+          border-radius:12px;
+          box-shadow:none;
+        }
+
+        .mod-hr .hr-benefits-v2 h2,
+        .mod-hr .hr-benefits-v2 h3 {
+          font-family:inherit;
+          font-size:14px;
+          line-height:1.4;
+        }
+
+        .mod-hr .hr-benefits-v2 .hr-benefit-kpi {
+          display:flex;
+          flex-direction:column;
+          align-items:flex-start;
+          justify-content:space-between;
+          gap:6px;
+          min-height:76px;
+          padding:12px;
+          border:1px solid var(--line);
+          border-radius:12px;
+          background:var(--surface);
+          cursor:pointer;
+          text-align:left;
+        }
+
+        .mod-hr .hr-benefits-v2 .hr-benefit-kpi[aria-pressed="true"] {
+          border-color:var(--accent);
+          background:var(--surface2);
+        }
+
+        .mod-hr .hr-benefits-v2 .hr-benefit-btn {
+          display:inline-flex;
+          align-items:center;
+          justify-content:center;
+          gap:6px;
+          min-height:34px;
+          padding:6px 12px;
+          border-radius:8px;
+          font-size:12px;
+          font-weight:600;
+          cursor:pointer;
+        }
+
+        .mod-hr .hr-benefits-v2 button:disabled {
+          opacity:.5;
+          cursor:not-allowed;
+        }
+
+        .mod-hr .hr-benefits-v2 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+        .mod-hr .hr-benefits-v2 select {
+          min-width:0;
+          height:36px;
+          font-family:inherit;
+          font-size:12px;
+          box-sizing:border-box;
+          color:var(--ink);
+        }
+
+        /* Visible native calendar icon */
+
+        .mod-hr .hr-benefits-v2 input[type="date"] {
+          opacity:1!important;
+          background:var(--surface-dark);
+          color:var(--ink)!important;
+        }
+
+        .mod-hr .hr-benefits-v2 input[type="date"]::-webkit-calendar-picker-indicator {
+          filter:none!important;
+          opacity:1!important;
+          display:block!important;
+          pointer-events:auto!important;
+          cursor:pointer;
+          width:18px;
+          height:18px;
+        }
+
+        .mod-hr .hr-benefits-v2 input[type="date"]::-webkit-datetime-edit {
+          color:var(--ink);
+          opacity:1;
+        }
+
+        .mod-hr .hr-benefits-v2 .fixed.inset-0 {
+          overflow-y:auto;
+        }
+
+        .mod-hr .hr-benefits-v2 .fixed.inset-0 > .glass-card {
+          background:var(--surface-dark);
+          max-height:88vh;
+          overflow-y:auto;
+          padding:14px!important;
+        }
+
+        .mod-hr .hr-benefits-v2 table th,
+        .mod-hr .hr-benefits-v2 table td {
+          vertical-align:middle;
+          padding:9px 12px;
+        }
+
+      `}</style>
+
+      <nav className="flex flex-wrap gap-1 p-1 rounded-lg border border-line bg-surface2/40">
+
+        {[
+          ['allowances','Allowances'],
+          ...(isHrOrAdmin ? [['bonus','Bonus']] : []),
+          ['insurance','Health Insurance'],
+          ['structure','Employee Structure'],
+          ['export','Export']
+        ].map(([id,label])=>(
+
+          <button
+            key={id}
+            type="button"
+            onClick={()=>handleTabChange(id)}
+            aria-pressed={activeTab===id}
+            className={
+              'px-3 py-2 rounded-md text-xs font-semibold '+
+              (activeTab===id
+                ? 'bg-accent text-on-accent'
+                : 'text-ink hover:bg-surface2')
+            }
+          >
+            {label}
+          </button>
+
+        ))}
+
+      </nav>
+
+
+      {(activeTab==='allowances'||activeTab==='components') &&
+
+        <div className="flex flex-col gap-3">
+
+          <BenefitKpis
+            value={benefitFilter}
+            onChange={setBenefitFilter}
+            items={[
+              ['all','Total Components',components.length],
+              ['active','Active',components.filter(c=>c.active).length],
+              ['inactive','Inactive',components.filter(c=>!c.active).length],
+              ['benefits','Benefits',components.filter(c=>c.category==='Benefit').length]
+            ]}
+          />
+
+          <BenefitsSelector
+            currentUser={currentUser}
+            onTriggerToast={onTriggerToast}
+          />
+
+          <div className="glass-card !p-0 overflow-hidden">
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-line">
+
+              <div className="text-sm font-semibold text-ink">
+
+                Component Register
+
+                <span className="text-xs text-muted font-normal">
+                  {' '}({filteredComponents.length})
+                </span>
+
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+
+                <SecondaryButton onClick={handleOpenLibrary}>
+                  Add from Library
+                </SecondaryButton>
+
+                <PrimaryButton
+                  icon="plus"
+                  onClick={()=>setIsCustomModalOpen(true)}
                 >
-                  {tab.icon && (
-                    <Icon name={tab.icon} className={`w-3.5 h-3.5 ${isSelected ? "text-on-accent" : "text-muted"}`} />
-                  )}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+                  Add Component
+                </PrimaryButton>
 
-      {/* ================= TAB 1: ALLOWANCES & SALARY COMPONENTS ================= */}
-      {(activeTab === "allowances" || activeTab === "components") && (
-        <div className="flex flex-col gap-5">
-          <BenefitsSelector currentUser={currentUser} onTriggerToast={onTriggerToast} />
+              </div>
 
-          <div className="glass-card !p-4 border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="font-display font-bold text-ink text-sm">
-                Advanced Customization
-              </h3>
-              <p className="text-xs text-muted">
-                Add enterprise components from the preset library or create tailored allowances
-              </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <SecondaryButton icon="filter" onClick={handleOpenLibrary}>
-                Add from Library
-              </SecondaryButton>
-              <PrimaryButton icon="user-plus" onClick={() => setIsCustomModalOpen(true)}>
-                Add Custom Component
-              </PrimaryButton>
-            </div>
-          </div>
-
-          {/* Master Table with Clean Text Type, Taxable & Status Eye Icon */}
-          <div className="glass-card overflow-hidden !p-0">
             <div className="overflow-x-auto">
+
               <table className="w-full text-left text-xs">
-                <thead className="bg-surface2/60 border-b border-line text-muted uppercase text-[10.5px] font-semibold tracking-wider">
+
+                <thead className="bg-surface2 text-muted">
+
                   <tr>
-                    <th className="py-3 px-4">Component Name</th>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4">Calculation Rule</th>
-                    <th className="py-3 px-4">Frequency</th>
-                    <th className="py-3 px-4">Taxable</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    {[
+                      'Component',
+                      'Type',
+                      'Calculation',
+                      'Frequency',
+                      'Taxable',
+                      'Status',
+                      'Actions'
+                    ].map(h=><th key={h}>{h}</th>)}
                   </tr>
+
                 </thead>
-                <tbody className="divide-y divide-line/60">
-                  {components.map((comp) => {
-                    const isStatutory = comp.category === "Deduction" || comp.calcType === "Statutory";
+
+                <tbody className="divide-y divide-line">
+
+                  {filteredComponents.length===0 && (
+
+                    <tr>
+                      <td colSpan={7} className="text-center text-muted">
+                        No matching components.
+                      </td>
+                    </tr>
+
+                  )}
+
+                  {filteredComponents.map(c=>{
+
+                    const locked=
+                      c.category==='Deduction' ||
+                      c.calcType==='Statutory' ||
+                      c.key==='basic_salary';
+
                     return (
-                      <tr key={comp.id} className="hover:bg-surface2/30 transition">
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-ink">{comp.name}</div>
-                          <div className="text-[10px] text-muted font-data">{comp.key}</div>
-                          {comp.note && (
-                            <div className="text-[10px] text-warn/80 italic mt-0.5">{comp.note}</div>
-                          )}
-                        </td>
-                        {/* Clean Type (No box) */}
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <span className="text-xs font-medium text-ink">
-                            {comp.category}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-muted">{comp.calcType}</td>
-                        <td className="py-3 px-4 text-muted">{comp.frequency}</td>
-                        {/* Clean Taxable (No box) */}
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <span className={`text-xs font-medium ${comp.taxable ? "text-ink" : "text-muted"}`}>
-                            {comp.taxable ? "Taxable" : "Exempt"}
-                          </span>
-                        </td>
-                        {/* Status Column with Eye Icon to Open View/Edit Modal */}
-                        <td className="py-3 px-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setViewingComponent({ ...comp })}
-                            className="p-1.5 rounded-lg bg-surface2/60 border border-line text-muted hover:text-accent hover:border-accent transition inline-flex items-center justify-center cursor-pointer shadow-sm"
-                            title="View / Edit component details"
-                          >
-                            <Icon name="eye" className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {!isStatutory && (
-                              <button
-                                onClick={() => setEditingComponent({ ...comp })}
-                                className="p-1.5 rounded-lg bg-surface2 border border-line text-muted hover:text-ink hover:border-accent transition cursor-pointer"
-                                title="Edit component"
-                              >
-                                <Icon name="settings" className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {!isStatutory && (
-                              <button
-                                onClick={() => handleRequestDelete(comp)}
-                                className="p-1.5 rounded-lg bg-surface2 border border-line text-bad/80 hover:text-bad hover:border-bad transition cursor-pointer"
-                                title="Delete component"
-                              >
-                                <Icon name="x" className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {isStatutory && (
-                              <span className="text-[10px] text-muted italic">Statutory</span>
-                            )}
+
+                      <tr key={c.id}>
+
+                        <td>
+
+                          <div className="font-semibold text-ink">
+                            {c.name}
                           </div>
+
+                          <span className="text-muted">
+                            {c.key}
+                          </span>
+
+                          {c.note && (
+                            <div className="text-warn">{c.note}</div>
+                          )}
+
                         </td>
+
+                        <td>{c.category}</td>
+                        <td>{c.calcType}</td>
+                        <td>{c.frequency}</td>
+                        <td>{c.taxable?'Taxable':'Exempt'}</td>
+
+                        <td className={c.active?'text-good':'text-muted'}>
+                          {c.active?'Active':'Inactive'}
+                        </td>
+
+                        <td>
+
+                          <div className="flex flex-wrap gap-2">
+
+                            <button
+                              type="button"
+                              className="text-accent font-semibold"
+                              onClick={()=>setViewingComponent({...c})}
+                            >
+                              Details
+                            </button>
+
+                            {!locked && (
+
+                              <>
+
+                                <button
+                                  type="button"
+                                  className="text-ink"
+                                  onClick={()=>setEditingComponent({...c})}
+                                >
+                                  Edit
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="text-bad"
+                                  onClick={()=>handleRequestDelete(c)}
+                                >
+                                  Delete
+                                </button>
+
+                              </>
+
+                            )}
+
+                          </div>
+
+                        </td>
+
                       </tr>
+
                     );
                   })}
+
                 </tbody>
+
               </table>
+
             </div>
+
           </div>
 
-          <div className="glass-card flex flex-col gap-2.5">
-            <div className="flex items-center justify-between border-b border-line/60 pb-2">
-              <div className="flex items-center gap-2">
-                <Icon name="clock" className="w-4 h-4 text-accent" />
-                <h3 className="font-display font-bold text-ink text-sm">Configuration Change Audit History</h3>
-              </div>
-              <span className="text-xs text-muted font-data">{changeHistory.length} event(s) logged</span>
-            </div>
+          <details className="rounded-lg border border-line p-3 text-xs">
 
-            <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto text-xs pr-1">
-              {changeHistory.map((item) => (
-                <div key={item.id} className="p-2 rounded-lg bg-surface2/40 border border-line flex items-center justify-between gap-3 text-[11.5px]">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-accent">{item.who}</span>
-                    <span className="text-muted">·</span>
-                    <span className="text-ink">{item.what}</span>
-                  </div>
-                  <span className="text-[10px] text-muted font-data shrink-0">{item.when}</span>
+            <summary className="cursor-pointer font-semibold text-ink">
+              Configuration History ({changeHistory.length})
+            </summary>
+
+            <div className="max-h-48 overflow-y-auto mt-2">
+
+              {changeHistory.map(item=>(
+
+                <div
+                  key={item.id}
+                  className="flex flex-wrap justify-between gap-2 py-2 border-b border-line"
+                >
+
+                  <span>{item.who}: {item.what}</span>
+
+                  <span className="text-muted">
+                    {item.when}
+                  </span>
+
                 </div>
+
               ))}
+
             </div>
-          </div>
+
+          </details>
+
         </div>
-      )}
+      }
 
-      {/* ================= TAB: BONUS ================= */}
-      {activeTab === "bonus" && isHrOrAdmin && (
-        <div className="flex flex-col gap-5 animate-in fade-in">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-            <div className="glass-card !p-3.5 border border-line flex flex-col justify-between">
-              <span className="text-[10.5px] text-muted block uppercase font-semibold">Total Bonuses Given (This Year)</span>
-              <span className="font-num font-extrabold text-xl text-ink mt-1 block">
-                {bonusStats.totalBonusesGivenThisYear} {bonusStats.totalBonusesGivenThisYear === 1 ? "Disbursal" : "Disbursals"}
-              </span>
-            </div>
 
-            <div className="glass-card !p-3.5 border border-line flex flex-col justify-between">
-              <span className="text-[10.5px] text-muted block uppercase font-semibold">Total Disbursed / Approved</span>
-              <span className="font-num font-extrabold text-xl text-accent mt-1 block">
-                {formatINR(bonusStats.totalAmountThisYear)}
-              </span>
-            </div>
+      {activeTab==='bonus' && isHrOrAdmin && (
 
-            <div className="glass-card !p-3.5 border border-line flex flex-col justify-between">
-              <span className="text-[10.5px] text-muted block uppercase font-semibold">Pending Approvals</span>
-              <span className="font-num font-extrabold text-xl text-warn mt-1 block">
-                {bonusStats.pendingApprovalsCount} {bonusStats.pendingApprovalsCount === 1 ? "Record" : "Records"}
-              </span>
-            </div>
+        <div className="flex flex-col gap-3">
 
-            <div className="glass-card !p-3.5 border border-line flex flex-col justify-between">
-              <span className="text-[10.5px] text-muted block uppercase font-semibold">Last Bonus Date</span>
-              <span className="font-bold text-sm text-ink mt-1 block">
-                {bonusStats.lastBonusDate}
-              </span>
-            </div>
-          </div>
+          <BenefitKpis
+            value={benefitBonusFilter}
+            onChange={setBenefitBonusFilter}
+            items={[
+              ['all','Total Bonuses',bonusesList.length],
+              ['Approved','Approved',bonusesList.filter(b=>b.status==='Approved').length],
+              ['Pending Approval','Pending Approvals',bonusesList.filter(b=>b.status==='Pending Approval').length],
+              ['Paid','Paid',bonusesList.filter(b=>b.status==='Paid').length]
+            ]}
+          />
 
-          <div className="glass-card !p-4 border border-accent/40 bg-gradient-to-r from-accent/15 via-surface2/60 to-accent2/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display font-extrabold text-ink text-base sm:text-lg">
-                  Employee Bonus & Incentive Allocation
-                </h2>
-                <span className="px-2 py-0.5 rounded-full bg-accent/20 border border-accent/40 text-accent text-[10px] font-bold uppercase tracking-wider">
-                  Selective
-                </span>
-              </div>
-              <p className="text-xs text-muted mt-0.5">
-                Allocate performance, festive, spot, and retention bonuses to designated team members with live TDS impact and payroll run integration.
-              </p>
-            </div>
+          <div className="flex justify-end">
 
-            <button
-              type="button"
-              onClick={() => setIsGiveBonusOpen(!isGiveBonusOpen)}
-              aria-label="Bonus"
-              title="Bonus"
-              className="px-5 py-2.5 rounded-xl bg-accent text-on-accent hover:opacity-95 font-bold text-xs flex items-center justify-center transition cursor-pointer shadow-lg shrink-0"
+            <PrimaryButton
+              onClick={()=>setIsGiveBonusOpen(v=>!v)}
             >
-              <span>{isGiveBonusOpen ? "Close Wizard" : "Bonus"}</span>
-            </button>
+              {isGiveBonusOpen?'Close Bonus Form':'Give Bonus'}
+            </PrimaryButton>
+
           </div>
 
           {savedDraft && !isGiveBonusOpen && (
@@ -906,7 +1201,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
           )}
 
           {isGiveBonusOpen && (
-            <div className="glass-card !p-5 border border-line rounded-2xl flex flex-col gap-5 shadow-2xl animate-in fade-in">
+            <div className="glass-card !p-3 border border-line rounded-2xl flex flex-col gap-3 shadow-lg animate-in fade-in">
               <div className="flex items-center justify-between border-b border-line/60 pb-3">
                 <div className="flex items-center gap-2">
                   <span className="font-display font-bold text-ink text-sm">
@@ -1002,15 +1297,14 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Icon name="clock" className="w-4 h-4 text-accent" />
-                <h3 className="font-display font-bold text-ink text-base">Bonus History & Audit Trail</h3>
+                <h3 className="font-display font-bold text-ink text-base">Bonus Records</h3>
                 <span className="glass-pill px-2 py-0.5 text-xs text-muted font-num">
-                  {bonusesList.length} Records
+                  {filteredBonuses.length} Records
                 </span>
               </div>
             </div>
 
-            <BonusHistoryTable
-              bonuses={bonusesList}
+            <BonusHistoryTable key={benefitBonusFilter} bonuses={filteredBonuses}
               currentUser={currentUser}
               onTriggerToast={onTriggerToast}
               onEditDraft={(draft) => {
@@ -1028,14 +1322,25 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
 
       {/* ================= TAB 2: HEALTH INSURANCE ================= */}
       {activeTab === "insurance" && (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
+
+          <BenefitKpis
+            value={insuranceFilter}
+            onChange={setInsuranceFilter}
+            items={[
+              ['all','Total Employees',companyEmployees.length],
+              ['enrolled','Enrolled',coveredCount],
+              ['not-enrolled','Not Enrolled',companyEmployees.length-coveredCount],
+              ['dependents','With Dependents',companyEmployees.filter(e=>enrolled(e)&&(enrollments[e.id]?.dependents||[]).some(d=>d.relation!=='Self')).length]
+            ]}
+          />
           <form onSubmit={handleSaveInsuranceConfig} className="glass-card flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-line/60 pb-3">
               <div className="flex items-center gap-2">
                 <Icon name="shield" className="w-5 h-5 text-accent" />
                 <div>
-                  <h2 className="font-display font-bold text-ink text-base">Corporate Group Health Insurance Policy</h2>
-                  <p className="text-xs text-muted">Master policy rules governing employee family medical cover</p>
+                  <h2 className="font-display font-bold text-ink text-base">Health Insurance Policy</h2>
+                  
                 </div>
               </div>
 
@@ -1054,7 +1359,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
             </div>
 
             {insuranceForm.enabled ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
                 <div>
                   <label className="text-muted block mb-1">Insurance Provider *</label>
                   <input
@@ -1136,6 +1441,8 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
                   <label className="text-muted block mb-1">Policy Start Date</label>
                   <input
                     type="date"
+                    aria-label="Policy Start Date"
+                    max={insuranceForm.policyEndDate || undefined}
                     value={insuranceForm.policyStartDate || ""}
                     onChange={(e) => setInsuranceForm({ ...insuranceForm, policyStartDate: e.target.value })}
                     className="w-full bg-surface2/60 border border-line rounded-lg px-3 py-2 text-ink focus:border-accent outline-none font-data"
@@ -1146,14 +1453,16 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
                   <label className="text-muted block mb-1">Policy End Date</label>
                   <input
                     type="date"
+                    aria-label="Policy End Date"
+                    min={insuranceForm.policyStartDate || undefined}
                     value={insuranceForm.policyEndDate || ""}
                     onChange={(e) => setInsuranceForm({ ...insuranceForm, policyEndDate: e.target.value })}
                     className="w-full bg-surface2/60 border border-line rounded-lg px-3 py-2 text-ink focus:border-accent outline-none font-data"
                   />
                 </div>
 
-                <div className="md:col-span-2 lg:col-span-4 p-3 rounded-xl bg-surface2/40 border border-line">
-                  <label className="text-muted block text-xs font-semibold mb-2">Allowed Dependents Covered Under Float Policy:</label>
+                <div className="sm:col-span-2 xl:col-span-4 p-3 rounded-xl bg-surface2/40 border border-line">
+                  <label className="text-muted block text-xs font-semibold mb-2">Covered Members</label>
                   <div className="flex flex-wrap gap-4 text-xs">
                     {["Self", "Spouse", "Children", "Parents"].map(rel => {
                       const isChecked = (insuranceForm.dependentsCovered || []).includes(rel);
@@ -1179,9 +1488,9 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
                   </div>
                 </div>
 
-                <div className="md:col-span-2 lg:col-span-4 flex justify-end">
+                <div className="sm:col-span-2 xl:col-span-4 flex justify-end">
                   <PrimaryButton icon="check" type="submit">
-                    Save Policy Configuration
+                    Save Policy
                   </PrimaryButton>
                 </div>
               </div>
@@ -1222,7 +1531,13 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
-                  {companyEmployees.map(emp => {
+                  {companyEmployees.filter(e=>
+      insuranceFilter==='all' ||
+      (insuranceFilter==='enrolled'&&enrolled(e)) ||
+      (insuranceFilter==='not-enrolled'&&!enrolled(e)) ||
+      (insuranceFilter==='dependents'&&enrolled(e)&&
+        (enrollments[e.id]?.dependents||[]).some(d=>d.relation!=='Self'))
+    ).map(emp => {
                     const enroll = enrollments[emp.id];
                     const isEnrolled = Boolean(enroll && enroll.enrolled);
 
@@ -1292,17 +1607,26 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
 
       {/* ================= TAB 3: EMPLOYEE STRUCTURE ================= */}
       {activeTab === "structure" && (
+        <div className="flex flex-col gap-3">
+
+        <BenefitKpis
+          value={structureFilter}
+          onChange={setStructureFilter}
+          items={[
+            ['all','Total Employees',companyEmployees.length],
+            ['assigned','Assigned',companyEmployees.filter(hasStructure).length],
+            ['default','Company Defaults',companyEmployees.filter(e=>!hasStructure(e)).length],
+            ['override','Individual Overrides',companyEmployees.filter(hasOverride).length]
+          ]}
+        />
+
         <div className="glass-card flex flex-col gap-4 !p-0 overflow-hidden">
           <div className="p-4 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-2">
             <div>
               <h2 className="font-display font-bold text-ink text-base">Employee Compensation Structures</h2>
-              <p className="text-xs text-muted">
-                Assign and override component allowances on a per-employee basis for {company.name}
-              </p>
+              
             </div>
-            <div className="text-xs text-accent bg-accent/10 border border-accent/30 px-3 py-1.5 rounded-xl font-medium">
-              Configuration Only · No payroll calculations executed here
-            </div>
+            
           </div>
 
           <div className="overflow-x-auto">
@@ -1317,7 +1641,12 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">
-                {companyEmployees.map(emp => {
+                {companyEmployees.filter(e=>
+      structureFilter==='all' ||
+      (structureFilter==='assigned'&&hasStructure(e)) ||
+      (structureFilter==='default'&&!hasStructure(e)) ||
+      (structureFilter==='override'&&hasOverride(e))
+    ).map(emp => {
                   const struct = employeeStructures[emp.id] || [];
                   const activeCount = struct.filter(s => s.enabled).length;
                   const overrideCount = struct.filter(s => s.enabled && s.overrideValue).length;
@@ -1360,6 +1689,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
             </table>
           </div>
         </div>
+        </div>
       )}
 
       {/* ================= TAB 4: EXPORT ================= */}
@@ -1371,9 +1701,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
                 <Icon name="download" className="w-5 h-5 text-accent" />
                 <h2 className="font-display font-bold text-ink text-base">Export Payroll Configuration</h2>
               </div>
-              <p className="text-xs text-muted mt-0.5">
-                Hand this file or schema to the payroll team for integration. Conforms strictly to <code className="text-accent bg-surface2 px-1 rounded font-mono text-[11px]">docs/payroll-config-schema.md</code>.
-              </p>
+              
             </div>
 
             <div className="flex items-center gap-2">
@@ -1400,7 +1728,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
             <div className="absolute top-2 right-2 text-[10px] text-muted font-mono uppercase bg-surface2 px-2 py-1 rounded border border-line">
               payroll-config-{company.code}.json
             </div>
-            <pre className="p-4 rounded-xl bg-[#030d13]/90 border border-line text-accent font-mono text-[11px] leading-relaxed max-h-[500px] overflow-auto select-all">
+            <pre className="p-4 rounded-xl bg-surface2 border border-line text-accent font-mono text-[11px] leading-relaxed max-h-[500px] overflow-auto select-all">
               {JSON.stringify(buildPayrollConfigExport(companyId), null, 2)}
             </pre>
           </div>
@@ -1410,7 +1738,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       {/* ================= VIEW / EDIT COMPONENT MODAL (WITH NEAT STATUS SWITCH) ================= */}
       {viewingComponent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <form onSubmit={handleSaveEditComponent} className="glass-card max-w-md w-full !p-5 border border-line shadow-2xl flex flex-col gap-3.5">
+          <form onSubmit={handleSaveEditComponent} className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5">
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <div>
                 <h3 className="font-display font-bold text-ink text-base">Component Details</h3>
@@ -1519,7 +1847,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       {/* ================= MODAL 1: ADD FROM LIBRARY ================= */}
       {isLibraryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="glass-card max-w-lg w-full !p-5 border border-line shadow-2xl flex flex-col gap-4 max-h-[85vh]">
+          <div className="glass-card max-w-lg w-full !p-3 border border-line shadow-lg flex flex-col gap-4 max-h-[85vh]">
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <div>
                 <h3 className="font-display font-bold text-ink text-base">Add from Component Library</h3>
@@ -1588,7 +1916,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       {/* ================= MODAL 2: ADD CUSTOM COMPONENT ================= */}
       {isCustomModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <form onSubmit={handleSaveCustomComponent} className="glass-card max-w-md w-full !p-5 border border-line shadow-2xl flex flex-col gap-3.5">
+          <form onSubmit={handleSaveCustomComponent} className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5">
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <h3 className="font-display font-bold text-ink text-base">Create Custom Component</h3>
               <button type="button" onClick={() => setIsCustomModalOpen(false)} className="text-muted hover:text-ink cursor-pointer">
@@ -1699,7 +2027,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       {/* ================= MODAL 3: EDIT COMPONENT ================= */}
       {editingComponent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <form onSubmit={handleSaveEditComponent} className="glass-card max-w-md w-full !p-5 border border-line shadow-2xl flex flex-col gap-3.5">
+          <form onSubmit={handleSaveEditComponent} className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5">
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <div>
                 <h3 className="font-display font-bold text-ink text-base">Edit Component</h3>
@@ -1783,7 +2111,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       {/* ================= MODAL 4: DELETE CONFIRMATION ================= */}
       {deleteConfirmation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="glass-card max-w-sm w-full !p-5 border border-bad/50 shadow-2xl flex flex-col gap-3">
+          <div className="glass-card max-w-sm w-full !p-3 border border-bad/50 shadow-lg flex flex-col gap-3">
             <div className="flex items-center gap-2 text-bad">
               <Icon name="alert-triangle" className="w-5 h-5 text-bad" />
               <h3 className="font-display font-bold text-ink text-base">Delete Component?</h3>
@@ -1817,7 +2145,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       {/* ================= MODAL 5: ENROLL EMPLOYEE IN INSURANCE ================= */}
       {enrollModalEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="glass-card max-w-md w-full !p-5 border border-line shadow-2xl flex flex-col gap-3.5 max-h-[85vh]">
+          <div className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5 max-h-[85vh]">
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <div>
                 <h3 className="font-display font-bold text-ink text-base">Health Insurance Enrollment</h3>
@@ -1918,7 +2246,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
       {/* ================= MODAL 6: ASSIGN EMPLOYEE STRUCTURE ================= */}
       {assignModalEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="glass-card max-w-lg w-full !p-5 border border-line shadow-2xl flex flex-col gap-3.5 max-h-[85vh]">
+          <div className="glass-card max-w-lg w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5 max-h-[85vh]">
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <div>
                 <h3 className="font-display font-bold text-ink text-base">Assign Salary Structure</h3>

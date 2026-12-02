@@ -31,7 +31,7 @@ export const EmployeeTable = ({
             <thead className="sticky top-0 bg-surface/95 backdrop-blur-md z-20 border-b border-line text-muted uppercase tracking-wider text-[10px] font-semibold shadow-sm">
               <tr>
                 {canEdit && (
-                  <th className="py-3 px-3 w-10 text-center">
+                  <th className="py-2 px-3 w-10 text-center">
                     <input
                       type="checkbox"
                       checked={isAllSelected}
@@ -41,16 +41,16 @@ export const EmployeeTable = ({
                     />
                   </th>
                 )}
-                <th className="py-3 px-4">Employee</th>
-                <th className="py-3 px-3">ID</th>
-                <th className="py-3 px-3">Designation</th>
-                <th className="py-3 px-3">Experience</th>
-                <th className="py-3 px-3">Joining Date</th>
-                <th className="py-3 px-3">Reporting TL</th>
-                <th className="py-3 px-3">Type</th>
-                <th className="py-3 px-3">Work Mode</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-2 px-3">Employee</th>
+                <th className="py-2 px-3">ID</th>
+                <th className="py-2 px-3">Designation</th>
+                <th className="py-2 px-3">Experience</th>
+                <th className="py-2 px-3">Joining Date</th>
+                <th className="py-2 px-3">Reporting TL</th>
+                <th className="py-2 px-3">Type</th>
+                <th className="py-2 px-3">Work Mode</th>
+                <th className="py-2 px-3">Status</th>
+                <th className="py-2 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line/40">
@@ -82,7 +82,7 @@ export const EmployeeTable = ({
                       {/* Checkbox */}
                       {canEdit && (
                         <td
-                          className="py-3 px-3 text-center"
+                          className="py-2 px-3 text-center"
                           onClick={(e) => {
                             e.stopPropagation();
                             onSelectEmployee?.(emp.id);
@@ -91,7 +91,7 @@ export const EmployeeTable = ({
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={() => onSelectEmployee?.(emp.id)}
+                            onClick={(e) => e.stopPropagation()} onChange={() => onSelectEmployee?.(emp.id)}
                             aria-label={`Select ${emp.name}`}
                             className="rounded border-line bg-surface2 text-accent focus:ring-accent cursor-pointer"
                           />
@@ -99,7 +99,7 @@ export const EmployeeTable = ({
                       )}
 
                       {/* Employee Info */}
-                      <td className="py-3 px-4">
+                      <td className="py-2 px-3">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full bg-accent/20 border border-accent/30 text-accent flex items-center justify-center font-bold text-xs shrink-0">
                             {initials}
@@ -121,17 +121,17 @@ export const EmployeeTable = ({
                       </td>
 
                       {/* ID */}
-                      <td className="py-3 px-3 font-num font-bold text-ink">
+                      <td className="py-2 px-3 font-num font-bold text-ink">
                         {renderValue(emp.id)}
                       </td>
 
                       {/* Designation */}
-                      <td className="py-3 px-3 text-muted">
+                      <td className="py-2 px-3 text-muted">
                         {renderValue(emp.designation?.title || emp.designation?.name || emp.designation)}
                       </td>
 
                       {/* Experience */}
-                      <td className="py-3 px-3">
+                      <td className="py-2 px-3">
                         <ExperienceBadge
                           totalYears={emp.totalExperienceYears}
                           previousCompanies={emp.previousCompanies}
@@ -139,24 +139,24 @@ export const EmployeeTable = ({
                       </td>
 
                       {/* Joining Date */}
-                      <td className="py-3 px-3 font-num text-muted">
+                      <td className="py-2 px-3 font-num text-muted">
                         {formatDate(emp.joiningDate)}
                       </td>
 
                       {/* Reporting TL */}
-                      <td className="py-3 px-3 text-accent font-medium">
-                        {renderValue(emp.mgr?.name || emp.mgr || "Aarav Sharma")}
+                      <td className="py-2 px-3 text-accent font-medium">
+                        {renderValue(emp.mgr?.name || emp.mgr || "Unassigned")}
                       </td>
 
                       {/* Employment Type */}
-                      <td className="py-3 px-3">
+                      <td className="py-2 px-3">
                         <span className="text-[11px] font-semibold text-muted bg-surface2/60 px-2 py-0.5 rounded-full border border-line">
                           {renderValue(emp.employmentType || "Full-Time")}
                         </span>
                       </td>
 
                       {/* Work Mode */}
-                      <td className="py-3 px-3">
+                      <td className="py-2 px-3">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           emp.workMode === "WFH"
                             ? "bg-cyan-500/15 border-cyan-500/30 text-cyan-400"
@@ -169,7 +169,7 @@ export const EmployeeTable = ({
                       </td>
 
                       {/* Status */}
-                      <td className="py-3 px-3">
+                      <td className="py-2 px-3">
                         <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                           emp.status === "Active"
                             ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
@@ -185,7 +185,7 @@ export const EmployeeTable = ({
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2 px-3 text-right">
                         <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
@@ -262,7 +262,7 @@ export const EmployeeTable = ({
               </div>
 
               <div className="flex items-center justify-between text-[11px] text-muted pt-1">
-                <span>TL: {emp.mgr || "Aarav Sharma"}</span>
+                <span>TL: {emp.mgr?.name || emp.mgr || "Unassigned"}</span>
                 <span className="text-accent font-semibold">View Profile &rarr;</span>
               </div>
             </div>

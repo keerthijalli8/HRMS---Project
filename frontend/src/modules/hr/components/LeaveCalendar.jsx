@@ -16,7 +16,7 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
   }, []);
 
   const daysInMonth = 30; // November
-  const startDayOffset = 6; // starts on Sunday
+  const startDayOffset = new Date(2026, 10, 1).getDay(); // starts on Sunday
   const approvedDays = [4, 12, 18, 25];
   const pendingDays = [9, 21];
   const today = 5;
@@ -39,10 +39,10 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-3 w-full min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line/50">
         <span className="font-display font-semibold text-ink text-sm">November <span className="font-num">2026</span></span>
-        <div className="flex gap-2 text-xs text-muted">
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-muted">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-accent2"></span> Approved
           </span>
@@ -53,14 +53,14 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center font-display text-[11px] text-muted uppercase">
+      <div className="grid grid-cols-7 gap-1.5 text-center font-display text-[11px] text-muted uppercase">
         <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5">
         {/* Blank pad for start day */}
         {Array.from({ length: startDayOffset }).map((_, i) => (
-          <div key={`empty-${i}`} className="min-h-[58px] rounded-lg bg-surface/30 opacity-40"></div>
+          <div key={`empty-${i}`} className="min-h-[44px] sm:min-h-[48px] rounded-lg bg-surface/30 opacity-40"></div>
         ))}
 
         {days.map(d => {
@@ -77,10 +77,10 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
             <button
               key={d}
               onClick={() => onSelectDate(d)}
-              className={`min-h-[58px] p-1.5 rounded-lg border flex flex-col justify-between items-start transition text-left relative ${
+              className={`min-h-[44px] sm:min-h-[48px] p-2 rounded-lg border min-w-0 cursor-pointer flex flex-col justify-between items-start transition text-left relative ${
                 isWeekend ? "opacity-55" : ""
               } ${
-                isSelected ? "outline outline-2 outline-accent border-accent bg-surface2" : "border-line bg-surface2 hover:bg-surface2/80"
+                isSelected ? "ring-1 ring-accent border-accent bg-accent/10" : "border-line bg-surface2 hover:bg-surface2/80"
               } ${
                 isToday ? "border-accent text-accent font-bold" : "text-ink"
               }`}
@@ -106,7 +106,7 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
       </div>
 
       {/* Selected Date Information Box */}
-      <div className="border border-dashed border-line rounded-[var(--radius)] p-3 bg-surface/40 flex items-center justify-between text-xs text-muted">
+      <div className="border border-line rounded-lg p-3 bg-surface2/40 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <div>
           <span className="text-ink font-semibold">{selectedDate} Nov 2026: </span>
           {selectedDate === 5 ? "Today — 4 Team members on approved annual leave." :
@@ -116,7 +116,7 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
            "No scheduled leaves for workforce."}
         </div>
         <button 
-          className="text-accent underline text-[11px] hover:text-white" 
+          className="text-accent text-[11px] font-semibold hover:underline cursor-pointer" 
           onClick={() => alert(`Opening details for ${selectedDate} Nov 2026`)}
         >
           View Shift Details

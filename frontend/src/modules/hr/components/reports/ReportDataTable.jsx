@@ -6,23 +6,13 @@ import { Icon } from '../Icon.jsx';
 import { formatCurrency, formatPercent } from '../../utils/format.js';
 
 export const ReportDataTable = ({ category, tableData = [], onTriggerToast }) => {
-  const [searchTerm, setSearchTerm] = useState("");
   const [sortField, setSortField] = useState("id");
   const [sortDirection, setSortDirection] = useState("asc");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedRow, setSelectedRow] = useState(null);
   const PAGE_SIZE = 10;
 
-  // Search filter
-  const filteredData = useMemo(() => {
-    if (!searchTerm.trim()) return tableData;
-    const q = searchTerm.toLowerCase();
-    return tableData.filter(row => {
-      return Object.values(row).some(val => 
-        val !== null && val !== undefined && String(val).toLowerCase().includes(q)
-      );
-    });
-  }, [tableData, searchTerm]);
+  const filteredData = tableData;
 
   // Sort
   const sortedData = useMemo(() => {
@@ -47,7 +37,7 @@ export const ReportDataTable = ({ category, tableData = [], onTriggerToast }) =>
   // Pagination
   const totalItems = sortedData.length;
   const totalPages = Math.ceil(totalItems / PAGE_SIZE) || 1;
-  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const startIdx = (Math.min(currentPage, totalPages) - 1) * PAGE_SIZE;
   const endIdx = Math.min(startIdx + PAGE_SIZE, totalItems);
   const paginatedData = sortedData.slice(startIdx, endIdx);
 
@@ -91,30 +81,6 @@ export const ReportDataTable = ({ category, tableData = [], onTriggerToast }) =>
           </span>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search in table records..."
-              className="w-full bg-surface2/60 border border-line rounded px-8 py-1.5 text-xs text-ink outline-none focus:border-accent"
-            />
-            <Icon name="search" className="w-3.5 h-3.5 text-muted absolute left-2.5 top-2.5" />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="absolute right-2.5 top-2 text-muted hover:text-ink text-xs"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Table Content */}
@@ -244,7 +210,7 @@ export const ReportDataTable = ({ category, tableData = [], onTriggerToast }) =>
                   <div className="flex flex-col items-center justify-center gap-1.5">
                     <Icon name="search" className="w-6 h-6 text-muted/60" />
                     <span className="font-semibold text-ink">No report records found</span>
-                    <span className="text-[11px] text-muted">Try adjusting search filters or choose another category</span>
+                    <span className="text-[11px] text-muted">Try changing filters or choose another category</span>
                   </div>
                 </td>
               </tr>

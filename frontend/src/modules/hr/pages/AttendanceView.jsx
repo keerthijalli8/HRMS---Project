@@ -217,53 +217,58 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
     (myYear === new Date().getFullYear() && myMonth >= new Date().getMonth() + 1);
 
   return (
-    <div className="flex flex-col gap-4 w-full">
-      {/* ================= SLIM UNIFIED PAGE HEADER ================= */}
-      <div className="glass-card !p-4 border border-line/80 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-left">
-          <div className="w-9 h-9 rounded-xl bg-accent/15 text-accent flex items-center justify-center shrink-0">
-            <Icon name="clock" className="w-4 h-4" />
+    <div className="flex flex-col gap-3 w-full min-w-0">
+      {/* Compact Attendance Toolbar */}
+      <div className="glass-card !p-3 border border-line rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 w-full min-w-0">
+
+          <div className="flex items-center gap-2 min-w-0">
+            {canAccessTeam ? (
+              <AttendanceTabs
+                activeTab={attendanceTab}
+                onTabChange={handleTabChange}
+                canAccessTeam={canAccessTeam}
+                pendingApprovalsCount={pendingApprovalsCount}
+              />
+            ) : (
+              <span id="attendance-tab-my" className="text-sm font-semibold text-ink">
+                My Attendance
+              </span>
+            )}
           </div>
-          <div>
-            <div className="text-[11.5px] text-muted font-medium">
-              {todayFormatted} • IST (Asia/Kolkata)
+
+          <div className="flex flex-wrap items-center gap-3">
+
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
+              <Icon name="calendar" className="w-3.5 h-3.5 text-accent" />
+              <span>{todayFormatted} | IST</span>
             </div>
+
+            {attendanceTab === "my" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRegPreselectedDate(todayKey);
+                  setRegularizationModalOpen(true);
+                }}
+                className="h-9 px-3 rounded-lg bg-surface2 border border-line hover:border-accent text-ink text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Icon name="edit-3" className="w-3.5 h-3.5 text-accent" />
+                <span>Regularize</span>
+              </button>
+            )}
+
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {attendanceTab === "my" && (
-            <button
-              type="button"
-              onClick={() => {
-                setRegPreselectedDate(todayKey);
-                setRegularizationModalOpen(true);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-surface2 border border-line hover:border-accent text-ink text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Icon name="edit-3" className="w-3.5 h-3.5 text-accent" />
-              <span>Regularize</span>
-            </button>
-          )}
-
-          {canAccessTeam && (
-            <AttendanceTabs
-              activeTab={attendanceTab}
-              onTabChange={handleTabChange}
-              canAccessTeam={canAccessTeam}
-              pendingApprovalsCount={pendingApprovalsCount}
-            />
-          )}
         </div>
       </div>
 
-      {/* ================= TAB 1: MY ATTENDANCE ================= */}
+{/* ================= TAB 1: MY ATTENDANCE ================= */}
       {attendanceTab === "my" && (
         <div
           role="tabpanel"
           id="attendance-tabpanel-my"
           aria-labelledby="attendance-tab-my"
-          className="flex flex-col gap-4 animate-fadeIn"
+          className="flex flex-col gap-3 w-full min-w-0 animate-fadeIn"
         >
           {/* 1. Today's Attendance Card */}
           <TodayAttendanceCard
@@ -283,13 +288,13 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
           />
 
           {/* 3. Balanced 2-Column Grid: Monthly Calendar (2/3) + Regularization Requests (1/3) */}
-          <div className="grid grid-cols-1 xl:[grid-template-columns:2fr_1fr] gap-4 items-start">
-            <div className="glass-card !p-4 sm:!p-5 border border-line/80 rounded-2xl flex flex-col gap-3">
-              <div className="flex items-center justify-between border-b border-line/50 pb-2.5">
+          <div className="grid grid-cols-1 xl:[grid-template-columns:minmax(0,3fr)_minmax(0,2fr)] gap-3 items-stretch w-full min-w-0">
+            <div className="glass-card !p-4 border border-line rounded-xl min-w-0 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/50 pb-3">
                 <div className="flex items-center gap-2">
                   <Icon name="calendar" className="w-4 h-4 text-accent" />
-                  <h3 className="font-display font-semibold text-sm sm:text-base text-ink">
-                    Monthly Attendance Calendar
+                  <h3 className="font-display font-semibold text-sm text-ink">
+                    Attendance Calendar
                   </h3>
                 </div>
                 <span className="text-xs text-muted font-semibold">
@@ -321,7 +326,7 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
           </div>
 
           {/* 4. History Table Section */}
-          <div id="my-attendance-history-section" className="glass-card !p-4 sm:!p-5 border border-line/80 rounded-2xl">
+          <div id="my-attendance-history-section" className="glass-card !p-4 border border-line rounded-xl min-w-0">
             <AttendanceHistoryTable
               historyData={myAttendanceData.historyTable}
               title="Attendance History & Punches"
@@ -340,7 +345,7 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
           role="tabpanel"
           id="attendance-tabpanel-team"
           aria-labelledby="attendance-tab-team"
-          className="flex flex-col gap-4 w-full"
+          className="flex flex-col gap-3 w-full min-w-0"
         >
           {subRoute.level === 2 && subRoute.departmentId ? (
             <Suspense fallback={<DepartmentAttendanceSkeleton />}>

@@ -48,13 +48,13 @@ export const MeetingCard = ({
   const getStatusBadge = () => {
     switch (status) {
       case "Today":
-        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 animate-pulse";
+        return "bg-emerald-500/20 text-ink border-emerald-500/40";
       case "Upcoming":
-        return "bg-teal-500/15 text-teal-300 border-teal-500/30";
+        return "bg-teal-500/15 text-ink border-teal-500/30";
       case "Completed":
         return "bg-surface2 text-muted border-line";
       case "Cancelled":
-        return "bg-rose-500/20 text-rose-300 border-rose-500/40";
+        return "bg-rose-500/20 text-ink border-rose-500/40";
       default:
         return "bg-surface2 text-muted border-line";
     }
@@ -70,22 +70,22 @@ export const MeetingCard = ({
   return (
     <div
       onClick={() => onView?.(meeting)}
-      className="glass-card !p-4 sm:!p-5 border border-line rounded-2xl hover:border-accent/40 hover:shadow-xl transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 group relative select-none"
+      className="glass-card !p-3 border border-line rounded-xl hover:border-accent/40 transition-colors cursor-pointer group relative" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", justifyContent: "flex-start", gap: "10px", height: "100%", minWidth: 0, boxSizing: "border-box" }}
     >
       {/* Top Meta Strip: Status, Type, Date/Time */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 w-full">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${getStatusBadge()}`}>
+          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${getStatusBadge()}`}>
             {status === "Today" ? "● Today's Meeting" : status}
           </span>
 
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface2 border border-line text-ink flex items-center gap-1">
+          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-surface2 border border-line text-ink flex items-center gap-1">
             <Icon name={meetingType === "Online" ? "video" : "map-pin"} className="w-3 h-3 text-accent" />
             <span>{meetingType}</span>
           </span>
 
           {departments.length > 0 && (
-            <span className="text-[10.5px] text-muted px-2 py-0.5 rounded-full bg-surface2/40 border border-line">
+            <span className="text-[10.5px] text-muted px-2 py-0.5 rounded-md bg-surface2/40 border border-line">
               {departments.join(", ")}
             </span>
           )}
@@ -101,20 +101,20 @@ export const MeetingCard = ({
       </div>
 
       {/* Main Content: Title, Description, Location/Link */}
-      <div className="flex flex-col gap-1.5">
-        <h3 className="font-display font-bold text-ink text-base sm:text-lg group-hover:text-accent transition-colors leading-snug">
+      <div className="flex flex-col gap-1.5 min-w-0" style={{ alignItems: "stretch" }}>
+        <h3 className="font-sans font-semibold text-ink text-sm leading-snug line-clamp-2">
           {title}
         </h3>
 
         {description && (
-          <p className="text-muted text-xs leading-relaxed line-clamp-2">
+          <p className="text-muted text-xs leading-relaxed line-clamp-2" style={{ minHeight: "36px", margin: 0 }}>
             {description}
           </p>
         )}
 
         {/* Cancellation Notice if cancelled */}
         {status === "Cancelled" && cancellationReason && (
-          <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-start gap-1.5 mt-1">
+          <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-ink text-xs flex items-start gap-1.5 mt-1">
             <Icon name="alert-triangle" className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
             <span><strong>Cancellation note:</strong> {cancellationReason}</span>
           </div>
@@ -144,9 +144,9 @@ export const MeetingCard = ({
       </div>
 
       {/* Attendance & Participant Response Row */}
-      <div className="p-2.5 rounded-xl bg-surface2/40 border border-line flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="p-2 rounded-lg bg-surface2/40 border border-line text-xs" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: "8px" }}>
         {/* Organizer + Participant Stats */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5">
             <div className="w-6 h-6 rounded-full bg-accent/20 border border-accent/30 text-accent font-bold text-[10px] flex items-center justify-center">
               {organizerName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}
@@ -160,17 +160,17 @@ export const MeetingCard = ({
           <div className="h-4 w-[1px] bg-line/60" aria-hidden="true" />
 
           {/* Response summary pills */}
-          <div className="flex items-center gap-1.5 text-[11px]">
-            <span className="px-1.5 py-0.2 rounded-md bg-emerald-500/15 text-emerald-400 font-num font-semibold border border-emerald-500/25" title="Accepted">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="px-1.5 py-0.2 rounded-md bg-emerald-500/15 text-ink font-num font-semibold border border-emerald-500/25" title="Accepted">
               {acceptedCount} accepted
             </span>
             {maybeCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-300 font-num font-semibold border border-amber-500/25" title="Maybe">
+              <span className="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-ink font-num font-semibold border border-amber-500/25" title="Maybe">
                 {maybeCount} maybe
               </span>
             )}
             {declinedCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-md bg-rose-500/15 text-rose-300 font-num font-semibold border border-rose-500/25" title="Declined">
+              <span className="px-1.5 py-0.2 rounded-md bg-rose-500/15 text-ink font-num font-semibold border border-rose-500/25" title="Declined">
                 {declinedCount} declined
               </span>
             )}
@@ -184,7 +184,7 @@ export const MeetingCard = ({
 
         {/* Employee RSVP Controls (if invited or relevant) */}
         {status !== "Cancelled" && status !== "Completed" && (
-          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <div className="flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
             <span className="text-[10.5px] text-muted">RSVP:</span>
             <button
               type="button"
@@ -192,8 +192,8 @@ export const MeetingCard = ({
               title="Accept Invitation"
               className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 ${
                 myResponse === "accepted"
-                  ? "bg-emerald-500 text-white shadow-sm font-bold"
-                  : "bg-surface2 border border-line text-muted hover:text-emerald-400 hover:border-emerald-500/30"
+                  ? "bg-emerald-500 text-white font-bold"
+                  : "bg-surface2 border border-line text-muted hover:text-ink hover:border-emerald-500/30"
               }`}
             >
               <Icon name="check" className="w-3 h-3 text-inherit" />
@@ -206,8 +206,8 @@ export const MeetingCard = ({
               title="Maybe / Tentative"
               className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
                 myResponse === "maybe"
-                  ? "bg-amber-500 text-white shadow-sm font-bold"
-                  : "bg-surface2 border border-line text-muted hover:text-amber-300 hover:border-amber-500/30"
+                  ? "bg-amber-500 text-white font-bold"
+                  : "bg-surface2 border border-line text-muted hover:text-ink hover:border-amber-500/30"
               }`}
             >
               Maybe
@@ -219,7 +219,7 @@ export const MeetingCard = ({
               title="Decline Invitation"
               className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 ${
                 myResponse === "declined"
-                  ? "bg-rose-500 text-white shadow-sm font-bold"
+                  ? "bg-rose-500 text-white font-bold"
                   : "bg-surface2 border border-line text-muted hover:text-rose-400 hover:border-rose-500/30"
               }`}
             >
@@ -231,27 +231,27 @@ export const MeetingCard = ({
       </div>
 
       {/* Footer Controls: Join Call + Organizer Management Buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line/60 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/60 text-xs" style={{ marginTop: "auto" }}>
         <div>
           {meetingType === "Online" && meetingLink && status !== "Cancelled" && (
             <button
               type="button"
               onClick={handleJoinCall}
-              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md hover:brightness-110 transition cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-accent text-on-accent font-bold text-xs flex items-center gap-1.5 hover:brightness-110 transition cursor-pointer"
             >
-              <Icon name="video" className="w-3.5 h-3.5 text-white" />
+              <Icon name="video" className="w-3.5 h-3.5 text-on-accent" />
               <span>Join Google Meet</span>
-              <Icon name="external-link" className="w-3 h-3 text-white/80" />
+              <Icon name="external-link" className="w-3 h-3 text-on-accent" />
             </button>
           )}
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
             onClick={() => onView?.(meeting)}
-            className="px-2.5 py-1 rounded-xl bg-surface2/60 border border-line text-xs font-semibold text-accent hover:bg-accent hover:text-on-accent transition flex items-center gap-1 shadow-sm"
+            className="px-2.5 py-1 rounded-lg bg-surface2/60 border border-line text-xs font-semibold text-accent hover:bg-accent hover:text-on-accent transition flex items-center gap-1"
           >
             <span>Details</span>
             <Icon name="arrow-right" className="w-3 h-3 text-inherit" />
@@ -263,7 +263,7 @@ export const MeetingCard = ({
                 type="button"
                 onClick={() => onReschedule?.(meeting)}
                 title="Reschedule meeting date or time"
-                className="px-2 py-1 rounded-xl bg-surface2/60 border border-line text-xs font-semibold text-ink hover:text-accent transition flex items-center gap-1"
+                className="px-2 py-1 rounded-lg bg-surface2/60 border border-line text-xs font-semibold text-ink hover:text-accent transition flex items-center gap-1"
               >
                 <Icon name="clock" className="w-3 h-3 text-accent" />
                 <span>Reschedule</span>
@@ -273,7 +273,7 @@ export const MeetingCard = ({
                 type="button"
                 onClick={() => onEdit?.(meeting)}
                 title="Edit meeting"
-                className="p-1.5 rounded-xl hover:bg-surface2 text-muted hover:text-accent transition"
+                className="p-1.5 rounded-lg hover:bg-surface2 text-muted hover:text-accent transition"
               >
                 <Icon name="edit" className="w-3.5 h-3.5 text-inherit" />
               </button>
@@ -282,7 +282,7 @@ export const MeetingCard = ({
                 type="button"
                 onClick={() => onCancel?.(meeting)}
                 title="Cancel meeting"
-                className="p-1.5 rounded-xl hover:bg-rose-500/20 text-muted hover:text-rose-400 transition"
+                className="p-1.5 rounded-lg hover:bg-rose-500/20 text-muted hover:text-rose-400 transition"
               >
                 <Icon name="x" className="w-3.5 h-3.5 text-inherit" />
               </button>

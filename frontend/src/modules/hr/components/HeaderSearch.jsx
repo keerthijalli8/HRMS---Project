@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Icon } from './Icon.jsx';
 import { employeeData, navItems } from '../data/mockData.js';
-import { loadAllTasks } from '../services/taskStore.js';
+import { getMyTasks, getAssignedByMeTasks, getTeamTasks } from '../services/taskStore.js';
 import { loadHolidays } from '../services/holidayStore.js';
 import { logEvent } from '../services/auditService.js';
 
-export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) => {
+export const HeaderSearch = ({ currentUser, onNavigate, isMobile = false, className = "" }) => {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -96,7 +96,11 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
     // 2. Tasks filter
     let allTasks = [];
     try {
-      allTasks = loadAllTasks();
+      allTasks = [...new Map([
+      ...getMyTasks(currentUser),
+      ...getAssignedByMeTasks(currentUser),
+      ...getTeamTasks(currentUser)
+    ].map(task => [task.id, task])).values()];
     } catch (e) {
       allTasks = [];
     }
@@ -122,10 +126,71 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
       }));
 
     // 3. Navigation Modules filter
-    const modules = navItems
+    const privileged = /hr|admin/i.test(
+      currentUser?.systemRole || currentUser?.role || ""
+    );
+
+    const adminItems = [
+      {
+        id: "recruitment",
+        label: "Recruitment",
+        icon: "briefcase",
+        keywords: "hiring jobs job openings applicants candidates offer letters"
+      },
+      {
+        id: "employee-management",
+        label: "Employee Management",
+        icon: "users",
+        keywords: "employment management employee records directory"
+      },
+      {
+        id: "onboarding",
+        label: "Onboarding",
+        icon: "user-check",
+        keywords: "new joiners joining milestones"
+      },
+      {
+        id: "offboarding",
+        label: "Offboarding",
+        icon: "log-out",
+        keywords: "resignation clearance exit records completed exits"
+      },
+      {
+        id: "approvals",
+        label: "Approvals",
+        icon: "check-circle",
+        keywords: "pending approval requests"
+      },
+      {
+        id: "reports",
+        label: "Reports & Analytics",
+        icon: "bar-chart-2",
+        keywords: "analytics reports charts custom reports"
+      },
+      {
+        id: "documents",
+        label: "Documents",
+        icon: "file-text",
+        keywords: "document repository verification queue approved rejected documents upload"
+      }
+    ];
+
+    const restricted = new Set([
+      "recruitment", "offboarding", "onboarding",
+      "reports", "audit-logs", "hr-settings", "approvals"
+    ]);
+
+    const modules = [
+      ...new Map(
+        [...navItems, ...adminItems].map(item => [item.id, item])
+      ).values()
+    ]
       .filter(item =>
-        item.label.toLowerCase().includes(trimmed) ||
-        item.id.toLowerCase().includes(trimmed)
+        (privileged || (!item.hrOnly && !restricted.has(item.id))) &&
+        [item.label, item.id, item.keywords || ""]
+          .join(" ")
+          .toLowerCase()
+          .includes(trimmed)
       )
       .slice(0, 4)
       .map(item => ({
@@ -173,7 +238,7 @@ export const HeaderSearch = ({ onNavigate, isMobile = false, className = "" }) =
 
     const totalCount = employees.length + tasks.length + modules.length + leaves.length;
     return { employees, tasks, modules, leaves, totalCount };
-  }, [query]);
+  }, [query, currentUser]);
 
   // Flattened array for keyboard index selection
   const flatResults = useMemo(() => {

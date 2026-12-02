@@ -36,9 +36,9 @@ export const PendingApprovalsList = ({ currentUser, onTriggerToast }) => {
   };
 
   return (
-    <div className="flex flex-col gap-5 animate-in fade-in duration-200">
+    <div className="lop-pending-panel flex flex-col gap-3">
       {/* Header bar */}
-      <div className="p-4 rounded-xl bg-surface2/60 border border-line flex items-center justify-between">
+      <div className="p-3 rounded-xl bg-surface2/60 border border-line flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-accent2/15 border border-accent2/30 text-accent2 flex items-center justify-center">
             <Icon name="clock" className="w-5 h-5 text-accent2" />
@@ -72,11 +72,11 @@ export const PendingApprovalsList = ({ currentUser, onTriggerToast }) => {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-3">
           {pendingRecords.map((r) => (
             <div
               key={r.id}
-              className="glass-card !p-5 border border-line hover:border-line/80 transition flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+              className="glass-card !p-3 border border-line hover:border-line/80 transition flex flex-col md:flex-row items-start md:items-center justify-between gap-3"
             >
               {/* Employee and Request Info */}
               <div className="flex items-start gap-3.5 flex-1 min-w-0">
@@ -90,13 +90,13 @@ export const PendingApprovalsList = ({ currentUser, onTriggerToast }) => {
                     <span className="font-bold text-ink text-sm hover:underline cursor-pointer" onClick={() => setSelectedRecordForDetail(r)}>
                       {r.employeeName}
                     </span>
-                    <span className="text-[10.5px] px-2 py-0.5 rounded bg-accent/20 text-accent font-data font-semibold">
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-accent/20 text-accent font-data font-semibold">
                       {r.employeeId}
                     </span>
-                    <span className="text-[10.5px] px-2 py-0.5 rounded bg-surface2 text-muted border border-line font-data">
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-surface2 text-muted border border-line font-data">
                       {r.department}
                     </span>
-                    <span className="text-[10.5px] px-2 py-0.5 rounded bg-accent2/20 text-accent2 border border-accent2/30 font-bold">
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-accent2/20 text-accent2 border border-accent2/30 font-bold">
                       {r.id}
                     </span>
                   </div>
@@ -116,7 +116,7 @@ export const PendingApprovalsList = ({ currentUser, onTriggerToast }) => {
                     )}
                   </div>
 
-                  <div className="text-[10.5px] text-muted font-data mt-0.5 flex items-center gap-2">
+                  <div className="text-[11px] text-muted font-data mt-0.5 flex items-center gap-2">
                     <span>Created by: {r.createdBy}</span>
                     {r.attachment && (
                       <span className="text-accent flex items-center gap-1 font-semibold">

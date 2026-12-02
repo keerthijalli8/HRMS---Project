@@ -130,19 +130,6 @@ export const ProfilePanel = ({
       description: "Access reports and downloads",
       icon: "download",
       action: () => navigateTo("reports")
-    },
-    {
-      id: "shortcuts",
-      label: "Keyboard Shortcuts",
-      description: "Quick navigation commands",
-      icon: "command",
-      action: () => {
-        onClose();
-
-        onTriggerToast?.(
-          "Shortcuts: Ctrl+K (Search) • Alt+D (Dashboard)"
-        );
-      }
     }
   ];
 
@@ -153,17 +140,17 @@ export const ProfilePanel = ({
       aria-label="User profile menu"
       className="
         absolute top-full right-0 mt-3
-        w-[calc(100vw-2rem)] sm:w-[350px]
+        w-[calc(100vw-2rem)] sm:w-[320px]
         max-h-[75vh] overflow-y-auto
-        z-50 rounded-2xl
-        bg-surface border border-line
+        z-[100] rounded-2xl isolate
+        bg-[var(--surface-dropdown)] border border-line
         text-ink shadow-2xl
         font-sans
       "
     >
       {/* Profile Header */}
 
-      <div className="p-4 border-b border-line bg-surface2 rounded-t-2xl">
+      <div className="p-4 border-b border-line bg-[var(--surface-dropdown)] rounded-t-2xl">
 
         <div className="flex items-start justify-between gap-3">
 
@@ -193,7 +180,7 @@ export const ProfilePanel = ({
               </h3>
 
               <p className="text-xs text-muted mt-1 truncate">
-                {profile?.role || "Human Resources"}
+                {profile?.designation || profile?.role || profile?.dept || "Human Resources"}
               </p>
 
               <p className="text-[11px] text-muted mt-1 truncate">
@@ -219,25 +206,6 @@ export const ProfilePanel = ({
 
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mt-4">
-
-          <span className="
-            px-2.5 py-1 rounded-md
-            bg-accent/10 border border-accent/20
-            text-accent text-[10px] font-semibold
-          ">
-            {profile?.systemRole || "HR"}
-          </span>
-
-          <span className="
-            px-2.5 py-1 rounded-md
-            border border-line bg-surface
-            text-muted text-[10px] font-semibold
-          ">
-            {profile?.employeeId || profile?.employee_id || "—"}
-          </span>
-
-        </div>
       </div>
 
       {/* Account Navigation */}
@@ -259,7 +227,7 @@ export const ProfilePanel = ({
             onClick={item.action}
             className="
               w-full flex items-center gap-3
-              px-3 py-2.5 rounded-xl
+              px-3 py-2 rounded-lg
               text-left text-ink
               hover:bg-surface2
               transition group cursor-pointer

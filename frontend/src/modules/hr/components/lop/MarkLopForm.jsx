@@ -161,7 +161,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
   };
 
   return (
-    <div className="max-w-4xl mx-auto glass-card !p-6 border border-line flex flex-col gap-6 animate-in fade-in duration-200">
+    <div className="lop-mark-panel max-w-4xl mx-auto glass-card !p-3 border border-line flex flex-col gap-3">
       {/* Form Header */}
       <div className="flex items-center justify-between border-b border-line/60 pb-4">
         <div className="flex items-center gap-3">
@@ -190,7 +190,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         {/* Step 1: Employee Selection */}
         <div className="flex flex-col gap-2">
           <label className="text-xs font-bold text-ink flex items-center justify-between">
@@ -227,7 +227,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
               </div>
 
               {isEmployeeDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 mt-1 rounded-xl bg-surface2 border border-line shadow-2xl z-30 max-h-60 overflow-y-auto divide-y divide-line/40">
+                <div className="absolute top-full left-0 right-0 mt-1 rounded-xl bg-surface2 border border-line shadow-md z-30 max-h-60 overflow-y-auto divide-y divide-line/40">
                   {filteredEmployees.length === 0 ? (
                     <div className="p-3 text-center text-xs text-muted">No employees found.</div>
                   ) : (
@@ -271,7 +271,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
               <div>
                 <div className="font-bold text-ink text-sm flex items-center gap-2">
                   <span>{selectedEmployee.name}</span>
-                  <span className="text-[10.5px] px-2 py-0.5 rounded bg-accent/20 text-accent font-data font-mono">
+                  <span className="text-[11px] px-2 py-0.5 rounded bg-accent/20 text-accent font-data font-mono">
                     {selectedEmployee.id || selectedEmployee.employeeId}
                   </span>
                 </div>
@@ -290,7 +290,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
         </div>
 
         {/* Step 2: Date Range, LOP Type & Holiday Policy */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-bold text-ink block mb-1.5">
               From Date <span className="text-bad">*</span>
@@ -323,7 +323,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
         </div>
 
         {/* LOP Type & Holiday Policy Toggle */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-2  items-center gap-3">
           <div>
             <label className="text-xs font-bold text-ink block mb-1.5">
               LOP Type <span className="text-bad">*</span>
@@ -363,7 +363,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
         </div>
 
         {/* Live LOP Days & Deduction Calculation Callout */}
-        <div className="p-4 rounded-xl bg-surface2/40 border border-line/60 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="p-3 rounded-xl bg-surface2/40 border border-line/60 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-bad/15 border border-bad/30 text-bad flex items-center justify-center shrink-0">
               <Icon name="dollar-sign" className="w-5 h-5 text-bad" />
@@ -376,7 +376,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
                   <button
                     type="button"
                     onClick={() => setManualDaysOverride("")}
-                    className="text-[10.5px] text-accent hover:underline cursor-pointer"
+                    className="text-[11px] text-accent hover:underline cursor-pointer"
                   >
                     (Reset to Auto: {calculatedDays}d)
                   </button>
@@ -397,7 +397,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
         </div>
 
         {/* Step 3: Reason, Remarks, Payroll Month */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-bold text-ink block mb-1.5">
               Reason for LOP <span className="text-bad">*</span>
@@ -455,7 +455,7 @@ export const MarkLopForm = ({ currentUser, onTriggerToast, onSuccess, onCancel }
               {attachment ? (
                 <div>
                   <span className="font-semibold text-ink">{attachment}</span>
-                  <span className="text-[10.5px] text-muted ml-2 font-data">({attachmentSize})</span>
+                  <span className="text-[11px] text-muted ml-2 font-data">({attachmentSize})</span>
                 </div>
               ) : (
                 <span className="text-muted">Upload supporting absence report, email trail, or audit memo (PDF, PNG)</span>

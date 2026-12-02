@@ -32,9 +32,9 @@ export const LopOverview = ({
   };
 
   return (
-    <div className="flex flex-col gap-6 animate-in fade-in duration-200">
+    <div className="lop-overview-panel flex flex-col gap-3">
       {/* Top Banner & Quick Controls */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-surface2/60 border border-line">
+      <div className="lop-toolbar flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-xl bg-surface2/60 border border-line">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-accent/15 border border-accent/30 text-accent flex items-center justify-center">
             <Icon name="alert-triangle" className="w-5 h-5 text-accent" />
@@ -52,7 +52,7 @@ export const LopOverview = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end flex-wrap">
           <Select
             size="sm"
             value={selectedMonth}
@@ -78,9 +78,9 @@ export const LopOverview = ({
       </div>
 
       {/* 5 Summary KPI Cards (బాక్సులు తొలగించి క్లీన్ గ్లాస్ లుక్) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">
         {/* Total LOP Records */}
-        <div className="glass-card !p-4 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-line/80 transition">
+        <div className="glass-card !p-3 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-line/80 transition">
           <div className="flex items-center justify-between text-muted text-xs font-medium">
             <span>Total Records</span>
             <div className="p-1.5 rounded-lg bg-surface2 text-muted">
@@ -101,7 +101,7 @@ export const LopOverview = ({
         </div>
 
         {/* Total LOP Days */}
-        <div className="glass-card !p-4 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-line/80 transition">
+        <div className="glass-card !p-3 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-line/80 transition">
           <div className="flex items-center justify-between text-muted text-xs font-medium">
             <span>Total LOP Days</span>
             <div className="p-1.5 rounded-lg bg-surface2 text-muted">
@@ -125,7 +125,7 @@ export const LopOverview = ({
         {/* Pending Approvals */}
         <div 
           onClick={() => onNavigateTab?.("pending")}
-          className="glass-card !p-4 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-accent/50 cursor-pointer transition"
+          className="glass-card !p-3 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-accent/50 cursor-pointer transition"
         >
           <div className="flex items-center justify-between text-muted text-xs font-medium">
             <span>Pending Approvals</span>
@@ -148,7 +148,7 @@ export const LopOverview = ({
         </div>
 
         {/* Approved Records */}
-        <div className="glass-card !p-4 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-line/80 transition">
+        <div className="glass-card !p-3 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-line/80 transition">
           <div className="flex items-center justify-between text-muted text-xs font-medium">
             <span>Approved Records</span>
             <div className="p-1.5 rounded-lg bg-surface2 text-muted">
@@ -169,7 +169,7 @@ export const LopOverview = ({
         </div>
 
         {/* Total LOP Deductions */}
-        <div className="glass-card !p-4 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-bad/40 transition">
+        <div className="glass-card !p-3 border border-line flex flex-col justify-between relative overflow-hidden group hover:border-bad/40 transition">
           <div className="flex items-center justify-between text-muted text-xs font-medium">
             <span>Total Deductions</span>
             <div className="p-1.5 rounded-lg bg-surface2 text-bad">
@@ -191,9 +191,9 @@ export const LopOverview = ({
       </div>
 
       {/* 2-Column Section: Monthly Statistics & Department Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         {/* Monthly LOP Statistics (7 Cols) */}
-        <div className="lg:col-span-7 glass-card !p-5 border border-line flex flex-col gap-4">
+        <div className="lg:col-span-7 glass-card !p-3 border border-line flex flex-col gap-3">
           <div className="flex items-center justify-between border-b border-line/60 pb-3">
             <div className="flex items-center gap-2">
               <Icon name="bar-chart-2" className="w-4 h-4 text-accent" />
@@ -217,7 +217,7 @@ export const LopOverview = ({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-ink">{stat.month}</span>
                     {isCurrent && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent/20 text-accent uppercase">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent/20 text-accent">
                         Current
                       </span>
                     )}
@@ -225,15 +225,15 @@ export const LopOverview = ({
                   
                   <div className="grid grid-cols-3 gap-2 mt-3 pt-2 border-t border-line/30 text-center">
                     <div>
-                      <div className="text-[10px] text-muted uppercase">Records</div>
+                      <div className="text-[10px] text-muted">Records</div>
                       <div className="text-sm font-num font-bold text-ink">{stat.totalRecords}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-muted uppercase">LOP Days</div>
+                      <div className="text-[10px] text-muted">LOP Days</div>
                       <div className="text-sm font-num font-bold text-ink">{stat.totalDays}d</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-muted uppercase">Deduction</div>
+                      <div className="text-[10px] text-muted">Deduction</div>
                       <div className="text-sm font-num font-bold text-bad">{formatCurrency(stat.totalDeduction)}</div>
                     </div>
                   </div>
@@ -251,7 +251,7 @@ export const LopOverview = ({
         </div>
 
         {/* Department-wise Summary (5 Cols) */}
-        <div className="lg:col-span-5 glass-card !p-5 border border-line flex flex-col gap-4">
+        <div className="lg:col-span-5 glass-card !p-3 border border-line flex flex-col gap-3">
           <div className="flex items-center justify-between border-b border-line/60 pb-3">
             <div className="flex items-center gap-2">
               <Icon name="users" className="w-4 h-4 text-accent" />
@@ -296,7 +296,7 @@ export const LopOverview = ({
       </div>
 
       {/* Recent LOP Submissions / Activity */}
-      <div className="glass-card !p-5 border border-line flex flex-col gap-4">
+      <div className="glass-card !p-3 border border-line flex flex-col gap-3">
         <div className="flex items-center justify-between border-b border-line/60 pb-3">
           <div className="flex items-center gap-2">
             <Icon name="clock" className="w-4 h-4 text-accent" />
@@ -328,12 +328,12 @@ export const LopOverview = ({
                     />
                     <div>
                       <div className="text-xs font-bold text-ink line-clamp-1">{item.employeeName}</div>
-                      <div className="text-[10.5px] text-accent font-data">{item.employeeId}</div>
+                      <div className="text-[11px] text-accent font-data">{item.employeeId}</div>
                     </div>
                   </div>
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
                     isApproved ? "bg-good/15 text-good border-good/30" :
-                    isPending ? "bg-accent2/20 text-accent2 border-accent2/40" :
+                    isPending ? "bg-amber-500/10 text-amber-300 border-amber-500/30" :
                     "bg-bad/15 text-bad border-bad/30"
                   }`}>
                     {item.status}

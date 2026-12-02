@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { navItems, COMPANY_CONFIG } from '../data/mockData.js';
 import { Icon } from './Icon.jsx';
 import { HeaderSearch } from './HeaderSearch.jsx';
+import { HR_ROUTE_LABELS } from '../routes.js';
 import { ProfileAvatar } from './ProfileAvatar.jsx';
 import { ProfilePanel } from './ProfilePanel.jsx';
 import { useProfile } from '../context/ProfileContext.jsx';
@@ -79,7 +80,7 @@ export const Header = ({
     currentRoute === "my-profile" ? "My Profile" :
     currentRoute === "account-settings" ? "Account Settings" :
     (currentRoute === "benefits" || currentRoute === "benefits-allowances" || currentRoute === "bonus") ? "Benefits & Allowances" :
-    activeItem?.label || "Dashboard";
+    activeItem?.label || HR_ROUTE_LABELS[currentRoute] || "Dashboard";
 
   // Attendance Handlers with Toasts
   const handleCheckInClick = async () => {
@@ -168,7 +169,7 @@ export const Header = ({
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${
               state === 'on_break'
                 ? 'bg-surface2/40 border border-line text-muted opacity-50 cursor-not-allowed'
-                : 'bg-rose-500/20 border border-rose-500/50 text-rose-300 hover:bg-rose-500 hover:text-white cursor-pointer'
+                : 'bg-rose-500 border border-rose-500 text-white hover:bg-rose-500 hover:text-white cursor-pointer'
             }`}
           >
             <Icon name="log-out" className="w-3.5 h-3.5" />
@@ -195,7 +196,7 @@ export const Header = ({
           <DashboardSwitcher />
 
           <div className="hidden lg:block w-48 xl:w-52 shrink-0">
-            <HeaderSearch onNavigate={onNavigate} />
+            <HeaderSearch currentUser={activeUser} onNavigate={onNavigate} />
           </div>
 
           {renderAttendanceControls()}
@@ -236,7 +237,7 @@ export const Header = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <HeaderSearch onNavigate={onNavigate} isMobile={true} />
+            <HeaderSearch currentUser={activeUser} onNavigate={onNavigate} isMobile={true} />
 
             <button
               type="button"

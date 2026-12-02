@@ -28,7 +28,6 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
   const [approvalsList, setApprovalsList] = useState(() => loadApprovals());
   const [activeCategory, setActiveCategory] = useState("All");
   const [statusFilter, setStatusFilter] = useState("Pending"); // "Pending" | "All" | "Approved" | "Rejected"
-  const [searchQuery, setSearchQuery] = useState("");
 
   // Modals state
   const [detailsModalItem, setDetailsModalItem] = useState(null);
@@ -82,22 +81,9 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
         return false;
       }
 
-      // Search query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = (item.employeeName || "").toLowerCase().includes(q);
-        const matchesId = (item.employeeId || "").toLowerCase().includes(q);
-        const matchesDept = (item.department || "").toLowerCase().includes(q);
-        const matchesTitle = (item.title || "").toLowerCase().includes(q);
-        const matchesReqId = (item.id || "").toLowerCase().includes(q);
-        if (!matchesName && !matchesId && !matchesDept && !matchesTitle && !matchesReqId) {
-          return false;
-        }
-      }
-
       return true;
     });
-  }, [approvalsList, activeCategory, statusFilter, searchQuery, isEmployeeRole, userEmpId]);
+  }, [approvalsList, activeCategory, statusFilter, isEmployeeRole, userEmpId]);
 
   // Leave Approval Routing Helpers
   const handleInitiateApprove = (req) => {
@@ -230,7 +216,7 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
   };
 
   return (
-    <div className="flex flex-col gap-4 animate-in fade-in">
+    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
       {/* ================= 1. HEADER & ACTIONS ================= */}
       <div className="glass-card !p-4 border border-line">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -321,29 +307,17 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
 
         {/* Search & Status Filter */}
         <div className="flex items-center gap-2 flex-1 justify-end">
-          <div className="relative min-w-[180px] max-w-xs">
-            <Icon name="search" className="w-3.5 h-3.5 text-muted absolute left-2.5 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search by name, ID, title..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface2 border border-line rounded-lg text-xs text-ink pl-8 pr-3 py-1.5 outline-none focus:border-accent"
-            />
-          </div>
-
-          <Select
-            size="sm"
+          <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="w-36"
-            ariaLabel="Filter approvals by status"
+            aria-label="Filter approvals by status"
           >
             <option value="Pending">Pending Only</option>
             <option value="All">All Statuses</option>
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
-          </Select>
+          </select>
         </div>
       </div>
 

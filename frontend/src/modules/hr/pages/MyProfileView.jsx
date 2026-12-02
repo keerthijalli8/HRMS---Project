@@ -119,8 +119,8 @@ function ProfileField({
   const canEdit = editing && editable;
 
   const inputClass = `
-    w-full min-h-[44px]
-    rounded-xl px-3.5 py-2.5
+    w-full min-h-[36px]
+    rounded-lg px-3 py-2
     border border-line
     bg-surface text-ink
     text-sm outline-none
@@ -169,8 +169,8 @@ function ProfileField({
         <div
           id={`hr-profile-${name}`}
           className="
-            min-h-[44px] px-3.5 py-3
-            rounded-xl border border-line
+            min-h-[36px] px-3 py-2
+            rounded-lg border border-line
             bg-surface2 text-ink
             text-sm font-medium
             break-words whitespace-pre-wrap
@@ -211,7 +211,7 @@ function ProfileSection({
 
       <div className="
         flex items-center gap-3
-        px-5 py-4 border-b border-line
+        px-3 py-3 border-b border-line
       ">
 
         <div className="
@@ -243,8 +243,8 @@ function ProfileSection({
       </div>
 
       <div className="
-        p-5 grid grid-cols-1
-        sm:grid-cols-2 gap-5
+        p-3 grid grid-cols-1
+        sm:grid-cols-2 lg:grid-cols-3 gap-3
       ">
         {children}
       </div>
@@ -529,156 +529,88 @@ export const MyProfileView = ({
   return (
     <div className="
       w-full min-w-0
-      flex flex-col gap-6
+      flex flex-col gap-3
       text-ink
     ">
 
       {/* PROFILE OVERVIEW CARD */}
 
-      <section className="
-        w-full rounded-2xl
-        border border-line
-        bg-surface shadow-sm
-        p-5 md:p-6
-      ">
+      <section className="w-full min-w-0 rounded-xl border border-line bg-surface p-4">
 
-        <div className="
-          flex flex-col lg:flex-row
-          lg:items-center
-          justify-between gap-5
-        ">
+        <div className="flex flex-wrap items-center justify-between gap-4">
 
-          <div className="
-            flex flex-col sm:flex-row
-            sm:items-center gap-5
-          ">
+          <div className="flex items-center gap-4 min-w-0 flex-1">
 
-            <button
-              type="button"
-              onClick={() =>
-                setIsPhotoModalOpen(true)
-              }
-              title="Change profile photo"
-              aria-label="Change profile photo"
-              className="
-                relative w-24 h-24
-                rounded-full shrink-0
-                bg-accent text-on-accent
-                flex items-center justify-center
-                border-4 border-surface2
-                shadow-md cursor-pointer
-              "
-            >
+            {/* Compact Profile Photo */}
+
+            <div className="w-16 h-16 rounded-full shrink-0 overflow-hidden border border-line bg-accent/15 text-accent flex items-center justify-center">
 
               {avatarUrl ? (
-
                 <img
                   src={avatarUrl}
                   alt={fullName}
-                  className="
-                    w-full h-full
-                    rounded-full object-cover
-                  "
+                  className="w-full h-full object-cover"
                 />
-
               ) : (
-
-                <span className="
-                  font-display
-                  text-3xl font-bold
-                ">
+                <span className="text-xl font-bold">
                   {initials}
                 </span>
-
               )}
 
-              <span className="
-                absolute -bottom-1 -right-1
-                w-8 h-8 rounded-full
-                bg-surface text-accent
-                border border-line
-                flex items-center justify-center
-              ">
-                <Icon
-                  name="camera"
-                  className="w-4 h-4"
-                />
-              </span>
+            </div>
 
-            </button>
+            {/* Employee Name and Designation */}
 
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
 
-              <div className="
-                flex flex-wrap items-center gap-3
-              ">
+              <div className="flex flex-wrap items-center gap-2">
 
-                <h2 className="
-                  font-display text-2xl
-                  md:text-3xl font-bold
-                  text-ink break-words
-                ">
+                <h2 className="text-lg font-bold text-ink break-words">
                   {fullName}
                 </h2>
 
-                <span className={`
-                  px-3 py-1 rounded-full
-                  text-xs font-semibold border
-                  ${
-                    isActive
-                      ? "bg-accent/10 text-accent border-accent/30"
-                      : "bg-surface2 text-muted border-line"
+                <span
+                  className={
+                    "rounded-md px-2 py-1 text-xs font-semibold border " +
+                    (
+                      isActive
+                        ? "bg-accent/10 text-accent border-accent/30"
+                        : "bg-surface2 text-muted border-line"
+                    )
                   }
-                `}>
+                >
                   {statusText}
                 </span>
 
               </div>
 
-              <p className="
-                text-sm text-muted mt-2
-              ">
-                {profileData.role || "HR"}
-                {" • "}
-                {profileData.dept || "Not assigned"}
+              <p className="text-sm text-muted mt-1 break-words">
+                {profileData.role || profileData.dept || "Human Resources"}
               </p>
 
-              <div className="
-                flex flex-wrap items-center
-                gap-2 mt-4
-              ">
+              {/* Always Visible Photo Upload Button */}
 
-                {[
-                  profileData.systemRole || "HR",
-                  profileData.employeeId,
-                  companyName
-                ].filter(Boolean).map((item, index) => (
+              <button
+                type="button"
+                onClick={() => setIsPhotoModalOpen(true)}
+                className="mt-2 inline-flex items-center gap-2 h-8 px-3 rounded-lg border border-line bg-surface2 text-ink text-xs font-semibold hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent cursor-pointer"
+              >
+                <Icon
+                  name="camera"
+                  className="w-4 h-4 text-accent shrink-0"
+                />
 
-                  <span
-                    key={`${index}-${item}`}
-                    className="
-                      px-3 py-1.5 rounded-lg
-                      bg-surface2 border border-line
-                      text-xs text-ink font-medium
-                    "
-                  >
-                    {item}
-                  </span>
+                Change Photo
 
-                ))}
-
-              </div>
+              </button>
 
             </div>
 
           </div>
 
+          {/* Profile Actions */}
 
-          {/* PROFILE ACTIONS */}
-
-          <div className="
-            flex flex-wrap items-center gap-2
-          ">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
 
             {!isEditing ? (
 
@@ -693,9 +625,7 @@ export const MyProfileView = ({
 
               <>
 
-                <SecondaryButton
-                  onClick={handleCancel}
-                >
+                <SecondaryButton onClick={handleCancel}>
                   Cancel
                 </SecondaryButton>
 
@@ -716,12 +646,11 @@ export const MyProfileView = ({
 
       </section>
 
-
       {/* EMPLOYMENT SUMMARY */}
 
       <div className="
         grid grid-cols-1 sm:grid-cols-2
-        xl:grid-cols-4 gap-4
+        xl:grid-cols-4 gap-3
       ">
 
         {[
@@ -751,7 +680,7 @@ export const MyProfileView = ({
             key={item.label}
             className="
               bg-surface border border-line
-              rounded-2xl p-4 shadow-sm
+              rounded-xl p-3
             "
           >
 
@@ -774,8 +703,8 @@ export const MyProfileView = ({
             </div>
 
             <p className="
-              text-base font-bold
-              text-ink mt-3 break-words
+              text-sm font-semibold
+              text-ink mt-2 break-words
             ">
               {item.value || "Not assigned"}
             </p>
@@ -1099,8 +1028,9 @@ export const MyProfileView = ({
 
       {/* PROFILE PICTURE MODAL */}
 
+      {isPhotoModalOpen && (
       <ProfilePictureModal
-        isOpen={isPhotoModalOpen}
+        isOpen={true}
         onClose={() =>
           setIsPhotoModalOpen(false)
         }
@@ -1118,6 +1048,7 @@ export const MyProfileView = ({
 
         }}
       />
+      )}
 
     </div>
   );

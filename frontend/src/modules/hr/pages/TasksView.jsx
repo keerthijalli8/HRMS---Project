@@ -8,7 +8,6 @@ import React, {
 
 import { Icon } from "../components/Icon.jsx";
 import { Avatar } from "../components/Avatar.jsx";
-import { Select } from "../components/Select.jsx";
 
 import {
   formatDate,
@@ -323,147 +322,61 @@ function TaskProgress({ task }) {
 // KPI CARD
 // ============================================================
 
-function KpiCard({
-  label,
-  count,
-  icon,
-  active,
-  danger,
-  onClick
-}) {
+function KpiCard({ label, count, active, danger, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`
-        w-full min-w-0
-        rounded-xl border
-        px-3 py-3
-        min-h-[80px]
-        flex flex-col
-        justify-between gap-2
-        text-left transition-colors
-        cursor-pointer
-        focus-visible:outline-none
-        focus-visible:ring-2
-        focus-visible:ring-accent/40
-        ${
-          active
-            ? "bg-accent/10 border-accent/60"
-            : "bg-surface2/30 border-line hover:border-accent/40"
-        }
-      `}
+      className="glass-card !p-3 w-full min-w-0 text-left cursor-pointer"
+      style={{
+        minHeight: 78,
+        borderRadius: 12,
+        gap: 6,
+        borderColor: active ? "var(--accent)" : "var(--line)",
+        background: active
+          ? "color-mix(in srgb, var(--accent) 9%, var(--surface))"
+          : "var(--surface)"
+      }}
     >
-
-      <div className="flex items-center justify-between gap-2">
-
-        <span
-          className={`
-            font-display font-bold
-            font-num tabular-nums
-            text-2xl leading-none
-            ${danger ? "text-bad" : "text-ink"}
-          `}
-        >
-          {count ?? 0}
-        </span>
-
-        <span
-          className={`
-            w-8 h-8 rounded-lg
-            flex items-center justify-center
-            shrink-0
-            ${
-              danger
-                ? "bg-bad/10 text-bad"
-                : "bg-accent/10 text-accent"
-            }
-          `}
-        >
-          <Icon
-            name={icon}
-            className="w-4 h-4"
-          />
-        </span>
-
-      </div>
-
-      <span className="
-        text-[11.5px] font-medium
-        text-muted leading-snug
-      ">
+      <span className="text-xs font-semibold text-ink">
         {label}
       </span>
 
-    </button>
-  );
-}
-
-
-// ============================================================
-// SCOPE TAB
-// ============================================================
-
-function ScopeTab({
-  label,
-  icon,
-  count,
-  active,
-  onClick
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`
-        inline-flex items-center
-        gap-2 px-3.5 py-2
-        rounded-lg
-        text-xs font-semibold
-        whitespace-nowrap
-        transition-colors cursor-pointer
-        ${
-          active
-            ? "bg-accent text-on-accent shadow-sm"
-            : "text-muted hover:text-ink hover:bg-surface2"
-        }
-      `}
-    >
-
-      <Icon
-        name={icon}
-        className="w-3.5 h-3.5 shrink-0"
-      />
-
-      <span>{label}</span>
-
       <span
-        className={`
-          font-num font-semibold
-          text-[10px]
-          min-w-[20px]
-          px-1.5 py-0.5
-          rounded-full text-center
-          ${
-            active
-              ? "bg-black/15 text-on-accent"
-              : "bg-surface2 text-muted border border-line"
-          }
-        `}
+        className="font-num text-[26px] font-bold leading-none"
+        style={{
+          color: danger ? "var(--bad)" : "var(--ink)"
+        }}
       >
         {count}
       </span>
-
     </button>
   );
 }
 
-
-// ============================================================
-// TASK PERSON
-// ============================================================
+function TaskFilter({
+  size,
+  className = "",
+  children,
+  ...props
+}) {
+  return (
+    <select
+      {...props}
+      className={
+        "h-9 px-2.5 rounded-lg text-xs font-semibold cursor-pointer " +
+        className
+      }
+      style={{
+        minWidth: 0,
+        maxWidth: "100%"
+      }}
+    >
+      {children}
+    </select>
+  );
+}
 
 function TaskPerson({
   task,
@@ -616,13 +529,7 @@ export const TasksView = ({
   // ----------------------------------------------------------
 
   const [activeTab, setActiveTab] =
-    useState("my_tasks");
-
-  const [viewMode, setViewMode] =
-    useState("list");
-
-  const [searchTerm, setSearchTerm] =
-    useState("");
+    useState("all_tasks");
 
   const [priorityFilter, setPriorityFilter] =
     useState("All");
@@ -695,7 +602,7 @@ export const TasksView = ({
 
 
   useEffect(() => {
-    setActiveTab("my_tasks");
+    setActiveTab(initialFilter && initialFilter !== "All" ? "my_tasks" : "all_tasks");
     setIsAssignOpen(false);
     setSelectedTask(null);
     setProgressTask(null);
@@ -703,7 +610,6 @@ export const TasksView = ({
     setReassignTaskItem(null);
     setChangeDueTaskItem(null);
     setVerifyCloseTaskItem(null);
-    setSearchTerm("");
     setPriorityFilter("All");
     setCategoryFilter("All");
     setStatusFilter(initialFilter || "All");
@@ -712,7 +618,7 @@ export const TasksView = ({
 
 
   useEffect(() => {
-    setActiveTab("my_tasks");
+    setActiveTab(initialFilter && initialFilter !== "All" ? "my_tasks" : "all_tasks");
     setStatusFilter(initialFilter || "All");
     setPage(1);
   }, [initialFilter]);
@@ -777,13 +683,16 @@ export const TasksView = ({
 
   const effectiveTab =
     !isSupervisor &&
-    ["assigned_by_me", "team_tasks"].includes(activeTab)
+    ["all_tasks", "assigned_by_me", "team_tasks"].includes(activeTab)
       ? "my_tasks"
       : activeTab;
 
 
   const scopedTasks = useMemo(() => {
     switch (effectiveTab) {
+      case "all_tasks":
+        return allAccessibleTasks;
+
       case "assigned_by_me":
         return assignedByMeTasks;
 
@@ -798,6 +707,7 @@ export const TasksView = ({
     }
   }, [
     effectiveTab,
+    allAccessibleTasks,
     assignedByMeTasks,
     teamTasks,
     historyTasks,
@@ -860,15 +770,19 @@ export const TasksView = ({
   // ----------------------------------------------------------
 
   const hasActiveFilters =
-    searchTerm.trim() !== "" ||
     priorityFilter !== "All" ||
     statusFilter !== "All" ||
     categoryFilter !== "All" ||
     sortBy !== "due_soon";
 
+  const showDemo =
+    Boolean(currentUser) &&
+    allAccessibleTasks.length === 0 &&
+    !hasActiveFilters &&
+    ["all_tasks", "my_tasks"].includes(effectiveTab);
+
 
   const resetFilters = () => {
-    setSearchTerm("");
     setPriorityFilter("All");
     setStatusFilter("All");
     setCategoryFilter("All");
@@ -902,33 +816,7 @@ export const TasksView = ({
 
   const filteredTasks = useMemo(() => {
 
-    const query = normalize(searchTerm);
-
-    return scopedTasks
-      .filter(task => {
-
-        if (query) {
-          const searchable = [
-            task.id,
-            task.title,
-            task.description,
-            task.assigneeName,
-            task.assigneeId,
-            task.assigneeRole,
-            task.assigneeDept,
-            task.assignedByName,
-            task.category,
-            task.taskCategory
-          ]
-            .map(normalize)
-            .join(" ");
-
-          if (!searchable.includes(query)) {
-            return false;
-          }
-        }
-
-
+    return scopedTasks.filter(task => {
         if (
           priorityFilter !== "All" &&
           task.priority !== priorityFilter
@@ -1003,7 +891,6 @@ export const TasksView = ({
 
   }, [
     scopedTasks,
-    searchTerm,
     priorityFilter,
     categoryFilter,
     statusFilter,
@@ -1044,7 +931,6 @@ export const TasksView = ({
   useEffect(() => {
     setPage(1);
   }, [
-    searchTerm,
     statusFilter,
     priorityFilter,
     categoryFilter,
@@ -1059,41 +945,6 @@ export const TasksView = ({
       setPage(totalPages);
     }
   }, [page, totalPages]);
-
-
-  // ----------------------------------------------------------
-  // KANBAN COLUMNS
-  // ----------------------------------------------------------
-
-  const kanbanColumns = useMemo(() => {
-    const columns = {
-      Pending: filteredTasks.filter(
-        task => task.status === "Pending"
-      ),
-
-      "In Progress": filteredTasks.filter(
-        task => task.status === "In Progress"
-      ),
-
-      "On Hold": filteredTasks.filter(
-        task => task.status === "On Hold"
-      ),
-
-      "Completed & Closed": filteredTasks.filter(
-        isCompletedTask
-      )
-    };
-
-    const cancelled = filteredTasks.filter(
-      isCancelledTask
-    );
-
-    if (cancelled.length > 0) {
-      columns.Cancelled = cancelled;
-    }
-
-    return columns;
-  }, [filteredTasks]);
 
 
   // ----------------------------------------------------------
@@ -1190,137 +1041,33 @@ export const TasksView = ({
   // SCOPE TABS
   // ----------------------------------------------------------
 
-  const tabs = [
-    {
-      id: "my_tasks",
-      label: "My Tasks",
-      icon: "user",
-      count: myTasks.length
-    },
-
-    ...(isSupervisor
-      ? [
-          {
-            id: "assigned_by_me",
-            label: "Assigned by Me",
-            icon: "users",
-            count: assignedByMeTasks.length
-          },
-          {
-            id: "team_tasks",
-            label: "Team Tasks",
-            icon: "users",
-            count: teamTasks.length
-          }
-        ]
-      : []),
-
-    {
-      id: "history",
-      label: "Task History",
-      icon: "clock",
-      count: historyTasks.length
-    }
-  ];
-
-
-  const scopeTitle = {
-    my_tasks: "My Tasks",
-    assigned_by_me: "Assigned by Me",
-    team_tasks: "Team Tasks",
-    history: "Task History"
-  }[effectiveTab];
-
-
-  const scopeDescription = {
-    my_tasks:
-      "Track your assigned tasks and update work progress.",
-
-    assigned_by_me:
-      "Monitor the tasks you have assigned to employees.",
-
-    team_tasks:
-      "Review tasks within your authorized team scope.",
-
-    history:
-      "Review completed, closed and cancelled task records."
-  }[effectiveTab];
-
-
-  // ----------------------------------------------------------
-  // KPI ITEMS
-  // ----------------------------------------------------------
-
   const kpiItems = [
     {
-      id: "my_tasks",
-      label: "Assigned to Me",
-      count: myTasks.length,
-      icon: "user",
-      active:
-        effectiveTab === "my_tasks" &&
-        statusFilter === "All",
-      onClick: () => handleTabChange("my_tasks")
+      id: "All",
+      label: "Total Tasks",
+      count: stats.total
     },
-
-    ...(isSupervisor
-      ? [
-          {
-            id: "assigned_by_me",
-            label: "Assigned by Me",
-            count: assignedByMeTasks.length,
-            icon: "users",
-            active:
-              effectiveTab === "assigned_by_me" &&
-              statusFilter === "All",
-            onClick: () =>
-              handleTabChange("assigned_by_me")
-          }
-        ]
-      : []),
-
-    {
-      id: "Pending",
-      label: "Pending",
-      count: stats.pending,
-      icon: "clock",
-      active: statusFilter === "Pending",
-      onClick: () =>
-        handleStatusCardClick("Pending")
-    },
-
     {
       id: "In Progress",
       label: "In Progress",
-      count: stats.inProgress,
-      icon: "trending-up",
-      active: statusFilter === "In Progress",
-      onClick: () =>
-        handleStatusCardClick("In Progress")
+      count: stats.inProgress
     },
-
     {
       id: "Completed",
       label: "Completed",
-      count: stats.completed,
-      icon: "check-circle",
-      active: statusFilter === "Completed",
-      onClick: () =>
-        handleStatusCardClick("Completed")
+      count: stats.completed
     },
-
     {
       id: "Overdue",
       label: "Overdue",
       count: stats.overdue,
-      icon: "alert-triangle",
-      danger: stats.overdue > 0,
-      active: statusFilter === "Overdue",
-      onClick: () =>
-        handleStatusCardClick("Overdue")
+      danger: stats.overdue > 0
     }
-  ];
-
+  ].map(item => ({
+    ...item,
+    active: statusFilter === item.id,
+    onClick: () => handleStatusCardClick(item.id)
+  }));
 
   // ----------------------------------------------------------
   // REUSABLE TASK ACTION BUTTONS
@@ -1486,532 +1233,137 @@ export const TasksView = ({
     ">
 
 
-      {/* ====================================================
-          1. PAGE HEADER & KPI CARDS
-      ==================================================== */}
-
-      <section className="
-        glass-card !p-4
-        rounded-[18px]
-        border border-line
-        shadow-sm
-        flex flex-col gap-4
-      ">
-
-        <div className="
-          flex flex-wrap items-center
-          justify-between gap-3
-        ">
-
-          <div className="flex items-center gap-3">
-
-            <div className="
-              w-10 h-10 rounded-xl
-              bg-accent/10 border border-accent/20
-              text-accent
-              flex items-center justify-center
-              shrink-0
-            ">
-
-              <Icon
-                name="check-square"
-                className="w-5 h-5"
-              />
-
-            </div>
-
-
-            <div>
-
-              <h2 className="
-                font-display font-bold
-                text-ink text-xl
-                leading-tight
-              ">
-                Task Management
-              </h2>
-
-              <p className="
-                text-xs text-muted
-                mt-1 leading-relaxed
-              ">
-                Manage, assign and track daily work activities.
-              </p>
-
-            </div>
-
-          </div>
-
-
-          {isSupervisor && (
-
-            <button
-              type="button"
-              onClick={handleOpenAssign}
-              className="
-                inline-flex items-center justify-center
-                gap-2 min-h-[38px]
-                px-4 py-2
-                rounded-xl bg-accent
-                text-on-accent
-                text-xs font-semibold
-                shadow-sm hover:brightness-105
-                transition cursor-pointer
-                focus-visible:outline-none
-                focus-visible:ring-2
-                focus-visible:ring-accent/40
-              "
-            >
-
-              <Icon
-                name="plus"
-                className="w-4 h-4"
-              />
-
-              Assign Task
-
-            </button>
-
-          )}
-
-        </div>
-
-
-        {/* FUNCTIONAL KPI CARDS */}
-
-        <div
-          className={`
-            grid grid-cols-2
-            md:grid-cols-3 gap-2.5
-            ${
-              isSupervisor
-                ? "xl:grid-cols-6"
-                : "xl:grid-cols-5"
-            }
-          `}
-        >
-
-          {kpiItems.map(item => (
-
-            <KpiCard
-              key={item.id}
-              {...item}
-            />
-
-          ))}
-
-        </div>
-
-
-        {/* SCOPE INFORMATION */}
-
-        <div className="
-          flex flex-wrap items-center
-          justify-between gap-2
-          text-[11px] text-muted
-        ">
-
-          <span>
-            Status summary for {scopeTitle}
-          </span>
-
-          <div className="flex items-center gap-3">
-
-            <span>
-              On Hold:{" "}
-              <strong className="text-ink font-num">
-                {stats.onHold}
-              </strong>
-            </span>
-
-            <span>
-              Cancelled:{" "}
-              <strong className="text-ink font-num">
-                {stats.cancelled}
-              </strong>
-            </span>
-
-          </div>
-
-        </div>
-
-
-        {/* TASK SCOPE TABS */}
-
-        <div className="
-          flex flex-wrap items-center
-          gap-1.5
-          pt-3 border-t border-line/60
-        ">
-
-          {tabs.map(tab => (
-
-            <ScopeTab
-              key={tab.id}
-              label={tab.label}
-              icon={tab.icon}
-              count={tab.count}
-              active={effectiveTab === tab.id}
-              onClick={() => handleTabChange(tab.id)}
-            />
-
-          ))}
-
-        </div>
-
-      </section>
-
-
-      {/* ====================================================
-          2. FILTER TOOLBAR
-      ==================================================== */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+        {kpiItems.map(item => (
+          <KpiCard key={item.id} {...item} />
+        ))}
+      </div>
 
       <section
         ref={taskListRef}
-        className="
-          glass-card !p-4
-          border border-line
-          rounded-[18px]
-          shadow-sm
-          flex flex-col gap-3
-          scroll-mt-4
-        "
+        className="glass-card !p-3 border border-line min-w-0"
+        style={{ borderRadius: 12 }}
       >
+        <div className="flex flex-wrap items-center justify-between gap-2">
 
-        <div className="
-          flex flex-wrap items-center
-          justify-between gap-3
-        ">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
 
-          <div>
+            <TaskFilter
+              aria-label="Task view"
+              value={effectiveTab}
+              onChange={e => handleTabChange(e.target.value)}
+              className="w-36"
+            >
+              {isSupervisor && (
+                <option value="all_tasks">All Tasks</option>
+              )}
 
-            <h3 className="
-              text-sm font-display
-              font-bold text-ink
-            ">
-              {scopeTitle}
-            </h3>
+              <option value="my_tasks">My Tasks</option>
 
-            <p className="
-              text-[11.5px] text-muted
-              mt-0.5
-            ">
-              {scopeDescription}
-            </p>
+              {isSupervisor && (
+                <option value="assigned_by_me">Assigned by Me</option>
+              )}
 
-          </div>
+              {isSupervisor && (
+                <option value="team_tasks">Team Tasks</option>
+              )}
 
+              <option value="history">Task History</option>
+            </TaskFilter>
 
-          {/* LIST AND KANBAN VIEW */}
+            <TaskFilter
+              aria-label="Status"
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value)}
+              className="w-36"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="On Hold">On Hold</option>
+              <option value="Completed">Completed / Closed</option>
+              <option value="Overdue">Overdue</option>
+              <option value="Cancelled">Cancelled</option>
+            </TaskFilter>
 
-          <div className="
-            flex items-center gap-1
-            p-1 rounded-lg
-            bg-surface2/50
-            border border-line
-            shrink-0
-          ">
+            <TaskFilter
+              aria-label="Priority"
+              value={priorityFilter}
+              onChange={e => setPriorityFilter(e.target.value)}
+              className="w-32"
+            >
+              <option value="All">All Priorities</option>
 
-            {[
-              {
-                id: "list",
-                label: "List",
-                icon: "list"
-              },
-              {
-                id: "kanban",
-                label: "Kanban",
-                icon: "columns"
-              }
-            ].map(mode => (
+              {["Critical", "High", "Medium", "Low"].map(p => (
+                <option key={p}>{p}</option>
+              ))}
+            </TaskFilter>
 
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => setViewMode(mode.id)}
-                aria-pressed={viewMode === mode.id}
-                className={`
-                  px-3 py-1.5 rounded-md
-                  flex items-center gap-1.5
-                  text-xs font-semibold
-                  transition-colors cursor-pointer
-                  ${
-                    viewMode === mode.id
-                      ? "bg-accent text-on-accent"
-                      : "text-muted hover:text-ink"
-                  }
-                `}
+            {categories.length > 0 && (
+              <TaskFilter
+                aria-label="Category"
+                value={categoryFilter}
+                onChange={e => setCategoryFilter(e.target.value)}
+                className="w-36"
               >
+                <option value="All">All Categories</option>
 
-                <Icon
-                  name={mode.icon}
-                  className="w-3.5 h-3.5"
-                />
+                {categories.map(c => (
+                  <option key={c}>{c}</option>
+                ))}
+              </TaskFilter>
+            )}
 
-                {mode.label}
+            <TaskFilter
+              aria-label="Sort tasks"
+              value={sortBy}
+              onChange={e => setSortBy(e.target.value)}
+              className="w-32"
+            >
+              <option value="due_soon">Due Soonest</option>
+              <option value="due_late">Due Furthest</option>
+              <option value="priority">Highest Priority</option>
+              <option value="recent">Recently Added</option>
+            </TaskFilter>
 
-              </button>
-
-            ))}
-
-          </div>
-
-        </div>
-
-
-        <div className="
-          flex flex-wrap items-center
-          gap-2.5
-          pt-3 border-t border-line/50
-        ">
-
-          {/* SEARCH */}
-
-          <div className="
-            relative flex-1
-            min-w-[200px]
-          ">
-
-            <Icon
-              name="search"
-              className="
-                w-4 h-4 text-muted
-                absolute left-3 top-1/2
-                -translate-y-1/2
-              "
-            />
-
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={event =>
-                setSearchTerm(event.target.value)
-              }
-              placeholder="Search task, ID, employee..."
-              aria-label="Search tasks"
-              className="
-                w-full min-h-[36px]
-                pl-9 pr-8 py-2
-                rounded-lg
-                bg-surface border border-line
-                text-xs text-ink
-                focus:outline-none focus:border-accent
-              "
-            />
-
-            {searchTerm && (
-
+            {hasActiveFilters && (
               <button
                 type="button"
-                title="Clear search"
-                aria-label="Clear search"
-                onClick={() => setSearchTerm("")}
-                className="
-                  absolute right-3 top-1/2
-                  -translate-y-1/2
-                  text-muted hover:text-ink
-                  cursor-pointer
-                "
+                onClick={resetFilters}
+                className="h-9 px-2 text-xs font-semibold text-accent"
               >
-
-                <Icon
-                  name="x"
-                  className="w-3.5 h-3.5"
-                />
-
+                Reset
               </button>
-
             )}
 
           </div>
 
-
-          {/* STATUS FILTER */}
-
-          <Select
-            size="sm"
-            value={statusFilter}
-            onChange={event =>
-              setStatusFilter(event.target.value)
-            }
-            className="w-36"
-            aria-label="Filter by status"
-          >
-
-            <option value="All">
-              All Statuses
-            </option>
-
-            <option value="Pending">
-              Pending
-            </option>
-
-            <option value="In Progress">
-              In Progress
-            </option>
-
-            <option value="On Hold">
-              On Hold
-            </option>
-
-            <option value="Completed">
-              Completed / Closed
-            </option>
-
-            <option value="Overdue">
-              Overdue
-            </option>
-
-            <option value="Cancelled">
-              Cancelled
-            </option>
-
-          </Select>
-
-
-          {/* PRIORITY FILTER */}
-
-          <Select
-            size="sm"
-            value={priorityFilter}
-            onChange={event =>
-              setPriorityFilter(event.target.value)
-            }
-            className="w-36"
-            aria-label="Filter by priority"
-          >
-
-            <option value="All">
-              All Priorities
-            </option>
-
-            <option value="Critical">
-              Critical
-            </option>
-
-            <option value="High">
-              High
-            </option>
-
-            <option value="Medium">
-              Medium
-            </option>
-
-            <option value="Low">
-              Low
-            </option>
-
-          </Select>
-
-
-          {/* CATEGORY FILTER */}
-
-          {categories.length > 0 && (
-
-            <Select
-              size="sm"
-              value={categoryFilter}
-              onChange={event =>
-                setCategoryFilter(event.target.value)
-              }
-              className="w-44"
-              aria-label="Filter by category"
-            >
-
-              <option value="All">
-                All Categories
-              </option>
-
-              {categories.map(category => (
-
-                <option
-                  key={category}
-                  value={category}
-                >
-                  {category}
-                </option>
-
-              ))}
-
-            </Select>
-
-          )}
-
-
-          {/* SORT */}
-
-          <Select
-            size="sm"
-            value={sortBy}
-            onChange={event =>
-              setSortBy(event.target.value)
-            }
-            className="w-40"
-            aria-label="Sort tasks"
-          >
-
-            <option value="due_soon">
-              Due Soonest
-            </option>
-
-            <option value="due_late">
-              Due Furthest
-            </option>
-
-            <option value="priority">
-              Highest Priority
-            </option>
-
-            <option value="recent">
-              Recently Added
-            </option>
-
-          </Select>
-
-
-          {/* RESET FILTERS */}
-
-          {hasActiveFilters && (
-
+          {canUserAssignTasks(currentUser) && (
             <button
               type="button"
-              onClick={resetFilters}
-              className="
-                px-2.5 py-2
-                rounded-lg
-                text-xs font-semibold text-accent
-                hover:bg-accent/10
-                flex items-center gap-1.5
-                transition cursor-pointer
-              "
+              onClick={handleOpenAssign}
+              className="h-9 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0"
+              style={{
+                background: "var(--accent)",
+                color: "var(--on-accent)"
+              }}
             >
-
-              <Icon
-                name="rotate-ccw"
-                className="w-3.5 h-3.5"
-              />
-
-              Reset
-
+              + Assign Task
             </button>
-
           )}
 
         </div>
-
       </section>
-
 
       {/* ====================================================
           3. LIST VIEW
       ==================================================== */}
 
-      {viewMode === "list" ? (
 
         <section className="
           glass-card !p-0
           border border-line
-          rounded-[18px]
+          rounded-xl
           overflow-hidden shadow-sm
           min-w-0
         ">
@@ -2068,7 +1420,83 @@ export const TasksView = ({
 
               <tbody className="divide-y divide-line/50">
 
-                {paginatedTasks.length === 0 ? (
+                {showDemo ? (
+                  <>
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-4 py-2 bg-surface2 text-xs text-ink"
+                      >
+                        Demo preview only - no saved tasks.
+                      </td>
+                    </tr>
+
+                    {[
+                      {
+                        id: "DEMO-01",
+                        title: "Employee Records Review",
+                        priority: "High",
+                        status: "In Progress",
+                        progress: 65,
+                        due: "In 3 days"
+                      },
+                      {
+                        id: "DEMO-02",
+                        title: "Payroll Verification",
+                        priority: "High",
+                        status: "Pending",
+                        progress: 0,
+                        due: "In 5 days"
+                      },
+                      {
+                        id: "DEMO-03",
+                        title: "Onboarding Documentation",
+                        priority: "Medium",
+                        status: "Completed",
+                        progress: 100,
+                        due: "Completed"
+                      }
+                    ].map(task => (
+                      <tr key={task.id}>
+
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-xs text-muted">
+                              {task.id}
+                            </span>
+
+                            <PriorityBadge priority={task.priority} />
+                          </div>
+
+                          <span className="text-sm font-semibold text-ink">
+                            {task.title}
+                          </span>
+                        </td>
+
+                        <td className="px-3 py-3 text-muted">
+                          Demo employee
+                        </td>
+
+                        <td className="px-3 py-3 text-ink">
+                          {task.due}
+                        </td>
+
+                        <td className="px-3 py-3">
+                          <TaskProgress task={task} />
+                        </td>
+
+                        <td className="px-3 py-3">
+                          <StatusBadge task={task} />
+                        </td>
+
+                        <td className="px-4 py-3 text-right text-muted">
+                          Preview only
+                        </td>
+
+                      </tr>
+                    ))}
+                  </>
+                ) : paginatedTasks.length === 0 ? (
 
                   <tr>
 
@@ -2109,7 +1537,7 @@ export const TasksView = ({
                         ">
                           {
                             hasActiveFilters
-                              ? "Try changing your search or clearing the filters."
+                              ? "Try changing or clearing the filters."
                               : "Tasks will appear here when they are assigned."
                           }
                         </p>
@@ -2348,7 +1776,7 @@ export const TasksView = ({
               text-[11.5px] text-muted
             ">
 
-              Showing{" "}
+              {showDemo ? "Demo preview - live records: " : "Showing "}
 
               <strong className="text-ink font-num">
 
@@ -2389,7 +1817,7 @@ export const TasksView = ({
                 Rows per page:
               </span>
 
-              <Select
+              <TaskFilter
                 size="sm"
                 value={String(pageSize)}
                 onChange={event =>
@@ -2410,7 +1838,7 @@ export const TasksView = ({
 
                 ))}
 
-              </Select>
+              </TaskFilter>
 
 
               <button
@@ -2485,221 +1913,6 @@ export const TasksView = ({
           </div>
 
         </section>
-
-      ) : (
-
-
-        /* ==================================================
-            4. KANBAN VIEW
-        ================================================== */
-
-        <section className="
-          grid grid-cols-1
-          md:grid-cols-2
-          xl:grid-cols-4
-          gap-3 items-start
-        ">
-
-          {Object.entries(kanbanColumns).map(
-            ([columnName, columnTasks]) => {
-
-              const columnStyles = {
-                Pending:
-                  "bg-surface2/50 border-line text-muted",
-
-                "In Progress":
-                  "bg-accent/10 border-accent/30 text-accent",
-
-                "On Hold":
-                  "bg-warn/10 border-warn/30 text-warn",
-
-                "Completed & Closed":
-                  "bg-good/10 border-good/30 text-good",
-
-                Cancelled:
-                  "bg-bad/10 border-bad/30 text-bad"
-              };
-
-
-              return (
-
-                <div
-                  key={columnName}
-                  className="
-                    glass-card !p-3
-                    rounded-[18px]
-                    border border-line
-                    flex flex-col gap-3
-                    min-h-[220px]
-                    min-w-0
-                  "
-                >
-
-                  {/* COLUMN HEADER */}
-
-                  <div
-                    className={`
-                      flex items-center
-                      justify-between gap-2
-                      px-3 py-2.5
-                      border rounded-lg
-                      ${columnStyles[columnName]}
-                    `}
-                  >
-
-                    <span className="
-                      text-xs font-semibold
-                    ">
-                      {columnName}
-                    </span>
-
-                    <span className="
-                      bg-surface
-                      border border-line
-                      px-2 py-0.5
-                      rounded-full
-                      font-num font-bold
-                      text-[11px] text-ink
-                    ">
-                      {columnTasks.length}
-                    </span>
-
-                  </div>
-
-
-                  {/* KANBAN TASKS */}
-
-                  <div className="
-                    flex flex-col gap-2.5
-                    max-h-[620px]
-                    overflow-y-auto
-                  ">
-
-                    {columnTasks.length === 0 ? (
-
-                      <div className="
-                        py-8 text-center
-                        text-xs text-muted
-                      ">
-                        No tasks in this column.
-                      </div>
-
-                    ) : (
-
-                      columnTasks.map(task => (
-
-                        <div
-                          key={task.id}
-                          className={`
-                            bg-surface
-                            border rounded-xl
-                            p-3 flex flex-col gap-3
-                            transition-colors
-                            ${
-                              isOverdueTask(task)
-                                ? "border-bad/40"
-                                : "border-line hover:border-accent/40"
-                            }
-                          `}
-                        >
-
-                          <div className="
-                            flex items-center
-                            justify-between gap-2
-                          ">
-
-                            <span className="
-                              text-[10.5px]
-                              font-data font-semibold
-                              text-accent
-                            ">
-                              {task.id}
-                            </span>
-
-                            <PriorityBadge
-                              priority={task.priority}
-                            />
-
-                          </div>
-
-
-                          <button
-                            type="button"
-                            onClick={() => setSelectedTask(task)}
-                            className="
-                              text-left text-[13px]
-                              font-semibold text-ink
-                              leading-snug
-                              hover:text-accent
-                              cursor-pointer line-clamp-2
-                            "
-                          >
-                            {task.title}
-                          </button>
-
-
-                          <p className="
-                            text-[11px]
-                            text-muted
-                            line-clamp-2
-                          ">
-                            {task.description}
-                          </p>
-
-
-                          <TaskPerson
-                            task={task}
-                            showAssignee={
-                              effectiveTab !== "my_tasks"
-                            }
-                          />
-
-
-                          <TaskProgress task={task} />
-
-
-                          <div className="
-                            border-t border-line/50
-                            pt-2.5
-                            flex flex-wrap items-center
-                            justify-between gap-2
-                          ">
-
-                            <TaskDueDate task={task} />
-
-                            <StatusBadge task={task} />
-
-                          </div>
-
-
-                          <div className="
-                            pt-2
-                            border-t border-line/40
-                            overflow-x-auto
-                          ">
-
-                            {renderTaskActions(task)}
-
-                          </div>
-
-                        </div>
-
-                      ))
-
-                    )}
-
-                  </div>
-
-                </div>
-
-              );
-            }
-          )}
-
-        </section>
-
-      )}
-
 
       {/* ====================================================
           5. ASSIGN TASK MODAL

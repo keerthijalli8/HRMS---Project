@@ -1,10 +1,157 @@
-import React, { useState, useMemo } from "react";
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useRef
+} from "react";
+
 import Icon from "../Icon";
-import Select from "../Select";
 import MainTLCard from "./MainTLCard";
 import TLCard from "./TLCard";
-import TeamOrgChart from "./TeamOrgChart";
-import { getTeamTree } from "../../services/teamService";
+
+// Theme-compatible department dropdown
+function DepartmentDropdown({
+  departments,
+  value,
+  onChange
+}) {
+  const [open, setOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener(
+      "mousedown",
+      handleOutsideClick
+    );
+
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleOutsideClick
+      );
+
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+  }, []);
+
+  const options = [
+    { value: "all", label: "All Departments" },
+    ...departments.map(dept => ({
+      value: dept,
+      label: dept
+    }))
+  ];
+
+  return (
+    <div
+      ref={dropdownRef}
+      className="relative shrink-0"
+      style={{ width: "170px" }}
+    >
+      <button
+        type="button"
+        aria-label="Filter by department"
+        aria-expanded={open}
+        aria-controls="my-team-department-options"
+        onClick={() => setOpen(prev => !prev)}
+        className="w-full rounded-lg border border-line bg-surface2/40 text-ink hover:border-accent transition-colors"
+        style={{
+          height: "34px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0 10px",
+          gap: "8px",
+          fontSize: "12px"
+        }}
+      >
+        <span className="truncate">
+          {value === "all"
+            ? "All Departments"
+            : value}
+        </span>
+
+        <Icon
+          name="chevron-down"
+          className={`w-3.5 h-3.5 text-muted shrink-0 transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          id="my-team-department-options"
+          className="absolute right-0 top-full mt-1.5 w-full rounded-lg border border-line shadow-lg p-1"
+          style={{
+            backgroundColor: "var(--surface)",
+            zIndex: 100,
+            maxHeight: "240px",
+            overflowY: "auto"
+          }}
+        >
+          {options.map(option => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={value === option.value}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+              className={`w-full rounded-md text-left text-xs transition-colors ${
+                value === option.value
+                  ? "bg-accent/15 text-accent font-semibold"
+                  : "text-ink hover:bg-surface2"
+              }`}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "8px 10px",
+                gap: "6px"
+              }}
+            >
+              <span className="truncate">
+                {option.label}
+              </span>
+
+              {value === option.value && (
+                <Icon
+                  name="check"
+                  className="w-3.5 h-3.5 shrink-0"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function MyTeamPage({
   mainTl,
@@ -14,211 +161,232 @@ export default function MyTeamPage({
   onSelectTL,
   onSelectEmployee,
   onAddEmployee,
-  onEditEmployee,
+  onEditEmployee
 }) {
-  const [viewMode, setViewMode] = useState("cards"); // 'cards' | 'org-chart'
-  const [searchTerm, setSearchTerm] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [departmentFilter, setDepartmentFilter] =
+    useState("all");
 
-  // Get departments represented by the TLs
   const tlDepartments = useMemo(() => {
-    const set = new Set();
-    tls.forEach((tl) => {
-      if (tl.department) set.add(tl.department);
+    const departments = new Set();
+
+    tls.forEach(tl => {
+      if (tl.department) {
+        departments.add(tl.department);
+      }
     });
-    return Array.from(set).sort();
+
+    return Array.from(departments).sort();
   }, [tls]);
 
-  // Filter TLs
+  useEffect(() => {
+    if (
+      departmentFilter !== "all" &&
+      !tlDepartments.includes(departmentFilter)
+    ) {
+      setDepartmentFilter("all");
+    }
+  }, [tlDepartments, departmentFilter]);
+
   const filteredTLs = useMemo(() => {
-    return tls.filter((tl) => {
-      if (searchTerm) {
-        const q = searchTerm.toLowerCase();
-        const matches =
-          tl.name.toLowerCase().includes(q) ||
-          tl.id.toLowerCase().includes(q) ||
-          (tl.designation || "").toLowerCase().includes(q) ||
-          (tl.department || "").toLowerCase().includes(q);
-        if (!matches) return false;
-      }
-      if (departmentFilter !== "all" && tl.department !== departmentFilter) {
-        return false;
-      }
-      return true;
+    return tls.filter(tl => {
+      return (
+        departmentFilter === "all" ||
+        tl.department === departmentFilter
+      );
     });
-  }, [tls, searchTerm, departmentFilter]);
+  }, [tls, departmentFilter]);
 
-  // Construct tree for org-chart view
-  const treeData = useMemo(() => {
-    if (!mainTl) return null;
-    return getTeamTree(mainTl.id);
-  }, [mainTl, allEmployees]);
-
-  // Overall statistics
   const totalTLCount = tls.length;
+
   const totalEmployeesCount = useMemo(() => {
-    // Count all distinct employees under Main TL
     const ids = new Set();
-    tls.forEach((tl) => {
+
+    tls.forEach(tl => {
       if (Array.isArray(tl.subordinates)) {
-        tl.subordinates.forEach((sub) => ids.add(sub.id));
+        tl.subordinates.forEach(sub => {
+          ids.add(sub.id);
+        });
       }
     });
+
     return ids.size;
   }, [tls]);
 
+  const canAddMember =
+    onAddEmployee &&
+    (
+      currentUserRole === "HR" ||
+      currentUserRole === "Admin"
+    );
+
   if (!mainTl) {
     return (
-      <div className="flex h-72 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center">
-        <Icon name="users" className="mb-3 h-10 w-10 text-white/30" />
-        <h3 className="text-base font-semibold text-white">No Main Team Lead Configured</h3>
-        <p className="mt-1 max-w-sm text-xs text-white/50">
-          A Main Team Lead must be assigned in Employee Management to anchor the hierarchy.
+      <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-line bg-surface2/40 p-6 text-center">
+
+        <Icon
+          name="users"
+          className="mb-3 h-8 w-8 text-muted"
+        />
+
+        <h3 className="text-sm font-semibold text-ink">
+          No Main Team Lead Configured
+        </h3>
+
+        <p className="mt-1 text-xs text-muted">
+          Assign a Main Team Lead in Employee Management.
         </p>
+
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Level 1: Main TL Hero Profile Card */}
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-            Hierarchy Level 1 &bull; Main Team Lead
-          </span>
-          <span className="text-xs text-white/40">Root of Reporting Structure</span>
-        </div>
+    <section
+      className="rounded-xl border border-line bg-surface/40"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        padding: "12px",
+        gap: "14px",
+        width: "100%",
+        minWidth: 0
+      }}
+    >
+
+      {/* Main Team Lead */}
+
+      <div className="flex flex-col gap-2">
+
+        <h3 className="text-sm font-semibold text-ink">
+          Main Team Lead
+        </h3>
+
         <MainTLCard
           mainTl={mainTl}
           directTLsCount={totalTLCount}
           totalSubordinatesCount={totalEmployeesCount}
-          onViewDetail={() => onSelectEmployee(mainTl.id)}
-          onViewAllSubordinates={() => {
-            // Scroll to TLs or keep focus
-          }}
+          onViewDetail={
+            onSelectEmployee
+              ? () => onSelectEmployee(mainTl.id)
+              : undefined
+          }
         />
+
       </div>
 
-      {/* Level 2: Team Leads Header & Controls */}
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-teal-400">
-                Hierarchy Level 2 &bull; Reporting Team Leads
-              </span>
-              <span className="rounded-full bg-teal-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-300">
-                {totalTLCount} TLs
-              </span>
-            </div>
-            <p className="text-xs text-white/50">
-              Team Leads directly reporting to {mainTl.name}
-            </p>
+      {/* Team Leads Section */}
+
+      <div
+        className="border-t border-line/60"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          paddingTop: "12px",
+          gap: "12px"
+        }}
+      >
+
+        {/* Section Header and Actions */}
+
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "10px"
+          }}
+        >
+
+          <div className="flex items-center gap-2">
+
+            <h3 className="text-sm font-bold text-ink">
+              Team Leads
+            </h3>
+
+            <span className="rounded-md bg-accent/10 border border-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">
+              {filteredTLs.length} TLs
+            </span>
+
           </div>
 
-          {/* Controls: Search, Filter, View Mode Toggle */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Search */}
-            <div className="relative">
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search TLs..."
-                className="w-40 rounded-xl border border-white/10 bg-white/5 py-1.5 pl-8 pr-3 text-xs text-white placeholder-white/40 focus:border-teal-500/50 focus:outline-none sm:w-48"
-              />
-              <Icon
-                name="search"
-                className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40"
-              />
-            </div>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "8px"
+            }}
+          >
 
-            {/* Department filter */}
             {tlDepartments.length > 1 && (
-              <Select
-                size="sm"
+              <DepartmentDropdown
+                departments={tlDepartments}
                 value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="w-40"
-              >
-                <option value="all">All Departments</option>
-                {tlDepartments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </Select>
+                onChange={setDepartmentFilter}
+              />
             )}
 
-            {/* View Mode Toggle: Cards | Org Chart */}
-            <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+            {canAddMember && (
               <button
-                onClick={() => setViewMode("cards")}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all ${
-                  viewMode === "cards"
-                    ? "bg-white/15 text-white shadow-sm"
-                    : "text-white/50 hover:text-white"
-                }`}
-              >
-                <Icon name="grid" className="h-3.5 w-3.5" />
-                <span>Cards</span>
-              </button>
-              <button
-                onClick={() => setViewMode("org-chart")}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all ${
-                  viewMode === "org-chart"
-                    ? "bg-white/15 text-white shadow-sm"
-                    : "text-white/50 hover:text-white"
-                }`}
-              >
-                <Icon name="network" className="h-3.5 w-3.5" />
-                <span>Org Chart</span>
-              </button>
-            </div>
-
-            {/* Add Team Member (HR/Admin) */}
-            {onAddEmployee && (currentUserRole === "HR" || currentUserRole === "Admin") && (
-              <button
+                type="button"
                 onClick={onAddEmployee}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-teal-500/20 hover:brightness-110"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-semibold text-on-accent hover:opacity-90 whitespace-nowrap"
+                style={{ height: "34px" }}
               >
-                <Icon name="plus" className="h-3.5 w-3.5" />
+                <Icon
+                  name="plus"
+                  className="h-3.5 w-3.5"
+                />
+
                 <span>Add Member</span>
               </button>
             )}
+
           </div>
+
         </div>
 
-        {/* View Content */}
-        {viewMode === "cards" ? (
-          filteredTLs.length === 0 ? (
-            <div className="flex h-52 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center">
-              <Icon name="users" className="mb-2 h-7 w-7 text-white/30" />
-              <p className="text-sm font-semibold text-white">No Team Leads match the criteria</p>
-              <p className="text-xs text-white/40">Try adjusting your search or filters.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {filteredTLs.map((tl) => (
-                <TLCard
-                  key={tl.id}
-                  tl={tl}
-                  onViewEmployees={() => onSelectTL(tl.id)}
-                  onViewDetail={() => onSelectEmployee(tl.id)}
-                  onEdit={onEditEmployee ? () => onEditEmployee(tl) : undefined}
-                />
-              ))}
-            </div>
-          )
+        {/* Team Lead Cards */}
+
+        {filteredTLs.length === 0 ? (
+          <div className="flex h-40 flex-col items-center justify-center rounded-lg border border-line bg-surface2/30 p-6 text-center">
+
+            <Icon
+              name="users"
+              className="mb-2 h-7 w-7 text-muted"
+            />
+
+            <p className="text-sm font-semibold text-ink">
+              No Team Leads found
+            </p>
+
+            <p className="mt-1 text-xs text-muted">
+              Select another department.
+            </p>
+
+          </div>
         ) : (
-          <TeamOrgChart
-            tree={treeData}
-            onSelectEmployee={onSelectEmployee}
-            onSelectTL={onSelectTL}
-          />
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3 items-stretch">
+
+            {filteredTLs.map(tl => (
+              <TLCard
+                key={tl.id}
+                tl={tl}
+                onViewEmployees={() => onSelectTL?.(tl.id)}
+                onViewDetail={() => onSelectEmployee?.(tl.id)}
+                onEdit={
+                  onEditEmployee
+                    ? () => onEditEmployee(tl)
+                    : undefined
+                }
+              />
+            ))}
+
+          </div>
         )}
+
       </div>
-    </div>
+    </section>
   );
 }

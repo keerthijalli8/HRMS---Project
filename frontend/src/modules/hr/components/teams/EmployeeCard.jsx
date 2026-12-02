@@ -49,14 +49,14 @@ export const EmployeeCard = ({
           onViewProfile?.();
         }
       }}
-      className="glass-card !p-4 border border-line rounded-2xl hover:border-accent/40 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-accent select-none flex flex-col justify-between"
+      className="glass-card !p-3 border border-line rounded-xl h-full min-w-0 hover:border-accent/40 hover:shadow-md transition-all duration-200 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-accent select-none flex flex-col justify-between"
     >
       <div>
         {/* Top: Avatar + Status + Experience Badge */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full bg-accent/20 border border-accent/30 text-accent flex items-center justify-center font-bold text-xs shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+              <div className="w-9 h-9 rounded-full bg-accent/20 border border-accent/30 text-accent flex items-center justify-center font-bold text-xs shrink-0 shadow-sm group-hover:scale-105 transition-transform">
                 {initials}
               </div>
               <span
@@ -96,7 +96,7 @@ export const EmployeeCard = ({
         </div>
 
         {/* Metadata Details */}
-        <div className="my-3 p-2.5 rounded-xl bg-surface2/30 border border-line/60 flex flex-col gap-1.5 text-xs">
+        <div className="my-2 py-2 border-t border-line/50 flex flex-col gap-2 text-xs">
           <div className="flex items-center justify-between text-muted">
             <span className="text-[11px]">Employee ID</span>
             <span className="font-num font-bold text-ink">{renderValue(id)}</span>
@@ -113,21 +113,7 @@ export const EmployeeCard = ({
           </div>
         </div>
 
-        {/* Contact Strip */}
-        <div className="flex flex-col gap-1 text-[11px] text-muted mb-2">
-          {email && (
-            <div className="flex items-center gap-1.5 truncate">
-              <Icon name="mail" className="w-3 h-3 text-muted shrink-0" />
-              <span className="truncate">{renderValue(email)}</span>
-            </div>
-          )}
-          {phone && phone !== "Confidential (Private)" && (
-            <div className="flex items-center gap-1.5 truncate font-num">
-              <Icon name="phone" className="w-3 h-3 text-muted shrink-0" />
-              <span>{renderValue(phone)}</span>
-            </div>
-          )}
-        </div>
+        
       </div>
 
       {/* Footer: View Profile + View Activity + Optional Edit Button */}

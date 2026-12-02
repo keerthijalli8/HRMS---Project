@@ -4,10 +4,10 @@ import { LeaveCalendar } from '../components/LeaveCalendar.jsx';
 import { HolidayCalendarPanel } from '../components/HolidayCalendarPanel.jsx';
 import { loadHolidays } from '../services/holidayStore.js';
 import { PendingLeaveApprovals } from '../components/leave/PendingLeaveApprovals.jsx';
-import { getPendingLeaveCount, subscribeLeave } from '../services/leaveService.js';
+import { loadLeaveRequests, getEmployeeLeaveBalance, canUserApproveLeave, subscribeLeave } from '../services/leaveService.js';
 import { ApplyLeaveModal } from '../components/leave/ApplyLeaveModal.jsx';
 import { Icon } from '../components/Icon.jsx';
-import { CANONICAL_METRICS } from '../data/mockDb.js';
+
 
 export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTriggerToast }) => {
   const [activeTab, setActiveTab] = useState(() => {
@@ -26,7 +26,8 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
   });
 
   const [holidays, setHolidays] = useState(() => loadHolidays());
-  const [pendingCount, setPendingCount] = useState(() => getPendingLeaveCount());
+  const [leaveRequests, setLeaveRequests] = useState(() => loadLeaveRequests());
+  const [selectedKpi, setSelectedKpi] = useState(null);
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
 
   const isPrivileged = useMemo(() => {
@@ -40,7 +41,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
     window.addEventListener("storage", handleSync);
 
     const unsubLeave = subscribeLeave(() => {
-      setPendingCount(getPendingLeaveCount());
+      setLeaveRequests(loadLeaveRequests());
     });
 
     return () => {
@@ -52,6 +53,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
 
   const handleTabSwitch = (tab) => {
     setActiveTab(tab);
+    setSelectedKpi(null);
     try {
       const url = new URL(window.location.href);
       url.pathname = "/hr/leave";
@@ -64,41 +66,116 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
     } catch (e) {}
   };
 
-  const novHolidays = useMemo(
-    () => holidays.filter(h => h.date && h.date.startsWith("2026-11")),
-    [holidays]
+  const todayIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+
+  const monthKey = todayIso.slice(0, 7);
+  const yearKey = todayIso.slice(0, 4);
+
+  const monthLabel = new Intl.DateTimeFormat("en-IN", {
+    month: "short",
+    timeZone: "Asia/Kolkata"
+  }).format(new Date());
+
+  const employeeId = String(
+    currentUser?.employeeId || currentUser?.id || ""
+  ).toLowerCase();
+
+  const myRequests = leaveRequests.filter(
+    r => employeeId &&
+      String(r.employeeId || "").toLowerCase() === employeeId
   );
-  const officialNovCount = novHolidays.filter(h => !h.isOptional).length;
-  const novHolidaySummary =
-    novHolidays
-      .filter(h => !h.isOptional)
-      .map(h => `${h.name.split(" ")[0]} (${parseInt(h.date.split("-")[2], 10)} Nov)`)
-      .slice(0, 2)
-      .join(" & ") || "No official holidays";
 
+  const scopedRequests = isPrivileged
+    ? leaveRequests.filter(r =>
+        (employeeId &&
+          String(r.employeeId || "").toLowerCase() === employeeId) ||
+        canUserApproveLeave(currentUser, r)
+      )
+    : myRequests;
+
+  const onLeaveToday = scopedRequests.filter(r =>
+    r.status === "Approved" &&
+    r.startDate <= todayIso &&
+    (r.endDate || r.startDate) >= todayIso
+  );
+
+  const onLeaveCount = new Set(
+    onLeaveToday.map(r => r.employeeId)
+  ).size;
+
+  const pendingRequests = scopedRequests.filter(
+    r => r.status === "Pending"
+  );
+
+  const pendingCount = pendingRequests.length;
+
+  const approvedMonth = scopedRequests.filter(r =>
+    r.status === "Approved" &&
+    String(r.startDate || "").startsWith(monthKey)
+  );
+
+  const approvedYear = myRequests.filter(r =>
+    r.status === "Approved" &&
+    String(r.startDate || "").startsWith(yearKey)
+  );
+
+  const leavesTaken = approvedYear.reduce(
+    (sum, r) => sum + (Number(r.daysCount) || 0), 0
+  );
+
+  const balance = getEmployeeLeaveBalance(
+    currentUser?.employeeId || currentUser?.id
+  );
+
+  const currentMonthHolidays = holidays.filter(h =>
+    String(h.date || "").startsWith(monthKey) &&
+    h.status === "Active" &&
+    !h.isOptional
+  );
+
+  const officialNovCount = currentMonthHolidays.length;
+
+  const novHolidaySummary = currentMonthHolidays
+    .map(h => `${h.name.split(" ")[0]} (${Number(h.date.slice(-2))} ${monthLabel})`)
+    .slice(0, 2)
+    .join(" & ") || "No official holidays";
+
+  const kpiDetails = {
+    today: {
+      title: "Employees On Leave Today",
+      records: onLeaveToday
+    },
+    pending: {
+      title: "Pending Leave Requests",
+      records: pendingRequests
+    },
+    approved: {
+      title: `Approved Leaves (${monthLabel})`,
+      records: approvedMonth
+    },
+    taken: {
+      title: "Approved Leave Records This Year",
+      records: approvedYear
+    }
+  };
+
+  const toggleKpi = key =>
+    setSelectedKpi(prev => prev === key ? null : key);
   return (
-    <div className="flex flex-col gap-4 w-full">
+    <div className="flex flex-col gap-3 w-full min-w-0">
       {/* ================= UNIFIED SLIM PAGE HEADER ================= */}
-      <div className="glass-card !p-4 border border-line/80 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-left">
-          <div className="w-9 h-9 rounded-xl bg-accent/15 text-accent flex items-center justify-center shrink-0">
-            <Icon name="briefcase" className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="text-[11.5px] text-muted">
-              {isPrivileged
-                ? "Apply for leave, review team requests, and manage official company holidays."
-                : "Apply for time off, track approval status, and view upcoming holidays."}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="glass-card !p-3 border border-line rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 w-full">
           {/* Segmented Tab Switcher */}
           <div
             role="tablist"
             aria-label="Leave Management Navigation"
-            className="inline-flex gap-1 p-1 rounded-xl border border-line/80 bg-surface2/70"
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg border border-line bg-surface2/70"
             onKeyDown={(e) => {
               if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                 e.preventDefault();
@@ -114,7 +191,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
               aria-controls="tabpanel-leave-overview"
               tabIndex={activeTab === "leave" ? 0 : -1}
               onClick={() => handleTabSwitch("leave")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`h-8 px-3 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === "leave"
                   ? "bg-accent text-on-accent shadow-sm"
                   : "text-muted hover:text-ink"
@@ -124,7 +201,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
               <span>Leave Overview</span>
               {pendingCount > 0 && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold font-data ${
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold font-data ${
                     activeTab === "leave" ? "bg-black/20 text-on-accent" : "bg-surface border border-line text-muted"
                   }`}
                 >
@@ -141,7 +218,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
               aria-controls="tabpanel-leave-holidays"
               tabIndex={activeTab === "holidays" ? 0 : -1}
               onClick={() => handleTabSwitch("holidays")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`h-8 px-3 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === "holidays"
                   ? "bg-accent text-on-accent shadow-sm"
                   : "text-muted hover:text-ink"
@@ -151,7 +228,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
               <span>Holiday Calendar</span>
               {officialNovCount > 0 && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold font-data ${
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold font-data ${
                     activeTab === "holidays" ? "bg-black/20 text-on-accent" : "bg-surface border border-line text-muted"
                   }`}
                 >
@@ -165,7 +242,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
           <button
             type="button"
             onClick={() => setIsApplyModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-accent text-on-accent font-bold text-xs flex items-center gap-1.5 hover:brightness-105 active:scale-[0.98] transition cursor-pointer shadow-sm"
+            className="h-9 px-4 rounded-lg bg-accent text-on-accent font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap hover:brightness-105 active:scale-[0.98] transition cursor-pointer shadow-sm"
           >
             <Icon name="plus" className="w-3.5 h-3.5" />
             <span>Apply Leave</span>
@@ -179,62 +256,67 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
           role="tabpanel"
           id="tabpanel-leave-overview"
           aria-labelledby="tab-leave-overview"
-          className="flex flex-col gap-4 animate-fade-in"
+          className="flex flex-col gap-3 min-w-0 animate-fade-in"
         >
           {/* Role-Aware KPI Row */}
           {isPrivileged ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <KPITile
-                metric={String(CANONICAL_METRICS.onLeaveEmployees || 1)}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-stretch w-full min-w-0">
+              <KPITile hideSuffix={true}
+                metric={String(onLeaveCount)}
                 label="On Leave Today"
                 icon="users"
                 trend="Active Absences"
+                onClick={() => toggleKpi("today")}
               />
-              <KPITile
+              <KPITile hideSuffix={true}
                 metric={String(pendingCount)}
                 label="Pending Approvals"
                 icon="alert-triangle"
                 trend={pendingCount > 0 ? "Requires Sign-off" : "All Clear"}
+                onClick={() => toggleKpi("pending")}
                 isWarn={pendingCount > 0}
               />
-              <KPITile
-                metric="6"
-                label="Approved (Nov)"
+              <KPITile hideSuffix={true}
+                metric={String(approvedMonth.length)}
+                label={`Approved (${monthLabel})`}
                 icon="check-circle"
-                trend="Within Policy"
+                trend="Approved Requests"
+                onClick={() => toggleKpi("approved")}
               />
-              <KPITile
-                metric={String(officialNovCount || 2)}
-                label="Public Holidays (Nov)"
+              <KPITile hideSuffix={true}
+                metric={String(officialNovCount)}
+                label={`Public Holidays (${monthLabel})`}
                 icon="calendar"
                 trend={novHolidaySummary}
                 onClick={() => handleTabSwitch("holidays")}
               />
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <KPITile
-                metric="14"
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-stretch w-full min-w-0">
+              <KPITile hideSuffix={true}
+                metric={String(balance.total)}
                 label="Leave Balance"
                 icon="briefcase"
                 trend="CL + SL + PL Available"
               />
-              <KPITile
+              <KPITile hideSuffix={true}
                 metric={String(pendingCount)}
                 label="Pending Requests"
                 icon="clock"
                 trend={pendingCount > 0 ? "Awaiting Approval" : "No Pending"}
+                onClick={() => toggleKpi("pending")}
                 isWarn={pendingCount > 0}
               />
-              <KPITile
-                metric="4"
+              <KPITile hideSuffix={true}
+                metric={String(leavesTaken)}
                 label="Leaves Taken (YTD)"
                 icon="check-circle"
                 trend="Approved Days"
+                onClick={() => toggleKpi("taken")}
               />
-              <KPITile
-                metric={String(officialNovCount || 2)}
-                label="Public Holidays (Nov)"
+              <KPITile hideSuffix={true}
+                metric={String(officialNovCount)}
+                label={`Public Holidays (${monthLabel})`}
                 icon="calendar"
                 trend={novHolidaySummary}
                 onClick={() => handleTabSwitch("holidays")}
@@ -242,16 +324,87 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
             </div>
           )}
 
-          {/* Balanced 2/3 Calendar + 1/3 Requests Panel */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-            <div className="glass-card !p-4 sm:!p-5 border border-line/80 rounded-2xl lg:col-span-2">
+                    {selectedKpi && kpiDetails[selectedKpi] && (
+            <div className="glass-card !p-3 border border-line rounded-xl min-w-0">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-ink">
+                    {kpiDetails[selectedKpi].title}
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-md bg-surface2 border border-line text-xs text-ink">
+                    {kpiDetails[selectedKpi].records.length}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpi(null)}
+                  className="h-8 px-3 rounded-lg bg-surface2 border border-line text-xs font-semibold text-ink"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="overflow-x-auto w-full">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-surface2 text-muted border-b border-line">
+                    <tr>
+                      <th className="p-3">Employee</th>
+                      <th className="p-3">Department</th>
+                      <th className="p-3">Leave Type</th>
+                      <th className="p-3">From</th>
+                      <th className="p-3">To</th>
+                      <th className="p-3">Days</th>
+                      <th className="p-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {kpiDetails[selectedKpi].records.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-8 text-center text-muted">
+                          No leave records found.
+                        </td>
+                      </tr>
+                    ) : (
+                      kpiDetails[selectedKpi].records.map(r => (
+                        <tr key={r.id} className="hover:bg-surface2/40">
+                          <td className="p-3">
+                            <div className="font-semibold text-ink">
+                              {r.employeeName}
+                            </div>
+                            <div className="text-[10px] text-muted">
+                              {r.employeeId}
+                            </div>
+                          </td>
+                          <td className="p-3 text-muted">{r.department}</td>
+                          <td className="p-3 text-ink">{r.leaveType}</td>
+                          <td className="p-3 text-ink whitespace-nowrap">{r.startDate}</td>
+                          <td className="p-3 text-ink whitespace-nowrap">{r.endDate || r.startDate}</td>
+                          <td className="p-3 text-ink">{r.daysCount}</td>
+                          <td className="p-3">
+                            <span className="px-2 py-1 rounded-md bg-surface2 border border-line font-semibold text-ink">
+                              {r.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Calendar and Requests Panel */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start w-full min-w-0">
+            <div className="glass-card !p-4 border border-line rounded-xl min-w-0 w-full">
               <LeaveCalendar
                 selectedDate={selectedCalDay}
                 onSelectDate={(d) => setSelectedCalDay(d)}
               />
             </div>
 
-            <div className="lg:col-span-1">
+            <div className="min-w-0 w-full">
               <PendingLeaveApprovals
                 currentUser={currentUser}
                 onTriggerToast={onTriggerToast}

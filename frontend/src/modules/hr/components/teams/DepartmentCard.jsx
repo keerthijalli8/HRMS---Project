@@ -41,7 +41,7 @@ export const DepartmentCard = ({ department, onClick }) => {
           onClick?.();
         }
       }}
-      className="glass-card !p-4 border border-line rounded-2xl hover:border-accent/40 hover:shadow-2xl hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-accent select-none"
+      className="glass-card !p-3 border border-line rounded-xl h-full min-w-0 hover:border-accent/40 hover:shadow-md transition-all duration-200 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-accent select-none"
     >
       {/* Top Header: Icon + Name + Headcount */}
       <div className="flex flex-row items-start justify-between gap-2">
@@ -50,7 +50,7 @@ export const DepartmentCard = ({ department, onClick }) => {
             <Icon name={icon} className="w-5 h-5 text-accent" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-display font-bold text-base text-ink truncate group-hover:text-accent transition-colors">
+            <h3 className="font-display font-bold text-sm text-ink break-words group-hover:text-accent transition-colors">
               {name}
             </h3>
             <span className="text-xs text-muted font-num font-medium">
@@ -84,7 +84,7 @@ export const DepartmentCard = ({ department, onClick }) => {
       </div>
 
       {/* Middle: Department Head Badge */}
-      <div className="my-3 p-2.5 rounded-xl bg-surface2/30 border border-line/60 flex items-center justify-between gap-2">
+      <div className="my-2 py-2 border-y border-line/50 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-7 h-7 rounded-full bg-accent2/20 border border-accent2/30 text-accent2 flex items-center justify-center text-[10px] font-bold shrink-0">
             {headInitials}
@@ -129,7 +129,7 @@ export const DepartmentCard = ({ department, onClick }) => {
         </div>
 
         {/* Legend */}
-        <div className="flex items-center justify-between text-[10px] text-muted pt-0.5 font-num">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-muted font-num">
           <span className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             0-1y ({breakdown.fresher})

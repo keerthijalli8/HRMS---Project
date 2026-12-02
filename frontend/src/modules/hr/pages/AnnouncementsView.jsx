@@ -272,27 +272,11 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
     (activeMainTab === "meetings" && meetingFilter !== "all");
 
   return (
-    <div className="flex flex-col gap-5 w-full animate-fadeIn pb-12">
+    <div className="flex flex-col gap-3 w-full animate-fadeIn pb-6">
       
       {/* 1. TOP HEADER & PRIMARY ACTION BUTTONS */}
-      <div className="glass-card !p-4 sm:!p-5 border border-line rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-accent to-accent2 text-on-accent flex items-center justify-center font-bold text-xl shadow-md shrink-0">
-            <Icon name="megaphone" className="w-6 h-6 text-on-accent" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-semibold hidden sm:inline">
-                Broadcast Hub
-              </span>
-            </div>
-            <p className="text-xs text-muted mt-0.5">
-              Publish circulars, department announcements, and schedule synchronized video conferences
-            </p>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", width: "100%" }}>
+{/* Action Buttons */}
         <div className="flex items-center flex-wrap gap-2.5">
           <button
             type="button"
@@ -300,7 +284,7 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
               setEditingMeeting(null);
               setScheduleMtgModalOpen(true);
             }}
-            className="px-3.5 py-2 rounded-xl bg-surface2 border border-line hover:border-accent text-xs font-bold text-ink hover:text-accent transition flex items-center gap-2 shadow-sm cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-surface2 border border-line hover:border-accent text-xs font-bold text-ink hover:text-accent transition flex items-center gap-2 shadow-sm cursor-pointer"
           >
             <Icon name="calendar" className="w-4 h-4 text-accent" />
             <span>Schedule Meeting</span>
@@ -313,7 +297,7 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
                 setEditingAnnouncement(null);
                 setCreateAnnModalOpen(true);
               }}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-accent to-accent2 text-on-accent text-xs font-bold shadow-md hover:brightness-110 transition flex items-center gap-2 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-accent text-on-accent text-xs font-bold shadow-md hover:brightness-110 transition flex items-center gap-2 cursor-pointer"
             >
               <Icon name="plus" className="w-4 h-4 text-on-accent" />
               <span>Create Announcement</span>
@@ -330,13 +314,14 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
         onFilterClick={handleKPIClick}
       />
 
+      <section className="glass-card !p-3 border border-line rounded-xl" style={{ display: "flex", flexDirection: "column", gap: "12px", alignItems: "stretch" }}>
       {/* 3. MAIN NAVIGATION TABS (Announcements vs Meetings) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line/60 pb-1">
-        <div className="inline-flex items-center p-1 bg-surface2/60 border border-line rounded-2xl shadow-sm">
+      <div className="flex flex-col gap-2 border-b border-line/60 pb-2" style={{ alignItems: "flex-start" }}>
+        <div className="inline-flex flex-wrap items-center p-1 bg-surface2/60 border border-line rounded-lg">
           <button
             type="button"
             onClick={() => setActiveMainTab("announcements")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
               activeMainTab === "announcements"
                 ? "bg-accent text-on-accent shadow-md"
                 : "text-muted hover:text-ink hover:bg-surface2/50"
@@ -354,7 +339,7 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
           <button
             type="button"
             onClick={() => setActiveMainTab("meetings")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
               activeMainTab === "meetings"
                 ? "bg-accent text-on-accent shadow-md"
                 : "text-muted hover:text-ink hover:bg-surface2/50"
@@ -371,7 +356,7 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
         </div>
 
         {/* Sub-Filters Pill Strip */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+        <div className="flex flex-wrap items-center gap-1.5 py-1">
           {activeMainTab === "announcements" ? (
             <>
               {[
@@ -386,9 +371,9 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
                   key={f.id}
                   type="button"
                   onClick={() => setAnnouncementFilter(f.id)}
-                  className={`px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     announcementFilter === f.id
-                      ? "bg-accent/20 border border-accent/40 text-accent font-bold"
+                      ? "bg-accent border border-accent text-on-accent font-semibold"
                       : "bg-surface2/50 border border-line text-muted hover:text-ink"
                   }`}
                 >
@@ -410,9 +395,9 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
                   key={f.id}
                   type="button"
                   onClick={() => setMeetingFilter(f.id)}
-                  className={`px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     meetingFilter === f.id
-                      ? "bg-accent/20 border border-accent/40 text-accent font-bold"
+                      ? "bg-accent border border-accent text-on-accent font-semibold"
                       : "bg-surface2/50 border border-line text-muted hover:text-ink"
                   }`}
                 >
@@ -424,98 +409,130 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
         </div>
       </div>
 
-      {/* 4. FILTER TOOLBAR: Search, Category, Priority, Department */}
-      <div className="glass-card !p-3 border border-line rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
-          {/* Search bar */}
-          <div className="relative flex-1 min-w-[180px]">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={activeMainTab === "announcements" ? "Search announcements by title, content or author..." : "Search meetings by title, host or agenda..."}
-              className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-surface2 border border-line text-xs text-ink placeholder:text-muted/60 focus:border-accent outline-none"
-            />
-            <Icon name="search" className="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
-              >
-                <Icon name="x" className="w-3 h-3" />
-              </button>
-            )}
-          </div>
+      {/* 4. Compact Filter Toolbar */}
+<div
+  className="flex flex-wrap items-center gap-2 pb-2 border-b border-line/60 text-xs"
+  style={{
+    display: "flex",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "10px"
+  }}
+>
+  <div
+    style={{
+      display: "flex",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: "8px"
+    }}
+  >
+    <select
+      value={selectedDepartment}
+      onChange={(e) => setSelectedDepartment(e.target.value)}
+      aria-label="Filter by department"
+      className="rounded-lg border border-line bg-surface text-ink text-xs font-medium outline-none focus:border-accent cursor-pointer"
+      style={{
+        width: "170px",
+        height: "34px",
+        padding: "0 10px"
+      }}
+    >
+      <option value="all" className="bg-surface text-ink">
+        All Departments
+      </option>
 
-          {/* Department filter (Dynamic from teamService) */}
-          <Select
-            size="sm"
-            value={selectedDepartment}
-            onChange={(e) => setSelectedDepartment(e.target.value)}
-            className="w-36"
-            ariaLabel="Filter by department"
-          >
-            <option value="all">All Departments</option>
-            {departments.map(d => (
-              <option key={d.id} value={d.name}>{d.name}</option>
-            ))}
-          </Select>
+      {departments.map(d => (
+        <option
+          key={d.id}
+          value={d.name}
+          className="bg-surface text-ink"
+        >
+          {d.name}
+        </option>
+      ))}
+    </select>
 
-          {/* Category filter (for announcements) */}
-          {activeMainTab === "announcements" && (
-            <Select
-              size="sm"
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-36"
-              ariaLabel="Filter by category"
+    {activeMainTab === "announcements" && (
+      <>
+        <select
+          value={selectedCategory}
+          onChange={(e) => setSelectedCategory(e.target.value)}
+          aria-label="Filter by category"
+          className="rounded-lg border border-line bg-surface text-ink text-xs font-medium outline-none focus:border-accent cursor-pointer"
+          style={{
+            width: "155px",
+            height: "34px",
+            padding: "0 10px"
+          }}
+        >
+          <option value="all" className="bg-surface text-ink">
+            All Categories
+          </option>
+
+          {ANNOUNCEMENT_CATEGORIES.map(cat => (
+            <option
+              key={cat}
+              value={cat}
+              className="bg-surface text-ink"
             >
-              <option value="all">All Categories</option>
-              {ANNOUNCEMENT_CATEGORIES.map(cat => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </Select>
-          )}
+              {cat}
+            </option>
+          ))}
+        </select>
 
-          {/* Priority filter (for announcements) */}
-          {activeMainTab === "announcements" && (
-            <Select
-              size="sm"
-              value={selectedPriority}
-              onChange={(e) => setSelectedPriority(e.target.value)}
-              className="w-32"
-              ariaLabel="Filter by priority"
+        <select
+          value={selectedPriority}
+          onChange={(e) => setSelectedPriority(e.target.value)}
+          aria-label="Filter by priority"
+          className="rounded-lg border border-line bg-surface text-ink text-xs font-medium outline-none focus:border-accent cursor-pointer"
+          style={{
+            width: "145px",
+            height: "34px",
+            padding: "0 10px"
+          }}
+        >
+          <option value="all" className="bg-surface text-ink">
+            All Priorities
+          </option>
+
+          {PRIORITIES.map(p => (
+            <option
+              key={p}
+              value={p}
+              className="bg-surface text-ink"
             >
-              <option value="all">All Priorities</option>
-              {PRIORITIES.map(p => (
-                <option key={p} value={p}>{p} Priority</option>
-              ))}
-            </Select>
-          )}
-        </div>
+              {p} Priority
+            </option>
+          ))}
+        </select>
+      </>
+    )}
+  </div>
 
-        {/* Reset Filters button */}
-        {isFiltered && (
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="px-2.5 py-1 rounded-xl bg-surface2 border border-line text-muted hover:text-accent text-xs font-semibold flex items-center gap-1 cursor-pointer transition"
-          >
-            <Icon name="rotate-cw" className="w-3 h-3 text-inherit" />
-            <span>Reset Filters</span>
-          </button>
-        )}
-      </div>
-
-      {/* 5. TAB CONTENT: ANNOUNCEMENTS */}
+  {isFiltered && (
+    <button
+      type="button"
+      onClick={handleResetFilters}
+      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface2 px-3 text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
+      style={{ height: "34px" }}
+    >
+      <Icon name="rotate-cw" className="w-3.5 h-3.5" />
+      Reset Filters
+    </button>
+  )}
+</div>
+{/* 5. TAB CONTENT: ANNOUNCEMENTS */}
       {activeMainTab === "announcements" && (
         <>
           {/* Department-Wise Grouped View */}
           {announcementFilter === "department_wise" ? (
             <div className="flex flex-col gap-6">
               {departmentWiseAnnouncements.length === 0 ? (
-                <div className="glass-card !p-12 text-center text-muted">
+                <div className="glass-card !p-6 text-center text-muted">
                   <Icon name="megaphone" className="w-8 h-8 text-muted mx-auto mb-2 opacity-50" />
                   <p className="font-semibold text-ink text-sm">No department announcements found</p>
                   <p className="text-xs text-muted mt-1">Try clearing filters or broadcast a circular to specific departments.</p>
@@ -533,7 +550,7 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-2">
                       {items.map(ann => (
                         <AnnouncementCard
                           key={ann.id}
@@ -553,16 +570,16 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
             </div>
           ) : (
             /* Standard Grid View of Announcements */
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
               {filteredAnnouncements.length === 0 ? (
-                <div className="glass-card !p-12 text-center text-muted flex flex-col items-center justify-center gap-2">
+                <div className="glass-card !p-6 text-center text-muted flex flex-col items-center justify-center gap-2">
                   <div className="w-12 h-12 rounded-2xl bg-surface2 border border-line flex items-center justify-center text-muted">
                     <Icon name="megaphone" className="w-6 h-6 text-muted" />
                   </div>
                   <h4 className="font-display font-bold text-ink text-base">No announcements found</h4>
                   <p className="text-xs text-muted max-w-sm">
                     {searchQuery || selectedCategory !== "all" || selectedDepartment !== "all"
-                      ? "No announcements matched your search or filter settings."
+                      ? "No announcements match the selected filters."
                       : "No active circulars are currently available for your view."}
                   </p>
                   {isHR && (
@@ -576,7 +593,7 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className={`grid grid-cols-1 gap-3 w-full ${filteredAnnouncements.length > 1 ? "md:grid-cols-2" : ""}`}>
                   {filteredAnnouncements.map(ann => (
                     <AnnouncementCard
                       key={ann.id}
@@ -598,28 +615,28 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
 
       {/* 6. TAB CONTENT: MEETINGS */}
       {activeMainTab === "meetings" && (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
           {filteredMeetings.length === 0 ? (
-            <div className="glass-card !p-12 text-center text-muted flex flex-col items-center justify-center gap-2">
+            <div className="glass-card !p-6 text-center text-muted flex flex-col items-center justify-center gap-2">
               <div className="w-12 h-12 rounded-2xl bg-surface2 border border-line flex items-center justify-center text-muted">
                 <Icon name="video" className="w-6 h-6 text-muted" />
               </div>
               <h4 className="font-display font-bold text-ink text-base">No scheduled meetings found</h4>
               <p className="text-xs text-muted max-w-sm">
                 {searchQuery || meetingFilter !== "all" || selectedDepartment !== "all"
-                  ? "No meetings matched your search criteria."
+                  ? "No meetings match the selected filters."
                   : "You currently have no scheduled sessions or meetings on your calendar."}
               </p>
               <button
                 type="button"
                 onClick={() => { setEditingMeeting(null); setScheduleMtgModalOpen(true); }}
-                className="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-xs font-bold shadow-md cursor-pointer"
+                className="mt-2 px-4 py-2 rounded-xl bg-accent text-on-accent text-xs font-bold shadow-md cursor-pointer"
               >
                 Schedule New Meeting
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-3 w-full" style={{ width: "100%" }}>
               {filteredMeetings.map(mtg => (
                 <MeetingCard
                   key={mtg.id}
@@ -637,6 +654,8 @@ export const AnnouncementsView = ({ currentUser, onTriggerToast, setCurrentRoute
           )}
         </div>
       )}
+
+      </section>
 
       {/* ================= MODALS ================= */}
 
