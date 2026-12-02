@@ -897,6 +897,61 @@
   font-size: 12px;
   line-height: 1.7;
   margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mod-superadmin .sup-conversation {
+  max-height: 260px;
+  overflow: auto;
+  padding: 0 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.mod-superadmin .sup-conversation .sup-event p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mod-superadmin .sup-conversation-empty {
+  padding: 12px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mod-superadmin .sup-response-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 14px 0 22px;
+}
+
+.mod-superadmin .sup-response-form label {
+  flex: 1;
+  margin: 0;
+}
+
+.mod-superadmin .sup-response-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 75px;
+  margin-top: 8px;
+  padding: 11px 12px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.mod-superadmin .sup-response-form textarea:focus {
+  border-color: var(--accent);
 }
 
 /* RESPONSIVE */
@@ -923,6 +978,15 @@
 }
 
 @media (max-width: 700px) {
+  .mod-superadmin .sup-response-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .mod-superadmin .sup-response-form .sup-primary {
+    align-self: flex-end;
+  }
+
   .mod-superadmin .sup-header {
     flex-direction: column;
     align-items: flex-start;

@@ -2,7 +2,7 @@ import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard, Users, Building2,
   Wallet, ChartNoAxesCombined, Megaphone, ShieldCheck, Settings, UserCog, KeyRound, Workflow,
-  Link2, SlidersHorizontal,
+  Link2, SlidersHorizontal, LifeBuoy,
 } from "lucide-react";
 import { useCompanyTheme } from "../context/CompanyThemeContext";
 import { BrandLogo } from "../../../components/BrandLogo.jsx";
@@ -37,6 +37,11 @@ const menuGroups = [
   ] },
   { title: "ADMINISTRATION", items: [
     { title: "Integrations", path: "/admin/integrations", icon: Link2 },
+  ] },
+  { title: "SUPPORT", items: [
+    { title: "Help & Support", path: "/admin/help-support", icon: LifeBuoy },
+  ] },
+  { title: "ACCOUNT", items: [
     { title: "Settings", path: "/admin/settings", icon: Settings },
   ] },
 ];

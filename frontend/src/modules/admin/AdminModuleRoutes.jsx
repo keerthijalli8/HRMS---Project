@@ -29,6 +29,7 @@ import WorkflowManagement from "./pages/WorkflowManagement";
 import SubscriptionPlans from "./pages/SubscriptionPlans";
 import CompanyLicense from "./pages/CompanyLicense";
 import SubscriptionRegistration from "./pages/SubscriptionRegistration";
+import HelpSupport from "./pages/HelpSupport";
 
 import "./style/bootstrap-scoped.css";
 import "./index.css";
@@ -55,6 +56,18 @@ export function AdminModuleRoutes() {
           <Route path="departments/add" element={<AddDepartment />} />
           <Route path="departments/records" element={<DepartmentHierarchy />} />
           <Route path="attendance" element={<Attendance />} />
+          <Route
+            path="attendance/daily-report"
+            element={<Attendance view="report" />}
+          />
+          <Route
+            path="attendance/daily"
+            element={<Attendance view="daily" />}
+          />
+          <Route
+            path="attendance/history"
+            element={<Attendance view="history" />}
+          />
           <Route path="attendance/records" element={<AttendanceRecords />} />
           <Route path="leave" element={<Leaves />} />
           <Route path="leaves" element={<Leaves />} />
@@ -142,6 +155,7 @@ export function AdminModuleRoutes() {
           <Route path="permissions" element={<Permissions />} />
           <Route path="workflows" element={<WorkflowManagement />} />
           <Route path="integrations" element={<Integrations />} />
+          <Route path="help-support" element={<HelpSupport />} />
           <Route path="hr-configuration" element={<HrConfiguration />} />
           <Route
             path="hr-configuration/records"

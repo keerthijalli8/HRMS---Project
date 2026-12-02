@@ -53,9 +53,14 @@ const AGENTS = [
 
 const CATEGORIES = [
   "Login & Authentication",
+  "Technical Issue",
+  "Login/Access",
+  "Database",
+  "Employee Management",
   "Billing",
   "Payroll",
   "Attendance",
+  "Reports",
   "Module Access",
   "Subscription",
   "Technical",
@@ -74,6 +79,7 @@ const PRIORITIES = [
   "Low",
   "Medium",
   "High",
+  "Urgent",
   "Critical"
 ];
 
@@ -221,6 +227,7 @@ const isCompleted = (ticket) =>
 const getSLAHours = (priority) => {
   const limits = {
     Critical: 4,
+    Urgent: 4,
     High: 8,
     Medium: 24,
     Low: 48
@@ -454,6 +461,7 @@ export default function Support() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [response, setResponse] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [showEscalation, setShowEscalation] = useState(null);
   const [escalationForm, setEscalationForm] = useState({
@@ -491,6 +499,20 @@ export default function Support() {
   }, [tickets]);
 
   useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        const parsed = JSON.parse(event.newValue);
+        if (Array.isArray(parsed)) setTickets(parsed);
+      } catch {
+        // Ignore malformed cross-tab support data.
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);
@@ -503,7 +525,7 @@ export default function Support() {
     progress: tickets.filter((t) => t.status === "In Progress").length,
     pending: tickets.filter((t) => t.status === "Pending").length,
     resolved: tickets.filter(isCompleted).length,
-    critical: tickets.filter((t) => t.priority === "Critical" && !isCompleted(t)).length,
+    critical: tickets.filter((t) => ["Critical", "Urgent"].includes(t.priority) && !isCompleted(t)).length,
     escalated: tickets.filter((t) => t.escalationLevel !== "None" && !isCompleted(t)).length,
     breached: tickets.filter((t) => getSLA(t, now).breached).length
   }), [tickets, now]);
@@ -637,6 +659,30 @@ export default function Support() {
     );
   };
 
+  const sendResponse = (event) => {
+    event.preventDefault();
+    const body = response.trim();
+    if (!selected || !body) return;
+    const date = new Date().toISOString();
+    setTickets((previous) => previous.map((ticket) => ticket.id === selected.id
+      ? {
+          ...ticket,
+          updatedAt: date,
+          messages: [...(ticket.messages || []), {
+            senderName: "Super Admin",
+            senderRole: "SUPER_ADMIN",
+            body,
+            createdAt: date
+          }],
+          history: [
+            ...(ticket.history || []),
+            { date, action: "Super Admin replied", details: "A response was added to the ticket conversation." }
+          ]
+        }
+      : ticket));
+    setResponse("");
+  };
+
   const startCreate = () => {
     setEditingId(null);
     setForm(emptyForm);
@@ -675,9 +721,10 @@ export default function Support() {
     } else {
       const nextId = Math.max(
         0,
-        ...tickets.map((ticket) =>
-          Number(ticket.id.replace(/\D/g, "")) || 0
-        )
+        ...tickets.map((ticket) => {
+          const match = /^TKT-(\d+)$/.exec(String(ticket.id));
+          return match ? Number(match[1]) : 0;
+        })
       ) + 1;
 
       const date = new Date().toISOString();
@@ -962,8 +1009,8 @@ export default function Support() {
             <StatCard title="Open Tickets" value={metrics.open} subtitle="Awaiting action" icon={AlertCircle} tone="amber" onClick={() => applyTicketFilter({ status: "Open" })} />
             <StatCard title="In Progress" value={metrics.progress} subtitle="Currently being handled" icon={Clock3} onClick={() => applyTicketFilter({ status: "In Progress" })} />
             <StatCard title="Resolved / Closed" value={metrics.resolved} subtitle="Completed support cases" icon={CheckCircle2} tone="green" onClick={() => applyTicketFilter({ status: "Completed" })} />
-            <StatCard title="Critical Tickets" value={metrics.critical} subtitle="Unresolved critical issues" icon={ShieldAlert} tone="red" onClick={() => applyTicketFilter({ priority: "Critical" })} />
-            <StatCard title="SLA Breaches" value={metrics.breached} subtitle="Based on configured demo deadlines" icon={AlertTriangle} tone="amber" onClick={() => applyTicketFilter({ special: "SLA Breaches" })} />
+            <StatCard title="Critical / Urgent Tickets" value={metrics.critical} subtitle="Unresolved critical and urgent issues" icon={ShieldAlert} tone="red" onClick={() => applyTicketFilter({ priority: "Urgent" })} />
+            <StatCard title="SLA Breaches" value={metrics.breached} subtitle="Based on configured resolution deadlines" icon={AlertTriangle} tone="amber" onClick={() => applyTicketFilter({ special: "SLA Breaches" })} />
           </div>
 
           <div className="sup-grid-two">
@@ -1568,6 +1615,7 @@ export default function Support() {
                 ["Ticket ID", selected.id],
                 ["Subject", selected.subject],
                 ["Organization", selected.company],
+                ...(selected.requesterName ? [["Submitted By", selected.requesterName]] : []),
                 ["Category", selected.category],
                 ["Priority", selected.priority],
                 ["Status", selected.status],
@@ -1587,6 +1635,47 @@ export default function Support() {
               <strong>Issue Description</strong>
               <p>{selected.description || "No description provided."}</p>
             </div>
+
+            {selected.stepsToReproduce && (
+              <div className="sup-description">
+                <strong>Steps to Reproduce</strong>
+                <p>{selected.stepsToReproduce}</p>
+              </div>
+            )}
+
+            <h3>Conversation</h3>
+            <div className="sup-events sup-conversation">
+              {(selected.messages || []).map((message, index) => (
+                <div className="sup-event" key={`${message.createdAt}-${index}`}>
+                  <span className="sup-event-icon"><MessageSquare size={16} /></span>
+                  <div>
+                    <strong>{message.senderName || (message.senderRole === "SUPER_ADMIN" ? "Super Admin" : "Admin")}</strong>
+                    <p>{message.body}</p>
+                    <small>{formatDate(message.createdAt)}</small>
+                  </div>
+                </div>
+              ))}
+              {!(selected.messages || []).length && (
+                <p className="sup-conversation-empty">No messages in this ticket conversation yet.</p>
+              )}
+            </div>
+
+            <form className="sup-response-form" onSubmit={sendResponse}>
+              <label>
+                Reply to ticket
+                <textarea
+                  rows={3}
+                  maxLength={3000}
+                  value={response}
+                  onChange={(event) => setResponse(event.target.value)}
+                  placeholder="Write a response for the requesting Admin..."
+                  required
+                />
+              </label>
+              <button className="sup-primary" type="submit">
+                <MessageSquare size={15} /> Send Response
+              </button>
+            </form>
 
             <h3>Ticket Activity</h3>
             <div className="sup-events">

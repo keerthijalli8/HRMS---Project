@@ -1,0 +1,404 @@
+.mod-admin .admin-help-page {
+  padding-bottom: 30px;
+}
+
+.mod-admin .help-demo-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 15px;
+  margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.mod-admin .help-demo-notice svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.mod-admin .help-demo-notice p {
+  margin: 0;
+}
+
+.mod-admin .help-demo-notice strong {
+  color: var(--ink);
+}
+
+.mod-admin .help-error {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, var(--line));
+  border-radius: 10px;
+  color: var(--bad);
+  font-size: 12px;
+}
+
+.mod-admin .help-ticket-section {
+  padding: 18px;
+}
+
+.mod-admin .help-ticket-section > .module-card-heading {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.mod-admin .help-ticket-section .module-card-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-admin .help-ticket-section .module-card-heading h2 svg {
+  color: var(--accent);
+}
+
+.mod-admin .help-ticket-count {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mod-admin .help-ticket-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(140px, 1fr));
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.mod-admin .help-ticket-filters .module-select {
+  min-width: 0;
+}
+
+.mod-admin .help-ticket-table {
+  min-width: 980px;
+}
+
+.mod-admin .help-ticket-table td {
+  vertical-align: middle;
+}
+
+.mod-admin .help-ticket-badge {
+  display: inline-flex;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.mod-admin .help-ticket-badge.priority-high,
+.mod-admin .help-ticket-badge.priority-urgent {
+  border-color: color-mix(in srgb, var(--bad) 35%, var(--line));
+  color: var(--bad);
+}
+
+.mod-admin .help-ticket-badge.priority-medium {
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
+  color: var(--warn);
+}
+
+.mod-admin .help-ticket-badge.status-open,
+.mod-admin .help-ticket-badge.status-in-progress {
+  color: var(--accent);
+}
+
+.mod-admin .help-ticket-badge.status-resolved,
+.mod-admin .help-ticket-badge.status-closed {
+  color: var(--good);
+}
+
+.mod-admin .help-view-button {
+  min-height: 32px;
+  padding: 6px 9px;
+  font-size: 10px;
+}
+
+.mod-admin .help-empty {
+  padding: 28px !important;
+  color: var(--muted);
+  text-align: center;
+}
+
+.mod-admin .help-modal-backdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--overlay-bg, rgba(2, 8, 23, 0.72));
+  backdrop-filter: blur(7px);
+}
+
+.mod-admin .help-modal {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 20px;
+}
+
+.mod-admin .help-modal .module-card-heading {
+  align-items: flex-start;
+  margin-bottom: 17px;
+}
+
+.mod-admin .help-modal .module-card-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.mod-admin .help-modal .module-card-heading h2 svg {
+  color: var(--accent);
+}
+
+.mod-admin .help-modal .module-card-heading p {
+  margin: 6px 0 0;
+}
+
+.mod-admin .help-close-button {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mod-admin .help-modal .module-form-grid {
+  gap: 13px;
+}
+
+.mod-admin .help-modal .module-form-field {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mod-admin .help-modal .module-form-field > span {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.mod-admin .help-modal .module-form-field b {
+  color: var(--bad);
+}
+
+.mod-admin .help-modal .module-form-field small {
+  font-weight: 500;
+}
+
+.mod-admin .help-form-full {
+  grid-column: 1 / -1;
+}
+
+.mod-admin .help-modal textarea.module-textarea {
+  min-height: 104px;
+  background: var(--input-bg, rgba(255, 255, 255, 0.055));
+}
+
+.mod-admin .help-modal .help-steps-textarea {
+  min-height: 78px;
+}
+
+.mod-admin .help-attachment-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.mod-admin .help-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.mod-admin .help-detail-modal {
+  width: min(820px, 100%);
+}
+
+.mod-admin .help-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mod-admin .help-detail-grid > div {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface2);
+}
+
+.mod-admin .help-detail-grid span,
+.mod-admin .help-detail-grid strong {
+  display: block;
+}
+
+.mod-admin .help-detail-grid span {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.mod-admin .help-detail-grid strong {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.mod-admin .help-detail-copy {
+  padding: 13px 0 0;
+}
+
+.mod-admin .help-detail-copy h3,
+.mod-admin .help-conversation h3,
+.mod-admin .help-history h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 13px;
+}
+
+.mod-admin .help-detail-copy p,
+.mod-admin .help-message p,
+.mod-admin .help-history-entry p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mod-admin .help-conversation,
+.mod-admin .help-history {
+  padding-top: 16px;
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+}
+
+.mod-admin .help-conversation h3 svg {
+  color: var(--accent);
+}
+
+.mod-admin .help-message,
+.mod-admin .help-history-entry {
+  padding: 11px 12px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface2);
+}
+
+.mod-admin .help-message.from-admin {
+  border-left: 3px solid var(--accent);
+}
+
+.mod-admin .help-message > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.mod-admin .help-message strong,
+.mod-admin .help-history-entry span {
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.mod-admin .help-message time,
+.mod-admin .help-history-entry time {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.mod-admin .help-no-messages {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mod-admin .help-reply-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding-top: 15px;
+}
+
+.mod-admin .help-reply-form .module-form-field {
+  flex: 1;
+}
+
+.mod-admin .help-reply-form textarea.module-textarea {
+  min-height: 74px;
+}
+
+.mod-admin .help-reply-form .module-button {
+  flex: 0 0 auto;
+}
+
+.mod-admin .help-access-denied {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 16px;
+  color: var(--bad);
+}
+
+.mod-admin .help-access-denied p {
+  margin: 0;
+}
+
+@media (max-width: 850px) {
+  .mod-admin .help-ticket-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .mod-admin .help-ticket-filters,
+  .mod-admin .help-detail-grid,
+  .mod-admin .help-modal .module-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mod-admin .help-form-full {
+    grid-column: auto;
+  }
+
+  .mod-admin .help-modal-backdrop {
+    padding: 10px;
+  }
+
+  .mod-admin .help-modal {
+    max-height: calc(100vh - 20px);
+    padding: 15px;
+  }
+
+  .mod-admin .help-reply-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

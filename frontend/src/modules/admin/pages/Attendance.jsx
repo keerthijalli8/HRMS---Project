@@ -11,6 +11,7 @@ import {
   Download,
   ChevronLeft,
   ChevronRight,
+  History,
   X,
   MapPin,
 } from "lucide-react";
@@ -281,6 +282,44 @@ const getStatusClass = (status) => {
   return status.toLowerCase().replace(/\s+/g, "-");
 };
 
+const getLatestSampleAttendanceDate = () => attendanceRecords.reduce(
+  (latest, record) => record.date > latest ? record.date : latest,
+  ""
+);
+
+const toSamplePunchTimestamp = (date, time) => {
+  const minutes = getClockMinutes(time);
+  if (minutes === null) return null;
+  const midnight = new Date(`${date}T00:00:00+05:30`).getTime();
+  return new Date(midnight + minutes * 60000).toISOString();
+};
+
+const buildSamplePunchHistory = () => {
+  const sampleDate = getLatestSampleAttendanceDate();
+  const locations = {
+    EMP001: { latitude: 12.9716, longitude: 77.5946 },
+    EMP002: { latitude: 12.9721, longitude: 77.5938 },
+    EMP004: { latitude: 12.9709, longitude: 77.5952 },
+    EMP008: { latitude: 12.973, longitude: 77.5929 },
+  };
+
+  return attendanceRecords
+    .filter((record) => record.date === sampleDate && record.checkIn !== "--")
+    .map((record) => {
+      const employee = employees.find((item) => item.id === record.employeeId);
+      const location = locations[record.employeeId] || null;
+      return {
+        ...record,
+        employeeName: employee?.name || record.employeeId,
+        department: employee?.department || "Unassigned",
+        checkIn: toSamplePunchTimestamp(record.date, record.checkIn),
+        checkOut: record.checkOut === "--" ? "" : toSamplePunchTimestamp(record.date, record.checkOut),
+        checkInLocation: location,
+        checkOutLocation: location,
+      };
+    });
+};
+
 const readPunchHistory = () => {
   try {
     const legacyRecords = Object.keys(localStorage)
@@ -300,7 +339,8 @@ const readPunchHistory = () => {
       .filter((record) => record?.checkIn);
     const currentRecords = readAttendanceRecords();
     const unique = new Map([...legacyRecords, ...currentRecords].map((record) => [`${record.date}:${record.employeeId}`, record]));
-    return [...unique.values()].sort((left, right) => `${right.date}:${right.employeeId}`.localeCompare(`${left.date}:${left.employeeId}`));
+    const records = unique.size ? [...unique.values()] : buildSamplePunchHistory();
+    return records.sort((left, right) => `${right.date}:${right.employeeId}`.localeCompare(`${left.date}:${left.employeeId}`));
   } catch (error) {
     console.error("Unable to read attendance history:", error);
     return [];
@@ -445,7 +485,31 @@ const buildAttendanceData = (liveRecords, overrides, settings) => {
 // ATTENDANCE COMPONENT
 // =============================================
 
-function Attendance() {
+const attendanceViews = {
+  home: {
+    title: "Attendance",
+    description: "Review attendance reports, daily records and employee history.",
+  },
+  report: {
+    title: "Attendance Daily Report",
+    description: "Review attendance by date, department and status.",
+  },
+  daily: {
+    title: "Daily Attendance",
+    description: "Employee attendance records for the selected date.",
+  },
+  history: {
+    title: "Attendance History",
+    description: "Saved check-in/out times, working hours and location history.",
+  },
+};
+
+function Attendance({ view = "home" }) {
+  const isHome = view === "home";
+  const isDailyReport = view === "report";
+  const isDailyAttendance = view === "daily";
+  const isAttendanceHistory = view === "history";
+  const page = attendanceViews[view] || attendanceViews.home;
   const navigate = useNavigate();
   const location = useLocation();
   const restoreState = location.state?.attendanceRestore || readAttendanceRestoreState();
@@ -478,6 +542,12 @@ function Attendance() {
     () => buildAttendanceData(liveAttendanceRecords, attendanceOverrides, attendanceSettings),
     [liveAttendanceRecords, attendanceOverrides, attendanceSettings]
   );
+  const todayDate = getDateKey(new Date());
+  const initialAttendanceDate = restoreState.selectedDate || (
+    attendanceData.some((record) => record.date === todayDate)
+      ? todayDate
+      : attendanceData.reduce((latest, record) => record.date > latest ? record.date : latest, "") || todayDate
+  );
 
   const overviewRows = useMemo(() => attendanceData.map((record) => {
     const employee = employeeDirectory.find((item) => item.id === record.employeeId);
@@ -509,11 +579,12 @@ function Attendance() {
   }, []);
 
   useEffect(() => {
+    if (!isHome) return undefined;
     const scrollY = Number(restoreState.scrollY);
     if (!Number.isFinite(scrollY)) return undefined;
     const frame = window.requestAnimationFrame(() => window.scrollTo(0, scrollY));
     return () => window.cancelAnimationFrame(frame);
-  }, [restoreState.scrollY]);
+  }, [isHome, restoreState.scrollY]);
 
   const historyDepartments = useMemo(() => [...new Set(punchHistory.filter((record) => employeeDirectory.some((employee) => employee.id === record.employeeId)).map((record) => record.department).filter(Boolean))].sort(), [punchHistory, employeeDirectory]);
   const filteredPunchHistory = useMemo(() => punchHistory.filter((record) => {
@@ -535,11 +606,11 @@ function Attendance() {
   }, [attendanceOverrides]);
 
   const [calendarMonth, setCalendarMonth] = useState(() => {
-    const selected = restoreState.selectedDate ? new Date(`${restoreState.selectedDate}T00:00:00`) : new Date();
+    const selected = new Date(`${initialAttendanceDate}T00:00:00`);
     return new Date(selected.getFullYear(), selected.getMonth(), 1);
   });
 
-  const [selectedDate, setSelectedDate] = useState(() => restoreState.selectedDate || getDateKey(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => initialAttendanceDate);
   const [holidayFormRequest, setHolidayFormRequest] = useState(0);
 
   const activeSummary = filter;
@@ -1111,39 +1182,99 @@ function Attendance() {
       {/* PAGE HEADER */}
 
       <div className="attendance-page-header">
-        <div>
-          <p>
-            Monitor daily attendance, monthly records and employee
-            attendance history.
-          </p>
-        </div>
+        {(isHome || isDailyReport) && (
+          <div>
+            <h1>{page.title}</h1>
+            <p>
+              {page.description}
+            </p>
+          </div>
+        )}
 
         <button
           type="button"
           className="attendance-download-btn"
-          onClick={() => navigate("/admin/hr-configuration")}
+          onClick={() => navigate(isHome ? "/admin/hr-configuration" : "/admin/attendance")}
         >
           <ChevronLeft size={17} />
-          Back to HR Configuration
+          {isHome ? "Back to HR Configuration" : "Back to Attendance"}
         </button>
 
-        <button
-          type="button"
-          className="attendance-download-btn"
-          onClick={downloadAttendance}
-        >
-          <Download size={17} />
-          Export CSV
-        </button>
+        {(isDailyReport || isDailyAttendance) && (
+          <button
+            type="button"
+            className="attendance-download-btn"
+            onClick={downloadAttendance}
+          >
+            <Download size={17} />
+            Export CSV
+          </button>
+        )}
       </div>
 
-      <nav className="attendance-section-nav" aria-label="Attendance sections">
-        <button type="button" className="active" onClick={() => document.getElementById("attendance-overview")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Overview</button>
-        <button type="button" onClick={() => document.getElementById("attendance-daily-records")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Daily Attendance</button>
-        <button type="button" onClick={() => document.getElementById("attendance-punch-history")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Punch History</button>
-      </nav>
+      {isHome && (
+        <section className="attendance-home-snapshot" aria-label="Attendance sample summary">
+          <div className="attendance-home-snapshot-heading">
+            <h2>Attendance Summary</h2>
+            <p>Records for {selectedDate}</p>
+          </div>
+          <div className="attendance-home-snapshot-stats">
+            {[
+              { label: "Total Records", value: selectedDateRecords.length },
+              { label: "Present", value: presentCount },
+              { label: "Late Arrivals", value: lateCount },
+              { label: "On Leave", value: leaveCount },
+            ].map((item) => (
+              <div className="attendance-home-snapshot-stat" key={item.label}>
+                <span>{item.label}</span>
+                <strong>{item.value}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <AttendanceOverview
+      {isHome && (
+        <nav className="attendance-kpi-grid" aria-label="Attendance pages">
+          {[
+            {
+              title: "Attendance Daily Report",
+              description: "View attendance summaries and reports by department, date and status.",
+              icon: CalendarDays,
+              path: "/admin/attendance/daily-report",
+            },
+            {
+              title: "Daily Attendance",
+              description: "Review and update employee attendance records for the day.",
+              icon: Clock,
+              path: "/admin/attendance/daily",
+            },
+            {
+              title: "Attendance History",
+              description: "Browse saved check-in/out times and attendance locations.",
+              icon: History,
+              path: "/admin/attendance/history",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                type="button"
+                className="attendance-kpi-card"
+                key={item.path}
+                onClick={() => navigate(item.path)}
+              >
+                <span className="attendance-kpi-icon"><Icon size={21} /></span>
+                <strong>{item.title}</strong>
+                <small>{item.description}</small>
+                <span className="attendance-kpi-link">Open page <ChevronRight size={15} /></span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {isDailyReport && <AttendanceOverview
         rows={filteredOverviewRows}
         allRows={overviewRows}
         departments={overviewDepartments}
@@ -1161,11 +1292,11 @@ function Attendance() {
         reset={() => { setOverviewDepartment("All"); setOverviewSearch(""); setOverviewFromDate(""); setOverviewToDate(""); setOverviewStatus("All"); }}
         onLocation={(location, type, timestamp) => setLocationDetails({ location, type, timestamp })}
         onDepartment={(department) => openAttendanceDetails("All", { date: "All", department })}
-      />
+      />}
 
       {/* SUMMARY CARDS */}
 
-      <div className="attendance-summary-cards manager-hr-summary-cards" aria-label="Manager and HR attendance summary">
+      {isDailyReport && <div className="attendance-summary-cards manager-hr-summary-cards" aria-label="Manager and HR attendance summary">
         {roleSummaryCards.map((card) => {
           const Icon = card.icon;
           const role = card.title === "Managers Present" ? "Manager" : card.title === "HR Present" ? "HR" : "All";
@@ -1176,9 +1307,9 @@ function Attendance() {
             <small>View details</small>
           </button>;
         })}
-      </div>
+      </div>}
 
-      <div className="attendance-summary-cards">
+      {isDailyReport && <div className="attendance-summary-cards">
         {summaryCards.map((card) => {
           const Icon = card.icon;
 
@@ -1209,9 +1340,9 @@ function Attendance() {
             </button>
           );
         })}
-      </div>
+      </div>}
 
-      <section className="attendance-alerts" aria-labelledby="attendance-alerts-title">
+      {isDailyReport && <section className="attendance-alerts" aria-labelledby="attendance-alerts-title">
         <div className="attendance-alerts-heading">
           <div>
             <h2 id="attendance-alerts-title">Attendance alerts</h2>
@@ -1239,11 +1370,11 @@ function Attendance() {
             </div>
           ))}
         </div>
-      </section>
+      </section>}
 
       {/* CLICKABLE SUMMARY DETAILS */}
 
-      {showSummaryDetails && (
+      {isDailyReport && showSummaryDetails && (
         <section
           style={{
             marginTop: "24px",
@@ -1554,7 +1685,7 @@ function Attendance() {
         </section>
       )}
 
-      <CompanyHolidayCalendar openHolidayRequest={holidayFormRequest} />
+      {isDailyReport && <CompanyHolidayCalendar openHolidayRequest={holidayFormRequest} />}
       {showLegacyCalendar && (
 
       <section className="attendance-calendar-card">
@@ -1770,7 +1901,7 @@ function Attendance() {
 
       {/* ATTENDANCE RECORDS TABLE */}
 
-      <section id="attendance-daily-records" className="attendance-records-card">
+      {isDailyAttendance && <section id="attendance-daily-records" className="attendance-records-card">
 
         <div className="attendance-records-header">
           <div>
@@ -1899,11 +2030,11 @@ function Attendance() {
           Showing {filteredRecords.length} of {selectedDateRecords.length} records
         </div>
 
-      </section>
+      </section>}
 
       {/* SAVED CHECK-IN HISTORY */}
 
-      <section id="attendance-punch-history" className="attendance-records-card">
+      {isAttendanceHistory && <section id="attendance-punch-history" className="attendance-records-card">
         <div className="attendance-records-header">
           <div>
             <h2>Attendance Punch History</h2>
@@ -2004,7 +2135,7 @@ function Attendance() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
       {locationDetails && <LocationDetailsModal details={locationDetails} onClose={() => setLocationDetails(null)} />}
 
