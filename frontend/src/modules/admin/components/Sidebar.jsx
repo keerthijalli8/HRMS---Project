@@ -9,7 +9,7 @@ import { BrandLogo } from "../../../components/BrandLogo.jsx";
 
 import "../style/Sidebar.css";
 
-export const ADMIN_NAV_GROUPS = [
+const menuGroups = [
     { title: "MAIN", items: [{ title: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard }] },
   { title: "ORGANIZATION MANAGEMENT", items: [
     { title: "Organization Profile", path: "/admin/organization", icon: Building2 },
@@ -54,7 +54,7 @@ function Sidebar() {
       </div>
       <nav className="sidebar-navigation" aria-label="Admin navigation">
         <div className="sidebar-menu">
-          {ADMIN_NAV_GROUPS.flatMap((group) => group.items).map((item) => {
+          {menuGroups.flatMap((group) => group.items).map((item) => {
             const Icon = item.icon;
             return <NavLink key={item.path} to={item.path} end={item.path === "/admin/dashboard"} className={({ isActive }) => isActive ? "active" : ""}>
               <Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{item.title}</span>
