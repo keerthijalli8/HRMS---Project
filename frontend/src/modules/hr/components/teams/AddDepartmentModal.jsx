@@ -32,17 +32,22 @@ export default function AddDepartmentModal({ isOpen, onClose, onSaved }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!name.trim()) {
+
+    // Safe trim checks to prevent "trim is not a function" errors
+    const trimmedName = typeof name === "string" ? name.trim() : String(name || "").trim();
+    if (!trimmedName) {
       setError("Department name is required.");
       return;
     }
 
+    const trimmedDesc = typeof description === "string" ? description.trim() : String(description || "").trim();
+
     setIsSubmitting(true);
     try {
-      const selectedHead = employees.find((e) => e.id === headId);
+      const selectedHead = employees.find((emp) => emp.id === headId);
       const res = addDepartment({
-        name: name.trim(),
-        description: description.trim(),
+        name: trimmedName,
+        description: trimmedDesc,
         icon,
         headName: selectedHead ? selectedHead.name : "",
         headId: headId || "",
@@ -78,8 +83,9 @@ export default function AddDepartmentModal({ isOpen, onClose, onSaved }) {
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-white/50 hover:bg-white/10 hover:text-white"
+            className="rounded-xl p-2 text-white/50 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <Icon name="x" className="h-5 w-5" />
           </button>
@@ -118,7 +124,7 @@ export default function AddDepartmentModal({ isOpen, onClose, onSaved }) {
                   key={item.id}
                   type="button"
                   onClick={() => setIcon(item.id)}
-                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 transition-all ${
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 transition-all cursor-pointer ${
                     icon === item.id
                       ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
                       : "border-white/10 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
@@ -155,7 +161,7 @@ export default function AddDepartmentModal({ isOpen, onClose, onSaved }) {
               <option value="">Select a Department Head...</option>
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
-                  {emp.name} ({emp.id}) &bull; {emp.department}
+                  {emp.name} ({emp.id}) • {emp.department}
                 </option>
               ))}
             </select>
@@ -165,14 +171,14 @@ export default function AddDepartmentModal({ isOpen, onClose, onSaved }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/70 hover:bg-white/10 hover:text-white"
+              className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-500/20 hover:brightness-110 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-500/20 hover:brightness-110 disabled:opacity-50 cursor-pointer"
             >
               <Icon name="plus" className="h-4 w-4" />
               <span>{isSubmitting ? "Creating..." : "Create Department"}</span>

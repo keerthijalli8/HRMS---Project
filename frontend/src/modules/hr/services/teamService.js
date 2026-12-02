@@ -241,13 +241,11 @@ export function getDepartmentEmployees(departmentId, filters = {}, page = 1, pag
     return { notFound: true, departmentId };
   }
 
-  // Filter employees belonging to this department
   const deptEmps = allEmployees.filter(e =>
     (e.dept || e.department || "").toLowerCase() === dept.name.toLowerCase() ||
     (e.dept || e.department || "").toLowerCase() === dept.id.toLowerCase()
   );
 
-  // Compute stat cards for this department
   const todayKey = getTodayDateKey();
   const effectiveAttendance = getEffectiveDayRecords(todayKey);
 
@@ -274,7 +272,6 @@ export function getDepartmentEmployees(departmentId, filters = {}, page = 1, pag
 
   const avgExperience = deptEmps.length > 0 ? (expSum / deptEmps.length).toFixed(1) : "0.0";
 
-  // Apply filters
   const {
     search = "",
     designation = "All",
@@ -318,7 +315,6 @@ export function getDepartmentEmployees(departmentId, filters = {}, page = 1, pag
     return true;
   });
 
-  // Sorting
   filtered.sort((a, b) => {
     if (sort === "name-asc") return (a.name || "").localeCompare(b.name || "");
     if (sort === "name-desc") return (b.name || "").localeCompare(a.name || "");
@@ -329,13 +325,11 @@ export function getDepartmentEmployees(departmentId, filters = {}, page = 1, pag
     return 0;
   });
 
-  // Pagination
   const p = Math.max(1, Number(page) || 1);
   const size = Math.max(1, Number(pageSize) || 12);
   const totalPages = Math.ceil(filtered.length / size) || 1;
   const paginated = filtered.slice((p - 1) * size, p * size);
 
-  // Department Head
   const headEmp = deptEmps.find(e => e.isDepartmentHead) || deptEmps[0] || null;
 
   return {
@@ -373,8 +367,6 @@ export function getDepartmentEmployees(departmentId, filters = {}, page = 1, pag
 
 export function getMainTLs() {
   const allEmployees = loadAllEmployees();
-
-  // Find Main TLs: role === "MAIN_TL" or reportingToId === null
   const mainTls = allEmployees.filter(e =>
     e.role === "MAIN_TL" || e.reportingToId === null || e.reportingToId === ""
   );
@@ -395,7 +387,6 @@ export function getMainTLs() {
   });
 }
 
-// Recursive subordinates collector
 export function getRecursiveSubordinates(parentId, allEmps = loadAllEmployees()) {
   let result = [];
   const direct = allEmps.filter(e => e.reportingToId === parentId);
@@ -406,7 +397,6 @@ export function getRecursiveSubordinates(parentId, allEmps = loadAllEmployees())
   return result;
 }
 
-// Return direct reports for a given TL (both sub-TLs and employees)
 export function getDirectReports(tlId) {
   const allEmployees = loadAllEmployees();
   const tl = allEmployees.find(e => e.id === tlId);
@@ -427,7 +417,6 @@ export function getDirectReports(tlId) {
   };
 }
 
-// Full Team Tree structure for Org Chart
 export function getTeamTree(mainTlId) {
   const allEmployees = loadAllEmployees();
   const root = allEmployees.find(e => e.id === mainTlId) || allEmployees.find(e => e.role === "MAIN_TL") || allEmployees[0];
@@ -463,25 +452,17 @@ export function normalizeEmployeeDetail(emp, isHr = false, hasFullAccess = false
   const status = typeof emp.status === "object" ? "Active" : String(emp.status || "Active");
   const mgr = typeof emp.mgr === "object" ? (emp.mgr?.name || "Executive Board") : String(emp.mgr || "Executive Board");
 
-  // Address normalization - guaranteed to be formatted string
   const formattedAddress = hasFullAccess ? formatAddress(emp.address, "Confidential (Private)") : "Confidential (Private)";
-
-  // Emergency contact normalization - guaranteed to be formatted string
   const formattedEmergency = hasFullAccess ? formatEmergencyContact(emp.emergencyContact, "Confidential") : "Confidential";
 
-  // Phone and personal details
   const phone = hasFullAccess ? String(emp.phone || "+91 98765 43210") : "+91 ••••• •••••";
   const dob = hasFullAccess ? String(emp.dob || "--") : "--";
 
-  // Salary normalization: calculate breakdown and guarantee salary is ALWAYS a string
-  // Salary is confidential: show it ONLY to HR/Admin, behind the existing "Unlock Confidential Salaries" flow.
-  // For other roles show "Restricted" and never put the salary object in the rendered output.
   let salaryString = "Restricted";
   let salaryBreakdown = null;
 
   if (isHr) {
     if (emp.salary && typeof emp.salary === "object") {
-      // emp.salary is an object with component keys { basic, hra, da, ... }
       const s = emp.salary;
       const basic = Number(s.basic) || 65000;
       const hra = Number(s.hra) || Math.round(basic * 0.50);
@@ -501,25 +482,10 @@ export function normalizeEmployeeDetail(emp, isHr = false, hasFullAccess = false
       salaryString = `₹${ctcLakhs} L`;
 
       salaryBreakdown = {
-        basic,
-        hra,
-        da,
-        conveyance,
-        medical,
-        special,
-        pf,
-        esi,
-        pt,
-        tds,
-        gross,
-        deductions,
-        net,
-        annualCtc,
-        annualCtcFormatted: salaryString
+        basic, hra, da, conveyance, medical, special, pf, esi, pt, tds, gross, deductions, net, annualCtc, annualCtcFormatted: salaryString
       };
     } else if (typeof emp.salary === "string" && emp.salary !== "Confidential" && emp.salary !== "Restricted") {
       salaryString = emp.salary;
-      // Derive standard Indian compensation components from annual CTC string e.g. "₹38.50 L"
       const match = emp.salary.match(/₹?([\d.]+)\s*L/);
       let annualCtc = 1800000;
       if (match) {
@@ -540,50 +506,20 @@ export function normalizeEmployeeDetail(emp, isHr = false, hasFullAccess = false
       const net = monthlyGross - deductions;
 
       salaryBreakdown = {
-        basic,
-        hra,
-        da,
-        conveyance,
-        medical,
-        special,
-        pf,
-        esi,
-        pt,
-        tds,
-        gross: monthlyGross,
-        deductions,
-        net,
-        annualCtc,
-        annualCtcFormatted: salaryString
+        basic, hra, da, conveyance, medical, special, pf, esi, pt, tds, gross: monthlyGross, deductions, net, annualCtc, annualCtcFormatted: salaryString
       };
     } else {
       salaryString = "₹18.00 L";
       salaryBreakdown = {
-        basic: 60000,
-        hra: 30000,
-        da: 6000,
-        conveyance: 1600,
-        medical: 1250,
-        special: 51150,
-        pf: 7200,
-        esi: 0,
-        pt: 200,
-        tds: 9750,
-        gross: 150000,
-        deductions: 17150,
-        net: 132850,
-        annualCtc: 1800000,
-        annualCtcFormatted: "₹18.00 L"
+        basic: 60000, hra: 30000, da: 6000, conveyance: 1600, medical: 1250, special: 51150, pf: 7200, esi: 0, pt: 200, tds: 9750, gross: 150000, deductions: 17150, net: 132850, annualCtc: 1800000, annualCtcFormatted: "₹18.00 L"
       };
     }
   }
 
-  // Skills
   const skills = Array.isArray(emp.skills)
     ? emp.skills.map(s => typeof s === "object" ? (s.name || s.title || String(s)) : String(s))
     : [];
 
-  // Certifications list with explicit fields
   let certificationsList = [];
   if (Array.isArray(emp.certifications)) {
     certificationsList = emp.certifications.map(c => {
@@ -604,7 +540,6 @@ export function normalizeEmployeeDetail(emp, isHr = false, hasFullAccess = false
     certificationsList = [{ name: emp.certifications.trim(), issuer: "" }];
   }
 
-  // Previous companies timeline list with explicit fields
   const previousCompanies = Array.isArray(emp.previousCompanies)
     ? emp.previousCompanies.map(c => ({
         company: typeof c === "object" ? (c.company || c.name || "-") : String(c),
@@ -613,7 +548,6 @@ export function normalizeEmployeeDetail(emp, isHr = false, hasFullAccess = false
       }))
     : [];
 
-  // Education list with explicit fields
   let educationList = [];
   if (Array.isArray(emp.education)) {
     educationList = emp.education.map(ed => {
@@ -670,8 +604,8 @@ export function normalizeEmployeeDetail(emp, isHr = false, hasFullAccess = false
     totalExperienceYears: Number(emp.totalExperienceYears) || 3,
     address: formattedAddress,
     emergencyContact: formattedEmergency,
-    salary: salaryString, // ALWAYS a safe primitive string
-    salaryBreakdown,      // Detailed component object for confidential table (HR only)
+    salary: salaryString,
+    salaryBreakdown,
     skills,
     certifications: certificationsList.map(c => c.name),
     certificationsList,
@@ -694,16 +628,13 @@ export function getEmployeeDetail(employeeId, viewer) {
     return { notFound: true, employeeId };
   }
 
-  // Access & Privacy Check
   const isHr = isHRorAdmin(viewer);
   const isSelf = String(viewer?.employeeId || viewer?.id || "").trim().toLowerCase() === String(emp.id || emp.employeeId || "").trim().toLowerCase();
   const isDirectManager = String(emp.reportingToId || "").trim().toLowerCase() === String(viewer?.employeeId || viewer?.id || "").trim().toLowerCase();
   const hasFullAccess = isHr || isSelf || isDirectManager;
 
-  // Normalized safe data (strictly restricting salary to HR/Admin)
   const safeData = normalizeEmployeeDetail(emp, isHr, hasFullAccess);
 
-  // Hierarchy chain up to Main TL
   const hierarchyChain = [];
   let currentParentId = emp.reportingToId;
   const visited = new Set([emp.id]);
@@ -724,7 +655,6 @@ export function getEmployeeDetail(employeeId, viewer) {
     }
   }
 
-  // Reporting TL info
   const reportingRaw = allEmployees.find(e => e.id === emp.reportingToId) || null;
   const reportingTL = reportingRaw ? {
     id: String(reportingRaw.id),
@@ -732,7 +662,6 @@ export function getEmployeeDetail(employeeId, viewer) {
     designation: typeof reportingRaw.designation === "object" ? (reportingRaw.designation?.title || "Lead") : String(reportingRaw.designation || "Lead")
   } : null;
 
-  // Monthly Attendance summary
   let attendanceSummary = null;
   try {
     const today = new Date();
@@ -764,7 +693,7 @@ export function validateHierarchyNoCycles(employeeId, targetReportingToId, allEm
   const visited = new Set([employeeId]);
 
   while (curr) {
-    if (visited.has(curr)) return false; // Cycle detected!
+    if (visited.has(curr)) return false;
     visited.add(curr);
     const parent = allEmps.find(e => e.id === curr);
     curr = parent?.reportingToId || null;
@@ -895,8 +824,7 @@ export function deleteEmployee(employeeId, currentUser) {
   const emp = list[idx];
   const nextList = list.filter((_, i) => i !== idx);
 
-  // Re-parent any direct reports to prevent orphans in hierarchy
-  const fallbackManagerId = "EMP-1042"; // Aarav Sharma
+  const fallbackManagerId = "EMP-1042";
   nextList.forEach(e => {
     if (e.reportingToId === emp.id || e.reportingToId === emp.employeeId) {
       e.reportingToId = fallbackManagerId;
@@ -922,17 +850,30 @@ export function deleteEmployee(employeeId, currentUser) {
   return { ok: true, employee: emp, message: `Permanently removed employee record for ${emp.name}.` };
 }
 
-export function addDepartment(name, icon = "briefcase") {
-  if (!name || !name.trim()) return { ok: false, error: "Department name is required." };
+// Fixed addDepartment function to safely handle both string arguments and options objects
+export function addDepartment(input, iconParam = "briefcase") {
+  const data = typeof input === "string" ? { name: input, icon: iconParam } : (input || {});
+  const rawName = data.name;
+
+  const cleanName = typeof rawName === "string" ? rawName.trim() : String(rawName || "").trim();
+  if (!cleanName) return { ok: false, error: "Department name is required." };
+
   const list = loadDepartmentsList();
-  const cleanName = name.trim();
   const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
   if (list.some(d => d.id === slug || d.name.toLowerCase() === cleanName.toLowerCase())) {
     return { ok: false, error: "A department with this name already exists." };
   }
 
-  const newDept = { id: slug, name: cleanName, icon };
+  const newDept = { 
+    id: slug, 
+    name: cleanName, 
+    icon: data.icon || "briefcase",
+    description: data.description || "",
+    headName: data.headName || "",
+    headId: data.headId || ""
+  };
+  
   list.push(newDept);
   saveDepartmentsList(list);
 

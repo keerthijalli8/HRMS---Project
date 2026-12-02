@@ -1,16 +1,13 @@
-
 import React, {
   useState,
   useMemo,
   useEffect,
-  useRef,
 } from 'react';
 
 import { useStore } from '../../context/StoreContext';
 import { Card } from '../shared/Card';
 import { Button } from '../shared/Button';
 import { StatusPill } from '../shared/StatusPill';
-import { Tag } from '../shared/Tag';
 import { Avatar } from '../shared/Avatar';
 import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
@@ -322,53 +319,19 @@ export function UserAccountsPage() {
   // ==========================================================
 
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [deptFilter, setDeptFilter] = useState('All');
+  const [locFilter, setLocFilter] = useState('All');
+  const [roleFilter, setRoleFilter] = useState('All');
+  const [sortField, setSortField] = useState('employeeId');
+  const [sortAsc, setSortAsc] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const [statusFilter, setStatusFilter] =
-    useState('All');
-
-  const [deptFilter, setDeptFilter] =
-    useState('All');
-
-  const [locFilter, setLocFilter] =
-    useState('All');
-
-  const [roleFilter, setRoleFilter] =
-    useState('All');
-
-  const [sortField, setSortField] =
-    useState('employeeId');
-
-  const [sortAsc, setSortAsc] =
-    useState(true);
-
-  const [page, setPage] =
-    useState(1);
-
-  const [pageSize, setPageSize] =
-    useState(10);
-
-  const [selectedIds, setSelectedIds] =
-    useState([]);
-
-  const [bulkAction, setBulkAction] =
-    useState('');
-
-  const [bulkResult, setBulkResult] =
-    useState('');
-
-  const [editingUser, setEditingUser] =
-    useState(null);
-
-  const [editError, setEditError] =
-    useState('');
-
-  const [selectedEmployeeId, setSelectedEmployeeId] =
-    useState(null);
-
-  const [confirmation, setConfirmation] =
-    useState(null);
-
-  const selectAllRef = useRef(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [editError, setEditError] = useState('');
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
 
   // ==========================================================
   // CURRENT ADMINISTRATOR PROTECTION
@@ -395,19 +358,15 @@ export function UserAccountsPage() {
   const summary = useMemo(() => {
     return {
       All: users.length,
-
       active: users.filter(
         user => normalize(user.status) === 'active'
       ).length,
-
       provisioning: users.filter(
         user => normalize(user.status) === 'provisioning'
       ).length,
-
       suspended: users.filter(
         user => normalize(user.status) === 'suspended'
       ).length,
-
       deactivated: users.filter(
         user => normalize(user.status) === 'deactivated'
       ).length,
@@ -415,31 +374,11 @@ export function UserAccountsPage() {
   }, [users]);
 
   const kpiItems = [
-    {
-      status: 'All',
-      label: 'Total Users',
-      icon: IconUsers,
-    },
-    {
-      status: 'active',
-      label: 'Active Accounts',
-      icon: IconCheck,
-    },
-    {
-      status: 'provisioning',
-      label: 'Provisioning',
-      icon: IconClock,
-    },
-    {
-      status: 'suspended',
-      label: 'Suspended',
-      icon: IconShield,
-    },
-    {
-      status: 'deactivated',
-      label: 'Deactivated',
-      icon: IconX,
-    },
+    { status: 'All', label: 'Total Users', icon: IconUsers },
+    { status: 'active', label: 'Active Accounts', icon: IconCheck },
+    { status: 'provisioning', label: 'Provisioning', icon: IconClock },
+    { status: 'suspended', label: 'Suspended', icon: IconShield },
+    { status: 'deactivated', label: 'Deactivated', icon: IconX },
   ];
 
   // ==========================================================
@@ -447,16 +386,12 @@ export function UserAccountsPage() {
   // ==========================================================
 
   const departments = useMemo(
-    () => uniqueValues(
-      users.map(user => user.department)
-    ),
+    () => uniqueValues(users.map(user => user.department)),
     [users]
   );
 
   const locations = useMemo(
-    () => uniqueValues(
-      users.map(user => user.location)
-    ),
+    () => uniqueValues(users.map(user => user.location)),
     [users]
   );
 
@@ -484,10 +419,7 @@ export function UserAccountsPage() {
 
   const roleNameMap = useMemo(
     () => Object.fromEntries(
-      roleProfiles.map(profile => [
-        profile.id,
-        profile.name,
-      ])
+      roleProfiles.map(profile => [profile.id, profile.name])
     ),
     [roleProfiles]
   );
@@ -498,15 +430,11 @@ export function UserAccountsPage() {
 
   const filteredUsers = useMemo(() => {
     const query = normalize(search);
-
-    const searchWords = query
-      .split(/\s+/)
-      .filter(Boolean);
+    const searchWords = query.split(/\s+/).filter(Boolean);
 
     return users
       .filter(user => {
-        const roleId =
-          user.adminRoleId || 'ROLE-006';
+        const roleId = user.adminRoleId || 'ROLE-006';
 
         const searchableText = [
           user.id,
@@ -525,10 +453,9 @@ export function UserAccountsPage() {
           .map(normalize)
           .join(' ');
 
-        const matchesSearch =
-          searchWords.every(word =>
-            searchableText.includes(word)
-          );
+        const matchesSearch = searchWords.every(word =>
+          searchableText.includes(word)
+        );
 
         const matchesStatus =
           statusFilter === 'All' ||
@@ -555,12 +482,7 @@ export function UserAccountsPage() {
         );
       })
       .sort((a, b) => {
-        const result = compareValues(
-          a,
-          b,
-          sortField
-        );
-
+        const result = compareValues(a, b, sortField);
         return sortAsc ? result : -result;
       });
   }, [
@@ -584,43 +506,23 @@ export function UserAccountsPage() {
     Math.ceil(filteredUsers.length / pageSize)
   );
 
-  const currentPage = Math.min(
-    page,
-    totalPages
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * pageSize;
+
+  const paginatedUsers = filteredUsers.slice(
+    startIndex,
+    startIndex + pageSize
   );
 
-  const startIndex =
-    (currentPage - 1) * pageSize;
-
-  const paginatedUsers =
-    filteredUsers.slice(
-      startIndex,
-      startIndex + pageSize
-    );
-
-  const firstVisible =
-    filteredUsers.length
-      ? startIndex + 1
-      : 0;
-
-  const lastVisible = Math.min(
-    startIndex + pageSize,
-    filteredUsers.length
-  );
+  const firstVisible = filteredUsers.length ? startIndex + 1 : 0;
+  const lastVisible = Math.min(startIndex + pageSize, filteredUsers.length);
 
   const pageNumbers = useMemo(() => {
     const start = Math.max(
       1,
-      Math.min(
-        currentPage - 2,
-        totalPages - 4
-      )
+      Math.min(currentPage - 2, totalPages - 4)
     );
-
-    const end = Math.min(
-      totalPages,
-      start + 4
-    );
+    const end = Math.min(totalPages, start + 4);
 
     return Array.from(
       { length: end - start + 1 },
@@ -630,21 +532,10 @@ export function UserAccountsPage() {
 
   useEffect(() => {
     setPage(1);
-    setSelectedIds([]);
-    setBulkAction('');
-    setBulkResult('');
-  }, [
-    search,
-    statusFilter,
-    deptFilter,
-    locFilter,
-    roleFilter,
-  ]);
+  }, [search, statusFilter, deptFilter, locFilter, roleFilter]);
 
   useEffect(() => {
-    setPage(previous =>
-      Math.min(previous, totalPages)
-    );
+    setPage(previous => Math.min(previous, totalPages));
   }, [totalPages]);
 
   // ==========================================================
@@ -652,11 +543,7 @@ export function UserAccountsPage() {
   // ==========================================================
 
   const handleStatusBadgeClick = status => {
-    setStatusFilter(previous =>
-      previous === status
-        ? 'All'
-        : status
-    );
+    setStatusFilter(previous => (previous === status ? 'All' : status));
   };
 
   const resetFilters = () => {
@@ -668,9 +555,6 @@ export function UserAccountsPage() {
     setSortField('employeeId');
     setSortAsc(true);
     setPage(1);
-    setSelectedIds([]);
-    setBulkAction('');
-    setBulkResult('');
   };
 
   const filtersApplied =
@@ -687,105 +571,7 @@ export function UserAccountsPage() {
       setSortField(field);
       setSortAsc(true);
     }
-
     setPage(1);
-  };
-
-  // ==========================================================
-  // ROW SELECTION
-  // ==========================================================
-
-  const selectedUsers = users.filter(
-    user =>
-      selectedIds.includes(user.id) &&
-      !isCurrentAdministrator(user)
-  );
-
-  const selectablePageUsers =
-    paginatedUsers.filter(
-      user => !isCurrentAdministrator(user)
-    );
-
-  const allPageSelected =
-    selectablePageUsers.length > 0 &&
-    selectablePageUsers.every(user =>
-      selectedIds.includes(user.id)
-    );
-
-  const somePageSelected =
-    selectablePageUsers.some(user =>
-      selectedIds.includes(user.id)
-    );
-
-  useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate =
-        somePageSelected && !allPageSelected;
-    }
-  }, [somePageSelected, allPageSelected]);
-
-  useEffect(() => {
-    const validIds = new Set(
-      users.map(user => user.id)
-    );
-
-    setSelectedIds(previous => {
-      const next = previous.filter(
-        id => validIds.has(id)
-      );
-
-      return next.length === previous.length
-        ? previous
-        : next;
-    });
-  }, [users]);
-
-  const toggleUserSelection = user => {
-    if (
-      !canUpdateUsers ||
-      isCurrentAdministrator(user)
-    ) {
-      return;
-    }
-
-    setSelectedIds(previous =>
-      previous.includes(user.id)
-        ? previous.filter(id => id !== user.id)
-        : [...previous, user.id]
-    );
-
-    setBulkResult('');
-  };
-
-  const toggleSelectAll = () => {
-    if (!canUpdateUsers) return;
-
-    const visibleIds = selectablePageUsers.map(
-      user => user.id
-    );
-
-    setSelectedIds(previous => {
-      if (allPageSelected) {
-        return previous.filter(
-          id => !visibleIds.includes(id)
-        );
-      }
-
-      return [
-        ...new Set([
-          ...previous,
-          ...visibleIds,
-        ]),
-      ];
-    });
-
-    setBulkResult('');
-  };
-
-  const clearSelection = () => {
-    setSelectedIds([]);
-    setBulkAction('');
-    setBulkResult('');
   };
 
   // ==========================================================
@@ -794,7 +580,6 @@ export function UserAccountsPage() {
 
   const openProvisionDrawer = () => {
     if (!canCreateUsers) return;
-
     setDrawerPayload(null);
     setActiveDrawer('new_user');
   };
@@ -803,13 +588,13 @@ export function UserAccountsPage() {
   // EMPLOYEE PROFILE
   // ==========================================================
 
-  const selectedEmployee = users.find(
-    user => user.id === selectedEmployeeId
+  const selectedEmployee = useMemo(
+    () => users.find(user => user.id === selectedEmployeeId) || null,
+    [users, selectedEmployeeId]
   );
 
   const openEmployeeProfile = user => {
-    if (!canReadUsers) return;
-
+    if (!canReadUsers || !user) return;
     setSelectedEmployeeId(user.id);
   };
 
@@ -825,22 +610,13 @@ export function UserAccountsPage() {
     if (!canUpdateUsers || !user) return;
 
     closeEmployeeProfile();
-
     setEditError('');
 
     setEditingUser({
       ...user,
-
-      adminRoleId:
-        user.adminRoleId || 'ROLE-006',
-
-      contactNumber:
-        user.contactNumber || '',
-
-      createdDate:
-        user.joiningDate ||
-        user.createdDate ||
-        '',
+      adminRoleId: user.adminRoleId || 'ROLE-006',
+      contactNumber: user.contactNumber || '',
+      createdDate: user.joiningDate || user.createdDate || '',
     });
   };
 
@@ -850,9 +626,7 @@ export function UserAccountsPage() {
   };
 
   useEffect(() => {
-    if (!editingUser || confirmation) {
-      return;
-    }
+    if (!editingUser || confirmation) return;
 
     const handleEscape = event => {
       if (event.key === 'Escape') {
@@ -861,16 +635,8 @@ export function UserAccountsPage() {
       }
     };
 
-    window.addEventListener(
-      'keydown',
-      handleEscape
-    );
-
-    return () =>
-      window.removeEventListener(
-        'keydown',
-        handleEscape
-      );
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
   }, [editingUser, confirmation]);
 
   const updateEditField = (field, value) => {
@@ -878,41 +644,23 @@ export function UserAccountsPage() {
       ...previous,
       [field]: value,
     }));
-
     setEditError('');
   };
 
   const saveEditedUser = event => {
     event.preventDefault();
+    if (!canUpdateUsers || !editingUser) return;
 
-    if (!canUpdateUsers || !editingUser) {
-      return;
-    }
-
-    const original = users.find(
-      user => user.id === editingUser.id
-    );
-
+    const original = users.find(user => user.id === editingUser.id);
     if (!original) {
       setEditError('Employee account no longer exists.');
       return;
     }
 
-    const name = String(
-      editingUser.name || ''
-    ).trim();
-
-    const email = normalize(
-      editingUser.email
-    );
-
-    const designation = String(
-      editingUser.role || ''
-    ).trim();
-
-    const phone = String(
-      editingUser.contactNumber || ''
-    ).trim();
+    const name = String(editingUser.name || '').trim();
+    const email = normalize(editingUser.email);
+    const designation = String(editingUser.role || '').trim();
+    const phone = String(editingUser.contactNumber || '').trim();
 
     if (!name) {
       setEditError('Full name is required.');
@@ -930,9 +678,7 @@ export function UserAccountsPage() {
         normalize(user.email) === email
       )
     ) {
-      setEditError(
-        'Another employee already uses this email address.'
-      );
+      setEditError('Another employee already uses this email address.');
       return;
     }
 
@@ -941,22 +687,13 @@ export function UserAccountsPage() {
       return;
     }
 
-    if (
-      phone &&
-      !/^[+\d][\d\s()-]{6,19}$/.test(phone)
-    ) {
+    if (phone && !/^[+\d][\d\s()-]{6,19}$/.test(phone)) {
       setEditError('Enter a valid contact number.');
       return;
     }
 
-    const joiningDate = String(
-      editingUser.createdDate || ''
-    ).trim();
-
-    if (
-      joiningDate &&
-      Number.isNaN(Date.parse(joiningDate))
-    ) {
+    const joiningDate = String(editingUser.createdDate || '').trim();
+    if (joiningDate && Number.isNaN(Date.parse(joiningDate))) {
       setEditError('Enter a valid joining date.');
       return;
     }
@@ -964,15 +701,10 @@ export function UserAccountsPage() {
     const updates = {
       name,
       email,
-
       department: editingUser.department,
-
       role: designation,
-
       location: editingUser.location,
-
       contactNumber: phone,
-
       createdDate: joiningDate,
       joiningDate,
     };
@@ -982,29 +714,17 @@ export function UserAccountsPage() {
       !isCurrentAdministrator(original) &&
       editingUser.adminRoleId !== original.adminRoleId
     ) {
-      if (
-        !roleProfiles.some(
-          role => role.id === editingUser.adminRoleId
-        )
-      ) {
+      if (!roleProfiles.some(role => role.id === editingUser.adminRoleId)) {
         setEditError('Select a valid assigned access role.');
         return;
       }
-
-      updates.adminRoleId =
-        editingUser.adminRoleId;
+      updates.adminRoleId = editingUser.adminRoleId;
     }
 
-    const result = updateUser(
-      original.id,
-      updates
-    );
+    const result = updateUser(original.id, updates);
 
     if (!actionSucceeded(result)) {
-      setEditError(
-        'Unable to save changes. Review the employee details.'
-      );
-
+      setEditError('Unable to save changes. Review the employee details.');
       return;
     }
 
@@ -1012,58 +732,23 @@ export function UserAccountsPage() {
   };
 
   // ==========================================================
-  // ASSIGNED ROLE MANAGEMENT
+  // ACCOUNT STATUS MANAGEMENT (DEACTIVATE / REACTIVATE)
   // ==========================================================
 
-  const handleRoleChange = (user, roleId) => {
-    if (
-      !canManageRoles ||
-      isCurrentAdministrator(user)
-    ) {
-      return;
-    }
-
-    if (
-      !roleProfiles.some(
-        profile => profile.id === roleId
-      )
-    ) {
-      showToast('Select a valid access role.');
-      return;
-    }
-
-    if (user.adminRoleId === roleId) {
-      return;
-    }
-
-    updateUser(user.id, {
-      adminRoleId: roleId,
-    });
-  };
-
-  // ==========================================================
-  // ACCOUNT STATUS MANAGEMENT
-  // ==========================================================
-
-  const requestStatusChange = (
-    user,
-    newStatus
-  ) => {
+  const requestStatusChange = (user, newStatus) => {
     if (!canUpdateUsers || !user) return;
 
     if (isCurrentAdministrator(user)) {
-      showToast(
-        'You cannot change your active administrator account status.'
-      );
-
+      showToast('You cannot change your active administrator account status.');
       return;
     }
 
-    if (user.status === newStatus) {
+    if (normalize(user.status) === normalize(newStatus)) {
       return;
     }
 
-    closeEmployeeProfile();
+    const targetUserId = user.id;
+    const targetUserName = user.name;
 
     const actionLabels = {
       active: 'Reactivate',
@@ -1071,17 +756,12 @@ export function UserAccountsPage() {
       deactivated: 'Deactivate',
     };
 
-    const actionLabel =
-      actionLabels[newStatus] || 'Update';
+    const actionLabel = actionLabels[newStatus] || 'Update';
 
     let message =
-      `Change ${user.name}'s account status to ${getStatusLabel(newStatus)}?`;
+      `Change ${targetUserName}'s account status to ${getStatusLabel(newStatus)}?`;
 
-    if (
-      ['suspended', 'deactivated'].includes(
-        newStatus
-      )
-    ) {
+    if (['suspended', 'deactivated'].includes(newStatus)) {
       message +=
         ' Recorded application access will be revoked, local session records removed, and assigned assets marked for return.';
     }
@@ -1093,16 +773,14 @@ export function UserAccountsPage() {
 
     setConfirmation({
       title: `${actionLabel} Account`,
-
       message,
-
       confirmLabel: `${actionLabel} Account`,
-
-      onConfirm: () =>
-        setUserStatus(
-          user.id,
-          newStatus
-        ),
+      onConfirm: () => {
+        const res = setUserStatus(targetUserId, newStatus);
+        if (actionSucceeded(res)) {
+          closeEmployeeProfile();
+        }
+      },
     });
   };
 
@@ -1114,127 +792,28 @@ export function UserAccountsPage() {
     if (!canDeleteUsers || !user) return;
 
     if (isCurrentAdministrator(user)) {
-      showToast(
-        'You cannot delete your active administrator account.'
-      );
-
+      showToast('You cannot delete your active administrator account.');
       return;
     }
-
-    closeEmployeeProfile();
 
     if (Number(user.deviceCount || 0) > 0) {
-      showToast(
-        'Return all assigned assets before deleting this employee account.'
-      );
-
+      showToast('Return all assigned assets before deleting this employee account.');
       return;
     }
 
+    const targetUserId = user.id;
+    const targetUserName = user.name;
+
     setConfirmation({
-      title: `Delete User: ${user.name}`,
-
+      title: `Delete User: ${targetUserName}`,
       message:
-        `Remove ${user.name}'s account and recorded application access? Historical operational records may remain.`,
-
+        `Remove ${targetUserName}'s account and recorded application access? Historical operational records may remain.`,
       confirmLabel: 'Delete User',
-
-      onConfirm: () => deleteUser(user.id),
-    });
-  };
-
-  // ==========================================================
-  // BULK ACCOUNT STATUS ACTIONS
-  // ==========================================================
-
-  const requestBulkAction = () => {
-    if (!canUpdateUsers) return;
-
-    if (!selectedUsers.length) {
-      showToast('Select at least one employee account.');
-      return;
-    }
-
-    if (
-      ![
-        'active',
-        'suspended',
-        'deactivated',
-      ].includes(bulkAction)
-    ) {
-      showToast('Select a bulk action.');
-      return;
-    }
-
-    const targetStatus = bulkAction;
-
-    const eligibleUsers = selectedUsers.filter(
-      user =>
-        user.status !== targetStatus &&
-        !isCurrentAdministrator(user)
-    );
-
-    if (!eligibleUsers.length) {
-      showToast(
-        'Selected accounts already have this status.'
-      );
-
-      return;
-    }
-
-    const actionLabels = {
-      active: 'Reactivate',
-      suspended: 'Suspend',
-      deactivated: 'Deactivate',
-    };
-
-    const label = actionLabels[targetStatus];
-
-    const description =
-      targetStatus === 'active'
-        ? 'Application permissions must be restored separately.'
-        : 'Recorded application access will be revoked and assigned assets marked for return.';
-
-    setConfirmation({
-      title: `${label} ${eligibleUsers.length} Account(s)`,
-
-      message:
-        `${label} the selected employee accounts? ${description}`,
-
-      confirmLabel: `${label} Accounts`,
-
       onConfirm: () => {
-        let completed = 0;
-        const failedIds = [];
-
-        eligibleUsers.forEach(user => {
-          const result = setUserStatus(
-            user.id,
-            targetStatus
-          );
-
-          if (actionSucceeded(result)) {
-            completed += 1;
-          } else {
-            failedIds.push(user.id);
-          }
-        });
-
-        const skipped =
-          selectedUsers.length -
-          eligibleUsers.length;
-
-        setSelectedIds(failedIds);
-
-        setBulkAction('');
-
-        setBulkResult(
-          `${completed} account(s) updated. ` +
-          `${failedIds.length} failed. ` +
-          `${skipped} unchanged.`
-        );
-
-        return failedIds.length === 0;
+        const res = deleteUser(targetUserId);
+        if (actionSucceeded(res)) {
+          closeEmployeeProfile();
+        }
       },
     });
   };
@@ -1245,24 +824,15 @@ export function UserAccountsPage() {
 
   const confirmAction = () => {
     const action = confirmation?.onConfirm;
-
     setConfirmation(null);
 
-    if (typeof action !== 'function') {
-      return;
-    }
+    if (typeof action !== 'function') return;
 
     try {
       action();
     } catch (error) {
-      console.error(
-        'Account action failed:',
-        error
-      );
-
-      showToast(
-        'Unable to complete the requested account action.'
-      );
+      console.error('Account action failed:', error);
+      showToast('Unable to complete the requested account action.');
     }
   };
 
@@ -1288,19 +858,8 @@ export function UserAccountsPage() {
         className="inline-flex items-center gap-1 hover:text-ink transition-colors cursor-pointer"
       >
         {label}
-
-        <span
-          className={
-            sortField === field
-              ? 'text-accent'
-              : 'text-muted/50'
-          }
-        >
-          {sortField === field
-            ? sortAsc
-              ? '↑'
-              : '↓'
-            : '↕'}
+        <span className={sortField === field ? 'text-accent' : 'text-muted/50'}>
+          {sortField === field ? (sortAsc ? '↑' : '↓') : '↕'}
         </span>
       </button>
     </th>
@@ -1315,7 +874,6 @@ export function UserAccountsPage() {
       <Card title="User Accounts Restricted">
         <div className="py-8 flex flex-col items-center text-center gap-3">
           <IconShield className="w-8 h-8 text-muted" />
-
           <p className="text-[13px] text-muted">
             Your active role does not have permission
             to view employee accounts.
@@ -1335,12 +893,9 @@ export function UserAccountsPage() {
       className="flex flex-col gap-5 w-full min-w-0 animate-in fade-in-50 duration-150"
     >
 
-      {/* =====================================================
-          PAGE HEADER
-      ====================================================== */}
+      {/* PAGE HEADER */}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-
         <div className="min-w-0">
           <p className="text-[12.5px] text-muted">
             Provision, manage and monitor employee platform accounts.
@@ -1357,15 +912,11 @@ export function UserAccountsPage() {
             Provision User
           </Button>
         )}
-
       </div>
 
-      {/* =====================================================
-          DYNAMIC CLICKABLE KPIs
-      ====================================================== */}
+      {/* DYNAMIC CLICKABLE KPIs */}
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-
         {kpiItems.map(item => (
           <AccountKPI
             key={item.status}
@@ -1374,17 +925,12 @@ export function UserAccountsPage() {
             icon={item.icon}
             value={summary[item.status]}
             selected={statusFilter === item.status}
-            onClick={() =>
-              handleStatusBadgeClick(item.status)
-            }
+            onClick={() => handleStatusBadgeClick(item.status)}
           />
         ))}
-
       </div>
 
-      {/* =====================================================
-          EMPLOYEE DIRECTORY
-      ====================================================== */}
+      {/* EMPLOYEE DIRECTORY */}
 
       <Card
         id="widget-accounts"
@@ -1396,24 +942,18 @@ export function UserAccountsPage() {
         {/* SEARCH AND FILTER TOOLBAR */}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-
           <div className="flex flex-wrap items-center gap-2">
 
             <div className="relative w-full sm:w-64">
-
               <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
-
               <input
                 type="text"
                 value={search}
-                onChange={event =>
-                  setSearch(event.target.value)
-                }
+                onChange={event => setSearch(event.target.value)}
                 placeholder="Search name, email, ID..."
                 aria-label="Search employee accounts"
                 className="w-full pl-8 pr-8 py-2 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink placeholder:text-muted focus:outline-none focus:border-accent"
               />
-
               {search && (
                 <button
                   type="button"
@@ -1425,100 +965,59 @@ export function UserAccountsPage() {
                   <IconX className="w-3.5 h-3.5" />
                 </button>
               )}
-
             </div>
-
-            {/* DEPARTMENT FILTER */}
 
             <select
               value={deptFilter}
-              onChange={event =>
-                setDeptFilter(event.target.value)
-              }
+              onChange={event => setDeptFilter(event.target.value)}
               aria-label="Filter by department"
               className={FILTER_CLASS}
             >
-              <option value="All">
-                All Departments
-              </option>
-
+              <option value="All">All Departments</option>
               {departments.map(department => (
-                <option
-                  key={department}
-                  value={department}
-                >
+                <option key={department} value={department}>
                   {department}
                 </option>
               ))}
             </select>
 
-            {/* LOCATION FILTER */}
-
             <select
               value={locFilter}
-              onChange={event =>
-                setLocFilter(event.target.value)
-              }
+              onChange={event => setLocFilter(event.target.value)}
               aria-label="Filter by location"
               className={FILTER_CLASS}
             >
-              <option value="All">
-                All Locations
-              </option>
-
+              <option value="All">All Locations</option>
               {locations.map(location => (
-                <option
-                  key={location}
-                  value={location}
-                >
+                <option key={location} value={location}>
                   {location}
                 </option>
               ))}
             </select>
 
-            {/* ROLE FILTER */}
-
             <select
               value={roleFilter}
-              onChange={event =>
-                setRoleFilter(event.target.value)
-              }
+              onChange={event => setRoleFilter(event.target.value)}
               aria-label="Filter by access role"
               className={FILTER_CLASS}
             >
-              <option value="All">
-                All Roles
-              </option>
-
+              <option value="All">All Roles</option>
               {roleProfiles.map(role => (
-                <option
-                  key={role.id}
-                  value={role.id}
-                >
+                <option key={role.id} value={role.id}>
                   {role.name}
                 </option>
               ))}
             </select>
 
-            {/* STATUS FILTER */}
-
             <select
               value={statusFilter}
-              onChange={event =>
-                setStatusFilter(event.target.value)
-              }
+              onChange={event => setStatusFilter(event.target.value)}
               aria-label="Filter by account status"
               className={FILTER_CLASS}
             >
-              <option value="All">
-                All Statuses
-              </option>
-
+              <option value="All">All Statuses</option>
               {STATUS_OPTIONS.map(status => (
-                <option
-                  key={status.value}
-                  value={status.value}
-                >
+                <option key={status.value} value={status.value}>
                   {status.label}
                 </option>
               ))}
@@ -1536,96 +1035,9 @@ export function UserAccountsPage() {
               Reset Filters
             </Button>
           )}
-
         </div>
 
-        {/* ===================================================
-            BULK ACTIONS TOOLBAR
-        ==================================================== */}
-
-        {canUpdateUsers && selectedUsers.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-accent/5 border border-accent/30">
-
-            <div className="flex items-center gap-2">
-
-              <IconCheck className="w-4 h-4 text-accent" />
-
-              <span className="text-[13px] font-semibold text-accent">
-                {selectedUsers.length} selected
-              </span>
-
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-
-              <select
-                value={bulkAction}
-                onChange={event =>
-                  setBulkAction(event.target.value)
-                }
-                aria-label="Select bulk account action"
-                className={FILTER_CLASS}
-              >
-                <option value="">
-                  Select Bulk Action
-                </option>
-
-                <option value="active">
-                  Activate Accounts
-                </option>
-
-                <option value="suspended">
-                  Suspend Accounts
-                </option>
-
-                <option value="deactivated">
-                  Deactivate Accounts
-                </option>
-              </select>
-
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={!bulkAction}
-                onClick={requestBulkAction}
-              >
-                Apply
-              </Button>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={clearSelection}
-              >
-                Clear Selection
-              </Button>
-
-            </div>
-
-          </div>
-        )}
-
-        {bulkResult && (
-          <div
-            role="status"
-            className="flex justify-between gap-3 p-3 rounded-lg border border-line bg-surface2/40 text-[12px] text-ink"
-          >
-            <span>{bulkResult}</span>
-
-            <button
-              type="button"
-              onClick={() => setBulkResult('')}
-              aria-label="Dismiss bulk action result"
-              className="text-muted hover:text-ink cursor-pointer"
-            >
-              <IconX className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* ===================================================
-            EMPLOYEE TABLE
-        ==================================================== */}
+        {/* EMPLOYEE TABLE */}
 
         {filteredUsers.length === 0 ? (
           <EmptyState
@@ -1648,168 +1060,37 @@ export function UserAccountsPage() {
           />
         ) : (
           <div className="overflow-x-auto -mx-1 mt-1">
-
-            <table className="user-accounts-table w-full text-left border-collapse min-w-[1760px]">
-
+            <table className="user-accounts-table w-full text-left border-collapse min-w-[1400px]">
               <thead>
                 <tr className="border-b border-line text-muted font-bold text-[11px] uppercase tracking-wider">
-
-                  {canUpdateUsers && (
-                    <th
-                      scope="col"
-                      className={`${HEADER_CLASS} w-10`}
-                    >
-                      <input
-                        ref={selectAllRef}
-                        type="checkbox"
-                        checked={allPageSelected}
-                        onChange={toggleSelectAll}
-                        disabled={!selectablePageUsers.length}
-                        aria-label="Select all eligible users on this page"
-                        style={{
-                          accentColor: 'var(--accent)',
-                        }}
-                        className="w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
-                      />
-                    </th>
-                  )}
-
-                  <th
-                    scope="col"
-                    className={HEADER_CLASS}
-                  >
-                    No.
-                  </th>
-
-                  <th
-                    scope="col"
-                    className={HEADER_CLASS}
-                  >
-                    User ID
-                  </th>
-
-                  {sortableHeader(
-                    'Employee ID',
-                    'employeeId'
-                  )}
-
-                  {sortableHeader(
-                    'Name',
-                    'name'
-                  )}
-
-                  <th
-                    scope="col"
-                    className={HEADER_CLASS}
-                  >
-                    Email
-                  </th>
-
-                  {sortableHeader(
-                    'Department',
-                    'department'
-                  )}
-
-                  {sortableHeader(
-                    'Designation',
-                    'role'
-                  )}
-
-                  {sortableHeader(
-                    'Location',
-                    'location'
-                  )}
-
-                  {sortableHeader(
-                    'Account Status',
-                    'status'
-                  )}
-
-                  <th
-                    scope="col"
-                    className={HEADER_CLASS}
-                  >
-                    Assigned Role
-                  </th>
-
-                  {sortableHeader(
-                    'Devices',
-                    'deviceCount'
-                  )}
-
-                  <th
-                    scope="col"
-                    className={HEADER_CLASS}
-                  >
-                    Actions
-                  </th>
-
+                  <th scope="col" className={HEADER_CLASS}>No.</th>
+                  <th scope="col" className={HEADER_CLASS}>User ID</th>
+                  {sortableHeader('Employee ID', 'employeeId')}
+                  {sortableHeader('Name', 'name')}
+                  <th scope="col" className={HEADER_CLASS}>Email</th>
+                  {sortableHeader('Department', 'department')}
+                  {sortableHeader('Designation', 'role')}
+                  {sortableHeader('Location', 'location')}
+                  {sortableHeader('Account Status', 'status')}
+                  <th scope="col" className={HEADER_CLASS}>Assigned Role</th>
+                  {sortableHeader('Devices', 'deviceCount')}
+                  <th scope="col" className={HEADER_CLASS}>Actions</th>
                 </tr>
               </thead>
 
               <tbody>
-
                 {paginatedUsers.map((user, index) => {
-                  const ownAccount =
-                    isCurrentAdministrator(user);
-
-                  const isSelected =
-                    selectedIds.includes(user.id);
-
-                  const roleId =
-                    user.adminRoleId || 'ROLE-006';
-
-                  const currentRoleExists =
-                    roleProfiles.some(
-                      profile => profile.id === roleId
-                    );
+                  const ownAccount = isCurrentAdministrator(user);
+                  const roleId = user.adminRoleId || 'ROLE-006';
+                  const assignedRoleName =
+                    roleNameMap[roleId] || 'Unassigned Role';
 
                   return (
                     <tr
                       key={user.id}
-                      onClick={() =>
-                        openEmployeeProfile(user)
-                      }
-                      className={`h-[58px] border-b border-dashed border-line transition-colors cursor-pointer group ${
-                        isSelected
-                          ? 'bg-accent/5'
-                          : 'hover:bg-surface2/60'
-                      }`}
+                      onClick={() => openEmployeeProfile(user)}
+                      className="h-[58px] border-b border-dashed border-line transition-colors cursor-pointer group hover:bg-surface2/60"
                     >
-
-                      {/* ROW SELECTION */}
-
-                      {canUpdateUsers && (
-                        <td
-                          className={CELL_CLASS}
-                          onClick={event =>
-                            event.stopPropagation()
-                          }
-                        >
-                          <input
-                            type="checkbox"
-                            checked={
-                              isSelected &&
-                              !ownAccount
-                            }
-                            disabled={ownAccount}
-                            onChange={() =>
-                              toggleUserSelection(user)
-                            }
-                            aria-label={`Select ${user.name}`}
-                            title={
-                              ownAccount
-                                ? 'Current administrator account is protected'
-                                : `Select ${user.name}`
-                            }
-                            style={{
-                              accentColor: 'var(--accent)',
-                            }}
-                            className="w-4 h-4 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                          />
-                        </td>
-                      )}
-
                       <td className={`${CELL_CLASS} text-muted font-data`}>
                         {startIndex + index + 1}
                       </td>
@@ -1827,10 +1108,7 @@ export function UserAccountsPage() {
                         {user.employeeId || '—'}
                       </td>
 
-                      {/* EMPLOYEE NAME */}
-
                       <td className={CELL_CLASS}>
-
                         <button
                           type="button"
                           onClick={event => {
@@ -1839,29 +1117,22 @@ export function UserAccountsPage() {
                           }}
                           className="flex items-center gap-2.5 text-left cursor-pointer"
                         >
-
                           <Avatar
                             name={user.name}
                             src={user.avatarUrl}
                             size={30}
                           />
-
                           <div className="flex flex-col min-w-0">
-
                             <span className="font-semibold text-ink group-hover:text-accent transition-colors whitespace-nowrap">
                               {user.name}
                             </span>
-
                             {ownAccount && (
                               <span className="text-[10px] text-accent">
                                 Current Administrator
                               </span>
                             )}
-
                           </div>
-
                         </button>
-
                       </td>
 
                       <td className={`${CELL_CLASS} text-muted font-data`}>
@@ -1877,8 +1148,8 @@ export function UserAccountsPage() {
                         {user.department}
                       </td>
 
-                      <td className={CELL_CLASS}>
-                        <Tag>{user.role}</Tag>
+                      <td className={`${CELL_CLASS} text-ink whitespace-nowrap`}>
+                        {user.role || '—'}
                       </td>
 
                       <td className={`${CELL_CLASS} text-muted whitespace-nowrap`}>
@@ -1889,79 +1160,24 @@ export function UserAccountsPage() {
                         <StatusPill status={user.status} />
                       </td>
 
-                      {/* ASSIGNED ROLE */}
-
-                      <td
-                        className={CELL_CLASS}
-                        onClick={event =>
-                          event.stopPropagation()
-                        }
-                      >
-                        <select
-                          value={roleId}
-                          aria-label={`Assigned role for ${user.name}`}
-                          disabled={
-                            !canManageRoles ||
-                            ownAccount
-                          }
-                          onChange={event =>
-                            handleRoleChange(
-                              user,
-                              event.target.value
-                            )
-                          }
-                          title={
-                            ownAccount
-                              ? 'Current administrator role is protected'
-                              : !canManageRoles
-                                ? 'Role update permission required'
-                                : 'Change assigned role'
-                          }
-                          className="w-full min-w-[145px] max-w-[190px] px-2 py-1.5 rounded-lg bg-surface2 border border-line text-ink text-[12px] focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-
-                          {!currentRoleExists && (
-                            <option value={roleId}>
-                              {roleNameMap[roleId] || 'Unassigned Role'}
-                            </option>
-                          )}
-
-                          {roleProfiles.map(profile => (
-                            <option
-                              key={profile.id}
-                              value={profile.id}
-                            >
-                              {profile.name}
-                            </option>
-                          ))}
-
-                        </select>
+                      <td className={`${CELL_CLASS} text-ink whitespace-nowrap font-medium`}>
+                        {assignedRoleName}
                       </td>
-
-                      {/* DYNAMIC DEVICE COUNT */}
 
                       <td className={`${CELL_CLASS} font-data text-accent font-semibold text-center`}>
                         {Number(user.deviceCount || 0)}
                       </td>
 
-                      {/* ACCOUNT ACTIONS */}
-
                       <td
                         className={CELL_CLASS}
-                        onClick={event =>
-                          event.stopPropagation()
-                        }
+                        onClick={event => event.stopPropagation()}
                       >
-
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-
                           <Button
                             variant="secondary"
                             size="sm"
                             className="!px-2 !py-1 !text-[11px]"
-                            onClick={() =>
-                              openEmployeeProfile(user)
-                            }
+                            onClick={() => openEmployeeProfile(user)}
                           >
                             View
                           </Button>
@@ -1971,162 +1187,57 @@ export function UserAccountsPage() {
                               variant="secondary"
                               size="sm"
                               className="!px-2 !py-1 !text-[11px]"
-                              onClick={() =>
-                                openEditUser(user)
-                              }
+                              onClick={() => openEditUser(user)}
                             >
                               Edit
                             </Button>
                           )}
-
-                          {canUpdateUsers &&
-                            !ownAccount &&
-                            (
-                              user.status === 'active' ||
-                              user.status === 'provisioning'
-                            ) && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                className="!px-2 !py-1 !text-[11px] !text-warn"
-                                onClick={() =>
-                                  requestStatusChange(
-                                    user,
-                                    'suspended'
-                                  )
-                                }
-                              >
-                                Suspend
-                              </Button>
-                            )}
-
-                          {canUpdateUsers &&
-                            !ownAccount &&
-                            (
-                              user.status === 'suspended' ||
-                              user.status === 'deactivated' ||
-                              user.status === 'provisioning'
-                            ) && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                className="!px-2 !py-1 !text-[11px] !text-good"
-                                onClick={() =>
-                                  requestStatusChange(
-                                    user,
-                                    'active'
-                                  )
-                                }
-                              >
-                                {user.status === 'provisioning'
-                                  ? 'Activate'
-                                  : 'Reactivate'}
-                              </Button>
-                            )}
-
-                          {canUpdateUsers &&
-                            !ownAccount &&
-                            user.status !== 'deactivated' && (
-                              <Button
-                                variant="danger"
-                                size="sm"
-                                className="!px-2 !py-1 !text-[11px]"
-                                onClick={() =>
-                                  requestStatusChange(
-                                    user,
-                                    'deactivated'
-                                  )
-                                }
-                              >
-                                Deactivate
-                              </Button>
-                            )}
-
-                          {canDeleteUsers &&
-                            !ownAccount && (
-                              <Button
-                                variant="danger"
-                                size="sm"
-                                className="!px-2 !py-1 !text-[11px]"
-                                onClick={() =>
-                                  requestDeleteUser(user)
-                                }
-                              >
-                                Delete
-                              </Button>
-                            )}
-
                         </div>
-
                       </td>
-
                     </tr>
                   );
                 })}
-
               </tbody>
-
             </table>
-
           </div>
         )}
 
-        {/* ===================================================
-            PAGINATION
-        ==================================================== */}
+        {/* PAGINATION */}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-
           <div className="flex flex-wrap items-center gap-3">
-
-            <span
-              aria-live="polite"
-              className="text-[12px] text-muted"
-            >
+            <span aria-live="polite" className="text-[12px] text-muted">
               Showing{' '}
               <strong className="text-ink">
                 {firstVisible}–{lastVisible}
-              </strong>
-              {' '}of{' '}
+              </strong>{' '}
+              of{' '}
               <strong className="text-ink">
                 {filteredUsers.length}
-              </strong>
-              {' '}accounts
+              </strong>{' '}
+              accounts
             </span>
 
             <label className="flex items-center gap-2 text-[11.5px] text-muted">
-
               Rows per page
-
               <select
                 value={pageSize}
                 onChange={event => {
-                  setPageSize(
-                    Number(event.target.value)
-                  );
-
+                  setPageSize(Number(event.target.value));
                   setPage(1);
                 }}
                 className={FILTER_CLASS}
               >
-
                 {PAGE_SIZE_OPTIONS.map(size => (
-                  <option
-                    key={size}
-                    value={size}
-                  >
+                  <option key={size} value={size}>
                     {size}
                   </option>
                 ))}
-
               </select>
-
             </label>
-
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-
             <Button
               variant="secondary"
               size="sm"
@@ -2142,9 +1253,7 @@ export function UserAccountsPage() {
               size="sm"
               className="!px-2.5 !py-1.5 !text-[12px]"
               disabled={currentPage === 1}
-              onClick={() =>
-                setPage(currentPage - 1)
-              }
+              onClick={() => setPage(currentPage - 1)}
             >
               Previous
             </Button>
@@ -2154,11 +1263,7 @@ export function UserAccountsPage() {
                 key={number}
                 type="button"
                 aria-label={`Page ${number}`}
-                aria-current={
-                  currentPage === number
-                    ? 'page'
-                    : undefined
-                }
+                aria-current={currentPage === number ? 'page' : undefined}
                 onClick={() => setPage(number)}
                 className={`min-w-[30px] h-[30px] rounded-lg border text-[12px] font-semibold transition-colors cursor-pointer ${
                   currentPage === number
@@ -2175,9 +1280,7 @@ export function UserAccountsPage() {
               size="sm"
               className="!px-2.5 !py-1.5 !text-[12px]"
               disabled={currentPage === totalPages}
-              onClick={() =>
-                setPage(currentPage + 1)
-              }
+              onClick={() => setPage(currentPage + 1)}
             >
               Next
             </Button>
@@ -2187,22 +1290,15 @@ export function UserAccountsPage() {
               size="sm"
               className="!px-2.5 !py-1.5 !text-[12px]"
               disabled={currentPage === totalPages}
-              onClick={() =>
-                setPage(totalPages)
-              }
+              onClick={() => setPage(totalPages)}
             >
               Last
             </Button>
-
           </div>
-
         </div>
-
       </Card>
 
-      {/* =====================================================
-          EMPLOYEE EDIT MODAL
-      ====================================================== */}
+      {/* EMPLOYEE EDIT MODAL */}
 
       {editingUser && canUpdateUsers && (
         <div
@@ -2211,14 +1307,11 @@ export function UserAccountsPage() {
           aria-labelledby="edit-user-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
           onClick={event => {
-            if (
-              event.target === event.currentTarget
-            ) {
+            if (event.target === event.currentTarget) {
               closeEditUser();
             }
           }}
         >
-
           <div
             style={{
               width: '100%',
@@ -2231,32 +1324,24 @@ export function UserAccountsPage() {
             }}
             className="flex flex-col gap-4 text-left max-h-[90vh] overflow-y-auto"
           >
-
             <div className="flex justify-between items-center gap-3 border-b border-line pb-3">
-
               <div className="flex items-center gap-3">
-
                 <Avatar
                   name={editingUser.name}
                   src={editingUser.avatarUrl}
                   size={40}
                 />
-
                 <div className="min-w-0">
-
                   <h3
                     id="edit-user-title"
                     className="font-display font-bold text-[16px] text-ink"
                   >
                     Update Employee Account
                   </h3>
-
                   <p className="text-[12px] text-muted">
                     {editingUser.name}
                   </p>
-
                 </div>
-
               </div>
 
               <button
@@ -2267,37 +1352,19 @@ export function UserAccountsPage() {
               >
                 <IconX className="w-4 h-4" />
               </button>
-
             </div>
 
-            <form
-              className="flex flex-col gap-3"
-              onSubmit={saveEditedUser}
-            >
-
+            <form className="flex flex-col gap-3" onSubmit={saveEditedUser}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
-                <EditField
-                  label="User ID"
-                  value={editingUser.id}
-                  readOnly
-                />
-
-                <EditField
-                  label="Employee ID"
-                  value={editingUser.employeeId}
-                  readOnly
-                />
-
+                <EditField label="User ID" value={editingUser.id} readOnly />
+                <EditField label="Employee ID" value={editingUser.employeeId} readOnly />
               </div>
 
               <EditField
                 label="Full Name"
                 required
                 value={editingUser.name}
-                onChange={value =>
-                  updateEditField('name', value)
-                }
+                onChange={value => updateEditField('name', value)}
               />
 
               <EditField
@@ -2305,123 +1372,76 @@ export function UserAccountsPage() {
                 type="email"
                 required
                 value={editingUser.email}
-                onChange={value =>
-                  updateEditField('email', value)
-                }
+                onChange={value => updateEditField('email', value)}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
                 <EditField
                   label="Department"
                   value={editingUser.department}
                   options={editDepartments}
-                  onChange={value =>
-                    updateEditField('department', value)
-                  }
+                  onChange={value => updateEditField('department', value)}
                 />
 
                 <EditField
                   label="Location"
                   value={editingUser.location}
                   options={editLocations}
-                  onChange={value =>
-                    updateEditField('location', value)
-                  }
+                  onChange={value => updateEditField('location', value)}
                 />
-
               </div>
 
               <EditField
                 label="Designation"
                 required
                 value={editingUser.role}
-                onChange={value =>
-                  updateEditField('role', value)
-                }
+                onChange={value => updateEditField('role', value)}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
                 <EditField
                   label="Contact Number"
                   type="tel"
                   value={editingUser.contactNumber}
-                  onChange={value =>
-                    updateEditField(
-                      'contactNumber',
-                      value
-                    )
-                  }
+                  onChange={value => updateEditField('contactNumber', value)}
                 />
 
                 <EditField
                   label="Assigned Access Role"
                   value={editingUser.adminRoleId}
-                  disabled={
-                    !canManageRoles ||
-                    isCurrentAdministrator(editingUser)
-                  }
+                  disabled={!canManageRoles || isCurrentAdministrator(editingUser)}
                   options={[
-                    ...(
-                      roleProfiles.some(
-                        role =>
-                          role.id === editingUser.adminRoleId
-                      )
-                        ? []
-                        : [{
-                            value: editingUser.adminRoleId,
-                            label: 'Unassigned Role',
-                          }]
-                    ),
-
+                    ...(roleProfiles.some(
+                      role => role.id === editingUser.adminRoleId
+                    )
+                      ? []
+                      : [{
+                          value: editingUser.adminRoleId,
+                          label: 'Unassigned Role',
+                        }]),
                     ...roleProfiles.map(role => ({
                       value: role.id,
                       label: role.name,
                     })),
                   ]}
-                  onChange={value =>
-                    updateEditField(
-                      'adminRoleId',
-                      value
-                    )
-                  }
+                  onChange={value => updateEditField('adminRoleId', value)}
                 />
 
                 <EditField
                   label="Joining Date"
                   value={editingUser.createdDate}
-                  onChange={value =>
-                    updateEditField(
-                      'createdDate',
-                      value
-                    )
-                  }
+                  onChange={value => updateEditField('createdDate', value)}
                 />
 
                 <div className="flex flex-col gap-1.5">
-
                   <span className="text-[11px] uppercase font-semibold text-muted">
                     Account Status
                   </span>
-
                   <div className="px-3 py-2 rounded-lg bg-surface2 border border-line">
-
-                    <StatusPill
-                      status={editingUser.status}
-                    />
-
+                    <StatusPill status={editingUser.status} />
                   </div>
-
                 </div>
-
               </div>
-
-              <p className="text-[11px] text-muted">
-                Account suspension, deactivation and
-                reactivation are managed through the
-                account lifecycle actions.
-              </p>
 
               {editError && (
                 <div
@@ -2433,64 +1453,34 @@ export function UserAccountsPage() {
               )}
 
               <div className="flex justify-end gap-2 pt-3 border-t border-line">
-
-                <Button
-                  variant="secondary"
-                  onClick={closeEditUser}
-                >
+                <Button variant="secondary" onClick={closeEditUser}>
                   Cancel
                 </Button>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                >
+                <Button type="submit" variant="primary">
                   Save Changes
                 </Button>
-
               </div>
-
             </form>
-
           </div>
-
         </div>
       )}
 
-      {/* =====================================================
-          ACCOUNT CONFIRMATION DIALOG
-      ====================================================== */}
-
-      {confirmation && (
-        <ConfirmDialog
-          isOpen={true}
-          title={confirmation.title}
-          message={confirmation.message}
-          confirmLabel={confirmation.confirmLabel}
-          onConfirm={confirmAction}
-          onCancel={() =>
-            setConfirmation(null)
-          }
-        />
-      )}
-
-      {/* =====================================================
-          EMPLOYEE DETAILS DRAWER
-      ====================================================== */}
+      {/* EMPLOYEE DETAILS DRAWER (VIEW) */}
 
       <EmployeeDetailDrawer
-        employee={selectedEmployee || null}
+        employee={selectedEmployee}
         isOpen={Boolean(selectedEmployee)}
         onClose={closeEmployeeProfile}
         onEdit={
-          canUpdateUsers
+          canUpdateUsers && selectedEmployee
             ? () => openEditUser(selectedEmployee)
             : undefined
         }
         onDeactivate={
           canUpdateUsers &&
           selectedEmployee &&
-          !isCurrentAdministrator(selectedEmployee)
+          !isCurrentAdministrator(selectedEmployee) &&
+          normalize(selectedEmployee.status) !== 'deactivated'
             ? () =>
                 requestStatusChange(
                   selectedEmployee,
@@ -2507,6 +1497,21 @@ export function UserAccountsPage() {
             : undefined
         }
       />
+
+      {/* ACCOUNT CONFIRMATION DIALOG (RENDERED ABOVE DRAWER) */}
+
+      {confirmation && (
+        <div className="relative z-[60]">
+          <ConfirmDialog
+            isOpen={true}
+            title={confirmation.title}
+            message={confirmation.message}
+            confirmLabel={confirmation.confirmLabel}
+            onConfirm={confirmAction}
+            onCancel={() => setConfirmation(null)}
+          />
+        </div>
+      )}
 
     </div>
   );
