@@ -1,2038 +1,1764 @@
-
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { createPortal } from "react-dom";
 import {
-  Plus, Search, Pencil, Trash2, Eye, Power,
-  Layers3, CheckCircle2, GitCompareArrows,
-  RotateCcw, X, Check, Users, Building2,
-  HardDrive, ShieldCheck, LayoutDashboard,
-  List, SlidersHorizontal, History, IndianRupee,
-  ArrowRight, Clock3, Activity, CalendarDays, MoreVertical
+  ArrowLeft,
+  ArrowDownRight,
+  ArrowUpRight,
+  BarChart3,
+  Building2,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  Eye,
+  HardDrive,
+  LayoutDashboard,
+  Layers3,
+  Minus,
+  Pencil,
+  Plus,
+  Power,
+  PowerOff,
+  Search,
+  SlidersHorizontal,
+  Users,
+  X,
 } from "lucide-react";
-import "./PlanManagement.css";
-import { PLAN_PRICING } from "../../utils/planPricing";
-import { notifySaveSuccess } from "../../utils/saveNavigation";
 import {
-  PLAN_MODULES,
   PLAN_CATALOG_UPDATED_EVENT,
   PLAN_STORAGE_KEY,
   readPlanRecords,
 } from "../../utils/planCatalog";
+import {
+  LICENSE_STORAGE_KEY,
+  TENANT_STORAGE_KEY,
+  readLicenseRecords,
+  readTenantRecords,
+} from "../../utils/licenseKeys";
+import {
+  PLAN_DASHBOARDS,
+  PLAN_MODULES,
+} from "../../utils/planModuleInventory";
+import {
+  DEMO_PLAN_ACTIVITY,
+  DEMO_RENEWALS,
+} from "../../utils/planManagementMockData";
+import "./PlanManagement.css";
 
 const HISTORY_KEY = "superAdminPlanActivity";
 const LEGACY_HISTORY_KEY = "hrms.superadmin.plans.history.v1";
-
-const EMPTY = {
-  name: "",
-  tier: "Starter",
-  price: "",
-  annualPrice: "",
-  users: "",
-  branches: "",
-  storage: "",
-  status: "Active",
-  description: "",
-  features: ["Dashboard"],
-  customFeatures: []
-};
-
+const EXPIRING_DAYS = 30;
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "plans", label: "All Plans", icon: List },
-  { id: "features", label: "Features & Limits", icon: SlidersHorizontal },
-  { id: "history", label: "Activity History", icon: History }
+  { id: "catalogue", label: "Plan Catalogue", icon: Layers3 },
+  { id: "matrix", label: "Dashboard Access Matrix", icon: LayoutDashboard },
+  { id: "comparison", label: "Plan Comparison", icon: BarChart3 },
 ];
 
-const currency = (n) =>
-  `₹${Number(n || 0).toLocaleString("en-IN", {
-    maximumFractionDigits: 2
-  })}`;
+const currency = (value) =>
+  value === null || value === undefined || value === ""
+    ? "Not set"
+    : new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2,
+      }).format(Number(value));
 
-const formatted = (n) =>
-  Number(n || 0).toLocaleString("en-IN");
+const todayISO = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
 
-function readHistory() {
-  const demo = [
-    {
-      id: "DEMO-ACT-001",
-      action: "Plan Created",
-      planName: "Starter",
-      details: "Starter plan created with core HRMS modules.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-24T10:30:00"
-    },
-    {
-      id: "DEMO-ACT-002",
-      action: "Plan Updated",
-      planName: "Professional",
-      details: "Professional plan limits and description updated.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-24T09:45:00"
-    },
-    {
-      id: "DEMO-ACT-003",
-      action: "Feature Added",
-      planName: "Enterprise",
-      details: "Advanced Analytics enabled for Enterprise.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-23T16:20:00"
-    },
-    {
-      id: "DEMO-ACT-004",
-      action: "Pricing Updated",
-      planName: "Professional",
-      details: "Professional monthly pricing updated.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-23T14:15:00"
-    },
-    {
-      id: "DEMO-ACT-005",
-      action: "Plan Activated",
-      planName: "Starter",
-      details: "Starter subscription plan enabled.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-22T11:30:00"
-    },
-    {
-      id: "DEMO-ACT-006",
-      action: "Feature Removed",
-      planName: "Starter",
-      details: "Custom reporting feature removed from Starter.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-22T10:15:00"
-    },
-    {
-      id: "DEMO-ACT-007",
-      action: "Plan Updated",
-      planName: "Enterprise",
-      details: "Enterprise user and storage limits updated.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-21T15:40:00"
-    },
-    {
-      id: "DEMO-ACT-008",
-      action: "Plan Created",
-      planName: "Enterprise",
-      details: "Enterprise plan created for large organizations.",
-      performedBy: "Super Admin",
-      timestamp: "2026-11-20T12:10:00"
-    }
-  ];
+const addDaysISO = (value, days) => {
+  const date = new Date(`${value}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
 
+const displayDate = (value) => {
+  if (!value) return "Not set";
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? "Not set"
+    : date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+};
+
+const normalizedFeatures = (plan) =>
+  (Array.isArray(plan?.features) ? plan.features : []).map((feature) =>
+    typeof feature === "string" ? feature : feature?.name
+  ).filter(Boolean);
+
+const customFeatureNames = (plan) =>
+  (Array.isArray(plan?.customFeatures) ? plan.customFeatures : [])
+    .filter((feature) => feature.enabled !== false)
+    .map((feature) => feature.name)
+    .filter(Boolean);
+
+const legacyPlanEntitlementLabels = (plan) =>
+  [...new Set([...normalizedFeatures(plan), ...customFeatureNames(plan)])];
+
+const planEntitlementLabels = (plan) => [
+  ...new Set([
+    ...legacyPlanEntitlementLabels(plan),
+    ...PLAN_DASHBOARDS.flatMap((dashboard) => {
+      const selected = Array.isArray(plan?.dashboardModules?.[dashboard.id])
+        ? plan.dashboardModules[dashboard.id]
+        : [];
+      return selected.map((moduleKey) => {
+        const module = dashboard.modules.find((item) =>
+          normalizeEntitlementKey(item.route) === normalizeEntitlementKey(moduleKey) ||
+          normalizeEntitlementKey(item.label) === normalizeEntitlementKey(moduleKey)
+        );
+        return `${dashboard.label} · ${module?.label || moduleKey}`;
+      });
+    }),
+  ]),
+];
+
+const createEmptyDashboardModules = () =>
+  Object.fromEntries(PLAN_DASHBOARDS.map((dashboard) => [dashboard.id, []]));
+
+const normalizeEntitlementKey = (value) =>
+  String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const createResolvedDashboardSelection = (dashboard, key, selected) => {
+  const knownModuleKeys = new Set(dashboard.modules.flatMap((module) =>
+    [module.label, module.route].filter(Boolean).map(normalizeEntitlementKey)
+  ));
+  const unknownModuleKeys = selected.filter((value) =>
+    !knownModuleKeys.has(normalizeEntitlementKey(value))
+  );
+  if (unknownModuleKeys.length) {
+    return {
+      state: "unresolved",
+      issue: `dashboardModules.${key} contains unknown module key(s): ${unknownModuleKeys.join(", ")}`,
+      selected,
+    };
+  }
+  return { state: "configured", key, selected };
+};
+
+const resolveDashboardSelection = (plan, dashboard) => {
+  if (!dashboard) return { state: "unresolved", issue: "dashboard inventory key is missing" };
+
+  const savedSelections = plan?.dashboardModules;
+  if (!savedSelections || typeof savedSelections !== "object" || Array.isArray(savedSelections)) {
+    return { state: "not-configured", selected: [] };
+  }
+
+  const canonicalKey = dashboard.id;
+  if (Object.prototype.hasOwnProperty.call(savedSelections, canonicalKey)) {
+    return Array.isArray(savedSelections[canonicalKey])
+      ? createResolvedDashboardSelection(dashboard, canonicalKey, savedSelections[canonicalKey])
+      : { state: "unresolved", issue: `dashboardModules.${canonicalKey} is not an array` };
+  }
+
+  const aliases = new Set([
+    normalizeEntitlementKey(dashboard.id),
+    normalizeEntitlementKey(dashboard.label),
+    normalizeEntitlementKey(`${dashboard.id} Dashboard`),
+    normalizeEntitlementKey(`${dashboard.label} Dashboard`),
+  ]);
+  const matchingKeys = Object.keys(savedSelections).filter((key) =>
+    aliases.has(normalizeEntitlementKey(key))
+  );
+  const validKeys = matchingKeys.filter((key) => Array.isArray(savedSelections[key]));
+
+  if (validKeys.length === 1) {
+    const key = validKeys[0];
+    return createResolvedDashboardSelection(dashboard, key, savedSelections[key]);
+  }
+  if (validKeys.length > 1) {
+    return { state: "unresolved", issue: `dashboardModules has ambiguous keys: ${validKeys.join(", ")}` };
+  }
+  if (matchingKeys.length) {
+    return { state: "unresolved", issue: `dashboardModules.${matchingKeys[0]} is not an array` };
+  }
+  const knownAliases = new Set(PLAN_DASHBOARDS.flatMap((item) => [
+    normalizeEntitlementKey(item.id),
+    normalizeEntitlementKey(item.label),
+    normalizeEntitlementKey(`${item.id} Dashboard`),
+    normalizeEntitlementKey(`${item.label} Dashboard`),
+  ]));
+  const unknownKeys = Object.keys(savedSelections).filter((key) =>
+    !knownAliases.has(normalizeEntitlementKey(key))
+  );
+  if (unknownKeys.length) {
+    return { state: "unresolved", issue: `unrecognized dashboardModules key(s): ${unknownKeys.join(", ")}` };
+  }
+  return { state: "not-configured", selected: [] };
+};
+
+const isModuleSelected = (selection, module) => {
+  const candidates = [module.label, module.route]
+    .filter(Boolean)
+    .map(normalizeEntitlementKey);
+  return selection.some((value) => candidates.includes(normalizeEntitlementKey(value)));
+};
+
+const getDashboardModuleSelection = (plan, dashboard) => {
+  const selection = resolveDashboardSelection(plan, dashboard);
+  const unresolvedInventoryModules = dashboard?.modules.filter((module) =>
+    module.missingMetadata?.includes("label") && !module.route
+  ) || [];
+  const unresolvedInventoryIssue = unresolvedInventoryModules.length
+    ? `module metadata is missing label and route for ${unresolvedInventoryModules.map((module) => module.label).join(", ")}`
+    : "";
+  const state = selection.state === "configured" && unresolvedInventoryIssue
+    ? "unresolved"
+    : selection.state;
+  return {
+    ...selection,
+    state,
+    issue: selection.issue || unresolvedInventoryIssue || undefined,
+    configured: state === "configured",
+    included: dashboard && selection.state === "configured"
+      ? dashboard.modules.filter((module) => isModuleSelected(selection.selected, module))
+      : [],
+  };
+};
+
+const getPlanModuleAccess = (plan, dashboard, module) => {
+  const selection = resolveDashboardSelection(plan, dashboard);
+  if (selection.state !== "configured") return { ...selection, configured: false, included: false };
+  if (!module || (!module.route && module.missingMetadata?.includes("label"))) {
+    return { state: "unresolved", issue: "module label and route are missing", configured: false, included: false };
+  }
+  return {
+    state: "configured",
+    configured: true,
+    included: isModuleSelected(selection.selected, module),
+  };
+};
+
+const planModuleStatusLabel = (access) => {
+  if (access.state === "unresolved") return "Unresolved";
+  if (access.state === "not-configured") return "Not configured";
+  return access.included ? "Included" : "Not included";
+};
+
+const getIncludedDashboardModules = (plan, dashboard) =>
+  getDashboardModuleSelection(plan, dashboard).included;
+
+const readStoredHistory = () => {
   try {
     const saved = localStorage.getItem(HISTORY_KEY) || localStorage.getItem(LEGACY_HISTORY_KEY);
-    if (!saved) return demo;
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed) || parsed.length === 0) return demo;
-    return parsed.map((item) => ({ ...item, performedBy: item.performedBy || "Super Admin" }));
+    const parsed = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => !String(item.id || "").startsWith("DEMO-"))
+      : [];
   } catch {
-    return demo;
+    return [];
   }
+};
+
+function getSubscriptionStatus(license, tenant, today, expiringLimit) {
+  if (license?.expiresAt && license.expiresAt < today) return "Expired";
+  if (["Expired", "Suspended", "Revoked", "Pending Activation"].includes(license?.status)) {
+    return license.status;
+  }
+  if (license?.status === "Active" && tenant?.status === "Active") {
+    return license.expiresAt && license.expiresAt <= expiringLimit
+      ? "Expiring Soon"
+      : "Active";
+  }
+  return license?.status || "Unknown";
 }
 
-function StatusBadge({ status }) {
-  return (
-    <span
-      className={`plan-v3-badge ${
-        status === "Active" ? "is-active" : "is-inactive"
-      }`}
-    >
-      <span className="plan-v3-dot" />
-      {status}
-    </span>
-  );
-}
-
-function IconButton({ icon: Icon, title, onClick, danger }) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      className={`plan-v3-icon-btn ${danger ? "is-danger" : ""}`}
-      onClick={onClick}
-    >
-      <Icon size={16} />
-    </button>
-  );
-}
-
-function Kpi({ title, value, icon: Icon, type, onClick, subtitle }) {
-  return (
-    <button
-      type="button"
-      className={`plan-v3-kpi sa-main-kpi-card ${type || ""}`}
-      onClick={onClick}
-    >
-      <div className="plan-v3-kpi-copy">
-        <span>{title}</span>
-        <strong>{value}</strong>
-        <small>{subtitle || "Click to view plans"}</small>
-      </div>
-      <div className="plan-v3-kpi-icon">
-        <Icon size={22} strokeWidth={1.8} />
-      </div>
-    </button>
-  );
-}
-
-function Detail({ label, value, icon: Icon }) {
-  return (
-    <div className="plan-v3-detail">
-      <Icon size={19} />
-      <div>
-        <span>{label}</span>
-        <strong>{value}</strong>
-      </div>
-    </div>
-  );
-}
-
-function Modal({ title, subtitle, onClose, children, wide }) {
+function Modal({ title, subtitle, onClose, children, wide = false }) {
   return (
     <div
-      className="plan-v3-overlay"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      className="pm-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
-        className={`plan-v3-modal ${wide ? "is-wide" : ""}`}
+      <section
+        className={`pm-modal${wide ? " pm-modal-wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        <div className="plan-v3-modal-head">
+        <header className="pm-modal-head">
           <div>
             <h2>{title}</h2>
-            <p>{subtitle}</p>
+            {subtitle && <p>{subtitle}</p>}
           </div>
-          <button
-            type="button"
-            className="plan-v3-close"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X size={20} />
+          <button type="button" className="pm-icon-button" onClick={onClose} aria-label="Close">
+            <X size={18} />
           </button>
-        </div>
+        </header>
         {children}
-      </div>
+      </section>
     </div>
   );
 }
 
-function formatActivityDate(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
+function Status({ value }) {
+  const safe = String(value || "Unknown");
+  return <span className={`pm-status pm-status-${safe.toLowerCase().replace(/[^a-z]+/g, "-")}`}>{safe}</span>;
 }
 
-function featureNames(features = []) {
-  return features.map((feature) =>
-    typeof feature === "string" ? feature : feature.name
+function EmptyState({ title, detail }) {
+  return (
+    <div className="pm-empty">
+      <CircleHelp size={22} />
+      <strong>{title}</strong>
+      <span>{detail}</span>
+    </div>
   );
-}
-
-function customFeatureLabel(feature) {
-  return feature?.name || "Unnamed custom feature";
 }
 
 export default function PlanManagement() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [plans, setPlans] = useState(readPlanRecords);
-  const [history, setHistory] = useState(readHistory);
+  const [tenants, setTenants] = useState(readTenantRecords);
+  const [licenses, setLicenses] = useState(readLicenseRecords);
+  const [history, setHistory] = useState(readStoredHistory);
+  const [planDialog, setPlanDialog] = useState(null);
+  const [editorDashboard, setEditorDashboard] = useState(PLAN_DASHBOARDS[0]?.id || "");
+  const [expandedDashboardGroups, setExpandedDashboardGroups] = useState(() => new Set());
+  const [pageError, setPageError] = useState("");
 
-  const [tab, setTab] = useState("overview");
+  const requestedTab = searchParams.get("tab");
+  const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : "overview";
+  const recordType = searchParams.get("records") || "";
+  const query = searchParams.get("search") || "";
+  const statusFilter = searchParams.get("status") || "";
+  const selectedPlanId = searchParams.get("planId") || "";
+  const selectedPlanName = searchParams.get("plan") || "";
+  const selectedDashboard = searchParams.get("dashboard") || "";
+  const selectedModule = searchParams.get("module") || "";
+  const selectedModuleDetailRoute = searchParams.get("moduleDetail") || "";
+  const selectedModuleDetailLabel = searchParams.get("moduleLabel") || "";
+  const isPlanModulesView = activeTab === "matrix" && searchParams.get("planModules") === "1";
+  const isPlanModuleDetailView = isPlanModulesView && Boolean(selectedModuleDetailRoute || selectedModuleDetailLabel);
+  const comparisonView = searchParams.get("comparisonView") === "allModules" ? "allModules" : "dashboard";
+  const comparisonSearchTerm = query.trim().toLowerCase();
+  const selectedOrganization = searchParams.get("organization") || "";
+  const selectedTenantId = searchParams.get("tenantId") || "";
+  const subscribedOnly = searchParams.get("subscribedOnly") === "1";
+  const selectedActivityId = searchParams.get("activityId") || "";
+  const selectedActivityType = searchParams.get("activityType") || "";
+  const selectedRenewalId = searchParams.get("renewalId") || "";
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [tierFilter, setTierFilter] = useState("All");
+  const updateParams = (updates, options = {}) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === null || value === undefined || value === "") next.delete(key);
+      else next.set(key, String(value));
+    });
+    setSearchParams(next, options);
+  };
 
-  const [historySearch, setHistorySearch] = useState("");
-  const [historyPlanFilter, setHistoryPlanFilter] = useState("All");
-  const [historyTypeFilter, setHistoryTypeFilter] = useState("All");
-  const [historyFrom, setHistoryFrom] = useState("");
-  const [historyTo, setHistoryTo] = useState("");
-
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({
-    ...EMPTY,
-    features: [...EMPTY.features]
-  });
-  const [error, setError] = useState("");
-  const [customFeatureDraft, setCustomFeatureDraft] = useState({
-    name: "",
-    description: ""
-  });
-  const [editingCustomFeatureId, setEditingCustomFeatureId] = useState(null);
-
-  const [viewId, setViewId] = useState(null);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareIds, setCompareIds] = useState([]);
-  const [openPlanMenu, setOpenPlanMenu] = useState(null);
+  const refreshRecords = () => {
+    setPlans(readPlanRecords());
+    setTenants(readTenantRecords());
+    setLicenses(readLicenseRecords());
+  };
 
   useEffect(() => {
-    if (!openPlanMenu) return undefined;
-    const closeMenu = (event) => {
-      if (!event.target.closest(".plan-v3-action-menu") && !event.target.closest(".plan-v3-action-menu-trigger")) {
-        setOpenPlanMenu(null);
-      }
+    const refresh = () => refreshRecords();
+    const onStorage = (event) => {
+      if ([PLAN_STORAGE_KEY, TENANT_STORAGE_KEY, LICENSE_STORAGE_KEY].includes(event.key)) refresh();
     };
-    const closeOnViewportChange = () => setOpenPlanMenu(null);
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") setOpenPlanMenu(null);
-    };
-    document.addEventListener("mousedown", closeMenu);
-    document.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("scroll", closeOnViewportChange, true);
-    window.addEventListener("resize", closeOnViewportChange);
+    window.addEventListener(PLAN_CATALOG_UPDATED_EVENT, refresh);
+    window.addEventListener("hrms:tenant-updated", refresh);
+    window.addEventListener("hrms:license-updated", refresh);
+    window.addEventListener("storage", onStorage);
     return () => {
-      document.removeEventListener("mousedown", closeMenu);
-      document.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("scroll", closeOnViewportChange, true);
-      window.removeEventListener("resize", closeOnViewportChange);
+      window.removeEventListener(PLAN_CATALOG_UPDATED_EVENT, refresh);
+      window.removeEventListener("hrms:tenant-updated", refresh);
+      window.removeEventListener("hrms:license-updated", refresh);
+      window.removeEventListener("storage", onStorage);
     };
-  }, [openPlanMenu]);
+  }, []);
 
-  useEffect(() => {
-    const requestedTab = searchParams.get("tab");
-    if (["overview", "plans", "features", "history"].includes(requestedTab)) {
-      setTab(requestedTab);
-    }
-    setSearch(searchParams.get("search") || "");
-  }, [searchParams]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-    } catch {
-      // History remains available in this session.
-    }
-  }, [history]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(plans));
-      window.dispatchEvent(new Event(PLAN_CATALOG_UPDATED_EVENT));
-    } catch {
-      window.alert("Could not save plans to browser storage.");
-    }
-  }, [plans]);
-
-  const saveAll = (next) => {
-    setPlans(next);
-    try {
-      localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      window.alert("Could not save plans to browser storage.");
-    }
-  };
-
-  const addHistory = (action, planName, details) => {
-    const entry = {
-      id: `ACT-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 7)}`,
-      action,
-      planName,
-      details,
-      performedBy: "Super Admin",
-      timestamp: new Date().toISOString()
+  const today = todayISO();
+  const expiringLimit = addDaysISO(today, EXPIRING_DAYS);
+  const subscriptions = useMemo(() => licenses.map((license) => {
+    const tenant = tenants.find((item) => item.id === license.tenantId);
+    return {
+      ...license,
+      tenant,
+      organization: tenant?.name || license.company || "Organization record unavailable",
+      planName: tenant?.plan || license.plan || "Plan not set",
+      status: getSubscriptionStatus(license, tenant, today, expiringLimit),
     };
+  }), [licenses, tenants, today, expiringLimit]);
 
-    setHistory((previous) => [entry, ...previous]);
-    notifySaveSuccess(`${action} completed successfully.`);
-  };
+  const activePlans = plans.filter((plan) => plan.status === "Active");
+  const activeSubscriptions = subscriptions.filter((item) => item.status === "Active");
+  const expiringSubscriptions = subscriptions.filter((item) => item.status === "Expiring Soon");
+  const expiredSubscriptions = subscriptions.filter((item) => item.status === "Expired");
+  const subscribedOrganizations = new Set(
+    subscriptions.map((item) => item.tenantId).filter(Boolean)
+  ).size;
 
-  const addHistoryEntries = (entries) => {
-    if (!entries.length) return;
-    const timestamp = new Date().toISOString();
-    const prepared = entries.map((entry, index) => ({
-      ...entry,
-      id: `ACT-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
-      performedBy: "Super Admin",
-      timestamp
-    }));
-    setHistory((previous) => [...prepared, ...previous]);
-  };
-
-  const total = plans.length;
-  const active = plans.filter(
-    (p) => p.status === "Active"
-  ).length;
-  const inactive = total - active;
-
-  const startingPrice = plans.length
-    ? Math.min(...plans.map((p) => Number(p.price) || 0))
-    : 0;
-
-  const totalModules = PLAN_MODULES.length;
-
-  const tierCounts = useMemo(() => {
-    const counts = {
-      Starter: 0,
-      Professional: 0,
-      Enterprise: 0,
-      Custom: 0
-    };
-
-    plans.forEach((p) => {
-      const tier = counts[p.tier] !== undefined
-        ? p.tier
-        : "Custom";
-      counts[tier] += 1;
-    });
-
-    return counts;
-  }, [plans]);
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-
-    return plans.filter((p) => {
-      const text = [
-        p.name,
-        p.tier,
-        p.description,
-        ...(p.features || []),
-        ...(p.customFeatures || []).flatMap((feature) => [feature.name, feature.description])
-      ].join(" ").toLowerCase();
-
-      return (
-        text.includes(term) &&
-        (statusFilter === "All" || p.status === statusFilter) &&
-        (tierFilter === "All" || p.tier === tierFilter)
+  const visiblePlans = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return plans.filter((plan) => {
+      const featureText = planEntitlementLabels(plan).join(" ");
+      const matchesSearch = `${plan.name} ${plan.tier || ""} ${plan.description || ""} ${featureText}`
+        .toLowerCase().includes(term);
+      const matchesStatus = !statusFilter || plan.status === statusFilter;
+      const matchesName = !selectedPlanName || plan.name === selectedPlanName;
+      const matchesPlan = !selectedPlanId || String(plan.id) === selectedPlanId;
+      const hasLegacyModule = legacyPlanEntitlementLabels(plan)
+        .some((feature) => feature.toLowerCase() === selectedModule.toLowerCase());
+      const hasMappedModule = PLAN_MODULES.some((module) =>
+        module.label.toLowerCase() === selectedModule.toLowerCase() &&
+        isModuleSelected(plan.dashboardModules?.[module.dashboard] || [], module)
       );
+      const matchesModule = !selectedModule || hasLegacyModule || hasMappedModule;
+      return matchesSearch && matchesStatus && matchesName && matchesPlan && matchesModule;
     });
-  }, [plans, search, statusFilter, tierFilter]);
+  }, [plans, query, statusFilter, selectedPlanId, selectedPlanName, selectedModule]);
 
-  const sortedHistory = useMemo(
-    () => [...history].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
-    [history]
+  const visibleSubscriptions = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return subscriptions.filter((item) => {
+      const matchesSearch = `${item.organization} ${item.planName} ${item.tenantId || ""} ${item.key || ""}`
+        .toLowerCase().includes(term);
+      const matchesStatus = !statusFilter || item.status === statusFilter;
+      const matchesPlan = !selectedPlanName || item.planName === selectedPlanName;
+      const matchesOrganization = !selectedOrganization || item.organization === selectedOrganization;
+      const matchesTenant = !selectedTenantId || String(item.tenantId) === selectedTenantId;
+      const matchesSubscribedOrganization = !subscribedOnly || Boolean(item.tenantId && item.tenant);
+      return matchesSearch && matchesStatus && matchesPlan && matchesOrganization && matchesTenant && matchesSubscribedOrganization;
+    });
+  }, [subscriptions, query, statusFilter, selectedPlanName, selectedOrganization, selectedTenantId, subscribedOnly]);
+
+  const planDistribution = useMemo(() => plans.map((plan) => ({
+    plan,
+    count: subscriptions.filter((item) => item.planName === plan.name).length,
+  })), [plans, subscriptions]);
+
+  const upcomingRenewals = useMemo(() => subscriptions
+    .filter((item) => item.status === "Expiring Soon")
+    .sort((a, b) => String(a.expiresAt || "").localeCompare(String(b.expiresAt || ""))),
+  [subscriptions]);
+
+  const activityRecords = useMemo(() => [
+    ...history.map((item) => ({
+      ...item,
+      organization: item.organization || "",
+      source: "saved",
+    })),
+    ...DEMO_PLAN_ACTIVITY,
+  ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)), [history]);
+  const recentActivity = useMemo(() => [
+    ...activityRecords.filter((item) => item.source === "saved").slice(0, 3),
+    ...activityRecords.filter((item) => item.source === "demo"),
+  ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)), [activityRecords]);
+  const visibleActivities = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return activityRecords.filter((item) => {
+      const matchesSearch = [
+        item.action,
+        item.planName,
+        item.organization,
+        item.details,
+        item.performedBy,
+      ].join(" ").toLowerCase().includes(term);
+      return matchesSearch &&
+        (!selectedActivityId || item.id === selectedActivityId) &&
+        (!selectedActivityType || item.action === selectedActivityType) &&
+        (!selectedPlanName || item.planName === selectedPlanName) &&
+        (!selectedOrganization || item.organization === selectedOrganization);
+    });
+  }, [activityRecords, query, selectedActivityId, selectedActivityType, selectedPlanName, selectedOrganization]);
+  const visibleRenewals = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return DEMO_RENEWALS.filter((item) =>
+      (!selectedRenewalId || item.id === selectedRenewalId) &&
+      (!selectedPlanName || item.planName === selectedPlanName) &&
+      (!selectedOrganization || item.organization === selectedOrganization) &&
+      (!statusFilter || item.status === statusFilter) &&
+      `${item.organization} ${item.planName} ${item.status}`.toLowerCase().includes(term)
+    );
+  }, [query, selectedRenewalId, selectedPlanName, selectedOrganization, statusFilter]);
+  const renewalDisplayRows = useMemo(() => [
+    ...upcomingRenewals.map((item) => ({
+      id: item.tenantId || item.key,
+      organization: item.organization,
+      planName: item.planName,
+      renewalDate: item.expiresAt,
+      status: item.status,
+      source: "saved",
+      tenantId: item.tenantId,
+    })),
+    ...DEMO_RENEWALS,
+  ].sort((a, b) => String(a.renewalDate || "").localeCompare(String(b.renewalDate || ""))),
+  [upcomingRenewals]);
+
+  const activePlan = plans.find((plan) => String(plan.id) === selectedPlanId)
+    || plans.find((plan) => plan.name === selectedPlanName)
+    || plans[0];
+  const selectedComparisonPlan = plans.find((plan) => String(plan.id) === selectedPlanId)
+    || plans.find((plan) => plan.name === selectedPlanName);
+  const selectedDashboardDefinition = PLAN_DASHBOARDS.find((dashboard) => dashboard.id === selectedDashboard);
+  const selectedDashboardIncludedModules = getIncludedDashboardModules(activePlan, selectedDashboardDefinition);
+  const selectedDashboardIncludedLabels = new Set(selectedDashboardIncludedModules.map((module) => module.label));
+  const selectedModuleRecord = PLAN_MODULES.find((module) =>
+    module.dashboard === selectedDashboard &&
+    module.label === selectedModuleDetailLabel &&
+    (!selectedModuleDetailRoute || module.route === selectedModuleDetailRoute)
   );
-
-  const historyActivityTypes = useMemo(
-    () => [...new Set(sortedHistory.map((item) => item.action))],
-    [sortedHistory]
+  const selectedModuleIncluded = selectedModuleRecord
+    ? selectedDashboardIncludedLabels.has(selectedModuleRecord.label)
+    : false;
+  const visibleModules = PLAN_MODULES.filter((item) =>
+    (isPlanModulesView ? item.dashboard === selectedDashboard : !selectedDashboard || item.dashboard === selectedDashboard) &&
+    (!selectedModule || item.label === selectedModule)
   );
-
-  const filteredHistory = useMemo(() => {
-    const term = historySearch.trim().toLowerCase();
-    return sortedHistory.filter((item) => {
-      const matchesSearch = [item.planName, item.action, item.details]
-        .join(" ")
-        .toLowerCase()
-        .includes(term);
-      const date = new Date(item.timestamp);
-      const matchesPlan = historyPlanFilter === "All" || item.planName === historyPlanFilter;
-      const matchesType = historyTypeFilter === "All" || item.action === historyTypeFilter;
-      const matchesFrom = !historyFrom || date >= new Date(`${historyFrom}T00:00:00`);
-      const matchesTo = !historyTo || date <= new Date(`${historyTo}T23:59:59`);
-      return matchesSearch && matchesPlan && matchesType && matchesFrom && matchesTo;
-    });
-  }, [sortedHistory, historySearch, historyPlanFilter, historyTypeFilter, historyFrom, historyTo]);
-
-  const selectedPlan = plans.find((p) => p.id === viewId);
-  const compared = plans.filter(
-    (p) => compareIds.includes(p.id)
+  const searchedVisibleModules = visibleModules.filter((item) =>
+    item.label.toLowerCase().includes(query.toLowerCase())
   );
+  const comparisonInventory = PLAN_DASHBOARDS.flatMap((dashboard) =>
+    dashboard.modules.map((module) => ({
+      ...module,
+      dashboard: dashboard.id,
+      dashboardLabel: dashboard.label,
+      dashboardDefinition: dashboard,
+    }))
+  );
+  const comparisonDashboardGroups = PLAN_DASHBOARDS.map((dashboard) => {
+    const dashboardModules = comparisonInventory.filter((module) => module.dashboard === dashboard.id);
+    const matchesDashboard = `${dashboard.id} ${dashboard.label}`
+      .toLowerCase()
+      .includes(comparisonSearchTerm);
+    const matchingModules = dashboardModules.filter((module) =>
+      `${module.label} ${module.route || ""}`.toLowerCase().includes(comparisonSearchTerm)
+    );
+    const matchesSearch = !comparisonSearchTerm || matchesDashboard || matchingModules.length > 0;
+    return {
+      dashboard,
+      modules: comparisonSearchTerm && !matchesDashboard ? matchingModules : dashboardModules,
+      totalModules: dashboardModules.length,
+      matchesSearch,
+    };
+  }).filter(({ matchesSearch }) => matchesSearch);
+  useEffect(() => {
+    if (activeTab !== "comparison" || !comparisonSearchTerm) return;
+    const matchingDashboardIds = comparisonDashboardGroups.map(({ dashboard }) => dashboard.id);
+    if (!matchingDashboardIds.length) return;
+    setExpandedDashboardGroups((current) => {
+      const next = new Set(current);
+      matchingDashboardIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }, [activeTab, comparisonSearchTerm]);
 
-  const reset = () => {
-    setSearch("");
-    setStatusFilter("All");
-    setTierFilter("All");
-  };
-
-  const navigate = (nextTab) => {
-    setTab(nextTab);
-    window.requestAnimationFrame(() => {
-      document.getElementById("plan-main-section")
-        ?.scrollIntoView({
-          behavior: "smooth",
-          block: "start"
-        });
+  const openFilteredRecords = (type, filters = {}) => {
+    updateParams({
+      tab: type === "plans" ? "catalogue" : "overview",
+      records: type,
+      search: null,
+      status: null,
+      plan: null,
+      planId: null,
+      planModules: null,
+      module: null,
+      moduleDetail: null,
+      moduleLabel: null,
+      dashboard: null,
+      designation: null,
+      organization: null,
+      tenantId: null,
+      subscribedOnly: null,
+      activityId: null,
+      activityType: null,
+      renewalId: null,
+      ...filters,
     });
   };
 
-  const filterKpi = (value) => {
-    setSearch("");
-    setTierFilter("All");
-    setStatusFilter(value);
-    navigate("plans");
+  const openPlan = (plan) => {
+    setPlanDialog({ mode: "view", plan });
   };
 
-  const filterTier = (value) => {
-    setSearch("");
-    setStatusFilter("All");
-    setTierFilter(value);
-    navigate("plans");
-  };
-
-  const togglePlanMenu = (event, plan) => {
-    event.stopPropagation();
-    if (openPlanMenu?.planId === plan.id) {
-      setOpenPlanMenu(null);
-      return;
-    }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const width = 248;
-    const menuHeight = 190;
-    const topBelow = rect.bottom + 5;
-    setOpenPlanMenu({
-      planId: plan.id,
-      top: topBelow + menuHeight <= window.innerHeight - 8
-        ? topBelow
-        : Math.max(8, rect.top - menuHeight - 5),
-      left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+  const openPlanForm = (plan = null) => {
+    setPageError("");
+    setEditorDashboard(PLAN_DASHBOARDS[0]?.id || "");
+    setPlanDialog({
+      mode: plan ? "edit" : "create",
+      plan: plan
+        ? {
+            ...plan,
+            features: Array.isArray(plan.features) ? plan.features : [],
+            customFeatures: Array.isArray(plan.customFeatures) ? plan.customFeatures : [],
+          }
+        : {
+            name: "",
+            tier: "",
+            price: "",
+            annualPrice: "",
+            branches: "",
+            storage: "",
+            status: "Active",
+            description: "",
+            features: [],
+            customFeatures: [],
+            dashboardModules: createEmptyDashboardModules(),
+          },
     });
   };
 
-  const addPlan = () => {
-    setEditing(null);
-    setForm({
-      ...EMPTY,
-      features: [...EMPTY.features],
-      customFeatures: []
-    });
-    setCustomFeatureDraft({ name: "", description: "" });
-    setEditingCustomFeatureId(null);
-    setError("");
-    setShowForm(true);
-  };
-
-  const editPlan = (plan) => {
-    setEditing(plan.id);
-    setForm({
-      ...plan,
-      price: String(plan.price),
-      annualPrice: String(plan.annualPrice),
-      users: String(plan.users),
-      branches: String(plan.branches),
-      storage: String(plan.storage),
-      features: [...(plan.features || [])],
-      customFeatures: (plan.customFeatures || []).map((feature) => ({ ...feature })),
-    });
-    setCustomFeatureDraft({ name: "", description: "" });
-    setEditingCustomFeatureId(null);
-    setError("");
-    setViewId(null);
-    setShowForm(true);
-  };
-
-  const closeForm = () => {
-    setShowForm(false);
-    setEditing(null);
-    setError("");
-    setCustomFeatureDraft({ name: "", description: "" });
-    setEditingCustomFeatureId(null);
-  };
-
-  const change = (field, value) => {
-    setForm((previous) => {
-      if (field === "tier" && PLAN_PRICING[value]) {
-        return {
-          ...previous,
-          tier: value,
-          price: String(PLAN_PRICING[value].monthly),
-          annualPrice: String(PLAN_PRICING[value].annual),
-        };
-      }
-
-      return { ...previous, [field]: value };
+  const updateEditorModule = (dashboardId, moduleRecord, checked) => {
+    setPlanDialog((current) => {
+      if (!current) return current;
+      const currentModules = Array.isArray(current.plan.dashboardModules?.[dashboardId])
+        ? current.plan.dashboardModules[dashboardId]
+        : [];
+      const moduleKeys = [moduleRecord.route, moduleRecord.label]
+        .filter(Boolean)
+        .map(normalizeEntitlementKey);
+      const remainingModules = currentModules.filter((module) =>
+        !moduleKeys.includes(normalizeEntitlementKey(module))
+      );
+      const nextModules = checked
+        ? [...new Set([...remainingModules, moduleRecord.route || moduleRecord.label])]
+        : remainingModules;
+      return {
+        ...current,
+        plan: {
+          ...current.plan,
+          dashboardModules: {
+            ...current.plan.dashboardModules,
+            [dashboardId]: nextModules,
+          },
+        },
+      };
     });
   };
 
-  const toggleFeature = (feature) => {
-    setForm((previous) => ({
-      ...previous,
-      features: previous.features.includes(feature)
-        ? previous.features.filter((m) => m !== feature)
-        : [...previous.features, feature]
-    }));
-  };
-
-  const toggleCustomFeature = (id) => {
-    setForm((previous) => ({
-      ...previous,
-      customFeatures: (previous.customFeatures || []).map((feature) =>
-        feature.id === id ? { ...feature, enabled: !feature.enabled } : feature
-      )
-    }));
-  };
-
-  const saveCustomFeatureDraft = () => {
-    const name = customFeatureDraft.name.trim();
-    const description = customFeatureDraft.description.trim();
-    if (!name) {
-      setError("Enter a custom feature name before adding it.");
-      return;
-    }
-
-    setForm((previous) => ({
-      ...previous,
-      customFeatures: editingCustomFeatureId
-        ? (previous.customFeatures || []).map((feature) =>
-            feature.id === editingCustomFeatureId
-              ? { ...feature, name, description }
-              : feature
-          )
-        : [
-            ...(previous.customFeatures || []),
-            {
-              id: `CF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              name,
-              description,
-              enabled: true
-            }
-          ]
-    }));
-    setCustomFeatureDraft({ name: "", description: "" });
-    setEditingCustomFeatureId(null);
-    setError("");
-  };
-
-  const editCustomFeature = (feature) => {
-    setCustomFeatureDraft({ name: feature.name, description: feature.description || "" });
-    setEditingCustomFeatureId(feature.id);
-    setError("");
-  };
-
-  const removeCustomFeature = (id) => {
-    setForm((previous) => ({
-      ...previous,
-      customFeatures: (previous.customFeatures || []).filter((feature) => feature.id !== id)
-    }));
-    if (editingCustomFeatureId === id) {
-      setEditingCustomFeatureId(null);
-      setCustomFeatureDraft({ name: "", description: "" });
-    }
-  };
-
-  const submit = (e) => {
-    e.preventDefault();
-    setError("");
-
-    const name = form.name.trim();
-
+  const savePlan = (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name") || "").trim();
     if (name.length < 2) {
-      setError("Enter a valid plan name.");
+      setPageError("Enter a plan name with at least two characters.");
+      return;
+    }
+    if (plans.some((plan) =>
+      plan.name.toLowerCase() === name.toLowerCase() &&
+      String(plan.id) !== String(planDialog.plan.id)
+    )) {
+      setPageError("A plan with this name already exists.");
       return;
     }
 
-    if (
-      plans.some(
-        (p) =>
-          p.name.toLowerCase() === name.toLowerCase() &&
-          p.id !== editing
-      )
-    ) {
-      setError("This plan name already exists.");
-      return;
-    }
-
-    for (const key of [
-      "price",
-      "annualPrice",
-      "users",
-      "branches",
-      "storage"
-    ]) {
-      const value = Number(form[key]);
-
-      if (
-        form[key] === "" ||
-        !Number.isFinite(value) ||
-        value < (key === "price" || key === "annualPrice" ? 0 : 1) ||
-        (key !== "price" && !Number.isInteger(value))
-      ) {
-        setError(`Enter a valid ${key} value.`);
-        return;
+    const optionalNumber = (field, integer = false) => {
+      const raw = String(form.get(field) || "").trim();
+      if (!raw) return null;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0 || (integer && !Number.isInteger(value))) {
+        throw new Error(`Enter a valid ${field} value.`);
       }
-    }
-
-    const hasSelectedEntitlement = form.features.length > 0 || (form.customFeatures || []).some((feature) => feature.enabled !== false);
-    if (!hasSelectedEntitlement) {
-      setError("Select at least one predefined module or custom feature.");
-      return;
-    }
-
-    const payload = {
-      ...form,
-      name,
-      price: Number(form.price),
-      annualPrice: Number(form.annualPrice),
-      users: Number(form.users),
-      branches: Number(form.branches),
-      storage: Number(form.storage),
-      description: form.description.trim(),
-      features: [...form.features],
-      customFeatures: (form.customFeatures || []).map((feature) => ({ ...feature }))
+      return value;
     };
 
-    if (editing !== null) {
-      const oldPlan = plans.find((p) => p.id === editing);
-
-      const oldFeatures = new Set(featureNames(oldPlan?.features));
-      const nextFeatures = new Set(featureNames(payload.features));
-      const oldCustom = new Map((oldPlan?.customFeatures || []).map((feature) => [feature.id, feature]));
-      const nextCustom = new Map((payload.customFeatures || []).map((feature) => [feature.id, feature]));
-      const activityEntries = [{
-        action: "Plan Updated",
-        planName: name,
-        details: `Updated configuration for ${oldPlan?.name || name}`
-      }];
-
-      if (Number(oldPlan?.price) !== payload.price || Number(oldPlan?.annualPrice) !== payload.annualPrice) {
-        activityEntries.push({ action: "Pricing Changed", planName: name, details: "Updated monthly or annual per-employee pricing." });
-      }
-      nextFeatures.forEach((feature) => {
-        if (!oldFeatures.has(feature)) activityEntries.push({ action: "Predefined Feature Added", planName: name, details: `${feature} was added to the plan.` });
-      });
-      oldFeatures.forEach((feature) => {
-        if (!nextFeatures.has(feature)) activityEntries.push({ action: "Predefined Feature Removed", planName: name, details: `${feature} was removed from the plan.` });
-      });
-      nextCustom.forEach((feature, id) => {
-        const previous = oldCustom.get(id);
-        if (!previous) activityEntries.push({ action: "Custom Feature Added", planName: name, details: `${customFeatureLabel(feature)} was added to the plan.` });
-        else if (previous.name !== feature.name || previous.description !== feature.description) activityEntries.push({ action: "Custom Feature Edited", planName: name, details: `${customFeatureLabel(previous)} was updated.` });
-      });
-      oldCustom.forEach((feature, id) => {
-        if (!nextCustom.has(id)) activityEntries.push({ action: "Custom Feature Removed", planName: name, details: `${customFeatureLabel(feature)} was removed from the plan.` });
-      });
-
-      saveAll(
-        plans.map((p) =>
-          p.id === editing
-            ? { ...p, ...payload }
-            : p
-        )
-      );
-
-      addHistoryEntries(activityEntries);
-    } else {
-      const nextId = Math.max(
-        0,
-        ...plans.map((p) => Number(p.id) || 0)
-      ) + 1;
-
-      saveAll([
-        ...plans,
-        { ...payload, id: nextId }
-      ]);
-
-      const activityEntries = [{
-        action: "Plan Created",
-        planName: name,
-        details: `Created ${payload.tier} subscription plan.`
-      }];
-      featureNames(payload.features).forEach((feature) => activityEntries.push({ action: "Predefined Feature Added", planName: name, details: `${feature} was included in the new plan.` }));
-      (payload.customFeatures || []).forEach((feature) => activityEntries.push({ action: "Custom Feature Added", planName: name, details: `${customFeatureLabel(feature)} was included in the new plan.` }));
-      addHistoryEntries(activityEntries);
-    }
-
-    closeForm();
-    notifySaveSuccess(editing !== null ? "Plan updated successfully." : "Plan created successfully.");
-  };
-
-  const removePlan = (plan) => {
-    if (!window.confirm(`Delete "${plan.name}" plan?`)) {
+    let payload;
+    try {
+      payload = {
+        ...planDialog.plan,
+        name,
+        tier: String(form.get("tier") || "").trim() || name,
+        description: String(form.get("description") || "").trim(),
+        status: String(form.get("status") || "Active"),
+        price: optionalNumber("price"),
+        annualPrice: optionalNumber("annualPrice"),
+        branches: optionalNumber("branches", true),
+        storage: optionalNumber("storage", true),
+        dashboardModules: {
+          ...(planDialog.plan.dashboardModules || {}),
+          ...Object.fromEntries(PLAN_DASHBOARDS.map((dashboard) => [
+            dashboard.id,
+            Array.isArray(planDialog.plan.dashboardModules?.[dashboard.id])
+              ? [...planDialog.plan.dashboardModules[dashboard.id]]
+              : [],
+          ])),
+        },
+        customFeatures: planDialog.plan.customFeatures || [],
+      };
+    } catch (error) {
+      setPageError(error.message);
       return;
     }
 
-    saveAll(plans.filter((p) => p.id !== plan.id));
+    const editing = planDialog.mode === "edit";
+    const nextPlans = editing
+      ? plans.map((plan) => String(plan.id) === String(planDialog.plan.id) ? { ...plan, ...payload } : plan)
+      : [...plans, { ...payload, id: Math.max(0, ...plans.map((plan) => Number(plan.id) || 0)) + 1 }];
 
-    setCompareIds((ids) =>
-      ids.filter((id) => id !== plan.id)
-    );
-
-    if (viewId === plan.id) {
-      setViewId(null);
-    }
-
-    addHistory(
-      "Plan Deleted",
-      plan.name,
-      `Deleted ${plan.tier} subscription plan`
-    );
-  };
-
-  const toggleStatus = (plan) => {
-    const status = plan.status === "Active"
-      ? "Inactive"
-      : "Active";
-
-    if (
-      !window.confirm(
-        `${status === "Active" ? "Activate" : "Deactivate"} "${plan.name}"?`
-      )
-    ) {
+    try {
+      localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(nextPlans));
+      window.dispatchEvent(new Event(PLAN_CATALOG_UPDATED_EVENT));
+      setPlans(nextPlans);
+      setPageError("");
+    } catch {
+      setPageError("Could not save plan changes to browser storage. Check browser storage availability and try again.");
       return;
     }
 
-    saveAll(
-      plans.map((p) =>
-        p.id === plan.id ? { ...p, status } : p
-      )
-    );
-
-    addHistory(
-      status === "Active"
-        ? "Plan Activated"
-        : "Plan Deactivated",
-      plan.name,
-      `Changed status from ${plan.status} to ${status}`
-    );
+    const activity = {
+      id: `ACT-${Date.now()}`,
+      action: editing ? "Plan Updated" : "Plan Created",
+      planName: name,
+      details: editing ? `Updated the ${name} plan.` : `Created the ${name} plan.`,
+      performedBy: "Super Admin",
+      timestamp: new Date().toISOString(),
+    };
+    const nextHistory = [activity, ...history];
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
+      setHistory(nextHistory);
+    } catch {
+      setPageError("Plan changes were saved, but activity history could not be written to browser storage.");
+    }
+    setPlanDialog(null);
   };
 
-  const toggleCompare = (id) => {
-    setCompareIds((ids) => {
-      if (ids.includes(id)) {
-        return ids.filter((x) => x !== id);
-      }
-      if (ids.length >= 3) return ids;
-      return [...ids, id];
+  const changePlanStatus = (plan) => {
+    const nextStatus = plan.status === "Active" ? "Inactive" : "Active";
+    const nextPlans = plans.map((item) =>
+      String(item.id) === String(plan.id) ? { ...item, status: nextStatus } : item
+    );
+    try {
+      localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(nextPlans));
+      window.dispatchEvent(new Event(PLAN_CATALOG_UPDATED_EVENT));
+      setPlans(nextPlans);
+    } catch {
+      setPageError("Could not update plan status in browser storage.");
+    }
+  };
+
+  const deletePlan = (plan) => {
+    if (subscriptions.some((item) => item.planName === plan.name)) {
+      setPageError("This plan is referenced by stored license records. Update those records before deleting it.");
+      setPlanDialog(null);
+      return;
+    }
+    if (!window.confirm(`Delete the "${plan.name}" plan?`)) return;
+    const nextPlans = plans.filter((item) => String(item.id) !== String(plan.id));
+    try {
+      localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(nextPlans));
+      window.dispatchEvent(new Event(PLAN_CATALOG_UPDATED_EVENT));
+      setPlans(nextPlans);
+      setPlanDialog(null);
+      setPageError("");
+    } catch {
+      setPageError("Could not delete the plan from browser storage.");
+    }
+  };
+
+  const clearRecordFilters = () => updateParams({
+    search: null,
+    status: null,
+    plan: null,
+    planId: null,
+    module: null,
+    organization: null,
+    tenantId: null,
+    subscribedOnly: null,
+    activityId: null,
+    activityType: null,
+    renewalId: null,
+  });
+
+  const setPlanDashboardModuleView = (dashboard, moduleRecord = null, preserveSearch = false) => {
+    if (!activePlan || !dashboard) return;
+    updateParams({
+      tab: "matrix",
+      records: null,
+      ...(preserveSearch ? {} : { search: null }),
+      status: null,
+      plan: activePlan.name,
+      planId: activePlan.id,
+      planModules: "1",
+      dashboard: dashboard.id,
+      module: null,
+      moduleDetail: moduleRecord?.route || null,
+      moduleLabel: moduleRecord?.label || null,
+      designation: null,
+      organization: null,
+      tenantId: null,
+      subscribedOnly: null,
+      activityId: null,
+      activityType: null,
+      renewalId: null,
     });
   };
 
-  const openFeatureEditor = (plan) => {
-    editPlan(plan);
+  const openPlanDashboardModules = (dashboard) => setPlanDashboardModuleView(dashboard);
+  const openPlanModuleDetails = (dashboard, moduleRecord) => setPlanDashboardModuleView(dashboard, moduleRecord, true);
+
+  const returnToPlanModuleList = () => {
+    updateParams({
+      tab: "matrix",
+      plan: activePlan?.name || selectedPlanName || null,
+      planId: activePlan?.id || selectedPlanId || null,
+      planModules: "1",
+      dashboard: selectedDashboardDefinition?.id || selectedDashboard,
+      module: null,
+      moduleDetail: null,
+      moduleLabel: null,
+    });
   };
 
-  const recentHistory = sortedHistory.slice(0, 5);
+  const returnToDashboardAccessMatrix = () => {
+    updateParams({
+      tab: "matrix",
+      records: null,
+      search: null,
+      plan: null,
+      planId: activePlan?.id || null,
+      planModules: null,
+      dashboard: null,
+      module: null,
+      moduleDetail: null,
+      moduleLabel: null,
+      designation: null,
+    });
+  };
+
+  const currentEditorDashboard = PLAN_DASHBOARDS.find((dashboard) => dashboard.id === editorDashboard)
+    || PLAN_DASHBOARDS[0];
+  const selectedEditorModules = Array.isArray(planDialog?.plan?.dashboardModules?.[editorDashboard])
+    ? planDialog.plan.dashboardModules[editorDashboard]
+    : [];
+  const selectedEditorModuleCount = currentEditorDashboard.modules.filter((module) =>
+    isModuleSelected(selectedEditorModules, module)
+  ).length;
+  const viewPlan = planDialog?.mode === "view" ? planDialog.plan : null;
+  const viewPlanLegacyEntitlements = legacyPlanEntitlementLabels(viewPlan);
+  const viewPlanDashboards = PLAN_DASHBOARDS.filter((dashboard) =>
+    Array.isArray(viewPlan?.dashboardModules?.[dashboard.id])
+  );
+  const activeActivityRecord = activityRecords.find((item) => item.id === selectedActivityId);
+  const activeRenewalRecord = DEMO_RENEWALS.find((item) => item.id === selectedRenewalId);
+
+  const activeFilterLabels = [
+    statusFilter && `Status: ${statusFilter}`,
+    selectedPlanName && `Plan: ${selectedPlanName}`,
+    selectedPlanId && activeTab === "catalogue" &&
+      `Plan: ${plans.find((plan) => String(plan.id) === selectedPlanId)?.name || selectedPlanId}`,
+    selectedModule && `Module: ${selectedModule}`,
+    selectedDashboard && `Dashboard: ${selectedDashboard}`,
+    selectedOrganization && `Organization: ${selectedOrganization}`,
+    selectedTenantId && `Tenant: ${selectedTenantId}`,
+    subscribedOnly && "Subscribed organizations",
+    selectedActivityType && `Activity: ${selectedActivityType}`,
+    selectedActivityId && `Selected activity: ${activeActivityRecord?.action || "Activity"}`,
+    selectedRenewalId && `Renewal: ${activeRenewalRecord?.organization || "Selected record"}`,
+  ].filter(Boolean);
 
   return (
-    <div className="plan-v3-root">
-      <div className="plan-v3-header">
+    <main className="plan-management">
+      <header className="pm-page-header">
         <div>
-          <p>
-            Define subscription tiers, pricing, limits,
-            features and entitlements.
-          </p>
+          <p>Manage plan entitlements and inspect the HRMS navigation inventory.</p>
         </div>
-
-        <button
-          type="button"
-          className="plan-v3-primary"
-          onClick={addPlan}
-        >
-          <Plus size={18} />
-          Add Plan
+        <button type="button" className="pm-primary" onClick={() => openPlanForm()}>
+          <Plus size={16} /> Create Plan
         </button>
-      </div>
+      </header>
 
-      <div className="plan-v3-tabs" role="tablist">
-        {TABS.map((item) => {
-          const Icon = item.icon;
+      <nav className="pm-tabs" aria-label="Plan management views">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            type="button"
+            key={id}
+            className={activeTab === id ? "is-active" : ""}
+            aria-current={activeTab === id ? "page" : undefined}
+            onClick={() => updateParams({
+              tab: id,
+              records: null,
+              search: null,
+              status: null,
+              plan: null,
+              planId: null,
+              module: null,
+              moduleDetail: null,
+              moduleLabel: null,
+              dashboard: null,
+              designation: null,
+              organization: null,
+              tenantId: null,
+              subscribedOnly: null,
+              activityId: null,
+              activityType: null,
+              renewalId: null,
+            })}
+          >
+            <Icon size={16} /> {label}
+          </button>
+        ))}
+      </nav>
 
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              className={`sa-pill-kpi ${tab === item.id ? "is-active" : ""}`}
-              onClick={() => setTab(item.id)}
-            >
-              <Icon size={16} />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      {pageError && (
+        <div className="pm-alert" role="alert">
+          <span>{pageError}</span>
+          <button type="button" onClick={() => setPageError("")} aria-label="Dismiss error"><X size={16} /></button>
+        </div>
+      )}
 
-      <section id="plan-main-section">
-        {tab === "overview" && (
-          <>
-            <div className="plan-v3-overview-intro">
-              <div>
-                <h2>Subscription Overview</h2>
-                <p>
-                  Monitor plan availability, pricing and
-                  feature coverage in one place.
-                </p>
-              </div>
-
-              <span className="plan-v3-overview-label">
-                <Activity size={15} />
-                Live Plan Summary
-              </span>
+      {recordType ? (
+        <section className="pm-view">
+          <div className="pm-view-heading">
+            <div>
+              <span className="pm-eyebrow">FILTERED RECORDS</span>
+              <h2>{({
+                plans: "Plans",
+                subscriptions: "Subscriptions & licenses",
+                renewals: "Upcoming renewals",
+                  activity: "Plan and subscription activity",
+              })[recordType] || "Filtered records"}</h2>
+              <p>{({
+                plans: "Plan records from the existing browser-stored catalogue.",
+                subscriptions: "Organization/license records from the existing tenant and license stores.",
+                  renewals: "Renewal records matching the selected filters.",
+                  activity: "Activity records matching the selected filters.",
+              })[recordType] || "Filtered records from Plan Management."}</p>
             </div>
-
-            <div className="plan-v3-kpi-grid plan-v3-kpi-four sa-main-kpi-grid">
-              <Kpi
-                title="Total Plans"
-                value={total}
-                icon={Layers3}
-                type="total"
-                onClick={() => filterKpi("All")}
-                subtitle="View all subscription plans"
+            <button type="button" className="pm-secondary" onClick={clearRecordFilters}>Clear filters</button>
+          </div>
+          <div className="pm-filter-bar">
+            <label className="pm-search">
+              <Search size={16} />
+              <input
+                value={query}
+                onChange={(event) => updateParams({ search: event.target.value }, { replace: true })}
+                placeholder={recordType === "plans" ? "Search plans..." : recordType === "activity" ? "Search activity..." : "Search organizations, plans, keys..."}
+                aria-label="Search filtered records"
               />
-
-              <Kpi
-                title="Active Plans"
-                value={active}
-                icon={CheckCircle2}
-                type="active"
-                onClick={() => filterKpi("Active")}
-                subtitle="View active plans"
-              />
-
-              <Kpi
-                title="Inactive Plans"
-                value={inactive}
-                icon={Power}
-                type="inactive"
-                onClick={() => filterKpi("Inactive")}
-                subtitle="View inactive plans"
-              />
-
-              <Kpi
-                title="Starting Price"
-                value={currency(startingPrice)}
-                icon={IndianRupee}
-                type="price"
-                onClick={() => filterKpi("All")}
-                subtitle="Lowest configured plan price"
-              />
-            </div>
-
-            <div className="plan-v3-overview-grid">
-              <div className="plan-v3-overview-card">
-                <div className="plan-v3-card-heading">
-                  <div>
-                    <h3>Plan Status Distribution</h3>
-                    <p>Active versus inactive plans</p>
-                  </div>
-                  <Layers3 size={19} />
-                </div>
-
-                <div className="plan-v3-distribution">
-                  <div
-                    className="plan-v3-donut"
-                    style={{
-                      background: total
-                        ? `conic-gradient(
-                            #62ddc8 0% ${(active / total) * 100}%,
-                            #9c8cff ${(active / total) * 100}% 100%
-                          )`
-                        : "conic-gradient(#39535c 0% 100%)"
-                    }}
-                  >
-                    <div className="plan-v3-donut-inner">
-                      <strong>{total}</strong>
-                      <span>Total Plans</span>
-                    </div>
-                  </div>
-
-                  <div className="plan-v3-legend">
-                    <button
-                      type="button"
-                      className="plan-v3-distribution-filter"
-                      onClick={() => filterKpi("Active")}
-                    >
-                      <span>
-                        <i className="plan-v3-legend-dot active" />
-                        Active
-                      </span>
-                      <strong>{active}</strong>
-                    </button>
-                    <button
-                      type="button"
-                      className="plan-v3-distribution-filter"
-                      onClick={() => filterKpi("Inactive")}
-                    >
-                      <span>
-                        <i className="plan-v3-legend-dot inactive" />
-                        Inactive
-                      </span>
-                      <strong>{inactive}</strong>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="plan-v3-overview-card">
-                <div className="plan-v3-card-heading">
-                  <div>
-                    <h3>Plan Tier Distribution</h3>
-                    <p>Plans grouped by subscription tier</p>
-                  </div>
-                  <GitCompareArrows size={19} />
-                </div>
-
-                <div className="plan-v3-tier-bars">
-                  {Object.entries(tierCounts).map(
-                    ([tier, count]) => (
-                      <button
-                        type="button"
-                        className="plan-v3-tier-row"
-                        key={tier}
-                        onClick={() => filterTier(tier)}
-                      >
-                        <div className="plan-v3-tier-label">
-                          <span>{tier}</span>
-                          <strong>{count}</strong>
-                        </div>
-                        <div className="plan-v3-tier-track">
-                          <div
-                            className="plan-v3-tier-fill"
-                            style={{
-                              width: `${
-                                total ? (count / total) * 100 : 0
-                              }%`
-                            }}
-                          />
-                        </div>
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="plan-v3-overview-card plan-v3-summary-card">
-              <div className="plan-v3-card-heading">
-                <div>
-                  <h3>Subscription Plan Summary</h3>
-                  <p>
-                    Monthly and annual per-employee pricing by plan
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className="plan-v3-text-action"
-                  onClick={() => navigate("plans")}
-                >
-                  View All Plans
-                  <ArrowRight size={16} />
-                </button>
-              </div>
-
-              <div className="plan-v3-summary-list">
-                {plans.map((plan) => (
-                  <div
-                    className="plan-v3-summary-item"
-                    key={plan.id}
-                  >
-                    <div className="plan-v3-summary-identity">
-                      <span className="plan-v3-plan-avatar">
-                        <Layers3 size={18} />
-                      </span>
-                      <div>
-                        <strong>{plan.name}</strong>
-                        <small>{plan.tier} Tier</small>
-                      </div>
-                    </div>
-
-                    <div className="plan-v3-summary-metric">
-                      <span>Monthly / employee</span>
-                      <strong>
-                        {currency(plan.price)}
-                        <small>/ month</small>
-                      </strong>
-                    </div>
-
-                    <div className="plan-v3-summary-metric">
-                      <span>Annual / employee</span>
-                      <strong>
-                        {currency(plan.annualPrice)}
-                        <small>/ year</small>
-                      </strong>
-                    </div>
-
-                    <div className="plan-v3-summary-metric">
-                      <span>Entitlements</span>
-                      <strong>
-                        {(plan.features || []).length + (plan.customFeatures || []).filter((feature) => feature.enabled !== false).length}
-                      </strong>
-                    </div>
-
-                    <StatusBadge status={plan.status} />
-
-                    <button
-                      type="button"
-                      className="plan-v3-icon-btn"
-                      title={`View ${plan.name}`}
-                      aria-label={`View ${plan.name}`}
-                      onClick={() => setViewId(plan.id)}
-                    >
-                      <Eye size={16} />
-                    </button>
-                  </div>
-                ))}
-
-                {plans.length === 0 && (
-                  <div className="plan-v3-overview-empty">
-                    No plans configured. Create a plan to get started.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="plan-v3-overview-grid">
-              <div className="plan-v3-overview-card">
-                <div className="plan-v3-card-heading">
-                  <div>
-                    <h3>Quick Actions</h3>
-                    <p>Frequently used plan operations</p>
-                  </div>
-                  <SlidersHorizontal size={19} />
-                </div>
-
-                <div className="plan-v3-quick-actions">
-                  <button type="button" onClick={addPlan}>
-                    <span><Plus size={19} /></span>
-                    <div>
-                      <strong>Create New Plan</strong>
-                      <small>Add a subscription plan</small>
-                    </div>
-                    <ArrowRight size={16} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate("plans")}
-                  >
-                    <span><List size={19} /></span>
-                    <div>
-                      <strong>Manage Plans</strong>
-                      <small>Edit pricing and plan status</small>
-                    </div>
-                    <ArrowRight size={16} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate("features")}
-                  >
-                    <span><ShieldCheck size={19} /></span>
-                    <div>
-                      <strong>Configure Features</strong>
-                      <small>Review limits and entitlements</small>
-                    </div>
-                    <ArrowRight size={16} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCompareOpen(true);
-                    }}
-                  >
-                    <span><GitCompareArrows size={19} /></span>
-                    <div>
-                      <strong>Compare Plans</strong>
-                      <small>Compare up to three plans</small>
-                    </div>
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="plan-v3-overview-card">
-                <div className="plan-v3-card-heading">
-                  <div>
-                    <h3>Recent Activity</h3>
-                    <p>Latest plan configuration changes</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="plan-v3-text-action"
-                    onClick={() => navigate("history")}
-                  >
-                    View All
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-
-                <div className="plan-v3-activity-list">
-                  {recentHistory.map((item) => (
-                    <div
-                      className="plan-v3-activity-item"
-                      key={item.id}
-                    >
-                      <span className="plan-v3-activity-icon">
-                        <Activity size={16} />
-                      </span>
-                      <div>
-                        <strong>{item.action}</strong>
-                        <p>{item.planName} — {item.details}</p>
-                        <small>
-                          <Clock3 size={12} />
-                          {formatActivityDate(item.timestamp)}
-                          <span className="plan-v3-activity-performer">· {item.performedBy || "Super Admin"}</span>
-                        </small>
-                      </div>
-                    </div>
-                  ))}
-
-                  {recentHistory.length === 0 && (
-                    <div className="plan-v3-overview-empty">
-                      <History size={27} />
-                      <strong>No activity recorded yet</strong>
-                      <p>
-                        Creating, editing or changing a plan
-                        will appear here.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-          </>
-        )}
-
-        {tab === "plans" && (
-          <>
-            <div className="plan-v3-kpi-grid sa-main-kpi-grid">
-              <Kpi
-                title="Total Plans"
-                value={total}
-                icon={Layers3}
-                type="total"
-                onClick={() => filterKpi("All")}
-              />
-              <Kpi
-                title="Active Plans"
-                value={active}
-                icon={CheckCircle2}
-                type="active"
-                onClick={() => filterKpi("Active")}
-              />
-              <Kpi
-                title="Inactive Plans"
-                value={inactive}
-                icon={Power}
-                type="inactive"
-                onClick={() => filterKpi("Inactive")}
-              />
-            </div>
-
-            <section className="plan-v3-panel" id="plan-list-section">
-              <div className="plan-v3-panel-head">
-                <div>
-                  <h2>Subscription Plans</h2>
-                  <p>
-                    Manage plan configurations and included modules.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className="plan-v3-secondary"
-                  onClick={() => setCompareOpen(true)}
-                >
-                  <GitCompareArrows size={17} />
-                  Compare Plans
-                  {compareIds.length > 0
-                    ? ` (${compareIds.length})`
-                    : ""}
-                </button>
-              </div>
-
-              <div className="plan-v3-toolbar">
-                <div className="plan-v3-search">
-                  <Search size={18} />
-                  <input
-                    placeholder="Search plans..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </div>
-
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  aria-label="Filter status"
-                >
-                  <option value="All">All Status</option>
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
+            </label>
+            {recordType === "activity" ? (
+              <label>
+                <span>Activity type</span>
+                <select value={selectedActivityType} onChange={(event) => updateParams({ activityType: event.target.value })}>
+                  <option value="">All activity</option>
+                  {[...new Set(activityRecords.map((item) => item.action))].sort().map((action) => <option key={action} value={action}>{action}</option>)}
                 </select>
-
-                <select
-                  value={tierFilter}
-                  onChange={(e) => setTierFilter(e.target.value)}
-                  aria-label="Filter tier"
-                >
-                  <option value="All">All Tiers</option>
-                  <option value="Starter">Starter</option>
-                  <option value="Professional">Professional</option>
-                  <option value="Enterprise">Enterprise</option>
-                  <option value="Custom">Custom</option>
+              </label>
+            ) : (
+              <label>
+                <span>Status</span>
+                <select value={statusFilter} onChange={(event) => updateParams({ status: event.target.value })}>
+                  <option value="">All statuses</option>
+                  {(recordType === "plans"
+                    ? ["Active", "Inactive"]
+                    : recordType === "renewals"
+                      ? ["Active", "Renewal Pending"]
+                      : ["Active", "Expiring Soon", "Expired", "Pending Activation", "Suspended", "Revoked"]
+                  ).map((status) => <option key={status} value={status}>{status}</option>)}
                 </select>
-
-                <button
-                  type="button"
-                  className="plan-v3-secondary"
-                  onClick={reset}
-                >
-                  <RotateCcw size={16} />
-                  Reset
-                </button>
-              </div>
-
-              <p className="plan-v3-count">
-                Showing {filtered.length} of {plans.length} plans
-              </p>
-
-              <div className="plan-v3-table-scroll">
-                <table className="plan-v3-table">
-                  <thead>
-                    <tr>
-                      <th>Compare</th>
-                      <th>Plan Name</th>
-                      <th>Tier</th>
-                      <th>Monthly / Employee</th>
-                      <th>Annual / Employee</th>
-                      <th>Features</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {filtered.map((plan) => (
-                      <tr key={plan.id}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            className="plan-v3-check"
-                            checked={compareIds.includes(plan.id)}
-                            disabled={
-                              compareIds.length >= 3 &&
-                              !compareIds.includes(plan.id)
-                            }
-                            onChange={() => toggleCompare(plan.id)}
-                            aria-label={`Compare ${plan.name}`}
-                          />
-                        </td>
-
-                        <td className="plan-v3-name">
-                          {plan.name}
-                        </td>
-                        <td>{plan.tier}</td>
-                        <td className="plan-v3-price">
-                          {currency(plan.price)}
-                        </td>
-                        <td className="plan-v3-price">
-                          {currency(plan.annualPrice)}
-                        </td>
-                        <td>
-                          <span className="plan-v3-feature-pill">
-                            <Layers3 size={13} />
-                            {(plan.features || []).length} modules · {(plan.customFeatures || []).filter((feature) => feature.enabled !== false).length} custom
-                          </span>
-                        </td>
-                        <td>
-                          <StatusBadge status={plan.status} />
-                        </td>
-                        <td>
-                          <div className="plan-v3-actions">
-                            <button
-                              type="button"
-                              className="plan-v3-action-menu-trigger"
-                              onClick={(event) => togglePlanMenu(event, plan)}
-                              aria-label={`Actions for ${plan.name}`}
-                              aria-haspopup="menu"
-                              aria-expanded={openPlanMenu?.planId === plan.id}
-                            >
-                              <MoreVertical size={18} />
-                            </button>
-                          </div>
-                          {openPlanMenu?.planId === plan.id && createPortal(
-                              <div
-                              className="plan-v3-action-menu"
-                              role="menu"
-                              aria-label={`${plan.name} actions`}
-                              style={{ position: "fixed", top: openPlanMenu.top, left: openPlanMenu.left }}
-                            >
-                              <button type="button" role="menuitem" onClick={() => { setOpenPlanMenu(null); setViewId(plan.id); }}>
-                                <Eye size={15} /> View plan
-                              </button>
-                              <div className="plan-v3-action-menu-separator" />
-                              <button type="button" role="menuitem" onClick={() => { setOpenPlanMenu(null); editPlan(plan); }}>
-                                <Pencil size={15} /> Edit plan
-                              </button>
-                              <button type="button" role="menuitem" onClick={() => { setOpenPlanMenu(null); toggleStatus(plan); }}>
-                                <Power size={15} /> {plan.status === "Active" ? "Deactivate" : "Activate"}
-                              </button>
-                              <div className="plan-v3-action-menu-separator" />
-                              <button type="button" role="menuitem" className="danger" onClick={() => { setOpenPlanMenu(null); removePlan(plan); }}>
-                                <Trash2 size={15} /> Delete plan
-                              </button>
-                            </div>,
-                            document.querySelector(".mod-superadmin") || document.body
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-
-                    {filtered.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={9}
-                          className="plan-v3-empty"
-                        >
-                          No matching plans found.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </>
-        )}
-
-        {tab === "features" && (
-          <section className="plan-v3-panel">
-            <div className="plan-v3-panel-head">
-              <div>
-                <h2>Features & Limits</h2>
-                <p>
-                  Review module entitlements and usage limits
-                  for each subscription plan.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="plan-v3-secondary"
-                onClick={() => setCompareOpen(true)}
-              >
-                <GitCompareArrows size={17} />
-                Compare Plans
-              </button>
-            </div>
-
-            <div className="plan-v3-feature-plan-grid">
-              {plans.map((plan) => (
-                <div
-                  className="plan-v3-feature-plan-card"
-                  key={plan.id}
-                >
-                  <div className="plan-v3-feature-plan-head">
-                    <div>
-                      <span>{plan.tier} Tier</span>
-                      <h3>{plan.name}</h3>
-                    </div>
-                    <StatusBadge status={plan.status} />
-                  </div>
-
-                  <div className="plan-v3-feature-plan-price">
-                    <span>{currency(plan.price)}<small> per employee / month</small></span>
-                    <span>{currency(plan.annualPrice)}<small> per employee / year</small></span>
-                  </div>
-
-                  <div className="plan-v3-feature-limits">
-                    <div>
-                      <ShieldCheck size={15} />
-                      Users
-                      <strong>{formatted(plan.users)}</strong>
-                    </div>
-                    <div>
-                      <Building2 size={15} />
-                      Branches
-                      <strong>{formatted(plan.branches)}</strong>
-                    </div>
-                    <div>
-                      <HardDrive size={15} />
-                      Storage
-                      <strong>{formatted(plan.storage)} GB</strong>
-                    </div>
-                  </div>
-
-                  <div className="plan-v3-feature-plan-title">
-                    Included Modules
-                    <span>
-                      {(plan.features || []).length}/{totalModules}
-                    </span>
-                  </div>
-
-                  <div className="plan-v3-feature-module-list">
-                    {PLAN_MODULES.map((module) => {
-                      const enabled = (plan.features || [])
-                        .includes(module);
-
-                      return (
-                        <div
-                          key={module}
-                          className={enabled ? "enabled" : "disabled"}
-                        >
-                          {enabled
-                            ? <Check size={14} />
-                            : <X size={14} />}
-                          <span>{module}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {(plan.customFeatures || []).length > 0 && (
-                    <>
-                      <div className="plan-v3-feature-plan-title">
-                        Custom Features
-                        <span>{(plan.customFeatures || []).filter((feature) => feature.enabled !== false).length}</span>
-                      </div>
-                      <div className="plan-v3-custom-feature-list">
-                        {(plan.customFeatures || []).map((feature) => (
-                          <div key={feature.id} className={feature.enabled !== false ? "enabled" : "disabled"}>
-                            {feature.enabled !== false ? <Check size={14} /> : <X size={14} />}
-                            <span><strong>{feature.name}</strong><small>{feature.description}</small></span>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    className="plan-v3-secondary plan-v3-feature-edit"
-                    onClick={() => openFeatureEditor(plan)}
-                  >
-                    <Pencil size={15} />
-                    Edit Features & Limits
-                  </button>
-                </div>
-              ))}
-
-              {plans.length === 0 && (
-                <p className="plan-v3-help">
-                  No plans available. Create a plan first.
-                </p>
-              )}
-            </div>
-          </section>
-        )}
-
-        {tab === "history" && (
-          <section className="plan-v3-panel">
-            <div className="plan-v3-panel-head">
-              <div>
-                <h2>Activity History</h2>
-                <p>
-                  Review locally recorded subscription
-                  plan changes.
-                </p>
-              </div>
-
-              <span className="plan-v3-history-count">
-                <History size={15} />
-                {filteredHistory.length} of {history.length} activities
-              </span>
-            </div>
-
-            <div className="plan-v3-history-filters">
-              <div className="plan-v3-search">
-                <Search size={18} />
-                <input value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} placeholder="Search plan or activity..." aria-label="Search activity history" />
-              </div>
-              <select value={historyPlanFilter} onChange={(e) => setHistoryPlanFilter(e.target.value)} aria-label="Filter activity by plan">
-                <option value="All">All Plans</option>
-                {[...new Set([...plans.map((plan) => plan.name), ...history.map((item) => item.planName)])].map((name) => <option key={name}>{name}</option>)}
-              </select>
-              <select value={historyTypeFilter} onChange={(e) => setHistoryTypeFilter(e.target.value)} aria-label="Filter activity type">
-                <option value="All">All Activity Types</option>
-                {historyActivityTypes.map((type) => <option key={type}>{type}</option>)}
-              </select>
-              <label className="plan-v3-date-filter">From <input type="date" value={historyFrom} onChange={(e) => setHistoryFrom(e.target.value)} /></label>
-              <label className="plan-v3-date-filter">To <input type="date" value={historyTo} onChange={(e) => setHistoryTo(e.target.value)} /></label>
-              <button type="button" className="plan-v3-secondary" onClick={() => { setHistorySearch(""); setHistoryPlanFilter("All"); setHistoryTypeFilter("All"); setHistoryFrom(""); setHistoryTo(""); }}><RotateCcw size={15} /> Clear Filters</button>
-            </div>
-
-            <div className="plan-v3-table-scroll">
-              <table className="plan-v3-table plan-v3-history-table">
-                <thead>
-                  <tr>
-                    <th>Date & Time</th>
-                    <th>Activity</th>
-                    <th>Plan</th>
-                    <th>Description</th>
-                    <th>Performed By</th>
-                  </tr>
-                </thead>
-
+              </label>
+            )}
+            {activeFilterLabels.map((label) => <span className="pm-filter-chip" key={label}>{label}</span>)}
+          </div>
+          {recordType === "activity" ? (
+            <div className="pm-table-wrap">
+              <table className="pm-table pm-filtered-table pm-activity-table">
+                <thead><tr><th>Date / time</th><th>Activity type</th><th>Plan</th><th>Organization</th><th>Activity details</th></tr></thead>
                 <tbody>
-                  {filteredHistory.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <span className="plan-v3-history-date">
-                          <CalendarDays size={15} />
-                          {formatActivityDate(item.timestamp)}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="plan-v3-history-action">
-                          {item.action}
-                        </span>
-                      </td>
-                      <td className="plan-v3-name">
-                        {item.planName}
-                      </td>
-                      <td>{item.details}</td>
-                      <td>{item.performedBy || "Super Admin"}</td>
+                  {visibleActivities.map((item) => (
+                    <tr
+                      key={item.id}
+                      className={`pm-interactive-row${selectedActivityId === item.id ? " is-selected" : ""}`}
+                      onClick={() => openFilteredRecords("activity", {
+                        activityId: item.id,
+                        activityType: item.action,
+                        plan: item.planName,
+                        organization: item.organization,
+                      })}
+                    >
+                      <td className="pm-cell-date"><strong>{displayDate(String(item.timestamp || "").slice(0, 10))}</strong><small>{String(item.timestamp || "").slice(11, 16)}</small></td>
+                      <td className="pm-cell-activity"><strong>{item.action}</strong></td>
+                      <td className="pm-cell-plan"><strong>{item.planName || "—"}</strong></td>
+                      <td className="pm-cell-organization"><strong>{item.organization || "—"}</strong></td>
+                      <td className="pm-cell-details" title={item.details || ""}>{item.details || "—"}</td>
                     </tr>
                   ))}
-
-                  {filteredHistory.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="plan-v3-empty"
-                      >
-                        No plan activities recorded yet.
-                        Changes made from this page will
-                        appear here.
-                      </td>
-                    </tr>
-                  )}
                 </tbody>
               </table>
+              {!visibleActivities.length && <EmptyState title="No activity matches these filters" detail="Clear filters or choose another activity type." />}
             </div>
-          </section>
-        )}
-      </section>
-
-      {showForm && (
-        <Modal
-          title={
-            editing !== null
-              ? "Edit Plan"
-              : "Create New Plan"
-          }
-          subtitle="Configure subscription pricing, limits and entitlements."
-          onClose={closeForm}
-        >
-          <form onSubmit={submit} className="plan-v3-form">
-            <h3>Basic Plan Details</h3>
-
-            <div className="plan-v3-form-grid">
-              <label>
-                Plan Name *
-                <input
-                  required
-                  maxLength={80}
-                  value={form.name}
-                  onChange={(e) =>
-                    change("name", e.target.value)
-                  }
-                  placeholder="Enter plan name"
-                />
-              </label>
-
-              <label>
-                Plan Tier *
-                <select
-                  value={form.tier}
-                  onChange={(e) =>
-                    change("tier", e.target.value)
-                  }
-                >
-                  <option>Starter</option>
-                  <option>Professional</option>
-                  <option>Enterprise</option>
-                  <option>Custom</option>
-                </select>
-              </label>
-
-              <label>
-                Monthly price per employee (₹) *
-                <input
-                  required
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.price}
-                  onChange={(e) =>
-                    change("price", e.target.value)
-                  }
-                />
-              </label>
-
-              <label>
-                Annual price per employee (₹) *
-                <input
-                  required
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.annualPrice}
-                  onChange={(e) =>
-                    change("annualPrice", e.target.value)
-                  }
-                />
-              </label>
-
-              <label>
-                Status
-                <select
-                  value={form.status}
-                  onChange={(e) =>
-                    change("status", e.target.value)
-                  }
-                >
-                  <option>Active</option>
-                  <option>Inactive</option>
-                </select>
-              </label>
-
-              <label className="plan-v3-full">
-                Description
-                <textarea
-                  rows={3}
-                  maxLength={500}
-                  value={form.description}
-                  onChange={(e) =>
-                    change("description", e.target.value)
-                  }
-                  placeholder="Describe this plan"
-                />
-              </label>
-            </div>
-
-            <h3>Usage Limits</h3>
-
-            <div className="plan-v3-form-grid">
-              {[
-                ["users", "User Account Limit"],
-                ["branches", "Branch Limit"],
-                ["storage", "Storage Limit (GB)"]
-              ].map(([key, label]) => (
-                <label key={key}>
-                  {label} *
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={form[key]}
-                    onChange={(e) =>
-                      change(key, e.target.value)
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-
-            <h3>Features & Entitlements</h3>
-
-            <p className="plan-v3-help">
-              Select the modules available with this
-              subscription plan.
-            </p>
-
-            <div className="plan-v3-feature-grid">
-              {PLAN_MODULES.map((module) => (
-                <label
-                  key={module}
-                  className="plan-v3-feature-choice"
-                >
-                  <input
-                    type="checkbox"
-                    checked={form.features.includes(module)}
-                    onChange={() => toggleFeature(module)}
-                  />
-                  <span>{module}</span>
-                </label>
-              ))}
-            </div>
-
-            <div className="plan-v3-custom-feature-section">
-              <div className="plan-v3-custom-feature-heading">
-                <div>
-                  <h4>Custom Features</h4>
-                  <p>Add plan-specific entitlements that are not part of the standard HRMS modules.</p>
-                </div>
-                <span>{(form.customFeatures || []).length} saved in this draft</span>
-              </div>
-
-              <div className="plan-v3-custom-feature-editor">
-                <input
-                  value={customFeatureDraft.name}
-                  onChange={(e) => setCustomFeatureDraft((previous) => ({ ...previous, name: e.target.value }))}
-                  placeholder="Custom feature name"
-                  aria-label="Custom feature name"
-                />
-                <input
-                  value={customFeatureDraft.description}
-                  onChange={(e) => setCustomFeatureDraft((previous) => ({ ...previous, description: e.target.value }))}
-                  placeholder="Short description"
-                  aria-label="Custom feature description"
-                />
-                <button type="button" className="plan-v3-secondary" onClick={saveCustomFeatureDraft}>
-                  {editingCustomFeatureId ? "Save Feature" : <><Plus size={15} /> Add Custom Feature</>}
-                </button>
-              </div>
-
-              {(form.customFeatures || []).length > 0 && (
-                <div className="plan-v3-custom-feature-draft-list">
-                  {(form.customFeatures || []).map((feature) => (
-                    <div className="plan-v3-custom-feature-draft" key={feature.id}>
-                      <label>
-                        <input type="checkbox" checked={feature.enabled !== false} onChange={() => toggleCustomFeature(feature.id)} />
-                        <span><strong>{feature.name}</strong><small>{feature.description || "No description provided."}</small></span>
-                      </label>
-                      <div>
-                        <button type="button" className="plan-v3-inline-action" onClick={() => editCustomFeature(feature)}>Edit</button>
-                        <button type="button" className="plan-v3-inline-action is-danger" onClick={() => removeCustomFeature(feature.id)}>Remove</button>
-                      </div>
-                    </div>
+          ) : recordType === "renewals" ? (
+            <div className="pm-table-wrap">
+              <table className="pm-table pm-filtered-table pm-renewal-table">
+                <thead><tr><th>Organization</th><th>Plan</th><th>Renewal date</th><th>Status</th></tr></thead>
+                <tbody>
+                  {visibleRenewals.map((item) => (
+                    <tr
+                      key={item.id}
+                      className={`pm-interactive-row${selectedRenewalId === item.id ? " is-selected" : ""}`}
+                      onClick={() => openFilteredRecords("renewals", {
+                        renewalId: item.id,
+                        plan: item.planName,
+                        organization: item.organization,
+                        status: item.status,
+                      })}
+                    >
+                      <td className="pm-cell-organization"><strong>{item.organization}</strong></td>
+                      <td className="pm-cell-plan"><strong>{item.planName}</strong></td>
+                      <td className="pm-cell-date"><strong>{displayDate(item.renewalDate)}</strong></td>
+                      <td><Status value={item.status} /></td>
+                    </tr>
                   ))}
-                </div>
+                </tbody>
+              </table>
+              {!visibleRenewals.length && <EmptyState title="No renewals match these filters" detail="Clear filters to view all renewal records." />}
+            </div>
+          ) : recordType === "plans" ? (
+            <div className="pm-table-wrap">
+              <table className="pm-table">
+                <thead><tr><th>Plan</th><th>Status</th><th>Monthly / person</th><th>Annual / person</th><th>Entitlements</th><th /></tr></thead>
+                <tbody>
+                  {visiblePlans.map((plan) => (
+                    <tr key={plan.id} className="pm-interactive-row" onClick={() => openPlan(plan)}>
+                      <td><strong>{plan.name}</strong><small>{plan.description || "No description"}</small></td>
+                      <td><Status value={plan.status} /></td>
+                      <td>{currency(plan.price)}</td><td>{currency(plan.annualPrice)}</td>
+                      <td>{planEntitlementLabels(plan).length}</td>
+                      <td><button className="pm-icon-button" type="button" aria-label={`View ${plan.name}`} onClick={(event) => { event.stopPropagation(); openPlan(plan); }}><Eye size={16} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!visiblePlans.length && <EmptyState title="No plans match these filters" detail="Clear the filters or adjust the search." />}
+            </div>
+          ) : (
+            <div className="pm-table-wrap">
+              <table className="pm-table">
+                <thead><tr><th>Organization</th><th>Plan</th><th>Status</th><th>Start date</th><th>Expiry / renewal</th><th>License</th></tr></thead>
+                <tbody>
+                  {visibleSubscriptions.map((item) => (
+                    <tr key={item.tenantId || item.key}>
+                      <td><strong>{item.organization}</strong><small>{item.tenantId || "Tenant not linked"}</small></td>
+                      <td>{item.planName}</td><td><Status value={item.status} /></td>
+                      <td>{displayDate(item.startsAt)}</td><td>{displayDate(item.expiresAt)}</td>
+                      <td>{item.key ? `${item.key.slice(0, 9)}…` : "Not issued"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!visibleSubscriptions.length && (
+                <EmptyState
+                  title="No stored subscription records match"
+                  detail={subscriptions.length
+                    ? "Clear or adjust the filters to see matching organizations."
+                    : "No tenant/license records are currently saved. Subscription billing records are not available in a shared API/store."}
+                />
               )}
             </div>
+          )}
+          <p className="pm-record-count">Showing {({
+            plans: visiblePlans.length,
+            subscriptions: visibleSubscriptions.length,
+            renewals: visibleRenewals.length,
+            activity: visibleActivities.length,
+          })[recordType] || 0} matching records</p>
+        </section>
+      ) : activeTab === "overview" ? (
+        <section className="pm-view">
+          <div className="pm-view-heading">
+            <div><span className="pm-eyebrow">CATALOGUE HEALTH</span><h2>Plan and subscription overview</h2><p>Summary values reflect the existing plan catalogue and saved tenant/license records.</p></div>
+          </div>
+          <div className="pm-kpis">
+            <button type="button" className="pm-kpi pm-kpi-violet" onClick={() => openFilteredRecords("plans")}>
+              <span>Total Plans</span><strong>{plans.length}</strong><small>View all plans</small><Layers3 />
+            </button>
+            <button type="button" className="pm-kpi pm-kpi-green" onClick={() => openFilteredRecords("plans", { status: "Active" })}>
+              <span>Active Plans</span><strong>{activePlans.length}</strong><small>View active plans</small><Check />
+            </button>
+            <button type="button" className="pm-kpi pm-kpi-blue" onClick={() => openFilteredRecords("subscriptions", { subscribedOnly: "1" })}>
+              <span>Subscribed Organizations</span><strong>{subscribedOrganizations}</strong><small>View stored organizations</small><Building2 />
+            </button>
+            <button type="button" className="pm-kpi pm-kpi-green" onClick={() => openFilteredRecords("subscriptions", { status: "Active" })}>
+              <span>Active Subscriptions</span><strong>{activeSubscriptions.length}</strong><small>View active subscriptions</small><Users />
+            </button>
+            <button type="button" className="pm-kpi pm-kpi-amber" onClick={() => openFilteredRecords("subscriptions", { status: "Expiring Soon" })}>
+              <span>Expiring Soon</span><strong>{expiringSubscriptions.length}</strong><small>Next {EXPIRING_DAYS} days</small><CalendarClock />
+            </button>
+            <button type="button" className="pm-kpi pm-kpi-red" onClick={() => openFilteredRecords("subscriptions", { status: "Expired" })}>
+              <span>Expired</span><strong>{expiredSubscriptions.length}</strong><small>View expired licenses</small><Clock3 />
+            </button>
+          </div>
 
-            {error && (
-              <p className="plan-v3-error">{error}</p>
-            )}
-
-            <div className="plan-v3-modal-actions">
-              <button
-                type="button"
-                className="plan-v3-secondary"
-                onClick={closeForm}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                className="plan-v3-primary"
-              >
-                <Check size={17} />
-                {editing !== null
-                  ? "Update Plan"
-                  : "Save Plan"}
-              </button>
+          <div className="pm-overview-grid">
+            <article className="pm-panel">
+              <div className="pm-panel-heading"><div><h3>Subscriptions by plan</h3><p>Counts are based on saved license records.</p></div><Layers3 size={18} /></div>
+              {planDistribution.length ? (
+                <div className="pm-distribution">
+                  {planDistribution.map(({ plan, count }) => (
+                    <button
+                      type="button"
+                      key={plan.id}
+                      disabled={!count}
+                      onClick={() => openFilteredRecords("subscriptions", { plan: plan.name })}
+                      className="pm-distribution-row"
+                    >
+                      <span className="pm-plan-dot" />
+                      <strong>{plan.name}</strong><span>{count} {count === 1 ? "organization" : "organizations"}</span><ArrowUpRight size={15} />
+                    </button>
+                  ))}
+                </div>
+              ) : <EmptyState title="No plan records" detail="Create a plan to populate the catalogue." />}
+            </article>
+            <article className="pm-panel">
+              <div className="pm-panel-heading">
+                <div><h3>Upcoming renewals</h3><p>Renewal dates, plans, and current statuses.</p></div>
+              </div>
+              {renewalDisplayRows.length ? (
+                <div className="pm-renewals">
+                  {renewalDisplayRows.map((item) => (
+                    <button
+                      type="button"
+                      key={`${item.source}-${item.id}`}
+                      onClick={() => item.source === "demo"
+                        ? openFilteredRecords("renewals", {
+                            renewalId: item.id,
+                            plan: item.planName,
+                            organization: item.organization,
+                            status: item.status,
+                          })
+                        : openFilteredRecords("subscriptions", {
+                            status: "Expiring Soon",
+                            tenantId: item.tenantId,
+                            organization: item.organization,
+                          })}
+                    >
+                      <span><strong>{item.organization}</strong><small>{item.planName} · {item.status}</small></span>
+                      <time>{displayDate(item.renewalDate)}</time>
+                      <ArrowUpRight size={15} />
+                    </button>
+                  ))}
+                </div>
+              ) : <EmptyState title="No upcoming renewals found" detail="No renewal records are available." />}
+            </article>
+            <article className="pm-panel pm-activity-panel">
+              <div className="pm-panel-heading">
+                <div><h3>Recent plan activity</h3><p>Recent plan and subscription changes.</p></div>
+              </div>
+              {recentActivity.length ? (
+                <div className="pm-activity-list">
+                  {recentActivity.map((item) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      onClick={() => openFilteredRecords("activity", {
+                        activityId: item.id,
+                        activityType: item.action,
+                        plan: item.planName,
+                        organization: item.organization,
+                      })}
+                    >
+                      <span className="pm-activity-mark"><ArrowDownRight size={14} /></span>
+                      <span>
+                        <strong>{item.action || "Plan activity"} · {item.planName || "Plan"}{item.organization ? ` · ${item.organization}` : ""}</strong>
+                        <small>{item.details || "No details recorded"}</small>
+                      </span>
+                      <time>{displayDate(String(item.timestamp || "").slice(0, 10))} {String(item.timestamp || "").slice(11, 16)}</time>
+                    </button>
+                  ))}
+                </div>
+              ) : <EmptyState title="No saved plan activity" detail="Changes made in Plan Management will appear here." />}
+            </article>
+          </div>
+        </section>
+      ) : activeTab === "catalogue" ? (
+        <section className="pm-view">
+          <div className="pm-view-heading">
+            <div><span className="pm-eyebrow">PLAN DEFINITIONS</span><h2>Plan Catalogue</h2><p>Search, inspect, and maintain the plans currently available in the catalogue.</p></div>
+          </div>
+          <div className="pm-filter-bar">
+            <label className="pm-search"><Search size={16} /><input value={query} onChange={(event) => updateParams({ search: event.target.value }, { replace: true })} placeholder="Search plans, entitlements..." aria-label="Search plans" /></label>
+            <label><span>Status</span><select value={statusFilter} onChange={(event) => updateParams({ status: event.target.value })}><option value="">All statuses</option><option>Active</option><option>Inactive</option></select></label>
+            {activeFilterLabels.map((label) => <span className="pm-filter-chip" key={label}>{label}</span>)}
+            {activeFilterLabels.length > 0 && <button type="button" className="pm-clear-inline" onClick={() => updateParams({ status: null, plan: null, planId: null, module: null, search: null })}>Clear filters</button>}
+          </div>
+          <div className="pm-plan-grid">
+            {visiblePlans.map((plan) => {
+              const features = planEntitlementLabels(plan);
+              const uses = subscriptions.filter((item) => item.planName === plan.name).length;
+              return (
+                <article className="pm-plan-card" key={plan.id}>
+                  <div className="pm-plan-card-top"><span className="pm-plan-icon"><Layers3 size={18} /></span><Status value={plan.status} /></div>
+                  <button type="button" className="pm-plan-name" onClick={() => openPlan(plan)}>{plan.name}</button>
+                  {plan.description && <p className="pm-plan-description">{plan.description}</p>}
+                  <div className="pm-prices"><span><small>Monthly / person</small><strong>{currency(plan.price)}</strong></span><span><small>Annual / person</small><strong>{currency(plan.annualPrice)}</strong></span></div>
+                  <div className="pm-plan-limits">
+                    <span><Building2 size={14} /> {plan.branches ?? "No organization limit set"} branches</span>
+                    <span><SlidersHorizontal size={14} /> {features.length} plan entitlements</span>
+                  </div>
+                  <div className="pm-plan-features">
+                    {features.slice(0, 5).map((feature) => <span key={feature}>{feature}</span>)}
+                    {features.length > 5 && <span>+{features.length - 5} more</span>}
+                    {!features.length && <span>No modules recorded</span>}
+                  </div>
+                  <button type="button" className="pm-usage-link" onClick={() => openFilteredRecords("subscriptions", { plan: plan.name })}>
+                    {uses} stored {uses === 1 ? "organization" : "organizations"} <ArrowUpRight size={14} />
+                  </button>
+                  <div className="pm-card-actions">
+                    <button type="button" className="pm-secondary" onClick={() => openPlan(plan)}><Eye size={15} /> View</button>
+                    <button type="button" className="pm-secondary" onClick={() => openPlanForm(plan)}><Pencil size={15} /> Edit</button>
+                    <button
+                      type="button"
+                      className={`pm-icon-button pm-plan-toggle ${plan.status === "Active" ? "is-active" : "is-inactive"}`}
+                      title={plan.status === "Active" ? "Deactivate plan" : "Activate plan"}
+                      aria-label={plan.status === "Active" ? "Deactivate plan" : "Activate plan"}
+                      aria-pressed={plan.status === "Active"}
+                      onClick={() => changePlanStatus(plan)}
+                    >
+                      {plan.status === "Active" ? <Power size={16} /> : <PowerOff size={16} />}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {!visiblePlans.length && <EmptyState title="No plans match these filters" detail="Clear the search or status filter, or create a plan." />}
+        </section>
+      ) : activeTab === "matrix" && isPlanModuleDetailView ? (
+        <section className="pm-view">
+          <div className="pm-view-heading">
+            <div>
+              <span className="pm-eyebrow">MODULE DETAIL</span>
+              <h2>{selectedModuleRecord?.label || "Module details"}</h2>
+              <p>Module metadata and access for the selected plan.</p>
             </div>
+            <button type="button" className="pm-secondary" onClick={returnToPlanModuleList}><ArrowLeft size={15} /> Back to modules</button>
+          </div>
+          {selectedModuleRecord ? (
+            <>
+              <article className="pm-module-summary">
+                <div className="pm-module-detail-identity">
+                  <span className="pm-module-detail-icon"><Layers3 size={24} /></span>
+                  <div>
+                    <span className="pm-module-dashboard">{selectedDashboardDefinition?.label || selectedDashboard} dashboard</span>
+                    <h3>{selectedModuleRecord.label}</h3>
+                  </div>
+                </div>
+                <div className="pm-module-access-panel">
+                  <span>Plan Access</span>
+                  <span className={`pm-module-inclusion ${selectedModuleIncluded ? "is-included" : "is-excluded"}`}>
+                    {selectedModuleIncluded ? "Included" : "Not Included"}
+                  </span>
+                </div>
+              </article>
+              <section className="pm-module-info">
+                <h3 className="pm-module-info-heading"><Layers3 size={18} /> Module Information</h3>
+                <div className="pm-module-info-table-wrap">
+                  <table className="pm-module-meta-table">
+                    <tbody>
+                      <tr><th>Selected Plan</th><td>{activePlan?.name || selectedPlanName || "Selected plan"}</td></tr>
+                      <tr><th>Dashboard</th><td>{selectedDashboardDefinition?.label || selectedDashboard}</td></tr>
+                      <tr><th>Module</th><td>{selectedModuleRecord.label}</td></tr>
+                      <tr><th>Navigation Route</th><td><code>{selectedModuleRecord.route || "No route defined"}</code></td></tr>
+                      <tr>
+                        <th>Plan Access</th>
+                        <td><span className={`pm-module-inclusion ${selectedModuleIncluded ? "is-included" : "is-excluded"}`}>{selectedModuleIncluded ? "Included" : "Not Included"}</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          ) : <EmptyState title="Module details unavailable" detail="The selected dashboard/module combination is not in the current navigation inventory." />}
+        </section>
+      ) : activeTab === "matrix" && isPlanModulesView ? (
+        <section className="pm-view">
+          <div className="pm-view-heading">
+            <div>
+              <span className="pm-eyebrow">PLAN DASHBOARD ACCESS</span>
+              <h2>{selectedDashboardDefinition?.label || "Dashboard"} modules</h2>
+              <p>Review this plan’s saved module selections against the dashboard navigation.</p>
+            </div>
+            <button type="button" className="pm-secondary" onClick={returnToDashboardAccessMatrix}><ArrowLeft size={15} /> Dashboard Access Matrix</button>
+          </div>
+          <div className="pm-access-context">
+            <span><strong>Plan</strong>{activePlan?.name || selectedPlanName || "Selected plan"}</span>
+            <span><strong>Dashboard</strong>{selectedDashboardDefinition?.label || selectedDashboard || "Selected dashboard"}</span>
+          </div>
+          <div className="pm-filter-bar">
+            <label className="pm-search"><Search size={16} /><input value={query} onChange={(event) => updateParams({ search: event.target.value }, { replace: true })} placeholder="Search dashboard modules..." aria-label="Search dashboard modules" /></label>
+            {activeFilterLabels.map((label) => <span className="pm-filter-chip" key={label}>{label}</span>)}
+            {(selectedModule || query) && (
+              <button type="button" className="pm-clear-inline" onClick={() => updateParams({ module: null, search: null })}>Clear module filters</button>
+            )}
+          </div>
+          {selectedDashboardDefinition && !selectedDashboardIncludedModules.length && (
+            <div className="pm-module-empty-note" role="status">No modules included in this plan for {selectedDashboardDefinition.label}.</div>
+          )}
+          <div className="pm-module-grid">
+            {searchedVisibleModules.map((item) => {
+              const isIncluded = selectedDashboardIncludedLabels.has(item.label);
+              const openModuleDetails = () => openPlanModuleDetails(selectedDashboardDefinition, item);
+              return (
+                <article className="pm-module-card" key={`${item.dashboard}-${item.route}-${item.label}`}>
+                  <div className="pm-module-icon"><LayoutDashboard size={17} /></div>
+                  <div className="pm-module-content">
+                    <span className="pm-module-dashboard">{item.dashboard} dashboard</span>
+                    <button type="button" className="pm-module-title" onClick={openModuleDetails}>{item.label}</button>
+                    <small>{item.route}</small>
+                    <span className={`pm-module-inclusion ${isIncluded ? "is-included" : "is-excluded"}`}>{isIncluded ? "Included in plan" : "Not included in plan"}</span>
+                  </div>
+                  <button type="button" className="pm-secondary pm-module-view" aria-label={`View ${item.label} details`} onClick={openModuleDetails}><Eye size={14} /> View</button>
+                </article>
+              );
+            })}
+          </div>
+          {!searchedVisibleModules.length && <EmptyState title="No modules match these filters" detail="Clear the search or return to the Dashboard Access Matrix." />}
+        </section>
+      ) : activeTab === "matrix" ? (
+        <section className="pm-view">
+          <div className="pm-view-heading">
+            <div><span className="pm-eyebrow">SUBSCRIPTION ENTITLEMENTS</span><h2>Dashboard Access Matrix</h2><p>Review the dashboards and navigation modules included in a company plan.</p></div>
+            <label className="pm-select-label"><span>Selected plan</span><select value={activePlan ? String(activePlan.id) : ""} onChange={(event) => updateParams({ planId: event.target.value, plan: null, planModules: null })}>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></label>
+          </div>
+          {activePlan ? (
+            <div className="pm-dashboard-access-grid">
+              {PLAN_DASHBOARDS.map((dashboard) => {
+                const includedModules = getIncludedDashboardModules(activePlan, dashboard);
+                const isIncluded = includedModules.length > 0;
+                return (
+                  <button
+                    type="button"
+                    className="pm-dashboard-access-card"
+                    key={dashboard.id}
+                    onClick={() => openPlanDashboardModules(dashboard)}
+                  >
+                    <span className="pm-dashboard-access-top">
+                      <span className="pm-dashboard-access-icon"><LayoutDashboard size={17} /></span>
+                      <span className={`pm-access-state ${isIncluded ? "is-included" : "is-excluded"}`}>{isIncluded ? "Included" : "Not included"}</span>
+                    </span>
+                    <strong className="pm-dashboard-access-name">{dashboard.label}</strong>
+                    <span className="pm-dashboard-access-count"><strong>{includedModules.length}</strong> of {dashboard.modules.length} modules included</span>
+                    <span className="pm-dashboard-access-action">View modules <ArrowUpRight size={14} /></span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : <EmptyState title="No plans available" detail="Create a plan to review its dashboard access." />}
+        </section>
+      ) : (
+        <section className="pm-view pm-comparison-view">
+          <div className="pm-view-heading">
+            <div><span className="pm-eyebrow">SIDE-BY-SIDE ENTITLEMENTS</span><h2>Plan Comparison</h2><p>Compare plan pricing, limits, dashboards, and included navigation modules.</p></div>
+          </div>
+          {plans.length ? (
+            <>
+              <div className="pm-comparison-plan-grid">
+                {plans.map((plan) => (
+                  <article className="pm-comparison-plan-card" key={plan.id}>
+                    <div className="pm-comparison-plan-card-head">
+                      <button type="button" className="pm-comparison-plan-name" onClick={() => openPlan(plan)}>{plan.name}</button>
+                      <Status value={plan.status} />
+                    </div>
+                    {plan.description && <p>{plan.description}</p>}
+                    <div className="pm-comparison-plan-prices">
+                      <div><span>Monthly / person</span><strong>{currency(plan.price)}<small> / month</small></strong></div>
+                      <div><span>Annual / person</span><strong>{currency(plan.annualPrice)}<small> / year</small></strong></div>
+                    </div>
+                    <div className="pm-comparison-plan-limits">
+                      <span><Building2 size={15} /><small>Branch limit</small><strong>{plan.branches ?? "Not set"}</strong></span>
+                      <span><HardDrive size={15} /><small>Storage limit</small><strong>{plan.storage ?? "Not set"}</strong></span>
+                    </div>
+                    <button type="button" className="pm-secondary" onClick={() => openPlan(plan)}><Eye size={14} /> View Plan</button>
+                  </article>
+                ))}
+              </div>
+
+              <div className="pm-comparison-toolbar">
+                <div className="pm-comparison-view-controls" role="group" aria-label="Comparison view">
+                  <button
+                    type="button"
+                    className={comparisonView === "dashboard" ? "is-active" : ""}
+                    aria-pressed={comparisonView === "dashboard"}
+                    onClick={() => updateParams({ comparisonView: "dashboard" })}
+                  >
+                    <LayoutDashboard size={15} /> By Dashboard
+                  </button>
+                  <button
+                    type="button"
+                    className={comparisonView === "allModules" ? "is-active" : ""}
+                    aria-pressed={comparisonView === "allModules"}
+                    onClick={() => updateParams({ comparisonView: "allModules" })}
+                  >
+                    <Layers3 size={15} /> All Modules
+                  </button>
+                </div>
+                <label className="pm-search pm-comparison-search">
+                  <Search size={16} />
+                  <input
+                    value={query}
+                    onChange={(event) => updateParams({ search: event.target.value }, { replace: true })}
+                    placeholder="Search dashboards or modules..."
+                    aria-label="Search dashboards or modules"
+                  />
+                </label>
+                <div className="pm-comparison-group-actions">
+                  <button
+                    type="button"
+                    className="pm-secondary"
+                    disabled={comparisonView !== "dashboard"}
+                    onClick={() => setExpandedDashboardGroups(new Set(PLAN_DASHBOARDS.map((dashboard) => dashboard.id)))}
+                  >
+                    <ChevronDown size={15} /> Expand All
+                  </button>
+                  <button
+                    type="button"
+                    className="pm-secondary"
+                    disabled={comparisonView !== "dashboard"}
+                    onClick={() => setExpandedDashboardGroups(new Set())}
+                  >
+                    <ChevronRight size={15} /> Collapse All
+                  </button>
+                </div>
+              </div>
+
+              {(selectedPlanId || selectedPlanName || query) && (
+                <div className="pm-comparison-active-filters" aria-label="Applied filters">
+                  {(selectedPlanId || selectedPlanName) && (
+                    <span className="pm-filter-chip">
+                      Selected plan: {selectedComparisonPlan?.name || selectedPlanName || selectedPlanId}
+                    </span>
+                  )}
+                  {query && <span className="pm-filter-chip">Search: {query}</span>}
+                  <button
+                    type="button"
+                    className="pm-clear-inline"
+                    onClick={() => updateParams({ plan: null, planId: null, dashboard: null, module: null, search: null })}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
+
+              <div className="pm-comparison-wrap">
+                <table className="pm-comparison-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{comparisonView === "dashboard" ? "Dashboard (Total Modules)" : "Dashboard / Module"}</th>
+                      {plans.map((plan) => (
+                        <th key={plan.id} scope="col">
+                          <button type="button" onClick={() => openPlan(plan)}>
+                            <span>{plan.name}</span><Status value={plan.status} />
+                          </button>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  {comparisonView === "dashboard" ? (
+                    comparisonDashboardGroups.length ? comparisonDashboardGroups.map(({ dashboard, modules, totalModules }) => {
+                      const expanded = expandedDashboardGroups.has(dashboard.id);
+                      const groupId = `pm-comparison-group-${dashboard.id.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`;
+                      return (
+                        <Fragment key={dashboard.id}>
+                          <tbody>
+                          <tr className="pm-comparison-dashboard-row">
+                            <th scope="row">
+                              <button
+                                type="button"
+                                className="pm-comparison-dashboard-toggle"
+                                aria-expanded={expanded}
+                                aria-controls={groupId}
+                                onClick={() => setExpandedDashboardGroups((current) => {
+                                  const next = new Set(current);
+                                  if (next.has(dashboard.id)) next.delete(dashboard.id);
+                                  else next.add(dashboard.id);
+                                  return next;
+                                })}
+                              >
+                                {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                                <span><strong>{dashboard.label}</strong><small>{totalModules} modules</small></span>
+                              </button>
+                            </th>
+                            {plans.map((plan) => {
+                              const selection = getDashboardModuleSelection(plan, dashboard);
+                              const count = selection.state === "configured"
+                                ? `${selection.included.length} / ${totalModules}`
+                                : `${selection.state === "unresolved" ? "Unresolved" : "Not configured"} / ${totalModules}`;
+                              return (
+                                <td key={plan.id}>
+                                  <button
+                                    type="button"
+                                    title={selection.issue || undefined}
+                                    className={`pm-comparison-count ${selection.state === "configured" ? "" : selection.state === "unresolved" ? "is-unresolved" : "is-unconfigured"}`}
+                                    aria-label={`${dashboard.label}: ${count} modules for ${plan.name}${selection.issue ? `; ${selection.issue}` : ""}`}
+                                    onClick={() => openPlan(plan)}
+                                  >
+                                    {count}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                          </tbody>
+                          <tbody id={groupId} hidden={!expanded}>
+                          {modules.map((module) => (
+                            <tr className="pm-comparison-module-row" key={`${module.route}-${module.label}`}>
+                              <th scope="row">
+                                <button
+                                  type="button"
+                                  className="pm-comparison-module-link"
+                                  onClick={() => openPlanModuleDetails(dashboard, module)}
+                                >
+                                  <span className="pm-comparison-module-indent" />
+                                  <span>
+                                    <strong>{module.label}</strong>
+                                    {module.route
+                                      ? <small>{module.route}</small>
+                                      : <small className="pm-comparison-module-metadata-issue">Missing metadata: route</small>}
+                                    {module.missingMetadata?.includes("label") && <small className="pm-comparison-module-metadata-issue">Missing metadata: label</small>}
+                                  </span>
+                                </button>
+                              </th>
+                              {plans.map((plan) => {
+                                const access = getPlanModuleAccess(plan, dashboard, module);
+                                const label = planModuleStatusLabel(access);
+                                return (
+                                  <td key={plan.id}>
+                                    <button
+                                      type="button"
+                                      title={access.issue || undefined}
+                                      className={`pm-comparison-access ${access.state === "unresolved" ? "is-unresolved" : access.state === "not-configured" ? "is-unconfigured" : access.included ? "is-included" : "is-excluded"}`}
+                                      aria-label={`${module.label}: ${label} for ${plan.name}${access.issue ? `; ${access.issue}` : ""}`}
+                                      onClick={() => openPlan(plan)}
+                                    >
+                                      {access.state === "configured"
+                                        ? access.included ? <><Check size={14} /><span>Included</span></> : <><Minus size={14} /><span>Not included</span></>
+                                        : <span>{label}</span>}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                          </tbody>
+                        </Fragment>
+                      );
+                    }) : (
+                      <tbody><tr><td colSpan={plans.length + 1}><EmptyState title="No dashboards match this search" detail="Try another dashboard or module name." /></td></tr></tbody>
+                    )
+                  ) : comparisonDashboardGroups.length ? (
+                    comparisonDashboardGroups.map(({ dashboard, modules, totalModules }) => (
+                      <tbody key={`all-${dashboard.id}`}>
+                        <tr className="pm-comparison-dashboard-row">
+                          <th scope="row">
+                            <div className="pm-comparison-dashboard-heading">
+                              <span><strong>{dashboard.label}</strong><small>{totalModules} modules</small></span>
+                            </div>
+                          </th>
+                          {plans.map((plan) => {
+                            const selection = getDashboardModuleSelection(plan, dashboard);
+                            const count = selection.state === "configured"
+                              ? `${selection.included.length} / ${totalModules}`
+                              : `${selection.state === "unresolved" ? "Unresolved" : "Not configured"} / ${totalModules}`;
+                            return (
+                              <td key={plan.id}>
+                                <button
+                                  type="button"
+                                  title={selection.issue || undefined}
+                                  className={`pm-comparison-count ${selection.state === "configured" ? "" : selection.state === "unresolved" ? "is-unresolved" : "is-unconfigured"}`}
+                                  aria-label={`${dashboard.label}: ${count} modules for ${plan.name}${selection.issue ? `; ${selection.issue}` : ""}`}
+                                  onClick={() => openPlan(plan)}
+                                >
+                                  {count}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                        {modules.map((module) => (
+                          <tr className="pm-comparison-module-row" key={`${module.route}-${module.label}`}>
+                            <th scope="row">
+                              <button type="button" className="pm-comparison-module-link" onClick={() => openPlanModuleDetails(dashboard, module)}>
+                                <span className="pm-comparison-module-indent" />
+                                <span>
+                                  <strong>{module.label}</strong>
+                                  {module.route
+                                    ? <small>{module.route}</small>
+                                    : <small className="pm-comparison-module-metadata-issue">Missing metadata: route</small>}
+                                  {module.missingMetadata?.includes("label") && <small className="pm-comparison-module-metadata-issue">Missing metadata: label</small>}
+                                </span>
+                              </button>
+                            </th>
+                            {plans.map((plan) => {
+                              const access = getPlanModuleAccess(plan, dashboard, module);
+                              const label = planModuleStatusLabel(access);
+                              return (
+                                <td key={plan.id}>
+                                  <button
+                                    type="button"
+                                    title={access.issue || undefined}
+                                    className={`pm-comparison-access ${access.state === "unresolved" ? "is-unresolved" : access.state === "not-configured" ? "is-unconfigured" : access.included ? "is-included" : "is-excluded"}`}
+                                    aria-label={`${module.label}: ${label} for ${plan.name}${access.issue ? `; ${access.issue}` : ""}`}
+                                    onClick={() => openPlan(plan)}
+                                  >
+                                    {access.state === "configured"
+                                      ? access.included ? <><Check size={14} /><span>Included</span></> : <><Minus size={14} /><span>Not included</span></>
+                                      : <span>{label}</span>}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    ))
+                  ) : (
+                    <tbody><tr><td colSpan={plans.length + 1}><EmptyState title="No modules match this search" detail="Try another dashboard or module name." /></td></tr></tbody>
+                  )}
+                </table>
+              </div>
+            </>
+          ) : <EmptyState title="No plans to compare" detail="Create or load plan records to see a comparison." />}
+        </section>
+      )}
+
+      {planDialog?.mode === "view" && (
+        <Modal title={planDialog.plan.name} subtitle="Plan details from the existing catalogue" onClose={() => setPlanDialog(null)} wide>
+          <div className="pm-detail-grid">
+            <div><span>Status</span><Status value={planDialog.plan.status} /></div>
+            <div><span>Monthly price / person</span><strong>{currency(planDialog.plan.price)}</strong></div>
+            <div><span>Annual price / person</span><strong>{currency(planDialog.plan.annualPrice)}</strong></div>
+            <div><span>Branch limit</span><strong>{planDialog.plan.branches ?? "Not set"}</strong></div>
+            <div><span>Storage limit</span><strong>{planDialog.plan.storage ?? "Not set"}</strong></div>
+          </div>
+          {planDialog.plan.description && <p className="pm-detail-description">{planDialog.plan.description}</p>}
+          <div className="pm-detail-entitlements">
+            <h3>Saved plan entitlements</h3>
+            {viewPlanLegacyEntitlements.length > 0 && (
+              <div className="pm-legacy-entitlements">
+                <h4>Legacy plan entitlements</h4>
+                <div>{viewPlanLegacyEntitlements.map((feature) => <span key={feature}>{feature}</span>)}</div>
+              </div>
+            )}
+            {viewPlanDashboards.length > 0 && (
+              <div className="pm-detail-dashboard-groups">
+                <h4>Dashboard modules</h4>
+                {viewPlanDashboards.map((dashboard) => (
+                  <section key={dashboard.id}>
+                    <strong>{dashboard.label}</strong>
+                    <div>
+                      {planDialog.plan.dashboardModules[dashboard.id].length
+                        ? planDialog.plan.dashboardModules[dashboard.id].map((moduleKey) => {
+                            const module = dashboard.modules.find((item) =>
+                              normalizeEntitlementKey(item.route) === normalizeEntitlementKey(moduleKey) ||
+                              normalizeEntitlementKey(item.label) === normalizeEntitlementKey(moduleKey)
+                            );
+                            return <span key={moduleKey}>{module?.label || moduleKey}</span>;
+                          })
+                        : <span className="pm-no-modules">No modules selected</span>}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+            {!viewPlanLegacyEntitlements.length && !viewPlanDashboards.length && <p>No entitlements are recorded for this plan.</p>}
+          </div>
+          <footer className="pm-modal-actions">
+            <button type="button" className="pm-secondary" onClick={() => openPlanForm(planDialog.plan)}><Pencil size={15} /> Edit Plan</button>
+            <button
+              type="button"
+              className="pm-secondary"
+              onClick={() => {
+                const planName = planDialog.plan.name;
+                setPlanDialog(null);
+                openFilteredRecords("subscriptions", { plan: planName });
+              }}
+            >
+              <Users size={15} /> View organizations
+            </button>
+            <button type="button" className="pm-danger" onClick={() => deletePlan(planDialog.plan)}>Delete Plan</button>
+          </footer>
+        </Modal>
+      )}
+
+      {(planDialog?.mode === "create" || planDialog?.mode === "edit") && (
+        <Modal
+          title={planDialog.mode === "edit" ? "Edit plan" : "Create plan"}
+          subtitle="Plan changes are stored in the existing browser-based catalogue."
+          onClose={() => { setPlanDialog(null); setPageError(""); }}
+          wide
+        >
+          <form className="pm-plan-form" onSubmit={savePlan}>
+            {pageError && <div className="pm-alert" role="alert">{pageError}</div>}
+            <div className="pm-form-grid">
+              <label>Plan name<input name="name" required minLength="2" defaultValue={planDialog.plan.name} /></label>
+              <label>Tier / category<input name="tier" defaultValue={planDialog.plan.tier || ""} /></label>
+              <label>Monthly price per person (INR)<input name="price" type="number" min="0" step="any" defaultValue={planDialog.plan.price ?? ""} /></label>
+              <label>Annual price per person (INR)<input name="annualPrice" type="number" min="0" step="any" defaultValue={planDialog.plan.annualPrice ?? ""} /></label>
+              <label>Branch limit<input name="branches" type="number" min="0" step="1" defaultValue={planDialog.plan.branches ?? ""} /></label>
+              <label>Storage limit<input name="storage" type="number" min="0" step="1" defaultValue={planDialog.plan.storage ?? ""} /></label>
+              <label>Status<select name="status" defaultValue={planDialog.plan.status || "Active"}><option>Active</option><option>Inactive</option></select></label>
+              <label className="pm-form-full">Description<textarea name="description" rows="3" defaultValue={planDialog.plan.description || ""} /></label>
+            </div>
+            <fieldset className="pm-feature-fieldset">
+              <legend>HRMS navigation modules</legend>
+              <p>Choose a dashboard to manage its actual navigation modules. Default plans match existing feature names to navigation modules exactly; saved selections remain dashboard-specific.</p>
+              <div className="pm-dashboard-module-editor">
+                <div className="pm-editor-dashboard-tabs" role="tablist" aria-label="Company dashboards">
+                  {PLAN_DASHBOARDS.map((dashboard) => {
+                    const tabId = `pm-dashboard-tab-${dashboard.id.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`;
+                    return (
+                      <button
+                        type="button"
+                        role="tab"
+                        key={dashboard.id}
+                        id={tabId}
+                        aria-controls="pm-dashboard-module-panel"
+                        aria-selected={editorDashboard === dashboard.id}
+                        className={editorDashboard === dashboard.id ? "is-active" : ""}
+                        onClick={() => setEditorDashboard(dashboard.id)}
+                      >
+                        <strong>{dashboard.label}</strong>
+                        <small>{dashboard.modules.length} modules</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <section
+                  className="pm-editor-module-panel"
+                  id="pm-dashboard-module-panel"
+                  role="tabpanel"
+                  aria-labelledby={`pm-dashboard-tab-${currentEditorDashboard.id.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
+                >
+                  <header>
+                    <strong>{currentEditorDashboard.label} modules</strong>
+                    <span>{selectedEditorModuleCount} selected</span>
+                  </header>
+                  <div className="pm-feature-options">
+                    {currentEditorDashboard.modules.map((module) => (
+                      <label key={`${module.route}-${module.label}`}>
+                        <input
+                          type="checkbox"
+                          checked={isModuleSelected(selectedEditorModules, module)}
+                          onChange={(event) => updateEditorModule(editorDashboard, module, event.target.checked)}
+                        />
+                        <span><strong>{module.label}</strong><small>{module.route}</small></span>
+                      </label>
+                    ))}
+                    {!currentEditorDashboard.modules.length && <p>No navigation modules are available for this dashboard.</p>}
+                  </div>
+                </section>
+              </div>
+            </fieldset>
+            <footer className="pm-modal-actions">
+              {planDialog.mode === "edit" && (
+                <button type="button" className="pm-secondary" onClick={() => { setPlanDialog(null); setPageError(""); }}>Cancel</button>
+              )}
+              <button type="submit" className="pm-primary">{planDialog.mode === "edit" ? "Save changes" : "Create plan"}</button>
+            </footer>
           </form>
         </Modal>
       )}
 
-      {selectedPlan && (
-        <Modal
-          title={selectedPlan.name}
-          subtitle={
-            selectedPlan.description ||
-            "Subscription plan details"
-          }
-          onClose={() => setViewId(null)}
-        >
-          <div className="plan-v3-summary">
-            <div>
-              <span>Tier</span>
-              <strong>{selectedPlan.tier}</strong>
-            </div>
-            <div>
-              <span>Monthly / employee</span>
-              <strong>{currency(selectedPlan.price)}</strong>
-            </div>
-            <div>
-              <span>Annual / employee</span>
-              <strong>{currency(selectedPlan.annualPrice)}</strong>
-            </div>
-            <div>
-              <span>Status</span>
-              <StatusBadge status={selectedPlan.status} />
-            </div>
-          </div>
-
-          <h3 className="plan-v3-section-title">
-            Plan Limits
-          </h3>
-
-          <div className="plan-v3-detail-grid">
-            <Detail
-              icon={ShieldCheck}
-              label="Users"
-              value={formatted(selectedPlan.users)}
-            />
-            <Detail
-              icon={Building2}
-              label="Branches"
-              value={formatted(selectedPlan.branches)}
-            />
-            <Detail
-              icon={HardDrive}
-              label="Storage"
-              value={`${formatted(selectedPlan.storage)} GB`}
-            />
-          </div>
-
-          <h3 className="plan-v3-section-title">
-            Features & Entitlements
-          </h3>
-
-          <div className="plan-v3-feature-grid">
-            {PLAN_MODULES.map((module) => {
-              const enabled = (
-                selectedPlan.features || []
-              ).includes(module);
-
-              return (
-                <div
-                  key={module}
-                  className={`plan-v3-entitlement ${
-                    enabled ? "enabled" : "disabled"
-                  }`}
-                >
-                  {enabled
-                    ? <Check size={16} />
-                    : <X size={16} />}
-                  {module}
-                </div>
-              );
-            })}
-          </div>
-
-          {(selectedPlan.customFeatures || []).length > 0 && (
-            <>
-              <h3 className="plan-v3-section-title">Custom Features</h3>
-              <div className="plan-v3-custom-feature-detail-list">
-                {(selectedPlan.customFeatures || []).map((feature) => (
-                  <div key={feature.id} className={`plan-v3-entitlement ${feature.enabled !== false ? "enabled" : "disabled"}`}>
-                    {feature.enabled !== false ? <Check size={16} /> : <X size={16} />}
-                    <span><strong>{feature.name}</strong><small>{feature.description || "No description provided."}</small></span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="plan-v3-modal-actions">
-            <button
-              type="button"
-              className="plan-v3-secondary"
-              onClick={() => setViewId(null)}
-            >
-              Close
-            </button>
-
-            <button
-              type="button"
-              className="plan-v3-primary"
-              onClick={() => editPlan(selectedPlan)}
-            >
-              <Pencil size={16} />
-              Edit Plan
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      {compareOpen && (
-        <Modal
-          title="Compare Subscription Plans"
-          subtitle="Select up to three plans to compare."
-          onClose={() => setCompareOpen(false)}
-          wide
-        >
-          <div className="plan-v3-compare-picker">
-            {plans.map((plan) => (
-              <label
-                key={plan.id}
-                className="plan-v3-feature-choice"
-              >
-                <input
-                  type="checkbox"
-                  checked={compareIds.includes(plan.id)}
-                  disabled={
-                    compareIds.length >= 3 &&
-                    !compareIds.includes(plan.id)
-                  }
-                  onChange={() => toggleCompare(plan.id)}
-                />
-                {plan.name}
-              </label>
-            ))}
-          </div>
-
-          {compared.length === 0 ? (
-            <p className="plan-v3-help">
-              Select plans to display their comparison.
-            </p>
-          ) : (
-            <div className="plan-v3-table-scroll">
-              <table className="plan-v3-table plan-v3-compare-table">
-                <thead>
-                  <tr>
-                    <th>Property</th>
-                    {compared.map((p) => (
-                      <th key={p.id}>{p.name}</th>
-                    ))}
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {[
-                    ["Tier", (p) => p.tier],
-                    ["Monthly / employee", (p) => currency(p.price)],
-                    ["Annual / employee", (p) => currency(p.annualPrice)],
-                    ["Users", (p) => formatted(p.users)],
-                    ["Branches", (p) => formatted(p.branches)],
-                    [
-                      "Storage",
-                      (p) => `${formatted(p.storage)} GB`
-                    ],
-                    ["Status", (p) => p.status],
-                    ...PLAN_MODULES.map((m) => [
-                      m,
-                      (p) =>
-                        (p.features || []).includes(m)
-                          ? "Included"
-                          : "Not Included"
-                    ]),
-                    ["Custom Features", (p) => (p.customFeatures || []).filter((feature) => feature.enabled !== false).map((feature) => feature.name).join(", ") || "None"]
-                  ].map(([label, getValue]) => (
-                    <tr key={label}>
-                      <td className="plan-v3-name">
-                        {label}
-                      </td>
-                      {compared.map((p) => (
-                        <td key={p.id}>
-                          {getValue(p)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <div className="plan-v3-modal-actions">
-            <button
-              type="button"
-              className="plan-v3-secondary"
-              onClick={() => setCompareIds([])}
-            >
-              Clear Selection
-            </button>
-
-            <button
-              type="button"
-              className="plan-v3-primary"
-              onClick={() => setCompareOpen(false)}
-            >
-              Done
-            </button>
-          </div>
-        </Modal>
-      )}
-    </div>
+    </main>
   );
 }
