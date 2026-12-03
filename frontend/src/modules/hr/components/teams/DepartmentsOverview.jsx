@@ -4,7 +4,6 @@ import { getDepartments, isHRorAdmin } from '../../services/teamService.js';
 import { formatNumber } from '../../utils/format.js';
 
 const CleanDepartmentCard = ({ department, onClick }) => {
-
   const {
     name,
     icon = "briefcase",
@@ -35,48 +34,36 @@ const CleanDepartmentCard = ({ department, onClick }) => {
       }}
       className="w-full min-w-0 rounded-lg border border-line bg-surface hover:border-accent/50 hover:bg-surface2/40 cursor-pointer transition-colors group focus:outline-none focus:ring-2 focus:ring-accent"
     >
-
       {/* Department Name */}
-
       <div className="flex items-center gap-1.5 min-w-0">
-
         <Icon
           name={icon}
           className="w-4 h-4 text-accent shrink-0"
         />
-
         <h3 className="text-xs font-bold text-ink break-words">
           {name}
         </h3>
-
       </div>
 
       {/* Members */}
-
       <div className="text-xs font-medium text-muted">
         {formatNumber(totalEmployees)}{" "}
         {totalEmployees === 1 ? "Member" : "Members"}
       </div>
 
       {/* Department Head */}
-
       <div className="text-xs font-semibold text-ink truncate">
         {head?.name || "Unassigned"}
       </div>
 
-      {/* Footer */}
-
-      <div className="flex items-center justify-between pt-2 border-t border-line/60 text-[11px] font-semibold text-accent">
-
+      {/* Footer (Removed border-t border-line/60 line here) */}
+      <div className="flex items-center justify-between pt-2 text-[11px] font-semibold text-accent">
         <span>View Employees</span>
-
         <Icon
           name="arrow-right"
           className="w-3.5 h-3.5 text-accent"
         />
-
       </div>
-
     </div>
   );
 };
@@ -447,7 +434,6 @@ export const DepartmentsOverview = ({
                 No departments are currently available.
               </p>
             </div>
-            
           </div>
         ) : viewMode === "grid" ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 items-stretch">

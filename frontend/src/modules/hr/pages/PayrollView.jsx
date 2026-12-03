@@ -1,4 +1,3 @@
-
 import React, {
   useState,
   useEffect,
@@ -32,15 +31,23 @@ import {
 
 
 // ============================================================
-// CONFIGURATION
+// CONFIGURATION & CYCLE STATUSES
 // ============================================================
 
 const STORAGE_KEY = "nexora_matrix_salary_structures_v3";
 const ONBOARDING_SALARY_KEY = "nexora_onboarding_salaries_v2";
 const SNAPSHOT_KEY = "nexora_payroll_run_snapshots_v1";
 const BONUS_STORAGE_KEY = "nexora_custom_employee_bonuses_v1";
+const CYCLE_STATUS_KEY = "nexora_payroll_cycle_statuses_v1";
 
 const DEFAULT_CYCLE = "November 2026";
+
+const CYCLE_STATUSES = {
+  DRAFT: "Draft",
+  CALCULATED: "Calculated",
+  LOCKED: "Locked",
+  PAID: "Paid"
+};
 
 const COMPANY = {
   id: "COMP-001",
@@ -50,6 +57,185 @@ const COMPANY = {
   phone: "+91 90000 00000",
   email: "hr@technomold.com",
   signatory: "R. Vinay"
+};
+
+// September 2026 Payroll Snapshot with 3 LOP Members
+const SEPTEMBER_2026_DUMMY_SNAPSHOT = {
+  "EMP-1042": {
+    id: "EMP-1042",
+    name: "Aarav Sharma",
+    email: "aarav.sharma@technomold.com",
+    role: "Senior Software Engineer",
+    department: "Engineering",
+    location: "Hyderabad",
+    grade: "L2",
+    experience: 3,
+    annualCTC: 650000,
+    monthlyCTC: 54167,
+    basic: 27083,
+    hra: 13542,
+    conveyance: 1600,
+    specialAllowance: 11942,
+    grossMonthly: 54167,
+    grossSalary: 54167,
+    lopDays: 2,
+    lopDeduction: 3611,
+    pfDeduction: 1800,
+    ptDeduction: 200,
+    tdsDeduction: 2240,
+    deductions: 7851,
+    netPayable: 46316,
+    bonusAmount: 0,
+    bonusReason: "",
+    bankName: "HDFC Bank",
+    bankAccount: "XXXX1234",
+    pan: "ABCDE1234F",
+    pfNumber: "TS/HYD/12345",
+    uan: "100987654321",
+    doj: "2024-01-15",
+    dob: "2000-05-12",
+    gender: "Male"
+  },
+  "EMP-2001": {
+    id: "EMP-2001",
+    name: "Rohan Verma",
+    email: "rohan.verma@technomold.com",
+    role: "Software Engineer",
+    department: "Engineering",
+    location: "Hyderabad",
+    grade: "L2",
+    experience: 4,
+    annualCTC: 780000,
+    monthlyCTC: 65000,
+    basic: 32500,
+    hra: 16250,
+    conveyance: 1600,
+    specialAllowance: 14650,
+    grossMonthly: 65000,
+    grossSalary: 65000,
+    lopDays: 3,
+    lopDeduction: 6500,
+    pfDeduction: 1800,
+    ptDeduction: 200,
+    tdsDeduction: 3450,
+    deductions: 11950,
+    netPayable: 53050,
+    bonusAmount: 0,
+    bonusReason: "",
+    bankName: "ICICI Bank",
+    bankAccount: "XXXX5678",
+    pan: "FGHIJ5678K",
+    pfNumber: "TS/HYD/67890",
+    uan: "100123456789",
+    doj: "2023-06-10",
+    dob: "1999-11-20",
+    gender: "Male"
+  },
+  "EMP-1002": {
+    id: "EMP-1002",
+    name: "Meera Reddy",
+    email: "meera.reddy@technomold.com",
+    role: "UI/UX Designer",
+    department: "Product & Design",
+    location: "Hyderabad",
+    grade: "L2",
+    experience: 3,
+    annualCTC: 850000,
+    monthlyCTC: 70833,
+    basic: 35417,
+    hra: 17708,
+    conveyance: 1600,
+    specialAllowance: 16108,
+    grossMonthly: 70833,
+    grossSalary: 70833,
+    lopDays: 1,
+    lopDeduction: 2361,
+    pfDeduction: 1800,
+    ptDeduction: 200,
+    tdsDeduction: 4120,
+    deductions: 8481,
+    netPayable: 62352,
+    bonusAmount: 0,
+    bonusReason: "",
+    bankName: "Axis Bank",
+    bankAccount: "XXXX9012",
+    pan: "KLMNO9012P",
+    pfNumber: "TS/HYD/11223",
+    uan: "100456789123",
+    doj: "2023-03-01",
+    dob: "2001-02-15",
+    gender: "Female"
+  },
+  "EMP-1003": {
+    id: "EMP-1003",
+    name: "Vikram Malhotra",
+    email: "vikram.malhotra@technomold.com",
+    role: "Frontend Developer",
+    department: "Product & Design",
+    location: "Hyderabad",
+    grade: "L2",
+    experience: 2,
+    annualCTC: 720000,
+    monthlyCTC: 60000,
+    basic: 30000,
+    hra: 15000,
+    conveyance: 1600,
+    specialAllowance: 13400,
+    grossMonthly: 60000,
+    grossSalary: 60000,
+    lopDays: 0,
+    lopDeduction: 0,
+    pfDeduction: 1800,
+    ptDeduction: 200,
+    tdsDeduction: 2900,
+    deductions: 4900,
+    netPayable: 55100,
+    bonusAmount: 0,
+    bonusReason: "",
+    bankName: "State Bank of India",
+    bankAccount: "XXXX3456",
+    pan: "PQRST3456U",
+    pfNumber: "TS/HYD/44556",
+    uan: "100789123456",
+    doj: "2023-09-12",
+    dob: "2000-08-30",
+    gender: "Male"
+  },
+  "EMP-1088": {
+    id: "EMP-1088",
+    name: "Pooja Patel",
+    email: "pooja.patel@technomold.com",
+    role: "HR Manager",
+    department: "HR & Operations",
+    location: "Hyderabad",
+    grade: "L1",
+    experience: 2,
+    annualCTC: 550000,
+    monthlyCTC: 45833,
+    basic: 22917,
+    hra: 11458,
+    conveyance: 1600,
+    specialAllowance: 9858,
+    grossMonthly: 45833,
+    grossSalary: 45833,
+    lopDays: 0,
+    lopDeduction: 0,
+    pfDeduction: 1800,
+    ptDeduction: 150,
+    tdsDeduction: 1650,
+    deductions: 3600,
+    netPayable: 42233,
+    bonusAmount: 0,
+    bonusReason: "",
+    bankName: "Kotak Mahindra Bank",
+    bankAccount: "XXXX7890",
+    pan: "UVWXY7890Z",
+    pfNumber: "TS/HYD/77889",
+    uan: "100321654987",
+    doj: "2024-02-01",
+    dob: "2002-01-10",
+    gender: "Female"
+  }
 };
 
 const OTHER_EMPLOYEES_DUMMY_CTC = {
@@ -1531,10 +1717,22 @@ export const PayrollView = ({
     getActiveBonusEmployeesCountForCycle(DEFAULT_CYCLE)
   );
 
-  // Existing storage
+  // Existing storage & Lifecycle statuses (seeded with September 2026 dummy data)
 
   const [runSnapshots, setRunSnapshots] =
-    useState(() => readStorage(SNAPSHOT_KEY, {}));
+    useState(() => {
+      const saved = readStorage(SNAPSHOT_KEY, {});
+      if (!saved["September 2026"]) {
+        return {
+          ...saved,
+          "September 2026": SEPTEMBER_2026_DUMMY_SNAPSHOT
+        };
+      }
+      return saved;
+    });
+
+  const [cycleStatuses, setCycleStatuses] =
+    useState(() => readStorage(CYCLE_STATUS_KEY, {}));
 
   const [employeeMatrices, setEmployeeMatrices] =
     useState(() => readStorage(STORAGE_KEY, {}));
@@ -1572,8 +1770,13 @@ export const PayrollView = ({
     useState(newForm);
 
   const [
-    disburseConfirmation,
-    setDisburseConfirmation
+    isConfirmStructureModalOpen,
+    setIsConfirmStructureModalOpen
+  ] = useState(false);
+
+  const [
+    lockConfirmation,
+    setLockConfirmation
   ] = useState(false);
 
 
@@ -1595,6 +1798,10 @@ export const PayrollView = ({
   useEffect(() => {
     writeStorage(SNAPSHOT_KEY, runSnapshots);
   }, [runSnapshots]);
+
+  useEffect(() => {
+    writeStorage(CYCLE_STATUS_KEY, cycleStatuses);
+  }, [cycleStatuses]);
 
   useEffect(() => {
     writeStorage(BONUS_STORAGE_KEY, customBonuses);
@@ -1640,15 +1847,22 @@ export const PayrollView = ({
     return [...new Set([
       "November 2026",
       "October 2026",
+      "September 2026",
       ...Object.keys(runSnapshots)
     ])].sort(
       (a, b) => cycleSortValue(b) - cycleSortValue(a)
     );
   }, [runSnapshots]);
 
-  const isDisbursed = Boolean(
-    runSnapshots[selectedCycle]
-  );
+  const currentCycleStatus =
+    cycleStatuses[selectedCycle] ||
+    (runSnapshots[selectedCycle] && selectedCycle !== "September 2026"
+      ? CYCLE_STATUSES.LOCKED
+      : CYCLE_STATUSES.DRAFT);
+
+  const isLockedCycle =
+    currentCycleStatus === CYCLE_STATUSES.LOCKED ||
+    currentCycleStatus === CYCLE_STATUSES.PAID;
 
   const mask = (value) =>
     salaryUnlocked
@@ -1795,8 +2009,9 @@ export const PayrollView = ({
       baseCalc.bonusReason ||
       "";
 
+    // LOP calculation with proper fallback
     const lopDays =
-      num(baseCalc.lopDays);
+      num(emp.lopDays || baseCalc.lopDays || 0);
 
     const pay = computeMonthlyPayroll(structure, {
       lopDays,
@@ -1860,7 +2075,7 @@ export const PayrollView = ({
     structureRows.length - lockedCount;
 
   const payrollRows = useMemo(() => {
-    if (isDisbursed) {
+    if (runSnapshots[selectedCycle]) {
       return Object.values(
         runSnapshots[selectedCycle] || {}
       );
@@ -1868,7 +2083,6 @@ export const PayrollView = ({
 
     return structureRows;
   }, [
-    isDisbursed,
     runSnapshots,
     selectedCycle,
     structureRows
@@ -1880,11 +2094,18 @@ export const PayrollView = ({
   );
 
   const completedRunCount =
-    Object.keys(runSnapshots).length;
+    Object.values(cycleStatuses).filter(
+      (s) => s === CYCLE_STATUSES.LOCKED || s === CYCLE_STATUSES.PAID
+    ).length;
 
   const runHistory = useMemo(() => {
     return availableCycles.map((cycle) => {
       const snapshot = runSnapshots[cycle];
+      const status =
+        cycleStatuses[cycle] ||
+        (snapshot && cycle !== "September 2026"
+          ? CYCLE_STATUSES.LOCKED
+          : CYCLE_STATUSES.DRAFT);
 
       const rows = snapshot
         ? Object.values(snapshot)
@@ -1894,18 +2115,14 @@ export const PayrollView = ({
 
       return {
         cycle,
-
         id: `PR-${cycleCode(cycle)}`,
-
+        status,
         employees:
           snapshot || cycle === selectedCycle
             ? rows.length
             : null,
-
         totals: payrollTotals(rows),
-
-        completed: Boolean(snapshot),
-
+        completed: status === CYCLE_STATUSES.LOCKED || status === CYCLE_STATUSES.PAID,
         hasTotals:
           Boolean(snapshot) ||
           cycle === selectedCycle
@@ -1914,6 +2131,7 @@ export const PayrollView = ({
   }, [
     availableCycles,
     runSnapshots,
+    cycleStatuses,
     selectedCycle,
     structureRows
   ]);
@@ -2171,9 +2389,9 @@ export const PayrollView = ({
   const openBonusModal = (employee) => {
     if (!requireSalaryAccess()) return;
 
-    if (isDisbursed) {
+    if (isLockedCycle) {
       onTriggerToast?.(
-        "This payroll cycle is already locked."
+        "This payroll cycle is locked. Bonuses cannot be modified."
       );
 
       return;
@@ -2199,7 +2417,7 @@ export const PayrollView = ({
     if (
       !bonusModalEmp ||
       !requireSalaryAccess() ||
-      isDisbursed
+      isLockedCycle
     ) return;
 
     const amount = Number(bonusForm.amount);
@@ -2344,117 +2562,99 @@ export const PayrollView = ({
     });
   };
 
-  const handleSaveStructure = (event) => {
+  const handleSaveDraftStructure = (event) => {
     event.preventDefault();
-
-    if (
-      structureForm.isConfirmed ||
-      !requireSalaryAccess()
-    ) return;
+    if (structureForm.isConfirmed || !requireSalaryAccess()) return;
 
     if (!structureForm.name.trim()) {
       onTriggerToast?.("Employee name is required.");
       return;
     }
 
-    if (!(structureForm.annualCTC > 0)) {
-      onTriggerToast?.(
-        "Enter a valid package before confirming."
-      );
-
-      return;
-    }
-
-    const duplicateEmployee = allEmployeesList.find(
-      (employee) =>
-        normalize(employee.email) ===
-          normalize(structureForm.email) &&
-        String(employee.id) !== String(editingTargetId)
-    );
-
-    if (duplicateEmployee) {
-      onTriggerToast?.(
-        "An employee with this email already exists."
-      );
-
-      return;
-    }
-
-    const recordId =
-      editingTargetId ||
-      `ONB-${Date.now()}`;
-
+    const recordId = editingTargetId || `ONB-${Date.now()}`;
     const payload = {
       ...structureForm,
-
       id: recordId,
       empId: recordId,
-
       name: structureForm.name.trim(),
       email: structureForm.email.trim(),
-
-      isConfirmed: true,
-
-      assignedAt: new Date().toISOString(),
-
-      onboardingStatus:
-        "Salary Structure Confirmed & Locked"
+      isConfirmed: false,
+      onboardingStatus: "Salary Structure Draft"
     };
 
-    setEmployeeMatrices((previous) => ({
-      ...previous,
-      [recordId]: payload
-    }));
-
-    setOnboardingStructures((previous) => [
-      payload,
-
-      ...previous.filter(
-        (item) =>
-          item.empId !== recordId &&
-          normalize(item.email) !==
-            normalize(structureForm.email)
-      )
-    ]);
-
-    onTriggerToast?.(
-      `Salary structure confirmed and locked for ${structureForm.name}.`
-    );
-
+    setEmployeeMatrices((prev) => ({ ...prev, [recordId]: payload }));
+    onTriggerToast?.(`Salary structure draft saved for ${structureForm.name}.`);
     setIsStructureModalOpen(false);
   };
 
-  const handleDisburseSalaries = () => {
-    if (
-      isDisbursed ||
-      !structureRows.length ||
-      !requireSalaryAccess()
-    ) return;
+  const handleOpenConfirmDialog = (event) => {
+    event.preventDefault();
+    if (!requireSalaryAccess()) return;
+    if (!structureForm.name.trim()) {
+      onTriggerToast?.("Employee name is required.");
+      return;
+    }
+    if (!(structureForm.annualCTC > 0)) {
+      onTriggerToast?.("Enter a valid package before confirming.");
+      return;
+    }
+    setIsStructureModalOpen(false);
+    setIsConfirmStructureModalOpen(true);
+  };
+
+  const handleFinalConfirmStructure = () => {
+    const recordId = editingTargetId || `ONB-${Date.now()}`;
+    const payload = {
+      ...structureForm,
+      id: recordId,
+      empId: recordId,
+      name: structureForm.name.trim(),
+      email: structureForm.email.trim(),
+      isConfirmed: true,
+      assignedAt: new Date().toISOString(),
+      onboardingStatus: "Salary Structure Confirmed & Locked"
+    };
+
+    setEmployeeMatrices((prev) => ({ ...prev, [recordId]: payload }));
+    setOnboardingStructures((prev) => [
+      payload,
+      ...prev.filter(
+        (item) =>
+          item.empId !== recordId &&
+          normalize(item.email) !== normalize(structureForm.email)
+      )
+    ]);
+
+    onTriggerToast?.(`Salary structure confirmed and locked for ${structureForm.name}.`);
+    setIsConfirmStructureModalOpen(false);
+  };
+
+  // Lock Payroll Workflow
+  const handleLockPayroll = () => {
+    if (!requireSalaryAccess() || !payrollRows.length) return;
 
     const snapshot = {};
-
-    structureRows.forEach((employee) => {
-      snapshot[employee.id] = {
-        ...employee
-      };
+    payrollRows.forEach((employee) => {
+      snapshot[employee.id] = { ...employee };
     });
 
-    setRunSnapshots((previous) => ({
-      ...previous,
+    setRunSnapshots((prev) => ({
+      ...prev,
       [selectedCycle]: snapshot
     }));
+    setCycleStatuses((prev) => ({
+      ...prev,
+      [selectedCycle]: CYCLE_STATUSES.LOCKED
+    }));
+    setLockConfirmation(false);
 
-    setDisburseConfirmation(false);
-
-    onTriggerToast?.(
-      `Payroll for ${selectedCycle} finalized and locked.`
-    );
+    onTriggerToast?.(`Payroll for ${selectedCycle} locked successfully.`);
   };
 
   const handleViewPayslip = (
     calc,
     cycle = selectedCycle,
-    draft = !isDisbursed
+    draft = !isLockedCycle
   ) => {
     if (!requireSalaryAccess()) return;
 
@@ -2468,7 +2668,7 @@ export const PayrollView = ({
   const handleDownloadPayslip = (
     calc,
     cycle = selectedCycle,
-    draft = !isDisbursed
+    draft = !isLockedCycle
   ) => {
     if (!requireSalaryAccess()) return;
 
@@ -2494,7 +2694,7 @@ export const PayrollView = ({
 
     if (!snapshot) {
       onTriggerToast?.(
-        "Finalize this payroll cycle before exporting."
+        "Lock this payroll cycle before exporting."
       );
 
       return;
@@ -2514,7 +2714,7 @@ export const PayrollView = ({
     setSelectedCycle(cycle);
     setRunDepartment("");
     setPayslipDepartment("");
-    setDisburseConfirmation(false);
+    setLockConfirmation(false);
     setPreviewPayslipData(null);
     setBonusModalEmp(null);
   };
@@ -2637,25 +2837,25 @@ export const PayrollView = ({
           )}
 
           {activePayrollTab === "runs" && (
-            <button
-              type="button"
-              disabled={isDisbursed || !payrollRows.length}
-              onClick={() => {
-                if (requireSalaryAccess()) {
-                  setDisburseConfirmation(true);
-                }
-              }}
-              className={PRIMARY}
-            >
-              <Icon
-                name={isDisbursed ? "check-circle" : "play-circle"}
-                className="w-4 h-4"
-              />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isLockedCycle || !payrollRows.length}
+                onClick={() => {
+                  if (requireSalaryAccess()) {
+                    setLockConfirmation(true);
+                  }
+                }}
+                className={PRIMARY}
+              >
+                <Icon
+                  name={isLockedCycle ? "check-circle" : "lock"}
+                  className="w-4 h-4"
+                />
 
-              {isDisbursed
-                ? "Payroll Completed"
-                : "Run Payroll"}
-            </button>
+                {isLockedCycle ? "Payroll Locked" : "Lock Payroll"}
+              </button>
+            </div>
           )}
 
           <button
@@ -2969,7 +3169,7 @@ export const PayrollView = ({
                           {row.isConfirmed && (
                             <button
                               type="button"
-                              disabled={isDisbursed}
+                              disabled={isLockedCycle}
                               onClick={() =>
                                 openBonusModal(row)
                               }
@@ -3211,11 +3411,7 @@ export const PayrollView = ({
 
                       <td className={TD}>
                         <StatusBadge
-                          label={
-                            run.completed
-                              ? "Completed"
-                              : "Pending"
-                          }
+                          label={run.status}
                           tone={
                             run.completed
                               ? "good"
@@ -3303,20 +3499,16 @@ export const PayrollView = ({
                   </h2>
 
                   <StatusBadge
-                    label={
-                      isDisbursed
-                        ? "Finalized & Locked"
-                        : "Ready for Approval"
-                    }
-                    tone={isDisbursed ? "good" : "warn"}
+                    label={currentCycleStatus}
+                    tone={isLockedCycle ? "good" : "warn"}
                   />
 
                 </div>
 
                 <p className="text-xs text-muted mt-2">
-                  {isDisbursed
-                    ? "Saved payroll snapshot. Later salary changes will not affect this cycle."
-                    : "Review employee salary calculations before finalizing this payroll cycle."}
+                  {isLockedCycle
+                    ? "Saved payroll snapshot (Read-Only). Later salary changes will not affect this cycle."
+                    : "Review employee salary calculations and lock this payroll cycle."}
                 </p>
 
               </div>
@@ -3332,22 +3524,20 @@ export const PayrollView = ({
 
                 <button
                   type="button"
-                  disabled={isDisbursed || !payrollRows.length}
+                  disabled={isLockedCycle || !payrollRows.length}
                   onClick={() => {
                     if (requireSalaryAccess()) {
-                      setDisburseConfirmation(true);
+                      setLockConfirmation(true);
                     }
                   }}
                   className={PRIMARY}
                 >
                   <Icon
-                    name={isDisbursed ? "check" : "send"}
+                    name={isLockedCycle ? "check" : "lock"}
                     className="w-4 h-4"
                   />
 
-                  {isDisbursed
-                    ? "Payroll Completed"
-                    : "Approve & Disburse"}
+                  {isLockedCycle ? "Payroll Locked" : "Lock Payroll"}
                 </button>
 
               </div>
@@ -3400,7 +3590,7 @@ export const PayrollView = ({
               actions={
                 <button
                   type="button"
-                  disabled={!isDisbursed}
+                  disabled={!isLockedCycle}
                   onClick={() =>
                     handleExportPayroll()
                   }
@@ -3476,7 +3666,7 @@ export const PayrollView = ({
                     </th>
 
                     <th className={`${TH} text-right`}>
-                      Deductions
+                      Deductions (Inc. LOP)
                     </th>
 
                     <th className={`${TH} text-right`}>
@@ -3512,6 +3702,15 @@ export const PayrollView = ({
                             mt-1 pl-12
                           ">
                             Bonus: {row.bonusReason}
+                          </p>
+                        )}
+
+                        {row.lopDays > 0 && salaryUnlocked && (
+                          <p className="
+                            text-[10px] text-bad
+                            mt-1 pl-12
+                          ">
+                            LOP: {row.lopDays} day(s) (-{mask(row.lopDeduction)})
                           </p>
                         )}
 
@@ -3552,18 +3751,14 @@ export const PayrollView = ({
 
                       <td className={TD}>
                         <StatusBadge
-                          label={
-                            isDisbursed
-                              ? "Finalized"
-                              : "Pending"
-                          }
+                          label={isLockedCycle ? "Locked" : currentCycleStatus}
                           tone={
-                            isDisbursed
+                            isLockedCycle
                               ? "good"
                               : "warn"
                           }
                           icon={
-                            isDisbursed
+                            isLockedCycle
                               ? "check"
                               : "clock"
                           }
@@ -3681,7 +3876,7 @@ export const PayrollView = ({
                 <MetricCard
                   label="Finalized Payslips"
                   value={
-                    isDisbursed
+                    isLockedCycle
                       ? payrollRows.length
                       : 0
                   }
@@ -3693,11 +3888,11 @@ export const PayrollView = ({
                 <MetricCard
                   label="Draft Payslips"
                   value={
-                    isDisbursed
+                    isLockedCycle
                       ? 0
                       : payrollRows.length
                   }
-                  description="Awaiting payroll finalization"
+                  description="Awaiting payroll locking"
                   icon="clock"
                   tone="warn"
                 />
@@ -3721,12 +3916,12 @@ export const PayrollView = ({
                   actions={
                     <StatusBadge
                       label={
-                        isDisbursed
-                          ? "Finalized Payslips"
+                        isLockedCycle
+                          ? "Locked Payslips"
                           : "Draft Payslips"
                       }
                       tone={
-                        isDisbursed
+                        isLockedCycle
                           ? "good"
                           : "warn"
                       }
@@ -3854,17 +4049,17 @@ export const PayrollView = ({
                           <td className={TD}>
                             <StatusBadge
                               label={
-                                isDisbursed
-                                  ? "Finalized"
+                                isLockedCycle
+                                  ? "Locked"
                                   : "Draft"
                               }
                               tone={
-                                isDisbursed
+                                isLockedCycle
                                   ? "good"
                                   : "warn"
                               }
                               icon={
-                                isDisbursed
+                                isLockedCycle
                                   ? "check"
                                   : "clock"
                               }
@@ -4022,7 +4217,7 @@ export const PayrollView = ({
                 <MetricCard
                   label="Latest Salary Cycle"
                   value={myPayslips[0]?.cycle || "—"}
-                  description="Most recent finalized cycle"
+                  description="Most recent locked cycle"
                   icon="calendar"
                 />
 
@@ -4078,7 +4273,7 @@ export const PayrollView = ({
                       {!myPayslipPagination.rows.length && (
                         <EmptyTable
                           colSpan={6}
-                          message="No finalized payroll records are available for your employee ID or registered email."
+                          message="No locked payroll records are available for your employee ID or registered email."
                         />
                       )}
 
@@ -4121,7 +4316,7 @@ export const PayrollView = ({
 
                           <td className={TD}>
                             <StatusBadge
-                              label="Finalized"
+                              label="Locked"
                               tone="good"
                               icon="check"
                             />
@@ -4297,14 +4492,60 @@ export const PayrollView = ({
 
 
       {/* ======================================================
-          PAYROLL FINALIZATION CONFIRMATION
+          SALARY STRUCTURE CONFIRMATION SUMMARY DIALOG
       ====================================================== */}
 
-      {disburseConfirmation && salaryUnlocked && (
+      {isConfirmStructureModalOpen && salaryUnlocked && (
         <Modal
-          title="Confirm Payroll Run"
+          title="Confirm & Lock Salary Structure"
+          subtitle="Review employee compensation details before confirming."
+          onClose={() => setIsConfirmStructureModalOpen(false)}
+        >
+          <div className="p-5 space-y-4">
+            <div className="bg-surface2 border border-line rounded-xl p-4 space-y-2 text-xs">
+              <p><strong className="text-ink">Employee Name:</strong> {structureForm.name}</p>
+              <p><strong className="text-ink">Email:</strong> {structureForm.email}</p>
+              <p><strong className="text-ink">Role / Department:</strong> {structureForm.role} ({structureForm.department})</p>
+              <p><strong className="text-ink">Grade:</strong> {structureForm.grade} | <strong className="text-ink">Location:</strong> {structureForm.location}</p>
+              <p><strong className="text-ink">Annual CTC:</strong> {formatCurrency(structureForm.annualCTC || 0)}</p>
+              <p><strong className="text-ink">Monthly CTC:</strong> {formatCurrency(structureForm.monthlyCTC || 0)}</p>
+            </div>
+
+            <p className="text-xs text-muted">
+              Once confirmed, this salary structure will switch to read-only mode. Future modifications will require creating a revision.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-4 border-t border-line">
+              <button
+                type="button"
+                onClick={() => setIsConfirmStructureModalOpen(false)}
+                className={SECONDARY}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleFinalConfirmStructure}
+                className={PRIMARY}
+              >
+                <Icon name="lock" className="w-4 h-4" />
+                Confirm & Lock Structure
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+
+      {/* ======================================================
+          PAYROLL LOCK CONFIRMATION DIALOG
+      ====================================================== */}
+
+      {lockConfirmation && salaryUnlocked && (
+        <Modal
+          title="Lock Payroll Cycle"
           subtitle={selectedCycle}
-          onClose={() => setDisburseConfirmation(false)}
+          onClose={() => setLockConfirmation(false)}
         >
 
           <div className="p-5 space-y-4">
@@ -4313,17 +4554,16 @@ export const PayrollView = ({
               bg-warn/10 border border-warn/30
               rounded-xl p-4 text-sm text-ink
             ">
-              Finalizing payroll creates a locked salary snapshot
-              for this month. Future salary structure and bonus
-              changes will not affect this saved payroll record.
+              Locking payroll creates a frozen read-only snapshot for <strong className="text-ink">{selectedCycle}</strong>. Normal editing, calculations, and normal bonus changes will be disabled.
             </div>
 
             <div className="grid grid-cols-2 gap-3">
 
               {[
-                ["Employees", payrollRows.length],
-                ["Gross Payroll", mask(totals.gross)],
-                ["Deductions", mask(totals.deductions)],
+                ["Payroll Month", selectedCycle],
+                ["Employee Count", payrollRows.length],
+                ["Gross Total", mask(totals.gross)],
+                ["Deductions Total", mask(totals.deductions)],
                 ["Net Payable", mask(totals.net)]
               ].map(([label, value]) => (
                 <div
@@ -4345,17 +4585,8 @@ export const PayrollView = ({
 
             </div>
 
-            {pendingCount > 0 && (
-              <p className="text-xs text-warn">
-                {pendingCount} salary structure(s) are still
-                pending confirmation. Review them before proceeding.
-              </p>
-            )}
-
             <p className="text-xs text-muted">
-              This action records payroll finalization in the
-              existing local payroll system. It does not initiate
-              an external bank transfer.
+              This action freezes the payroll cycle. It does not display a bank-transfer or payment-success message.
             </p>
 
             <div className="
@@ -4366,7 +4597,7 @@ export const PayrollView = ({
               <button
                 type="button"
                 onClick={() =>
-                  setDisburseConfirmation(false)
+                  setLockConfirmation(false)
                 }
                 className={SECONDARY}
               >
@@ -4375,15 +4606,15 @@ export const PayrollView = ({
 
               <button
                 type="button"
-                onClick={handleDisburseSalaries}
+                onClick={handleLockPayroll}
                 className={PRIMARY}
               >
                 <Icon
-                  name="check-circle"
+                  name="lock"
                   className="w-4 h-4"
                 />
 
-                Confirm Payroll Run
+                Lock this payroll cycle
               </button>
 
             </div>
@@ -4867,19 +5098,19 @@ export const PayrollView = ({
             f.isConfirmed
               ? "Confirmed Salary Structure"
               : editingTargetId
-                ? "Confirm & Lock Salary Structure"
+                ? "Edit Salary Structure"
                 : "Create Salary Structure"
           }
           subtitle={
             f.isConfirmed
               ? "This salary structure is locked and read-only."
-              : "Configure employee compensation details."
+              : "Configure employee compensation details and save as draft or confirm."
           }
           onClose={() => setIsStructureModalOpen(false)}
         >
 
           <form
-            onSubmit={handleSaveStructure}
+            onSubmit={(e) => e.preventDefault()}
             className="p-5 space-y-5"
           >
 
@@ -5268,14 +5499,6 @@ export const PayrollView = ({
 
             </div>
 
-            <p className="text-[11px] text-muted">
-              CTC = Gross Salary + Employer PF + Gratuity +
-              Insurance. Special allowance is the balancing
-              amount. Statutory calculation rates follow the
-              existing payroll policy and should be validated
-              before production use.
-            </p>
-
             <div className="
               flex items-center justify-end gap-2
               border-t border-line pt-4
@@ -5290,17 +5513,28 @@ export const PayrollView = ({
               </button>
 
               {!f.isConfirmed && (
-                <button
-                  type="submit"
-                  className={PRIMARY}
-                >
-                  <Icon
-                    name="lock"
-                    className="w-4 h-4"
-                  />
+                <>
+                  <button
+                    type="button"
+                    onClick={handleSaveDraftStructure}
+                    className={SECONDARY}
+                  >
+                    Save Draft
+                  </button>
 
-                  Confirm & Lock
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenConfirmDialog}
+                    className={PRIMARY}
+                  >
+                    <Icon
+                      name="lock"
+                      className="w-4 h-4"
+                    />
+
+                    Confirm & Lock
+                  </button>
+                </>
               )}
 
             </div>

@@ -165,7 +165,7 @@ const TodayTabContent = ({
           </div>
         )}
 
-        {/* ================= CLEAN TODAY'S ATTENDANCE SECTION (All Lines & Outer/Inner Borders Removed) ================= */}
+        {/* ================= CLEAN TODAY'S ATTENDANCE SECTION ================= */}
         <div className="flex flex-col gap-3 p-4 bg-transparent rounded-2xl shadow-none border-0" style={{ border: "none", boxShadow: "none" }}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -185,7 +185,7 @@ const TodayTabContent = ({
             </span>
           </div>
 
-          {/* Session Timer - Slim Bar & Zero Lines */}
+          {/* Session Timer */}
           <div className="flex flex-col gap-1.5 pt-1">
             <div className="flex justify-between items-center text-xs">
               <span className="text-muted font-medium">Session Timer</span>
@@ -198,7 +198,7 @@ const TodayTabContent = ({
           </div>
         </div>
 
-        {/* Metrics Box (att-metrics): Net Working Time and Target Progress */}
+        {/* Metrics Box */}
         <div className="att-metrics flex flex-col md:flex-row md:items-center justify-between gap-6 !border-0" style={{ border: "none" }}>
           <div className="flex flex-col gap-1.5">
             <div className="att-label">NET WORKING TIME</div>
@@ -383,9 +383,8 @@ const TodayTabContent = ({
           </div>
         )}
 
-        {/* Action Buttons: Left and Right */}
+        {/* Action Buttons */}
         <div className="flex flex-row flex-wrap gap-3">
-          {/* Left Action Button (Check In, Start Break, End Break, Checked Out) */}
           {state === "not_checked_in" ? (
             <button
               type="button"
@@ -440,7 +439,6 @@ const TodayTabContent = ({
             </button>
           )}
 
-          {/* Right Action Button (Check Out) */}
           <button
             type="button"
             onClick={handleInitiateCheckOut}
@@ -470,7 +468,6 @@ const TodayTabContent = ({
 };
 
 export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
-  // Read active tab from sessionStorage on mount, then clear the key
   const [activeTab, setActiveTab] = useState(() => {
     try {
       const stored = sessionStorage.getItem("hrms_myattendance_tab");
@@ -486,17 +483,14 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
   const [selectedMode, setSelectedMode] = useState(() => todayData?.mode || "office");
   const [isLocating, setIsLocating] = useState(false);
 
-  // Modals state
   const [confirmCheckOutOpen, setConfirmCheckOutOpen] = useState(false);
   const [earlyCheckoutModalOpen, setEarlyCheckoutModalOpen] = useState(false);
-  const [locationDialog, setLocationDialog] = useState(null); // { reason, action: "checkIn" | "checkOut" }
+  const [locationDialog, setLocationDialog] = useState(null);
 
-  // Calendar tab state: default to current month and year
   const [calendarYear, setCalendarYear] = useState(2026);
-  const [calendarMonth, setCalendarMonth] = useState(11); // 1-12 (November)
+  const [calendarMonth, setCalendarMonth] = useState(12);
   const [selectedCalendarDetail, setSelectedCalendarDetail] = useState(null);
 
-  // Sync data
   const refreshData = useCallback(() => {
     const fresh = getMyToday(currentUser);
     setTodayData(fresh);
@@ -505,7 +499,6 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
     }
   }, [currentUser]);
 
-  // Periodic refresh & cross-tab sync
   useEffect(() => {
     refreshData();
     const interval = setInterval(refreshData, 30000);
@@ -525,27 +518,22 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
     };
   }, [refreshData]);
 
-  // Today formatted string
   const todayFormatted = useMemo(() => {
     return formatDisplayDate(getTodayDateKey());
   }, []);
 
-  // Shift metrics for checkout early warnings
   const shiftMetrics = useMemo(() => {
     return getShiftMetrics(todayData, Date.now());
   }, [todayData]);
 
-  // History dataset (last 30 calendar days for logged-in user)
   const historyData = useMemo(() => {
     return getMyHistory(currentUser, 30);
   }, [currentUser, todayData]);
 
-  // Calendar dataset for selected month
   const monthDays = useMemo(() => {
     return getMyMonth(currentUser, calendarYear, calendarMonth);
   }, [currentUser, calendarYear, calendarMonth, todayData]);
 
-  // Actions
   const executeCheckIn = useCallback((modeToUse, locationObj) => {
     const res = checkIn(currentUser, {
       mode: modeToUse,
@@ -573,16 +561,25 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
     }
   }, [currentUser, shiftMetrics.shiftComplete, onTriggerToast, refreshData]);
 
+  // Enhanced Location Permission Check-In Handler
   const handleCheckInClick = async () => {
     setIsLocating(true);
-    const locRes = await getCurrentLocation({ timeoutMs: 10000 });
-    setIsLocating(false);
+    try {
+      const locRes = await getCurrentLocation({ timeoutMs: 10000 });
+      setIsLocating(false);
 
-    if (locRes.ok) {
-      executeCheckIn(selectedMode, locRes);
-    } else {
+      if (locRes && locRes.ok) {
+        executeCheckIn(selectedMode, locRes);
+      } else {
+        setLocationDialog({
+          reason: locRes?.reason || "unavailable",
+          action: "checkIn"
+        });
+      }
+    } catch (err) {
+      setIsLocating(false);
       setLocationDialog({
-        reason: locRes.reason,
+        reason: "unavailable",
         action: "checkIn"
       });
     }
@@ -593,43 +590,67 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
     if (netWorked < 9 * 3600 * 1000) {
       setEarlyCheckoutModalOpen(true);
     } else {
-      handleConfirmCheckOut();
+      setConfirmCheckOutOpen(true);
     }
   };
 
   const handleConfirmEarlyCheckOut = async ({ reason, category }) => {
     setEarlyCheckoutModalOpen(false);
     setIsLocating(true);
-    const locRes = await getCurrentLocation({ timeoutMs: 10000 });
-    setIsLocating(false);
+    try {
+      const locRes = await getCurrentLocation({ timeoutMs: 10000 });
+      setIsLocating(false);
 
-    const loc = locRes?.ok ? locRes : { shared: false, label: "Location not shared" };
-    const res = checkOut(currentUser, {
-      location: loc,
-      early: true,
-      reason,
-      category
-    });
+      const loc = locRes?.ok ? locRes : { shared: false, label: "Location not shared" };
+      const res = checkOut(currentUser, {
+        location: loc,
+        early: true,
+        reason,
+        category
+      });
 
-    if (res.ok) {
-      onTriggerToast?.(`Checked out early at ${res.time}. Reason recorded.`);
-      refreshData();
-    } else {
-      onTriggerToast?.(res.error || "Failed to check out");
+      if (res.ok) {
+        onTriggerToast?.(`Checked out early at ${res.time}. Reason recorded.`);
+        refreshData();
+      } else {
+        onTriggerToast?.(res.error || "Failed to check out");
+      }
+    } catch (err) {
+      setIsLocating(false);
+      const unsharedLoc = { shared: false, label: "Location not shared" };
+      const res = checkOut(currentUser, {
+        location: unsharedLoc,
+        early: true,
+        reason,
+        category
+      });
+      if (res.ok) {
+        onTriggerToast?.(`Checked out early at ${res.time}. Reason recorded.`);
+        refreshData();
+      }
     }
   };
 
+  // Enhanced Location Permission Check-Out Handler
   const handleConfirmCheckOut = async () => {
     setConfirmCheckOutOpen(false);
     setIsLocating(true);
-    const locRes = await getCurrentLocation({ timeoutMs: 10000 });
-    setIsLocating(false);
+    try {
+      const locRes = await getCurrentLocation({ timeoutMs: 10000 });
+      setIsLocating(false);
 
-    if (locRes.ok) {
-      executeCheckOut(locRes);
-    } else {
+      if (locRes && locRes.ok) {
+        executeCheckOut(locRes);
+      } else {
+        setLocationDialog({
+          reason: locRes?.reason || "unavailable",
+          action: "checkOut"
+        });
+      }
+    } catch (err) {
+      setIsLocating(false);
       setLocationDialog({
-        reason: locRes.reason,
+        reason: "unavailable",
         action: "checkOut"
       });
     }
@@ -658,18 +679,26 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
   const handleRetryLocation = async (action) => {
     setLocationDialog(null);
     setIsLocating(true);
-    const locRes = await getCurrentLocation({ timeoutMs: 10000 });
-    setIsLocating(false);
+    try {
+      const locRes = await getCurrentLocation({ timeoutMs: 10000 });
+      setIsLocating(false);
 
-    if (locRes.ok) {
-      if (action === "checkIn") {
-        executeCheckIn(selectedMode, locRes);
+      if (locRes && locRes.ok) {
+        if (action === "checkIn") {
+          executeCheckIn(selectedMode, locRes);
+        } else {
+          executeCheckOut(locRes);
+        }
       } else {
-        executeCheckOut(locRes);
+        setLocationDialog({
+          reason: locRes?.reason || "unavailable",
+          action
+        });
       }
-    } else {
+    } catch (err) {
+      setIsLocating(false);
       setLocationDialog({
-        reason: locRes.reason,
+        reason: "unavailable",
         action
       });
     }
@@ -685,7 +714,6 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
     }
   };
 
-  // Keyboard navigation for tabs
   const handleTabKeyDown = (e, currentId) => {
     const tabs = ["today", "history", "calendar"];
     const idx = tabs.indexOf(currentId);
@@ -700,8 +728,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
     }
   };
 
-  // Calendar navigation
-  const isCurrentMonthOrLater = calendarYear > 2026 || (calendarYear === 2026 && calendarMonth >= 11);
+  const isCurrentMonthOrLater = calendarYear > 2026 || (calendarYear === 2026 && calendarMonth >= 12);
 
   const handlePrevMonth = () => {
     setSelectedCalendarDetail(null);
@@ -733,7 +760,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
 
   return (
     <div className="flex flex-col gap-4 w-full">
-      {/* ================= B1. TABS BAR ================= */}
+      {/* ================= TABS BAR ================= */}
       <div className="flex flex-row items-center justify-between">
         <div
           className="inline-flex flex-row gap-1 p-1 rounded-xl border border-line bg-surface2"
@@ -769,7 +796,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
         </div>
       </div>
 
-      {/* ================= B2. TODAY TAB ================= */}
+      {/* ================= TODAY TAB ================= */}
       {activeTab === "today" && (
         <TodayTabContent
           todayData={todayData}
@@ -784,7 +811,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
         />
       )}
 
-      {/* ================= B3. HISTORY TAB ================= */}
+      {/* ================= HISTORY TAB ================= */}
       {activeTab === "history" && (
         <div
           role="tabpanel"
@@ -799,7 +826,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
         </div>
       )}
 
-      {/* ================= B4. CALENDAR TAB ================= */}
+      {/* ================= CALENDAR TAB ================= */}
       {activeTab === "calendar" && (
         <div
           role="tabpanel"
@@ -819,7 +846,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
         </div>
       )}
 
-      {/* ================= MODAL: CONFIRM CHECK OUT ================= */}
+      {/* ================= CONFIRM CHECK OUT MODAL ================= */}
       {confirmCheckOutOpen && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
           <div className="w-full max-w-sm bg-surface border border-line rounded-2xl shadow-2xl p-5 flex flex-col gap-4 text-xs">
@@ -855,7 +882,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
               <button
                 type="button"
                 onClick={handleConfirmCheckOut}
-                className="bg-bad text-white font-semibold px-4 py-2 rounded-xl text-xs hover:bg-bad/90 active:scale-95 transition shadow-md"
+                className="bg-bad text-white font-semibold px-4 py-2 rounded-xl text-xs hover:bg-bad/90 active:scale-95 transition shadow-md cursor-pointer"
               >
                 Yes, Check Out
               </button>
@@ -865,7 +892,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
         document.body
       )}
 
-      {/* ================= MODAL: LOCATION ACCESS NEEDED ================= */}
+      {/* ================= LOCATION ACCESS NEEDED MODAL ================= */}
       {locationDialog && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
           <div className="w-full max-w-sm bg-surface border border-line rounded-2xl shadow-2xl p-5 flex flex-col gap-4 text-xs">
@@ -902,7 +929,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
                 <button
                   type="button"
                   onClick={() => handleProceedWithoutLocation(locationDialog.action)}
-                  className="border border-line hover:border-accent text-ink font-semibold px-3 py-1.5 rounded-xl text-xs transition"
+                  className="border border-line hover:border-accent text-ink font-semibold px-3 py-1.5 rounded-xl text-xs transition cursor-pointer"
                 >
                   Continue without location
                 </button>
@@ -910,7 +937,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
               <button
                 type="button"
                 onClick={() => handleRetryLocation(locationDialog.action)}
-                className="bg-accent text-on-accent font-bold px-4 py-1.5 rounded-xl text-xs hover:opacity-90 active:scale-95 transition shadow-md"
+                className="bg-accent text-on-accent font-bold px-4 py-1.5 rounded-xl text-xs hover:opacity-90 active:scale-95 transition shadow-md cursor-pointer"
               >
                 Try again
               </button>
@@ -920,7 +947,7 @@ export const MyAttendanceView = ({ currentUser, onTriggerToast }) => {
         document.body
       )}
 
-      {/* ================= MODAL: EARLY CHECK OUT ================= */}
+      {/* ================= EARLY CHECK OUT MODAL ================= */}
       <EarlyCheckoutModal
         isOpen={earlyCheckoutModalOpen}
         onClose={() => setEarlyCheckoutModalOpen(false)}

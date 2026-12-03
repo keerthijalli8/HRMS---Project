@@ -69,24 +69,45 @@ export const AttendanceHistoryTable = ({
     return sortedData.slice(start, start + pageSize);
   }, [sortedData, currentPage]);
 
-  // Handle Export CSV
+  // Handle Export CSV (Includes Check-in & Check-out Locations)
   const handleExport = () => {
     if (onExportCsv) {
       onExportCsv();
       return;
     }
-    const headers = ["Date", "Day", "Check In", "Check Out", "Break", "Total Hours", "Mode", "Status", "Reason / Remarks"];
-    const rows = sortedData.map(r => [
-      `"${r.dateKey}"`,
-      `"${r.weekday}"`,
-      `"${r.checkIn}"`,
-      `"${r.checkOut}"`,
-      `"${r.breakDuration}"`,
-      `"${r.totalHours}"`,
-      `"${r.mode}"`,
-      `"${r.status}"`,
-      `"${r.earlyReason || (r.isMissedCheckOut ? "Missed check-out" : "")}"`
-    ]);
+    const headers = [
+      "Date",
+      "Day",
+      "Check In",
+      "Check In Location",
+      "Check Out",
+      "Check Out Location",
+      "Break",
+      "Total Hours",
+      "Mode",
+      "Status",
+      "Reason / Remarks"
+    ];
+    const rows = sortedData.map(r => {
+      const inLoc = r.inLoc || r.checkInLocation;
+      const outLoc = r.outLoc || r.checkOutLocation;
+      const inLocStr = inLoc?.shared ? (inLoc.label || `${inLoc.lat}, ${inLoc.lon}`) : "Not shared";
+      const outLocStr = outLoc?.shared ? (outLoc.label || `${outLoc.lat}, ${outLoc.lon}`) : "Not shared";
+
+      return [
+        `"${r.dateKey}"`,
+        `"${r.weekday}"`,
+        `"${r.checkIn}"`,
+        `"${inLocStr}"`,
+        `"${r.checkOut}"`,
+        `"${outLocStr}"`,
+        `"${r.breakDuration}"`,
+        `"${r.totalHours}"`,
+        `"${r.mode}"`,
+        `"${r.status}"`,
+        `"${r.earlyReason || (r.isMissedCheckOut ? "Missed check-out" : "")}"`
+      ];
+    });
 
     const csvContent = [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -97,6 +118,44 @@ export const AttendanceHistoryTable = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Helper to render location badge + Google Maps link
+  const renderLocationDetails = (locObj) => {
+    if (!locObj) return null;
+    const hasCoords = locObj.lat != null && locObj.lon != null;
+    if (!locObj.shared && !hasCoords) {
+      return (
+        <span className="text-[10px] text-muted/70 italic block mt-0.5">
+          Location not shared
+        </span>
+      );
+    }
+
+    return (
+      <div className="flex flex-col gap-0.5 mt-1">
+        {locObj.label && (
+          <span
+            className="text-[10.5px] text-muted truncate max-w-[160px] block"
+            title={locObj.label}
+          >
+            📍 {locObj.label}
+          </span>
+        )}
+        {hasCoords && (
+          <a
+            href={`https://www.google.com/maps?q=${locObj.lat},${locObj.lon}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="text-[10.5px] text-accent hover:underline font-semibold inline-flex items-center gap-0.5 w-fit"
+          >
+            <span>View on Map</span>
+            <Icon name="external-link" className="w-2.5 h-2.5" />
+          </a>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -194,8 +253,8 @@ export const AttendanceHistoryTable = ({
             <tr className="border-b border-line text-muted uppercase text-[10.5px] tracking-wider font-semibold bg-surface2/50">
               <th className="py-3 px-3 pl-4">Date</th>
               <th className="py-3 px-3">Day</th>
-              <th className="py-3 px-3">Check In</th>
-              <th className="py-3 px-3">Check Out</th>
+              <th className="py-3 px-3">Check In & Location</th>
+              <th className="py-3 px-3">Check Out & Location</th>
               <th className="py-3 px-3">Break</th>
               <th className="py-3 px-3">Total Hours</th>
               <th className="py-3 px-3">Mode</th>
@@ -218,6 +277,9 @@ export const AttendanceHistoryTable = ({
                 const isWfh = row.mode === "WFH" || row.status === "WFH";
                 const isHalfDay = row.status === "Half Day";
 
+                const inLocObj = row.inLoc || row.checkInLocation;
+                const outLocObj = row.outLoc || row.checkOutLocation;
+
                 const rowBg = isEarlyOut
                   ? "bg-amber-500/5 hover:bg-amber-500/10"
                   : isMissed
@@ -225,18 +287,18 @@ export const AttendanceHistoryTable = ({
                   : "hover:bg-surface2/30";
 
                 return (
-                  <tr key={row.dateKey} className={`${rowBg} transition`}>
+                  <tr key={row.dateKey} className={`${rowBg} transition align-top`}>
                     {/* Date */}
-                    <td className="py-3 px-3 pl-4 font-semibold text-ink font-num">
+                    <td className="py-3 px-3 pl-4 font-semibold text-ink font-num whitespace-nowrap">
                       {row.formattedDate || row.dateKey}
                     </td>
 
                     {/* Day */}
-                    <td className="py-3 px-3 text-muted">
+                    <td className="py-3 px-3 text-muted whitespace-nowrap">
                       {row.weekdayShort || row.weekday}
                     </td>
 
-                    {/* Check In */}
+                    {/* Check In & Location */}
                     <td className="py-3 px-3">
                       <span className={row.checkIn !== "--" ? "text-good font-semibold font-num" : "text-muted"}>
                         {row.checkIn}
@@ -246,27 +308,29 @@ export const AttendanceHistoryTable = ({
                           Late ({row.lateMinutes}m)
                         </div>
                       )}
+                      {row.checkIn !== "--" && renderLocationDetails(inLocObj)}
                     </td>
 
-                    {/* Check Out */}
+                    {/* Check Out & Location */}
                     <td className="py-3 px-3">
                       <span className={row.checkOut !== "--" ? (isEarlyOut ? "text-amber-400 font-semibold font-num" : "text-ink font-semibold font-num") : "text-muted"}>
                         {row.checkOut}
                       </span>
+                      {row.checkOut !== "--" && renderLocationDetails(outLocObj)}
                     </td>
 
                     {/* Break */}
-                    <td className="py-3 px-3 text-muted font-num">
+                    <td className="py-3 px-3 text-muted font-num whitespace-nowrap">
                       {row.breakDuration}
                     </td>
 
                     {/* Total Hours */}
-                    <td className="py-3 px-3 font-semibold text-ink font-num">
+                    <td className="py-3 px-3 font-semibold text-ink font-num whitespace-nowrap">
                       {row.totalHours}
                     </td>
 
                     {/* Mode */}
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       <span className={`px-2 py-0.5 rounded text-[10.5px] font-semibold border ${
                         row.mode === "WFH"
                           ? "bg-accent/15 text-accent border-accent/30"
@@ -277,7 +341,7 @@ export const AttendanceHistoryTable = ({
                     </td>
 
                     {/* Status */}
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       {isEarlyOut ? (
                         <span
                           className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 inline-block shadow-sm"

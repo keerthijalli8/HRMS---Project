@@ -27,7 +27,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
   // Always default to "departments" whenever Teams is opened
   const [activeDirectoryView, setActiveDirectoryView] = useState("departments");
 
-  // Modals state
+  // Modals state (Add Employee modal state ఉంచాం, ఒకవేళ వేరే చోట వాడితే ఎర్రర్ రాకుండా ఉండటానికి)
   const [isAddEmployeeOpen, setIsAddEmployeeOpen] = useState(false);
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
@@ -252,10 +252,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
             onSelectEmployee={(empId, tab = "") =>
               navigateTo(`/teams/employees/${empId}${tab ? `?tab=${tab}` : ""}`)
             }
-            onAddEmployee={() => {
-              const deptName = deptInfo?.department?.name || routeState.departmentId;
-              handleOpenAddEmployee(deptName);
-            }}
+            onAddEmployee={undefined} // ఇక్కడ కూడా కావాలంటే హ్యాండిల్ చేయొచ్చు
             onEditEmployee={handleEditEmployee}
           />
         </TeamsErrorBoundary>
@@ -322,9 +319,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
             onSelectEmployee={(empId, tab = "") =>
               navigateTo(`/teams/employees/${empId}${tab ? `?tab=${tab}` : ""}`)
             }
-            onAddMember={(tlId) => {
-              handleOpenAddEmployee(tl?.department || "", tlId);
-            }}
+            onAddMember={undefined}
             onEditEmployee={handleEditEmployee}
           />
         </TeamsErrorBoundary>
@@ -348,135 +343,118 @@ export function TeamsView({ currentUser, onTriggerToast }) {
     <TeamsErrorBoundary onBack={() => navigateTo("/teams")}>
       <div className="flex flex-col gap-4 w-full">
         {/* Compact Teams Header */}
-<section className="border border-line rounded-xl bg-surface/60 p-3">
-
-  <div
-    className="flex flex-wrap items-center justify-between gap-2"
-    style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
-  >
-    <TeamsTabs
-      activeTab={activeTab}
-      onChangeTab={handleTabChange}
-    />
-
-    <div className="flex flex-wrap items-center gap-2 ml-auto">
-
-      {isAdminOrHR && activeTab === "employees" && (
-        <>
-          <QuickActionButton
-            icon="plus"
-            onClick={() => setIsAddDeptOpen(true)}
-          >
-            Add Department
-          </QuickActionButton>
-
-          <QuickActionButton
-            icon="user-plus"
-            onClick={() => handleOpenAddEmployee()}
-          >
-            Add Employee
-          </QuickActionButton>
-        </>
-      )}
-
-      {isAdminOrHR && activeTab === "my-team" && (
-        <QuickActionButton
-          icon="user-plus"
-          onClick={() => handleOpenAddEmployee("", mainTl?.id || "")}
-        >
-          Add Team Member
-        </QuickActionButton>
-      )}
-
-    </div>
-  </div>
-
-  {/* Compact KPI Cards */}
-
-  <div
-    className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2 max-w-[720px]"
-    style={{ alignItems: "start" }}
-  >
-
-    {[
-      {
-        id: "employees",
-        label: "Total Employees",
-        value: allEmployees.length,
-        icon: "users"
-      },
-      {
-        id: "departments",
-        label: "Departments",
-        value: departmentsList.length,
-        icon: "briefcase"
-      },
-      {
-        id: "tls",
-        label: "Team Leads",
-        value: allTeamLeads.length,
-        icon: "user-check"
-      }
-    ].map(metric => {
-
-      const selected =
-        activeTab === "employees" &&
-        activeDirectoryView === metric.id;
-
-      return (
-        <button
-          key={metric.id}
-          type="button"
-          onClick={() => handleMetricClick(metric.id)}
-          aria-pressed={selected}
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "flex-start",
-            height: "40px",
-            minHeight: "40px",
-            maxHeight: "40px",
-            padding: "4px 10px",
-            gap: "10px",
-            textAlign: "left"
-          }}
-          className={`w-full !h-[40px] !min-h-[40px] !max-h-[40px] !py-2 !px-3 rounded-lg border transition-colors cursor-pointer ${
-            selected
-              ? "border-accent bg-accent/10"
-              : "border-line bg-surface hover:border-accent/50"
-          }`}
-        >
-
-          <Icon
-            name={metric.icon}
-            className="w-4 h-4 text-accent shrink-0"
-          />
+        <section className="border border-line rounded-xl bg-surface/60 p-3">
 
           <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              gap: "2px"
-            }}
+            className="flex flex-wrap items-center justify-between gap-2"
+            style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
           >
-            <span className="text-xs font-medium text-muted leading-tight">
-              {metric.label}
-            </span>
+            <TeamsTabs
+              activeTab={activeTab}
+              onChangeTab={handleTabChange}
+            />
 
-            <span className="font-num font-bold text-sm leading-none text-ink">
-              {metric.value}
-            </span>
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+
+              {/* Add Department బటన్ ఒక్కటే ఉంచాం, Add Employee బటన్లను తొలగించాం */}
+              {isAdminOrHR && activeTab === "employees" && (
+                <QuickActionButton
+                  icon="plus"
+                  onClick={() => setIsAddDeptOpen(true)}
+                >
+                  Add Department
+                </QuickActionButton>
+              )}
+
+            </div>
           </div>
 
-        </button>
-      );
-    })}
+          {/* Compact KPI Cards */}
 
-  </div>
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2 max-w-[720px]"
+            style={{ alignItems: "start" }}
+          >
 
-</section>
+            {[
+              {
+                id: "employees",
+                label: "Total Employees",
+                value: allEmployees.length,
+                icon: "users"
+              },
+              {
+                id: "departments",
+                label: "Departments",
+                value: departmentsList.length,
+                icon: "briefcase"
+              },
+              {
+                id: "tls",
+                label: "Team Leads",
+                value: allTeamLeads.length,
+                icon: "user-check"
+              }
+            ].map(metric => {
+
+              const selected =
+                activeTab === "employees" &&
+                activeDirectoryView === metric.id;
+
+              return (
+                <button
+                  key={metric.id}
+                  type="button"
+                  onClick={() => handleMetricClick(metric.id)}
+                  aria-pressed={selected}
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "flex-start",
+                    height: "40px",
+                    minHeight: "40px",
+                    maxHeight: "40px",
+                    padding: "4px 10px",
+                    gap: "10px",
+                    textAlign: "left"
+                  }}
+                  className={`w-full !h-[40px] !min-h-[40px] !max-h-[40px] !py-2 !px-3 rounded-lg border transition-colors cursor-pointer ${
+                    selected
+                      ? "border-accent bg-accent/10"
+                      : "border-line bg-surface hover:border-accent/50"
+                  }`}
+                >
+
+                  <Icon
+                    name={metric.icon}
+                    className="w-4 h-4 text-accent shrink-0"
+                  />
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      gap: "2px"
+                    }}
+                  >
+                    <span className="text-xs font-medium text-muted leading-tight">
+                      {metric.label}
+                    </span>
+
+                    <span className="font-num font-bold text-sm leading-none text-ink">
+                      {metric.value}
+                    </span>
+                  </div>
+
+                </button>
+              );
+            })}
+
+          </div>
+
+        </section>
 
         {/* Scroll Anchor + Tab 1: Interactive Directory View */}
         <div ref={directorySectionRef} className="scroll-mt-4">
@@ -491,6 +469,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
               onSelectTL={(tlId) => navigateTo(`/teams/my-team/tl/${tlId}/employees`)}
               currentUser={currentUser}
               onTriggerToast={onTriggerToast}
+              onAddEmployee={undefined} // ఇక్కడ కూడా ప్రాప్ ద్వారా రాకుండా నిరోధించవచ్చు
             />
           )}
 
@@ -505,7 +484,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
               onSelectEmployee={(empId, tab = "") =>
                 navigateTo(`/teams/employees/${empId}${tab ? `?tab=${tab}` : ""}`)
               }
-              onAddEmployee={() => handleOpenAddEmployee("", mainTl?.id || "")}
+              onAddEmployee={undefined}
               onEditEmployee={handleEditEmployee}
             />
           )}

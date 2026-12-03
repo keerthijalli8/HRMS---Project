@@ -1,7 +1,7 @@
 /**
- * Bonus & Incentive Management Service Layer
- * Supports selective employee bonus allocation, multi-mode calculations (fixed, percentage, custom),
- * Indian TDS impact estimates, two-step approvals, draft persistence, and payroll integration.
+- Bonus & Incentive Management Service Layer
+- Supports selective employee bonus allocation, multi-mode calculations (fixed, percentage, custom),
+- Indian TDS impact estimates, two-step approvals, draft persistence, and payroll integration.
  */
 
 import { loadAllEmployees } from './teamService.js';
@@ -106,7 +106,6 @@ export function subscribeBonuses(callback) {
 
 export function getBonuses() {
   try {
-    // Check primary key first, with fallback to legacy keys if present
     const raw = localStorage.getItem(BONUSES_STORAGE_KEY) || localStorage.getItem("hrms_bonuses") || localStorage.getItem("bonuses");
     if (raw) {
       const parsed = JSON.parse(raw);
@@ -118,7 +117,6 @@ export function getBonuses() {
     console.warn("[bonusService] Error loading bonuses from storage:", e);
   }
 
-  // Seed default if empty
   try {
     localStorage.setItem(BONUSES_STORAGE_KEY, JSON.stringify(SEEDED_BONUSES));
   } catch (e) {}
@@ -164,13 +162,11 @@ export function getEligibleEmployees(filters = {}) {
       ineligibilityReason = "Intern status requires HR override";
     }
 
-    // Determine experience tier
     let expTier = "Mid (3-5 yrs)";
     if (exp < 2) expTier = "Junior (0-2 yrs)";
     else if (exp >= 6 && exp < 10) expTier = "Senior (6-9 yrs)";
     else if (exp >= 10) expTier = "Lead / Architect (10+ yrs)";
 
-    // Determine basic salary approximation
     let basicSalary = 60000;
     if (emp.salaryBreakdown?.basic) {
       basicSalary = emp.salaryBreakdown.basic;
@@ -198,7 +194,6 @@ export function getEligibleEmployees(filters = {}) {
     };
   });
 
-  // Filter application
   return enriched.filter(emp => {
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -270,18 +265,10 @@ export function clearDraft() {
 
 // ------------------- BONUS SUMMARY STATS & CYCLES -------------------
 
-/**
- * Computes high-level statistics for the Bonus summary row:
- * - total bonuses given this year
- * - total amount disbursed/approved this year
- * - pending approvals count & amount
- * - last bonus date (formatted in Asia/Kolkata)
- */
 export function getBonusSummaryStats() {
   const list = getBonuses();
   const currentYear = new Date().getFullYear();
 
-  // Approved or Paid bonuses this year
   const bonusesThisYear = list.filter(b => {
     if (b.status !== "Paid" && b.status !== "Approved") return false;
     const year = b.createdAt ? new Date(b.createdAt).getFullYear() : currentYear;
@@ -296,7 +283,6 @@ export function getBonusSummaryStats() {
     .filter(b => b.status === "Pending Approval")
     .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
 
-  // Latest approved/paid bonus date
   const sortedApprovedOrPaid = list
     .filter(b => (b.status === "Paid" || b.status === "Approved") && (b.createdAt || b.paymentDate))
     .sort((a, b) => new Date(b.createdAt || b.paymentDate) - new Date(a.createdAt || a.paymentDate));
@@ -325,9 +311,6 @@ export function getBonusSummaryStats() {
   };
 }
 
-/**
- * Returns the count of distinct employees who have an approved/paid bonus in the given pay cycle.
- */
 export function getActiveBonusEmployeesCountForCycle(payCycle = "November 2026") {
   const allBonuses = getBonuses();
   const activeBonuses = allBonuses.filter(b => {
@@ -351,12 +334,7 @@ export function getActiveBonusEmployeesCountForCycle(payCycle = "November 2026")
 
 // ------------------- CREATE & MUTATE BONUSES -------------------
 
-/**
- * Creates a new Bonus record with role verification, input validations,
- * and calculations for TDS and Net payable.
- */
 export function createBonus(payload, currentUser) {
-  // Role Guard
   if (!isHRorAdmin(currentUser)) {
     throw new Error("Access Denied: Only HR Managers or Admins can allocate bonuses.");
   }
@@ -388,7 +366,6 @@ export function createBonus(payload, currentUser) {
     throw new Error("Validation Error: At least one recipient employee must be selected.");
   }
 
-  // Validate item integrity and no duplicates
   const seenIds = new Set();
   const validatedItems = [];
   let totalGross = 0;
@@ -410,7 +387,6 @@ export function createBonus(payload, currentUser) {
       throw new Error(`Validation Error: Bonus amount for employee ${empId} must be greater than ₹0.`);
     }
 
-    // Standard Indian TDS estimate: 10% standard withholding on bonus earnings
     const tds = Math.round(Number(item.tds) || (amount * 0.10));
     const net = amount - tds;
 
@@ -465,7 +441,6 @@ export function createBonus(payload, currentUser) {
     throw new Error("Storage Error: Failed to save bonus allocation.");
   }
 
-  // Clear any existing draft upon successful creation
   clearDraft();
   notifyBonusStoreUpdated();
 
@@ -530,17 +505,12 @@ export function cancelBonus(id, currentUser) {
 
 // ------------------- PAYROLL & PAYSLIP LOOKUP -------------------
 
-/**
- * Returns active bonuses allocated specifically to a given employee.
- * Unselected employees return totalBonus = 0 and an empty array.
- */
 export function getActiveBonusesForEmployee(employeeId, payCycle = "November 2026") {
   if (!employeeId) return { totalBonus: 0, bonusItems: [], totalTds: 0, totalNet: 0 };
 
   const targetId = String(employeeId).trim().toLowerCase();
   const allBonuses = getBonuses();
 
-  // Active bonuses are Approved or Paid (not Draft or Cancelled) matching the pay cycle
   const activeBonuses = allBonuses.filter(b => {
     if (b.status !== "Approved" && b.status !== "Paid") return false;
     if (payCycle && b.payCycle && b.payCycle.trim().toLowerCase() !== payCycle.trim().toLowerCase()) {

@@ -206,10 +206,10 @@ export const AddHolidayModal = ({
               <Select
                 value={formData.type}
                 onChange={(e) => handleChange("type", e.target.value)}
-                className="w-full"
+                className="w-full bg-surface text-ink border-line"
               >
                 {HOLIDAY_TYPES.map(t => (
-                  <option key={t} value={t}>{t} Holiday</option>
+                  <option key={t} value={t} className="bg-surface text-ink">{t} Holiday</option>
                 ))}
               </Select>
             </div>
@@ -221,10 +221,10 @@ export const AddHolidayModal = ({
               <Select
                 value={formData.category}
                 onChange={(e) => handleChange("category", e.target.value)}
-                className="w-full"
+                className="w-full bg-surface text-ink border-line"
               >
                 {HOLIDAY_CATEGORIES.map(c => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c} className="bg-surface text-ink">{c}</option>
                 ))}
               </Select>
             </div>
@@ -239,10 +239,10 @@ export const AddHolidayModal = ({
               <Select
                 value={formData.location}
                 onChange={(e) => handleChange("location", e.target.value)}
-                className="w-full"
+                className="w-full bg-surface text-ink border-line"
               >
                 {APPLICABLE_LOCATIONS.map(loc => (
-                  <option key={loc} value={loc}>{loc}</option>
+                  <option key={loc} value={loc} className="bg-surface text-ink">{loc}</option>
                 ))}
               </Select>
             </div>

@@ -31,6 +31,34 @@ export const DepartmentEmployeeTable = ({
     return () => clearInterval(timer);
   }, [employees]);
 
+  // Helper to render location details with Google Maps link
+  const renderLocationDetails = (locObj) => {
+    if (!locObj) return null;
+    const hasCoords = locObj.lat != null && locObj.lon != null;
+    if (!locObj.shared && !hasCoords) return null;
+
+    return (
+      <div className="flex flex-col gap-0.5 mt-0.5">
+        {locObj.label && (
+          <span className="text-[10px] text-muted truncate max-w-[130px]" title={locObj.label}>
+            📍 {locObj.label}
+          </span>
+        )}
+        {hasCoords && (
+          <a
+            href={`https://www.google.com/maps?q=${locObj.lat},${locObj.lon}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="text-[10px] text-accent hover:underline font-semibold inline-flex items-center gap-0.5"
+          >
+            <span>View on Map</span>
+          </a>
+        )}
+      </div>
+    );
+  };
+
   // Status badge styling helper
   const getStatusBadge = (status, isLate, isEarlyOut) => {
     const s = (status || "").toLowerCase();
@@ -111,8 +139,8 @@ export const DepartmentEmployeeTable = ({
                   </th>
                 )}
                 <th className="py-3 px-4">Employee</th>
-                <th className="py-3 px-3">Check In</th>
-                <th className="py-3 px-3">Check Out</th>
+                <th className="py-3 px-3">Check In & Location</th>
+                <th className="py-3 px-3">Check Out & Location</th>
                 <th className="py-3 px-3">Total Hours</th>
                 <th className="py-3 px-3">Break</th>
                 <th className="py-3 px-3">Mode</th>
@@ -154,6 +182,9 @@ export const DepartmentEmployeeTable = ({
                     .join('')
                     .toUpperCase();
 
+                  const inLocObj = row.inLoc || row.checkInLocation || row.rawRecord?.inLoc;
+                  const outLocObj = row.outLoc || row.checkOutLocation || row.rawRecord?.outLoc;
+
                   return (
                     <tr
                       key={row.employeeId}
@@ -167,7 +198,7 @@ export const DepartmentEmployeeTable = ({
                           onRowClick?.(row);
                         }
                       }}
-                      className={`hover:bg-accent/5 transition-colors cursor-pointer group select-none ${
+                      className={`hover:bg-accent/5 transition-colors cursor-pointer group select-none align-top ${
                         isSelected ? "bg-accent/10" : ""
                       }`}
                     >
@@ -206,13 +237,13 @@ export const DepartmentEmployeeTable = ({
                               )}
                             </div>
                             <div className="text-[11px] text-muted truncate">
-                              <span className="font-num font-medium">{row.employeeId}</span> &bull; {row.role}
+                              <span className="font-num font-medium">{row.employeeId}</span> • {row.role}
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Check In */}
+                      {/* Check In & Location */}
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-1 font-num font-semibold text-ink">
                           <span>{row.checkIn}</span>
@@ -222,9 +253,10 @@ export const DepartmentEmployeeTable = ({
                             </span>
                           )}
                         </div>
+                        {renderLocationDetails(inLocObj)}
                       </td>
 
-                      {/* Check Out */}
+                      {/* Check Out & Location */}
                       <td className="py-3 px-3">
                         {row.isWorking ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
@@ -232,7 +264,10 @@ export const DepartmentEmployeeTable = ({
                             Working
                           </span>
                         ) : (
-                          <span className="font-num font-semibold text-ink">{row.checkOut}</span>
+                          <>
+                            <span className="font-num font-semibold text-ink">{row.checkOut}</span>
+                            {renderLocationDetails(outLocObj)}
+                          </>
                         )}
                       </td>
 
@@ -284,7 +319,7 @@ export const DepartmentEmployeeTable = ({
                             type="button"
                             onClick={() => onRowClick?.(row)}
                             title="View punch logs and calendar"
-                            className="p-1 rounded-lg hover:bg-surface2 text-muted hover:text-accent transition cursor-pointer"
+                            className="p-1.5 rounded-lg border border-line bg-surface2 hover:bg-accent hover:text-on-accent text-muted transition cursor-pointer"
                           >
                             <Icon name="arrow-right" className="w-3.5 h-3.5 text-inherit" />
                           </button>
@@ -308,6 +343,8 @@ export const DepartmentEmployeeTable = ({
         ) : (
           employees.map(row => {
             const isSelected = selectedEmployeeIds.includes(row.employeeId);
+            const inLocObj = row.inLoc || row.checkInLocation || row.rawRecord?.inLoc;
+
             return (
               <div
                 key={row.employeeId}
@@ -329,7 +366,7 @@ export const DepartmentEmployeeTable = ({
                     )}
                     <div>
                       <div className="font-display font-bold text-xs text-ink">{row.name}</div>
-                      <div className="text-[10px] text-muted font-num">{row.employeeId} &bull; {row.role}</div>
+                      <div className="text-[10px] text-muted font-num">{row.employeeId} • {row.role}</div>
                     </div>
                   </div>
                   {getStatusBadge(row.status, row.isLate, row.isEarlyOut)}
@@ -339,6 +376,7 @@ export const DepartmentEmployeeTable = ({
                   <div>
                     <span className="text-[10px] text-muted block">Check In</span>
                     <span className="font-bold text-ink">{row.checkIn}</span>
+                    {inLocObj?.label && <span className="text-[9px] text-muted block truncate">{inLocObj.label}</span>}
                   </div>
                   <div>
                     <span className="text-[10px] text-muted block">Check Out</span>
@@ -351,7 +389,7 @@ export const DepartmentEmployeeTable = ({
                 </div>
 
                 <div className="flex items-center justify-between pt-1 text-xs">
-                  <span className="text-[10px] text-muted">{row.mode} Mode &bull; Break: {row.breakDuration}</span>
+                  <span className="text-[10px] text-muted">{row.mode} Mode • Break: {row.breakDuration}</span>
                   <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                     {canEdit && (
                       <button
@@ -365,9 +403,10 @@ export const DepartmentEmployeeTable = ({
                     <button
                       type="button"
                       onClick={() => onRowClick?.(row)}
-                      className="text-xs font-semibold text-muted hover:text-ink cursor-pointer"
+                      className="text-xs font-semibold text-muted hover:text-ink cursor-pointer flex items-center gap-1"
                     >
-                      Punches &rarr;
+                      <span>Punches</span>
+                      <Icon name="arrow-right" className="w-3 h-3" />
                     </button>
                   </div>
                 </div>

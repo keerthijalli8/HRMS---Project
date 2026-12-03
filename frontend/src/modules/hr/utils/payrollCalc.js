@@ -22,9 +22,9 @@ const r = (n) => Math.round(Number(n) || 0);
 export const lpaToCTC = (lpa) => r((Number(lpa) || 0) * 100000);
 
 /**
- * CTC -> monthly salary structure.
- * CTC = Gross + Employer PF + Gratuity + Insurance
- * Special allowance is the balancing figure.
+- CTC -> monthly salary structure.
+- CTC = Gross + Employer PF + Gratuity + Insurance
+- Special allowance is the balancing figure.
  */
 export function computeStructure(annualCTC, opts = {}) {
   const p = { ...POLICY, ...opts };
@@ -84,8 +84,8 @@ export function annualTaxNewRegime(annualGross, p = POLICY) {
 }
 
 /**
- * Monthly payroll for one employee.
- * structure = result of computeStructure()
+- Monthly payroll for one employee.
+- structure = result of computeStructure()
  */
 export function computeMonthlyPayroll(structure, input = {}, opts = {}) {
   const p = { ...POLICY, ...opts };

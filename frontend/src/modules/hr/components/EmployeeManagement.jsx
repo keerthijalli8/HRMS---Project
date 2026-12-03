@@ -139,7 +139,7 @@ export function EmployeeManagement() {
       <div className="glass-card !p-0 border border-line rounded-xl overflow-x-auto w-full">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-line/60 text-muted uppercase text-[10px] tracking-wider bg-surface2/40">
+            <tr className="text-muted uppercase text-[10px] tracking-wider bg-surface2/40">
               <th className="p-4 font-semibold">Employee Info</th>
               <th className="p-4 font-semibold">Employment Details</th>
               <th className="p-4 font-semibold">Reporting Manager</th>
@@ -147,7 +147,7 @@ export function EmployeeManagement() {
               <th className="p-4 font-semibold text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line/40 text-xs">
+          <tbody className="text-xs">
             {filteredEmployees.length > 0 ? (
               filteredEmployees.map((emp) => (
                 <tr key={emp.id} className="hover:bg-surface2/30 transition">

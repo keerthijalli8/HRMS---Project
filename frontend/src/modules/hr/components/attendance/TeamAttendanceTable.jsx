@@ -64,7 +64,7 @@ export const TeamAttendanceTable = ({
 
   const isAllSelected = employees.length > 0 && selectedIds.length === employees.length;
 
-  // Built-in robust CSV Export handler if parent handler is not provided
+  // Built-in robust CSV Export handler including location info
   const handleDefaultExport = () => {
     if (onExportCsv) {
       onExportCsv();
@@ -72,19 +72,28 @@ export const TeamAttendanceTable = ({
     }
     if (!employees.length) return;
 
-    const headers = ["Employee ID", "Name", "Department", "Role", "Check In", "Check Out", "Total Hours", "Break", "Mode", "Status"];
-    const rows = employees.map(emp => [
-      emp.employeeId || "",
-      `"${emp.name || ""}"`,
-      `"${emp.dept || ""}"`,
-      `"${emp.role || ""}"`,
-      emp.checkIn || "--",
-      emp.checkOut || "--",
-      emp.totalHours || "--",
-      emp.breakDuration || "--",
-      emp.mode || "Office",
-      emp.status || "Present"
-    ]);
+    const headers = ["Employee ID", "Name", "Department", "Role", "Check In", "Check In Location", "Check Out", "Check Out Location", "Total Hours", "Break", "Mode", "Status"];
+    const rows = employees.map(emp => {
+      const inLoc = emp.inLoc || emp.checkInLocation;
+      const outLoc = emp.outLoc || emp.checkOutLocation;
+      const inLocStr = inLoc?.shared ? (inLoc.label || `${inLoc.lat}, ${inLoc.lon}`) : "Not shared";
+      const outLocStr = outLoc?.shared ? (outLoc.label || `${outLoc.lat}, ${outLoc.lon}`) : "Not shared";
+
+      return [
+        emp.employeeId || "",
+        `"${emp.name || ""}"`,
+        `"${emp.dept || ""}"`,
+        `"${emp.role || ""}"`,
+        emp.checkIn || "--",
+        `"${inLocStr}"`,
+        emp.checkOut || "--",
+        `"${outLocStr}"`,
+        emp.totalHours || "--",
+        emp.breakDuration || "--",
+        emp.mode || "Office",
+        emp.status || "Present"
+      ];
+    });
 
     const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
     const encodedUri = encodeURI(csvContent);
@@ -94,6 +103,34 @@ export const TeamAttendanceTable = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Helper to render location details with Google Maps link
+  const renderLocationDetails = (locObj) => {
+    if (!locObj) return null;
+    const hasCoords = locObj.lat != null && locObj.lon != null;
+    if (!locObj.shared && !hasCoords) return null;
+
+    return (
+      <div className="flex flex-col gap-0.5 mt-0.5">
+        {locObj.label && (
+          <span className="text-[10px] text-muted truncate max-w-[130px]" title={locObj.label}>
+            📍 {locObj.label}
+          </span>
+        )}
+        {hasCoords && (
+          <a
+            href={`https://www.google.com/maps?q=${locObj.lat},${locObj.lon}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="text-[10px] text-accent hover:underline font-semibold inline-flex items-center gap-0.5"
+          >
+            <span>View on Map</span>
+          </a>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -144,7 +181,7 @@ export const TeamAttendanceTable = ({
             </div>
           )}
 
-          {/* Export CSV button with full download capability */}
+          {/* Export CSV button */}
           <button
             type="button"
             onClick={handleDefaultExport}
@@ -213,7 +250,7 @@ export const TeamAttendanceTable = ({
                   className="py-3 px-3 cursor-pointer hover:text-ink select-none"
                 >
                   <div className="flex items-center gap-1">
-                    <span>Check In</span>
+                    <span>Check In & Location</span>
                     {sortField === "checkIn" && (
                       <Icon name={sortAsc ? "chevron-up" : "chevron-down"} className="w-3 h-3 text-accent" />
                     )}
@@ -223,7 +260,7 @@ export const TeamAttendanceTable = ({
 
               {/* Check Out */}
               {columnVisibility.checkOut && (
-                <th className="py-3 px-3">Check Out</th>
+                <th className="py-3 px-3">Check Out & Location</th>
               )}
 
               {/* Total Hours */}
@@ -286,11 +323,14 @@ export const TeamAttendanceTable = ({
                 const isLate = emp.isLate;
                 const isEarlyOut = emp.isEarlyOut;
 
+                const inLocObj = emp.inLoc || emp.checkInLocation;
+                const outLocObj = emp.outLoc || emp.checkOutLocation;
+
                 return (
                   <tr
                     key={emp.employeeId}
                     onClick={() => onRowClick(emp)}
-                    className={`hover:bg-surface2/30 transition cursor-pointer ${
+                    className={`hover:bg-surface2/30 transition cursor-pointer align-top ${
                       isSelected ? "bg-accent/10" : ""
                     }`}
                   >
@@ -345,7 +385,7 @@ export const TeamAttendanceTable = ({
                       </td>
                     )}
 
-                    {/* Check In */}
+                    {/* Check In & Location */}
                     {columnVisibility.checkIn && (
                       <td className="py-3 px-3">
                         <span className={emp.checkIn !== "--" ? "text-good font-semibold font-num" : "text-muted"}>
@@ -356,15 +396,17 @@ export const TeamAttendanceTable = ({
                             Late ({emp.lateMinutes}m)
                           </div>
                         )}
+                        {renderLocationDetails(inLocObj)}
                       </td>
                     )}
 
-                    {/* Check Out */}
+                    {/* Check Out & Location */}
                     {columnVisibility.checkOut && (
                       <td className="py-3 px-3">
                         <span className={emp.checkOut !== "--" ? (isEarlyOut ? "text-amber-400 font-semibold font-num" : "text-ink font-semibold font-num") : "text-muted"}>
                           {emp.checkOut}
                         </span>
+                        {renderLocationDetails(outLocObj)}
                       </td>
                     )}
 
@@ -416,7 +458,7 @@ export const TeamAttendanceTable = ({
                           </span>
                         ) : isAbsent ? (
                           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-bad/15 text-bad border border-bad/40 inline-block">
-                            Absent
+                            {emp.status}
                           </span>
                         ) : (
                           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-warn/15 text-warn border border-warn/40 inline-block">
@@ -426,19 +468,29 @@ export const TeamAttendanceTable = ({
                       </td>
                     )}
 
-                    {/* Actions */}
+                    {/* Actions: Edit + Arrow Mark Navigation */}
                     <td
                       className="py-3 px-3 pr-4 text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <button
-                        type="button"
-                        onClick={() => onEditRow(emp)}
-                        className="px-2.5 py-1 rounded-lg border border-line bg-surface2 hover:border-accent text-xs font-semibold text-ink transition cursor-pointer"
-                        title="Edit attendance"
-                      >
-                        Edit
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onEditRow(emp)}
+                          className="px-2.5 py-1 rounded-lg border border-line bg-surface2 hover:border-accent text-xs font-semibold text-ink transition cursor-pointer"
+                          title="Edit attendance"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRowClick(emp)}
+                          className="p-1.5 rounded-lg border border-line bg-surface2 hover:bg-accent hover:text-on-accent text-muted transition cursor-pointer"
+                          title="View employee attendance details"
+                        >
+                          <Icon name="arrow-right" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

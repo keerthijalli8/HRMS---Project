@@ -21,7 +21,7 @@ function DepartmentDropdown({
   useEffect(() => {
     const handleOutsideClick = (event) => {
       if (
-        dropdownRef.current &&
+      dropdownRef.current &&
         !dropdownRef.current.contains(event.target)
       ) {
         setOpen(false);

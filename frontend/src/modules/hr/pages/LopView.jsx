@@ -52,9 +52,326 @@ export const LopView = ({ currentUser, onTriggerToast, setCurrentRoute }) => {
   ];
 
   return (
-
     <div className="hr-lop-v3">
-      <style>{"\n.hr-lop-v3 {\n  --lop-surface: #142c37;\n  --lop-surface-alt: #193440;\n  --lop-input: #10242e;\n  --lop-border: #34515b;\n  --lop-text: #e5eff0;\n  --lop-muted: #9fb2ba;\n  --lop-accent: #61d8c4;\n  --lop-warning: #e7c45d;\n  --lop-danger: #ef8181;\n\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  width: 100%;\n  min-width: 0;\n  font-family: Manrope, sans-serif;\n  color: var(--lop-text);\n  font-size: 12px;\n  line-height: 1.5;\n  color-scheme: dark;\n}\n\n.hr-lop-v3 *,\n.hr-lop-v3 *::before,\n.hr-lop-v3 *::after {\n  box-sizing: border-box;\n}\n\n.hr-lop-v3 .lop-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 10px;\n  min-height: 52px;\n  padding: 10px 14px;\n  border: 1px solid var(--lop-border);\n  border-radius: 10px;\n  background: var(--lop-surface);\n  background-image: none;\n  box-shadow: none;\n}\n\n.hr-lop-v3 .lop-header-left {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  min-width: 0;\n}\n\n.hr-lop-v3 .lop-policy {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lop-text);\n}\n\n.hr-lop-v3 .lop-policy-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: 50%;\n  background: var(--lop-accent);\n  flex-shrink: 0;\n}\n\n.hr-lop-v3 .lop-hr-mode {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 5px 10px;\n  border: 1px solid var(--lop-border);\n  border-radius: 7px;\n  background: var(--lop-input);\n  white-space: nowrap;\n  font-size: 11px;\n}\n\n.hr-lop-v3 .lop-navigation {\n  display: flex;\n  align-items: center;\n  flex-wrap: nowrap;\n  gap: 4px;\n  width: 100%;\n  min-width: 0;\n  padding: 4px;\n  overflow-x: auto;\n  border: 1px solid var(--lop-border);\n  border-radius: 10px;\n  background: var(--lop-surface);\n  scrollbar-width: thin;\n}\n\n.hr-lop-v3 .lop-tab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 1 0 auto;\n  gap: 7px;\n  min-height: 35px;\n  padding: 7px 12px;\n  border: 1px solid transparent;\n  border-radius: 7px;\n  background: transparent;\n  color: var(--lop-muted);\n  font-size: 12px;\n  font-weight: 600;\n  white-space: nowrap;\n  cursor: pointer;\n  transition: background .15s, color .15s;\n}\n\n.hr-lop-v3 .lop-tab:hover {\n  background: var(--lop-surface-alt);\n  color: var(--lop-text);\n}\n\n.hr-lop-v3 .lop-tab[aria-pressed=\"true\"] {\n  background: var(--lop-surface-alt);\n  border-color: var(--lop-accent);\n  color: var(--lop-accent);\n}\n\n.hr-lop-v3 .lop-pending-count {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 19px;\n  height: 19px;\n  padding: 0 5px;\n  border-radius: 5px;\n  border: 1px solid rgba(231,196,93,.3);\n  background: rgba(231,196,93,.12);\n  color: var(--lop-warning);\n  font-size: 10px;\n  font-weight: 700;\n}\n\n.hr-lop-v3 .lop-content {\n  width: 100%;\n  min-width: 0;\n}\n\n.hr-lop-v3 .glass-card {\n  min-width: 0;\n  border: 1px solid var(--lop-border);\n  border-radius: 10px;\n  background: var(--lop-surface);\n  background-image: none !important;\n  box-shadow: none !important;\n  backdrop-filter: none;\n}\n\n.hr-lop-v3 [class*=\"bg-gradient-\"],\n.hr-lop-v3 [class*=\"bg-linear-\"] {\n  background-image: none !important;\n  background-color: var(--lop-surface) !important;\n}\n\n.hr-lop-v3 [class*=\"bg-purple-\"],\n.hr-lop-v3 [class*=\"bg-violet-\"],\n.hr-lop-v3 [class*=\"bg-indigo-\"] {\n  background-color: var(--lop-surface-alt) !important;\n}\n\n.hr-lop-v3 [class*=\"text-purple-\"],\n.hr-lop-v3 [class*=\"text-violet-\"],\n.hr-lop-v3 [class*=\"text-indigo-\"] {\n  color: var(--lop-accent) !important;\n}\n\n.hr-lop-v3 [class*=\"border-purple-\"],\n.hr-lop-v3 [class*=\"border-violet-\"],\n.hr-lop-v3 [class*=\"border-indigo-\"] {\n  border-color: var(--lop-border) !important;\n}\n\n.hr-lop-v3 [class*=\"bg-accent2\"] {\n  background-color: rgba(231,196,93,.1) !important;\n}\n\n.hr-lop-v3 [class*=\"text-accent2\"] {\n  color: var(--lop-warning) !important;\n}\n\n.hr-lop-v3 [class*=\"border-accent2\"] {\n  border-color: rgba(231,196,93,.3) !important;\n}\n\n.hr-lop-v3 h1 {\n  font-size: 18px !important;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\n.hr-lop-v3 h2,\n.hr-lop-v3 h3,\n.hr-lop-v3 h4 {\n  font-family: inherit;\n  font-size: 14px !important;\n  font-weight: 600;\n  line-height: 1.4;\n}\n\n.hr-lop-v3 .font-data,\n.hr-lop-v3 .font-mono {\n  font-family: inherit;\n}\n\n.hr-lop-v3 .font-num {\n  font-variant-numeric: tabular-nums;\n}\n\n.hr-lop-v3 button {\n  font-family: inherit;\n  white-space: nowrap;\n  line-height: 1.4;\n}\n\n.hr-lop-v3 button:not(.lop-tab) {\n  max-width: 100%;\n  border-radius: 7px;\n}\n\n.hr-lop-v3 button:disabled {\n  opacity: .45;\n  cursor: not-allowed;\n}\n\n.hr-lop-v3 button:focus-visible,\n.hr-lop-v3 input:focus-visible,\n.hr-lop-v3 select:focus-visible,\n.hr-lop-v3 textarea:focus-visible {\n  outline: 2px solid var(--lop-accent);\n  outline-offset: 2px;\n}\n\n.hr-lop-v3 button svg {\n  flex-shrink: 0;\n}\n\n.hr-lop-v3 button[class*=\"bg-accent\"]:not([class*=\"bg-accent2\"]) {\n  box-shadow: none !important;\n  background-image: none !important;\n}\n\n.hr-lop-v3 input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"range\"]),\n.hr-lop-v3 select {\n  height: 36px;\n  min-height: 36px;\n  min-width: 0;\n  font-family: inherit;\n  font-size: 12px;\n  border-radius: 7px;\n  color: var(--lop-text);\n  background-color: var(--lop-input);\n  border-color: var(--lop-border);\n}\n\n.hr-lop-v3 textarea {\n  min-height: 80px;\n  font-family: inherit;\n  font-size: 12px;\n  border-radius: 7px;\n  background: var(--lop-input);\n  color: var(--lop-text);\n  border-color: var(--lop-border);\n  resize: vertical;\n}\n\n.hr-lop-v3 select,\n.hr-lop-v3 select option,\n.hr-lop-v3 input[type=\"date\"],\n.hr-lop-v3 input[type=\"month\"],\n.hr-lop-v3 input[type=\"datetime-local\"] {\n  color-scheme: dark !important;\n}\n\n.hr-lop-v3 select option {\n  background: #142c37;\n  color: #e5eff0;\n}\n\n.hr-lop-v3 input[type=\"date\"]::-webkit-calendar-picker-indicator,\n.hr-lop-v3 input[type=\"month\"]::-webkit-calendar-picker-indicator,\n.hr-lop-v3 input[type=\"datetime-local\"]::-webkit-calendar-picker-indicator {\n  opacity: 1 !important;\n  filter: none !important;\n  display: block !important;\n  cursor: pointer;\n  pointer-events: auto;\n  width: 17px;\n  height: 17px;\n}\n\n.hr-lop-v3 input[type=\"date\"]::-webkit-datetime-edit,\n.hr-lop-v3 input[type=\"month\"]::-webkit-datetime-edit {\n  color: var(--lop-text) !important;\n  opacity: 1 !important;\n}\n\n.hr-lop-v3 label {\n  font-size: 12px;\n  font-weight: 500;\n}\n\n.hr-lop-v3 table {\n  width: 100%;\n  border-collapse: collapse;\n  font-size: 12px;\n}\n\n.hr-lop-v3 table thead {\n  background: var(--lop-surface-alt);\n}\n\n.hr-lop-v3 table th {\n  padding: 10px 12px !important;\n  font-size: 11px !important;\n  font-weight: 600;\n  white-space: nowrap;\n  text-transform: none;\n  letter-spacing: 0;\n  vertical-align: middle;\n}\n\n.hr-lop-v3 table td {\n  padding: 10px 12px;\n  vertical-align: middle;\n}\n\n.hr-lop-v3 table tbody tr {\n  border-bottom: 1px solid rgba(52,81,91,.45);\n}\n\n.hr-lop-v3 table tbody tr:last-child {\n  border-bottom: none;\n}\n\n.hr-lop-v3 table tbody tr:hover {\n  background-color: rgba(97,216,196,.035);\n}\n\n.hr-lop-v3 table td button {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 28px;\n  min-height: 28px;\n}\n\n.hr-lop-v3 .overflow-x-auto {\n  scrollbar-width: thin;\n  scrollbar-color: var(--lop-border) transparent;\n}\n\n.hr-lop-v3 .fixed.inset-0 {\n  padding: 16px;\n  overflow-y: auto;\n}\n\n.hr-lop-v3 .fixed.inset-0 > .glass-card,\n.hr-lop-v3 .fixed.inset-0 > div[class*=\"rounded\"] {\n  width: 100%;\n  max-height: 88vh;\n  overflow-y: auto;\n  background: var(--lop-surface) !important;\n  border: 1px solid var(--lop-border);\n  border-radius: 12px;\n  box-shadow: 0 16px 45px rgba(0,0,0,.35) !important;\n}\n\n.hr-lop-v3 .lop-overview-panel,\n.hr-lop-v3 .lop-mark-panel,\n.hr-lop-v3 .lop-records-panel,\n.hr-lop-v3 .lop-pending-panel,\n.hr-lop-v3 .lop-history-panel,\n.hr-lop-v3 .lop-reports-panel {\n  width: 100%;\n  min-width: 0;\n  gap: 12px;\n}\n\n.hr-lop-v3 .lop-overview-panel [class*=\"grid-cols-5\"] {\n  gap: 10px;\n  align-items: stretch;\n}\n\n.hr-lop-v3 .lop-overview-panel [class*=\"grid-cols-5\"] > div {\n  min-width: 0;\n  min-height: 92px;\n  height: auto;\n  padding: 12px !important;\n  border-radius: 10px;\n  background-image: none !important;\n}\n\n.hr-lop-v3 .lop-overview-panel [class*=\"grid-cols-5\"] .text-3xl,\n.hr-lop-v3 .lop-overview-panel [class*=\"grid-cols-5\"] .text-2xl {\n  font-size: 22px !important;\n  line-height: 1.3;\n}\n\n.hr-lop-v3 .lop-overview-panel [class*=\"grid-cols-5\"] p {\n  font-size: 11px;\n  line-height: 1.4;\n}\n\n.hr-lop-v3 .lop-overview-panel .lop-toolbar,\n.hr-lop-v3 .lop-records-panel .lop-toolbar,\n.hr-lop-v3 .lop-history-panel .lop-toolbar,\n.hr-lop-v3 .lop-reports-panel .lop-toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 10px;\n  padding: 12px;\n  background: var(--lop-surface);\n  border: 1px solid var(--lop-border);\n  border-radius: 10px;\n}\n\n.hr-lop-v3 .lop-toolbar button {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  flex-shrink: 0;\n  min-height: 34px;\n  padding: 6px 12px;\n  font-size: 12px;\n}\n\n.hr-lop-v3 .lop-toolbar select {\n  flex-shrink: 0;\n}\n\n.hr-lop-v3 .lop-toolbar p {\n  max-width: 480px;\n  line-height: 1.4;\n}\n\n.hr-lop-v3 .lop-reports-panel .text-2xl {\n  font-size: 22px;\n  line-height: 1.3;\n}\n\n.hr-lop-v3 .lop-mark-panel .glass-card {\n  box-shadow: none;\n}\n\n.hr-lop-v3 .lop-mark-panel label {\n  display: block;\n  margin-bottom: 4px;\n}\n\n.hr-lop-v3 .lop-mark-panel input:not([type=\"checkbox\"]):not([type=\"radio\"]),\n.hr-lop-v3 .lop-mark-panel select,\n.hr-lop-v3 .lop-mark-panel textarea {\n  max-width: 100%;\n}\n\n.hr-lop-v3 .animate-pulse {\n  animation: none !important;\n}\n\n@media (max-width: 1100px) {\n  .hr-lop-v3 .lop-tab {\n    flex: 0 0 auto;\n    padding: 7px 10px;\n  }\n\n  .hr-lop-v3 .lop-overview-panel [class*=\"grid-cols-5\"] {\n    grid-template-columns: repeat(3,minmax(0,1fr)) !important;\n  }\n}\n\n@media (max-width: 700px) {\n  .hr-lop-v3 .lop-header {\n    align-items: flex-start;\n  }\n\n  .hr-lop-v3 .lop-overview-panel [class*=\"grid-cols-5\"] {\n    grid-template-columns: repeat(2,minmax(0,1fr)) !important;\n  }\n\n  .hr-lop-v3 .lop-toolbar {\n    align-items: stretch;\n  }\n\n  .hr-lop-v3 .lop-toolbar > div {\n    min-width: 0;\n    flex-wrap: wrap;\n  }\n}\n"}</style>
+      <style>{`
+        .hr-lop-v3 {
+          --lop-surface: #ffffff;
+          --lop-surface-alt: #f8fafc;
+          --lop-input: #ffffff;
+          --lop-border: #e2e8f0;
+          --lop-text: #0f172a;
+          --lop-muted: #64748b;
+          --lop-accent: #0d9488;
+          --lop-warning: #d97706;
+          --lop-danger: #dc2626;
+
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          width: 100%;
+          min-width: 0;
+          font-family: Manrope, sans-serif;
+          color: var(--lop-text);
+          font-size: 12px;
+          line-height: 1.5;
+          color-scheme: light;
+        }
+
+        .hr-lop-v3 *,
+        .hr-lop-v3 *::before,
+        .hr-lop-v3 *::after {
+          box-sizing: border-box;
+        }
+
+        .hr-lop-v3 .lop-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 10px;
+          min-height: 52px;
+          padding: 10px 14px;
+          border: 1px solid var(--lop-border);
+          border-radius: 12px;
+          background: var(--lop-surface);
+          box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+
+        .hr-lop-v3 .lop-header-left {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          min-width: 0;
+        }
+
+        .hr-lop-v3 .lop-policy {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 12px;
+          font-weight: 600;
+          color: var(--lop-text);
+        }
+
+        .hr-lop-v3 .lop-policy-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: var(--lop-accent);
+          flex-shrink: 0;
+        }
+
+        .hr-lop-v3 .lop-hr-mode {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          padding: 5px 10px;
+          border: 1px solid var(--lop-border);
+          border-radius: 8px;
+          background: var(--lop-surface-alt);
+          white-space: nowrap;
+          font-size: 11px;
+        }
+
+        .hr-lop-v3 .lop-navigation {
+          display: flex;
+          align-items: center;
+          flex-wrap: nowrap;
+          gap: 4px;
+          width: 100%;
+          min-width: 0;
+          padding: 4px;
+          overflow-x: auto;
+          border: 1px solid var(--lop-border);
+          border-radius: 12px;
+          background: var(--lop-surface);
+          box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+          scrollbar-width: thin;
+        }
+
+        .hr-lop-v3 .lop-tab {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex: 1 0 auto;
+          gap: 7px;
+          min-height: 35px;
+          padding: 7px 12px;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          background: transparent;
+          color: var(--lop-muted);
+          font-size: 12px;
+          font-weight: 600;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: background .15s, color .15s;
+        }
+
+        .hr-lop-v3 .lop-tab:hover {
+          background: var(--lop-surface-alt);
+          color: var(--lop-text);
+        }
+
+        .hr-lop-v3 .lop-tab[aria-pressed="true"] {
+          background: var(--lop-surface-alt);
+          border-color: var(--lop-accent);
+          color: var(--lop-accent);
+        }
+
+        .hr-lop-v3 .lop-pending-count {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 19px;
+          height: 19px;
+          padding: 0 5px;
+          border-radius: 5px;
+          border: 1px solid rgba(217,119,6,.3);
+          background: rgba(217,119,6,.1);
+          color: var(--lop-warning);
+          font-size: 10px;
+          font-weight: 700;
+        }
+
+        .hr-lop-v3 .lop-content {
+          width: 100%;
+          min-width: 0;
+        }
+
+        .hr-lop-v3 .glass-card {
+          min-width: 0;
+          border: 1px solid var(--lop-border);
+          border-radius: 12px;
+          background: var(--lop-surface) !important;
+          background-image: none !important;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.04) !important;
+        }
+
+        .hr-lop-v3 [class*="bg-gradient-"],
+        .hr-lop-v3 [class*="bg-linear-"] {
+          background-image: none !important;
+          background-color: var(--lop-surface) !important;
+        }
+
+        .hr-lop-v3 [class*="bg-purple-"],
+        .hr-lop-v3 [class*="bg-violet-"],
+        .hr-lop-v3 [class*="bg-indigo-"] {
+          background-color: var(--lop-surface-alt) !important;
+        }
+
+        .hr-lop-v3 [class*="text-purple-"],
+        .hr-lop-v3 [class*="text-violet-"],
+        .hr-lop-v3 [class*="text-indigo-"] {
+          color: var(--lop-accent) !important;
+        }
+
+        .hr-lop-v3 [class*="border-purple-"],
+        .hr-lop-v3 [class*="border-violet-"],
+        .hr-lop-v3 [class*="border-indigo-"] {
+          border-color: var(--lop-border) !important;
+        }
+
+        .hr-lop-v3 h1 {
+          font-size: 18px !important;
+          font-weight: 700;
+          line-height: 1.4;
+          color: var(--lop-text);
+        }
+
+        .hr-lop-v3 h2,
+        .hr-lop-v3 h3,
+        .hr-lop-v3 h4 {
+          font-family: inherit;
+          font-size: 14px !important;
+          font-weight: 600;
+          line-height: 1.4;
+          color: var(--lop-text);
+        }
+
+        .hr-lop-v3 button {
+          font-family: inherit;
+          white-space: nowrap;
+          line-height: 1.4;
+        }
+
+        .hr-lop-v3 button:not(.lop-tab) {
+          max-width: 100%;
+          border-radius: 8px;
+        }
+
+        .hr-lop-v3 button:disabled {
+          opacity: .45;
+          cursor: not-allowed;
+        }
+
+        .hr-lop-v3 button:focus-visible,
+        .hr-lop-v3 input:focus-visible,
+        .hr-lop-v3 select:focus-visible,
+        .hr-lop-v3 textarea:focus-visible {
+          outline: 2px solid var(--lop-accent);
+          outline-offset: 2px;
+        }
+
+        .hr-lop-v3 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+        .hr-lop-v3 select {
+          height: 36px;
+          min-height: 36px;
+          min-width: 0;
+          font-family: inherit;
+          font-size: 12px;
+          border-radius: 8px;
+          color: var(--lop-text);
+          background-color: var(--lop-input);
+          border: 1px solid var(--lop-border);
+        }
+
+        .hr-lop-v3 textarea {
+          min-height: 80px;
+          font-family: inherit;
+          font-size: 12px;
+          border-radius: 8px;
+          background: var(--lop-input);
+          color: var(--lop-text);
+          border: 1px solid var(--lop-border);
+          resize: vertical;
+        }
+
+        .hr-lop-v3 select,
+        .hr-lop-v3 select option {
+          color-scheme: light !important;
+          background: #ffffff;
+          color: #0f172a;
+        }
+
+        .hr-lop-v3 label {
+          font-size: 12px;
+          font-weight: 500;
+          color: var(--lop-text);
+        }
+
+        .hr-lop-v3 table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 12px;
+        }
+
+        .hr-lop-v3 table thead {
+          background: var(--lop-surface-alt);
+        }
+
+        .hr-lop-v3 table th {
+          padding: 10px 12px !important;
+          font-size: 11px !important;
+          font-weight: 600;
+          color: var(--lop-muted);
+          white-space: nowrap;
+          text-transform: none;
+          letter-spacing: 0;
+          vertical-align: middle;
+        }
+
+        .hr-lop-v3 table td {
+          padding: 10px 12px;
+          vertical-align: middle;
+          color: var(--lop-text);
+        }
+
+        .hr-lop-v3 table tbody tr {
+          border-bottom: 1px solid var(--lop-border);
+        }
+
+        .hr-lop-v3 table tbody tr:last-child {
+          border-bottom: none;
+        }
+
+        .hr-lop-v3 table tbody tr:hover {
+          background-color: rgba(13,148,136,.035);
+        }
+
+        .hr-lop-v3 .fixed.inset-0 > .glass-card,
+        .hr-lop-v3 .fixed.inset-0 > div[class*="rounded"] {
+          background: var(--lop-surface) !important;
+          border: 1px solid var(--lop-border);
+          border-radius: 12px;
+          box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04) !important;
+        }
+
+        .hr-lop-v3 .lop-overview-panel .lop-toolbar,
+        .hr-lop-v3 .lop-records-panel .lop-toolbar,
+        .hr-lop-v3 .lop-history-panel .lop-toolbar,
+        .hr-lop-v3 .lop-reports-panel .lop-toolbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 10px;
+          padding: 12px;
+          background: var(--lop-surface);
+          border: 1px solid var(--lop-border);
+          border-radius: 12px;
+        }
+      `}</style>
 
       <header className="lop-header">
         <div className="lop-header-left">

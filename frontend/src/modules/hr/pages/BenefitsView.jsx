@@ -3,7 +3,6 @@ import { Icon } from '../components/Icon.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 
 import { formatCurrency } from '../utils/format.js';
-import { BenefitsSelector } from '../components/BenefitsSelector.jsx';
 import {
   getCompanyById,
   getCompanyConfig,
@@ -45,44 +44,6 @@ import {
 } from '../services/bonusService.js';
 import { isHRorAdmin } from '../services/teamService.js';
 import { formatINR } from '../utils/renderValue.js';
-
-
-function SummaryCards({ items, selected, onSelect }) {
-  return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
-      {items.map(item => (
-        <button
-          key={item.id}
-          type="button"
-          aria-pressed={selected === item.id}
-          onClick={() => onSelect(item.id)}
-          className="glass-card hr-admin-kpi text-left cursor-pointer"
-          style={{
-            minHeight: 86,
-            borderColor: selected === item.id
-              ? 'var(--accent)'
-              : undefined
-          }}
-        >
-          <div className="flex items-start justify-between gap-2 w-full">
-            <span className="text-xs font-semibold text-ink">
-              {item.label}
-            </span>
-
-            <Icon
-              name={item.icon}
-              className="w-4 h-4 text-accent shrink-0"
-            />
-          </div>
-
-          <span className="text-xl font-bold font-num text-ink break-words">
-            {item.value}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function PrimaryButton({
   children,
@@ -129,36 +90,29 @@ function SecondaryButton({
 }
 
 function BenefitKpis({items,value,onChange}) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+      {items.map(([id,label,count]) => (
+        <button
+          key={id}
+          type="button"
+          className="hr-benefit-kpi"
+          aria-pressed={value===id}
+          onClick={()=>onChange(id)}
+        >
+          <span className="text-xs font-semibold text-muted">
+            {label}
+          </span>
+          <strong className="text-xl font-bold text-ink font-num">
+            {count}
+          </strong>
+        </button>
+      ))}
+    </div>
+  );
+}
 
-        return (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
-
-            {items.map(([id,label,count]) => (
-
-              <button
-                key={id}
-                type="button"
-                className="hr-benefit-kpi"
-                aria-pressed={value===id}
-                onClick={()=>onChange(id)}
-              >
-                <span className="text-xs font-semibold text-muted">
-                  {label}
-                </span>
-
-                <strong className="text-xl font-bold text-ink font-num">
-                  {count}
-                </strong>
-
-              </button>
-
-            ))}
-
-          </div>
-        );
-      }
-
-      export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onNavigate }) => {
+export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onNavigate }) => {
   const companyId = currentUser?.companyId || "NEX-IND";
   const company = getCompanyById(companyId);
 
@@ -269,12 +223,10 @@ function BenefitKpis({items,value,onChange}) {
     onTriggerToast?.("Draft discarded.");
   };
 
-  const [componentFilter, setComponentFilter] = useState('all');
-  const [bonusFilter, setBonusFilter] = useState('all');
-  const [benefitFilter,setBenefitFilter]=useState('all');
-  const [benefitBonusFilter,setBenefitBonusFilter]=useState('all');
-  const [insuranceFilter,setInsuranceFilter]=useState('all');
-  const [structureFilter,setStructureFilter]=useState('all');
+  const [benefitFilter, setBenefitFilter] = useState('all');
+  const [benefitBonusFilter, setBenefitBonusFilter] = useState('all');
+  const [insuranceFilter, setInsuranceFilter] = useState('all');
+  const [structureFilter, setStructureFilter] = useState('all');
   const [storeVersion, setStoreVersion] = useState(0);
 
   useEffect(() => {
@@ -332,6 +284,7 @@ function BenefitKpis({items,value,onChange}) {
   const [viewingComponent, setViewingComponent] = useState(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
   const [insuranceForm, setInsuranceForm] = useState(() => ({ ...healthInsurance }));
+  
   useEffect(() => {
     setInsuranceForm({ ...healthInsurance });
   }, [healthInsurance]);
@@ -442,15 +395,6 @@ function BenefitKpis({items,value,onChange}) {
     setViewingComponent(null);
   };
 
-  const handleToggleComponent = (comp) => {
-    if (!isHrOrAdmin) {
-      onTriggerToast("Permission denied: HR access required");
-      return;
-    }
-    toggleComponentStatus(companyId, comp.id, currentUser);
-    onTriggerToast(`Component "${comp.name}" is now ${!comp.active ? 'Active' : 'Inactive'}`);
-  };
-
   const handleRequestDelete = (comp) => {
     if (!isHrOrAdmin) {
       onTriggerToast("Permission denied: HR access required");
@@ -472,7 +416,6 @@ function BenefitKpis({items,value,onChange}) {
       onTriggerToast("Permission denied: HR access required");
       return;
     }
-
     updateHealthInsurance(companyId, insuranceForm, currentUser);
     onTriggerToast("Health insurance policy configuration saved");
   };
@@ -621,8 +564,6 @@ function BenefitKpis({items,value,onChange}) {
           </div>
         </div>
 
-        <BenefitsSelector currentUser={currentUser} onTriggerToast={onTriggerToast} />
-
         <div className="glass-card flex flex-col gap-3">
           <div className="flex items-center justify-between border-b border-line/60 pb-3">
             <div className="flex items-center gap-2">
@@ -751,37 +692,16 @@ function BenefitKpis({items,value,onChange}) {
     );
   }
 
-  const visibleComponents = components.filter(c =>
-    componentFilter === 'all' ||
-    (componentFilter === 'active' && c.active) ||
-    (componentFilter === 'inactive' && !c.active) ||
-    (componentFilter === 'benefits' && c.category === 'Benefit')
-  );
-
-  const visibleBonuses = bonusesList.filter(b =>
-    bonusFilter === 'all' ||
-    (bonusFilter === 'approved' && ['Approved', 'Paid'].includes(b.status)) ||
-    (bonusFilter === 'pending' && b.status === 'Pending Approval') ||
-    (bonusFilter === 'paid' && b.status === 'Paid')
-  );
-
-  const activeEarnings = components.filter(c => c.active && c.category === "Earning").length;
-  const activeBenefits = components.filter(c => c.active && c.category === "Benefit").length;
-  const activeStatutory = components.filter(c => c.active && c.category === "Deduction").length;
-  const enrolledEmployeesCount = Object.values(enrollments).filter(e => e.enrolled).length;
-
-
-
   const filteredComponents = components.filter(c =>
-    benefitFilter==='all' ||
-    (benefitFilter==='active' && c.active) ||
-    (benefitFilter==='inactive' && !c.active) ||
-    (benefitFilter==='benefits' && c.category==='Benefit')
+    benefitFilter === 'all' ||
+    (benefitFilter === 'active' && c.active) ||
+    (benefitFilter === 'inactive' && !c.active) ||
+    (benefitFilter === 'benefits' && c.category === 'Benefit')
   );
 
   const filteredBonuses = bonusesList.filter(b =>
-    benefitBonusFilter==='all' ||
-    b.status===benefitBonusFilter
+    benefitBonusFilter === 'all' ||
+    b.status === benefitBonusFilter
   );
 
   const enrolled = emp =>
@@ -791,37 +711,31 @@ function BenefitKpis({items,value,onChange}) {
     companyEmployees.filter(enrolled).length;
 
   const hasStructure = emp =>
-    (employeeStructures[emp.id]||[]).some(c=>c.enabled);
+    (employeeStructures[emp.id] || []).some(c => c.enabled);
 
   const hasOverride = emp =>
-    (employeeStructures[emp.id]||[])
-      .some(c=>c.enabled && c.overrideValue);
+    (employeeStructures[emp.id] || [])
+      .some(c => c.enabled && c.overrideValue);
 
   return (
-
     <div className="hr-admin-page hr-benefits-v2 flex flex-col gap-3 w-full min-w-0">
-
       <style>{`
-
         .mod-hr .hr-benefits-v2 {
           font-family:Manrope,sans-serif;
           --radius:10px;
           --pad:12px;
         }
-
         .mod-hr .hr-benefits-v2 .glass-card {
           min-width:0;
           border-radius:12px;
           box-shadow:none;
         }
-
         .mod-hr .hr-benefits-v2 h2,
         .mod-hr .hr-benefits-v2 h3 {
           font-family:inherit;
           font-size:14px;
           line-height:1.4;
         }
-
         .mod-hr .hr-benefits-v2 .hr-benefit-kpi {
           display:flex;
           flex-direction:column;
@@ -836,12 +750,10 @@ function BenefitKpis({items,value,onChange}) {
           cursor:pointer;
           text-align:left;
         }
-
         .mod-hr .hr-benefits-v2 .hr-benefit-kpi[aria-pressed="true"] {
           border-color:var(--accent);
           background:var(--surface2);
         }
-
         .mod-hr .hr-benefits-v2 .hr-benefit-btn {
           display:inline-flex;
           align-items:center;
@@ -854,12 +766,10 @@ function BenefitKpis({items,value,onChange}) {
           font-weight:600;
           cursor:pointer;
         }
-
         .mod-hr .hr-benefits-v2 button:disabled {
           opacity:.5;
           cursor:not-allowed;
         }
-
         .mod-hr .hr-benefits-v2 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
         .mod-hr .hr-benefits-v2 select {
           min-width:0;
@@ -869,15 +779,11 @@ function BenefitKpis({items,value,onChange}) {
           box-sizing:border-box;
           color:var(--ink);
         }
-
-        /* Visible native calendar icon */
-
         .mod-hr .hr-benefits-v2 input[type="date"] {
           opacity:1!important;
           background:var(--surface-dark);
           color:var(--ink)!important;
         }
-
         .mod-hr .hr-benefits-v2 input[type="date"]::-webkit-calendar-picker-indicator {
           filter:none!important;
           opacity:1!important;
@@ -887,118 +793,89 @@ function BenefitKpis({items,value,onChange}) {
           width:18px;
           height:18px;
         }
-
         .mod-hr .hr-benefits-v2 input[type="date"]::-webkit-datetime-edit {
           color:var(--ink);
           opacity:1;
         }
-
         .mod-hr .hr-benefits-v2 .fixed.inset-0 {
           overflow-y:auto;
         }
-
         .mod-hr .hr-benefits-v2 .fixed.inset-0 > .glass-card {
           background:var(--surface-dark);
           max-height:88vh;
           overflow-y:auto;
           padding:14px!important;
         }
-
         .mod-hr .hr-benefits-v2 table th,
         .mod-hr .hr-benefits-v2 table td {
           vertical-align:middle;
           padding:9px 12px;
         }
-
       `}</style>
 
       <nav className="flex flex-wrap gap-1 p-1 rounded-lg border border-line bg-surface2/40">
-
         {[
-          ['allowances','Allowances'],
-          ...(isHrOrAdmin ? [['bonus','Bonus']] : []),
-          ['insurance','Health Insurance'],
-          ['structure','Employee Structure'],
-          ['export','Export']
-        ].map(([id,label])=>(
-
+          ['allowances', 'Allowances'],
+          ...(isHrOrAdmin ? [['bonus', 'Bonus']] : []),
+          ['insurance', 'Health Insurance'],
+          ['structure', 'Employee Structure'],
+          ['export', 'Export']
+        ].map(([id, label]) => (
           <button
             key={id}
             type="button"
-            onClick={()=>handleTabChange(id)}
-            aria-pressed={activeTab===id}
+            onClick={() => handleTabChange(id)}
+            aria-pressed={activeTab === id}
             className={
-              'px-3 py-2 rounded-md text-xs font-semibold '+
-              (activeTab===id
+              'px-3 py-2 rounded-md text-xs font-semibold ' +
+              (activeTab === id
                 ? 'bg-accent text-on-accent'
                 : 'text-ink hover:bg-surface2')
             }
           >
             {label}
           </button>
-
         ))}
-
       </nav>
 
-
-      {(activeTab==='allowances'||activeTab==='components') &&
-
+      {(activeTab === 'allowances' || activeTab === 'components') && (
         <div className="flex flex-col gap-3">
-
           <BenefitKpis
             value={benefitFilter}
             onChange={setBenefitFilter}
             items={[
-              ['all','Total Components',components.length],
-              ['active','Active',components.filter(c=>c.active).length],
-              ['inactive','Inactive',components.filter(c=>!c.active).length],
-              ['benefits','Benefits',components.filter(c=>c.category==='Benefit').length]
+              ['all', 'Total Components', components.length],
+              ['active', 'Active', components.filter(c => c.active).length],
+              ['inactive', 'Inactive', components.filter(c => !c.active).length],
+              ['benefits', 'Benefits', components.filter(c => c.category === 'Benefit').length]
             ]}
           />
 
-          <BenefitsSelector
-            currentUser={currentUser}
-            onTriggerToast={onTriggerToast}
-          />
-
           <div className="glass-card !p-0 overflow-hidden">
-
             <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-line">
-
               <div className="text-sm font-semibold text-ink">
-
                 Component Register
-
                 <span className="text-xs text-muted font-normal">
                   {' '}({filteredComponents.length})
                 </span>
-
               </div>
 
               <div className="flex flex-wrap gap-2">
-
                 <SecondaryButton onClick={handleOpenLibrary}>
                   Add from Library
                 </SecondaryButton>
-
                 <PrimaryButton
                   icon="plus"
-                  onClick={()=>setIsCustomModalOpen(true)}
+                  onClick={() => setIsCustomModalOpen(true)}
                 >
                   Add Component
                 </PrimaryButton>
-
               </div>
-
             </div>
 
             <div className="overflow-x-auto">
-
               <table className="w-full text-left text-xs">
-
                 <thead className="bg-surface2 text-muted">
-
                   <tr>
                     {[
                       'Component',
@@ -1008,168 +885,122 @@ function BenefitKpis({items,value,onChange}) {
                       'Taxable',
                       'Status',
                       'Actions'
-                    ].map(h=><th key={h}>{h}</th>)}
+                    ].map(h => <th key={h}>{h}</th>)}
                   </tr>
-
                 </thead>
-
                 <tbody className="divide-y divide-line">
-
-                  {filteredComponents.length===0 && (
-
+                  {filteredComponents.length === 0 && (
                     <tr>
                       <td colSpan={7} className="text-center text-muted">
                         No matching components.
                       </td>
                     </tr>
-
                   )}
 
-                  {filteredComponents.map(c=>{
-
-                    const locked=
-                      c.category==='Deduction' ||
-                      c.calcType==='Statutory' ||
-                      c.key==='basic_salary';
+                  {filteredComponents.map(c => {
+                    const locked =
+                      c.category === 'Deduction' ||
+                      c.calcType === 'Statutory' ||
+                      c.key === 'basic_salary';
 
                     return (
-
                       <tr key={c.id}>
-
                         <td>
-
                           <div className="font-semibold text-ink">
                             {c.name}
                           </div>
-
                           <span className="text-muted">
                             {c.key}
                           </span>
-
                           {c.note && (
                             <div className="text-warn">{c.note}</div>
                           )}
-
                         </td>
-
                         <td>{c.category}</td>
                         <td>{c.calcType}</td>
                         <td>{c.frequency}</td>
-                        <td>{c.taxable?'Taxable':'Exempt'}</td>
-
-                        <td className={c.active?'text-good':'text-muted'}>
-                          {c.active?'Active':'Inactive'}
+                        <td>{c.taxable ? 'Taxable' : 'Exempt'}</td>
+                        <td className={c.active ? 'text-good' : 'text-muted'}>
+                          {c.active ? 'Active' : 'Inactive'}
                         </td>
-
                         <td>
-
                           <div className="flex flex-wrap gap-2">
-
                             <button
                               type="button"
                               className="text-accent font-semibold"
-                              onClick={()=>setViewingComponent({...c})}
+                              onClick={() => setViewingComponent({ ...c })}
                             >
                               Details
                             </button>
 
                             {!locked && (
-
                               <>
-
                                 <button
                                   type="button"
                                   className="text-ink"
-                                  onClick={()=>setEditingComponent({...c})}
+                                  onClick={() => setEditingComponent({ ...c })}
                                 >
                                   Edit
                                 </button>
-
                                 <button
                                   type="button"
                                   className="text-bad"
-                                  onClick={()=>handleRequestDelete(c)}
+                                  onClick={() => handleRequestDelete(c)}
                                 >
                                   Delete
                                 </button>
-
                               </>
-
                             )}
-
                           </div>
-
                         </td>
-
                       </tr>
-
                     );
                   })}
-
                 </tbody>
-
               </table>
-
             </div>
-
           </div>
 
           <details className="rounded-lg border border-line p-3 text-xs">
-
             <summary className="cursor-pointer font-semibold text-ink">
               Configuration History ({changeHistory.length})
             </summary>
-
             <div className="max-h-48 overflow-y-auto mt-2">
-
-              {changeHistory.map(item=>(
-
+              {changeHistory.map(item => (
                 <div
                   key={item.id}
                   className="flex flex-wrap justify-between gap-2 py-2 border-b border-line"
                 >
-
                   <span>{item.who}: {item.what}</span>
-
                   <span className="text-muted">
                     {item.when}
                   </span>
-
                 </div>
-
               ))}
-
             </div>
-
           </details>
-
         </div>
-      }
+      )}
 
-
-      {activeTab==='bonus' && isHrOrAdmin && (
-
+      {activeTab === 'bonus' && isHrOrAdmin && (
         <div className="flex flex-col gap-3">
-
           <BenefitKpis
             value={benefitBonusFilter}
             onChange={setBenefitBonusFilter}
             items={[
-              ['all','Total Bonuses',bonusesList.length],
-              ['Approved','Approved',bonusesList.filter(b=>b.status==='Approved').length],
-              ['Pending Approval','Pending Approvals',bonusesList.filter(b=>b.status==='Pending Approval').length],
-              ['Paid','Paid',bonusesList.filter(b=>b.status==='Paid').length]
+              ['all', 'Total Bonuses', bonusesList.length],
+              ['Approved', 'Approved', bonusesList.filter(b => b.status === 'Approved').length],
+              ['Pending Approval', 'Pending Approvals', bonusesList.filter(b => b.status === 'Pending Approval').length],
+              ['Paid', 'Paid', bonusesList.filter(b => b.status === 'Paid').length]
             ]}
           />
 
           <div className="flex justify-end">
-
             <PrimaryButton
-              onClick={()=>setIsGiveBonusOpen(v=>!v)}
+              onClick={() => setIsGiveBonusOpen(v => !v)}
             >
-              {isGiveBonusOpen?'Close Bonus Form':'Give Bonus'}
+              {isGiveBonusOpen ? 'Close Bonus Form' : 'Give Bonus'}
             </PrimaryButton>
-
           </div>
 
           {savedDraft && !isGiveBonusOpen && (
@@ -1304,7 +1135,9 @@ function BenefitKpis({items,value,onChange}) {
               </div>
             </div>
 
-            <BonusHistoryTable key={benefitBonusFilter} bonuses={filteredBonuses}
+            <BonusHistoryTable
+              key={benefitBonusFilter}
+              bonuses={filteredBonuses}
               currentUser={currentUser}
               onTriggerToast={onTriggerToast}
               onEditDraft={(draft) => {
@@ -1320,18 +1153,16 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= TAB 2: HEALTH INSURANCE ================= */}
       {activeTab === "insurance" && (
         <div className="flex flex-col gap-3">
-
           <BenefitKpis
             value={insuranceFilter}
             onChange={setInsuranceFilter}
             items={[
-              ['all','Total Employees',companyEmployees.length],
-              ['enrolled','Enrolled',coveredCount],
-              ['not-enrolled','Not Enrolled',companyEmployees.length-coveredCount],
-              ['dependents','With Dependents',companyEmployees.filter(e=>enrolled(e)&&(enrollments[e.id]?.dependents||[]).some(d=>d.relation!=='Self')).length]
+              ['all', 'Total Employees', companyEmployees.length],
+              ['enrolled', 'Enrolled', coveredCount],
+              ['not-enrolled', 'Not Enrolled', companyEmployees.length - coveredCount],
+              ['dependents', 'With Dependents', companyEmployees.filter(e => enrolled(e) && (enrollments[e.id]?.dependents || []).some(d => d.relation !== 'Self')).length]
             ]}
           />
           <form onSubmit={handleSaveInsuranceConfig} className="glass-card flex flex-col gap-4">
@@ -1340,7 +1171,6 @@ function BenefitKpis({items,value,onChange}) {
                 <Icon name="shield" className="w-5 h-5 text-accent" />
                 <div>
                   <h2 className="font-display font-bold text-ink text-base">Health Insurance Policy</h2>
-                  
                 </div>
               </div>
 
@@ -1509,7 +1339,7 @@ function BenefitKpis({items,value,onChange}) {
               <div>
                 <h3 className="font-display font-bold text-ink text-base">Employee Insurance Enrollments</h3>
                 <p className="text-xs text-muted">
-                  {enrolledEmployeesCount} of {companyEmployees.length} employees enrolled
+                  {Object.values(enrollments).filter(e => e.enrolled).length} of {companyEmployees.length} employees enrolled
                 </p>
               </div>
               {!healthInsurance.enabled && (
@@ -1531,13 +1361,13 @@ function BenefitKpis({items,value,onChange}) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
-                  {companyEmployees.filter(e=>
-      insuranceFilter==='all' ||
-      (insuranceFilter==='enrolled'&&enrolled(e)) ||
-      (insuranceFilter==='not-enrolled'&&!enrolled(e)) ||
-      (insuranceFilter==='dependents'&&enrolled(e)&&
-        (enrollments[e.id]?.dependents||[]).some(d=>d.relation!=='Self'))
-    ).map(emp => {
+                  {companyEmployees.filter(e =>
+                    insuranceFilter === 'all' ||
+                    (insuranceFilter === 'enrolled' && enrolled(e)) ||
+                    (insuranceFilter === 'not-enrolled' && !enrolled(e)) ||
+                    (insuranceFilter === 'dependents' && enrolled(e) &&
+                      (enrollments[e.id]?.dependents || []).some(d => d.relation !== 'Self'))
+                  ).map(emp => {
                     const enroll = enrollments[emp.id];
                     const isEnrolled = Boolean(enroll && enroll.enrolled);
 
@@ -1605,94 +1435,89 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= TAB 3: EMPLOYEE STRUCTURE ================= */}
       {activeTab === "structure" && (
         <div className="flex flex-col gap-3">
+          <BenefitKpis
+            value={structureFilter}
+            onChange={setStructureFilter}
+            items={[
+              ['all', 'Total Employees', companyEmployees.length],
+              ['assigned', 'Assigned', companyEmployees.filter(hasStructure).length],
+              ['default', 'Company Defaults', companyEmployees.filter(e => !hasStructure(e)).length],
+              ['override', 'Individual Overrides', companyEmployees.filter(hasOverride).length]
+            ]}
+          />
 
-        <BenefitKpis
-          value={structureFilter}
-          onChange={setStructureFilter}
-          items={[
-            ['all','Total Employees',companyEmployees.length],
-            ['assigned','Assigned',companyEmployees.filter(hasStructure).length],
-            ['default','Company Defaults',companyEmployees.filter(e=>!hasStructure(e)).length],
-            ['override','Individual Overrides',companyEmployees.filter(hasOverride).length]
-          ]}
-        />
-
-        <div className="glass-card flex flex-col gap-4 !p-0 overflow-hidden">
-          <div className="p-4 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display font-bold text-ink text-base">Employee Compensation Structures</h2>
-              
+          <div className="glass-card flex flex-col gap-4 !p-0 overflow-hidden">
+            <div className="p-4 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display font-bold text-ink text-base">Employee Compensation Structures</h2>
+              </div>
             </div>
-            
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-surface2/60 border-b border-line text-muted uppercase text-[10.5px] font-semibold tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Employee</th>
-                  <th className="py-3 px-4">Designation</th>
-                  <th className="py-3 px-4">Assigned Components</th>
-                  <th className="py-3 px-4">Individual Overrides</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line/60">
-                {companyEmployees.filter(e=>
-      structureFilter==='all' ||
-      (structureFilter==='assigned'&&hasStructure(e)) ||
-      (structureFilter==='default'&&!hasStructure(e)) ||
-      (structureFilter==='override'&&hasOverride(e))
-    ).map(emp => {
-                  const struct = employeeStructures[emp.id] || [];
-                  const activeCount = struct.filter(s => s.enabled).length;
-                  const overrideCount = struct.filter(s => s.enabled && s.overrideValue).length;
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-surface2/60 border-b border-line text-muted uppercase text-[10.5px] font-semibold tracking-wider">
+                  <tr>
+                    <th className="py-3 px-4">Employee</th>
+                    <th className="py-3 px-4">Designation</th>
+                    <th className="py-3 px-4">Assigned Components</th>
+                    <th className="py-3 px-4">Individual Overrides</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/60">
+                  {companyEmployees.filter(e =>
+                    structureFilter === 'all' ||
+                    (structureFilter === 'assigned' && hasStructure(e)) ||
+                    (structureFilter === 'default' && !hasStructure(e)) ||
+                    (structureFilter === 'override' && hasOverride(e))
+                  ).map(emp => {
+                    const struct = employeeStructures[emp.id] || [];
+                    const activeCount = struct.filter(s => s.enabled).length;
+                    const overrideCount = struct.filter(s => s.enabled && s.overrideValue).length;
 
-                  return (
-                    <tr key={emp.id} className="hover:bg-surface2/30 transition">
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5">
-                          <Avatar name={emp.name} />
-                          <div>
-                            <div className="font-semibold text-ink">{emp.name}</div>
-                            <div className="text-[11px] text-muted font-data">{emp.id} · {emp.dept}</div>
+                    return (
+                      <tr key={emp.id} className="hover:bg-surface2/30 transition">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={emp.name} />
+                            <div>
+                              <div className="font-semibold text-ink">{emp.name}</div>
+                              <div className="text-[11px] text-muted font-data">{emp.id} · {emp.dept}</div>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-muted">{emp.role}</td>
-                      <td className="py-3 px-4">
-                        <span className="font-data font-semibold text-ink">
-                          {activeCount > 0 ? `${activeCount} components` : "Using company defaults"}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        {overrideCount > 0 ? (
-                          <span className="glass-pill px-2 py-0.5 text-good font-semibold text-[10.5px]">
-                            {overrideCount} override(s)
+                        </td>
+                        <td className="py-3 px-4 text-muted">{emp.role}</td>
+                        <td className="py-3 px-4">
+                          <span className="font-data font-semibold text-ink">
+                            {activeCount > 0 ? `${activeCount} components` : "Using company defaults"}
                           </span>
-                        ) : (
-                          <span className="text-muted text-[11px]">None</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <SecondaryButton icon="settings" onClick={() => handleOpenAssignModal(emp)}>
-                          Assign Structure
-                        </SecondaryButton>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="py-3 px-4">
+                          {overrideCount > 0 ? (
+                            <span className="glass-pill px-2 py-0.5 text-good font-semibold text-[10.5px]">
+                              {overrideCount} override(s)
+                            </span>
+                          ) : (
+                            <span className="text-muted text-[11px]">None</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <SecondaryButton icon="settings" onClick={() => handleOpenAssignModal(emp)}>
+                            Assign Structure
+                          </SecondaryButton>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
         </div>
       )}
 
-      {/* ================= TAB 4: EXPORT ================= */}
       {activeTab === "export" && (
         <div className="glass-card flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-line/60 pb-3">
@@ -1701,7 +1526,6 @@ function BenefitKpis({items,value,onChange}) {
                 <Icon name="download" className="w-5 h-5 text-accent" />
                 <h2 className="font-display font-bold text-ink text-base">Export Payroll Configuration</h2>
               </div>
-              
             </div>
 
             <div className="flex items-center gap-2">
@@ -1735,7 +1559,7 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= VIEW / EDIT COMPONENT MODAL (WITH NEAT STATUS SWITCH) ================= */}
+      {/* VIEW / EDIT COMPONENT MODAL */}
       {viewingComponent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <form onSubmit={handleSaveEditComponent} className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5">
@@ -1796,7 +1620,6 @@ function BenefitKpis({items,value,onChange}) {
                 />
               </div>
 
-              {/* Neater Status Switch Box */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-surface2/40 border border-line/80 mt-1">
                 <div className="flex flex-col">
                   <span className="text-ink font-bold text-xs">Component Status</span>
@@ -1824,7 +1647,6 @@ function BenefitKpis({items,value,onChange}) {
               </label>
             </div>
 
-            {/* Clean Modal Footer Buttons */}
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line/60">
               <button
                 type="button"
@@ -1844,7 +1666,7 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= MODAL 1: ADD FROM LIBRARY ================= */}
+      {/* MODAL 1: ADD FROM LIBRARY */}
       {isLibraryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="glass-card max-w-lg w-full !p-3 border border-line shadow-lg flex flex-col gap-4 max-h-[85vh]">
@@ -1913,7 +1735,7 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= MODAL 2: ADD CUSTOM COMPONENT ================= */}
+      {/* MODAL 2: ADD CUSTOM COMPONENT */}
       {isCustomModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <form onSubmit={handleSaveCustomComponent} className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5">
@@ -2024,7 +1846,7 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= MODAL 3: EDIT COMPONENT ================= */}
+      {/* MODAL 3: EDIT COMPONENT */}
       {editingComponent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <form onSubmit={handleSaveEditComponent} className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5">
@@ -2108,7 +1930,7 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= MODAL 4: DELETE CONFIRMATION ================= */}
+      {/* MODAL 4: DELETE CONFIRMATION */}
       {deleteConfirmation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="glass-card max-w-sm w-full !p-3 border border-bad/50 shadow-lg flex flex-col gap-3">
@@ -2142,7 +1964,7 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= MODAL 5: ENROLL EMPLOYEE IN INSURANCE ================= */}
+      {/* MODAL 5: ENROLL EMPLOYEE IN INSURANCE */}
       {enrollModalEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="glass-card max-w-md w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5 max-h-[85vh]">
@@ -2243,7 +2065,7 @@ function BenefitKpis({items,value,onChange}) {
         </div>
       )}
 
-      {/* ================= MODAL 6: ASSIGN EMPLOYEE STRUCTURE ================= */}
+      {/* MODAL 6: ASSIGN EMPLOYEE STRUCTURE */}
       {assignModalEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="glass-card max-w-lg w-full !p-3 border border-line shadow-lg flex flex-col gap-3.5 max-h-[85vh]">
