@@ -2389,10 +2389,6 @@ export function ITReportsPage() {
 
                 <tr className="border-b border-line text-muted font-bold uppercase tracking-wider text-[11px]">
 
-                  <th scope="col" className="px-3 py-3">
-                    No.
-                  </th>
-
                   {columns.map((column, index) => (
                     <th
                       key={column.label}
@@ -2434,7 +2430,7 @@ export function ITReportsPage() {
 
               <tbody className="divide-y divide-dashed divide-line">
 
-                {paginatedRecords.map((record, index) => (
+                {paginatedRecords.map(record => (
                   <tr
                     key={record.id}
                     tabIndex={0}
@@ -2450,10 +2446,6 @@ export function ITReportsPage() {
                     }}
                     className="hover:bg-surface2/50 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-accent"
                   >
-
-                    <td className="px-3 py-3 text-muted font-data">
-                      {(currentPage - 1) * pageSize + index + 1}
-                    </td>
 
                     {columns.map(column => (
                       <td

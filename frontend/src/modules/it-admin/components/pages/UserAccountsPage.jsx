@@ -1063,7 +1063,6 @@ export function UserAccountsPage() {
             <table className="user-accounts-table w-full text-left border-collapse min-w-[1400px]">
               <thead>
                 <tr className="border-b border-line text-muted font-bold text-[11px] uppercase tracking-wider">
-                  <th scope="col" className={HEADER_CLASS}>No.</th>
                   <th scope="col" className={HEADER_CLASS}>User ID</th>
                   {sortableHeader('Employee ID', 'employeeId')}
                   {sortableHeader('Name', 'name')}
@@ -1079,7 +1078,7 @@ export function UserAccountsPage() {
               </thead>
 
               <tbody>
-                {paginatedUsers.map((user, index) => {
+                {paginatedUsers.map(user => {
                   const ownAccount = isCurrentAdministrator(user);
                   const roleId = user.adminRoleId || 'ROLE-006';
                   const assignedRoleName =
@@ -1091,10 +1090,6 @@ export function UserAccountsPage() {
                       onClick={() => openEmployeeProfile(user)}
                       className="h-[58px] border-b border-dashed border-line transition-colors cursor-pointer group hover:bg-surface2/60"
                     >
-                      <td className={`${CELL_CLASS} text-muted font-data`}>
-                        {startIndex + index + 1}
-                      </td>
-
                       <td className={`${CELL_CLASS} text-muted font-data`}>
                         <span
                           title={user.id}

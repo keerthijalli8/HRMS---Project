@@ -1925,10 +1925,6 @@ export function SecurityActivityPage() {
                       </th>
                     )}
 
-                    <th scope="col" className={HEADER_CLASS}>
-                      No.
-                    </th>
-
                     {sortableHeader('Timestamp', 'time')}
                     {sortableHeader('User Identity', 'userName')}
                     {sortableHeader('Activity / Event', 'event')}
@@ -1959,7 +1955,7 @@ export function SecurityActivityPage() {
 
                 <tbody className="divide-y divide-dashed divide-line">
 
-                  {paginatedEvents.map((event, index) => (
+                  {paginatedEvents.map(event => (
                     <tr
                       key={event.id}
                       className={`hover:bg-surface2/40 transition-colors ${
@@ -1984,10 +1980,6 @@ export function SecurityActivityPage() {
 
                         </td>
                       )}
-
-                      <td className={`${CELL_CLASS} text-muted font-data`}>
-                        {(currentPage - 1) * pageSize + index + 1}
-                      </td>
 
                       <td className={`${CELL_CLASS} text-muted font-data whitespace-nowrap`}>
 

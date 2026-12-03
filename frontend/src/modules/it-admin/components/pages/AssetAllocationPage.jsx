@@ -2364,10 +2364,6 @@ export function AssetAllocationPage() {
                   <tr className="border-b border-line">
 
                     <th scope="col" className={HEADER_CLASS}>
-                      No.
-                    </th>
-
-                    <th scope="col" className={HEADER_CLASS}>
                       Asset
                     </th>
 
@@ -2409,7 +2405,7 @@ export function AssetAllocationPage() {
 
                 <tbody>
 
-                  {paginatedHistory.map((record, index) => {
+                  {paginatedHistory.map(record => {
                     const returned =
                       Boolean(record.returnDate);
 
@@ -2425,16 +2421,6 @@ export function AssetAllocationPage() {
                         key={record.id}
                         className="border-b border-dashed border-line hover:bg-surface2/40 transition-colors"
                       >
-
-                        <td className={`${CELL_CLASS} text-muted font-data`}>
-
-                          {
-                            (currentHistoryPage - 1) *
-                              historyPageSize +
-                            index + 1
-                          }
-
-                        </td>
 
                         <td className={CELL_CLASS}>
 

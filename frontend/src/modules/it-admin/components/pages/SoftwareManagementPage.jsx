@@ -1689,7 +1689,6 @@ export function SoftwareManagementPage() {
               <thead>
                 <tr className="border-b border-line">
                   {[
-                    'No.',
                     'Software',
                     'Vendor',
                     'Licence Key',
@@ -1709,15 +1708,11 @@ export function SoftwareManagementPage() {
 
               <tbody className="divide-y divide-dashed divide-line">
 
-                {paginatedSoftware.map((licence, index) => (
+                {paginatedSoftware.map(licence => (
                   <tr
                     key={licence.id}
                     className="hover:bg-surface2/40 transition-colors"
                   >
-
-                    <td className={`${CELL_CLASS} text-muted font-data`}>
-                      {(currentPage - 1) * pageSize + index + 1}
-                    </td>
 
                     <td className={CELL_CLASS}>
                       <button
