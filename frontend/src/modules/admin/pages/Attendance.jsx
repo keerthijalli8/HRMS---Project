@@ -15,10 +15,10 @@ import {
   X,
   MapPin,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useTheme } from "../../../context/ThemeContext.jsx";
 import { useKpiFilter, useKpiScopedState } from "../hooks/useKpiNavigation";
-import { readAdminProfile } from "../services/adminProfile";
-import { recordAuditEvent } from "../services/auditLog";
 import { readEmployeeRecords } from "../services/employeeRecords";
 import { readAttendanceRecords } from "../services/attendanceRecords";
 import { locationUrl } from "../services/attendanceLocation";
@@ -1012,38 +1012,6 @@ function Attendance({ view = "home" }) {
     openAttendanceDetails(key, { date: key === "All" ? "All" : selectedDate });
   };
 
-  const updateAttendanceStatus = (employeeId, nextStatus) => {
-    const record = selectedDateRecords.find((item) => item.id === employeeId);
-    if (!record || record.status === nextStatus) return;
-
-    const actor = readAdminProfile().name || "Admin User";
-    try {
-      recordAuditEvent({
-        actor,
-        action: "attendance.status-updated",
-        entityType: "Attendance record",
-        entityId: `${selectedDate}:${employeeId}`,
-        summary: `${actor} changed ${record.name}'s attendance from ${record.status} to ${nextStatus}.`,
-        details: { before: record.status, after: nextStatus },
-      });
-    } catch (error) {
-      console.error("Unable to record the attendance correction in audit history.", error);
-      alert("The attendance change was not applied because its audit entry could not be saved.");
-      return;
-    }
-
-    const key = `${selectedDate}:${record.employeeId}`;
-    setAttendanceOverrides((current) => ({
-      ...current,
-      [key]: {
-        ...(current[key] || {}),
-        status: nextStatus,
-        updatedBy: actor,
-        updatedAt: new Date().toISOString(),
-      },
-    }));
-  };
-
   // =============================================
   // DOWNLOAD CSV
   // =============================================
@@ -1291,6 +1259,7 @@ function Attendance({ view = "home" }) {
         setStatus={setOverviewStatus}
         reset={() => { setOverviewDepartment("All"); setOverviewSearch(""); setOverviewFromDate(""); setOverviewToDate(""); setOverviewStatus("All"); }}
         onLocation={(location, type, timestamp) => setLocationDetails({ location, type, timestamp })}
+        onDetailLocation={(location, type, timestamp) => setLocationDetails({ location, type, timestamp, aboveDetails: true })}
         onDepartment={(department) => openAttendanceDetails("All", { date: "All", department })}
       />}
 
@@ -2000,16 +1969,9 @@ function Attendance({ view = "home" }) {
                     <td>{formatWorkingDuration(getAttendanceWorkingDuration(employee))}</td>
 
                     <td>
-                      <select
-                        className={`attendance-status-select status-${getStatusClass(employee.status)}`}
-                        value={employee.status}
-                        onChange={(event) => updateAttendanceStatus(employee.id, event.target.value)}
-                        aria-label={`Update attendance status for ${employee.name}`}
-                      >
-                        {["Present", "Late", "Absent", "On Leave"].map((status) => (
-                          <option value={status} key={status}>{status}</option>
-                        ))}
-                      </select>
+                      <span className={`attendance-status-badge status-${getStatusClass(employee.status || "unknown")}`}>
+                        {employee.status || "N/A"}
+                      </span>
                     </td>
 
                   </tr>
@@ -2143,12 +2105,64 @@ function Attendance({ view = "home" }) {
   );
 }
 
-function AttendanceOverview({ rows, allRows, departments, totalEmployees, selectedDepartment, setDepartment, search, setSearch, fromDate, setFromDate, toDate, setToDate, status, setStatus, reset, onLocation, onDepartment }) {
+function AttendanceOverview({ rows, allRows, departments, totalEmployees, selectedDepartment, setDepartment, search, setSearch, fromDate, setFromDate, toDate, setToDate, status, setStatus, reset, onLocation, onDetailLocation, onDepartment }) {
   const [selected, setSelected] = useState(null);
+  const { theme } = useTheme();
   const departmentCounts = departments.map((department) => ({ department, count: allRows.filter((row) => row.department === department).length }));
-  const locationButton = (location, type, timestamp) => location && locationUrl(location)
-    ? <button type="button" className="attendance-location-link" title={formatRecordedLocation(location)} onClick={() => onLocation(location, type, timestamp)}><MapPin size={13} />View location</button>
-    : <span className="attendance-not-recorded">Not recorded</span>;
+  const displayValue = (value) => value === undefined || value === null || value === "" || value === "--" ? "N/A" : value;
+  const displayTime = (value) => value && value !== "--" ? formatAttendanceTime(value) : "N/A";
+  const hasTime = (value) => Boolean(value && value !== "--");
+  const locationButton = (location, type, timestamp, openLocation = onLocation) => location && locationUrl(location)
+    ? <button type="button" className="attendance-location-link" title={formatRecordedLocation(location)} onClick={() => openLocation(location, type, timestamp)}><MapPin size={13} />View location</button>
+    : <span className="attendance-not-recorded">N/A</span>;
+
+  useEffect(() => {
+    if (!selected) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setSelected(null);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [selected]);
+
+  const detailsModal = selected ? createPortal(
+    <div className="mod-admin" data-tpl="glass" data-bs-theme={theme}>
+      <div className="attendance-detail-modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setSelected(null)}>
+        <section className="attendance-detail-modal" role="dialog" aria-modal="true" aria-labelledby="attendance-detail-title">
+          <div className="attendance-location-modal-header">
+            <div>
+              <span className="attendance-calendar-label">ATTENDANCE / EMPLOYEE DETAIL</span>
+              <h2 id="attendance-detail-title">{displayValue(selected.name || selected.employeeName)}</h2>
+            </div>
+            <button type="button" onClick={() => setSelected(null)} aria-label="Close attendance details"><X size={18} /></button>
+          </div>
+          <dl className="attendance-detail-grid">
+            <dt>Employee ID</dt><dd>{displayValue(selected.id || selected.employeeId)}</dd>
+            <dt>Department</dt><dd>{displayValue(selected.department)}</dd>
+            <dt>Designation</dt><dd>{displayValue(selected.designation)}</dd>
+            <dt>Attendance date</dt><dd>{displayValue(selected.date)}</dd>
+            <dt>Check-in</dt><dd>{displayTime(selected.checkIn)}</dd>
+            <dt>Check-out</dt><dd>{displayTime(selected.checkOut)}</dd>
+            <dt>Break timings</dt><dd>{selected.breaks?.length || selected.activeBreakStart ? formatBreakTimings(selected) : "N/A"}</dd>
+            <dt>Break duration</dt><dd>{selected.breaks?.length || selected.activeBreakStart ? formatWorkingDuration(getBreakDuration(selected)) : "N/A"}</dd>
+            <dt>Total working hours</dt><dd>{hasTime(selected.checkIn) && hasTime(selected.checkOut) ? formatWorkingDuration(selected.workingMilliseconds) : "N/A"}</dd>
+            <dt>Attendance status</dt><dd>{displayValue(selected.status)}</dd>
+            <dt>Work mode</dt><dd>{displayValue(selected.workMode || selected.work_mode || selected.work)}</dd>
+            <dt>Remarks</dt><dd>{displayValue(selected.remarks || selected.remark)}</dd>
+            <dt>Check-in location</dt><dd>{locationButton(selected.checkInLocation, "Check-In", selected.checkIn, onDetailLocation)}</dd>
+            <dt>Check-out location</dt><dd>{locationButton(selected.checkOutLocation, "Check-Out", selected.checkOut, onDetailLocation)}</dd>
+          </dl>
+          <p className="attendance-data-note">Values marked “N/A” are not available in the selected attendance record.</p>
+        </section>
+      </div>
+    </div>,
+    document.body,
+  ) : null;
 
   return <section id="attendance-overview" className="attendance-overview-card">
     <div className="attendance-records-header">
@@ -2179,7 +2193,7 @@ function AttendanceOverview({ rows, allRows, departments, totalEmployees, select
       </table>
     </div>
     <div className="attendance-table-footer">Showing {rows.length} of {allRows.length} attendance records</div>
-    {selected && <div className="attendance-detail-modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setSelected(null)}><section className="attendance-detail-modal" role="dialog" aria-modal="true"><div className="attendance-location-modal-header"><div><span className="attendance-calendar-label">ATTENDANCE / EMPLOYEE DETAIL</span><h2>{selected.name}</h2></div><button type="button" onClick={() => setSelected(null)} aria-label="Close attendance details"><X size={18} /></button></div><dl className="attendance-detail-grid"><dt>Employee ID</dt><dd>{selected.id}</dd><dt>Department</dt><dd>{selected.department || "Not recorded"}</dd><dt>Designation</dt><dd>{selected.designation || "Not recorded"}</dd><dt>Attendance date</dt><dd>{selected.date}</dd><dt>Check-in</dt><dd>{formatAttendanceTime(selected.checkIn)}</dd><dt>Check-out</dt><dd>{formatAttendanceTime(selected.checkOut)}</dd><dt>Break timings</dt><dd>{formatBreakTimings(selected)}</dd><dt>Total break duration</dt><dd>{formatWorkingDuration(getBreakDuration(selected))}</dd><dt>Total hours worked</dt><dd>{formatWorkingDuration(selected.workingMilliseconds)}</dd><dt>Status</dt><dd>{selected.status || "Not recorded"}</dd><dt>Check-in location</dt><dd>{locationButton(selected.checkInLocation, "Check-In", selected.checkIn)}</dd><dt>Check-out location</dt><dd>{locationButton(selected.checkOutLocation, "Check-Out", selected.checkOut)}</dd></dl><p className="attendance-data-note">Values marked “Not recorded” are not available in the existing attendance data source.</p></section></div>}
+    {detailsModal}
   </section>;
 }
 
@@ -2192,7 +2206,7 @@ function LocationDetailsModal({ details, onClose }) {
   const mapPreview = Number.isFinite(latitude) && Number.isFinite(longitude)
     ? `https://www.openstreetmap.org/export/embed.html?bbox=${longitude - delta},${latitude - delta},${longitude + delta},${latitude + delta}&layer=mapnik&marker=${latitude},${longitude}`
     : null;
-  return <div className="attendance-location-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="attendance-location-modal" role="dialog" aria-modal="true" aria-labelledby="attendance-location-title"><div className="attendance-location-modal-header"><div><span className="attendance-calendar-label">ATTENDANCE / LOCATION EVENT</span><h2 id="attendance-location-title">{details.type} Location Details</h2></div><button type="button" onClick={onClose} aria-label="Close location details"><X size={18} /></button></div>{location ? <><dl className="attendance-location-details"><dt>Event date and time</dt><dd>{new Date(details.timestamp || location.capturedAt).toLocaleString("en-IN")}</dd><dt>Full address</dt><dd>{location.address || "Address unavailable"}</dd><dt>Latitude</dt><dd>{location.latitude}</dd><dt>Longitude</dt><dd>{location.longitude}</dd><dt>GPS accuracy</dt><dd>{Number.isFinite(Number(location.accuracy)) ? `${Math.round(location.accuracy)} meters` : "Unavailable"}</dd><dt>Device / browser</dt><dd>{location.device || "Not recorded"}</dd></dl>{mapPreview ? <iframe className="attendance-location-map-preview" title={`${details.type} location map`} src={mapPreview} loading="lazy" /> : <div className="attendance-location-map-preview"><MapPin size={24} /><span>Map preview unavailable without GPS coordinates.</span></div>}<div className="attendance-location-modal-actions">{map && <a className="attendance-download-btn" href={map} target="_blank" rel="noreferrer"><MapPin size={15} />Open in Google Maps</a>}<button type="button" className="attendance-download-btn secondary" onClick={onClose}>Close</button></div></> : <p>Location Unavailable. No GPS data was captured for this event.</p>}</section></div>;
+  return <div className={`attendance-location-modal-backdrop${details.aboveDetails ? " attendance-location-modal-on-top" : ""}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="attendance-location-modal" role="dialog" aria-modal="true" aria-labelledby="attendance-location-title"><div className="attendance-location-modal-header"><div><span className="attendance-calendar-label">ATTENDANCE / LOCATION EVENT</span><h2 id="attendance-location-title">{details.type} Location Details</h2></div><button type="button" onClick={onClose} aria-label="Close location details"><X size={18} /></button></div>{location ? <><dl className="attendance-location-details"><dt>Event date and time</dt><dd>{new Date(details.timestamp || location.capturedAt).toLocaleString("en-IN")}</dd><dt>Full address</dt><dd>{location.address || "Address unavailable"}</dd><dt>Latitude</dt><dd>{location.latitude}</dd><dt>Longitude</dt><dd>{location.longitude}</dd><dt>GPS accuracy</dt><dd>{Number.isFinite(Number(location.accuracy)) ? `${Math.round(location.accuracy)} meters` : "Unavailable"}</dd><dt>Device / browser</dt><dd>{location.device || "Not recorded"}</dd></dl>{mapPreview ? <iframe className="attendance-location-map-preview" title={`${details.type} location map`} src={mapPreview} loading="lazy" /> : <div className="attendance-location-map-preview"><MapPin size={24} /><span>Map preview unavailable without GPS coordinates.</span></div>}<div className="attendance-location-modal-actions">{map && <a className="attendance-download-btn" href={map} target="_blank" rel="noreferrer"><MapPin size={15} />Open in Google Maps</a>}<button type="button" className="attendance-download-btn secondary" onClick={onClose}>Close</button></div></> : <p>Location Unavailable. No GPS data was captured for this event.</p>}</section></div>;
 }
 
 const attendanceFilterLabels = {
