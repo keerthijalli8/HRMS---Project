@@ -1665,12 +1665,13 @@ export default function TenantManagement() {
               onClick={() => handleKpiClick(stat.filter)}
               aria-pressed={isSelected}
             >
-              <div className={`tenant-stat-icon ${stat.color}`}>
-                <Icon size={21} />
-              </div>
-
               <div className="tenant-stat-content">
-                <span>{stat.label}</span>
+                <div className="sa-kpi-heading">
+                  <span>{stat.label}</span>
+                  <div className={`tenant-stat-icon ${stat.color}`}>
+                    <Icon size={18} />
+                  </div>
+                </div>
                 <h2>{stat.value.toLocaleString("en-IN")}</h2>
               </div>
             </button>
@@ -1929,11 +1930,13 @@ export default function TenantManagement() {
                 }}
                 aria-pressed={isSelected}
               >
-                <div className={`tenant-stat-icon ${stat.color}`}>
-                  <Icon size={21} />
-                </div>
                 <div className="tenant-stat-content">
-                  <span>{stat.label}</span>
+                  <div className="sa-kpi-heading">
+                    <span>{stat.label}</span>
+                    <div className={`tenant-stat-icon ${stat.color}`}>
+                      <Icon size={18} />
+                    </div>
+                  </div>
                   <h2>{stat.value.toLocaleString("en-IN")}</h2>
                 </div>
               </button>
@@ -2075,11 +2078,13 @@ export default function TenantManagement() {
                   onClick={() => handleActivationKpiClick(stat.filter)}
                   aria-pressed={isSelected}
                 >
-                  <div className={`tenant-stat-icon ${stat.color}`}>
-                    <Icon size={21} />
-                  </div>
                   <div className="tenant-stat-content">
-                    <span>{stat.label}</span>
+                    <div className="sa-kpi-heading">
+                      <span>{stat.label}</span>
+                      <div className={`tenant-stat-icon ${stat.color}`}>
+                        <Icon size={18} />
+                      </div>
+                    </div>
                     <h2>{stat.value.toLocaleString("en-IN")}</h2>
                   </div>
                 </button>

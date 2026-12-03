@@ -17,7 +17,6 @@ const mainModules = [
 const nestedPages = [
   ["General Settings", "Settings", "/super-admin/settings?tab=general"],
   ["Profile Settings", "Settings", "/super-admin/settings?tab=profile"],
-  ["Roles & Permissions", "Settings", "/super-admin/settings?tab=roles"],
   ["Security Preferences", "Settings", "/super-admin/settings?tab=security"],
   ["Recently Added", "Tenant Management", "/super-admin/tenants?view=recent"],
   ["Pending Approval", "Tenant Management", "/super-admin/tenants?status=pending"],
@@ -60,7 +59,6 @@ const nestedPages = [
   ["Support History", "Support Management", "/super-admin/support?tab=history"],
   ["Support Reports", "Support Management", "/super-admin/support?tab=reports"],
   ["Platform User Activity History", "Platform Users", "/super-admin/platform-users?tab=history"],
-  ["Platform User Roles & Permissions", "Platform Users", "/super-admin/platform-users?tab=roles"],
 ];
 
 const normalize = (value) => String(value || "")

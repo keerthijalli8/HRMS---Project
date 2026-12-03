@@ -219,14 +219,19 @@
 }
 
 .mod-superadmin .tenant-stat-content {
+  flex: 1;
   min-width: 0;
+}
+
+.mod-superadmin .tenant-stat-content .sa-kpi-heading {
+  width: 100%;
 }
 
 .mod-superadmin .tenant-stat-card span {
   display: block;
   color: var(--muted);
   font-size: 11px;
-  margin-bottom: 7px;
+  margin-bottom: 0;
 }
 
 .mod-superadmin .tenant-stat-card h2 {

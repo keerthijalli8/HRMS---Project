@@ -109,7 +109,7 @@ const dashboardSections = [
   { id: "subscriptions", label: "Subscriptions", count: "9" },
   { id: "analytics", label: "Usage Analytics", count: "3" },
   { id: "activities", label: "Recent Activities", count: "5" },
-  { id: "security", label: "Security", count: "Logs" },
+  { id: "security", label: "Security Logs" },
 ];
 
 const subscriptionPlans = [
@@ -305,15 +305,12 @@ function KpiCard({ item }) {
         )
       }
     >
-      <div className="kpi-card-top">
+      <div className="kpi-card-heading">
+        <div className="kpi-title">{item.title}</div>
         <div className={`kpi-icon ${item.color}`}>
-          <Icon size={21} />
+          <Icon size={19} />
         </div>
-
-        <ArrowUpRight className="kpi-open-icon" size={17} />
       </div>
-
-      <div className="kpi-title">{item.title}</div>
 
       <div className="kpi-value">{item.value}</div>
 
@@ -431,7 +428,11 @@ export default function Dashboard() {
             onClick={() => setActiveSection(section.id)}
           >
             <span>{section.label}</span>
-            <small>{section.count}</small>
+            <small>
+              {section.id === "security"
+                ? securityDemoRecords.length
+                : section.count}
+            </small>
           </button>
         ))}
       </div>

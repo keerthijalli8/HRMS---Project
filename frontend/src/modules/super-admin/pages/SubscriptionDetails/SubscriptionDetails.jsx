@@ -801,13 +801,13 @@ export default function SubscriptionDetails() {
               }`}
               onClick={() => selectKpi(item.filter)}
             >
-              <div className={`subscription-stat-icon ${item.color}`}>
-                <Icon size={21} />
-              </div>
-              <div>
+              <div className="sa-kpi-heading subscription-stat-heading">
                 <span>{item.label}</span>
-                <h2>{item.value}</h2>
+                <div className={`subscription-stat-icon ${item.color}`}>
+                  <Icon size={18} />
+                </div>
               </div>
+              <h2>{item.value}</h2>
             </button>
           );
         })}

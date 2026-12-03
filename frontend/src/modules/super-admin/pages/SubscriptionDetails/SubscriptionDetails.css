@@ -130,10 +130,14 @@
 
 .mod-superadmin .subscription-stat-card span {
   display: block;
-  margin-bottom: 7px;
+  margin-bottom: 0;
   color: var(--muted);
   font-size: 10px;
   line-height: 1.4;
+}
+
+.mod-superadmin .subscription-stat-card .subscription-stat-heading {
+  width: 100%;
 }
 
 .mod-superadmin .subscription-stat-card h2 {
