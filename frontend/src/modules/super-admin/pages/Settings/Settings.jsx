@@ -1,91 +1,25 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Settings as SettingsIcon,
   UserRound,
-  ShieldCheck,
   LockKeyhole,
   Save,
-  Plus,
   Trash2,
-  MoreVertical,
+  Camera,
+  PenLine,
+  Upload,
+  Eraser,
   Eye,
-  Pencil,
-  Power,
-  X
+  X,
 } from "lucide-react";
-import GeneralSettings from "./GeneralSettings/GeneralSettings";
-import Profile from "./Profile/Profile";
 import "./Settings.css";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import { ThemeToggleButton } from "../../../../components/ThemeToggleButton.jsx";
-
-const ACTIONS = ["View", "Create", "Edit", "Delete", "Export", "Approve"];
-
-const SYSTEM_MODULES = [
-  ["Dashboard", "dashboard"], ["Tenant Management", "tenant-management"],
-  ["Organization Details", "organization-details"], ["Subscription Details", "subscription-details"],
-  ["Plan Management", "plan-management"], ["Billing", "billing"],
-  ["Module Management", "module-management"], ["Platform Users", "platform-users"],
-  ["Usage Analytics", "usage-analytics"], ["Monitoring", "monitoring"],
-  ["Security & Audit Logs", "security-audit-logs"], ["Support", "support"], ["Settings", "settings"]
-].map(([name, key]) => ({ id: key, name, key, description: `${name} platform access`, category: "System", icon: "", route: "", enabled: true, protected: true }));
-
-const moduleRegistry = (modules) => (Array.isArray(modules) && modules.length ? modules : SYSTEM_MODULES);
-
-const makePermissions = (role, modules = SYSTEM_MODULES) => {
-  const result = {};
-
-  moduleRegistry(modules).forEach((module) => {
-    result[module.key] = {};
-
-    ACTIONS.forEach((action) => {
-      if (role === "Super Admin") {
-        result[module.key][action] = true;
-      } else if (role === "Admin") {
-        result[module.key][action] = action !== "Delete";
-      } else if (role === "Viewer") {
-        result[module.key][action] = action === "View";
-      } else if (role === "Support Agent") {
-        result[module.key][action] =
-          action === "View" ||
-          (module.name === "Support" && ["Create", "Edit"].includes(action));
-      } else {
-        result[module.key][action] = action === "View";
-      }
-    });
-  });
-
-  return result;
-};
-
-const DEFAULT_ROLES = [
-  "Super Admin",
-  "Admin",
-  "HR Manager",
-  "Finance Manager",
-  "Support Agent",
-  "Viewer"
-].map((name) => ({
-  id: name.toLowerCase().replace(/\s+/g, "-"),
-  name,
-  locked: name === "Super Admin",
-  permissions: makePermissions(name, SYSTEM_MODULES)
-}));
-
-function normalizeRoles(savedRoles, modules) {
-  const source = Array.isArray(savedRoles) && savedRoles.length ? savedRoles : DEFAULT_ROLES;
-  return source.map((role) => {
-    const permissions = makePermissions(role.name, modules);
-    moduleRegistry(modules).forEach((module) => {
-      const previous = role.permissions?.[module.key] || role.permissions?.[module.name];
-      if (previous) permissions[module.key] = { ...permissions[module.key], ...previous };
-      if (role.locked) permissions[module.key] = Object.fromEntries(ACTIONS.map((action) => [action, true]));
-    });
-    return { ...role, permissions };
-  });
-}
+import { useTheme } from "../../../../context/ThemeContext.jsx";
+import { useNavigation } from "../../context/NavigationContext";
+import { getSuperAdminAuthorization } from "../../utils/digitalSignature";
 
 function readSaved(key, fallback) {
   try {
@@ -96,114 +30,585 @@ function readSaved(key, fallback) {
   }
 }
 
-function RolesPermissions() {
-  const [modules, setModules] = useState(() => moduleRegistry(readSaved("superAdminModules", SYSTEM_MODULES)));
-  const [roles, setRoles] = useState(() => normalizeRoles(readSaved("superAdminRoles", DEFAULT_ROLES), moduleRegistry(readSaved("superAdminModules", SYSTEM_MODULES))));
-  const [selectedId, setSelectedId] = useState("super-admin");
-  const [newRole, setNewRole] = useState("");
+const DEFAULT_SETTINGS = {
+  platformName: "HRMS Super Admin",
+  supportEmail: "support@example.com",
+  timezone: "Asia/Kolkata",
+  dateFormat: "DD/MM/YYYY",
+  maintenanceMode: false,
+  emailNotifications: true,
+};
+
+const FALLBACK_TIMEZONES = [
+  "UTC", "Africa/Cairo", "Africa/Johannesburg", "America/Chicago",
+  "America/Denver", "America/Los_Angeles", "America/New_York",
+  "America/Sao_Paulo", "Asia/Dubai", "Asia/Hong_Kong", "Asia/Jakarta",
+  "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Melbourne",
+  "Australia/Sydney", "Europe/Amsterdam", "Europe/Berlin", "Europe/London",
+  "Europe/Paris", "Europe/Rome", "Pacific/Auckland", "Pacific/Honolulu",
+];
+
+const getTimezoneIds = () => {
+  const supported = typeof Intl.supportedValuesOf === "function"
+    ? Intl.supportedValuesOf("timeZone")
+    : FALLBACK_TIMEZONES;
+  return ["UTC", ...supported.filter((zone) => zone !== "UTC")];
+};
+
+const timezoneName = (zone) => zone.replace(/_/g, " ").replace(/\//g, " / ");
+
+const timezoneOffset = (zone) => {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      timeZoneName: "longOffset",
+    }).formatToParts(new Date());
+    const offset = parts.find((part) => part.type === "timeZoneName")?.value;
+    return offset?.replace("GMT", "UTC") || "UTC";
+  } catch {
+    return "UTC";
+  }
+};
+
+const timezoneLabel = (zone) => `${timezoneName(zone)} (${timezoneOffset(zone)})`;
+
+function GeneralSettings() {
+  const { theme } = useTheme();
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem("superAdminSettings");
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  });
   const [message, setMessage] = useState("");
-  const [moduleFormOpen, setModuleFormOpen] = useState(false);
-  const [editingModule, setEditingModule] = useState(null);
-  const [viewingModule, setViewingModule] = useState(null);
-  const [moduleMenu, setModuleMenu] = useState(null);
-  const [moduleForm, setModuleForm] = useState({ name: "", key: "", description: "", category: "Custom", icon: "", route: "", enabled: true });
+  const [timezoneSearch, setTimezoneSearch] = useState(() => timezoneLabel(settings.timezone));
+  const [timezoneOpen, setTimezoneOpen] = useState(false);
+  const timezoneOptions = useMemo(() => getTimezoneIds(), []);
+  const filteredTimezones = useMemo(() => {
+    const query = timezoneSearch.trim().toLowerCase();
+    return timezoneOptions
+      .filter((zone) => !query || `${zone} ${timezoneName(zone)}`.toLowerCase().includes(query))
+      .slice(0, 80);
+  }, [timezoneOptions, timezoneSearch]);
 
-  useEffect(() => {
-    try { localStorage.setItem("superAdminModules", JSON.stringify(modules)); }
-    catch { setMessage("Unable to save module registry."); }
-  }, [modules]);
-
-  useEffect(() => {
-    try { localStorage.setItem("superAdminRoles", JSON.stringify(roles)); }
-    catch { setMessage("Unable to save permissions."); }
-  }, [roles]);
-
-  const selected = roles.find((role) => role.id === selectedId) || roles[0];
-  const updatePermission = (moduleKey, action, checked) => {
-    if (!selected || selected.locked) return;
-    setRoles((previous) => previous.map((role) => role.id === selected.id ? { ...role, permissions: { ...role.permissions, [moduleKey]: { ...role.permissions[moduleKey], [action]: checked } } } : role));
+  const updateField = (field, value) => {
+    setSettings((previous) => ({ ...previous, [field]: value }));
     setMessage("");
   };
 
-  const addRole = (event) => {
+  const handleSave = (event) => {
     event.preventDefault();
-    const name = newRole.trim();
-    if (!name) return;
-    if (roles.some((role) => role.name.toLowerCase() === name.toLowerCase())) return setMessage("This role already exists.");
-    const id = `custom-${Date.now()}`;
-    setRoles((previous) => [...previous, { id, name, locked: false, permissions: makePermissions("Custom", modules) }]);
-    setSelectedId(id); setNewRole(""); setMessage("");
-  };
-
-  const deleteRole = () => {
-    if (!selected || selected.locked || !window.confirm(`Delete ${selected.name}?`)) return;
-    setRoles((previous) => previous.filter((role) => role.id !== selected.id));
-    setSelectedId("super-admin"); setMessage("");
-  };
-
-  const saveRoles = () => {
     try {
-      localStorage.setItem("superAdminRoles", JSON.stringify(roles));
-      setMessage("Roles and permissions saved successfully.");
-      notifySaveSuccess("Roles and permissions saved successfully.");
-    } catch { setMessage("Unable to save permissions."); }
-  };
-
-  const openModuleForm = (module = null) => {
-    setEditingModule(module);
-    setModuleForm(module ? { ...module } : { name: "", key: "", description: "", category: "Custom", icon: "", route: "", enabled: true });
-    setModuleFormOpen(true); setModuleMenu(null); setMessage("");
-  };
-
-  const saveModule = (event) => {
-    event.preventDefault();
-    const name = moduleForm.name.trim();
-    const key = moduleForm.key.trim().toLowerCase().replace(/\s+/g, "-");
-    if (name.length < 2 || key.length < 2) return setMessage("Module name and a unique module key are required.");
-    if (!/^[a-z0-9][a-z0-9-_]*$/.test(key)) return setMessage("Module key may contain only letters, numbers, hyphens and underscores.");
-    if (modules.some((module) => module.id !== editingModule?.id && (module.name.toLowerCase() === name.toLowerCase() || module.key === key))) return setMessage("A module with this name or key already exists.");
-    const record = { ...moduleForm, name, key, description: moduleForm.description.trim(), id: editingModule?.id || `custom-module-${Date.now()}`, protected: false };
-    const nextModules = editingModule ? modules.map((module) => module.id === editingModule.id ? record : module) : [...modules, record];
-    setModules(nextModules);
-    if (!editingModule) {
-      setRoles((previous) => previous.map((role) => ({ ...role, permissions: { ...role.permissions, [key]: makePermissions(role.name, [record])[key] } })));
-    } else if (editingModule.key !== key) {
-      setRoles((previous) => previous.map((role) => {
-        const permissions = { ...role.permissions, [key]: role.permissions?.[editingModule.key] || makePermissions(role.name, [record])[key] };
-        delete permissions[editingModule.key];
-        if (role.locked) permissions[key] = Object.fromEntries(ACTIONS.map((action) => [action, true]));
-        return { ...role, permissions };
-      }));
+      localStorage.setItem("superAdminSettings", JSON.stringify(settings));
+      window.dispatchEvent(new Event("superAdminSettingsUpdated"));
+      setMessage("General settings saved successfully.");
+      notifySaveSuccess("General settings saved successfully.");
+    } catch {
+      setMessage("Unable to save settings.");
     }
-    setModuleFormOpen(false); setEditingModule(null); setMessage("");
-    notifySaveSuccess(editingModule ? "Module updated successfully." : "Module created successfully.");
-  };
-
-  const toggleModule = (module) => {
-    setModules((previous) => previous.map((item) => item.id === module.id ? { ...item, enabled: item.enabled === false } : item));
-    setModuleMenu(null); notifySaveSuccess(`Module ${module.enabled === false ? "enabled" : "disabled"} successfully.`);
-  };
-
-  const deleteModule = (module) => {
-    if (module.protected || !window.confirm(`Delete ${module.name}?`)) return;
-    setModules((previous) => previous.filter((item) => item.id !== module.id));
-    setRoles((previous) => previous.map((role) => { const permissions = { ...role.permissions }; delete permissions[module.key]; return { ...role, permissions }; }));
-    setModuleMenu(null); notifySaveSuccess("Module deleted successfully.");
   };
 
   return (
-    <section className="st-panel">
-      <div className="st-panel-header"><div><h2>Roles & Permissions</h2><p>Configure role-based access to platform modules.</p></div><div className="st-header-actions"><button className="st-secondary" type="button" onClick={() => openModuleForm()}><Plus size={16} /> Add Module</button><button className="st-primary" type="button" onClick={saveRoles}><Save size={16} /> Save Permissions</button></div></div>
-      <form className="st-add-role" onSubmit={addRole}><input value={newRole} onChange={(event) => setNewRole(event.target.value)} placeholder="Enter role name" required /><button className="st-secondary" type="submit"><Plus size={16} /> Add Role</button></form>
-      <div className="st-role-layout"><div className="st-role-list">{roles.map((role) => <button key={role.id} type="button" className={`st-role-item ${selected?.id === role.id ? "selected" : ""}`} onClick={() => setSelectedId(role.id)}><strong>{role.name}</strong><small>{role.locked ? "Protected Role" : "Configurable Role"}</small></button>)}</div>
-        {selected && <div className="st-role-content"><div className="st-panel-header"><div><h3>{selected.name}</h3><p>Module permissions</p></div>{!selected.locked && <button type="button" className="st-danger" onClick={deleteRole}><Trash2 size={15} /> Delete Role</button>}</div>{selected.locked && <p className="st-note">Super Admin has full access. Permissions cannot be changed.</p>}
-          <div className="st-table-wrap"><table className="st-table"><thead><tr><th>Module</th>{ACTIONS.map((action) => <th key={action}>{action}</th>)}</tr></thead><tbody>{modules.map((module) => <tr key={module.id}><td><div className="st-module-name"><div><strong>{module.name}</strong>{module.enabled === false && <small className="st-disabled-label">Disabled</small>}</div>{!module.protected && <div className="st-module-actions"><button type="button" className="st-icon-button" aria-label={`Actions for ${module.name}`} onClick={() => setModuleMenu(moduleMenu === module.id ? null : module.id)}><MoreVertical size={17} /></button>{moduleMenu === module.id && <div className="st-module-menu"><button type="button" onClick={() => { setViewingModule(module); setModuleMenu(null); }}><Eye size={14} /> View Details</button><button type="button" onClick={() => openModuleForm(module)}><Pencil size={14} /> Edit Module</button><button type="button" onClick={() => toggleModule(module)}><Power size={14} /> {module.enabled === false ? "Enable" : "Disable"}</button><button type="button" className="is-danger" onClick={() => deleteModule(module)}><Trash2 size={14} /> Delete Module</button></div>}</div>}</div></td>{ACTIONS.map((action) => <td key={action}><input type="checkbox" disabled={selected.locked || module.enabled === false} checked={Boolean(selected.permissions?.[module.key]?.[action])} onChange={(event) => updatePermission(module.key, action, event.target.checked)} /></td>)}</tr>)}</tbody></table></div>
-        </div>}
+    <div className="gs-page">
+      <div className="gs-heading">
+        <h2>General Settings</h2>
+        <p>Configure your HRMS platform preferences.</p>
       </div>
-      {message && <p className="st-feedback" role="status">{message}</p>}
-      {moduleFormOpen && <div className="st-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModuleFormOpen(false)}><form className="st-modal" onSubmit={saveModule} onMouseDown={(event) => event.stopPropagation()}><div className="st-modal-header"><div><h3>{editingModule ? "Edit Module" : "Add Module"}</h3><p>Register a module in the central permission registry.</p></div><button type="button" className="st-modal-close" onClick={() => setModuleFormOpen(false)}><X size={18} /></button></div><div className="st-module-form-grid"><label>Module Name *<input required value={moduleForm.name} onChange={(event) => setModuleForm({ ...moduleForm, name: event.target.value })} /></label><label>Module Key / Unique ID *<input required value={moduleForm.key} onChange={(event) => setModuleForm({ ...moduleForm, key: event.target.value })} /></label><label className="st-form-full">Module Description<input value={moduleForm.description} onChange={(event) => setModuleForm({ ...moduleForm, description: event.target.value })} /></label><label>Module Category<select value={moduleForm.category} onChange={(event) => setModuleForm({ ...moduleForm, category: event.target.value })}><option>Custom</option><option>Operations</option><option>Finance</option><option>People</option><option>Reporting</option></select></label><label>Module Icon (optional)<input value={moduleForm.icon} onChange={(event) => setModuleForm({ ...moduleForm, icon: event.target.value })} /></label><label className="st-form-full">Module Route / Page Path (optional)<input value={moduleForm.route} onChange={(event) => setModuleForm({ ...moduleForm, route: event.target.value })} placeholder="/custom-module" /></label></div>{message && <p className="st-feedback">{message}</p>}<div className="st-modal-footer"><button type="button" className="st-secondary" onClick={() => setModuleFormOpen(false)}>Cancel</button><button type="submit" className="st-primary">Save Module</button></div></form></div>}
-      {viewingModule && <div className="st-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setViewingModule(null)}><div className="st-modal st-module-details"><div className="st-modal-header"><div><h3>{viewingModule.name}</h3><p>{viewingModule.key}</p></div><button type="button" className="st-modal-close" onClick={() => setViewingModule(null)}><X size={18} /></button></div><dl><dt>Description</dt><dd>{viewingModule.description || "No description provided."}</dd><dt>Category</dt><dd>{viewingModule.category}</dd><dt>Route</dt><dd>{viewingModule.route || "Not configured"}</dd><dt>Status</dt><dd>{viewingModule.enabled === false ? "Disabled" : "Enabled"}</dd></dl></div></div>}
-    </section>
+      <form className="gs-panel" onSubmit={handleSave}>
+        <div className="gs-field-grid">
+          <label className="gs-field">
+            <span>Platform Name</span>
+            <input
+              type="text"
+              value={settings.platformName}
+              onChange={(event) => updateField("platformName", event.target.value)}
+              required
+            />
+          </label>
+          <label className="gs-field">
+            <span>Support Email</span>
+            <input
+              type="email"
+              value={settings.supportEmail}
+              onChange={(event) => updateField("supportEmail", event.target.value)}
+              required
+            />
+          </label>
+          <label className="gs-field gs-timezone-field">
+            <span>Timezone</span>
+            <div className="gs-timezone-picker">
+              <input
+                value={timezoneSearch}
+                role="combobox"
+                aria-expanded={timezoneOpen}
+                aria-label="Search timezone by country or city"
+                onFocus={() => setTimezoneOpen(true)}
+                onChange={(event) => {
+                  setTimezoneSearch(event.target.value);
+                  setTimezoneOpen(true);
+                }}
+                onBlur={() => window.setTimeout(() => setTimezoneOpen(false), 150)}
+              />
+              {timezoneOpen && (
+                <div className="gs-timezone-options" role="listbox">
+                  {filteredTimezones.map((zone) => (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={settings.timezone === zone}
+                      key={zone}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        updateField("timezone", zone);
+                        setTimezoneSearch(timezoneLabel(zone));
+                        setTimezoneOpen(false);
+                      }}
+                    >
+                      {timezoneLabel(zone)}
+                    </button>
+                  ))}
+                  {!filteredTimezones.length && (
+                    <span className="gs-timezone-empty">No matching IANA timezone.</span>
+                  )}
+                </div>
+              )}
+            </div>
+            <small className="gs-field-hint">
+              IANA timezone: {settings.timezone}. Daylight-saving rules are applied automatically.
+            </small>
+          </label>
+          <label className="gs-field">
+            <span>Date Format</span>
+            <select
+              value={settings.dateFormat}
+              onChange={(event) => updateField("dateFormat", event.target.value)}
+            >
+              <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+              <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+              <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+            </select>
+          </label>
+        </div>
+        <div className="gs-toggle">
+          <div>
+            <strong>Appearance Theme ({theme === "light" ? "Light" : "Dark"})</strong>
+            <p>Switch between Dark and Light modes across all HRMS dashboards.</p>
+          </div>
+          <ThemeToggleButton />
+        </div>
+        <div className="gs-toggle">
+          <div>
+            <strong>Maintenance Mode</strong>
+            <p>Enable the maintenance mode preference.</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.maintenanceMode}
+            onChange={(event) => updateField("maintenanceMode", event.target.checked)}
+          />
+        </div>
+        <div className="gs-toggle">
+          <div>
+            <strong>Email Notifications</strong>
+            <p>Enable platform email notification preference.</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.emailNotifications}
+            onChange={(event) => updateField("emailNotifications", event.target.checked)}
+          />
+        </div>
+        <div className="gs-footer">
+          {message && <span>{message}</span>}
+          <button className="gs-save" type="submit">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const defaultProfile = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  designation: "Super Admin",
+  photo: "",
+  signature: "",
+};
+
+function ProfileSettings() {
+  const { user } = useNavigation();
+  const [profile, setProfile] = useState(defaultProfile);
+  const [savedSignature, setSavedSignature] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [signatureText, setSignatureText] = useState("");
+  const signatureCanvasRef = useRef(null);
+  const drawingRef = useRef(false);
+
+  useEffect(() => {
+    const authenticatedName = user?.name && user.name !== "Employee" ? user.name.trim() : "";
+    const nameParts = authenticatedName ? authenticatedName.split(/\s+/) : [];
+    const defaults = {
+      ...defaultProfile,
+      firstName: nameParts.shift() || "",
+      lastName: nameParts.join(" "),
+      email: user?.email || "",
+    };
+    try {
+      const stored = localStorage.getItem("superAdminProfile");
+      if (stored) {
+        const savedProfile = { ...defaults, ...JSON.parse(stored) };
+        setProfile(savedProfile);
+        setSavedSignature(savedProfile.signature || "");
+      } else {
+        setProfile(defaults);
+        setSavedSignature("");
+      }
+    } catch {
+      setProfile(defaults);
+      setSavedSignature("");
+      setError("Unable to read your saved profile from browser storage.");
+    }
+  }, [user?.id, user?.name, user?.email]);
+
+  useEffect(() => {
+    const canvas = signatureCanvasRef.current;
+    if (!canvas) return;
+    const context = canvas.getContext("2d");
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.lineWidth = 3;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.strokeStyle = "#18343C";
+    if (!profile.signature) return;
+    const image = new Image();
+    image.onload = () => context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.src = profile.signature;
+  }, [profile.signature]);
+
+  const update = (key, value) => {
+    setProfile((previous) => ({ ...previous, [key]: value }));
+    setSaved(false);
+    setError("");
+  };
+
+  const handlePhoto = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Please select a JPG, PNG or WebP image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Image size must be below 2 MB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") update("photo", reader.result);
+    };
+    reader.onerror = () => setError("Unable to read the selected image.");
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
+
+  const removePhoto = () => update("photo", "");
+
+  const getSignaturePoint = (event) => {
+    const canvas = signatureCanvasRef.current;
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - bounds.left) / bounds.width) * canvas.width,
+      y: ((event.clientY - bounds.top) / bounds.height) * canvas.height,
+    };
+  };
+
+  const beginSignature = (event) => {
+    const canvas = signatureCanvasRef.current;
+    if (!canvas) return;
+    drawingRef.current = true;
+    canvas.setPointerCapture?.(event.pointerId);
+    const point = getSignaturePoint(event);
+    const context = canvas.getContext("2d");
+    context.arc(point.x, point.y, 1.5, 0, Math.PI * 2);
+    context.fill();
+    context.beginPath();
+    context.moveTo(point.x, point.y);
+  };
+
+  const drawSignature = (event) => {
+    if (!drawingRef.current) return;
+    const point = getSignaturePoint(event);
+    const context = signatureCanvasRef.current.getContext("2d");
+    context.lineTo(point.x, point.y);
+    context.stroke();
+  };
+
+  const finishSignature = () => {
+    if (!drawingRef.current) return;
+    drawingRef.current = false;
+    const canvas = signatureCanvasRef.current;
+    update("signature", canvas.toDataURL("image/png"));
+  };
+
+  const createTypedSignature = () => {
+    const text = signatureText.trim();
+    const canvas = signatureCanvasRef.current;
+    if (!text || !canvas) {
+      setError("Enter text to create a signature preview.");
+      return;
+    }
+    const context = canvas.getContext("2d");
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#18343C";
+    context.textBaseline = "middle";
+    let fontSize = 62;
+    context.font = `italic ${fontSize}px "Segoe Script", "Brush Script MT", "Apple Chancery", cursive`;
+    while (context.measureText(text).width > canvas.width - 36 && fontSize > 24) {
+      fontSize -= 2;
+      context.font = `italic ${fontSize}px "Segoe Script", "Brush Script MT", "Apple Chancery", cursive`;
+    }
+    context.fillText(text, 18, canvas.height / 2);
+    update("signature", canvas.toDataURL("image/png"));
+  };
+
+  const clearSignature = () => {
+    const canvas = signatureCanvasRef.current;
+    if (canvas) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    update("signature", "");
+  };
+
+  const handleSignatureUpload = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      setError("Please select a JPG or PNG signature image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Signature image must be below 2 MB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") update("signature", reader.result);
+    };
+    reader.onerror = () => setError("Unable to read the signature image.");
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
+
+  const persistProfile = (nextProfile, successMessage) => {
+    const cleaned = {
+      ...nextProfile,
+      firstName: nextProfile.firstName.trim(),
+      lastName: nextProfile.lastName.trim(),
+      email: nextProfile.email.trim(),
+      phone: nextProfile.phone.trim(),
+      designation: nextProfile.designation.trim(),
+    };
+    if (!cleaned.firstName || !cleaned.lastName || !cleaned.email) {
+      setError("First name, last name and email are required.");
+      return false;
+    }
+    try {
+      localStorage.setItem("superAdminProfile", JSON.stringify(cleaned));
+      localStorage.setItem("superAdminFirstName", cleaned.firstName);
+      window.dispatchEvent(new Event("superAdminProfileUpdated"));
+      setProfile(cleaned);
+      setSavedSignature(cleaned.signature || "");
+      setSaved(true);
+      setError("");
+      notifySaveSuccess(successMessage);
+      return true;
+    } catch {
+      setError("Unable to save profile. Browser storage may be full. Try a smaller photo or signature.");
+      setSaved(false);
+      return false;
+    }
+  };
+
+  const saveProfile = (event) => {
+    event.preventDefault();
+    persistProfile(profile, "Profile updated successfully.");
+  };
+
+  const saveSignature = () => {
+    persistProfile(profile, "Digital signature saved.");
+  };
+
+  const authorizationPreview = getSuperAdminAuthorization(profile);
+
+  return (
+    <div className="profile-page">
+      <div className="profile-heading">
+        <h1>Profile Settings</h1>
+        <p>Manage your Super Admin account information and profile picture.</p>
+      </div>
+      <form className="profile-panel" onSubmit={saveProfile}>
+        <div className="profile-photo-area">
+          <div className="profile-avatar">
+            {profile.photo ? <img src={profile.photo} alt="Super Admin profile" /> : <UserRound size={38} />}
+          </div>
+          <div className="profile-photo-details">
+            <strong>Profile Picture</strong>
+            <p>Upload a JPG, PNG or WebP image (maximum 2 MB).</p>
+            <div className="profile-photo-actions">
+              <label className="profile-upload">
+                <Camera size={15} />
+                {profile.photo ? "Change Picture" : "Upload Picture"}
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhoto} />
+              </label>
+              {profile.photo && (
+                <button type="button" className="profile-remove" onClick={removePhoto}>
+                  <Trash2 size={15} />
+                  Remove Photo
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="profile-fields">
+          <label>
+            First Name
+            <input required value={profile.firstName} onChange={(event) => update("firstName", event.target.value)} />
+          </label>
+          <label>
+            Last Name
+            <input required value={profile.lastName} onChange={(event) => update("lastName", event.target.value)} />
+          </label>
+          <label>
+            Email Address
+            <input required type="email" value={profile.email} onChange={(event) => update("email", event.target.value)} />
+          </label>
+          <label>
+            Phone Number
+            <input type="tel" value={profile.phone} onChange={(event) => update("phone", event.target.value)} placeholder="Enter phone number" />
+          </label>
+          <label className="profile-full">
+            Designation
+            <input value={profile.designation} onChange={(event) => update("designation", event.target.value)} />
+          </label>
+        </div>
+        <section className="profile-signature-section" aria-labelledby="digital-signature-heading">
+          <div className="profile-signature-heading">
+            <div>
+              <h2 id="digital-signature-heading">Digital Signature</h2>
+              <p>Create or upload a visual signature for Super Admin authorization on downloaded documents.</p>
+            </div>
+            <span className={`profile-signature-status ${savedSignature ? "configured" : "not-configured"}`}>
+              {savedSignature ? "Configured" : "Not Configured"}
+            </span>
+          </div>
+          <div className="profile-signature-content">
+            <div className="profile-signature-preview">
+              <span>Signature preview</span>
+              <div className="profile-signature-canvas-wrap">
+                <canvas
+                  ref={signatureCanvasRef}
+                  width="720"
+                  height="180"
+                  onPointerDown={beginSignature}
+                  onPointerMove={drawSignature}
+                  onPointerUp={finishSignature}
+                  onPointerCancel={finishSignature}
+                  onPointerLeave={finishSignature}
+                  aria-label="Draw your digital signature"
+                />
+                {!profile.signature && <small>Draw your signature here</small>}
+              </div>
+              <p>Visual signature only. It is not a cryptographically verified digital signature.</p>
+              {profile.signature !== savedSignature && <p className="profile-signature-unsaved">Signature changes are not saved yet.</p>}
+            </div>
+            <div className="profile-signature-actions">
+              <label className="profile-signature-text-label">
+                Type a signature
+                <input
+                  type="text"
+                  value={signatureText}
+                  onChange={(event) => setSignatureText(event.target.value)}
+                  placeholder="A. Sharma (example)"
+                  aria-label="Text to render as a signature"
+                />
+              </label>
+              <button type="button" className="profile-signature-secondary" onClick={createTypedSignature}>
+                <PenLine size={15} />
+                Create Signature Preview
+              </button>
+              <label className="profile-upload">
+                <Upload size={15} />
+                Upload Signature
+                <input type="file" accept="image/jpeg,image/png" onChange={handleSignatureUpload} />
+              </label>
+              <button type="button" className="profile-remove" onClick={clearSignature} disabled={!profile.signature}>
+                <Eraser size={15} />
+                Clear Signature
+              </button>
+              <button type="button" className="profile-signature-secondary" onClick={() => setPreviewOpen(true)}>
+                <Eye size={15} />
+                Preview Authorization
+              </button>
+              <button type="button" className="profile-save profile-signature-save" onClick={saveSignature}>
+                <Save size={15} />
+                Save Signature
+              </button>
+            </div>
+          </div>
+        </section>
+        <div className="profile-footer">
+          <div>
+            {saved && <span>Profile updated successfully.</span>}
+            {error && <span className="profile-error">{error}</span>}
+          </div>
+          <button className="profile-save" type="submit">
+            <Save size={16} />
+            Save Profile
+          </button>
+        </div>
+        {previewOpen && (
+          <div className="profile-authorization-overlay" onClick={() => setPreviewOpen(false)}>
+            <section
+              className="profile-authorization-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="authorization-preview-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="profile-authorization-heading">
+                <div>
+                  <h2 id="authorization-preview-title">Authorization Preview</h2>
+                  <p>This is how the authorization section appears in downloaded reports.</p>
+                </div>
+                <button type="button" aria-label="Close preview" onClick={() => setPreviewOpen(false)}>
+                  <X size={18} />
+                </button>
+              </div>
+              {authorizationPreview.configured ? (
+                <div className="profile-authorization-sheet">
+                  <strong>Authorized by: {authorizationPreview.name}</strong>
+                  <span>Designation: {authorizationPreview.designation}</span>
+                  <img src={authorizationPreview.signature} alt="Configured digital signature" />
+                  <span>Authorization Date: {authorizationPreview.date}</span>
+                </div>
+              ) : (
+                <p className="profile-authorization-missing">
+                  No signature is configured. Create and save your signature in Profile before downloading authorized files.
+                </p>
+              )}
+            </section>
+          </div>
+        )}
+      </form>
+    </div>
   );
 }
 
@@ -334,7 +739,6 @@ function SecurityPreferences() {
 const TABS = [
   { id: "general", label: "General Settings", icon: SettingsIcon },
   { id: "profile", label: "Profile Settings", icon: UserRound },
-  { id: "roles", label: "Roles & Permissions", icon: ShieldCheck },
   { id: "security", label: "Security Preferences", icon: LockKeyhole }
 ];
 
@@ -351,7 +755,15 @@ export default function Settings() {
 
   useEffect(() => {
     const requestedTab = searchParams.get("tab") || "general";
-    if (TABS.some((tab) => tab.id === requestedTab)) setActiveTab(requestedTab);
+    if (TABS.some((tab) => tab.id === requestedTab)) {
+      setActiveTab(requestedTab);
+      return;
+    }
+
+    setActiveTab("general");
+    if (requestedTab === "roles") {
+      window.history.replaceState(null, "", "/super-admin/settings");
+    }
   }, [searchParams]);
 
   const changeTab = (tab) => {
@@ -370,8 +782,7 @@ export default function Settings() {
       <div className="st-heading" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
         <div>
           <p>
-            Manage platform configuration, profile settings,
-            roles, permissions and security.
+            Manage platform configuration, profile settings and security.
           </p>
         </div>
         <ThemeToggleButton />
@@ -392,8 +803,7 @@ export default function Settings() {
       </div>
 
       {activeTab === "general" && <GeneralSettings />}
-      {activeTab === "profile" && <Profile />}
-      {activeTab === "roles" && <RolesPermissions />}
+      {activeTab === "profile" && <ProfileSettings />}
       {activeTab === "security" && <SecurityPreferences />}
     </div>
   );

@@ -124,6 +124,7 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
+  margin: 0 0 18px;
 }
 
 .mod-superadmin .bill-tabs button {
@@ -1616,13 +1617,17 @@
   }
 
   .mod-superadmin .bill-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
+    gap: 7px;
   }
 
   .mod-superadmin .bill-tabs button {
-    flex: 1;
+    min-width: 0;
     padding: 10px 7px;
     font-size: 11px;
+    white-space: normal;
   }
 
   .mod-superadmin .bill-filter-group {

@@ -23,5 +23,12 @@
 .mod-superadmin .org-kpi:hover{border-color:color-mix(in srgb, var(--accent) 50%, var(--line))}
 .mod-superadmin .org-kpi.selected{border-color:var(--accent);box-shadow:0 0 0 1px rgba(51,211,178,.24),var(--shadow)}
 .mod-superadmin .org-panel-actions{display:flex;align-items:center;gap:12px}
+
+.mod-superadmin .org-kpi .org-kpi-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:1}
+.mod-superadmin .org-kpi .org-kpi-heading>span:first-child{min-width:0;margin:0;font-size:10px;overflow-wrap:anywhere}
+.mod-superadmin .org-kpi .org-kpi-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;margin:0;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.mod-superadmin .org-kpi.positive .org-kpi-icon{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+.mod-superadmin .org-kpi.warning .org-kpi-icon{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.mod-superadmin .org-kpi.pending .org-kpi-icon{background:color-mix(in srgb,var(--accent2) 14%,transparent);color:var(--accent2)}
 @media(max-width:600px){.mod-superadmin .org-panel-actions{width:100%;justify-content:space-between}}
 .mod-superadmin .org-secondary-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:8px;color:var(--muted);background:transparent;font-size:10px;font-weight:800;cursor:pointer}.mod-superadmin .org-secondary-btn:hover{color:var(--ink);border-color:var(--accent)}

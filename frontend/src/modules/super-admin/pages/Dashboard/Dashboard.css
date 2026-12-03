@@ -262,7 +262,7 @@
   outline-offset: 3px;
 }
 
-.mod-superadmin .kpi-card-top {
+.mod-superadmin .kpi-card-heading {
   width: 100%;
   display: flex;
   align-items: center;
@@ -299,20 +299,9 @@
   color: var(--warn);
 }
 
-.mod-superadmin .kpi-open-icon {
-  flex-shrink: 0;
-  color: var(--muted);
-  transition: all 0.2s ease;
-}
-
-.mod-superadmin .dash-kpi-card:hover .kpi-open-icon {
-  color: var(--accent);
-  transform: translate(2px, -2px);
-}
-
 .mod-superadmin .kpi-title {
   min-width: 0;
-  margin-top: 6px;
+  margin: 0;
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;

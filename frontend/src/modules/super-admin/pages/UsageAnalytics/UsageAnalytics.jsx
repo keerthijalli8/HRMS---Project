@@ -43,6 +43,10 @@ const usageData = [
     plan: "Professional",
     apiRequests: 12500,
     apiLimit: 20000,
+    apiResponseTime: 142,
+    serverUptime: 99.99,
+    errorRate: 0.12,
+    requestsPerMinute: 480,
     storageLimit: 10,
     activeUsers: 98,
     sessions: 1560,
@@ -59,6 +63,10 @@ const usageData = [
     plan: "Starter",
     apiRequests: 7800,
     apiLimit: 10000,
+    apiResponseTime: 185,
+    serverUptime: 99.96,
+    errorRate: 0.38,
+    requestsPerMinute: 1250,
     storageLimit: 5,
     activeUsers: 52,
     sessions: 920,
@@ -75,6 +83,10 @@ const usageData = [
     plan: "Enterprise",
     apiRequests: 32500,
     apiLimit: 50000,
+    apiResponseTime: 228,
+    serverUptime: 99.91,
+    errorRate: 0.74,
+    requestsPerMinute: 2180,
     storageLimit: 20,
     activeUsers: 280,
     sessions: 4200,
@@ -91,6 +103,10 @@ const usageData = [
     plan: "Starter",
     apiRequests: 3200,
     apiLimit: 10000,
+    apiResponseTime: 185,
+    serverUptime: 99.94,
+    errorRate: 0.16,
+    requestsPerMinute: 1090,
     storageLimit: 5,
     activeUsers: 21,
     sessions: 360,
@@ -152,6 +168,45 @@ const activityData = [
   }
 ];
 
+const monitoringMetrics = [
+  {
+    label: "API Response Time",
+    value: "185 ms",
+    detail: "Average response",
+    filter: "performance-response-time",
+    icon: Gauge,
+    status: "healthy",
+    statusLabel: "Healthy"
+  },
+  {
+    label: "Server Uptime",
+    value: "99.95%",
+    detail: "Rolling 30-day availability",
+    filter: "performance-server-uptime",
+    icon: Server,
+    status: "healthy",
+    statusLabel: "Healthy"
+  },
+  {
+    label: "Error Rate",
+    value: "0.35%",
+    detail: "Of requests",
+    filter: "performance-error-rate",
+    icon: AlertTriangle,
+    status: "healthy",
+    statusLabel: "Healthy"
+  },
+  {
+    label: "Requests Per Minute",
+    value: "1,250",
+    detail: "Current throughput",
+    filter: "performance-requests-per-minute",
+    icon: Activity,
+    status: "healthy",
+    statusLabel: "Healthy"
+  }
+];
+
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "tenants", label: "Tenant Analytics", icon: Building2 },
@@ -168,6 +223,15 @@ const number = (value) =>
 
 const percent = (used, limit) =>
   limit > 0 ? (used / limit) * 100 : 0;
+
+const getStorageUtilization = (item) =>
+  percent(item.storage, item.storageLimit);
+
+const getApiUtilization = (item) =>
+  percent(item.apiRequests, item.apiLimit);
+
+const getQuotaUtilization = (item) =>
+  Math.max(getStorageUtilization(item), getApiUtilization(item));
 
 const formatDate = (value) => {
   const date = new Date(value);
@@ -201,12 +265,21 @@ function exportCSV(filename, headers, rows) {
   return downloadAuthorizedCsv(filename, csv);
 }
 
-function StatCard({ title, value, subtitle, icon: Icon, tone, onClick }) {
+function StatCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  tone,
+  isActive = false,
+  onClick
+}) {
   return (
     <button
       type="button"
-      className={`ua-stat-card ${tone || ""}`}
+      className={`ua-stat-card ${tone || ""} ${isActive ? "is-active" : ""}`}
       onClick={onClick}
+      aria-pressed={isActive}
     >
       <div className="ua-stat-top">
         <span>{title}</span>
@@ -308,10 +381,29 @@ function UsageTrend({ data, field, suffix = "" }) {
   );
 }
 
-function UsageTable({ rows, onView }) {
+function UsageTable({ rows, onView, detailMode = "" }) {
+  const extraHeaders = detailMode === "resources"
+    ? [
+        "Storage Allocated",
+        "Storage Utilization",
+        "API Quota",
+        "API Quota Utilization"
+      ]
+    : detailMode === "performance"
+      ? [
+          "Storage Utilization",
+          "API Response Time",
+          "Server Uptime",
+          "Error Rate",
+          "Requests Per Minute",
+          "API Quota",
+          "API Quota Utilization"
+        ]
+      : [];
+
   return (
     <div className="ua-table-wrap">
-      <table className="ua-table">
+      <table className={`ua-table ${detailMode ? "ua-table-details" : ""}`}>
         <thead>
           <tr>
             <th>Organization</th>
@@ -320,6 +412,9 @@ function UsageTable({ rows, onView }) {
             <th>Active Users</th>
             <th>Storage</th>
             <th>API Requests</th>
+            {extraHeaders.map((header) => (
+              <th key={header}>{header}</th>
+            ))}
             <th>Activity</th>
             <th>Action</th>
           </tr>
@@ -336,6 +431,98 @@ function UsageTable({ rows, onView }) {
               <td>{number(item.activeUsers)}</td>
               <td>{item.storage.toFixed(1)} GB</td>
               <td>{number(item.apiRequests)}</td>
+              {detailMode === "resources" && (
+                <>
+                  <td>{item.storageLimit.toFixed(1)} GB</td>
+                  <td>
+                    <span className={`ua-activity ${
+                      getStorageUtilization(item) >= 90
+                        ? "low"
+                        : getStorageUtilization(item) >= 75
+                          ? "medium"
+                          : "high"
+                    }`}>
+                      {getStorageUtilization(item).toFixed(1)}%
+                    </span>
+                  </td>
+                  <td>{number(item.apiLimit)}</td>
+                  <td>
+                    <span className={`ua-activity ${
+                      getApiUtilization(item) >= 90
+                        ? "low"
+                        : getApiUtilization(item) >= 75
+                          ? "medium"
+                          : "high"
+                    }`}>
+                      {getApiUtilization(item).toFixed(1)}%
+                    </span>
+                  </td>
+                </>
+              )}
+              {detailMode === "performance" && (
+                <>
+                  <td>
+                    <span className={`ua-activity ${
+                      getStorageUtilization(item) >= 90
+                        ? "low"
+                        : getStorageUtilization(item) >= 75
+                          ? "medium"
+                          : "high"
+                    }`}>
+                      {getStorageUtilization(item).toFixed(1)}%
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`ua-activity ${
+                      item.apiResponseTime >= 200
+                        ? "low"
+                        : item.apiResponseTime >= 180
+                          ? "medium"
+                          : "high"
+                    }`}>
+                      {item.apiResponseTime} ms
+                      {item.apiResponseTime >= 200 ? " · Slow" : ""}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`ua-activity ${
+                      item.serverUptime < 99.9
+                        ? "low"
+                        : item.serverUptime < 99.95
+                          ? "medium"
+                          : "high"
+                    }`}>
+                      {item.serverUptime.toFixed(2)}%
+                      {item.serverUptime < 99.95 ? " · Lower" : ""}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`ua-activity ${
+                      item.errorRate >= 0.5
+                        ? "low"
+                        : item.errorRate >= 0.3
+                          ? "medium"
+                          : "high"
+                    }`}>
+                      {item.errorRate.toFixed(2)}%
+                      {item.errorRate >= 0.3 ? " · High" : ""}
+                    </span>
+                  </td>
+                  <td>{number(item.requestsPerMinute)}</td>
+                  <td>{number(item.apiLimit)}</td>
+                  <td>
+                    <span className={`ua-activity ${
+                      getApiUtilization(item) >= 90
+                        ? "low"
+                        : getApiUtilization(item) >= 75
+                          ? "medium"
+                          : "high"
+                    }`}>
+                      {getApiUtilization(item).toFixed(1)}%
+                    </span>
+                  </td>
+                </>
+              )}
               <td>
                 <span
                   className={`ua-activity ${item.activity.toLowerCase()}`}
@@ -358,7 +545,7 @@ function UsageTable({ rows, onView }) {
 
           {!rows.length && (
             <tr>
-              <td colSpan={8} className="ua-empty">
+              <td colSpan={8 + extraHeaders.length} className="ua-empty">
                 No organizations found.
               </td>
             </tr>
@@ -397,6 +584,12 @@ export default function UsageAnalytics() {
   const [historySeverity, setHistorySeverity] = useState("All");
   const [historyStart, setHistoryStart] = useState("");
   const [historyEnd, setHistoryEnd] = useState("");
+  const [monitoringUpdatedAt] = useState(() =>
+    new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    }).format(new Date())
+  );
 
   const metrics = useMemo(() => {
     return usageData.reduce(
@@ -423,7 +616,50 @@ export default function UsageAnalytics() {
   }, []);
 
   const filtered = useMemo(() => {
-    return usageData.filter(
+    const matchesKpi = (item) => {
+      switch (activeKpi?.filter) {
+        case "storage-used":
+          return getStorageUtilization(item) >= 40;
+        case "storage-allocated":
+          return item.storageLimit >= metrics.storageLimit / usageData.length;
+        case "api-requests":
+        case "performance-api-requests":
+          return item.apiRequests > metrics.api / usageData.length;
+        case "api-quota":
+          return getApiUtilization(item) >= 75;
+        case "performance-quota-utilization":
+          return getApiUtilization(item) >= 50;
+        case "performance-quota-warnings":
+          return getQuotaUtilization(item) >= 75;
+        case "performance-response-time":
+          return item.apiResponseTime >= 180;
+        case "performance-server-uptime":
+          return item.serverUptime < 99.95;
+        case "performance-error-rate":
+          return item.errorRate >= 0.3;
+        case "performance-requests-per-minute":
+          return item.requestsPerMinute >= 1000;
+        case "quota":
+          return getQuotaUtilization(item) >= 75;
+        case "activeUsers":
+          return item.activeUsers > 0;
+        case "storage":
+          return item.storage > 0;
+        case "api":
+          return item.apiRequests > 0;
+        case "employees":
+          return item.employees > 0;
+        case "sessions":
+          return item.sessions > 0;
+        case "all":
+        case undefined:
+          return true;
+        default:
+          return true;
+      }
+    };
+
+    const rows = usageData.filter(
       (item) =>
         item.company
           .toLowerCase()
@@ -431,18 +667,58 @@ export default function UsageAnalytics() {
         (activityFilter === "All" ||
           item.activity === activityFilter) &&
         (planFilter === "All" || item.plan === planFilter) &&
-        (!activeKpi ||
-          activeKpi.filter === "all" ||
-          (activeKpi.filter === "quota" &&
-            (percent(item.apiRequests, item.apiLimit) >= 75 ||
-              percent(item.storage, item.storageLimit) >= 75)) ||
-          (activeKpi.filter === "activeUsers" && item.activeUsers > 0) ||
-          (activeKpi.filter === "storage" && item.storage > 0) ||
-          (activeKpi.filter === "api" && item.apiRequests > 0) ||
-          (activeKpi.filter === "employees" && item.employees > 0) ||
-          (activeKpi.filter === "sessions" && item.sessions > 0))
+        matchesKpi(item)
     );
-  }, [search, activityFilter, planFilter, activeKpi]);
+
+    const sortValue = (item) => {
+      switch (activeKpi?.filter) {
+        case "storage-used":
+          return item.storage;
+        case "storage-allocated":
+          return item.storageLimit;
+        case "api-requests":
+        case "performance-api-requests":
+          return item.apiRequests;
+        case "api-quota":
+        case "performance-quota-utilization":
+          return getApiUtilization(item);
+        case "performance-quota-warnings":
+        case "quota":
+          return getQuotaUtilization(item);
+        case "performance-response-time":
+          return item.apiResponseTime;
+        case "performance-server-uptime":
+          return item.serverUptime;
+        case "performance-error-rate":
+          return item.errorRate;
+        case "performance-requests-per-minute":
+          return item.requestsPerMinute;
+        default:
+          return null;
+      }
+    };
+
+    if (activeKpi && [
+      "storage-used",
+      "storage-allocated",
+      "api-requests",
+      "api-quota",
+      "performance-api-requests",
+      "performance-quota-utilization",
+      "performance-quota-warnings",
+      "performance-response-time",
+      "performance-error-rate",
+      "performance-requests-per-minute",
+      "quota"
+    ].includes(activeKpi.filter)) {
+      rows.sort((left, right) => sortValue(right) - sortValue(left));
+    }
+    if (activeKpi?.filter === "performance-server-uptime") {
+      rows.sort((left, right) => left.serverUptime - right.serverUptime);
+    }
+
+    return rows;
+  }, [search, activityFilter, planFilter, activeKpi, metrics]);
 
   const filteredModules = useMemo(
     () =>
@@ -600,6 +876,53 @@ export default function UsageAnalytics() {
           : Math.max(1, Math.round(item[trendMetric] * companyScale * moduleScale))
     }));
   }, [period, trendMetric, trendCompany, trendModule, metrics]);
+
+  const resourceTrendField = [
+    "api-requests",
+    "api-quota",
+    "api"
+  ].includes(activeKpi?.filter)
+    ? "api"
+    : "storage";
+
+  const resourceTrendData = useMemo(() => {
+    if (!filtered.length) return [];
+
+    const apiTrend = resourceTrendField === "api";
+    const total = apiTrend ? metrics.api : metrics.storage;
+    const selectedTotal = filtered.reduce(
+      (sum, item) => sum + (apiTrend ? item.apiRequests : item.storage),
+      0
+    );
+    const share = total ? selectedTotal / total : 0;
+
+    return trends.map((item) => ({
+      ...item,
+      [resourceTrendField]: Math.round(item[resourceTrendField] * share)
+    }));
+  }, [filtered, metrics, resourceTrendField, trends]);
+
+  const performanceTrendData = useMemo(() => {
+    if ([
+      "performance-response-time",
+      "performance-server-uptime",
+      "performance-error-rate"
+    ].includes(activeKpi?.filter)) {
+      return trends;
+    }
+    if (!filtered.length) return [];
+
+    const selectedTotal = filtered.reduce(
+      (sum, item) => sum + item.apiRequests,
+      0
+    );
+    const share = metrics.api ? selectedTotal / metrics.api : 0;
+
+    return trends.map((item) => ({
+      ...item,
+      api: Math.round(item.api * share)
+    }));
+  }, [activeKpi, filtered, metrics, trends]);
 
   const storagePercent = percent(
     metrics.storage,
@@ -779,7 +1102,12 @@ export default function UsageAnalytics() {
               role="tab"
               aria-selected={tab === item.id}
               className={`sa-pill-kpi ${tab === item.id ? "active" : ""}`}
-              onClick={() => openTab(item.id)}
+              onClick={() => {
+                if (["resources", "performance"].includes(item.id)) {
+                  resetFilters();
+                }
+                openTab(item.id);
+              }}
             >
               <Icon size={16} />
               {item.label}
@@ -788,7 +1116,7 @@ export default function UsageAnalytics() {
         })}
       </div>
 
-      {activeKpi && (
+      {activeKpi && tab !== "performance" && (
         <div className="ua-active-filter">
           <span>Filtered records: <strong>{activeKpi.title}</strong></span>
           <button type="button" onClick={resetFilters}>
@@ -831,7 +1159,9 @@ export default function UsageAnalytics() {
               subtitle={`${storagePercent.toFixed(1)}% of allocated storage`}
               icon={HardDrive}
               tone="purple"
-              onClick={() => activateKpi("Storage Used", "resources", "storage")}
+              onClick={() =>
+                activateKpi("Storage Used", "resources", "storage-used")
+              }
             />
             <StatCard
               title="API Requests"
@@ -839,7 +1169,9 @@ export default function UsageAnalytics() {
               subtitle={`${apiPercent.toFixed(1)}% of API quota`}
               icon={Wifi}
               tone="amber"
-              onClick={() => activateKpi("API Requests", "resources", "api")}
+              onClick={() =>
+                activateKpi("API Requests", "resources", "api-requests")
+              }
             />
           </div>
 
@@ -1174,7 +1506,9 @@ export default function UsageAnalytics() {
               value={`${metrics.storage.toFixed(1)} GB`}
               subtitle="Across tenants"
               icon={Database}
-              onClick={() => activateKpi("Storage Used", "resources", "storage")}
+              onClick={() =>
+                activateKpi("Storage Used", "resources", "storage-used")
+              }
             />
           </div>
 
@@ -1413,28 +1747,32 @@ export default function UsageAnalytics() {
               value={`${metrics.storage.toFixed(1)} GB`}
               subtitle="Consumed storage"
               icon={HardDrive}
-              onClick={() => activateKpi("Storage Used", "resources", "storage")}
+              isActive={activeKpi?.filter === "storage-used"}
+              onClick={() => activateKpi("Storage Used", "resources", "storage-used")}
             />
             <StatCard
               title="Storage Allocated"
               value={`${metrics.storageLimit} GB`}
               subtitle="Total tenant quota"
               icon={Database}
-              onClick={() => activateKpi("Storage Allocated", "resources", "storage")}
+              isActive={activeKpi?.filter === "storage-allocated"}
+              onClick={() => activateKpi("Storage Allocated", "resources", "storage-allocated")}
             />
             <StatCard
               title="API Requests"
               value={number(metrics.api)}
               subtitle="Usage count"
               icon={Wifi}
-              onClick={() => activateKpi("API Requests", "resources", "api")}
+              isActive={activeKpi?.filter === "api-requests"}
+              onClick={() => activateKpi("API Requests", "resources", "api-requests")}
             />
             <StatCard
               title="API Quota"
               value={number(metrics.apiLimit)}
               subtitle="Total allocated quota"
               icon={Server}
-              onClick={() => activateKpi("API Quota", "resources", "api")}
+              isActive={activeKpi?.filter === "api-quota"}
+              onClick={() => activateKpi("API Quota", "resources", "api-quota")}
             />
           </div>
 
@@ -1493,15 +1831,23 @@ export default function UsageAnalytics() {
           </div>
 
           <Panel
-            title="Storage Usage Trend"
-            subtitle="Historical demonstration data"
+            title={resourceTrendField === "api"
+              ? "API Requests Trend"
+              : "Storage Usage Trend"}
+            subtitle="Historical usage for the matching organizations"
             icon={TrendingUp}
           >
-            <UsageTrend
-              data={trends}
-              field="storage"
-              suffix=" GB"
-            />
+            {resourceTrendData.length ? (
+              <UsageTrend
+                data={resourceTrendData}
+                field={resourceTrendField}
+                suffix={resourceTrendField === "storage" ? " GB" : ""}
+              />
+            ) : (
+              <p className="ua-empty-message">
+                No matching organizations for this filter.
+              </p>
+            )}
           </Panel>
 
           <Panel
@@ -1509,7 +1855,11 @@ export default function UsageAnalytics() {
             subtitle={`Showing ${filtered.length} organizations`}
             icon={Database}
           >
-            <UsageTable rows={filtered} onView={setSelectedTenant} />
+            <UsageTable
+              rows={filtered}
+              onView={setSelectedTenant}
+              detailMode="resources"
+            />
           </Panel>
         </>
       )}
@@ -1522,62 +1872,64 @@ export default function UsageAnalytics() {
               value={number(metrics.api)}
               subtitle="Request volume"
               icon={Server}
-              onClick={() => activateKpi("API Requests", "performance", "api")}
+              isActive={activeKpi?.filter === "performance-api-requests"}
+              onClick={() =>
+                activateKpi(
+                  "API Requests",
+                  "performance",
+                  "performance-api-requests"
+                )
+              }
             />
             <StatCard
               title="Quota Utilization"
               value={`${apiPercent.toFixed(1)}%`}
               subtitle="Across tenant limits"
               icon={Gauge}
-              onClick={() => activateKpi("Quota Utilization", "performance", "quota")}
+              isActive={activeKpi?.filter === "performance-quota-utilization"}
+              onClick={() =>
+                activateKpi(
+                  "Quota Utilization",
+                  "performance",
+                  "performance-quota-utilization"
+                )
+              }
             />
             <StatCard
               title="Quota Warnings"
               value={
                 usageData.filter(
-                  (x) =>
-                    percent(x.apiRequests, x.apiLimit) >= 75 ||
-                    percent(x.storage, x.storageLimit) >= 75
+                  (item) => getQuotaUtilization(item) >= 75
                 ).length
               }
               subtitle="75% threshold"
               icon={AlertTriangle}
-              onClick={() => activateKpi("Quota Warnings", "performance", "quota")}
+              isActive={activeKpi?.filter === "performance-quota-warnings"}
+              onClick={() =>
+                activateKpi(
+                  "Quota Warnings",
+                  "performance",
+                  "performance-quota-warnings"
+                )
+              }
             />
           </div>
 
           <Panel
             title="API Request Trend"
-            subtitle="Monthly API requests"
+            subtitle="Monthly API requests for the matching organizations"
             icon={TrendingUp}
           >
-            <UsageTrend
-              data={trends}
-              field="api"
-            />
-          </Panel>
-
-          <Panel
-            title="Performance Monitoring Status"
-            icon={Activity}
-          >
-            <div className="ua-info">
-              <Server size={20} />
-
-              <div>
-                <strong>
-                  Live performance monitoring is not connected.
-                </strong>
-
-                <p>
-                  API latency, response time, error rate,
-                  uptime and service health require backend
-                  monitoring or telemetry integration.
-                  No live performance values are being
-                  claimed here.
-                </p>
-              </div>
-            </div>
+            {performanceTrendData.length ? (
+              <UsageTrend
+                data={performanceTrendData}
+                field="api"
+              />
+            ) : (
+              <p className="ua-empty-message">
+                No matching organizations for this filter.
+              </p>
+            )}
           </Panel>
 
           <Panel
@@ -1585,7 +1937,91 @@ export default function UsageAnalytics() {
             subtitle={`Showing ${filtered.length} organizations`}
             icon={Activity}
           >
-            <UsageTable rows={filtered} onView={setSelectedTenant} />
+            {activeKpi && (
+              <div className="ua-active-filter ua-performance-filter">
+                <span>
+                  Filtered records: <strong>{activeKpi.title}</strong>
+                </span>
+                <button type="button" onClick={resetFilters}>
+                  <X size={14} />
+                  Clear Filter
+                </button>
+              </div>
+            )}
+            <UsageTable
+              rows={filtered}
+              onView={setSelectedTenant}
+              detailMode="performance"
+            />
+          </Panel>
+
+          <Panel
+            title="Performance Monitoring Status"
+            subtitle="Current service health indicators"
+            icon={Activity}
+          >
+            <div className="ua-monitoring">
+              <div className="ua-monitoring-head">
+                <div className="ua-overall-status healthy">
+                  <CheckCircle2 size={20} />
+                  <div>
+                    <span>Overall System Status</span>
+                    <strong>Healthy</strong>
+                  </div>
+                </div>
+                <span className="ua-sample-label">
+                  Demo Data
+                </span>
+              </div>
+
+              <div className="ua-monitoring-grid">
+                {monitoringMetrics.map((metric) => {
+                  const Icon = metric.icon;
+                  const isActive = activeKpi?.filter === metric.filter;
+
+                  return (
+                    <button
+                      type="button"
+                      className={`ua-monitor-card ${metric.status} ${
+                        isActive ? "is-active" : ""
+                      }`}
+                      key={metric.label}
+                      onClick={() => {
+                        if (isActive) {
+                          resetFilters();
+                        } else {
+                          activateKpi(metric.label, "performance", metric.filter);
+                        }
+                      }}
+                      aria-pressed={isActive}
+                    >
+                      <span className="ua-monitor-card-heading">
+                        <Icon size={17} />
+                        <span>{metric.label}</span>
+                      </span>
+                      <strong>{metric.value}</strong>
+                      <small>{metric.detail}</small>
+                      <span className={`ua-monitor-status ${metric.status}`}>
+                        <i />
+                        {metric.statusLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="ua-monitoring-footer">
+                <div className="ua-status-legend" aria-label="Status legend">
+                  <span><i className="healthy" />Healthy</span>
+                  <span><i className="warning" />Warning</span>
+                  <span><i className="critical" />Critical</span>
+                </div>
+                <span className="ua-monitoring-updated">
+                  <Clock3 size={14} />
+                  Last updated {monitoringUpdatedAt}
+                </span>
+              </div>
+            </div>
           </Panel>
         </>
       )}
