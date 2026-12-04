@@ -590,6 +590,12 @@ export default function PlanManagement() {
             ...plan,
             features: Array.isArray(plan.features) ? plan.features : [],
             customFeatures: Array.isArray(plan.customFeatures) ? plan.customFeatures : [],
+            selectedDashboardIds: Array.isArray(plan.selectedDashboardIds)
+              ? plan.selectedDashboardIds
+              : PLAN_DASHBOARDS.filter((dashboard) =>
+                  Array.isArray(plan.dashboardModules?.[dashboard.id]) &&
+                  plan.dashboardModules[dashboard.id].length > 0
+                ).map((dashboard) => dashboard.id),
           }
         : {
             name: "",
@@ -603,13 +609,37 @@ export default function PlanManagement() {
             features: [],
             customFeatures: [],
             dashboardModules: createEmptyDashboardModules(),
+            selectedDashboardIds: [],
           },
+    });
+  };
+
+  const updateEditorDashboardSelection = (dashboardId, checked) => {
+    setPlanDialog((current) => {
+      if (!current) return current;
+      const selectedDashboardIds = new Set(current.plan.selectedDashboardIds || []);
+      if (checked) selectedDashboardIds.add(dashboardId);
+      else selectedDashboardIds.delete(dashboardId);
+
+      const dashboardModules = {
+        ...current.plan.dashboardModules,
+        ...(checked ? {} : { [dashboardId]: [] }),
+      };
+      return {
+        ...current,
+        plan: {
+          ...current.plan,
+          selectedDashboardIds: [...selectedDashboardIds],
+          dashboardModules,
+        },
+      };
     });
   };
 
   const updateEditorModule = (dashboardId, moduleRecord, checked) => {
     setPlanDialog((current) => {
       if (!current) return current;
+      if (!current.plan.selectedDashboardIds?.includes(dashboardId)) return current;
       const currentModules = Array.isArray(current.plan.dashboardModules?.[dashboardId])
         ? current.plan.dashboardModules[dashboardId]
         : [];
@@ -651,9 +681,12 @@ export default function PlanManagement() {
       return;
     }
 
-    const optionalNumber = (field, integer = false) => {
+    const optionalNumber = (field, integer = false, required = false) => {
       const raw = String(form.get(field) || "").trim();
-      if (!raw) return null;
+      if (!raw) {
+        if (required) throw new Error(`Enter a valid ${field} value.`);
+        return null;
+      }
       const value = Number(raw);
       if (!Number.isFinite(value) || value < 0 || (integer && !Number.isInteger(value))) {
         throw new Error(`Enter a valid ${field} value.`);
@@ -663,25 +696,41 @@ export default function PlanManagement() {
 
     let payload;
     try {
+      const selectedDashboardIds = planDialog.plan.selectedDashboardIds || [];
+      const validDashboardIds = new Set(PLAN_DASHBOARDS.map((dashboard) => dashboard.id));
+      if (!selectedDashboardIds.length) {
+        throw new Error("Select at least one dashboard for this plan.");
+      }
+      if (selectedDashboardIds.some((dashboardId) => !validDashboardIds.has(dashboardId))) {
+        throw new Error("The plan contains an invalid dashboard selection.");
+      }
+      const selectedDashboardSet = new Set(selectedDashboardIds);
+      const dashboardModules = Object.fromEntries(PLAN_DASHBOARDS.map((dashboard) => {
+        const selectedModules = selectedDashboardSet.has(dashboard.id)
+          ? planDialog.plan.dashboardModules?.[dashboard.id] || []
+          : [];
+        const validModuleKeys = new Set(dashboard.modules.flatMap((module) =>
+          [module.route, module.label].filter(Boolean).map(normalizeEntitlementKey)
+        ));
+        if (!Array.isArray(selectedModules) || selectedModules.some((moduleKey) =>
+          !validModuleKeys.has(normalizeEntitlementKey(moduleKey))
+        )) {
+          throw new Error(`The ${dashboard.label} dashboard contains an invalid module selection.`);
+        }
+        return [dashboard.id, [...new Set(selectedModules)]];
+      }));
       payload = {
         ...planDialog.plan,
         name,
         tier: String(form.get("tier") || "").trim() || name,
         description: String(form.get("description") || "").trim(),
         status: String(form.get("status") || "Active"),
-        price: optionalNumber("price"),
-        annualPrice: optionalNumber("annualPrice"),
+        price: optionalNumber("price", false, true),
+        annualPrice: optionalNumber("annualPrice", false, true),
         branches: optionalNumber("branches", true),
         storage: optionalNumber("storage", true),
-        dashboardModules: {
-          ...(planDialog.plan.dashboardModules || {}),
-          ...Object.fromEntries(PLAN_DASHBOARDS.map((dashboard) => [
-            dashboard.id,
-            Array.isArray(planDialog.plan.dashboardModules?.[dashboard.id])
-              ? [...planDialog.plan.dashboardModules[dashboard.id]]
-              : [],
-          ])),
-        },
+        selectedDashboardIds: [...selectedDashboardSet],
+        dashboardModules,
         customFeatures: planDialog.plan.customFeatures || [],
       };
     } catch (error) {
@@ -836,7 +885,7 @@ export default function PlanManagement() {
   const viewPlan = planDialog?.mode === "view" ? planDialog.plan : null;
   const viewPlanLegacyEntitlements = legacyPlanEntitlementLabels(viewPlan);
   const viewPlanDashboards = PLAN_DASHBOARDS.filter((dashboard) =>
-    Array.isArray(viewPlan?.dashboardModules?.[dashboard.id])
+    viewPlan?.selectedDashboardIds?.includes(dashboard.id)
   );
   const activeActivityRecord = activityRecords.find((item) => item.id === selectedActivityId);
   const activeRenewalRecord = DEMO_RENEWALS.find((item) => item.id === selectedRenewalId);
@@ -1016,7 +1065,7 @@ export default function PlanManagement() {
           ) : recordType === "plans" ? (
             <div className="pm-table-wrap">
               <table className="pm-table">
-                <thead><tr><th>Plan</th><th>Status</th><th>Monthly / person</th><th>Annual / person</th><th>Entitlements</th><th /></tr></thead>
+                <thead><tr><th>Plan</th><th>Status</th><th>Monthly / employee</th><th>Yearly / employee</th><th>Entitlements</th><th /></tr></thead>
                 <tbody>
                   {visiblePlans.map((plan) => (
                     <tr key={plan.id} className="pm-interactive-row" onClick={() => openPlan(plan)}>
@@ -1103,7 +1152,12 @@ export default function PlanManagement() {
                       className="pm-distribution-row"
                     >
                       <span className="pm-plan-dot" />
-                      <strong>{plan.name}</strong><span>{count} {count === 1 ? "organization" : "organizations"}</span><ArrowUpRight size={15} />
+                      <span className="pm-distribution-plan">
+                        <strong>{plan.name}</strong>
+                        <small>Monthly / employee {currency(plan.price)} · Yearly / employee {currency(plan.annualPrice)}</small>
+                      </span>
+                      <span className="pm-distribution-count">{count} {count === 1 ? "organization" : "organizations"}</span>
+                      <ArrowUpRight size={15} />
                     </button>
                   ))}
                 </div>
@@ -1190,7 +1244,7 @@ export default function PlanManagement() {
                   <div className="pm-plan-card-top"><span className="pm-plan-icon"><Layers3 size={18} /></span><Status value={plan.status} /></div>
                   <button type="button" className="pm-plan-name" onClick={() => openPlan(plan)}>{plan.name}</button>
                   {plan.description && <p className="pm-plan-description">{plan.description}</p>}
-                  <div className="pm-prices"><span><small>Monthly / person</small><strong>{currency(plan.price)}</strong></span><span><small>Annual / person</small><strong>{currency(plan.annualPrice)}</strong></span></div>
+                  <div className="pm-prices"><span><small>Monthly / employee</small><strong>{currency(plan.price)}</strong></span><span><small>Yearly / employee</small><strong>{currency(plan.annualPrice)}</strong></span></div>
                   <div className="pm-plan-limits">
                     <span><Building2 size={14} /> {plan.branches ?? "No organization limit set"} branches</span>
                     <span><SlidersHorizontal size={14} /> {features.length} plan entitlements</span>
@@ -1361,8 +1415,8 @@ export default function PlanManagement() {
                     </div>
                     {plan.description && <p>{plan.description}</p>}
                     <div className="pm-comparison-plan-prices">
-                      <div><span>Monthly / person</span><strong>{currency(plan.price)}<small> / month</small></strong></div>
-                      <div><span>Annual / person</span><strong>{currency(plan.annualPrice)}<small> / year</small></strong></div>
+                      <div><span>Monthly / employee</span><strong>{currency(plan.price)}<small> / month</small></strong></div>
+                      <div><span>Yearly / employee</span><strong>{currency(plan.annualPrice)}<small> / year</small></strong></div>
                     </div>
                     <div className="pm-comparison-plan-limits">
                       <span><Building2 size={15} /><small>Branch limit</small><strong>{plan.branches ?? "Not set"}</strong></span>
@@ -1625,14 +1679,22 @@ export default function PlanManagement() {
         <Modal title={planDialog.plan.name} subtitle="Plan details from the existing catalogue" onClose={() => setPlanDialog(null)} wide>
           <div className="pm-detail-grid">
             <div><span>Status</span><Status value={planDialog.plan.status} /></div>
-            <div><span>Monthly price / person</span><strong>{currency(planDialog.plan.price)}</strong></div>
-            <div><span>Annual price / person</span><strong>{currency(planDialog.plan.annualPrice)}</strong></div>
+            <div><span>Monthly / employee</span><strong>{currency(planDialog.plan.price)}</strong></div>
+            <div><span>Yearly / employee</span><strong>{currency(planDialog.plan.annualPrice)}</strong></div>
             <div><span>Branch limit</span><strong>{planDialog.plan.branches ?? "Not set"}</strong></div>
             <div><span>Storage limit</span><strong>{planDialog.plan.storage ?? "Not set"}</strong></div>
           </div>
           {planDialog.plan.description && <p className="pm-detail-description">{planDialog.plan.description}</p>}
           <div className="pm-detail-entitlements">
             <h3>Saved plan entitlements</h3>
+            <div className="pm-selected-dashboard-summary">
+              <strong>Selected dashboards</strong>
+              <span>
+                {viewPlanDashboards.length
+                  ? viewPlanDashboards.map((dashboard) => dashboard.label).join(", ")
+                  : "No dashboards selected"}
+              </span>
+            </div>
             {viewPlanLegacyEntitlements.length > 0 && (
               <div className="pm-legacy-entitlements">
                 <h4>Legacy plan entitlements</h4>
@@ -1692,8 +1754,8 @@ export default function PlanManagement() {
             <div className="pm-form-grid">
               <label>Plan name<input name="name" required minLength="2" defaultValue={planDialog.plan.name} /></label>
               <label>Tier / category<input name="tier" defaultValue={planDialog.plan.tier || ""} /></label>
-              <label>Monthly price per person (INR)<input name="price" type="number" min="0" step="any" defaultValue={planDialog.plan.price ?? ""} /></label>
-              <label>Annual price per person (INR)<input name="annualPrice" type="number" min="0" step="any" defaultValue={planDialog.plan.annualPrice ?? ""} /></label>
+              <label>Monthly / employee (INR)<input name="price" type="number" min="0" step="any" required defaultValue={planDialog.plan.price ?? ""} /></label>
+              <label>Yearly / employee (INR)<input name="annualPrice" type="number" min="0" step="any" required defaultValue={planDialog.plan.annualPrice ?? ""} /></label>
               <label>Branch limit<input name="branches" type="number" min="0" step="1" defaultValue={planDialog.plan.branches ?? ""} /></label>
               <label>Storage limit<input name="storage" type="number" min="0" step="1" defaultValue={planDialog.plan.storage ?? ""} /></label>
               <label>Status<select name="status" defaultValue={planDialog.plan.status || "Active"}><option>Active</option><option>Inactive</option></select></label>
@@ -1701,7 +1763,19 @@ export default function PlanManagement() {
             </div>
             <fieldset className="pm-feature-fieldset">
               <legend>HRMS navigation modules</legend>
-              <p>Choose a dashboard to manage its actual navigation modules. Default plans match existing feature names to navigation modules exactly; saved selections remain dashboard-specific.</p>
+              <p>Select any dashboards to include, then choose the navigation modules for each selected dashboard.</p>
+              <div className="pm-dashboard-selection-grid" aria-label="Select dashboards included in this plan">
+                {PLAN_DASHBOARDS.map((dashboard) => (
+                  <label key={dashboard.id}>
+                    <input
+                      type="checkbox"
+                      checked={planDialog.plan.selectedDashboardIds?.includes(dashboard.id) || false}
+                      onChange={(event) => updateEditorDashboardSelection(dashboard.id, event.target.checked)}
+                    />
+                    <span>{dashboard.label}</span>
+                  </label>
+                ))}
+              </div>
               <div className="pm-dashboard-module-editor">
                 <div className="pm-editor-dashboard-tabs" role="tablist" aria-label="Company dashboards">
                   {PLAN_DASHBOARDS.map((dashboard) => {
@@ -1718,7 +1792,11 @@ export default function PlanManagement() {
                         onClick={() => setEditorDashboard(dashboard.id)}
                       >
                         <strong>{dashboard.label}</strong>
-                        <small>{dashboard.modules.length} modules</small>
+                        <small>
+                          {planDialog.plan.selectedDashboardIds?.includes(dashboard.id)
+                            ? `${dashboard.modules.length} modules`
+                            : "Not selected"}
+                        </small>
                       </button>
                     );
                   })}
@@ -1731,21 +1809,29 @@ export default function PlanManagement() {
                 >
                   <header>
                     <strong>{currentEditorDashboard.label} modules</strong>
-                    <span>{selectedEditorModuleCount} selected</span>
+                    <span>
+                      {planDialog.plan.selectedDashboardIds?.includes(editorDashboard)
+                        ? `${selectedEditorModuleCount} selected`
+                        : "Dashboard not included"}
+                    </span>
                   </header>
-                  <div className="pm-feature-options">
-                    {currentEditorDashboard.modules.map((module) => (
-                      <label key={`${module.route}-${module.label}`}>
-                        <input
-                          type="checkbox"
-                          checked={isModuleSelected(selectedEditorModules, module)}
-                          onChange={(event) => updateEditorModule(editorDashboard, module, event.target.checked)}
-                        />
-                        <span><strong>{module.label}</strong><small>{module.route}</small></span>
-                      </label>
-                    ))}
-                    {!currentEditorDashboard.modules.length && <p>No navigation modules are available for this dashboard.</p>}
-                  </div>
+                  {planDialog.plan.selectedDashboardIds?.includes(editorDashboard) ? (
+                    <div className="pm-feature-options">
+                      {currentEditorDashboard.modules.map((module) => (
+                        <label key={`${module.route}-${module.label}`}>
+                          <input
+                            type="checkbox"
+                            checked={isModuleSelected(selectedEditorModules, module)}
+                            onChange={(event) => updateEditorModule(editorDashboard, module, event.target.checked)}
+                          />
+                          <span><strong>{module.label}</strong><small>{module.route}</small></span>
+                        </label>
+                      ))}
+                      {!currentEditorDashboard.modules.length && <p>No navigation modules are available for this dashboard.</p>}
+                    </div>
+                  ) : (
+                    <p className="pm-dashboard-not-selected">Select this dashboard above to configure its modules.</p>
+                  )}
                 </section>
               </div>
             </fieldset>

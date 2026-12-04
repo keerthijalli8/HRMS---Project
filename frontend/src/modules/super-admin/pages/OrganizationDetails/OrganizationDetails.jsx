@@ -21,44 +21,22 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { downloadPdf } from "../../utils/pdfDownload";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
+import {
+  readTenantRecords,
+  resolveTenantId,
+  saveTenantRecords,
+  TENANT_RECORDS_UPDATED_EVENT,
+  TENANT_STORAGE_KEY,
+} from "../../utils/licenseKeys";
+import {
+  readSubscriptionRecords,
+  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
+  SUBSCRIPTION_STORAGE_KEY,
+} from "../../utils/subscriptionRecords";
+import { PLAN_DASHBOARDS } from "../../utils/planModuleInventory";
 import "./OrganizationDetails.css";
 
-const organizationStatuses = ["Active", "Suspended", "Pending"];
-
-const initialOrganizations = [
-  { id: "ORG-001", name: "Acme Technologies", industry: "Information Technology", contact: "Rahul Sharma", email: "rahul@acme.com", phone: "+91 9876543210", website: "www.acme.com", address: "Hitech City, Hyderabad, Telangana", employees: 245, activeUsers: 220, plan: "Enterprise", billing: "Annual", status: "Active", modules: ["HR Management", "Payroll", "Attendance", "Recruitment"], date: "2026-10-12" },
-  { id: "ORG-002", name: "Bluewave Solutions", industry: "Software Development", contact: "Priya Reddy", email: "priya@bluewave.com", phone: "+91 9876543211", website: "www.bluewave.com", address: "Whitefield, Bangalore, Karnataka", employees: 120, activeUsers: 108, plan: "Professional", billing: "Annual", status: "Active", modules: ["HR Management", "Attendance", "Recruitment"], date: "2026-10-18" },
-  { id: "ORG-003", name: "Nova Systems", industry: "Manufacturing", contact: "Arjun Kumar", email: "arjun@nova.com", phone: "+91 9876543212", website: "www.novasystems.com", address: "Guindy, Chennai, Tamil Nadu", employees: 45, activeUsers: 30, plan: "Starter", billing: "Monthly", status: "Suspended", modules: ["HR Management", "Attendance"], date: "2026-10-25" },
-  { id: "ORG-004", name: "Vertex Digital", industry: "Digital Services", contact: "Sneha Rao", email: "sneha@vertex.com", phone: "+91 9876543213", website: "www.vertexdigital.com", address: "Andheri, Mumbai, Maharashtra", employees: 310, activeUsers: 295, plan: "Enterprise", billing: "Annual", status: "Active", modules: ["HR Management", "Payroll", "Attendance", "Recruitment", "Performance"], date: "2026-11-02" },
-  { id: "ORG-005", name: "Cloudbridge Pvt Ltd", industry: "Consulting", contact: "Kiran Patel", email: "kiran@cloudbridge.com", phone: "+91 9876543214", website: "www.cloudbridge.com", address: "Hinjewadi, Pune, Maharashtra", employees: 85, activeUsers: 0, plan: "Professional", billing: "Monthly", status: "Pending", modules: ["HR Management", "Attendance"], date: "2026-11-10" },
-];
-
-const initialBranches = [
-  { id: "BR-001", name: "Hyderabad Head Office", orgId: "ORG-001", code: "ACM-HYD", city: "Hyderabad", address: "4th Floor, Cyber Towers, Hitech City, Hyderabad, Telangana 500081", manager: "Rahul Sharma", email: "hyderabad@acme.com", phone: "+91 9876500001", employees: 100, status: "Active" },
-  { id: "BR-002", name: "Bangalore Branch", orgId: "ORG-001", code: "ACM-BLR", city: "Bangalore", address: "27, Whitefield Main Road, Bangalore, Karnataka 560066", manager: "Amit Kumar", email: "bangalore@acme.com", phone: "+91 9876500002", employees: 65, status: "Active" },
-  { id: "BR-003", name: "Chennai Branch", orgId: "ORG-001", code: "ACM-CHN", city: "Chennai", address: "18, Guindy Industrial Estate, Chennai, Tamil Nadu 600032", manager: "Priya Rao", email: "chennai@acme.com", phone: "+91 9876500003", employees: 80, status: "Active" },
-  { id: "BR-004", name: "Bangalore Office", orgId: "ORG-002", code: "BLW-BLR", city: "Bangalore", address: "12, Whitefield IT Park, Bangalore, Karnataka 560066", manager: "Priya Reddy", email: "blr@bluewave.com", phone: "+91 9876500004", employees: 120, status: "Active" },
-  { id: "BR-005", name: "Chennai Factory", orgId: "ORG-003", code: "NVA-CHN", city: "Chennai", address: "8, Guindy Industrial Estate, Chennai, Tamil Nadu 600032", manager: "Arjun Kumar", email: "factory@nova.com", phone: "+91 9876500005", employees: 45, status: "Inactive" },
-  { id: "BR-006", name: "Mumbai Office", orgId: "ORG-004", code: "VTX-MUM", city: "Mumbai", address: "17, Andheri East, Mumbai, Maharashtra 400069", manager: "Sneha Rao", email: "mumbai@vertex.com", phone: "+91 9876500006", employees: 150, status: "Active" },
-  { id: "BR-007", name: "Pune Office", orgId: "ORG-005", code: "CLD-PUN", city: "Pune", address: "21, Hinjewadi Phase 1, Pune, Maharashtra 411057", manager: "Kiran Patel", email: "pune@cloudbridge.com", phone: "+91 9876500007", employees: 85, status: "Pending" },
-  { id: "BR-008", name: "Mumbai Development Center", orgId: "ORG-004", code: "VTX-MDC", city: "Mumbai", address: "9, Powai Lake Road, Mumbai, Maharashtra 400076", manager: "Rohit Mehta", email: "powai@vertex.com", phone: "+91 9876500008", employees: 90, status: "Active" },
-  { id: "BR-009", name: "Hyderabad Operations Center", orgId: "ORG-004", code: "VTX-HYD", city: "Hyderabad", address: "3, Gachibowli Road, Hyderabad, Telangana 500032", manager: "Ananya Reddy", email: "hyd.ops@vertex.com", phone: "+91 9876500009", employees: 70, status: "Active" },
-];
-
-const initialDepartments = [
-  { id: "DEP-001", name: "Human Resources", code: "ACM-HR", orgId: "ORG-001", branchId: "BR-001", head: "Rahul Sharma", email: "hr@acme.com", employees: 25, parentId: "", status: "Active" },
-  { id: "DEP-002", name: "Engineering", code: "ACM-ENG", orgId: "ORG-001", branchId: "BR-002", head: "Amit Kumar", email: "engineering@acme.com", employees: 100, parentId: "", status: "Active" },
-  { id: "DEP-003", name: "Finance", code: "ACM-FIN", orgId: "ORG-001", branchId: "BR-001", head: "Priya Rao", email: "finance@acme.com", employees: 20, parentId: "", status: "Active" },
-  { id: "DEP-004", name: "Development", code: "BLW-DEV", orgId: "ORG-002", branchId: "BR-004", head: "Priya Reddy", email: "dev@bluewave.com", employees: 65, parentId: "", status: "Active" },
-  { id: "DEP-005", name: "Quality Assurance", code: "BLW-QA", orgId: "ORG-002", branchId: "BR-004", head: "Arun Das", email: "qa@bluewave.com", employees: 30, parentId: "DEP-004", status: "Active" },
-  { id: "DEP-006", name: "Production", code: "NVA-PRD", orgId: "ORG-003", branchId: "BR-005", head: "Arjun Kumar", email: "production@nova.com", employees: 25, parentId: "", status: "Inactive" },
-  { id: "DEP-007", name: "Marketing", code: "VTX-MKT", orgId: "ORG-004", branchId: "BR-006", head: "Sneha Rao", email: "marketing@vertex.com", employees: 40, parentId: "", status: "Active" },
-  { id: "DEP-008", name: "Consulting", code: "CLD-CON", orgId: "ORG-005", branchId: "BR-007", head: "Kiran Patel", email: "consulting@cloudbridge.com", employees: 35, parentId: "", status: "Pending" },
-  { id: "DEP-009", name: "Payroll", code: "ACM-PAY", orgId: "ORG-001", branchId: "BR-001", head: "Neha Sharma", email: "payroll@acme.com", employees: 18, parentId: "DEP-001", status: "Active" },
-  { id: "DEP-010", name: "Customer Support", code: "VTX-CS", orgId: "ORG-004", branchId: "BR-008", head: "Rohit Mehta", email: "support@vertex.com", employees: 35, parentId: "", status: "Active" },
-  { id: "DEP-011", name: "Operations", code: "VTX-OPS", orgId: "ORG-004", branchId: "BR-009", head: "Ananya Reddy", email: "operations@vertex.com", employees: 50, parentId: "", status: "Active" },
-  { id: "DEP-012", name: "Research and Development", code: "NVA-RND", orgId: "ORG-003", branchId: "BR-005", head: "Arjun Kumar", email: "rnd@nova.com", employees: 12, parentId: "", status: "Active" },
-];
+const organizationStatuses = ["Active", "Suspended", "Pending", "Rejected"];
 
 const makeId = (prefix, records) => {
   const max = records.reduce((highest, record) => {
@@ -74,13 +52,88 @@ const downloadOrganizationReport = (organization, branches, departments) => {
   const relatedBranches = branches.filter((branch) => branch.orgId === organization.id);
   const relatedDepartments = departments.filter((department) => department.orgId === organization.id);
   downloadPdf(`${organization.id}-organization-report.pdf`, `${organization.name} Organization Report`, [
-    { heading: "Organization profile", rows: Object.entries({ "Organization ID": organization.id, Industry: organization.industry, "Contact person": organization.contact, Email: organization.email, Phone: organization.phone, Website: organization.website, Address: organization.address, "Subscription plan": organization.plan, Billing: organization.billing, Status: organization.status, Employees: organization.employees, "Active users": organization.activeUsers, "Registration date": formatDate(organization.date) }).map(([label, value]) => ({ label, value })) },
+    { heading: "Organization profile", rows: Object.entries({ "Organization ID": organization.id, Industry: organization.industry, "Contact person": organization.contact, Email: organization.email, Phone: organization.phone, Website: organization.website, Address: organization.address, "Subscription plan": organization.plan, "Subscription status": organization.subscriptionStatus, "Selected dashboards": organization.dashboards.join(", ") || "None", Status: organization.status, Employees: organization.employees === "" ? "Not available" : organization.employees, "Registration date": organization.date ? formatDate(organization.date) : "Not available" }).map(([label, value]) => ({ label, value })) },
     { heading: "Branches", rows: relatedBranches.length ? relatedBranches.map((branch) => `${branch.name} (${branch.id}) · ${branch.city} · ${branch.status} · ${branch.employees} employees`) : ["No branches assigned."] },
     { heading: "Departments", rows: relatedDepartments.length ? relatedDepartments.map((department) => `${department.name} (${department.id}) · ${department.code} · ${department.status} · ${department.employees} employees`) : ["No departments assigned."] },
   ], { reportTitle: "ORGANIZATION REPORT", subtitle: `${organization.name} | Organization ID: ${organization.id}` });
 };
-const readStored = (key, fallback) => { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
-const organizationForm = (organization) => ({ name: organization.name, industry: organization.industry, contact: organization.contact, email: organization.email, phone: organization.phone, website: organization.website, address: organization.address, plan: organization.plan, billing: organization.billing, status: organization.status });
+const readStoredRecords = (key) => {
+  try {
+    const value = localStorage.getItem(key);
+    if (!value) return [];
+    const records = JSON.parse(value);
+    if (!Array.isArray(records)) throw new Error(`Stored records for ${key} must be an array.`);
+    return records;
+  } catch (error) {
+    console.error(`Unable to read organization structure records from ${key}.`, error);
+    return [];
+  }
+};
+
+const migrateOrganizationReferences = (records, tenants) => {
+  let changed = false;
+  const normalized = records.map((record) => {
+    const reference = record.tenantId || record.orgId || record.organizationId || record.organization;
+    const tenantId = resolveTenantId(reference, tenants);
+    if (!tenantId || (record.orgId === tenantId && record.tenantId === tenantId)) return record;
+    changed = true;
+    return { ...record, orgId: tenantId, tenantId };
+  });
+  return { records: normalized, changed };
+};
+
+const getOrganizationRecords = (tenants, subscriptions) =>
+  tenants.map((tenant) => {
+    const related = subscriptions.filter((record) => record.tenantId === tenant.id);
+    const subscription = related.find((record) => record.status === "Active") ||
+      related.find((record) => record.status === "Pending");
+    const employeeCount = subscription?.employeeCount ??
+      tenant.employeeCount ??
+      tenant.employees ??
+      tenant.users;
+    const selectedDashboards = Array.isArray(subscription?.selectedDashboardIds)
+      ? subscription.selectedDashboardIds
+        .map((id) => PLAN_DASHBOARDS.find((dashboard) => dashboard.id === id)?.label)
+        .filter(Boolean)
+      : [];
+    return {
+      id: tenant.id,
+      name: tenant.name,
+      industry: tenant.industry || "",
+      contact: tenant.contact || tenant.contactPerson || "",
+      email: tenant.email || "",
+      phone: tenant.phone || tenant.phoneNumber || "",
+      website: tenant.website || "",
+      location: tenant.location || "",
+      address: tenant.companyAddress || tenant.address || "",
+      employees: employeeCount ?? "",
+      activeUsers: tenant.activeUsers ?? "",
+      plan: subscription?.plan || "Not Subscribed",
+      dashboards: selectedDashboards,
+      billing: subscription?.billing || "",
+      subscriptionStatus: subscription?.status === "Active"
+        ? "Active Subscription"
+        : subscription
+          ? "Pending Subscription"
+          : tenant.subscriptionStatus || "Pending Subscription",
+      status: tenant.status || "Pending",
+      modules: subscription?.status === "Active" && Array.isArray(subscription.entitlements)
+        ? subscription.entitlements
+        : [],
+      date: tenant.date || tenant.createdAt || "",
+    };
+  });
+
+const organizationForm = (organization) => ({
+  name: organization.name,
+  industry: organization.industry,
+  contact: organization.contact,
+  email: organization.email,
+  phone: organization.phone,
+  website: organization.website,
+  location: organization.location,
+  address: organization.address,
+});
 
 function OrganizationOverview({ organizations, branches, departments, onView, onEdit, onRelated, search, setSearch, statusFilter, setStatusFilter }) {
   const [openMenu, setOpenMenu] = useState(null);
@@ -106,9 +159,9 @@ function OrganizationOverview({ organizations, branches, departments, onView, on
     <section className="org-panel" id="organization-records">
       <div className="org-panel-heading"><div><h2>Registered Organizations</h2><p>Manage company profiles, subscriptions and organization structure.</p></div><span className="org-count">{visible.length} Records</span></div>
       <div className="org-toolbar"><label className="org-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search organization, ID, industry, contact..." /></label><label className="org-filter"><Filter size={16} /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="All">All Status</option>{organizationStatuses.map((status) => <option key={status}>{status}</option>)}</select></label></div>
-      <div className="org-table-wrapper"><table className="org-table"><thead><tr><th>Organization Name</th><th>Organization ID</th><th>Industry</th><th>Contact Person</th><th>Email</th><th>Employees</th><th>Branches</th><th>Departments</th><th>Plan</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        {visible.map((org) => <tr key={org.id}><td><strong className="org-primary">{org.name}</strong><small>{org.website}</small></td><td className="org-code">{org.id}</td><td>{org.industry}</td><td>{org.contact}</td><td>{org.email}</td><td>{org.employees}</td><td>{orgBranches(org.id)}</td><td>{orgDepartments(org.id)}</td><td><span className="org-plan">{org.plan}</span></td><td><span className={`org-status ${org.status.toLowerCase()}`}>{org.status}</span></td><td><div className="org-row-actions"><button className="org-icon-btn" aria-label={`Actions for ${org.name}`} onClick={() => setOpenMenu(openMenu === org.id ? null : org.id)}><MoreVertical size={17} /></button>{openMenu === org.id && <div className="org-action-menu"><button onClick={() => onView(org)}><Eye size={14} /> View details</button><button onClick={() => onEdit(org)}><Pencil size={14} /> Edit organization</button><button onClick={() => downloadOrganizationReport(org)}><Download size={14} /> Download report</button><button onClick={() => onRelated(org, "branches")}>View branches ({orgBranches(org.id)})</button><button onClick={() => onRelated(org, "departments")}>View departments ({orgDepartments(org.id)})</button></div>}</div></td></tr>)}
-        {!visible.length && <tr><td colSpan="11" className="org-empty">No organizations match the current search and filters.</td></tr>}
+      <div className="org-table-wrapper"><table className="org-table"><thead><tr><th>Organization Name</th><th>Organization ID</th><th>Industry</th><th>Contact Person</th><th>Email</th><th>Employees</th><th>Branches</th><th>Departments</th><th>Plan</th><th>Selected Dashboards</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        {visible.map((org) => <tr key={org.id}><td><strong className="org-primary">{org.name}</strong><small>{org.website}</small></td><td className="org-code">{org.id}</td><td>{org.industry}</td><td>{org.contact}</td><td>{org.email}</td><td>{org.employees || "Not available"}</td><td>{orgBranches(org.id)}</td><td>{orgDepartments(org.id)}</td><td><span className="org-plan">{org.plan}</span></td><td>{org.dashboards.length ? org.dashboards.join(", ") : "None"}</td><td><span className={`org-status ${org.status.toLowerCase()}`}>{org.status}</span></td><td><div className="org-row-actions"><button className="org-icon-btn" aria-label={`Actions for ${org.name}`} onClick={() => setOpenMenu(openMenu === org.id ? null : org.id)}><MoreVertical size={17} /></button>{openMenu === org.id && <div className="org-action-menu"><button onClick={() => onView(org)}><Eye size={14} /> View details</button><button onClick={() => onEdit(org)}><Pencil size={14} /> Edit organization</button><button onClick={() => downloadOrganizationReport(org)}><Download size={14} /> Download report</button><button onClick={() => onRelated(org, "branches")}>View branches ({orgBranches(org.id)})</button><button onClick={() => onRelated(org, "departments")}>View departments ({orgDepartments(org.id)})</button></div>}</div></td></tr>)}
+        {!visible.length && <tr><td colSpan="12" className="org-empty">No organizations match the current search and filters.</td></tr>}
       </tbody></table></div>
     </section>
   </>;
@@ -118,7 +171,58 @@ function OrganizationModal({ organization, onClose, onEdit, branches, department
   if (!organization) return null;
   const orgBranches = branches.filter((branch) => branch.orgId === organization.id);
   const orgDepartments = departments.filter((department) => department.orgId === organization.id);
-  return <div className="org-modal-overlay" onClick={onClose}><div className="org-modal org-details-modal" onClick={(event) => event.stopPropagation()}><div className="org-modal-header"><div><span className="org-eyebrow">ORGANIZATION PROFILE</span><h2>{organization.name}</h2><p>{organization.id} · Registered {formatDate(organization.date)}</p></div><button className="org-modal-close" onClick={onClose}>×</button></div><div className="org-detail-section"><h3>Contact and registration</h3><div className="org-detail-grid"><div><span>Contact Person</span><strong>{organization.contact}</strong></div><div><span>Email</span><strong>{organization.email}</strong></div><div><span>Phone</span><strong>{organization.phone}</strong></div><div><span>Website</span><strong>{organization.website}</strong></div><div className="org-detail-full"><span>Company Address</span><strong>{organization.address}</strong></div></div></div><div className="org-detail-section"><h3>Subscription and structure</h3><div className="org-usage-grid"><div><span>Subscription</span><strong>{organization.plan} · {organization.billing}</strong></div><div><span>Users</span><strong>{organization.activeUsers} active / {organization.employees} employees</strong></div><div><span>Branches</span><strong>{orgBranches.length}</strong></div><div><span>Departments</span><strong>{orgDepartments.length}</strong></div></div><p className="org-related-summary">{orgBranches.length} locations and {orgDepartments.length} departments are linked to this company.</p></div><div className="org-detail-section"><h3>Enabled HRMS modules</h3><div className="org-module-list">{organization.modules.map((module) => <span key={module}>{module}</span>)}</div></div><div className="org-modal-footer"><button className="org-primary-btn" onClick={() => downloadOrganizationReport(organization, branches, departments)}><Download size={16} /> Download report</button><button className="org-primary-btn" onClick={() => onEdit(organization)}>Edit profile</button></div></div></div>;
+  const employees = organization.employees === "" ? "Not available" : organization.employees;
+  return (
+    <div className="org-modal-overlay" onClick={onClose}>
+      <div className="org-modal org-details-modal" onClick={(event) => event.stopPropagation()}>
+        <div className="org-modal-header">
+          <div>
+            <span className="org-eyebrow">ORGANIZATION PROFILE</span>
+            <h2>{organization.name}</h2>
+            <p>{organization.id}{organization.date ? ` · Registered ${formatDate(organization.date)}` : ""}</p>
+          </div>
+          <button className="org-modal-close" onClick={onClose}>×</button>
+        </div>
+        <div className="org-detail-section">
+          <h3>Contact and registration</h3>
+          <div className="org-detail-grid">
+            <div><span>Contact Person</span><strong>{organization.contact || "Not provided"}</strong></div>
+            <div><span>Email</span><strong>{organization.email || "Not provided"}</strong></div>
+            <div><span>Phone</span><strong>{organization.phone || "Not provided"}</strong></div>
+            <div><span>Location</span><strong>{organization.location || "Not provided"}</strong></div>
+            <div><span>Website</span><strong>{organization.website || "Not provided"}</strong></div>
+            <div className="org-detail-full"><span>Company Address</span><strong>{organization.address || "Not provided"}</strong></div>
+            <div><span>Organization Status</span><strong>{organization.status}</strong></div>
+          </div>
+        </div>
+        <div className="org-detail-section">
+          <h3>Subscription and structure</h3>
+          <div className="org-usage-grid">
+            <div><span>Subscription Plan</span><strong>{organization.plan}</strong></div>
+            <div><span>Billing Cycle</span><strong>{organization.billing || "—"}</strong></div>
+            <div><span>Subscription Status</span><strong>{organization.subscriptionStatus}</strong></div>
+            <div><span>Employees</span><strong>{employees}</strong></div>
+            <div><span>Selected Dashboards</span><strong>{organization.dashboards.join(", ") || "None"}</strong></div>
+            <div><span>Branches</span><strong>{orgBranches.length}</strong></div>
+            <div><span>Departments</span><strong>{orgDepartments.length}</strong></div>
+          </div>
+          <p className="org-related-summary">{orgBranches.length} locations and {orgDepartments.length} departments are linked to this company.</p>
+        </div>
+        <div className="org-detail-section">
+          <h3>Enabled HRMS modules</h3>
+          <div className="org-module-list">
+            {organization.modules.length
+              ? organization.modules.map((module) => <span key={module}>{module}</span>)
+              : <span>No active subscription entitlements.</span>}
+          </div>
+        </div>
+        <div className="org-modal-footer">
+          <button className="org-primary-btn" onClick={() => downloadOrganizationReport(organization, branches, departments)}><Download size={16} /> Download report</button>
+          <button className="org-primary-btn" onClick={() => onEdit(organization)}>Edit profile</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function BranchManagement({ organizations, branches, departments, organizationFilterId, onClearOrganizationFilter, onSave, onDelete, onNotify }) {
@@ -224,20 +328,98 @@ function DepartmentForm({ form, setForm, editing, organizations, branches, depar
 export default function OrganizationDetails() {
   const [searchParams] = useSearchParams();
   const requestedStatus = searchParams.get("status");
-  const [organizations, setOrganizations] = useState(() => readStored("hrms-organizations", initialOrganizations));
-  const [branches, setBranches] = useState(() => readStored("hrms-branches", initialBranches));
-  const [departments, setDepartments] = useState(() => readStored("hrms-departments", initialDepartments));
+  const [tenantRecords, setTenantRecords] = useState(readTenantRecords);
+  const [subscriptionRecords, setSubscriptionRecords] = useState(() => {
+    try {
+      return readSubscriptionRecords();
+    } catch (error) {
+      console.error("Unable to read subscriptions for organization details.", error);
+      return [];
+    }
+  });
+  const [branches, setBranches] = useState(() =>
+    migrateOrganizationReferences(readStoredRecords("hrms-branches"), readTenantRecords()).records
+  );
+  const [departments, setDepartments] = useState(() =>
+    migrateOrganizationReferences(readStoredRecords("hrms-departments"), readTenantRecords()).records
+  );
+  const organizations = useMemo(
+    () => getOrganizationRecords(tenantRecords, subscriptionRecords),
+    [tenantRecords, subscriptionRecords]
+  );
   const [activeTab, setActiveTab] = useState("Overview"); const [search, setSearch] = useState(() => searchParams.get("search") || ""); const [statusFilter, setStatusFilter] = useState(() => { const status = requestedStatus?.toLowerCase(); return ["active", "pending", "suspended"].includes(status) ? status[0].toUpperCase() + status.slice(1) : "All"; });
   const [selectedOrganization, setSelectedOrganization] = useState(null); const [editingOrganization, setEditingOrganization] = useState(null); const [organizationFormState, setOrganizationFormState] = useState({}); const [relatedOrganizationId, setRelatedOrganizationId] = useState(null); const [toast, setToast] = useState("");
-  useEffect(() => localStorage.setItem("hrms-organizations", JSON.stringify(organizations)), [organizations]); useEffect(() => localStorage.setItem("hrms-branches", JSON.stringify(branches)), [branches]); useEffect(() => localStorage.setItem("hrms-departments", JSON.stringify(departments)), [departments]);
+  useEffect(() => localStorage.setItem("hrms-branches", JSON.stringify(branches)), [branches]); useEffect(() => localStorage.setItem("hrms-departments", JSON.stringify(departments)), [departments]);
+  useEffect(() => {
+    const refreshTenants = () => {
+      const tenants = readTenantRecords();
+      setTenantRecords(tenants);
+      setBranches((current) => migrateOrganizationReferences(current, tenants).records);
+      setDepartments((current) => migrateOrganizationReferences(current, tenants).records);
+    };
+    const refreshSubscriptions = () => {
+      try {
+        setSubscriptionRecords(readSubscriptionRecords());
+      } catch (error) {
+        console.error("Unable to refresh subscriptions for organization details.", error);
+      }
+    };
+    const handleStorage = (event) => {
+      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
+      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
+    };
+    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
   useEffect(() => { if (toast) { const timer = window.setTimeout(() => setToast(""), 3200); return () => window.clearTimeout(timer); } }, [toast]);
   useEffect(() => { const status = searchParams.get("status")?.toLowerCase(); setSearch(searchParams.get("search") || ""); if (["active", "pending", "suspended"].includes(status)) setStatusFilter(status[0].toUpperCase() + status.slice(1)); }, [searchParams]);
   const branchCount = branches.length; const departmentCount = departments.length;
   const selectTab = (tab) => { setActiveTab(tab); setSearch(""); setStatusFilter("All"); if (tab === "Overview") setRelatedOrganizationId(null); };
   const viewOrganization = (organization) => setSelectedOrganization(organization);
   const editOrganization = (organization) => { setSelectedOrganization(null); setEditingOrganization(organization); setOrganizationFormState(organizationForm(organization)); };
-  const saveOrganization = (event) => { event.preventDefault(); setOrganizations((current) => current.map((org) => org.id === editingOrganization.id ? { ...org, ...organizationFormState } : org)); setEditingOrganization(null); setToast("Organization profile updated successfully."); notifySaveSuccess("Organization profile updated successfully."); };
-  const updateRecord = (record, type) => { const setter = type === "branch" ? setBranches : setDepartments; setter((current) => current.some((item) => item.id === record.id) ? current.map((item) => item.id === record.id ? record : item) : [...current, record]); };
+  const saveOrganization = (event) => {
+    event.preventDefault();
+    const nextTenants = tenantRecords.map((tenant) =>
+      tenant.id === editingOrganization.id
+        ? {
+            ...tenant,
+            name: organizationFormState.name.trim(),
+            industry: organizationFormState.industry.trim(),
+            contact: organizationFormState.contact.trim(),
+            contactPerson: organizationFormState.contact.trim(),
+            email: organizationFormState.email.trim(),
+            phone: organizationFormState.phone.trim(),
+            website: organizationFormState.website.trim(),
+            location: organizationFormState.location.trim(),
+            address: organizationFormState.address.trim(),
+            companyAddress: organizationFormState.address.trim(),
+          }
+        : tenant
+    );
+    try {
+      saveTenantRecords(nextTenants);
+      setTenantRecords(nextTenants);
+      setEditingOrganization(null);
+      setToast("Organization profile updated successfully.");
+      notifySaveSuccess("Organization profile updated successfully.");
+    } catch (error) {
+      console.error("Unable to save organization profile to the tenant store.", error);
+      setToast("Organization profile could not be saved.");
+    }
+  };
+  const updateRecord = (record, type) => {
+    const setter = type === "branch" ? setBranches : setDepartments;
+    const normalized = { ...record, tenantId: record.orgId };
+    setter((current) => current.some((item) => item.id === normalized.id)
+      ? current.map((item) => item.id === normalized.id ? normalized : item)
+      : [...current, normalized]);
+  };
   const notify = (message) => { setToast(message); notifySaveSuccess(message); };
   const related = (organization, type) => { setActiveTab(type === "branches" ? "Total Branches" : "Total Departments"); setRelatedOrganizationId(organization.id); setSearch(""); setStatusFilter("All"); setSelectedOrganization(null); };
   const clearRelatedOrganization = () => { setRelatedOrganizationId(null); setSearch(""); setStatusFilter("All"); };
@@ -246,4 +428,35 @@ export default function OrganizationDetails() {
   return <div className="org-page"><div className="org-heading"><div><p>Manage companies, locations and the department structure of your HRMS platform.</p></div></div><div className="org-pill-nav"><button type="button" className={`org-pill sa-pill-kpi ${activeTab === "Overview" ? "active" : ""}`} onClick={() => selectTab("Overview")}><Building2 size={15} /> Overview</button><button type="button" className={`org-pill sa-pill-kpi ${activeTab === "Total Branches" ? "active" : ""}`} onClick={() => selectTab("Total Branches")}><GitBranch size={15} /> Total Branches <small>{branchCount}</small></button><button type="button" className={`org-pill sa-pill-kpi ${activeTab === "Total Departments" ? "active" : ""}`} onClick={() => selectTab("Total Departments")}><Layers3 size={15} /> Total Departments <small>{departmentCount}</small></button></div>{view}{selectedOrganization && <OrganizationModal organization={selectedOrganization} branches={branches} departments={departments} onClose={() => setSelectedOrganization(null)} onEdit={editOrganization} />}{editingOrganization && <OrganizationEditModal organization={editingOrganization} form={organizationFormState} setForm={setOrganizationFormState} onSave={saveOrganization} onClose={() => setEditingOrganization(null)} />}{toast && <div className="org-toast" role="status">{toast}</div>}</div>;
 }
 
-function OrganizationEditModal({ organization, form, setForm, onSave, onClose }) { const update = (key, value) => setForm((current) => ({ ...current, [key]: value })); return <div className="org-modal-overlay" onClick={onClose}><form className="org-modal org-edit-modal" onSubmit={onSave} onClick={(event) => event.stopPropagation()}><div className="org-modal-header"><div><span className="org-eyebrow">ORGANIZATION MANAGEMENT</span><h2>Edit Organization</h2><p>{organization.id} · Update company profile and contact information.</p></div><button type="button" className="org-modal-close" onClick={onClose}>×</button></div><div className="org-form-grid"><label>Organization Name<input value={form.name} onChange={(event) => update("name", event.target.value)} required /></label><label>Industry<input value={form.industry} onChange={(event) => update("industry", event.target.value)} required /></label><label>Contact Person<input value={form.contact} onChange={(event) => update("contact", event.target.value)} required /></label><label>Email<input type="email" value={form.email} onChange={(event) => update("email", event.target.value)} required /></label><label>Phone<input value={form.phone} onChange={(event) => update("phone", event.target.value)} required /></label><label>Website<input value={form.website} onChange={(event) => update("website", event.target.value)} /></label><label className="org-form-full">Company Address<textarea value={form.address} onChange={(event) => update("address", event.target.value)} rows="3" required /></label><label>Subscription Plan<select value={form.plan} onChange={(event) => update("plan", event.target.value)}><option>Starter</option><option>Professional</option><option>Enterprise</option></select></label><label>Organization Status<select value={form.status} onChange={(event) => update("status", event.target.value)}><option>Active</option><option>Suspended</option><option>Pending</option></select></label></div><div className="org-modal-footer"><button type="button" className="org-cancel-btn" onClick={onClose}>Cancel</button><button className="org-primary-btn" type="submit">Save Changes</button></div></form></div>; }
+function OrganizationEditModal({ organization, form, setForm, onSave, onClose }) {
+  const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  return (
+    <div className="org-modal-overlay" onClick={onClose}>
+      <form className="org-modal org-edit-modal" onSubmit={onSave} onClick={(event) => event.stopPropagation()}>
+        <div className="org-modal-header">
+          <div>
+            <span className="org-eyebrow">ORGANIZATION MANAGEMENT</span>
+            <h2>Edit Organization</h2>
+            <p>{organization.id} · Update company profile and contact information.</p>
+          </div>
+          <button type="button" className="org-modal-close" onClick={onClose}>×</button>
+        </div>
+        <div className="org-form-grid">
+          <label>Organization Name<input value={form.name} onChange={(event) => update("name", event.target.value)} required /></label>
+          <label>Industry<input value={form.industry} onChange={(event) => update("industry", event.target.value)} /></label>
+          <label>Contact Person<input value={form.contact} onChange={(event) => update("contact", event.target.value)} /></label>
+          <label>Email<input type="email" value={form.email} onChange={(event) => update("email", event.target.value)} /></label>
+          <label>Phone<input value={form.phone} onChange={(event) => update("phone", event.target.value)} /></label>
+          <label>Location<input value={form.location} onChange={(event) => update("location", event.target.value)} /></label>
+          <label>Website<input value={form.website} onChange={(event) => update("website", event.target.value)} /></label>
+          <label className="org-form-full">Company Address<textarea value={form.address} onChange={(event) => update("address", event.target.value)} rows="3" /></label>
+        </div>
+        <p className="org-related-summary">Subscription plans and organization status are managed by Subscription Details and Tenant Management.</p>
+        <div className="org-modal-footer">
+          <button type="button" className="org-cancel-btn" onClick={onClose}>Cancel</button>
+          <button className="org-primary-btn" type="submit">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  );
+}

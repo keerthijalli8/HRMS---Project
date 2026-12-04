@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -28,184 +28,22 @@ import {
 } from "lucide-react";
 import "./UsageAnalytics.css";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
+import {
+  readTenantRecords,
+  TENANT_RECORDS_UPDATED_EVENT,
+  TENANT_STORAGE_KEY,
+} from "../../utils/licenseKeys";
+import {
+  readSubscriptionRecords,
+  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
+  SUBSCRIPTION_STORAGE_KEY,
+} from "../../utils/subscriptionRecords";
 
-// Frontend demonstration data.
-// Replace with real API data when backend integration is ready.
-const usageData = [
-  {
-    id: 1,
-    company: "ABC Technologies",
-    employees: 120,
-    storage: 4.2,
-    activity: "High",
-    module: "Payroll",
-    lastActivity: "2026-11-23T10:30:00",
-    plan: "Professional",
-    apiRequests: 12500,
-    apiLimit: 20000,
-    apiResponseTime: 142,
-    serverUptime: 99.99,
-    errorRate: 0.12,
-    requestsPerMinute: 480,
-    storageLimit: 10,
-    activeUsers: 98,
-    sessions: 1560,
-    status: "Active"
-  },
-  {
-    id: 2,
-    company: "XYZ Solutions",
-    employees: 85,
-    storage: 2.8,
-    activity: "Medium",
-    module: "Attendance",
-    lastActivity: "2026-11-22T16:15:00",
-    plan: "Starter",
-    apiRequests: 7800,
-    apiLimit: 10000,
-    apiResponseTime: 185,
-    serverUptime: 99.96,
-    errorRate: 0.38,
-    requestsPerMinute: 1250,
-    storageLimit: 5,
-    activeUsers: 52,
-    sessions: 920,
-    status: "Active"
-  },
-  {
-    id: 3,
-    company: "Global Systems",
-    employees: 340,
-    storage: 8.5,
-    activity: "High",
-    module: "Employee Management",
-    lastActivity: "2026-11-21T11:00:00",
-    plan: "Enterprise",
-    apiRequests: 32500,
-    apiLimit: 50000,
-    apiResponseTime: 228,
-    serverUptime: 99.91,
-    errorRate: 0.74,
-    requestsPerMinute: 2180,
-    storageLimit: 20,
-    activeUsers: 280,
-    sessions: 4200,
-    status: "Active"
-  },
-  {
-    id: 4,
-    company: "Bright Solutions",
-    employees: 65,
-    storage: 1.5,
-    activity: "Low",
-    module: "Leave Management",
-    lastActivity: "2026-11-20T09:45:00",
-    plan: "Starter",
-    apiRequests: 3200,
-    apiLimit: 10000,
-    apiResponseTime: 185,
-    serverUptime: 99.94,
-    errorRate: 0.16,
-    requestsPerMinute: 1090,
-    storageLimit: 5,
-    activeUsers: 21,
-    sessions: 360,
-    status: "Active"
-  }
-];
-
-const monthlyTrends = [
-  { month: "Jun", users: 300, api: 24000, storage: 9.5 },
-  { month: "Jul", users: 340, api: 31000, storage: 10.4 },
-  { month: "Aug", users: 365, api: 35000, storage: 11.6 },
-  { month: "Sep", users: 390, api: 42000, storage: 12.9 },
-  { month: "Oct", users: 420, api: 48000, storage: 14.3 },
-  { month: "Nov", users: 451, api: 56000, storage: 17 }
-];
-
-const moduleUsage = [
-  { name: "Employee Management", usage: 92, users: 415, lastActivity: "2026-11-23T10:30:00" },
-  { name: "Attendance", usage: 86, users: 388, lastActivity: "2026-11-22T16:15:00" },
-  { name: "Payroll", usage: 81, users: 365, lastActivity: "2026-11-21T11:00:00" },
-  { name: "Leave Management", usage: 74, users: 334, lastActivity: "2026-11-20T09:45:00" },
-  { name: "Reports & Analytics", usage: 62, users: 280, lastActivity: "2026-11-19T13:15:00" },
-  { name: "Recruitment", usage: 48, users: 216, lastActivity: "2026-11-18T12:10:00" },
-  { name: "Performance", usage: 41, users: 185, lastActivity: "2026-11-17T09:20:00" }
-];
-
-const activityData = [
-  {
-    id: 1,
-    event: "API usage threshold reached",
-    company: "XYZ Solutions",
-    category: "API Usage",
-    severity: "Warning",
-    date: "2026-11-23T10:30:00"
-  },
-  {
-    id: 2,
-    event: "Monthly analytics generated",
-    company: "Global Systems",
-    category: "Reports",
-    severity: "Info",
-    date: "2026-11-22T16:15:00"
-  },
-  {
-    id: 3,
-    event: "Storage utilization updated",
-    company: "ABC Technologies",
-    category: "Storage",
-    severity: "Info",
-    date: "2026-11-21T11:00:00"
-  },
-  {
-    id: 4,
-    event: "User activity summary generated",
-    company: "Bright Solutions",
-    category: "Users",
-    severity: "Info",
-    date: "2026-11-20T09:45:00"
-  }
-];
-
-const monitoringMetrics = [
-  {
-    label: "API Response Time",
-    value: "185 ms",
-    detail: "Average response",
-    filter: "performance-response-time",
-    icon: Gauge,
-    status: "healthy",
-    statusLabel: "Healthy"
-  },
-  {
-    label: "Server Uptime",
-    value: "99.95%",
-    detail: "Rolling 30-day availability",
-    filter: "performance-server-uptime",
-    icon: Server,
-    status: "healthy",
-    statusLabel: "Healthy"
-  },
-  {
-    label: "Error Rate",
-    value: "0.35%",
-    detail: "Of requests",
-    filter: "performance-error-rate",
-    icon: AlertTriangle,
-    status: "healthy",
-    statusLabel: "Healthy"
-  },
-  {
-    label: "Requests Per Minute",
-    value: "1,250",
-    detail: "Current throughput",
-    filter: "performance-requests-per-minute",
-    icon: Activity,
-    status: "healthy",
-    statusLabel: "Healthy"
-  }
-];
+const usageData = [];
+const monthlyTrends = [];
+const moduleUsage = [];
+const activityData = [];
+const monitoringMetrics = [];
 
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -350,6 +188,10 @@ function ProgressRow({
 }
 
 function UsageTrend({ data, field, suffix = "" }) {
+  if (!data.length) {
+    return <p className="ua-empty-message">No usage trend data is available yet.</p>;
+  }
+
   const max = Math.max(1, ...data.map((item) => item[field]));
 
   return (
@@ -557,6 +399,8 @@ function UsageTable({ rows, onView, detailMode = "" }) {
 }
 
 export default function UsageAnalytics() {
+  const [tenantRecords, setTenantRecords] = useState(readTenantRecords);
+  const [subscriptionRecords, setSubscriptionRecords] = useState(readSubscriptionRecords);
   const [tab, setTab] = useState("overview");
   const [activeKpi, setActiveKpi] = useState(null);
   const [moduleNameFilter, setModuleNameFilter] = useState("");
@@ -584,13 +428,23 @@ export default function UsageAnalytics() {
   const [historySeverity, setHistorySeverity] = useState("All");
   const [historyStart, setHistoryStart] = useState("");
   const [historyEnd, setHistoryEnd] = useState("");
-  const [monitoringUpdatedAt] = useState(() =>
-    new Intl.DateTimeFormat("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short"
-    }).format(new Date())
-  );
 
+  useEffect(() => {
+    const refreshTenants = () => setTenantRecords(readTenantRecords());
+    const refreshSubscriptions = () => setSubscriptionRecords(readSubscriptionRecords());
+    const handleStorage = (event) => {
+      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
+      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
+    };
+    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
   const metrics = useMemo(() => {
     return usageData.reduce(
       (acc, item) => {
@@ -614,6 +468,17 @@ export default function UsageAnalytics() {
       }
     );
   }, []);
+  const topModule = moduleUsage.reduce((current, item) =>
+    !current || item.usage > current.usage ? item : current, null
+  );
+  const subscriptionPlanCounts = useMemo(() => {
+    const counts = new Map();
+    subscriptionRecords.forEach((record) => {
+      const plan = record.plan || "Unassigned";
+      counts.set(plan, (counts.get(plan) || 0) + 1);
+    });
+    return Array.from(counts, ([plan, count]) => ({ plan, count }));
+  }, [subscriptionRecords]);
 
   const filtered = useMemo(() => {
     const matchesKpi = (item) => {
@@ -1140,7 +1005,7 @@ export default function UsageAnalytics() {
           <div className="ua-stats ua-stats-four">
             <StatCard
               title="Total Organizations"
-              value={usageData.length}
+              value={tenantRecords.length}
               subtitle="Registered tenant records"
               icon={Building2}
               onClick={() => activateKpi("Total Organizations", "tenants")}
@@ -1350,6 +1215,9 @@ export default function UsageAnalytics() {
                   }}
                 />
               ))}
+              {!moduleUsage.length && (
+                <p className="ua-empty-message">No module usage records are available.</p>
+              )}
             </Panel>
 
             <Panel
@@ -1409,30 +1277,18 @@ export default function UsageAnalytics() {
               title="Subscription Distribution"
               icon={BarChart3}
             >
-              {[
-                "Starter",
-                "Professional",
-                "Enterprise"
-              ].map((plan) => (
+              {subscriptionPlanCounts.map(({ plan, count }) => (
                 <ProgressRow
                   key={plan}
                   label={plan}
-                  value={
-                    filtered.filter(
-                      (x) => x.plan === plan
-                    ).length
-                  }
-                  max={filtered.length}
-                  suffix=" tenants"
-                  onClick={() => {
-                    setSearch("");
-                    setActivityFilter("All");
-                    setPlanFilter(plan);
-                    setActiveKpi({ title: `Subscription plan: ${plan}`, filter: "all" });
-                    openTab("tenants");
-                  }}
+                  value={count}
+                  max={subscriptionRecords.length}
+                  suffix=" subscriptions"
                 />
               ))}
+              {!subscriptionPlanCounts.length && (
+                <p className="ua-empty-message">No subscription records are available.</p>
+              )}
             </Panel>
 
             <Panel
@@ -1451,6 +1307,9 @@ export default function UsageAnalytics() {
               }
             >
               <div className="ua-events">
+                {!activityData.length && (
+                  <p className="ua-empty-message">No analytics activity has been recorded.</p>
+                )}
                 {activityData.slice(0, 4).map((item) => (
                   <div
                     className="ua-event"
@@ -1489,7 +1348,7 @@ export default function UsageAnalytics() {
           <div className="ua-stats ua-stats-three">
             <StatCard
               title="Total Tenants"
-              value={usageData.length}
+              value={tenantRecords.length}
               subtitle="Registered organizations"
               icon={Building2}
               onClick={() => activateKpi("Total Tenants", "tenants")}
@@ -1663,8 +1522,8 @@ export default function UsageAnalytics() {
             />
             <StatCard
               title="Top Module"
-              value="Employee Management"
-              subtitle="Highest adoption"
+              value={topModule?.name || "—"}
+              subtitle={topModule ? "Highest recorded adoption" : "No module usage data"}
               icon={TrendingUp}
               onClick={() => {
                 setModuleNameFilter("Employee Management");
@@ -1674,8 +1533,8 @@ export default function UsageAnalytics() {
             />
             <StatCard
               title="Top Adoption"
-              value="92%"
-              subtitle="Employee Management"
+              value={topModule ? `${topModule.usage}%` : "—"}
+              subtitle={topModule?.name || "No module usage data"}
               icon={Gauge}
               onClick={() => {
                 setModuleNameFilter("high-adoption");
@@ -1702,6 +1561,9 @@ export default function UsageAnalytics() {
                 }}
               />
             ))}
+            {!filteredModules.length && (
+              <p className="ua-empty-message">No module usage records are available.</p>
+            )}
           </Panel>
 
           <Panel
@@ -1962,15 +1824,14 @@ export default function UsageAnalytics() {
           >
             <div className="ua-monitoring">
               <div className="ua-monitoring-head">
-                <div className="ua-overall-status healthy">
-                  <CheckCircle2 size={20} />
+                <div className="ua-overall-status">
                   <div>
                     <span>Overall System Status</span>
-                    <strong>Healthy</strong>
+                    <strong>Not available</strong>
                   </div>
                 </div>
                 <span className="ua-sample-label">
-                  Demo Data
+                  Live metrics unavailable
                 </span>
               </div>
 
@@ -2008,18 +1869,19 @@ export default function UsageAnalytics() {
                     </button>
                   );
                 })}
+                {!monitoringMetrics.length && (
+                  <p className="ua-empty-message">No monitoring metrics are connected to this page.</p>
+                )}
               </div>
 
               <div className="ua-monitoring-footer">
-                <div className="ua-status-legend" aria-label="Status legend">
-                  <span><i className="healthy" />Healthy</span>
-                  <span><i className="warning" />Warning</span>
-                  <span><i className="critical" />Critical</span>
-                </div>
-                <span className="ua-monitoring-updated">
-                  <Clock3 size={14} />
-                  Last updated {monitoringUpdatedAt}
-                </span>
+                {monitoringMetrics.length > 0 && (
+                  <div className="ua-status-legend" aria-label="Status legend">
+                    <span><i className="healthy" />Healthy</span>
+                    <span><i className="warning" />Warning</span>
+                    <span><i className="critical" />Critical</span>
+                  </div>
+                )}
               </div>
             </div>
           </Panel>

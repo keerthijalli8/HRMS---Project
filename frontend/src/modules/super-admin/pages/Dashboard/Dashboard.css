@@ -177,6 +177,16 @@
   color: var(--muted);
 }
 
+.mod-superadmin .dashboard-data-error {
+  margin: 0 0 16px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
+  border-radius: 10px;
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  font-size: 11px;
+}
+
 .mod-superadmin .dash-section-pill:hover {
 }
 
@@ -214,6 +224,29 @@
   box-shadow: var(--card-shadow);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
+}
+
+.mod-superadmin .dash-empty-state {
+  width: 100%;
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  background: var(--surface2);
+  font-size: 12px;
+  text-align: center;
+}
+
+.mod-superadmin .plan-distribution .dash-empty-state,
+.mod-superadmin .analytics-chart .dash-empty-state {
+  grid-column: 1 / -1;
+}
+
+.mod-superadmin .activity-panel .dash-empty-state {
+  padding: 16px 0;
+  border: 0;
+  background: transparent;
 }
 
 /* =========================================
@@ -346,6 +379,10 @@
 
 .mod-superadmin .kpi-change.down {
   color: var(--good);
+}
+
+.mod-superadmin .kpi-change.neutral {
+  color: var(--muted);
 }
 
 .mod-superadmin .kpi-description {
@@ -847,49 +884,11 @@
 .mod-superadmin .analytics-chart {
   width: 100%;
   height: 210px;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 12px;
+  min-width: 0;
+  display: block;
   margin-top: 12px;
   padding: 0 0 8px;
   border-bottom: 1px solid var(--line);
-}
-
-.mod-superadmin .chart-column {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.mod-superadmin .chart-bar-area {
-  width: 100%;
-  height: 180px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.mod-superadmin .chart-bar {
-  width: min(28px, 75%);
-  min-height: 5px;
-  border-radius: 6px 6px 0 0;
-  background: var(--accent);
-  opacity: 0.82;
-  transition: opacity 0.2s ease;
-}
-
-.mod-superadmin .chart-column:hover .chart-bar {
-  opacity: 1;
-}
-
-.mod-superadmin .chart-column > span {
-  color: var(--muted);
-  font-family: var(--font-data);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
 }
 
 .mod-superadmin .chart-footer {
@@ -1494,10 +1493,6 @@
     height: 170px;
   }
 
-  .mod-superadmin .chart-bar-area {
-    height: 140px;
-  }
-
   .mod-superadmin .dash-section-nav {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1554,5 +1549,147 @@
 .mod-superadmin .plan-card,
 .mod-superadmin .dash-section-pill {
     transition: none;
+  }
+}
+
+/* Preserve Dashboard geometry against the shared Super Admin KPI defaults. */
+.mod-superadmin .page-content .dashboard-page .dash-kpi-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mod-superadmin .page-content .dashboard-page .dash-kpi-grid > .dash-kpi-card {
+  min-height: 104px !important;
+  height: auto !important;
+  padding: 11px 13px !important;
+  border-radius: 16px !important;
+  justify-content: flex-start;
+  gap: 0;
+}
+
+.mod-superadmin .page-content .dashboard-page .dash-security-summary-card {
+  min-height: 74px !important;
+  padding: 12px !important;
+  border-radius: 15px !important;
+}
+
+.mod-superadmin .page-content .dashboard-page .dash-welcome h1 {
+  font-size: clamp(18px, 1.8vw, 24px);
+}
+
+.mod-superadmin .page-content .dashboard-page .dash-section-heading h2 {
+  font-size: 17px;
+}
+
+.mod-superadmin .page-content .dashboard-page .dash-section-heading p {
+  font-size: 12px;
+}
+
+.mod-superadmin .page-content .dashboard-page .health-card h3 {
+  font-size: clamp(20px, 2vw, 26px);
+}
+
+.mod-superadmin .page-content .dashboard-page .subscription-top h3,
+.mod-superadmin .page-content .dashboard-page .analytics-top h3 {
+  font-size: 32px;
+}
+
+.mod-superadmin .page-content .dashboard-page .plan-overview-heading h3 {
+  font-size: 17px;
+}
+
+.mod-superadmin .page-content .dashboard-page .dash-security-modal-heading h3 {
+  font-size: 16px;
+}
+
+.mod-superadmin .page-content .dashboard-page .dash-section-pill {
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .mod-superadmin .page-content .dashboard-page .dash-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-kpi-grid > .dash-kpi-card {
+    min-height: 98px !important;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-section-pill {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 750px) {
+  .mod-superadmin .page-content .dashboard-page .dash-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .mod-superadmin .page-content .dashboard-page .dash-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-kpi-grid > .dash-kpi-card {
+    min-height: 92px !important;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-welcome h1 {
+    font-size: 20px;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-section-heading h2 {
+    font-size: 16px;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-section-heading p {
+    font-size: 11px;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-text-action {
+    font-size: 10px;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .dash-section-pill {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  .mod-superadmin .page-content .dashboard-page .dash-kpi-grid > .dash-kpi-card {
+    padding: 15px !important;
+  }
+
+  .mod-superadmin .page-content .dashboard-page .subscription-top h3,
+  .mod-superadmin .page-content .dashboard-page .analytics-top h3 {
+    font-size: 27px;
+  }
+}
+
+.mod-superadmin .chart-footer > .analytics-data-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--warn) 42%, transparent);
+  border-radius: 999px;
+  color: var(--warn);
+  background: var(--surface2);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.mod-superadmin .chart-footer {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .mod-superadmin .chart-footer {
+    align-items: flex-start;
+    flex-wrap: wrap;
   }
 }

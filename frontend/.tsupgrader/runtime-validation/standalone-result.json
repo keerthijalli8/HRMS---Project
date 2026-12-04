@@ -1,0 +1,18 @@
+{
+  "planHash": "c37c8c25ef7769a8bd15958c35b7a9aa1ea8d2890c23b30c910ec88f59c3613b",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-04T11:22:01.6107779Z",
+  "retryCount": 1,
+  "resetBaseline": false,
+  "complete": false,
+  "runningStep": "frontend-build",
+  "partialOutput": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E hrms-single-frontend@1.0.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v6.4.6 \u001B[32mbuilding for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 3774 modules transformed.\r\n",
+  "cleanupCompleted": true,
+  "result": {
+    "setupSucceeded": false,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [],
+    "executions": []
+  }
+}

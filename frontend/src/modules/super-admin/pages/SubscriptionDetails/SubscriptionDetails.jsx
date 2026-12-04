@@ -6,6 +6,14 @@ import {
   readPlanRecords,
 } from "../../utils/planCatalog";
 import {
+  activateSubscriptionAfterVerifiedPayment,
+  getSubscriptionKpiCounts,
+  readSubscriptionRecords,
+  saveSubscriptionRecords,
+  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
+  SUBSCRIPTION_STORAGE_KEY,
+} from "../../utils/subscriptionRecords";
+import {
   CreditCard,
   CheckCircle2,
   Clock,
@@ -30,232 +38,16 @@ import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const EXPIRING_DAYS = 7;
 
-const getAmount = (planName, billing, employeeCount, availablePlans) => {
-  const plan = availablePlans.find((item) => item.name === planName);
+const getAmount = (planName, billing, employeeCount, availablePlans, planId) => {
+  const plan = availablePlans.find((item) =>
+    (planId != null && String(item.id) === String(planId)) || item.name === planName
+  );
   if (!plan) return 0;
 
   const rate = billing === "Annual" ? plan.annualPrice : plan.price;
 
   return rate * Math.max(0, Number(employeeCount) || 0);
 };
-
-const initialSubscriptions = [
-  {
-    id: "SUB-001",
-    organization: "Acme Technologies",
-    orgId: "ORG-001",
-    plan: "Enterprise",
-    billing: "Annual",
-    employeeCount: 245,
-    startDate: "2026-01-01",
-    renewalDate: "2026-12-01",
-    status: "Active",
-    payment: "Paid",
-    history: [
-      {
-        date: "2026-01-01",
-        action: "Subscription created",
-        details: "Enterprise Annual plan activated",
-      },
-      {
-        date: "2026-06-01",
-        action: "Payment received",
-        details: "Annual subscription payment completed",
-      },
-    ],
-  },
-  {
-    id: "SUB-002",
-    organization: "Bluewave Solutions",
-    orgId: "ORG-002",
-    plan: "Professional",
-    billing: "Annual",
-    employeeCount: 120,
-    startDate: "2026-02-15",
-    renewalDate: "2026-11-25",
-    status: "Active",
-    payment: "Paid",
-    history: [
-      {
-        date: "2026-02-15",
-        action: "Subscription created",
-        details: "Professional Annual plan activated",
-      },
-      {
-        date: "2026-08-15",
-        action: "Payment received",
-        details: "Subscription payment completed",
-      },
-    ],
-  },
-  {
-    id: "SUB-003",
-    organization: "Nova Systems",
-    orgId: "ORG-003",
-    plan: "Starter",
-    billing: "Monthly",
-    employeeCount: 45,
-    startDate: "2026-10-01",
-    renewalDate: "2026-11-28",
-    status: "Active",
-    payment: "Paid",
-    history: [
-      {
-        date: "2026-10-01",
-        action: "Subscription created",
-        details: "Starter Monthly plan activated",
-      },
-      {
-        date: "2026-10-28",
-        action: "Payment received",
-        details: "Monthly subscription payment completed",
-      },
-    ],
-  },
-  {
-    id: "SUB-004",
-    organization: "Vertex Digital",
-    orgId: "ORG-004",
-    plan: "Enterprise",
-    billing: "Annual",
-    employeeCount: 310,
-    startDate: "2026-01-10",
-    renewalDate: "2026-11-30",
-    status: "Active",
-    payment: "Pending",
-    history: [
-      {
-        date: "2026-01-10",
-        action: "Subscription created",
-        details: "Enterprise Annual plan activated",
-      },
-      {
-        date: "2026-11-20",
-        action: "Payment reminder sent",
-        details: "Renewal payment is pending",
-      },
-    ],
-  },
-  {
-    id: "SUB-005",
-    organization: "Cloudbridge Pvt Ltd",
-    orgId: "ORG-005",
-    plan: "Professional",
-    billing: "Monthly",
-    employeeCount: 85,
-    startDate: "2026-11-01",
-    renewalDate: "2026-12-05",
-    status: "Trial",
-    payment: "Pending",
-    history: [
-      {
-        date: "2026-11-01",
-        action: "Trial started",
-        details: "Professional plan trial activated",
-      },
-    ],
-  },
-  {
-    id: "SUB-006",
-    organization: "Summit Enterprises",
-    orgId: "ORG-006",
-    plan: "Starter",
-    billing: "Monthly",
-    employeeCount: 60,
-    startDate: "2026-09-01",
-    renewalDate: "2026-11-19",
-    status: "Expired",
-    payment: "Overdue",
-    history: [
-      {
-        date: "2026-09-01",
-        action: "Subscription created",
-        details: "Starter Monthly plan activated",
-      },
-      {
-        date: "2026-11-19",
-        action: "Subscription expired",
-        details: "Subscription expired due to non-renewal",
-      },
-    ],
-  },
-  {
-    id: "SUB-007",
-    organization: "Pioneer Retail",
-    orgId: "ORG-007",
-    plan: "Professional",
-    billing: "Annual",
-    employeeCount: 90,
-    startDate: "2025-10-20",
-    renewalDate: "2026-10-20",
-    status: "Cancelled",
-    payment: "Paid",
-    cancellationDate: "2026-10-20",
-    cancellationReason: "Organization requested cancellation",
-    history: [
-      {
-        date: "2025-10-20",
-        action: "Subscription created",
-        details: "Professional Annual plan activated",
-      },
-      {
-        date: "2026-10-20",
-        action: "Subscription cancelled",
-        details: "Organization requested cancellation",
-      },
-    ],
-  },
-  {
-    id: "SUB-008",
-    organization: "Aster Healthcare",
-    orgId: "ORG-008",
-    plan: "Starter",
-    billing: "Annual",
-    employeeCount: 40,
-    startDate: "2025-11-10",
-    renewalDate: "2026-11-10",
-    status: "Cancelled",
-    payment: "Paid",
-    cancellationDate: "2026-11-10",
-    cancellationReason: "Plan no longer required",
-    history: [
-      {
-        date: "2025-11-10",
-        action: "Subscription created",
-        details: "Starter Annual plan activated",
-      },
-      {
-        date: "2026-11-10",
-        action: "Subscription cancelled",
-        details: "Plan no longer required",
-      },
-    ],
-  },
-  {
-    id: "SUB-009",
-    organization: "Harbor Industries",
-    orgId: "ORG-009",
-    plan: "Enterprise",
-    billing: "Annual",
-    employeeCount: 175,
-    startDate: "2026-03-01",
-    renewalDate: "2027-03-01",
-    status: "Suspended",
-    payment: "Overdue",
-    history: [
-      {
-        date: "2026-03-01",
-        action: "Subscription created",
-        details: "Enterprise Annual plan activated",
-      },
-      {
-        date: "2026-11-18",
-        action: "Subscription suspended",
-        details: "Subscription suspended pending payment resolution",
-      },
-    ],
-  },
-];
 
 const getToday = () => {
   const date = new Date();
@@ -270,39 +62,6 @@ const getToday = () => {
 const addDays = (dateString, days) => {
   const date = new Date(`${dateString}T12:00:00`);
   date.setDate(date.getDate() + days);
-
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-};
-
-const addOneMonth = (dateString) => {
-  const date = new Date(`${dateString}T12:00:00`);
-  const originalDay = date.getDate();
-
-  date.setDate(1);
-  date.setMonth(date.getMonth() + 1);
-
-  const lastDay = new Date(
-    date.getFullYear(),
-    date.getMonth() + 1,
-    0
-  ).getDate();
-
-  date.setDate(Math.min(originalDay, lastDay));
-
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-};
-
-const addOneYear = (dateString) => {
-  const date = new Date(`${dateString}T12:00:00`);
-  date.setFullYear(date.getFullYear() + 1);
 
   return [
     date.getFullYear(),
@@ -333,6 +92,18 @@ const csvEscape = (value) => {
   return `"${text.replace(/"/g, '""')}"`;
 };
 
+const readInitialSubscriptionState = () => {
+  try {
+    return { records: readSubscriptionRecords(), error: "" };
+  } catch (error) {
+    console.error("Unable to load subscription records.", error);
+    return {
+      records: [],
+      error: "Subscription records could not be loaded from browser storage.",
+    };
+  }
+};
+
 export default function SubscriptionDetails() {
   const [searchParams] = useSearchParams();
   const requestedStatus = searchParams.get("status");
@@ -341,7 +112,7 @@ export default function SubscriptionDetails() {
   const requestedSearch = searchParams.get("search") || "";
   const requestedFocus = searchParams.get("focus");
   const [plans, setPlans] = useState(readPlanRecords);
-  const initialStatus = ["active", "trial", "expired", "cancelled", "suspended"].includes(
+  const initialStatus = ["active", "pending", "trial", "expired", "cancelled", "suspended"].includes(
     requestedStatus?.toLowerCase()
   )
     ? requestedStatus[0].toUpperCase() + requestedStatus.slice(1)
@@ -352,12 +123,9 @@ export default function SubscriptionDetails() {
   const initialBilling = ["Monthly", "Annual"].find(
     (billing) => billing.toLowerCase() === requestedBilling?.toLowerCase()
   ) || "All";
-  const [subscriptions, setSubscriptions] = useState(() =>
-    initialSubscriptions.map((item) => ({
-      ...item,
-      amount: getAmount(item.plan, item.billing, item.employeeCount, plans),
-    }))
-  );
+  const [initialSubscriptionState] = useState(readInitialSubscriptionState);
+  const [subscriptions, setSubscriptions] = useState(initialSubscriptionState.records);
+  const [storageError, setStorageError] = useState(initialSubscriptionState.error);
 
   const [search, setSearch] = useState(requestedSearch);
   const [statusFilter, setStatusFilter] = useState(initialStatus);
@@ -369,6 +137,21 @@ export default function SubscriptionDetails() {
   const [modal, setModal] = useState("");
   const [form, setForm] = useState({});
   const [cancelReason, setCancelReason] = useState("");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentVerified, setPaymentVerified] = useState(false);
+
+  const persistSubscriptions = (nextSubscriptions) => {
+    try {
+      saveSubscriptionRecords(nextSubscriptions);
+      setSubscriptions(nextSubscriptions);
+      setStorageError("");
+      return true;
+    } catch (error) {
+      console.error("Unable to save subscription records.", error);
+      setStorageError(error.message || "Subscription records could not be saved.");
+      return false;
+    }
+  };
 
   useEffect(() => {
     const refreshPlans = () => setPlans(readPlanRecords());
@@ -376,11 +159,28 @@ export default function SubscriptionDetails() {
       if (event.key === PLAN_STORAGE_KEY) refreshPlans();
     };
 
+    const refreshSubscriptions = () => {
+      try {
+        setSubscriptions(readSubscriptionRecords());
+        setStorageError("");
+      } catch (error) {
+        console.error("Unable to refresh subscription records.", error);
+        setStorageError("Subscription records could not be loaded from browser storage.");
+      }
+    };
+    const refreshStoredSubscriptions = (event) => {
+      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
+    };
+
     window.addEventListener(PLAN_CATALOG_UPDATED_EVENT, refreshPlans);
     window.addEventListener("storage", refreshStoredPlans);
+    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+    window.addEventListener("storage", refreshStoredSubscriptions);
     return () => {
       window.removeEventListener(PLAN_CATALOG_UPDATED_EVENT, refreshPlans);
       window.removeEventListener("storage", refreshStoredPlans);
+      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+      window.removeEventListener("storage", refreshStoredSubscriptions);
     };
   }, []);
 
@@ -388,7 +188,7 @@ export default function SubscriptionDetails() {
     setSubscriptions((previous) =>
       previous.map((item) => ({
         ...item,
-        amount: getAmount(item.plan, item.billing, item.employeeCount, plans),
+        amount: getAmount(item.plan, item.billing, item.employeeCount, plans, item.planId),
       }))
     );
   }, [plans]);
@@ -399,7 +199,7 @@ export default function SubscriptionDetails() {
     const billing = searchParams.get("billing");
 
     setStatusFilter(
-      ["active", "trial", "expired", "cancelled", "suspended"].includes(status)
+      ["active", "pending", "trial", "expired", "cancelled", "suspended"].includes(status)
         ? status[0].toUpperCase() + status.slice(1)
         : "All"
     );
@@ -415,58 +215,44 @@ export default function SubscriptionDetails() {
 
   const today = getToday();
   const expiringLimit = addDays(today, EXPIRING_DAYS);
-
-  const expiring = subscriptions.filter(
-    (item) =>
-      item.status === "Active" &&
-      item.renewalDate >= today &&
-      item.renewalDate <= expiringLimit
-  );
-
-  const activeSubscriptions = subscriptions.filter(
-    (item) => item.status === "Active"
-  );
-
-  const pendingPayments = subscriptions.filter(
-    (item) => item.payment === "Pending" || item.payment === "Overdue"
-  );
-
-  const cancelledSubscriptions = subscriptions.filter(
-    (item) => item.status === "Cancelled"
+  const subscriptionCounts = getSubscriptionKpiCounts(
+    subscriptions,
+    today,
+    expiringLimit
   );
 
   const stats = [
     {
       label: "Total Subscriptions",
-      value: subscriptions.length,
+      value: subscriptionCounts.total,
       icon: CreditCard,
       color: "purple",
       filter: "All",
     },
     {
       label: "Active Subscriptions",
-      value: activeSubscriptions.length,
+      value: subscriptionCounts.active,
       icon: CheckCircle2,
       color: "mint",
       filter: "Active",
     },
     {
       label: "Expiring Soon",
-      value: expiring.length,
+      value: subscriptionCounts.expiringSoon,
       icon: Clock,
       color: "orange",
       filter: "Expiring",
     },
     {
       label: "Pending Payments",
-      value: pendingPayments.length,
+      value: subscriptionCounts.pendingPayments,
       icon: AlertTriangle,
       color: "red",
       filter: "Pending",
     },
     {
       label: "Cancelled",
-      value: cancelledSubscriptions.length,
+      value: subscriptionCounts.cancelled,
       icon: XCircle,
       color: "red",
       filter: "Cancelled",
@@ -617,7 +403,8 @@ export default function SubscriptionDetails() {
     selected?.plan,
     form.billing,
     form.employeeCount,
-    plans
+    plans,
+    selected?.planId
   );
 
   const saveEdit = (event) => {
@@ -627,7 +414,7 @@ export default function SubscriptionDetails() {
       ...selected,
       ...form,
       employeeCount: Number(form.employeeCount),
-      amount: getAmount(selected.plan, form.billing, form.employeeCount, plans),
+      amount: getAmount(selected.plan, form.billing, form.employeeCount, plans, selected.planId),
       history: [
         ...(selected.history || []),
         {
@@ -638,49 +425,41 @@ export default function SubscriptionDetails() {
       ],
     };
 
-    setSubscriptions((previous) =>
-      previous.map((item) => (item.id === selected.id ? updated : item))
+    const nextSubscriptions = subscriptions.map((item) =>
+      item.id === selected.id ? updated : item
     );
+    if (!persistSubscriptions(nextSubscriptions)) return;
     setSelected(updated);
     setModal("details");
     notifySaveSuccess("Subscription details updated successfully.");
   };
 
   const renewSubscription = (subscription) => {
-    const baseDate =
-      subscription.renewalDate < today
-        ? today
-        : subscription.renewalDate;
-
-    const nextRenewal =
-      subscription.billing === "Annual"
-        ? addOneYear(baseDate)
-        : addOneMonth(baseDate);
-
     const updated = {
       ...subscription,
-      renewalDate: nextRenewal,
-      status: "Active",
-      payment: "Paid",
+      payment: "Pending",
+      renewalRequestedAt: today,
       amount: getAmount(
         subscription.plan,
         subscription.billing,
         subscription.employeeCount,
-        plans
+        plans,
+        subscription.planId
       ),
       history: [
         ...(subscription.history || []),
         {
           date: today,
-          action: "Subscription renewed",
-          details: `Renewed until ${formatDate(nextRenewal)}`,
+          action: "Subscription renewal requested",
+          details: "Awaiting verified payment before extending the subscription.",
         },
       ],
     };
 
-    setSubscriptions((previous) =>
-      previous.map((item) => (item.id === subscription.id ? updated : item))
+    const nextSubscriptions = subscriptions.map((item) =>
+      item.id === subscription.id ? updated : item
     );
+    if (!persistSubscriptions(nextSubscriptions)) return;
     setSelected(updated);
     setModal("details");
   };
@@ -704,12 +483,38 @@ export default function SubscriptionDetails() {
       ],
     };
 
-    setSubscriptions((previous) =>
-      previous.map((item) => (item.id === selected.id ? updated : item))
+    const nextSubscriptions = subscriptions.map((item) =>
+      item.id === selected.id ? updated : item
     );
+    if (!persistSubscriptions(nextSubscriptions)) return;
     setSelected(updated);
     setCancelReason("");
     setModal("details");
+  };
+
+  const verifyPaymentAndActivate = (event) => {
+    event.preventDefault();
+    if (!paymentVerified || !paymentReference.trim()) {
+      setStorageError("Confirm independently verified payment and enter its reference.");
+      return;
+    }
+
+    try {
+      const updated = activateSubscriptionAfterVerifiedPayment(selected.id, {
+        verified: true,
+        transactionId: paymentReference.trim(),
+      });
+      setSubscriptions(readSubscriptionRecords());
+      setSelected(updated);
+      setPaymentReference("");
+      setPaymentVerified(false);
+      setStorageError("");
+      setModal("details");
+      notifySaveSuccess("Verified payment recorded and subscription activated.");
+    } catch (error) {
+      console.error("Unable to activate the subscription after payment verification.", error);
+      setStorageError(error.message || "Subscription activation could not be completed.");
+    }
   };
 
   const closeModal = () => {
@@ -717,6 +522,8 @@ export default function SubscriptionDetails() {
     setSelected(null);
     setForm({});
     setCancelReason("");
+    setPaymentReference("");
+    setPaymentVerified(false);
   };
 
   const getStatusClass = (status) =>
@@ -764,6 +571,9 @@ export default function SubscriptionDetails() {
           </p>
         </div>
       </div>
+      {storageError && (
+        <p className="subscription-storage-error" role="alert">{storageError}</p>
+      )}
 
       {/* Small pill KPI navigation */}
       <div className="subscription-pill-nav">
@@ -872,6 +682,7 @@ export default function SubscriptionDetails() {
             >
               <option value="All">All Statuses</option>
               <option value="Active">Active</option>
+              <option value="Pending">Pending</option>
               <option value="Trial">Trial</option>
               <option value="Expired">Expired</option>
               <option value="Cancelled">Cancelled</option>
@@ -1073,6 +884,19 @@ export default function SubscriptionDetails() {
             <div className="subscription-modal-actions">
               {selected.status !== "Cancelled" && (
                 <>
+                  {selected.status !== "Active" && (
+                    <button
+                      type="button"
+                      className="subscription-btn primary"
+                      onClick={() => {
+                        setPaymentReference("");
+                        setPaymentVerified(false);
+                        setModal("payment");
+                      }}
+                    >
+                      <CheckCircle2 size={15} /> Verify Payment &amp; Activate
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="subscription-btn secondary"
@@ -1085,7 +909,7 @@ export default function SubscriptionDetails() {
                     className="subscription-btn secondary"
                     onClick={() => renewSubscription(selected)}
                   >
-                    <RefreshCw size={15} /> Renew
+                    <RefreshCw size={15} /> Request Renewal
                   </button>
                   <button
                     type="button"
@@ -1156,7 +980,7 @@ export default function SubscriptionDetails() {
                   value={form.payment}
                   onChange={(event) => updateForm("payment", event.target.value)}
                 >
-                  <option value="Paid">Paid</option>
+                  {selected.payment === "Paid" && <option value="Paid">Paid</option>}
                   <option value="Pending">Pending</option>
                   <option value="Overdue">Overdue</option>
                 </select>
@@ -1173,6 +997,58 @@ export default function SubscriptionDetails() {
                 </button>
                 <button type="submit" className="subscription-btn primary">
                   Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {selected && modal === "payment" && (
+        <div className="subscription-overlay" onClick={closeModal}>
+          <div
+            className="subscription-modal compact"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="subscription-modal-header">
+              <div>
+                <span>VERIFY PAYMENT</span>
+                <h2>{selected.organization}</h2>
+              </div>
+              <button type="button" onClick={closeModal} aria-label="Close">
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={verifyPaymentAndActivate} className="subscription-form">
+              <p className="subscription-cancel-warning">
+                This does not process a payment. Confirm only after independently
+                verifying the payment outside this application.
+              </p>
+              <label>
+                Verified transaction reference
+                <input
+                  type="text"
+                  value={paymentReference}
+                  onChange={(event) => setPaymentReference(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="subscription-payment-confirmation">
+                <input
+                  type="checkbox"
+                  checked={paymentVerified}
+                  onChange={(event) => setPaymentVerified(event.target.checked)}
+                  required
+                />
+                I independently verified that this payment succeeded.
+              </label>
+              <div className="subscription-modal-actions">
+                <button type="button" className="subscription-btn secondary" onClick={closeModal}>
+                  Cancel
+                </button>
+                <button type="submit" className="subscription-btn primary">
+                  Activate Subscription
                 </button>
               </div>
             </form>

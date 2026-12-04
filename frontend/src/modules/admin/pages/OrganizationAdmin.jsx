@@ -23,6 +23,17 @@ const defaults = {
   hrConfig: { shifts: ["Standard shift: 09:00 – 18:00 (15 minutes grace)"], holidays: ["Republic Day · 26 Jan", "Independence Day · 15 Aug", "Christmas · 25 Dec"], attendanceMode: "Biometric + web", leaveApproval: "Reporting manager first" },
 };
 function getStore() { try { return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") }; } catch { return defaults; } }
+export function getOrganizationAdminTenant(tenants = readTenantRecords(), profile = getStore().profile) {
+  const activeTenantId = localStorage.getItem("hrms-active-tenant-id");
+  if (activeTenantId) {
+    return tenants.find((tenant) => tenant.id === activeTenantId) || null;
+  }
+
+  const companyName = String(profile.companyName || "").trim().toLowerCase();
+  return tenants.find(
+    (tenant) => String(tenant.name || "").trim().toLowerCase() === companyName
+  ) || null;
+}
 export default function OrganizationAdmin({ section = "profile" }) {
   const [eyebrow, title, description, Icon] = configs[section] || configs.profile;
   const [store, setStore] = useState(getStore);
@@ -53,17 +64,10 @@ function Profile({ store, persist }) {
     };
   }, []);
 
-  const assignedTenant = useMemo(() => {
-    const activeTenantId = localStorage.getItem("hrms-active-tenant-id");
-    if (activeTenantId) {
-      return tenants.find((tenant) => tenant.id === activeTenantId) || null;
-    }
-
-    const companyName = String(store.profile.companyName || "").trim().toLowerCase();
-    return tenants.find(
-      (tenant) => String(tenant.name || "").trim().toLowerCase() === companyName
-    ) || null;
-  }, [store.profile.companyName, tenants]);
+  const assignedTenant = useMemo(
+    () => getOrganizationAdminTenant(tenants, store.profile),
+    [store.profile, tenants]
+  );
   const assignedPlan =
     typeof assignedTenant?.plan === "string" ? assignedTenant.plan.trim() : "";
   const update = (event) =>

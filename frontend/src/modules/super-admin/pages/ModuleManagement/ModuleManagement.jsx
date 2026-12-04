@@ -10,6 +10,16 @@ import {
 } from "lucide-react";
 import "./ModuleManagement.css";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
+import {
+  readTenantRecords,
+  TENANT_RECORDS_UPDATED_EVENT,
+  TENANT_STORAGE_KEY,
+} from "../../utils/licenseKeys";
+import {
+  readSubscriptionRecords,
+  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
+  SUBSCRIPTION_STORAGE_KEY,
+} from "../../utils/subscriptionRecords";
 
 const MODULE_KEY = "hrms.superadmin.modules.v2";
 const TENANT_KEY = "hrms.superadmin.module.tenants.v2";
@@ -29,12 +39,6 @@ const initialModules = [
   { id: 9, name: "Organization Management", description: "Departments, branches and organizational structure", category: "Core HR", status: true },
   { id: 10, name: "Document Management", description: "Employee documents and records", category: "Core HR", status: true },
   { id: 11, name: "Audit Logs", description: "System activities and security audit trail", category: "Security", status: true }
-];
-
-const defaultTenants = [
-  { id: "tenant-1", name: "ABC Technologies", plan: "Professional" },
-  { id: "tenant-2", name: "XYZ Solutions", plan: "Enterprise" },
-  { id: "tenant-3", name: "Global Systems", plan: "Starter" }
 ];
 
 const defaultPlans = [
@@ -89,6 +93,15 @@ function formatDate(value) {
 
 export default function ModuleManagement() {
   const [searchParams] = useSearchParams();
+  const [tenants, setTenants] = useState(readTenantRecords);
+  const [subscriptions, setSubscriptions] = useState(() => {
+    try {
+      return readSubscriptionRecords();
+    } catch (error) {
+      console.error("Unable to read subscriptions for module management.", error);
+      return [];
+    }
+  });
   const [modules, setModules] = useState(() => {
     const data = load(MODULE_KEY, initialModules);
     return Array.isArray(data) ? data : initialModules;
@@ -106,16 +119,14 @@ export default function ModuleManagement() {
 
   const [history, setHistory] = useState(() => {
     const saved = localStorage.getItem(HISTORY_KEY) || localStorage.getItem(LEGACY_HISTORY_KEY);
-    if (!saved) return initialModuleHistory;
+    if (!saved) return [];
     try {
       const data = JSON.parse(saved);
-      return Array.isArray(data) && data.length ? data : initialModuleHistory;
+      return Array.isArray(data) ? data : [];
     } catch {
-      return initialModuleHistory;
+      return [];
     }
   });
-
-  const tenants = defaultTenants;
 
   // Overview is the default page.
   const [tab, setTab] = useState("overview");
@@ -127,7 +138,7 @@ export default function ModuleManagement() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(blankForm);
   const [selected, setSelected] = useState(null);
-  const [selectedTenant, setSelectedTenant] = useState(defaultTenants[0].id);
+  const [selectedTenant, setSelectedTenant] = useState("");
   const [tenantSearch, setTenantSearch] = useState("");
   const [tenantSearchOpen, setTenantSearchOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState("starter");
@@ -137,6 +148,35 @@ export default function ModuleManagement() {
   const [historyTenant, setHistoryTenant] = useState("All");
   const [historyFrom, setHistoryFrom] = useState("");
   const [historyTo, setHistoryTo] = useState("");
+
+  useEffect(() => {
+    const refreshTenants = () => setTenants(readTenantRecords());
+    const refreshSubscriptions = () => {
+      try {
+        setSubscriptions(readSubscriptionRecords());
+      } catch (error) {
+        console.error("Unable to refresh subscriptions for module management.", error);
+      }
+    };
+    const handleStorage = (event) => {
+      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
+      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
+    };
+    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!tenants.some((tenant) => tenant.id === selectedTenant)) {
+      setSelectedTenant(tenants[0]?.id || "");
+    }
+  }, [tenants, selectedTenant]);
 
   useEffect(() => {
     const requestedTab = searchParams.get("tab");
@@ -188,16 +228,34 @@ export default function ModuleManagement() {
   const enabled = modules.filter(m => m.status).length;
   const disabled = total - enabled;
 
+  const getSubscribedModuleIds = (tenant) => {
+    if (!tenant) return [];
+    const subscription = subscriptions.find((record) =>
+      record.tenantId === tenant.id &&
+      record.status === "Active" &&
+      record.payment === "Paid"
+    );
+    if (!subscription) return [];
+    const entitlements = new Set([
+      ...(Array.isArray(subscription.entitlements) ? subscription.entitlements : []),
+      ...(Array.isArray(tenant.subscriptionEntitlements) ? tenant.subscriptionEntitlements : []),
+      ...(Array.isArray(tenant.enabledModules) ? tenant.enabledModules : []),
+    ]);
+    return modules
+      .filter((module) => entitlements.has(module.name) || entitlements.has(module.route))
+      .map((module) => module.id);
+  };
+
   const getTenantModules = tenant => {
     if (!tenant) return [];
-
+    const subscribedModuleIds = getSubscribedModuleIds(tenant);
     if (Object.prototype.hasOwnProperty.call(tenantAccess, tenant.id)) {
       return Array.isArray(tenantAccess[tenant.id])
-        ? tenantAccess[tenant.id]
+        ? tenantAccess[tenant.id].filter((id) => subscribedModuleIds.includes(id))
         : [];
     }
 
-    return plans.find(p => p.name === tenant.plan)?.moduleIds || [];
+    return subscribedModuleIds;
   };
 
   const getEffectiveTenantModules = tenant =>
@@ -206,6 +264,11 @@ export default function ModuleManagement() {
     );
 
   const currentTenant = tenants.find(t => t.id === selectedTenant);
+  const currentTenantSubscription = subscriptions.find((record) =>
+    record.tenantId === currentTenant?.id &&
+    record.status === "Active" &&
+    record.payment === "Paid"
+  );
   const activePlan = plans.find(p => p.id === selectedPlan);
   const matchingTenants = useMemo(() => {
     const query = tenantSearch.trim().toLowerCase();
@@ -408,6 +471,7 @@ export default function ModuleManagement() {
 
   const toggleTenantModule = module => {
     if (!currentTenant) return;
+    if (!getSubscribedModuleIds(currentTenant).includes(module.id)) return;
 
     const current = getTenantModules(currentTenant);
     const next = current.includes(module.id)
@@ -432,22 +496,23 @@ export default function ModuleManagement() {
     if (!currentTenant) return;
 
     if (!window.confirm(
-      "Restore tenant access from its subscription plan?"
+      "Restore access to the modules included in the verified subscription?"
     )) return;
 
     setTenantAccess(prev => {
-      const updated = { ...prev };
-      delete updated[selectedTenant];
-      return updated;
+      return {
+        ...prev,
+        [selectedTenant]: getSubscribedModuleIds(currentTenant),
+      };
     });
 
     addHistory(
       "Tenant Access Reset",
       currentTenant.name,
-      "Restored subscription plan defaults"
+      "Restored verified subscription entitlements"
     );
 
-    setNotice("Tenant access restored to plan defaults.");
+    setNotice("Tenant access restored to verified subscription entitlements.");
   };
 
   const togglePlanModule = module => {
@@ -1053,7 +1118,7 @@ export default function ModuleManagement() {
 
             <div className="mm-tenant-summary">
               <span>Subscription Plan</span>
-              <strong>{currentTenant?.plan || "Not Assigned"}</strong>
+              <strong>{currentTenantSubscription?.plan || "Not Subscribed"}</strong>
             </div>
 
             <div className="mm-tenant-summary">
@@ -1065,8 +1130,8 @@ export default function ModuleManagement() {
           <div className="mm-info">
             <AlertCircle size={17} />
             <span>
-              Access starts from the tenant's plan. Manual changes create
-              tenant-specific overrides. Platform-disabled modules remain unavailable.
+              Tenant access is limited to modules in its verified subscription.
+              Platform-disabled modules remain unavailable.
             </span>
           </div>
 
@@ -1101,6 +1166,7 @@ export default function ModuleManagement() {
                         type="checkbox"
                         checked={granted}
                         onChange={() => toggleTenantModule(module)}
+                        disabled={!getSubscribedModuleIds(currentTenant).includes(module.id)}
                         aria-label={`Access to ${module.name}`}
                       />
                       <span />

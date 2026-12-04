@@ -4,6 +4,17 @@ import { useSearchParams } from "react-router-dom";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import { employeeAccessApi } from "../../../../api/client.js";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
+import {
+  readTenantRecords,
+  resolveTenantId,
+  TENANT_RECORDS_UPDATED_EVENT,
+  TENANT_STORAGE_KEY,
+} from "../../utils/licenseKeys";
+import {
+  PLATFORM_USERS_STORAGE_KEY,
+  PLATFORM_USERS_UPDATED_EVENT,
+  readPlatformUserRecords,
+} from "../../utils/platformUserRecords";
 
 import {
   Plus, Search, Pencil, Trash2, Eye, Power,
@@ -23,7 +34,7 @@ import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 // CONFIGURATION
 // ============================================================
 
-const USERS_KEY = "hrms.superadmin.platformusers.v2";
+const USERS_KEY = PLATFORM_USERS_STORAGE_KEY;
 const HISTORY_KEY = "superAdminPlatformUserActivity";
 const LEGACY_HISTORY_KEY =
   "hrms.superadmin.platformusers.history.v1";
@@ -100,86 +111,11 @@ const EMPTY_FORM = {
   role: "Platform Admin",
   status: "Active",
   organization: "Platform",
+  tenantId: "",
   department: "",
   tenant: "All Tenants",
   permissions: null
 };
-
-const INITIAL_USERS = [
-  {
-    ...EMPTY_FORM,
-    id: 1001,
-    name: "Ananya Rao",
-    email: "ananya.rao@example.com",
-    department: "Administration",
-    organization: "Mariner Technologies",
-    tenant: "All Tenants",
-    createdAt: "2026-10-12T09:20:00",
-    lastLogin: "2026-12-03T08:42:00"
-  },
-  {
-    ...EMPTY_FORM,
-    id: 1002,
-    name: "Rohan Mehta",
-    email: "rohan.mehta@example.com",
-    role: "Support",
-    organization: "Northstar Analytics",
-    tenant: "Northstar Analytics",
-    department: "Customer Support",
-    createdAt: "2026-09-24T11:10:00",
-    lastLogin: "2026-12-02T17:35:00"
-  },
-  {
-    ...EMPTY_FORM,
-    id: 1003,
-    name: "Kavya Iyer",
-    email: "kavya.iyer@example.com",
-    role: "Manager",
-    status: "Inactive",
-    organization: "BluePeak Logistics",
-    tenant: "BluePeak Logistics",
-    department: "Product",
-    createdAt: "2026-08-05T14:25:00",
-    lastLogin: "2026-11-18T16:05:00"
-  },
-  {
-    ...EMPTY_FORM,
-    id: 1004,
-    name: "Farhan Ali",
-    email: "farhan.ali@example.com",
-    role: "Auditor",
-    organization: "Northstar Analytics",
-    tenant: "Northstar Analytics",
-    department: "Data",
-    createdAt: "2026-07-14T10:00:00",
-    lastLogin: "2026-12-01T12:15:00"
-  },
-  {
-    ...EMPTY_FORM,
-    id: 1005,
-    name: "Nisha Kulkarni",
-    email: "nisha.kulkarni@example.com",
-    role: "Support",
-    status: "Suspended",
-    organization: "Cedarline Retail",
-    tenant: "Cedarline Retail",
-    department: "Support",
-    createdAt: "2026-05-30T09:45:00",
-    lastLogin: "2026-11-21T18:10:00"
-  },
-  {
-    ...EMPTY_FORM,
-    id: 1006,
-    name: "Vikram Desai",
-    email: "vikram.desai@example.com",
-    role: "Manager",
-    organization: "Mariner Technologies",
-    tenant: "Mariner Technologies",
-    department: "Operations",
-    createdAt: "2026-04-18T13:30:00",
-    lastLogin: "2026-12-03T07:55:00"
-  }
-];
 
 const INITIAL_EMPLOYEES = [
   {
@@ -604,8 +540,21 @@ function readInitialRecords(key, fallback) {
   return fallback;
 }
 
-function normalizeUser(user) {
+function omitSeedRecords(records, seeds, signatureFields) {
+  return records.filter((record) =>
+    !seeds.some((seed) =>
+      String(record.id) === String(seed.id) &&
+      signatureFields.every((field) => record[field] === seed[field])
+    )
+  );
+}
+
+function normalizeUser(user, tenantRecords = []) {
   const safe = user && typeof user === "object" ? user : {};
+  const tenantId = safe.tenantId ||
+    resolveTenantId(safe.organization || safe.tenant, tenantRecords) ||
+    "";
+  const linkedTenant = tenantRecords.find((tenant) => tenant.id === tenantId);
 
   return {
     ...EMPTY_FORM,
@@ -615,9 +564,10 @@ function normalizeUser(user) {
     email: String(safe.email || ""),
     mobile: String(safe.mobile || ""),
     role: String(safe.role || "Support"),
-    organization: String(safe.organization || "Platform"),
+    organization: String(linkedTenant?.name || safe.organization || "Platform"),
+    tenantId,
     department: String(safe.department || ""),
-    tenant: String(safe.tenant || "All Tenants"),
+    tenant: String(linkedTenant?.name || safe.tenant || "All Tenants"),
     status: STATUS_OPTIONS.includes(safe.status)
       ? safe.status
       : "Inactive",
@@ -646,12 +596,14 @@ function readRoles() {
 }
 
 function readHistory() {
-  return readInitialRecords(
+  const records = readInitialRecords(
     HISTORY_KEY,
-    readInitialRecords(LEGACY_HISTORY_KEY, INITIAL_HISTORY)
-  ).map(item => ({
+    readInitialRecords(LEGACY_HISTORY_KEY, [])
+  ).filter((item) => !String(item.id || "").startsWith("PU-DEMO-"));
+
+  return omitSeedRecords(records, INITIAL_HISTORY, ["action", "userName"])
+    .map(item => ({
     ...item,
-    id: String(item.id || "").replace(/^PU-DEMO-/i, "PU-ACT-"),
     ipAddress: item.ipAddress || "127.0.0.1",
     status: item.status || "Completed",
     performedBy: item.performedBy || "Super Admin"
@@ -1108,13 +1060,25 @@ function EmployeeAccessManagement({ tab, onActivity, onViewHistory }) {
   );
 
   const [records, setRecords] = useState(() =>
-    readInitialRecords(ACCESS_RECORDS_KEY, INITIAL_ACCESS_RECORDS)
+    omitSeedRecords(
+      readInitialRecords(ACCESS_RECORDS_KEY, []),
+      INITIAL_ACCESS_RECORDS,
+      ["employee_id", "action_type"]
+    )
   );
   const [requests, setRequests] = useState(() =>
-    readInitialRecords(ACCESS_REQUESTS_KEY, INITIAL_ACCESS_REQUESTS)
+    omitSeedRecords(
+      readInitialRecords(ACCESS_REQUESTS_KEY, []),
+      INITIAL_ACCESS_REQUESTS,
+      ["action_id", "employee_id"]
+    )
   );
   const [employees, setEmployees] = useState(() =>
-    readInitialRecords(EMPLOYEES_KEY, INITIAL_EMPLOYEES)
+    omitSeedRecords(
+      readInitialRecords(EMPLOYEES_KEY, []),
+      INITIAL_EMPLOYEES,
+      ["work_email"]
+    )
   );
 
   const [loading, setLoading] = useState(false);
@@ -3392,9 +3356,10 @@ function EmployeeAccessManagement({ tab, onActivity, onViewHistory }) {
 
 export default function PlatformUsers() {
   const [searchParams] = useSearchParams();
+  const [tenantRecords, setTenantRecords] = useState(readTenantRecords);
 
   const [users, setUsers] = useState(() =>
-    readInitialRecords(USERS_KEY, INITIAL_USERS).map(normalizeUser)
+    readPlatformUserRecords().map((user) => normalizeUser(user, tenantRecords))
   );
 
   const [roles] = useState(readRoles);
@@ -3459,9 +3424,27 @@ export default function PlatformUsers() {
   }, [searchParams]);
 
   useEffect(() => {
+    const refreshTenants = () => {
+      const tenants = readTenantRecords();
+      setTenantRecords(tenants);
+      setUsers((previous) => previous.map((user) => normalizeUser(user, tenants)));
+    };
+    const handleStorage = (event) => {
+      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
+    };
+    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
       localStorage.setItem(`${USERS_KEY}.initialized`, "true");
+      window.dispatchEvent(new Event(PLATFORM_USERS_UPDATED_EVENT));
     } catch (error) {
       console.warn("Could not save platform users.", error);
     }
@@ -3529,9 +3512,7 @@ export default function PlatformUsers() {
     ).length
   }));
 
-  const organizations = [
-    ...new Set(users.map(user => user.organization).filter(Boolean))
-  ];
+  const organizations = tenantRecords.map((tenant) => tenant.name);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -3718,6 +3699,7 @@ export default function PlatformUsers() {
       role: user.role,
       status: user.status,
       organization: user.organization || "Platform",
+      tenantId: user.tenantId || "",
       department: user.department || "",
       tenant: user.tenant || "All Tenants",
       permissions: user.permissions
@@ -3759,14 +3741,17 @@ export default function PlatformUsers() {
       return;
     }
 
+    const linkedTenantId = resolveTenantId(form.tenantId || form.organization, tenantRecords);
+    const linkedTenant = tenantRecords.find((tenant) => tenant.id === linkedTenantId);
     const payload = {
       ...form,
       name,
       email,
       mobile: form.mobile.trim(),
-      organization: form.organization.trim() || "Platform",
+      organization: linkedTenant?.name || form.organization.trim() || "Platform",
+      tenantId: linkedTenant?.id || "",
       department: form.department.trim(),
-      tenant: form.tenant.trim() || "All Tenants"
+      tenant: linkedTenant?.name || form.tenant.trim() || "All Tenants"
     };
 
     if (editing !== null) {
@@ -4777,6 +4762,7 @@ export default function PlatformUsers() {
                 Organization
 
                 <input
+                  list="platform-user-organizations"
                   value={form.organization}
                   onChange={event =>
                     setForm(previous => ({
@@ -4785,6 +4771,12 @@ export default function PlatformUsers() {
                     }))
                   }
                 />
+                <datalist id="platform-user-organizations">
+                  <option value="Platform" />
+                  {tenantRecords.map((tenant) => (
+                    <option key={tenant.id} value={tenant.name} />
+                  ))}
+                </datalist>
               </label>
 
               <label>
