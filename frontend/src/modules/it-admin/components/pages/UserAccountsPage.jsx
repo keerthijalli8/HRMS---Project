@@ -177,7 +177,7 @@ function AccountKPI({
       aria-label={`${label}: ${value}. Filter employee accounts`}
       onClick={onClick}
       title={`Filter ${label.toLowerCase()} accounts`}
-      className={`min-w-0 flex flex-col gap-2 p-3.5 rounded-xl border text-left transition-all cursor-pointer hover:brightness-110 ${
+      className={`account-status-kpi min-w-0 flex flex-col gap-2 p-3.5 rounded-xl border text-left transition-all cursor-pointer hover:brightness-110 hover:-translate-y-0.5 hover:shadow-lg hover:border-accent hover:ring-2 hover:ring-accent/30 ${
         styles.background
       } ${
         selected ? styles.active : styles.border

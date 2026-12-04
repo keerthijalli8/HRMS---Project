@@ -2276,6 +2276,12 @@ export function ITReportsPage() {
 
       {/* FILTERED REPORT SUMMARY */}
 
+      <div
+        className={activeReportTab === 'asset_status'
+          ? 'grid grid-cols-1 lg:grid-cols-2 items-start gap-5'
+          : 'flex flex-col gap-5'}
+      >
+
       <Card
         title={`${REPORT_NAMES[activeReportTab]} — Summary`}
         subText="Metrics calculated from the currently filtered records"
@@ -2338,7 +2344,7 @@ export function ITReportsPage() {
 
           <BarChart
             data={chartData}
-            height={220}
+            height={activeReportTab === 'asset_status' ? 180 : 220}
             ariaLabel={chartTitles[activeReportTab]}
           />
 
@@ -2353,6 +2359,8 @@ export function ITReportsPage() {
         )}
 
       </Card>
+
+      </div>
 
       {/* REPORT TABLE */}
 

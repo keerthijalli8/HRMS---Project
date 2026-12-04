@@ -1277,6 +1277,7 @@ export function DashboardPage() {
 
           {canReadTickets && (
             <Card
+              className="lg:col-span-2"
               title="Priority Support Tickets"
               subText={`${criticalTickets.length} unresolved critical tickets`}
               action={
@@ -1391,21 +1392,6 @@ export function DashboardPage() {
         onConfirm={confirmAction}
         onCancel={() => setConfirmation(null)}
       />
-
-      {/* DATA SOURCE INFORMATION */}
-
-      <div className="flex items-start gap-2 p-3 rounded-xl border border-line bg-surface2/30">
-
-        <IconShield className="w-4 h-4 text-muted shrink-0 mt-0.5" />
-
-        <p className="text-[11px] text-muted">
-          Dashboard metrics are calculated from local application records.
-          Date-based reports use Indian Standard Time. External identity
-          provisioning, device monitoring and vendor transactions require
-          backend integration.
-        </p>
-
-      </div>
 
     </div>
   );

@@ -2326,21 +2326,6 @@ export function SecurityActivityPage() {
         onCancel={() => setBulkAcknowledgeTarget(null)}
       />
 
-      {/* SECURITY INFORMATION */}
-
-      <div className="flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface2/30">
-
-        <IconShield className="w-4 h-4 text-muted shrink-0 mt-0.5" />
-
-        <p className="text-[11.5px] text-muted leading-relaxed">
-          Security activity reflects the application's local event records.
-          All date-based filters use Indian Standard Time.
-          Production security monitoring and external identity-provider session
-          termination require backend integration.
-        </p>
-
-      </div>
-
     </div>
   );
 }
