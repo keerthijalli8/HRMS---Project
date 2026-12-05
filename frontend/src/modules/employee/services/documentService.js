@@ -1,9 +1,15 @@
 // src/services/documentService.js
 // Mock only. Replace with real API; enforce scope and rules on the server.
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { INITIAL_DOCUMENTS } from '../data/employee.js';
 
 const STORAGE_DOCS_KEY = 'hrms_emp_documents';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
 
 function load() {
   try {
@@ -20,11 +26,36 @@ function save(docs) {
 
 export const documentService = {
   async getDocuments() {
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/documents');
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        if (rows.length) {
+          save(rows);
+          return rows;
+        }
+      } catch (err) {
+        console.warn('Failed to fetch documents from backend:', err);
+      }
+    }
     await new Promise(r => setTimeout(r, 200));
     return load();
   },
 
   async uploadDocument(fileData) {
+    if (hasBackendSession()) {
+      const res = await apiClient.post('/v1/documents', {
+        name: fileData.name,
+        category: fileData.category || 'Personal',
+        fileSize: fileData.size || '1.2 MB',
+        expiryDate: fileData.expiryDate || undefined,
+      });
+      if (res?.data) {
+        const docs = load();
+        save([res.data, ...docs.filter(d => d.id !== res.data.id)]);
+        return res.data;
+      }
+    }
     await new Promise(r => setTimeout(r, 500));
     const docs = load();
     const newDoc = {
@@ -32,7 +63,7 @@ export const documentService = {
       name: fileData.name,
       category: fileData.category,
       uploadedBy: 'Me',
-      uploadDate: '2026-11-06',
+      uploadDate: new Date().toISOString().slice(0, 10),
       size: fileData.size || '1.2 MB',
       status: 'Pending verification',
       expiryDate: fileData.expiryDate || null,
@@ -45,6 +76,12 @@ export const documentService = {
   },
 
   async deleteDocument(id) {
+    if (hasBackendSession() && String(id).startsWith('DOC_')) {
+      await apiClient.delete(`/v1/documents/${encodeURIComponent(id)}`);
+      const docs = load();
+      save(docs.filter(d => d.id !== id));
+      return true;
+    }
     await new Promise(r => setTimeout(r, 300));
     const docs = load();
     const doc = docs.find(d => d.id === id);

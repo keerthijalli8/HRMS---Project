@@ -1,11 +1,17 @@
 // src/services/settingsService.js
 // Settings service managing employee UI preferences, notification alerts, security policies, and GPS privacy.
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { INITIAL_EMPLOYEE } from '../data/employee.js';
 import { authService } from './authService.js';
 
 const SETTINGS_STORAGE_KEY = 'hrms_employee_settings';
 const SESSIONS_STORAGE_KEY = 'hrms_employee_sessions';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
 
 export const DEFAULT_SETTINGS = {
   // Preferences & Display
@@ -86,7 +92,29 @@ export const settingsService = {
   },
 
   /**
-   * Saves updated settings to localStorage.
+   * Hydrates settings from PostgreSQL when authenticated, updating local cache.
+   */
+  async fetchSettingsFromServer() {
+    if (!hasBackendSession()) {
+      return this.getSettings();
+    }
+    try {
+      const res = await apiClient.get('/v1/settings/me');
+      const remote = res?.data && typeof res.data === 'object' ? res.data : {};
+      const merged = { ...DEFAULT_SETTINGS, ...this.getSettings(), ...remote };
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
+      if (merged.density) {
+        this.applyDensity(merged.density);
+      }
+      return merged;
+    } catch (e) {
+      console.warn('Failed to load settings from server', e);
+      return this.getSettings();
+    }
+  },
+
+  /**
+   * Saves updated settings to localStorage and syncs with PostgreSQL.
    */
   saveSettings(newSettings) {
     const current = this.getSettings();
@@ -98,6 +126,12 @@ export const settingsService = {
       this.applyDensity(updated.density);
     }
 
+    if (hasBackendSession()) {
+      apiClient.put('/v1/settings/me', { settings: updated }).catch((e) => {
+        console.warn('Failed to persist settings to server', e);
+      });
+    }
+
     return updated;
   },
 
@@ -107,6 +141,9 @@ export const settingsService = {
   resetSettings() {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS));
     this.applyDensity(DEFAULT_SETTINGS.density);
+    if (hasBackendSession()) {
+      apiClient.put('/v1/settings/me', { settings: DEFAULT_SETTINGS }).catch(() => {});
+    }
     return { ...DEFAULT_SETTINGS };
   },
 

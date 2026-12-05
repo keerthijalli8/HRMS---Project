@@ -33,28 +33,19 @@ export async function uploadDocument({
     throw new Error("Unsupported format. Allowed formats: PDF, DOC, DOCX, JPG, PNG");
   }
 
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('documentName', documentName?.trim() || file.name.replace(/\.[^/.]+$/, ''));
-  formData.append('category', category || 'General');
-  formData.append('uploaderId', currentUser?.employeeId || currentUser?.id || 'EMP-STAFF');
-  formData.append('uploaderName', currentUser?.name || 'Staff Member');
-  formData.append('uploaderEmail', currentUser?.email || '');
-  formData.append('employeeId', currentUser?.employeeId || currentUser?.id || 'EMP-STAFF');
-  formData.append('userRole', currentUser?.systemRole || currentUser?.role || 'Employee');
-
-  const response = await axios.post(`${API_BASE}/documents/upload`, formData, {
-    headers: getAuthHeaders({
-      'Content-Type': 'multipart/form-data'
-    }),
-    onUploadProgress: (progressEvent) => {
-      if (progressEvent.total && onUploadProgress) {
-        const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-        onUploadProgress(percent);
-      }
-    }
-  });
-
+  if (onUploadProgress) onUploadProgress(50);
+  const response = await axios.post(
+    `${API_BASE}/v1/documents`,
+    {
+      employeeId: currentUser?.employeeId || currentUser?.id || undefined,
+      name: documentName?.trim() || file.name,
+      category: category || 'General',
+      fileSize: `${Math.max(0.1, file.size / (1024 * 1024)).toFixed(1)} MB`,
+      meta: { originalFileName: file.name },
+    },
+    { headers: getAuthHeaders({ 'Content-Type': 'application/json' }) }
+  );
+  if (onUploadProgress) onUploadProgress(100);
   return response.data;
 }
 
@@ -64,21 +55,24 @@ export async function uploadDocument({
 export async function fetchDocuments({ currentUser, category, search } = {}) {
   try {
     const params = new URLSearchParams();
-    if (currentUser) {
-      params.append('uploaderId', currentUser.employeeId || currentUser.id || '');
-      params.append('userRole', currentUser.systemRole || currentUser.role || 'Employee');
+    if (currentUser?.employeeId || currentUser?.id) {
+      const roleStr = String(currentUser.systemRole || currentUser.role || '').toUpperCase();
+      if (!['HR', 'HR_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'MANAGER'].includes(roleStr)) {
+        params.append('employeeId', currentUser.employeeId || currentUser.id);
+      }
     }
-    if (category && category !== 'All') {
-      params.append('category', category);
-    }
-    if (search && search.trim()) {
-      params.append('search', search.trim());
-    }
-
-    const response = await axios.get(`${API_BASE}/documents?${params.toString()}`, {
+    const response = await axios.get(`${API_BASE}/v1/documents?${params.toString()}`, {
       headers: getAuthHeaders()
     });
-    return response.data?.documents || [];
+    let docs = response.data?.data || response.data?.documents || [];
+    if (category && category !== 'All') {
+      docs = docs.filter((d) => d.category === category);
+    }
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase();
+      docs = docs.filter((d) => `${d.name} ${d.employeeName || ''} ${d.category}`.toLowerCase().includes(q));
+    }
+    return docs;
   } catch (err) {
     console.error("Failed to fetch documents:", err);
     return [];
@@ -88,14 +82,10 @@ export async function fetchDocuments({ currentUser, category, search } = {}) {
 /**
  * Delete a document
  */
-export async function deleteDocument({ documentId, currentUser }) {
-  const userId = currentUser?.employeeId || currentUser?.id || '';
-  const userRole = currentUser?.systemRole || currentUser?.role || 'Employee';
-
-  const response = await axios.delete(
-    `${API_BASE}/documents/${documentId}?userId=${encodeURIComponent(userId)}&userRole=${encodeURIComponent(userRole)}`,
-    { headers: getAuthHeaders() }
-  );
+export async function deleteDocument({ documentId }) {
+  const response = await axios.delete(`${API_BASE}/v1/documents/${encodeURIComponent(documentId)}`, {
+    headers: getAuthHeaders()
+  });
   return response.data;
 }
 
@@ -119,10 +109,10 @@ export function getDocumentViewUrl(documentId) {
 
 export async function fetchCandidates() {
   try {
-    const response = await axios.get(`${API_BASE}/candidates`, {
+    const response = await axios.get(`${API_BASE}/v1/onboarding/candidates`, {
       headers: getAuthHeaders()
     });
-    return response.data?.candidates || [];
+    return response.data?.data || response.data?.candidates || [];
   } catch (err) {
     console.error("Failed to fetch candidates from backend:", err);
     return [];
@@ -130,24 +120,20 @@ export async function fetchCandidates() {
 }
 
 export async function fetchCandidate(candidateId) {
-  const response = await axios.get(`${API_BASE}/candidates/${candidateId}`, {
-    headers: getAuthHeaders()
-  });
-  return response.data?.candidate;
+  const list = await fetchCandidates();
+  return list.find((c) => c.id === candidateId) || null;
 }
 
-export async function verifyCandidateDocument({ candidateId, docKey, action, reason, currentUser }) {
-  const response = await axios.post(`${API_BASE}/candidates/${candidateId}/documents/${docKey}/verify`, {
-    action,
-    reason: reason || "",
-    reviewerUser: {
-      name: currentUser?.name || "HR Manager",
-      systemRole: currentUser?.systemRole || currentUser?.role || "HR",
-      employeeId: currentUser?.employeeId || currentUser?.id || "EMP-1001"
-    }
-  }, {
-    headers: getAuthHeaders()
-  });
+export async function verifyCandidateDocument({ candidateId, docKey, action }) {
+  const response = await axios.patch(
+    `${API_BASE}/v1/onboarding/candidates/${encodeURIComponent(candidateId)}`,
+    {
+      documents: {
+        [docKey]: { status: action === 'approve' ? 'Approved' : 'Rejected' }
+      }
+    },
+    { headers: getAuthHeaders() }
+  );
   return response.data;
 }
 

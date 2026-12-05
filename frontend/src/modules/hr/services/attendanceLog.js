@@ -1,4 +1,6 @@
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { employeeData } from '../data/mockData.js';
+import { loadEmployees } from './employeeStore.js';
 import { isHolidayDate, getHolidayByDate } from './holidayStore.js';
 import { loadWfhRequests, loadAttendanceExceptions } from './wfoWfhStore.js';
 import { loadApprovals } from './approvalStore.js';
@@ -7,6 +9,85 @@ import { getShiftForDay, formatTime12 } from './shiftService.js';
 const STORAGE_KEY = "hrms_attendance_log_v1";
 const EVENT_NAME = "hrms_attendance_updated";
 const MIGRATION_FLAG_V2 = "hrms_attendance_migrated_v2";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+function toIsoWithKolkataOffset(dateKey, timeStr) {
+  if (!timeStr) return null;
+  const raw = String(timeStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) return raw;
+  const m12 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+  if (m12) {
+    let hh = Number(m12[1]);
+    const mm = m12[2];
+    const ss = m12[3] || "00";
+    const ap = m12[4].toUpperCase();
+    if (ap === "PM" && hh < 12) hh += 12;
+    if (ap === "AM" && hh === 12) hh = 0;
+    return `${dateKey}T${String(hh).padStart(2, "0")}:${mm}:${ss}+05:30`;
+  }
+  const m24 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (m24) {
+    return `${dateKey}T${String(Number(m24[1])).padStart(2, "0")}:${m24[2]}:${m24[3] || "00"}+05:30`;
+  }
+  return null;
+}
+
+export async function syncAttendanceFromApi(dateKey = null) {
+  if (!hasBackendSession()) return loadAttendanceStore();
+  try {
+    const query = dateKey
+      ? `/v1/attendance?fromDate=${encodeURIComponent(dateKey)}&toDate=${encodeURIComponent(dateKey)}`
+      : "/v1/attendance";
+    const res = await apiClient.get(query);
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    const employeesById = new Map(loadEmployees().map((e) => [e.id, e]));
+    const store = loadAttendanceStore();
+    if (dateKey && store[dateKey]) {
+      for (const empId of Object.keys(store[dateKey])) {
+        if (store[dateKey][empId]?.source === "PostgreSQL") {
+          delete store[dateKey][empId];
+        }
+      }
+    }
+    for (const r of rows) {
+      const dKey = r.workDate;
+      const empId = r.employeeId;
+      if (!dKey || !empId) continue;
+      if (!store[dKey]) store[dKey] = {};
+      const emp = employeesById.get(empId);
+      const inIso = toIsoWithKolkataOffset(dKey, r.checkIn);
+      const outIso = r.checkOut ? toIsoWithKolkataOffset(dKey, r.checkOut) : null;
+      const modeRaw = String(r.workMode || "office").toLowerCase();
+      const mode = modeRaw === "wfh" || modeRaw === "remote" ? "wfh" : "office";
+      store[dKey][empId] = {
+        id: r.id,
+        name: emp?.name || r.employeeName || empId,
+        dept: emp?.dept || r.department || "General",
+        mode,
+        workMode: mode === "wfh" ? "WFH" : "WFO",
+        status: r.status || (outIso ? "Checked Out" : "Present"),
+        verificationStatus: "PostgreSQL Synced",
+        approvalStatus: "Approved",
+        source: "PostgreSQL",
+        sessions: inIso
+          ? [{ in: inIso, out: outIso, src: "punch", mode, workMode: mode === "wfh" ? "WFH" : "WFO" }]
+          : [],
+        breaks: [],
+        notes: r.notes || "",
+      };
+    }
+    saveAttendanceStore(store);
+    notifyAttendanceUpdated(dateKey || getTodayDateKey());
+    return store;
+  } catch (err) {
+    console.warn("Unable to sync HR attendance from PostgreSQL:", err);
+    return loadAttendanceStore();
+  }
+}
 
 // 9-hour shift = 8 hours work + 1 hour break; fallback default
 export const SHIFT = { shiftMinutes: 540, breakAllowanceMinutes: 60, netMinutes: 480 };
@@ -220,11 +301,38 @@ function hashString(str) {
   return Math.abs(hash);
 }
 
-// Returns all employees from employeeData plus active users from hrms_registered_users with employeeId, name, dept
+// Returns employees synced from PostgreSQL (hrms_employees_v1) or fallback sample list
 export function getEmployeeList() {
   const employeesMap = new Map();
 
-  // 1. Mock Data employees
+  // 1. Primary source: employeeStore (PostgreSQL synced when logged in)
+  try {
+    const raw = localStorage.getItem("hrms_employees_v1");
+    if (raw) {
+      const storedEmployees = JSON.parse(raw);
+      if (Array.isArray(storedEmployees) && storedEmployees.length > 0) {
+        for (const emp of storedEmployees) {
+          const id = emp.id || emp.employeeId;
+          if (id) {
+            employeesMap.set(id, {
+              id,
+              employeeId: id,
+              name: emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || id,
+              dept: emp.dept || emp.department || "General",
+              role: emp.role || emp.designation || "Employee",
+              companyId: emp.companyId || "NEX-IND",
+              avatarUrl: emp.avatarUrl || emp.photoUrl || null
+            });
+          }
+        }
+        return Array.from(employeesMap.values());
+      }
+    }
+  } catch (err) {
+    console.error("Error reading hrms_employees_v1:", err);
+  }
+
+  // 2. Fallback mock Data employees when offline / unauthenticated
   if (Array.isArray(employeeData)) {
     for (const emp of employeeData) {
       const id = emp.id || emp.employeeId;
@@ -240,32 +348,6 @@ export function getEmployeeList() {
         });
       }
     }
-  }
-
-  // 2. Custom & Added employees from employee store
-  try {
-    const raw = localStorage.getItem("hrms_employees_v1");
-    if (raw) {
-      const storedEmployees = JSON.parse(raw);
-      if (Array.isArray(storedEmployees)) {
-        for (const emp of storedEmployees) {
-          const id = emp.id || emp.employeeId;
-          if (id) {
-            employeesMap.set(id, {
-              id,
-              employeeId: id,
-              name: emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || id,
-              dept: emp.dept || emp.department || "General",
-              role: emp.role || emp.designation || "Employee",
-              companyId: emp.companyId || "NEX-IND",
-              avatarUrl: emp.avatarUrl || emp.photoUrl || null
-            });
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.error("Error reading hrms_employees_v1:", err);
   }
 
   // 3. Registered users
@@ -640,6 +722,11 @@ export function getEffectiveDayRecords(dateKey, nowTimestamp = Date.now()) {
 
   // Weekends and official holidays are never counted as working absence
   if (isWeekend || isHoliday) {
+    return { ...realRecords };
+  }
+
+  // When authenticated with FastAPI/PostgreSQL, return real DB records only (do not synthesize fake punches)
+  if (hasBackendSession()) {
     return { ...realRecords };
   }
 
@@ -1031,6 +1118,23 @@ export function checkIn(user, {
     saveAttendanceStore(store);
     notifyAttendanceUpdated(todayKey);
 
+    if (hasBackendSession()) {
+      const hhmm = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      }).format(nowDate);
+      apiClient
+        .post("/hrms/attendance", {
+          workDate: todayKey,
+          checkIn: hhmm,
+          workMode: record.mode,
+          location: loc,
+        })
+        .catch((err) => console.warn("Failed to save HR check-in to PostgreSQL:", err));
+    }
+
     return {
       ok: true,
       session: newSession,
@@ -1101,6 +1205,23 @@ export function checkOut(user, {
 
     saveAttendanceStore(store);
     notifyAttendanceUpdated(todayKey);
+
+    if (hasBackendSession()) {
+      const hhmm = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      }).format(new Date(nowIso));
+      apiClient
+        .post("/hrms/attendance", {
+          workDate: todayKey,
+          checkOut: hhmm,
+          notes: reason || undefined,
+          location: loc,
+        })
+        .catch((err) => console.warn("Failed to save HR check-out to PostgreSQL:", err));
+    }
 
     return {
       ok: true,

@@ -1925,10 +1925,6 @@ export function SecurityActivityPage() {
                       </th>
                     )}
 
-                    <th scope="col" className={HEADER_CLASS}>
-                      No.
-                    </th>
-
                     {sortableHeader('Timestamp', 'time')}
                     {sortableHeader('User Identity', 'userName')}
                     {sortableHeader('Activity / Event', 'event')}
@@ -1959,7 +1955,7 @@ export function SecurityActivityPage() {
 
                 <tbody className="divide-y divide-dashed divide-line">
 
-                  {paginatedEvents.map((event, index) => (
+                  {paginatedEvents.map(event => (
                     <tr
                       key={event.id}
                       className={`hover:bg-surface2/40 transition-colors ${
@@ -1984,10 +1980,6 @@ export function SecurityActivityPage() {
 
                         </td>
                       )}
-
-                      <td className={`${CELL_CLASS} text-muted font-data`}>
-                        {(currentPage - 1) * pageSize + index + 1}
-                      </td>
 
                       <td className={`${CELL_CLASS} text-muted font-data whitespace-nowrap`}>
 
@@ -2333,21 +2325,6 @@ export function SecurityActivityPage() {
         onConfirm={confirmBulkAcknowledge}
         onCancel={() => setBulkAcknowledgeTarget(null)}
       />
-
-      {/* SECURITY INFORMATION */}
-
-      <div className="flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface2/30">
-
-        <IconShield className="w-4 h-4 text-muted shrink-0 mt-0.5" />
-
-        <p className="text-[11.5px] text-muted leading-relaxed">
-          Security activity reflects the application's local event records.
-          All date-based filters use Indian Standard Time.
-          Production security monitoring and external identity-provider session
-          termination require backend integration.
-        </p>
-
-      </div>
 
     </div>
   );

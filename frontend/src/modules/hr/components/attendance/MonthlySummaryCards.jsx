@@ -19,14 +19,14 @@ export const MonthlySummaryCards = ({
   } = summary;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between px-1">
-        <h3 className="font-display font-bold text-xs uppercase tracking-wider text-muted">
+    <div className="flex flex-col gap-3 w-full min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <h3 className="font-display font-semibold text-sm text-ink">
           Monthly Attendance Performance · {monthName} {year}
         </h3>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 auto-rows-fr">
         <KPITile
           metric={String(presentDays)}
           label="Present Days"

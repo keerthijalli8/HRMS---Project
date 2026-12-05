@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { Icon } from './Icon.jsx';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
 
 const INITIAL_OFFBOARDING = [
   {
@@ -56,7 +62,7 @@ export function Offboarding({ onTriggerToast }) {
     }
   });
 
-  const [searchTerm, setSearchTerm] = useState("");
+  const [exitFilter, setExitFilter] = useState("All");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -70,16 +76,31 @@ export function Offboarding({ onTriggerToast }) {
   });
 
   useEffect(() => {
+    if (!hasBackendSession()) return;
+    let active = true;
+    apiClient
+      .get('/v1/offboarding')
+      .then((res) => {
+        if (active && Array.isArray(res?.data) && res.data.length) {
+          setRecords(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     localStorage.setItem('nexora_offboarding_records', JSON.stringify(records));
   }, [records]);
 
   // Submit New Resignation
-  const handleAddResignation = (e) => {
+  const handleAddResignation = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.empId.trim()) return;
 
+    const tempId = `EXIT-${Math.floor(100 + Math.random() * 900)}`;
     const newRecord = {
-      id: `EXIT-${Math.floor(100 + Math.random() * 900)}`,
+      id: tempId,
       ...formData,
       empId: formData.empId.toUpperCase(),
       status: "Pending Approval",
@@ -102,6 +123,25 @@ export function Offboarding({ onTriggerToast }) {
       lastWorkingDay: "",
       reason: "Better Career Opportunity"
     });
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.post('/v1/offboarding', {
+          employeeId: newRecord.empId,
+          employeeName: newRecord.name,
+          roleTitle: newRecord.role || 'Employee',
+          department: newRecord.department,
+          resignationDate: newRecord.resignationDate,
+          lastWorkingDay: newRecord.lastWorkingDay || newRecord.resignationDate,
+          reason: newRecord.reason,
+          checklist: newRecord.checklist
+        });
+        if (res?.id) {
+          setRecords(prev => prev.map(r => (r.id === tempId ? { ...r, id: res.id } : r)));
+        }
+      } catch (err) {
+        console.warn('Failed to persist offboarding record:', err);
+      }
+    }
     onTriggerToast?.(`Resignation submitted for ${newRecord.name}`);
   };
 
@@ -112,23 +152,35 @@ export function Offboarding({ onTriggerToast }) {
         rec.id === id ? { ...rec, status: "Clearance Pending" } : rec
       )
     );
+    if (hasBackendSession() && String(id).startsWith('EXIT_')) {
+      apiClient.patch(`/v1/offboarding/${encodeURIComponent(id)}`, {
+        clearanceStatus: "Clearance Pending"
+      }).catch(() => {});
+    }
     onTriggerToast?.("Resignation approved. Clearance checklist initiated.");
   };
 
   // Toggle Individual Checklist Item
   const handleToggleChecklist = (id, key) => {
+    let nextChecklist = null;
     setRecords(prev =>
       prev.map(rec => {
         if (rec.id !== id) return rec;
+        nextChecklist = {
+          ...rec.checklist,
+          [key]: !rec.checklist[key]
+        };
         return {
           ...rec,
-          checklist: {
-            ...rec.checklist,
-            [key]: !rec.checklist[key]
-          }
+          checklist: nextChecklist
         };
       })
     );
+    if (hasBackendSession() && String(id).startsWith('EXIT_') && nextChecklist) {
+      apiClient.patch(`/v1/offboarding/${encodeURIComponent(id)}`, {
+        checklist: nextChecklist
+      }).catch(() => {});
+    }
   };
 
   // Finalize Exit -> Move to Exit Records
@@ -144,120 +196,145 @@ export function Offboarding({ onTriggerToast }) {
         item.id === rec.id ? { ...item, status: "Completed" } : item
       )
     );
+    if (hasBackendSession() && String(rec.id).startsWith('EXIT_')) {
+      apiClient.patch(`/v1/offboarding/${encodeURIComponent(rec.id)}`, {
+        clearanceStatus: "Completed"
+      }).catch(() => {});
+    }
     onTriggerToast?.(`Offboarding completed for ${rec.name}. Moved to Exit Records.`);
   };
 
   const activeOffboardings = records.filter(r => r.status !== "Completed");
   const completedExits = records.filter(r => r.status === "Completed");
 
-  const filteredActive = activeOffboardings.filter(r =>
-    r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.empId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.department.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredActive = activeOffboardings.filter(
+    r => exitFilter === "All" || r.status === exitFilter
   );
 
-  const filteredCompleted = completedExits.filter(r =>
-    r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.empId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.reason.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredCompleted = completedExits;
+
+  const summary = [
+    {
+      label: "Pending Approvals",
+      count: records.filter(r => r.status === "Pending Approval").length,
+      status: "Pending Approval",
+      tab: "active"
+    },
+    {
+      label: "Clearance Process",
+      count: records.filter(r => r.status === "Clearance Pending").length,
+      status: "Clearance Pending",
+      tab: "active"
+    },
+    {
+      label: "Completed Exits",
+      count: completedExits.length,
+      status: "All",
+      tab: "records"
+    }
+  ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="text-xs text-muted">
-            Manage resignations, department clearance checklists, and historical exit records.
-          </p>
-        </div>
+    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
+        {summary.map(item => (
+          <button
+            key={item.label}
+            type="button"
+            aria-pressed={
+              activeTab === item.tab && exitFilter === item.status
+            }
+            onClick={() => {
+              setActiveTab(item.tab);
+              setExitFilter(item.status);
+            }}
+            className="glass-card hr-admin-kpi text-left"
+          >
+            <span className="text-xs font-semibold text-muted">
+              {item.label}
+            </span>
 
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg hover:brightness-105 transition cursor-pointer flex items-center gap-1.5"
-        >
-          <Icon name="user-minus" className="w-4 h-4" />
-          <span>+ Submit Resignation</span>
-        </button>
+            <span className="text-2xl font-bold font-num text-ink">
+              {item.count}
+            </span>
+          </button>
+        ))}
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-card p-4 border border-line/80 rounded-2xl">
-          <span className="text-[11px] text-muted uppercase font-semibold">Pending Approvals</span>
-          <div className="text-2xl font-bold font-display text-amber-400 mt-1">
-            {records.filter(r => r.status === "Pending Approval").length}
-          </div>
-          <span className="text-[11px] text-muted">Awaiting HR/Manager sign-off</span>
-        </div>
+      <div className="hr-admin-toolbar">
 
-        <div className="glass-card p-4 border border-line/80 rounded-2xl">
-          <span className="text-[11px] text-muted uppercase font-semibold">In Clearance Process</span>
-          <div className="text-2xl font-bold font-display text-sky-400 mt-1">
-            {records.filter(r => r.status === "Clearance Pending").length}
-          </div>
-          <span className="text-[11px] text-muted">IT, Finance & Handover checks</span>
-        </div>
+        <div className="hr-admin-tabs flex flex-wrap bg-surface2 p-1 rounded-xl border border-line">
 
-        <div className="glass-card p-4 border border-line/80 rounded-2xl">
-          <span className="text-[11px] text-muted uppercase font-semibold">Completed Exits</span>
-          <div className="text-2xl font-bold font-display text-emerald-400 mt-1">
-            {completedExits.length}
-          </div>
-          <span className="text-[11px] text-emerald-400/80">Archived in Exit Records</span>
-        </div>
-      </div>
-
-      {/* Tabs + Search */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="flex bg-surface2/70 p-1 rounded-xl border border-line">
           <button
             type="button"
-            onClick={() => setActiveTab("active")}
-            className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === "active"
-                ? "bg-accent text-on-accent shadow"
-                : "text-muted hover:text-ink"
-            }`}
+            onClick={() => {
+              setActiveTab("active");
+              setExitFilter("All");
+            }}
+            className={
+              "px-3 py-2 rounded-lg text-xs font-semibold " +
+              (activeTab === "active"
+                ? "bg-accent text-on-accent"
+                : "text-ink")
+            }
           >
             Resignations & Clearance ({activeOffboardings.length})
           </button>
+
           <button
             type="button"
-            onClick={() => setActiveTab("records")}
-            className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === "records"
-                ? "bg-accent text-on-accent shadow"
-                : "text-muted hover:text-ink"
-            }`}
+            onClick={() => {
+              setActiveTab("records");
+              setExitFilter("All");
+            }}
+            className={
+              "px-3 py-2 rounded-lg text-xs font-semibold " +
+              (activeTab === "records"
+                ? "bg-accent text-on-accent"
+                : "text-ink")
+            }
           >
             Exit Records ({completedExits.length})
           </button>
+
         </div>
 
-        <div className="relative w-full md:w-72">
-          <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted" />
-          <input
-            type="text"
-            placeholder="Search employee name or ID..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-surface2/60 border border-line rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+
+          {activeTab === "active" && (
+            <select
+              aria-label="Clearance status"
+              value={exitFilter}
+              onChange={e => setExitFilter(e.target.value)}
+              className="rounded-lg px-3 py-2 text-xs"
+            >
+              <option value="All">All Active Records</option>
+              <option value="Pending Approval">Pending Approval</option>
+              <option value="Clearance Pending">Clearance Pending</option>
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            className="bg-accent text-on-accent px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap"
+          >
+            + Submit Resignation
+          </button>
+
         </div>
       </div>
 
       {/* TAB 1: RESIGNATIONS & CLEARANCE CHECKLIST */}
       {activeTab === "active" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-3 w-full">
           {filteredActive.length > 0 ? (
             filteredActive.map(rec => {
               const clearedCount = Object.values(rec.checklist).filter(Boolean).length;
               const isAllCleared = clearedCount === 4;
 
               return (
-                <div key={rec.id} className="glass-card p-5 border border-line/80 rounded-2xl flex flex-col justify-between gap-4">
+                <div key={rec.id} className="glass-card !p-4 border border-line rounded-xl w-full">
                   {/* Top Employee & Resignation Info */}
                   <div>
                     <div className="flex justify-between items-start gap-2">
@@ -267,14 +344,14 @@ export function Offboarding({ onTriggerToast }) {
                       </div>
                       <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
                         rec.status === "Pending Approval"
-                          ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                          : "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                          ? "bg-amber-500/15 text-warn border-amber-500/30"
+                          : "bg-sky-500/15 text-accent border-sky-500/30"
                       }`}>
                         {rec.status}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 mt-3 p-3 rounded-xl bg-surface2/50 border border-line/50 text-[11px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 p-3 rounded-xl bg-surface2/50 border border-line/50 text-[11px]">
                       <div>
                         <span className="text-muted block">Resigned On</span>
                         <strong className="text-ink">{rec.resignationDate}</strong>
@@ -285,7 +362,7 @@ export function Offboarding({ onTriggerToast }) {
                       </div>
                       <div>
                         <span className="text-muted block">Reason</span>
-                        <strong className="text-ink truncate block">{rec.reason}</strong>
+                        <strong className="text-ink break-words block">{rec.reason}</strong>
                       </div>
                     </div>
                   </div>
@@ -305,7 +382,7 @@ export function Offboarding({ onTriggerToast }) {
                             key={item.key}
                             className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition ${
                               checked
-                                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                                ? "bg-emerald-500/10 border-emerald-500/30 text-good"
                                 : "bg-surface2/40 border-line/60 text-muted hover:text-ink"
                             }`}
                           >
@@ -316,7 +393,7 @@ export function Offboarding({ onTriggerToast }) {
                               onChange={() => handleToggleChecklist(rec.id, item.key)}
                               className="accent-emerald-400 cursor-pointer"
                             />
-                            <span className="truncate">{item.label}</span>
+                            <span className="break-words">{item.label}</span>
                           </label>
                         );
                       })}
@@ -329,7 +406,7 @@ export function Offboarding({ onTriggerToast }) {
                       <button
                         type="button"
                         onClick={() => handleApproveResignation(rec.id)}
-                        className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                        className="bg-amber-500/20 hover:bg-amber-500/30 text-warn border border-amber-500/40 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
                       >
                         Approve Resignation
                       </button>
@@ -360,7 +437,7 @@ export function Offboarding({ onTriggerToast }) {
 
       {/* TAB 2: COMPLETED EXIT RECORDS */}
       {activeTab === "records" && (
-        <div className="glass-card border border-line/80 rounded-2xl shadow-xl overflow-x-auto">
+        <div className="glass-card !p-0 border border-line rounded-xl overflow-x-auto w-full">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-line/60 text-muted uppercase text-[10px] tracking-wider bg-surface2/40">
@@ -389,7 +466,7 @@ export function Offboarding({ onTriggerToast }) {
                     </td>
                     <td className="p-4 text-ink/90">{rec.reason}</td>
                     <td className="p-4 text-right">
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-good border border-emerald-500/30">
                         Relieved & Cleared
                       </span>
                     </td>
@@ -410,7 +487,7 @@ export function Offboarding({ onTriggerToast }) {
       {/* MODAL: SUBMIT RESIGNATION */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="glass-card bg-[#0e1626] border border-line rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="glass-card hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
             <div className="bg-surface2/80 border-b border-line p-4 flex justify-between items-center">
               <h3 className="font-semibold text-sm text-ink font-display">Submit Employee Resignation</h3>
               <button type="button" onClick={() => setIsModalOpen(false)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>

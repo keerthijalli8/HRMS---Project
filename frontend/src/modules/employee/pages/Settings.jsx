@@ -64,6 +64,17 @@ export function Settings() {
   const [twoFactorDrawer, setTwoFactorDrawer] = useState(false);
   const [backupCodesVisible, setBackupCodesVisible] = useState(false);
 
+  // Hydrate settings from backend on mount
+  useEffect(() => {
+    let active = true;
+    settingsService.fetchSettingsFromServer().then((loaded) => {
+      if (active && loaded) {
+        setSettings(loaded);
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
   // Apply density on initial mount if saved
   useEffect(() => {
     if (settings.density) {
@@ -393,7 +404,7 @@ export function Settings() {
           {/* Email Notifications */}
           <Card
             title="Email Notifications"
-            subtext={`Sent to work mailbox (${INITIAL_EMPLOYEE.workEmail})`}
+            subtext={`Sent to work mailbox (${user?.email || INITIAL_EMPLOYEE.workEmail})`}
           >
             <div className="flex flex-col divide-y divide-line/30 pt-1">
               <div className="py-3 flex items-center justify-between gap-4">

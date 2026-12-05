@@ -9,8 +9,9 @@ import { readAdminProfile } from "../services/adminProfile";
 import { readEmployeeRecords } from "../services/employeeRecords";
 import {
   CATEGORIES, PRIORITIES, createAnnouncementId, getAnnouncementStatus,
-  getAudienceEmployees, getDistinctEmployeeValues, getEngagement, publishAnnouncement,
-  publishDueAnnouncements, readAnnouncements, saveAnnouncements,
+  getAudienceEmployees, getDistinctEmployeeValues, getEngagement, persistAnnouncementToApi,
+  publishAnnouncement, publishDueAnnouncements, readAnnouncements, saveAnnouncements,
+  syncAnnouncementsFromApi,
 } from "../services/announcements";
 import "../style/Announcements.css";
 
@@ -321,6 +322,7 @@ function AnnouncementManagement() {
     window.addEventListener("hrms-announcements-updated", listener);
     window.addEventListener("hrms-employees-updated", listener);
     window.addEventListener("storage", listener);
+    syncAnnouncementsFromApi().catch(() => {});
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("hrms-announcements-updated", listener);
@@ -366,6 +368,13 @@ function AnnouncementManagement() {
       saveAnnouncements(updated);
       setAnnouncements(updated);
       setError("");
+      persistAnnouncementToApi(result, Boolean(existing)).then((saved) => {
+        if (saved?.id && saved.id !== result.id) {
+          const synced = updated.map((item) => (item.id === result.id ? { ...item, id: saved.id } : item));
+          saveAnnouncements(synced);
+          setAnnouncements(synced);
+        }
+      });
       navigate("/admin/announcements");
     } catch (saveError) {
       setError(saveError.message);

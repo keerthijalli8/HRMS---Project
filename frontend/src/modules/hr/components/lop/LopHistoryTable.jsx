@@ -44,15 +44,15 @@ export const LopHistoryTable = ({ onTriggerToast }) => {
   };
 
   return (
-    <div className="flex flex-col gap-4 animate-in fade-in duration-200">
+    <div className="lop-history-panel flex flex-col gap-3">
       {/* Top Header & Search */}
-      <div className="p-4 rounded-xl bg-surface2/60 border border-line flex flex-col md:flex-row items-center justify-between gap-3">
+      <div className="lop-toolbar p-3 rounded-xl bg-surface2/60 border border-line flex flex-col md:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-surface2 text-muted flex items-center justify-center border border-line">
             <Icon name="clock" className="w-5 h-5 text-accent" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-ink">LOP Audit Log & History</h3>
+            <h3 className="text-sm font-bold text-ink">LOP History</h3>
             <p className="text-xs text-muted font-data">
               Complete historical trail of manual LOP entries, approvals, rejections and payroll adjustments.
             </p>
@@ -109,7 +109,7 @@ export const LopHistoryTable = ({ onTriggerToast }) => {
             <tbody className="divide-y divide-line/40 font-data">
               {historyRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-muted">
+                  <td colSpan={7} className="py-8 text-center text-muted">
                     No historical LOP records found.
                   </td>
                 </tr>
@@ -145,7 +145,7 @@ export const LopHistoryTable = ({ onTriggerToast }) => {
 
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         <span className="text-ink font-medium block">{r.fromDate} → {r.toDate}</span>
-                        <span className="text-[10.5px] text-accent font-semibold">{r.payrollMonth}</span>
+                        <span className="text-[11px] text-accent font-semibold">{r.payrollMonth}</span>
                       </td>
 
                       <td className="py-3 px-3.5 whitespace-nowrap">
@@ -156,7 +156,7 @@ export const LopHistoryTable = ({ onTriggerToast }) => {
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block ${
                           isApproved ? "bg-good/15 text-good border-good/30" :
-                          isPending ? "bg-accent2/20 text-accent2 border-accent2/40" :
+                          isPending ? "bg-amber-500/10 text-amber-300 border-amber-500/30" :
                           isRejected ? "bg-bad/15 text-bad border-bad/30" :
                           "bg-surface2 text-muted border-line"
                         }`}>
@@ -169,12 +169,12 @@ export const LopHistoryTable = ({ onTriggerToast }) => {
                           Created by: <strong className="text-ink">{r.createdBy}</strong>
                         </div>
                         {r.approvedBy && (
-                          <div className="text-[10.5px] text-good line-clamp-1">
+                          <div className="text-[11px] text-good line-clamp-1">
                             Approved by: {r.approvedBy}
                           </div>
                         )}
                         {r.rejectedBy && (
-                          <div className="text-[10.5px] text-bad line-clamp-1">
+                          <div className="text-[11px] text-bad line-clamp-1">
                             Rejected: "{r.rejectionReason}" ({r.rejectedBy})
                           </div>
                         )}

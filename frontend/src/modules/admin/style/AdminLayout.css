@@ -4,7 +4,7 @@
   column-gap: 24px;
   width: min(1640px, 100%);
   min-height: 100vh;
-  margin: 0 auto;
+  margin: 0 auto 0 0;
   padding-inline: max(16px, env(safe-area-inset-left))
     max(16px, env(safe-area-inset-right));
 }

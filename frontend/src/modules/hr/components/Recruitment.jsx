@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { Icon } from './Icon.jsx';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
 import { logEvent } from '../services/auditService.js';
 import {
   calculateSalaryBreakup,
@@ -64,17 +70,17 @@ const normalizeOffer = (o) => ({
 });
 
 const stageBadge = (stage) => {
-  if (stage === "Hired" || stage === "Offer Accepted") return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
-  if (stage === "Offer Declined" || stage === "Offer Expired") return "bg-rose-500/15 text-rose-400 border-rose-500/30";
-  if (stage.startsWith("Offer")) return "bg-amber-500/15 text-amber-300 border-amber-500/30";
-  return "bg-sky-500/15 text-sky-300 border-sky-500/30";
+  if (stage === "Hired" || stage === "Offer Accepted") return "bg-emerald-500/15 text-good border-emerald-500/30";
+  if (stage === "Offer Declined" || stage === "Offer Expired") return "bg-rose-500/15 text-bad border-rose-500/30";
+  if (stage.startsWith("Offer")) return "bg-amber-500/15 text-warn border-amber-500/30";
+  return "bg-sky-500/15 text-accent border-sky-500/30";
 };
 
 const offerBadge = (status) => {
-  if (status === "Accepted") return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
-  if (status === "Declined" || status === "Expired") return "bg-rose-500/15 text-rose-400 border-rose-500/30";
-  if (status === "Generated") return "bg-amber-500/15 text-amber-300 border-amber-500/30";
-  return "bg-sky-500/15 text-sky-300 border-sky-500/30";
+  if (status === "Accepted") return "bg-emerald-500/15 text-good border-emerald-500/30";
+  if (status === "Declined" || status === "Expired") return "bg-rose-500/15 text-bad border-rose-500/30";
+  if (status === "Generated") return "bg-amber-500/15 text-warn border-amber-500/30";
+  return "bg-sky-500/15 text-accent border-sky-500/30";
 };
 
 const blankOfferForm = () => {
@@ -131,6 +137,26 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   const [candidateForm, setCandidateForm] = useState({ name: "", role: "", email: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
   const [offerForm, setOfferForm] = useState(blankOfferForm);
 
+  useEffect(() => {
+    if (!hasBackendSession()) return;
+    let active = true;
+    Promise.all([
+      apiClient.get('/v1/recruitment/jobs'),
+      apiClient.get('/v1/recruitment/applicants')
+    ])
+      .then(([jobsRes, appsRes]) => {
+        if (!active) return;
+        if (Array.isArray(jobsRes?.data) && jobsRes.data.length) {
+          setJobs(jobsRes.data);
+        }
+        if (Array.isArray(appsRes?.data) && appsRes.data.length) {
+          setCandidates(appsRes.data);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => { localStorage.setItem('nexora_jobs', JSON.stringify(jobs)); }, [jobs]);
   useEffect(() => { localStorage.setItem('nexora_candidates', JSON.stringify(candidates)); }, [candidates]);
   useEffect(() => { localStorage.setItem('nexora_offer_letters', JSON.stringify(offers)); }, [offers]);
@@ -139,12 +165,29 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   const audit = (payload) => { try { logEvent({ category: "HR", module: "Recruitment", user: currentUser, ...payload }); } catch (e) {} };
 
   // ---------- Jobs ----------
-  const handleCreateJob = (e) => {
+  const handleCreateJob = async (e) => {
     e.preventDefault();
-    const newJob = { id: nextId("JOB", jobs), ...jobForm, status: "Active" };
-    setJobs([newJob, ...jobs]);
+    const tempId = nextId("JOB", jobs);
+    const newJob = { id: tempId, ...jobForm, status: "Active" };
+    setJobs(prev => [newJob, ...prev]);
     setIsJobModalOpen(false);
     setJobForm({ title: "", dept: "Engineering", type: "Full-Time", location: "Hyderabad", openings: 1 });
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.post('/v1/recruitment/jobs', {
+          title: newJob.title,
+          department: newJob.dept,
+          location: newJob.location,
+          employmentType: newJob.type,
+          openings: Number(newJob.openings) || 1
+        });
+        if (res?.id) {
+          setJobs(prev => prev.map(j => (j.id === tempId ? { ...j, id: res.id } : j)));
+        }
+      } catch (err) {
+        console.warn('Failed to persist job posting:', err);
+      }
+    }
     onTriggerToast?.("New job opening posted successfully.");
   };
 
@@ -160,17 +203,55 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   };
 
   // ---------- Candidates ----------
-  const handleCreateCandidate = (e) => {
+  const handleCreateCandidate = async (e) => {
     e.preventDefault();
-    const newCand = { id: nextId("CAND", candidates), ...candidateForm };
-    setCandidates([newCand, ...candidates]);
+    const tempId = nextId("CAND", candidates);
+    const newCand = { id: tempId, ...candidateForm };
+    setCandidates(prev => [newCand, ...prev]);
     setIsCandidateModalOpen(false);
     setCandidateForm({ name: "", role: "", email: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
+    if (hasBackendSession()) {
+      try {
+        let targetJob = jobs.find(j => j.title === newCand.role) || jobs[0];
+        if (!targetJob || !String(targetJob.id).startsWith('JOB_')) {
+          const jobRes = await apiClient.post('/v1/recruitment/jobs', {
+            title: newCand.role || 'General Opening',
+            department: 'Engineering',
+            location: 'Hyderabad',
+            employmentType: 'Full-Time',
+            openings: 1
+          });
+          if (jobRes?.id) {
+            targetJob = { id: jobRes.id, title: newCand.role || 'General Opening', dept: 'Engineering', type: 'Full-Time', location: 'Hyderabad', openings: 1, status: 'Active' };
+            setJobs(prev => [targetJob, ...prev]);
+          }
+        }
+        if (targetJob?.id) {
+          const res = await apiClient.post('/v1/recruitment/applicants', {
+            jobId: targetJob.id,
+            fullName: newCand.name,
+            email: newCand.email,
+            roleTitle: newCand.role || targetJob.title,
+            rating: newCand.rating,
+            expectedCtc: newCand.expectedCtc,
+            stage: newCand.stage
+          });
+          if (res?.id) {
+            setCandidates(prev => prev.map(c => (c.id === tempId ? { ...c, id: res.id, jobId: targetJob.id } : c)));
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to persist candidate:', err);
+      }
+    }
     onTriggerToast?.("Candidate added successfully.");
   };
 
-  const handleStageChange = (cand, stage) => {
+  const handleStageChange = async (cand, stage) => {
     setCandidates(prev => prev.map(c => c.id === cand.id ? { ...c, stage } : c));
+    if (hasBackendSession() && String(cand.id).startsWith('APP_')) {
+      apiClient.patch(`/v1/recruitment/applicants/${encodeURIComponent(cand.id)}`, { stage }).catch(() => {});
+    }
     onTriggerToast?.(`${cand.name} moved to "${stage}".`);
   };
 
@@ -282,13 +363,8 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   const today = todayISO();
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="text-xs text-muted">Manage open job positions, applicant pipelines, and official offer letters.</p>
-        </div>
-
+    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
+      <div className="hr-admin-toolbar">
         {activeTab === "jobs" && (
           <button type="button" onClick={() => setIsJobModalOpen(true)} className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg cursor-pointer flex items-center gap-1.5 hover:brightness-105 transition">
             <Icon name="briefcase" className="w-4 h-4" /><span>+ Post Job Opening</span>
@@ -304,31 +380,30 @@ export function Recruitment({ currentUser, onTriggerToast }) {
             <Icon name="file-text" className="w-4 h-4" /><span>+ Create Offer Letter</span>
           </button>
         )}
-      </div>
-
-      {/* Tabs */}
-      <div className="flex bg-surface2/70 p-1 rounded-xl border border-line w-fit">
+      <div className="hr-admin-tabs order-first flex flex-wrap bg-surface2/70 p-1 rounded-xl border border-line">
         <button type="button" onClick={() => setActiveTab("jobs")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "jobs" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Job Openings ({jobs.length})</button>
         <button type="button" onClick={() => setActiveTab("candidates")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "candidates" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Candidates Pipeline ({candidates.length})</button>
-        <button type="button" onClick={() => setActiveTab("offers")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "offers" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Offer Letters 📄 ({offers.length})</button>
+        <button type="button" onClick={() => setActiveTab("offers")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "offers" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Offer Letters ({offers.length})</button>
+      </div>
+
       </div>
 
       {/* TAB 1: JOBS */}
       {activeTab === "jobs" && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {jobs.length === 0 ? (
             <div className="col-span-full glass-card p-10 border border-line/80 rounded-2xl text-center text-xs text-muted">
               No open job positions available. Click "+ Post Job Opening" to add one.
             </div>
           ) : (
             jobs.map(job => (
-              <div key={job.id} className="glass-card p-5 border border-line/80 rounded-2xl flex flex-col justify-between gap-4">
+              <div key={job.id} className="glass-card !p-4 border border-line/80 rounded-xl flex flex-col justify-between gap-4">
                 <div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-[10px] font-mono font-bold text-accent">{job.id}</span>
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-500/15 text-emerald-400 border-emerald-500/30">Active</span>
-                      <button type="button" onClick={() => handleCloseJob(job)} title="Close & Remove Job Opening" className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-rose-500/15 text-rose-400 border-rose-500/30 hover:bg-rose-500 hover:text-white transition cursor-pointer">Close</button>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-500/15 text-good border-emerald-500/30">Active</span>
+                      <button type="button" onClick={() => handleCloseJob(job)} title="Close & Remove Job Opening" className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-rose-500/15 text-bad border-rose-500/30 hover:bg-rose-500 hover:text-white transition cursor-pointer">Close</button>
                     </div>
                   </div>
                   <h3 className="text-base font-bold text-ink mt-2">{job.title}</h3>
@@ -370,7 +445,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                         onChange={(e) => handleStageChange(c, e.target.value)}
                         className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border bg-transparent cursor-pointer focus:outline-none ${stageBadge(c.stage)}`}
                       >
-                        {STAGES.map(s => <option key={s} value={s} className="bg-[#0e1626] text-ink">{s}</option>)}
+                        {STAGES.map(s => <option key={s} value={s} className="hr-admin-modal text-ink">{s}</option>)}
                       </select>
                     </td>
                     <td className="p-4 font-num font-semibold text-accent">{c.rating}</td>
@@ -419,7 +494,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                     </td>
                     <td className="p-4">
                       <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border ${offerBadge(offer.status)}`}>{offer.status}</span>
-                      {pastDue && <span className="ml-2 text-[10px] font-semibold text-rose-400">Past due</span>}
+                      {pastDue && <span className="ml-2 text-[10px] font-semibold text-bad">Past due</span>}
                     </td>
                     <td className="p-4 text-right space-x-2 whitespace-nowrap">
                       <button type="button" onClick={() => openPreview(offer)} className="px-3 py-1 rounded-lg bg-surface2 border border-line text-accent hover:border-accent font-semibold cursor-pointer">Preview</button>
@@ -443,7 +518,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       {/* MODAL: POST JOB */}
       {isJobModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="glass-card bg-[#0e1626] border border-line rounded-2xl shadow-2xl w-full max-w-md overflow-hidden font-sans">
+          <div className="glass-card hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-md overflow-hidden font-sans">
             <div className="bg-surface2/80 border-b border-line p-4 flex justify-between items-center">
               <h3 className="font-semibold text-sm text-ink font-display">Post New Job Opening</h3>
               <button type="button" onClick={() => setIsJobModalOpen(false)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>
@@ -492,7 +567,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       {/* MODAL: ADD CANDIDATE */}
       {isCandidateModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="glass-card bg-[#0e1626] border border-line rounded-2xl shadow-2xl w-full max-w-md overflow-hidden font-sans">
+          <div className="glass-card hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-md overflow-hidden font-sans">
             <div className="bg-surface2/80 border-b border-line p-4 flex justify-between items-center">
               <h3 className="font-semibold text-sm text-ink font-display">Add Candidate to Pipeline</h3>
               <button type="button" onClick={() => setIsCandidateModalOpen(false)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>
@@ -534,7 +609,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       {/* MODAL: GENERATE OFFER LETTER */}
       {isOfferModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="glass-card bg-[#0e1626] border border-line rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden font-sans flex flex-col max-h-[92vh]">
+          <div className="glass-card hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden font-sans flex flex-col max-h-[92vh]">
             <div className="bg-surface2/80 border-b border-line p-4 flex justify-between items-center">
               <h3 className="font-semibold text-sm text-ink font-display">Generate Offer Letter{offerForm.candidateId ? ` — ${offerForm.candidateId}` : ""}</h3>
               <button type="button" onClick={() => setIsOfferModalOpen(false)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>
@@ -598,7 +673,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                       ))}
                     </tbody>
                   </table>
-                  {formBreakup.warning && <p className="px-3 py-2 text-[11px] text-rose-400 border-t border-line">{formBreakup.warning}</p>}
+                  {formBreakup.warning && <p className="px-3 py-2 text-[11px] text-bad border-t border-line">{formBreakup.warning}</p>}
                 </div>
               )}
 
@@ -649,7 +724,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       {/* MODAL: PDF PREVIEW (same PDF that gets downloaded) */}
       {preview && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-2 sm:p-4">
-          <div className="bg-[#0e1626] border border-line rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col h-[92vh]">
+          <div className="hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col h-[92vh]">
             <div className="bg-surface2/90 border-b border-line p-4 flex justify-between items-center gap-3">
               <h3 className="font-semibold text-sm text-ink font-display flex items-center gap-2 min-w-0">
                 <Icon name="file-text" className="w-4 h-4 text-accent shrink-0" />

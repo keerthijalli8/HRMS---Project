@@ -95,32 +95,7 @@ export const EmployeeFilters = ({
   const bandsList = Array.isArray(EXPERIENCE_BANDS) ? EXPERIENCE_BANDS : Object.values(EXPERIENCE_BANDS || {});
 
   return (
-    <div className="flex flex-col gap-2.5">
-      {/* Search Input Row */}
-      <div className="relative w-full">
-        <input
-          type="text"
-          value={curSearch}
-          onChange={(e) => handleSearch(e.target.value)}
-          placeholder="Search employees by name, EMP ID, email, skills..."
-          className="w-full pl-9 pr-9 py-2 rounded-xl bg-surface2/60 border border-line focus:border-accent text-ink placeholder:text-muted/60 text-xs sm:text-sm transition outline-none"
-        />
-        <Icon
-          name="search"
-          className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        />
-        {curSearch && (
-          <button
-            type="button"
-            onClick={() => handleSearch("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
-            title="Clear search"
-          >
-            <Icon name="x" className="w-3.5 h-3.5 text-inherit" />
-          </button>
-        )}
-      </div>
-
+    <div className="w-full min-w-0">
       {/* Filters Pills Row */}
       <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
         <div className="flex items-center flex-wrap gap-2">
@@ -130,7 +105,7 @@ export const EmployeeFilters = ({
               size="sm"
               value={curDesignation}
               onChange={(e) => handleDesignation(e.target.value)}
-              className="w-36"
+              className="w-32"
               ariaLabel="Filter by designation"
             >
               <option value="All">All Designations</option>
@@ -147,7 +122,7 @@ export const EmployeeFilters = ({
             size="sm"
             value={curExpBand}
             onChange={(e) => handleExpBand(e.target.value)}
-            className="w-36"
+            className="w-32"
             ariaLabel="Filter by experience band"
           >
             <option value="All">All Experience</option>
@@ -191,7 +166,7 @@ export const EmployeeFilters = ({
             size="sm"
             value={curSort}
             onChange={(e) => handleSort(e.target.value)}
-            className="w-40"
+            className="w-36"
             ariaLabel="Sort employees"
           >
             <option value="name_asc">Name (A-Z)</option>

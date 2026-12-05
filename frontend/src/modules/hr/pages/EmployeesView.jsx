@@ -10,6 +10,7 @@ import { formatDate } from '../utils/format.js';
 import {
   loadEmployees,
   subscribeEmployeesStore,
+  syncEmployeesFromApi,
   DEPARTMENTS,
   EMPLOYMENT_STATUSES
 } from '../services/employeeStore.js';
@@ -39,11 +40,12 @@ export const EmployeesView = ({
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [viewingEmployee, setViewingEmployee] = useState(null);
 
-  // Sync with store updates
+  // Sync with store updates and hydrate from PostgreSQL
   useEffect(() => {
     const unsubscribe = subscribeEmployeesStore((updatedList) => {
       setEmployees(updatedList);
     });
+    syncEmployeesFromApi().catch(() => {});
     return unsubscribe;
   }, []);
 

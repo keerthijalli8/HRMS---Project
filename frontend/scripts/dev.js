@@ -1,5 +1,5 @@
 // scripts/dev.js
-// Starts Vite (:5174), Face Login server (:5005), and HRMS Dashboards backend (:5006) if not already running.
+// Starts Vite (:5174), Face Login server (:5005), and HRMS FastAPI backend (:5006) if not already running.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -12,7 +12,13 @@ const rootDir = path.resolve(__dirname, '..');
 const faceServerRoot = path.resolve(rootDir, '../server');
 const faceServerEntry = path.join(faceServerRoot, 'backend', 'src', 'server.js');
 const hrmsBackendRoot = path.resolve(rootDir, '../backend');
-const hrmsBackendEntry = path.join(hrmsBackendRoot, 'src', 'server.js');
+const hrmsBackendEntry = path.join(hrmsBackendRoot, 'app', 'main.py');
+const hrmsVenvPython = path.join(
+  hrmsBackendRoot,
+  '.venv',
+  process.platform === 'win32' ? 'Scripts' : 'bin',
+  process.platform === 'win32' ? 'python.exe' : 'python'
+);
 const viteEntry = path.join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
 
 function isPortListening(port, host = '127.0.0.1') {
@@ -34,7 +40,7 @@ let faceServerProc = null;
 let hrmsBackendProc = null;
 let frontendProc = null;
 
-async function startServiceIfNeeded(port, entryPath, cwd, relEntry, label) {
+async function startServiceIfNeeded(port, entryPath, cwd, executable, args, label) {
   const alreadyUp = await isPortListening(port);
   if (alreadyUp) {
     console.log(`${label} already running on http://127.0.0.1:${port}`);
@@ -45,7 +51,7 @@ async function startServiceIfNeeded(port, entryPath, cwd, relEntry, label) {
     return null;
   }
   console.log(`Starting ${label} on http://127.0.0.1:${port}...`);
-  const proc = spawn(process.execPath, [relEntry], {
+  const proc = spawn(executable, args, {
     cwd,
     stdio: 'inherit',
     env: { ...process.env }
@@ -63,15 +69,22 @@ async function main() {
     5005,
     faceServerEntry,
     faceServerRoot,
-    'backend/src/server.js',
+    process.execPath,
+    ['backend/src/server.js'],
     'Face Login Server (server/)'
   );
+  const pythonBin = fs.existsSync(hrmsVenvPython)
+    ? hrmsVenvPython
+    : process.platform === 'win32'
+      ? 'python'
+      : 'python3';
   hrmsBackendProc = await startServiceIfNeeded(
     5006,
     hrmsBackendEntry,
     hrmsBackendRoot,
-    'src/server.js',
-    'HRMS Dashboards Backend (backend/)'
+    pythonBin,
+    ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '5006'],
+    'HRMS FastAPI Backend (backend/)'
   );
 
   frontendProc = spawn(process.execPath, [viteEntry], {

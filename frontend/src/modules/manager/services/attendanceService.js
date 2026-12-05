@@ -2,55 +2,129 @@
 // Mock only. Use server time and server-side rule validation in production.
 // Stores state in localStorage under key: hrms_my_attendance
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { initialAttendanceHistory, initialRegularisations } from '../data/myAttendance.js';
 import { timeStringToMinutes } from '../utils/attendanceEngine.js';
 import { acquireDeviceLocation } from '../utils/geoUtils.js';
 
-const STORAGE_KEY = 'hrms_my_attendance';
+const STORAGE_KEY_PREFIX = 'hrms_my_attendance';
 
-function delay(min = 300, max = 600) {
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
+
+function getActiveEmployeeId() {
+  const token = getStoredToken();
+  if (token && !token.startsWith('hrms-test-only:')) {
+    try {
+      const parts = token.split('.');
+      if (parts.length === 3 && typeof atob === 'function') {
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        const id = payload?.employeeId || payload?.employee_id || payload?.userId;
+        if (id) return String(id).trim();
+      }
+    } catch {
+      // ignore malformed token
+    }
+  }
+  return 'guest';
+}
+
+function getStorageKey() {
+  return `${STORAGE_KEY_PREFIX}_${getActiveEmployeeId()}`;
+}
+
+function getTodayIsoKey() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function getTodayDisplayDate(dateKey = getTodayIsoKey()) {
+  const dt = new Date(`${dateKey}T12:00:00+05:30`);
+  return {
+    date: dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+    dayOfWeek: dt.toLocaleDateString('en-US', { weekday: 'long' }),
+  };
+}
+
+function formatServerTime24(val) {
+  if (!val) return null;
+  const s = String(val).trim();
+  const m12 = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (m12) {
+    let hh = Number(m12[1]);
+    const mm = m12[2];
+    const ap = m12[3].toUpperCase();
+    if (ap === 'PM' && hh < 12) hh += 12;
+    if (ap === 'AM' && hh === 12) hh = 0;
+    return `${String(hh).padStart(2, '0')}:${mm}`;
+  }
+  const m24 = s.match(/^(\d{1,2}):(\d{2})/);
+  if (m24) return `${String(Number(m24[1])).padStart(2, '0')}:${m24[2]}`;
+  return s;
+}
+
+function mapServerAttendanceRecord(rec) {
+  if (!rec) return null;
+  const dateKey = rec.workDate || rec.work_date;
+  if (!dateKey) return null;
+  const { date, dayOfWeek } = getTodayDisplayDate(dateKey);
+  const rawMode = String(rec.workMode || rec.work_mode || 'office').toLowerCase();
+  return {
+    id: rec.id,
+    date,
+    dateKey,
+    dayOfWeek,
+    shift: { name: 'General', startTime: '09:30', endTime: '18:30' },
+    checkIn: formatServerTime24(rec.checkIn || rec.check_in),
+    checkOut: formatServerTime24(rec.checkOut || rec.check_out),
+    breaks: [],
+    activeBreak: null,
+    workMode: rawMode === 'wfh' || rawMode === 'remote' ? 'WFH' : 'Office',
+    locationMismatch: false,
+    punchInGps: rec.location && Object.keys(rec.location).length ? rec.location : null,
+    punchOutGps: null,
+    notes: rec.notes || '',
+  };
+}
+
+function delay(min = 50, max = 120) {
   const ms = Math.floor(Math.random() * (max - min + 1)) + min;
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 function getStoredData() {
+  const key = getStorageKey();
+  const todayKey = getTodayIsoKey();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw);
-      const today = parsed.history?.find((d) => d.dateKey === '2026-11-06');
-      // Migration to schema 4: ensure today's attendance starts fresh with live second timer
       if (parsed.schemaVersion !== SCHEMA_VERSION) {
-        if (today) {
-          today.checkIn = null;
-          today.checkInTimeMs = null;
-          today.checkOut = null;
-          today.breaks = [];
-          today.activeBreak = null;
-          today.punchInGps = null;
-          today.punchOutGps = null;
-          delete today.earlyDepartureReason;
-        }
-        parsed.hasUserCheckedIn = false;
         parsed.schemaVersion = SCHEMA_VERSION;
         saveStoredData(parsed);
       }
       return parsed;
     }
   } catch (err) {
-    console.warn('Failed to parse hrms_my_attendance from localStorage:', err);
+    console.warn('Failed to parse manager attendance from localStorage:', err);
   }
 
   const initial = {
     schemaVersion: SCHEMA_VERSION,
-    history: initialAttendanceHistory,
-    regularisations: initialRegularisations,
+    history: hasBackendSession() ? [] : initialAttendanceHistory.map((d) => ({ ...d, dateKey: d.dateKey || todayKey })),
+    regularisations: hasBackendSession() ? [] : initialRegularisations,
     lastUpdated: Date.now(),
   };
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+    localStorage.setItem(key, JSON.stringify(initial));
   } catch (err) {
     console.warn('Could not initialize localStorage:', err);
   }
@@ -60,25 +134,48 @@ function getStoredData() {
 function saveStoredData(data) {
   try {
     data.lastUpdated = Date.now();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(getStorageKey(), JSON.stringify(data));
   } catch (err) {
-    console.error('Failed to save to hrms_my_attendance:', err);
+    console.error('Failed to save manager attendance:', err);
   }
 }
 
 export const attendanceService = {
-  // 1. Get Today's Record (2026-11-06)
+  getStorageKey,
+
+  // 1. Get Today's Record from PostgreSQL when authenticated
   async getToday() {
+    const todayKey = getTodayIsoKey();
+    if (hasBackendSession()) {
+      try {
+        const empId = getActiveEmployeeId();
+        const query = empId && empId !== 'guest'
+          ? `/v1/attendance?employeeId=${encodeURIComponent(empId)}&fromDate=${todayKey}&toDate=${todayKey}`
+          : `/v1/attendance?fromDate=${todayKey}&toDate=${todayKey}`;
+        const res = await apiClient.get(query);
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const mapped = rows.length ? mapServerAttendanceRecord(rows[0]) : null;
+        const data = getStoredData();
+        const others = (data.history || []).filter((d) => d.dateKey !== todayKey);
+        data.history = mapped ? [mapped, ...others] : others;
+        data.hasUserCheckedIn = Boolean(mapped?.checkIn);
+        saveStoredData(data);
+        return mapped;
+      } catch (err) {
+        console.warn('Failed to fetch today attendance from backend:', err);
+      }
+    }
     await delay();
     const data = getStoredData();
-    const today = data.history.find((d) => d.dateKey === '2026-11-06');
+    const today = data.history.find((d) => d.dateKey === todayKey);
     return today || null;
   },
 
   // 2. Check in (Strictly once per day)
   async checkIn({ time, workMode = 'Office', notes = '', locationMismatch = false, gpsLocation = null } = {}) {
+    const todayKey = getTodayIsoKey();
     const data = getStoredData();
-    let today = data.history.find((d) => d.dateKey === '2026-11-06');
+    let today = data.history.find((d) => d.dateKey === todayKey);
 
     if (today && (today.checkIn || today.checkOut)) {
       throw new Error('Daily check-in already used for today. Only one check-in per day is permitted.');
@@ -121,12 +218,13 @@ export const attendanceService = {
     }
 
     const checkInTimestamp = Date.now();
+    const display = getTodayDisplayDate(todayKey);
 
     if (!today) {
       today = {
-        date: '6 Nov 2026',
-        dateKey: '2026-11-06',
-        dayOfWeek: 'Friday',
+        date: display.date,
+        dateKey: todayKey,
+        dayOfWeek: display.dayOfWeek,
         shift: { name: 'General', startTime: '09:30', endTime: '18:30' },
         checkIn: currentPunchTime,
         checkInTimeMs: checkInTimestamp,
@@ -156,13 +254,23 @@ export const attendanceService = {
 
     data.hasUserCheckedIn = true;
     saveStoredData(data);
+    if (hasBackendSession()) {
+      await apiClient.post('/hrms/attendance', {
+        workDate: todayKey,
+        checkIn: currentPunchTime,
+        workMode: String(workMode || 'office').toLowerCase(),
+        notes,
+        location: capturedGps,
+      });
+    }
     return today;
   },
 
-  // Undo Check in (Resets back to ready-to-check-in state)
+  // Undo Check in (Resets back to ready-to-check-in local UI state)
   async undoCheckIn() {
+    const todayKey = getTodayIsoKey();
     const data = getStoredData();
-    const today = data.history.find((d) => d.dateKey === '2026-11-06');
+    const today = data.history.find((d) => d.dateKey === todayKey);
     if (today) {
       today.checkIn = null;
       today.checkInTimeMs = null;
@@ -181,8 +289,9 @@ export const attendanceService = {
   // 3. Start Break
   async startBreak(type = 'Lunch', startTime) {
     await delay();
+    const todayKey = getTodayIsoKey();
     const data = getStoredData();
-    const today = data.history.find((d) => d.dateKey === '2026-11-06');
+    const today = data.history.find((d) => d.dateKey === todayKey);
     if (!today || !today.checkIn) throw new Error('Must be checked in to start break');
 
     const breakId = `brk-${Date.now()}`;
@@ -202,8 +311,9 @@ export const attendanceService = {
   // 4. End Break
   async endBreak(endTime) {
     await delay();
+    const todayKey = getTodayIsoKey();
     const data = getStoredData();
-    const today = data.history.find((d) => d.dateKey === '2026-11-06');
+    const today = data.history.find((d) => d.dateKey === todayKey);
     if (!today || !today.activeBreak) throw new Error('No active break found');
 
     const end = endTime || new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
@@ -228,8 +338,9 @@ export const attendanceService = {
   // 5. Check out
   async checkOut({ time, earlyReason = '', gpsLocation = null } = {}) {
     await delay();
+    const todayKey = getTodayIsoKey();
     const data = getStoredData();
-    const today = data.history.find((d) => d.dateKey === '2026-11-06');
+    const today = data.history.find((d) => d.dateKey === todayKey);
     if (!today || !today.checkIn) throw new Error('Cannot check out without prior check-in');
 
     const now = new Date();
@@ -237,7 +348,6 @@ export const attendanceService = {
       time ||
       `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    // Auto-end active break if on break
     if (today.activeBreak) {
       const end = currentOutTime;
       const startMin = timeStringToMinutes(today.activeBreak.start);
@@ -262,14 +372,23 @@ export const attendanceService = {
     }
 
     saveStoredData(data);
+    if (hasBackendSession()) {
+      await apiClient.post('/hrms/attendance', {
+        workDate: todayKey,
+        checkOut: currentOutTime,
+        notes: earlyReason || undefined,
+        location: capturedGps,
+      });
+    }
     return today;
   },
 
   // 6. Undo Check Out (Reversible within window)
   async undoCheckOut() {
     await delay();
+    const todayKey = getTodayIsoKey();
     const data = getStoredData();
-    const today = data.history.find((d) => d.dateKey === '2026-11-06');
+    const today = data.history.find((d) => d.dateKey === todayKey);
     if (!today) throw new Error('Today record not found');
 
     today.checkOut = null;
@@ -281,15 +400,63 @@ export const attendanceService = {
   },
 
   // 7. Get Month Records
-  async getMonth(year = 2026, month = 11) {
+  async getMonth(year = new Date().getFullYear(), month = new Date().getMonth() + 1) {
+    const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+    if (hasBackendSession()) {
+      try {
+        const empId = getActiveEmployeeId();
+        const fromDate = `${monthPrefix}-01`;
+        const lastDay = String(new Date(year, month, 0).getDate()).padStart(2, '0');
+        const toDate = `${monthPrefix}-${lastDay}`;
+        const query = empId && empId !== 'guest'
+          ? `/v1/attendance?employeeId=${encodeURIComponent(empId)}&fromDate=${fromDate}&toDate=${toDate}`
+          : `/v1/attendance?fromDate=${fromDate}&toDate=${toDate}`;
+        const res = await apiClient.get(query);
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const mapped = rows.map(mapServerAttendanceRecord).filter(Boolean);
+        const data = getStoredData();
+        const others = (data.history || []).filter((d) => !String(d.dateKey || '').startsWith(monthPrefix));
+        data.history = [...mapped, ...others];
+        saveStoredData(data);
+        return mapped;
+      } catch (err) {
+        console.warn('Failed to fetch manager month attendance from backend:', err);
+      }
+    }
     await delay();
     const data = getStoredData();
-    const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
-    return data.history.filter((d) => d.dateKey.startsWith(monthPrefix));
+    return (data.history || []).filter((d) => String(d.dateKey || '').startsWith(monthPrefix));
   },
 
   // 8. Submit Regularisation
   async regularise(payload) {
+    if (hasBackendSession()) {
+      const res = await apiClient.post('/v1/attendance/regularizations', {
+        workDate: payload.dateKey || payload.date || getTodayIsoKey(),
+        issueType: payload.issueType,
+        correctedCheckIn: payload.requestedCheckIn || null,
+        correctedCheckOut: payload.requestedCheckOut || null,
+        reason: payload.reason,
+      });
+      if (res?.data) {
+        const created = {
+          id: res.data.id,
+          date: payload.date || res.data.workDate,
+          dateKey: res.data.workDate,
+          issueType: res.data.issueType,
+          requestedCheckIn: res.data.correctedCheckIn,
+          requestedCheckOut: res.data.correctedCheckOut,
+          reason: res.data.reason,
+          status: res.data.status || 'Pending',
+          submittedAt: 'Just now',
+          decidedBy: res.data.reviewedBy || 'HR / Admin',
+        };
+        const data = getStoredData();
+        data.regularisations = [created, ...(data.regularisations || [])];
+        saveStoredData(data);
+        return created;
+      }
+    }
     await delay();
     const data = getStoredData();
     const newReg = {
@@ -324,6 +491,30 @@ export const attendanceService = {
 
   // 10. List Regularisations
   async listRegularisations() {
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/attendance/regularizations');
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const mapped = rows.map((r) => ({
+          id: r.id,
+          date: r.workDate,
+          dateKey: r.workDate,
+          issueType: r.issueType,
+          requestedCheckIn: r.correctedCheckIn,
+          requestedCheckOut: r.correctedCheckOut,
+          reason: r.reason,
+          status: r.status || 'Pending',
+          submittedAt: (r.createdAt || '').slice(0, 10),
+          decidedBy: r.reviewedBy || 'HR / Admin',
+        }));
+        const data = getStoredData();
+        data.regularisations = mapped;
+        saveStoredData(data);
+        return mapped;
+      } catch (err) {
+        console.warn('Failed to load manager regularizations from backend:', err);
+      }
+    }
     await delay();
     const data = getStoredData();
     return data.regularisations || [];

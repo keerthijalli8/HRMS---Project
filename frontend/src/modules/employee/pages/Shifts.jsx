@@ -1,7 +1,8 @@
 // src/pages/Shifts.jsx
 // Shift management module: current shift overview, weekly roster, and shift swap requests.
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import {
   Clock,
   Calendar,
@@ -29,6 +30,34 @@ export function Shifts() {
   const { todayData, evaluation, nowDate } = useAttendance();
   const [shiftsData, setShiftsData] = useState(INITIAL_SHIFTS);
   const [swapDrawerOpen, setSwapDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    Promise.all([
+      apiClient.get('/v1/shifts/assignments'),
+      apiClient.get('/v1/shifts')
+    ])
+      .then(([assignRes, shiftsRes]) => {
+        if (!active) return;
+        const assigned = assignRes?.data?.[0]?.shift || shiftsRes?.data?.[0];
+        if (!assigned) return;
+        setShiftsData((prev) => ({
+          ...prev,
+          current: {
+            ...prev.current,
+            name: `${assigned.name} Shift`,
+            code: assigned.code,
+            timings: `${assigned.startTime} – ${assigned.endTime}`,
+            gracePeriod: `${assigned.graceMinutes} mins`,
+            workLocation: `${assigned.workMode} (Assigned)`
+          }
+        }));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   // Swap form state
   const [swapDate, setSwapDate] = useState('2026-11-18');

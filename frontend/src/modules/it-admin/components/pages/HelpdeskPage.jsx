@@ -1880,13 +1880,6 @@ export function HelpdeskPage() {
 
                 <tr className="border-b border-line">
 
-                  <th
-                    scope="col"
-                    className={HEADER_CLASS}
-                  >
-                    No.
-                  </th>
-
                   {sortableHeader(
                     'Ticket ID & Subject',
                     'id'
@@ -1940,7 +1933,7 @@ export function HelpdeskPage() {
 
               <tbody className="divide-y divide-dashed divide-line">
 
-                {paginatedTickets.map((ticket, index) => {
+                {paginatedTickets.map(ticket => {
                   const requester = canReadUsers
                     ? users.find(user =>
                         user.id === ticket.requesterId
@@ -1952,16 +1945,6 @@ export function HelpdeskPage() {
                       key={ticket.id}
                       className="hover:bg-surface2/40 transition-colors group"
                     >
-
-                      <td className={`${CELL_CLASS} text-muted font-data`}>
-
-                        {
-                          (currentPage - 1) *
-                            pageSize +
-                          index + 1
-                        }
-
-                      </td>
 
                       <td className={CELL_CLASS}>
 

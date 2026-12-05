@@ -15,6 +15,7 @@ import {
   captureDeviceLocation
 } from '../utils/geolocation.js';
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { useTeamLead } from './TeamLeadContext.jsx';
 import { currentTeamLead } from '../data/mockData.js';
 
@@ -1010,6 +1011,26 @@ export const AttendanceProvider = ({ children }) => {
       ),
       normalizedRecord
     );
+
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      const formatClockForApi = (val) => {
+        if (!val) return undefined;
+        if (typeof val === 'string' && /^\d{1,2}:\d{2}/.test(val)) return val;
+        const d = new Date(val);
+        if (Number.isNaN(d.getTime())) return undefined;
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+      };
+      apiClient
+        .post('/hrms/attendance', {
+          workDate: recordDateKey,
+          checkIn: formatClockForApi(normalizedRecord.checkInTime),
+          checkOut: formatClockForApi(normalizedRecord.checkOutTime),
+          workMode: String(normalizedRecord.workMode || 'office').toLowerCase(),
+          notes: normalizedRecord.locationLabel || normalizedRecord.notes || undefined,
+        })
+        .catch(() => {});
+    }
 
     applyAttendanceState(
       targetEmployeeId,

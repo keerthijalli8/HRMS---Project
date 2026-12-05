@@ -21,10 +21,11 @@ import {
 } from "lucide-react";
 
 import "../style/Dashboard.css";
+import { apiClient, getStoredToken } from "../../../api/index.js";
 import { readAdminProfile } from "../services/adminProfile";
-import { readAuditLog, recordAuditEvent } from "../services/auditLog";
-import { readEmployeeRecords } from "../services/employeeRecords";
-import { readAttendanceRecord, readAttendanceRecords, saveAttendanceRecord } from "../services/attendanceRecords";
+import { readAuditLog, recordAuditEvent, syncAuditLogFromApi } from "../services/auditLog";
+import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
+import { punchInToApi, punchOutToApi, readAttendanceRecord, readAttendanceRecords, saveAttendanceRecord, syncAttendanceRecordsFromApi } from "../services/attendanceRecords";
 import { captureAttendanceLocation } from "../services/attendanceLocation";
 import {
   formatAttendanceTime,
@@ -171,11 +172,13 @@ const getLocalDateKey = (date) => {
 
 function Dashboard() {
   const navigate = useNavigate();
-  const employeeRoleRecords = useMemo(() => readEmployeeRecords(), []);
+  const [employeeRoleRecords, setEmployeeRoleRecords] = useState(() => readEmployeeRecords());
   const [adminProfile, setAdminProfile] = useState(readAdminProfile);
   const [auditLogs, setAuditLogs] = useState(readAuditLog);
   const [attendanceSettings, setAttendanceSettings] = useState(readAttendanceSettings);
   const [attendanceHistory, setAttendanceHistory] = useState(readAttendanceRecords);
+  const [dbLeaveRequests, setDbLeaveRequests] = useState(null);
+  const [dbPerfReviews, setDbPerfReviews] = useState(null);
   const [attendanceEmployeeId] = useState(() => {
     const savedEmployeeId = readAdminProfile().id;
     if (employeeRoleRecords.some((employee) => employee.id === savedEmployeeId)) {
@@ -221,13 +224,26 @@ function Dashboard() {
   const [isCapturingLocation, setIsCapturingLocation] = useState(false);
 
   useEffect(() => {
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      Promise.all([
+        syncEmployeeRecordsFromApi().then((list) => { if (Array.isArray(list)) setEmployeeRoleRecords(list); }),
+        syncAttendanceRecordsFromApi().then((list) => { if (Array.isArray(list)) setAttendanceHistory(list); }),
+        syncAuditLogFromApi().then((list) => { if (Array.isArray(list)) setAuditLogs(list); }),
+        apiClient.get("/v1/leaves").then((res) => { if (Array.isArray(res?.data)) setDbLeaveRequests(res.data); }).catch(() => {}),
+        apiClient.get("/v1/performance").then((res) => { if (Array.isArray(res?.data)) setDbPerfReviews(res.data); }).catch(() => {}),
+      ]).catch(() => {});
+    }
     const loadSettings = () => setAttendanceSettings(readAttendanceSettings());
     const loadRecords = () => setAttendanceHistory(readAttendanceRecords());
+    const loadEmployees = () => setEmployeeRoleRecords(readEmployeeRecords());
     window.addEventListener("hrms-attendance-settings-updated", loadSettings);
     window.addEventListener("hrms-attendance-updated", loadRecords);
+    window.addEventListener("hrms-employees-updated", loadEmployees);
     return () => {
       window.removeEventListener("hrms-attendance-settings-updated", loadSettings);
       window.removeEventListener("hrms-attendance-updated", loadRecords);
+      window.removeEventListener("hrms-employees-updated", loadEmployees);
     };
   }, []);
 
@@ -287,6 +303,7 @@ function Dashboard() {
       attendanceStatus: isLateArrival(record.checkIn, attendanceSettings) ? "Late Arrival" : "Present / On Time",
     }));
   const currentLeaveRecords = useMemo(() => {
+    if (Array.isArray(dbLeaveRequests)) return dbLeaveRequests;
     try {
       const saved = localStorage.getItem("hrms-leave-requests");
       const records = saved ? JSON.parse(saved) : initialLeaveData;
@@ -295,7 +312,7 @@ function Dashboard() {
       console.error("Unable to load leave records for the Overview dashboard.", error);
       return initialLeaveData;
     }
-  }, []);
+  }, [dbLeaveRequests]);
   const leaveEmployeeIds = new Set(currentLeaveRecords
     .filter((record) => record.status === "Approved" && isOnLeaveDate(record, attendanceDate, attendanceSettings.timezone))
     .map((record) => record.employeeId));
@@ -322,8 +339,12 @@ function Dashboard() {
       return Array.isArray(records) ? records.filter((record) => !statuses || statuses.includes(record.status)).length : 0;
     } catch { return 0; }
   };
-  const completedReviews = readStoredCount("hrms-performance-reviews", ["Completed", "complete"]);
-  const pendingReviews = readStoredCount("hrms-performance-reviews", ["Pending", "pending"]);
+  const completedReviews = Array.isArray(dbPerfReviews)
+    ? dbPerfReviews.filter((r) => ["Completed", "complete"].includes(r.status)).length
+    : readStoredCount("hrms-performance-reviews", ["Completed", "complete"]);
+  const pendingReviews = Array.isArray(dbPerfReviews)
+    ? dbPerfReviews.filter((r) => ["Pending", "pending", "Draft"].includes(r.status)).length
+    : readStoredCount("hrms-performance-reviews", ["Pending", "pending"]);
 
   // ---------------------------------------------
   // ATTENDANCE TRACKER CALCULATIONS
@@ -408,6 +429,12 @@ function Dashboard() {
         status: late ? "Late" : "Present",
         attendanceStatus: late ? "Late Arrival" : "Present / On Time",
       };
+      await punchInToApi({
+        workDate: attendanceDate,
+        workMode: currentEmployee.workMode || "office",
+        location,
+        notes: late ? "Late Arrival" : undefined,
+      }).catch(() => {});
       saveAttendanceRecord(next);
       setSession(next);
       setAttendanceFeedback(late ? "Check-in saved. Your status is Late Arrival." : "Check-in saved. You are Present / On Time.");
@@ -554,6 +581,11 @@ function Dashboard() {
         checkoutStatus: isEarly ? "Early Check-out" : "Checked Out",
         earlyCheckOutReason: isEarly ? reason.trim() : "",
       };
+      await punchOutToApi({
+        workDate: attendanceDate,
+        location,
+        notes: isEarly ? reason.trim() : undefined,
+      }).catch(() => {});
       saveAttendanceRecord(next);
       setSession(next);
       setShowEarlyCheckoutModal(false);

@@ -1,6 +1,79 @@
+import { apiClient, getStoredToken } from "../../../api/index.js";
 import { readEmployeeRecords } from "./employeeRecords";
 
 const ANNOUNCEMENTS_KEY = "hrms-announcements";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncAnnouncementsFromApi() {
+  if (!hasBackendSession()) return readAnnouncements();
+  try {
+    const res = await apiClient.get("/v1/announcements");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return readAnnouncements();
+    const mapped = rows.map((a) => ({
+      id: a.id,
+      title: a.title,
+      shortDescription: a.meta?.shortDescription || String(a.message || "").slice(0, 120),
+      content: a.message || a.content || "",
+      category: a.category || "General Announcements",
+      priority: a.priority || "Normal",
+      audience: a.meta?.audience || { type: "all", values: [] },
+      requireAcknowledgement: Boolean(a.meta?.requireAcknowledgement),
+      enableComments: Boolean(a.meta?.enableComments),
+      status: a.status || "Published",
+      archived: Boolean(a.meta?.archived),
+      createdBy: a.createdBy || "Admin",
+      createdAt: a.createdAt,
+      publishAt: a.publishAt || a.createdAt,
+      expiresAt: a.expiresAt || "",
+      recipients: Array.isArray(a.meta?.recipients) ? a.meta.recipients : [],
+      attachments: Array.isArray(a.meta?.attachments) ? a.meta.attachments : [],
+    }));
+    saveAnnouncements(mapped);
+    return mapped;
+  } catch (error) {
+    console.warn("Unable to sync admin announcements from backend:", error);
+    return readAnnouncements();
+  }
+}
+
+export async function persistAnnouncementToApi(result, isEdit = false) {
+  if (!hasBackendSession()) return result;
+  try {
+    const payload = {
+      title: result.title,
+      message: result.content || result.shortDescription || result.title,
+      audience: result.audience?.type || "ALL",
+      priority: result.priority || "Normal",
+      category: result.category || "General",
+      status: result.status || "Published",
+      publishAt: result.publishAt || undefined,
+      expiresAt: result.expiresAt || undefined,
+      meta: {
+        shortDescription: result.shortDescription,
+        audience: result.audience,
+        requireAcknowledgement: result.requireAcknowledgement,
+        enableComments: result.enableComments,
+        archived: result.archived,
+      },
+    };
+    if (isEdit && String(result.id).startsWith("ANN_")) {
+      await apiClient.patch(`/v1/announcements/${encodeURIComponent(result.id)}`, payload);
+      return result;
+    }
+    const res = await apiClient.post("/v1/announcements", payload);
+    if (res?.id) {
+      return { ...result, id: res.id };
+    }
+  } catch (error) {
+    console.warn("Unable to persist announcement to backend:", error);
+  }
+  return result;
+}
 const CATEGORIES = [
   "Company Updates",
   "HR Updates",

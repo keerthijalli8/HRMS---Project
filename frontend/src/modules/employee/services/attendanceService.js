@@ -9,10 +9,67 @@ import {
 import { evaluateDay } from '../utils/attendanceEngine.js';
 import { ATTENDANCE_RULES } from '../config/attendanceRules.js';
 import { getDeviceGPSLocation } from '../utils/geo.js';
+import { apiClient, getStoredToken } from '../../../api/index.js';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
+
+function getActiveEmployeeScope() {
+  const token = getStoredToken();
+  if (!token) return 'anonymous';
+  if (token.startsWith('hrms-test-only:')) {
+    return `test_${token.slice('hrms-test-only:'.length).toLowerCase()}`;
+  }
+  try {
+    const parts = token.split('.');
+    if (parts.length === 3 && typeof atob === 'function') {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const jsonStr = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map((c) => `%${`00${c.charCodeAt(0).toString(16)}`.slice(-2)}`)
+          .join('')
+      );
+      const payload = JSON.parse(jsonStr);
+      const empId = payload?.employeeId || payload?.employee_id || payload?.userId;
+      if (empId) return String(empId).trim();
+    }
+  } catch {
+    // ignore malformed JWT payload
+  }
+  return 'anonymous';
+}
 
 const STORAGE_TODAY_KEY = 'hrms_emp_attendance_today';
 const STORAGE_HISTORY_KEY = 'hrms_emp_attendance_history';
 const STORAGE_REG_KEY = 'hrms_emp_regularisations';
+
+function scopedKey(baseKey) {
+  return `${baseKey}::${getActiveEmployeeScope()}`;
+}
+
+function toHMS24(timeVal) {
+  if (!timeVal || typeof timeVal !== 'string') return timeVal || null;
+  const trimmed = timeVal.trim();
+  const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+  if (match12) {
+    let hh = Number(match12[1]);
+    const mm = match12[2];
+    const ss = match12[3] || '00';
+    const meridiem = match12[4].toUpperCase();
+    if (meridiem === 'PM' && hh < 12) hh += 12;
+    if (meridiem === 'AM' && hh === 12) hh = 0;
+    return `${String(hh).padStart(2, '0')}:${mm}:${ss}`;
+  }
+  return trimmed;
+}
+
+async function syncAttendanceToBackend(payload) {
+  if (!hasBackendSession()) return null;
+  return apiClient.post('/hrms/attendance', payload);
+}
 
 function load(key, defaultVal) {
   try {
@@ -25,6 +82,16 @@ function load(key, defaultVal) {
 
 function save(key, val) {
   localStorage.setItem(key, JSON.stringify(val));
+}
+
+function clearLegacyUnscopedAttendanceKeys() {
+  try {
+    localStorage.removeItem(STORAGE_TODAY_KEY);
+    localStorage.removeItem(STORAGE_HISTORY_KEY);
+    localStorage.removeItem(STORAGE_REG_KEY);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 function formatNowHMS(d = new Date()) {
@@ -54,10 +121,11 @@ function createFreshToday(dateKey = getTodayDateKey()) {
 
 function loadToday() {
   const todayKey = getTodayDateKey();
-  const stored = load(STORAGE_TODAY_KEY, null);
+  const key = scopedKey(STORAGE_TODAY_KEY);
+  const stored = load(key, null);
   if (!stored || stored.date !== todayKey) {
     const fresh = createFreshToday(todayKey);
-    save(STORAGE_TODAY_KEY, fresh);
+    save(key, fresh);
     return fresh;
   }
   return stored;
@@ -89,7 +157,9 @@ function attachPunchTimestamp(loc, timeStr, now) {
  */
 function upsertHistoryFromToday(record) {
   if (!record?.date || !record?.checkIn) return;
-  const history = load(STORAGE_HISTORY_KEY, INITIAL_ATTENDANCE_HISTORY);
+  const histKey = scopedKey(STORAGE_HISTORY_KEY);
+  const defaultHist = hasBackendSession() ? [] : INITIAL_ATTENDANCE_HISTORY;
+  const history = load(histKey, defaultHist);
   const filtered = history.filter(h => h.date !== record.date);
   filtered.unshift({
     date: record.date,
@@ -103,7 +173,7 @@ function upsertHistoryFromToday(record) {
     inProgress: Boolean(record.inProgress && !record.checkOut),
     type: 'work'
   });
-  save(STORAGE_HISTORY_KEY, filtered);
+  save(histKey, filtered);
 }
 
 function closeOpenBreaksAt(breaks = [], now = new Date()) {
@@ -125,15 +195,48 @@ function closeOpenBreaksAt(breaks = [], now = new Date()) {
 }
 
 export const attendanceService = {
+  getTodayStorageKey() {
+    return scopedKey(STORAGE_TODAY_KEY);
+  },
+
   async getToday() {
-    await new Promise(r => setTimeout(r, 200));
-    return loadToday();
+    clearLegacyUnscopedAttendanceKeys();
+    const todayKey = getTodayDateKey();
+    const todayKeyScoped = scopedKey(STORAGE_TODAY_KEY);
+    const local = loadToday();
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get(`/hrms/attendance?workDate=${encodeURIComponent(todayKey)}`);
+        const row = Array.isArray(res?.data) ? res.data[0] : null;
+        if (row && row.check_in) {
+          const checkInNorm = toHMS24(row.check_in);
+          const checkOutNorm = row.check_out ? toHMS24(row.check_out) : null;
+          const synced = {
+            ...local,
+            date: row.work_date || todayKey,
+            checkIn: checkInNorm,
+            checkOut: checkOutNorm,
+            workMode: row.work_mode || local.workMode || 'Office',
+            inProgress: Boolean(checkInNorm && !checkOutNorm)
+          };
+          save(todayKeyScoped, synced);
+          upsertHistoryFromToday(synced);
+          return synced;
+        }
+        const fresh = createFreshToday(todayKey);
+        save(todayKeyScoped, fresh);
+        return fresh;
+      } catch {
+        // Fallback to this user's own scoped local state if server is temporarily unavailable
+      }
+    }
+    return local;
   },
 
   async punchIn(workMode = 'Office', note = '', customLocation = null) {
-    await new Promise(r => setTimeout(r, 350));
     const todayKey = getTodayDateKey();
-    const current = loadToday();
+    const todayKeyScoped = scopedKey(STORAGE_TODAY_KEY);
+    const current = hasBackendSession() ? await this.getToday() : loadToday();
 
     // Enforce single daily check-in policy: once checked in (or checked out) for today, no second check-in is allowed.
     if (current && current.date === todayKey && current.checkIn) {
@@ -152,6 +255,15 @@ export const attendanceService = {
     const timeStr = formatNowHMS(now);
     const location = attachPunchTimestamp(rawLocation, timeStr, now);
 
+    await syncAttendanceToBackend({
+      workDate: todayKey,
+      checkIn: timeStr,
+      checkOut: null,
+      workMode: String(workMode || 'office').toLowerCase(),
+      status: 'Present',
+      notes: note || null
+    });
+
     const updated = {
       date: todayKey,
       checkIn: timeStr,
@@ -164,15 +276,18 @@ export const attendanceService = {
       inProgress: true,
       breaks: []
     };
-    
-    save(STORAGE_TODAY_KEY, updated);
+
+    save(todayKeyScoped, updated);
     upsertHistoryFromToday(updated);
     return updated;
   },
 
   async punchOut(customLocationOrOpts = null, reasonArg = '') {
-    await new Promise(r => setTimeout(r, 350));
-    const current = loadToday();
+    const todayKeyScoped = scopedKey(STORAGE_TODAY_KEY);
+    const current = hasBackendSession() ? await this.getToday() : loadToday();
+    if (!current || !current.checkIn) {
+      throw new Error('No active check-in record found for today.');
+    }
 
     const hasOptionsObj =
       customLocationOrOpts &&
@@ -195,6 +310,15 @@ export const attendanceService = {
     // Close any ongoing break automatically on checkout
     const finalizedBreaks = closeOpenBreaksAt(current.breaks, now);
 
+    await syncAttendanceToBackend({
+      workDate: current.date || getTodayDateKey(),
+      checkIn: current.checkIn || null,
+      checkOut: timeStr,
+      workMode: String(current.workMode || 'office').toLowerCase(),
+      status: 'Present',
+      notes: earlyCheckOutReason || null
+    });
+
     const updated = {
       ...current,
       breaks: finalizedBreaks,
@@ -203,7 +327,7 @@ export const attendanceService = {
       earlyCheckOutReason: earlyCheckOutReason || null,
       inProgress: false
     };
-    save(STORAGE_TODAY_KEY, updated);
+    save(todayKeyScoped, updated);
     upsertHistoryFromToday(updated);
 
     return updated;
@@ -233,7 +357,7 @@ export const attendanceService = {
       inProgress: current.checkIn && !current.checkOut ? true : current.inProgress,
       breaks: [...(current.breaks || []), newBreak]
     };
-    save(STORAGE_TODAY_KEY, updated);
+    save(scopedKey(STORAGE_TODAY_KEY), updated);
     upsertHistoryFromToday(updated);
     return updated;
   },
@@ -248,7 +372,7 @@ export const attendanceService = {
       ...current,
       breaks
     };
-    save(STORAGE_TODAY_KEY, updated);
+    save(scopedKey(STORAGE_TODAY_KEY), updated);
     upsertHistoryFromToday(updated);
     return updated;
   },
@@ -261,7 +385,7 @@ export const attendanceService = {
       workMode: mode,
       workModeNote: note
     };
-    save(STORAGE_TODAY_KEY, updated);
+    save(scopedKey(STORAGE_TODAY_KEY), updated);
     upsertHistoryFromToday(updated);
     return updated;
   },
@@ -277,14 +401,54 @@ export const attendanceService = {
       checkInLocation: current.checkOut ? current.checkInLocation : location,
       checkOutLocation: current.checkOut ? location : current.checkOutLocation
     };
-    save(STORAGE_TODAY_KEY, updated);
+    save(scopedKey(STORAGE_TODAY_KEY), updated);
     upsertHistoryFromToday(updated);
     return updated;
   },
 
   async getHistory() {
+    clearLegacyUnscopedAttendanceKeys();
+    const histKey = scopedKey(STORAGE_HISTORY_KEY);
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/attendance');
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const localHist = load(histKey, []);
+        const localByDate = new Map(localHist.map(item => [item.date, item]));
+        const mapped = rows.map(r => {
+          const cached = localByDate.get(r.workDate) || {};
+          const checkInNorm = toHMS24(r.checkIn);
+          const checkOutNorm = r.checkOut ? toHMS24(r.checkOut) : null;
+          return {
+            ...cached,
+            id: r.id,
+            employeeId: r.employeeId,
+            date: r.workDate,
+            checkIn: checkInNorm,
+            checkOut: checkOutNorm,
+            workMode: r.workMode || cached.workMode || 'Office',
+            breaks: cached.breaks || [],
+            inProgress: Boolean(checkInNorm && !checkOutNorm),
+            type: 'work'
+          };
+        });
+        save(histKey, mapped);
+        return mapped.map(h => ({
+          ...h,
+          evaluation: evaluateDay(h, ATTENDANCE_RULES)
+        }));
+      } catch (err) {
+        console.warn('Failed to fetch attendance history from backend:', err);
+      }
+      const fallback = load(histKey, []);
+      return fallback.map(h => ({
+        ...h,
+        evaluation: evaluateDay(h, ATTENDANCE_RULES)
+      }));
+    }
+
     await new Promise(r => setTimeout(r, 300));
-    const history = load(STORAGE_HISTORY_KEY, INITIAL_ATTENDANCE_HISTORY);
+    const history = load(histKey, INITIAL_ATTENDANCE_HISTORY);
     return history.map(h => {
       const evaluation = evaluateDay(h, ATTENDANCE_RULES);
       return {
@@ -295,13 +459,63 @@ export const attendanceService = {
   },
 
   async getRegularisations() {
-    await new Promise(r => setTimeout(r, 200));
-    return load(STORAGE_REG_KEY, INITIAL_REGULARISATIONS);
+    const regKey = scopedKey(STORAGE_REG_KEY);
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/attendance/regularizations');
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const mapped = rows.map(r => ({
+          id: r.id,
+          date: r.workDate || r.date,
+          issueType: r.issueType,
+          correctedCheckIn: r.correctedCheckIn,
+          correctedCheckOut: r.correctedCheckOut,
+          reason: r.reason,
+          status: r.status || 'Pending',
+          appliedOn: (r.createdAt || getTodayDateKey()).slice(0, 10),
+          approver: r.reviewedBy || 'Priya Nair',
+          approverComment: r.reviewComment || (r.status === 'Pending' ? 'Awaiting manager review' : '')
+        }));
+        save(regKey, mapped);
+        return mapped;
+      } catch (err) {
+        console.warn('Failed to fetch regularizations from backend:', err);
+      }
+    }
+    return load(regKey, hasBackendSession() ? [] : INITIAL_REGULARISATIONS);
   },
 
   async submitRegularisation(req) {
+    const regKey = scopedKey(STORAGE_REG_KEY);
+    if (hasBackendSession()) {
+      const res = await apiClient.post('/v1/attendance/regularizations', {
+        workDate: req.date,
+        issueType: req.issueType,
+        correctedCheckIn: req.correctedCheckIn || null,
+        correctedCheckOut: req.correctedCheckOut || null,
+        reason: req.reason
+      });
+      const r = res?.data;
+      if (r) {
+        const created = {
+          id: r.id,
+          date: r.workDate || req.date,
+          issueType: r.issueType,
+          correctedCheckIn: r.correctedCheckIn,
+          correctedCheckOut: r.correctedCheckOut,
+          reason: r.reason,
+          status: r.status || 'Pending',
+          appliedOn: getTodayDateKey(),
+          approver: 'Priya Nair',
+          approverComment: 'Awaiting manager review'
+        };
+        const current = load(regKey, []);
+        save(regKey, [created, ...current.filter(item => item.id !== created.id)]);
+        return created;
+      }
+    }
     await new Promise(r => setTimeout(r, 400));
-    const current = load(STORAGE_REG_KEY, INITIAL_REGULARISATIONS);
+    const current = load(regKey, INITIAL_REGULARISATIONS);
     const newReq = {
       id: `REG-2026-${String(current.length + 42).padStart(3, '0')}`,
       date: req.date,
@@ -315,15 +529,16 @@ export const attendanceService = {
       approverComment: 'Awaiting manager review'
     };
     const updated = [newReq, ...current];
-    save(STORAGE_REG_KEY, updated);
+    save(regKey, updated);
     return newReq;
   },
 
   async withdrawRegularisation(id) {
+    const regKey = scopedKey(STORAGE_REG_KEY);
     await new Promise(r => setTimeout(r, 300));
-    const current = load(STORAGE_REG_KEY, INITIAL_REGULARISATIONS);
+    const current = load(regKey, hasBackendSession() ? [] : INITIAL_REGULARISATIONS);
     const updated = current.filter(r => r.id !== id);
-    save(STORAGE_REG_KEY, updated);
+    save(regKey, updated);
     return true;
   }
 };

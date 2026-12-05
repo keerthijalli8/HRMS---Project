@@ -5,11 +5,52 @@
  * Persisted in localStorage.
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { addNotification } from './notificationStore.js';
 import { loadDepartmentsList, loadAllEmployees } from './teamService.js';
 
 const ANNOUNCEMENTS_STORAGE_KEY = "hrms_announcements_v1";
 const MEETINGS_STORAGE_KEY = "hrms_meetings_v1";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncAnnouncementsFromApi() {
+  if (!hasBackendSession()) return loadAllAnnouncements();
+  try {
+    const res = await apiClient.get("/v1/announcements");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadAllAnnouncements();
+    const mapped = rows.map((a) => ({
+      id: a.id,
+      title: a.title,
+      category: a.category || "General",
+      description: a.message || a.description || "",
+      priority: a.priority || "Medium",
+      targetAudience: a.audience === "ALL" ? "All Employees" : a.audience,
+      targetDepartments: Array.isArray(a.meta?.targetDepartments) ? a.meta.targetDepartments : [],
+      targetEmployeeIds: Array.isArray(a.meta?.targetEmployeeIds) ? a.meta.targetEmployeeIds : [],
+      status: a.status || "Published",
+      publishType: "now",
+      publishDate: (a.publishAt || a.createdAt || "").slice(0, 10),
+      publishTime: "09:00",
+      expiryDate: (a.expiresAt || "").slice(0, 10),
+      attachments: [],
+      authorName: a.createdBy || "HR Admin",
+      authorRole: "HR Operations",
+      authorId: a.createdBy || "EMP-1088",
+      createdAt: Date.parse(a.createdAt) || Date.now(),
+      updatedAt: Date.parse(a.createdAt) || Date.now(),
+    }));
+    saveAllAnnouncements(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync HR announcements from PostgreSQL:", e);
+    return loadAllAnnouncements();
+  }
+}
 
 const ANNOUNCEMENT_EVENT = "hrms_announcements_updated";
 const MEETING_EVENT = "hrms_meetings_updated";
@@ -514,6 +555,33 @@ export function createAnnouncement(data, currentUser) {
   const updated = [newAnn, ...all];
   saveAllAnnouncements(updated);
 
+  if (hasBackendSession()) {
+    apiClient
+      .post("/v1/announcements", {
+        title: newAnn.title,
+        message: newAnn.description || newAnn.title,
+        audience: newAnn.targetAudience || "ALL",
+        priority: newAnn.priority || "Medium",
+        category: newAnn.category || "General",
+        status: newAnn.status || "Published",
+        publishAt: newAnn.publishDate || undefined,
+        expiresAt: newAnn.expiryDate || undefined,
+        meta: {
+          targetDepartments: newAnn.targetDepartments,
+          targetEmployeeIds: newAnn.targetEmployeeIds,
+        },
+      })
+      .then((res) => {
+        if (res?.id) {
+          const synced = loadAllAnnouncements().map((item) =>
+            item.id === newAnn.id ? { ...item, id: res.id } : item
+          );
+          saveAllAnnouncements(synced);
+        }
+      })
+      .catch(() => {});
+  }
+
   // Send notification if Published immediately
   if (status === "Published") {
     sendAnnouncementNotifications(newAnn);
@@ -587,6 +655,9 @@ export function deleteAnnouncement(id) {
   const all = loadAllAnnouncements();
   const filtered = all.filter(a => a.id !== id);
   saveAllAnnouncements(filtered);
+  if (hasBackendSession() && String(id).startsWith("ANN_")) {
+    apiClient.delete(`/v1/announcements/${encodeURIComponent(id)}`).catch(() => {});
+  }
   return { ok: true };
 }
 

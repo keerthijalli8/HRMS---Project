@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Phone, Mail, ShieldAlert, Check } from 'lucide-react';
+import { apiClient, getStoredToken } from '../../api/index.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import './styles/base.css';
 
@@ -158,6 +159,108 @@ function ManagerAppContent() {
   // Toast with Undo state
   const [toast, setToast] = useState(null);
 
+  // Hydrate manager team directory, today's attendance, leaves & regularizations from PostgreSQL
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    const todayKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    Promise.all([
+      apiClient.get('/v1/employees'),
+      apiClient.get('/v1/leaves'),
+      apiClient.get('/v1/attendance/regularizations'),
+      apiClient.get(`/v1/attendance?fromDate=${todayKey}&toDate=${todayKey}`),
+    ])
+      .then(([empRes, leaveRes, regRes, attRes]) => {
+        if (!active) return;
+        const dbEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
+        const dbLeaves = Array.isArray(leaveRes?.data) ? leaveRes.data : [];
+        const dbAtt = Array.isArray(attRes?.data) ? attRes.data : [];
+        const attByEmp = new Map(dbAtt.map((a) => [a.employeeId, a]));
+        const approvedLeaveToday = new Set(
+          dbLeaves
+            .filter((l) => l.status === 'Approved' && l.startDate <= todayKey && l.endDate >= todayKey)
+            .map((l) => l.employeeId)
+        );
+
+        const empNameMap = new Map(dbEmployees.map((e) => [e.id, e.name]));
+
+        if (dbEmployees.length) {
+          setEmployees((prev) => {
+            const byId = new Map(prev.map((e) => [e.id, e]));
+            return dbEmployees.map((e) => {
+              const att = attByEmp.get(e.id);
+              const modeRaw = String(att?.workMode || e.work_mode || 'office').toLowerCase();
+              const isRemote = modeRaw === 'wfh' || modeRaw === 'remote';
+              let derivedStatus = 'not-punched';
+              if (!e.is_active) derivedStatus = 'inactive';
+              else if (approvedLeaveToday.has(e.id)) derivedStatus = 'on-leave';
+              else if (att?.checkIn) derivedStatus = isRemote ? 'remote' : 'in-office';
+
+              const flags = [];
+              if (att?.notes) flags.push(att.notes);
+
+              return {
+                ...(byId.get(e.id) || {}),
+                id: e.id,
+                name: e.name,
+                role: e.designation || e.role,
+                orgRole:
+                  e.role === 'HR' || e.role === 'HR_ADMIN'
+                    ? 'HR'
+                    : e.role === 'TEAM_LEAD'
+                    ? 'Team Lead'
+                    : undefined,
+                department: e.department,
+                email: e.work_email,
+                location: att?.location?.address || byId.get(e.id)?.location || 'Hyderabad',
+                punchIn: att?.checkIn || null,
+                punchOut: att?.checkOut || null,
+                workMode: isRemote ? 'WFH' : 'Office',
+                status: derivedStatus,
+                flags,
+                avatar: (e.name || 'EM').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
+              };
+            });
+          });
+        }
+        const regs = Array.isArray(regRes?.data) ? regRes.data : [];
+        const combined = [
+          ...dbLeaves.map((l) => ({
+            id: l.id,
+            badgeType: 'leave',
+            type: l.leaveType || 'Leave',
+            name: l.employeeName || empNameMap.get(l.employeeId) || l.employeeId,
+            employeeId: l.employeeId,
+            dates: `${l.startDate} – ${l.endDate} (${l.days}d)`,
+            reason: l.reason,
+            status: l.status || 'Pending',
+          })),
+          ...regs.map((r) => ({
+            id: r.id,
+            badgeType: 'regular',
+            type: r.issueType || 'Regularisation',
+            name: empNameMap.get(r.employeeId) || r.employeeId,
+            employeeId: r.employeeId,
+            dates: `${r.workDate} (${r.correctedCheckIn || '--'} – ${r.correctedCheckOut || '--'})`,
+            reason: r.reason,
+            status: r.status || 'Pending',
+          })),
+        ];
+        setPendingRequests(combined.filter((c) => c.status === 'Pending'));
+        setApprovedRequests(combined.filter((c) => c.status === 'Approved'));
+        setRejectedRequests(combined.filter((c) => c.status === 'Rejected'));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const handleNavigate = (pageIdOrRoute) => {
     const target = resolveManagerTarget(pageIdOrRoute);
     navigate(target);
@@ -179,9 +282,24 @@ function ManagerAppContent() {
 
     setPendingRequests((prev) => prev.filter((r) => r.id !== req.id));
     setApprovedRequests((prev) => [
-      { ...req, approvedOn: '6 Nov 2026' },
+      { ...req, approvedOn: new Date().toISOString().slice(0, 10) },
       ...prev,
     ]);
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      if (String(req.id).startsWith('LV_')) {
+        apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
+          status: 'Approved',
+          comment: 'Approved by Manager',
+        }).catch(() => {});
+      } else if (String(req.id).startsWith('REG_')) {
+        apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(req.id)}`, {
+          status: 'Approved',
+          comment: 'Approved by Manager',
+        }).catch(() => {});
+      }
+    }
 
     if (req.badgeType === 'regular') {
       setEmployees((prev) =>
@@ -213,9 +331,24 @@ function ManagerAppContent() {
     const prevPending = [...pendingRequests];
     setPendingRequests((prev) => prev.filter((r) => r.id !== req.id));
     setRejectedRequests((prev) => [
-      { ...req, rejectedOn: '6 Nov 2026', reason: req.customReason || req.reason },
+      { ...req, rejectedOn: new Date().toISOString().slice(0, 10), reason: req.customReason || req.reason },
       ...prev,
     ]);
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      if (String(req.id).startsWith('LV_')) {
+        apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
+          status: 'Rejected',
+          comment: req.customReason || req.reason || 'Rejected by Manager',
+        }).catch(() => {});
+      } else if (String(req.id).startsWith('REG_')) {
+        apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(req.id)}`, {
+          status: 'Rejected',
+          comment: req.customReason || req.reason || 'Rejected by Manager',
+        }).catch(() => {});
+      }
+    }
 
     setToast({
       message: `Rejected ${req.type?.toLowerCase() || 'request'} for ${req.name}`,
@@ -284,7 +417,8 @@ function ManagerAppContent() {
   };
 
   const handleExportAttendanceCsv = () => {
-    exportAttendanceCSV(employees, '6 Nov 2026');
+    const todayLabel = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    exportAttendanceCSV(employees, todayLabel);
     setToast({
       message: 'Attendance register CSV exported successfully',
       undoAction: null,

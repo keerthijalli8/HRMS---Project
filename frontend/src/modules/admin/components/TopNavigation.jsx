@@ -84,6 +84,7 @@ const ADMIN_PAGE_TITLES = [
   ["/admin/hr-configuration", "HR Configuration"],
   ["/admin/workflows", "Workflow Management"],
   ["/admin/integrations", "Integrations"],
+  ["/admin/help-support", "Help & Support"],
   ["/admin/settings/branding", "Company Branding"],
   ["/admin/settings", "Settings"],
   ["/admin/profile", "Settings"],
@@ -102,6 +103,7 @@ export default function TopNavigation() {
   const location = useLocation();
   const { user: authUser } = useAuth();
   const pageTitle = getAdminPageTitle(location.pathname);
+  const isAttendancePage = /^\/admin\/attendance(?:\/|$)/.test(location.pathname);
   const rootRef = useRef(null);
   const searchInputRef = useRef(null);
   const [query, setQuery] = useState("");
@@ -236,7 +238,7 @@ export default function TopNavigation() {
 
   return (
     <header className="overview-topnav" ref={rootRef}>
-      <h1 className="topnav-page-title">{pageTitle}</h1>
+      {!isAttendancePage && <h1 className="topnav-page-title">{pageTitle}</h1>}
       <div className={`topnav-search${mobileSearchOpen ? " is-mobile-open" : ""}`}>
         {isSearching ? <span className="global-search-spinner" aria-label="Searching" /> : <Search size={15} aria-hidden="true" />}
         <input
@@ -257,7 +259,7 @@ export default function TopNavigation() {
             searchInputRef.current?.focus();
           }}><X size={15} /></button>
         ) : (
-          <kbd className="topnav-search-kbd">Ctrl K</kbd>
+          <kbd className="topnav-search-kbd">Ctrl + K</kbd>
         )}
         {isSearchOpen && <div className="global-search-dropdown" id="global-search-results">
           {searchError ? <p className="global-search-empty" role="alert">{searchError}</p>

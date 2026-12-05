@@ -19,16 +19,79 @@ import {
 import {
   loadLeaveRequests,
   approveLeaveRequest,
-  rejectLeaveRequest
+  rejectLeaveRequest,
+  syncLeavesFromApi,
+  subscribeLeave
 } from '../services/leaveService.js';
+import {
+  loadRegularizationRequests,
+  approveRegularization,
+  rejectRegularization,
+  syncAttendanceServiceFromApi,
+  subscribeAttendanceService
+} from '../services/attendanceService.js';
 import { ApproveLeaveModal } from '../components/leave/ApproveLeaveModal.jsx';
 import { RejectLeaveModal } from '../components/leave/RejectLeaveModal.jsx';
 
+function buildUnifiedApprovals() {
+  const staticOrStored = loadApprovals();
+  const liveLeaves = (loadLeaveRequests() || []).map((l) => ({
+    id: l.id,
+    _source: 'leave',
+    type: 'Leave Requests',
+    employeeId: l.employeeId,
+    employeeName: l.employeeName || l.employeeId,
+    department: l.department || l.dept || 'General',
+    role: l.designation || l.role || 'Employee',
+    submittedDate: String(l.createdAt || l.appliedDate || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+    dates: l.dates || `${l.startDate || ''} – ${l.endDate || ''}`.trim(),
+    title: `${l.leaveType || 'Leave'} (${l.daysCount || 1} Day${(l.daysCount || 1) === 1 ? '' : 's'})`,
+    reason: l.appliedReason || l.reason || 'Leave request',
+    documentName: l.documentName || null,
+    status: l.status || 'Pending',
+    priority: l.priority || 'Normal',
+    approverRoleNeeded: 'HR / Manager',
+    reviewedBy: l.reviewedBy || null,
+    reviewedAt: l.reviewedAt || null,
+    reviewComments: l.reviewComments || l.rejectionReason || null,
+  }));
+  const liveRegs = (loadRegularizationRequests() || []).map((r) => ({
+    id: r.id,
+    _source: 'regularization',
+    type: 'Attendance Corrections',
+    employeeId: r.employeeId,
+    employeeName: r.employeeName || r.employeeId,
+    department: r.dept || 'General',
+    role: 'Employee',
+    submittedDate: String(r.createdAt || r.dateKey || '').slice(0, 10),
+    dates: r.dateKey || '',
+    title: `Attendance Correction (${r.requestedIn || '--'} – ${r.requestedOut || '--'})`,
+    reason: r.reason || 'Attendance regularization',
+    documentName: null,
+    status: r.status || 'Pending',
+    priority: 'Normal',
+    approverRoleNeeded: 'HR / Manager',
+    reviewedBy: r.reviewedBy || null,
+    reviewedAt: r.reviewedAt || null,
+    reviewComments: r.comment || null,
+  }));
+
+  const byId = new Map();
+  [...liveLeaves, ...liveRegs].forEach((item) => byId.set(item.id, item));
+  staticOrStored.forEach((item) => {
+    const isSeedId = /^APP-(LEV|WFH|ATT|DOC)-/.test(String(item.id || ''));
+    if ((liveLeaves.length || liveRegs.length) && isSeedId && (item.type === 'Leave Requests' || item.type === 'Attendance Corrections')) {
+      return;
+    }
+    if (!byId.has(item.id)) byId.set(item.id, item);
+  });
+  return [...byId.values()];
+}
+
 export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) => {
-  const [approvalsList, setApprovalsList] = useState(() => loadApprovals());
+  const [approvalsList, setApprovalsList] = useState(() => buildUnifiedApprovals());
   const [activeCategory, setActiveCategory] = useState("All");
   const [statusFilter, setStatusFilter] = useState("Pending"); // "Pending" | "All" | "Approved" | "Rejected"
-  const [searchQuery, setSearchQuery] = useState("");
 
   // Modals state
   const [detailsModalItem, setDetailsModalItem] = useState(null);
@@ -40,12 +103,21 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
   const [approveComment, setApproveComment] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Subscribe to live approval updates
+  // Subscribe to live approval updates & hydrate from PostgreSQL
   useEffect(() => {
-    const unsub = subscribeApprovals(() => {
-      setApprovalsList(loadApprovals());
-    });
-    return unsub;
+    const refresh = () => setApprovalsList(buildUnifiedApprovals());
+    Promise.all([
+      syncLeavesFromApi().catch(() => {}),
+      syncAttendanceServiceFromApi().catch(() => {}),
+    ]).then(refresh);
+    const unsub1 = subscribeApprovals(refresh);
+    const unsub2 = subscribeLeave(refresh);
+    const unsub3 = subscribeAttendanceService(refresh);
+    return () => {
+      unsub1?.();
+      unsub2?.();
+      unsub3?.();
+    };
   }, []);
 
   // Compute live stats
@@ -82,22 +154,9 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
         return false;
       }
 
-      // Search query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = (item.employeeName || "").toLowerCase().includes(q);
-        const matchesId = (item.employeeId || "").toLowerCase().includes(q);
-        const matchesDept = (item.department || "").toLowerCase().includes(q);
-        const matchesTitle = (item.title || "").toLowerCase().includes(q);
-        const matchesReqId = (item.id || "").toLowerCase().includes(q);
-        if (!matchesName && !matchesId && !matchesDept && !matchesTitle && !matchesReqId) {
-          return false;
-        }
-      }
-
       return true;
     });
-  }, [approvalsList, activeCategory, statusFilter, searchQuery, isEmployeeRole, userEmpId]);
+  }, [approvalsList, activeCategory, statusFilter, isEmployeeRole, userEmpId]);
 
   // Leave Approval Routing Helpers
   const handleInitiateApprove = (req) => {
@@ -180,11 +239,15 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
     if (!approveConfirmItem) return;
     setIsProcessing(true);
 
-    const res = approveRequest(approveConfirmItem.id, currentUser, approveComment);
+    const res =
+      approveConfirmItem._source === 'regularization' || approveConfirmItem.type === 'Attendance Corrections'
+        ? approveRegularization(approveConfirmItem.id, currentUser, approveComment)
+        : approveRequest(approveConfirmItem.id, currentUser, approveComment);
     setIsProcessing(false);
 
     if (res.ok) {
       onTriggerToast?.(`Approved request ${approveConfirmItem.id} successfully!`);
+      setApprovalsList(buildUnifiedApprovals());
       setApproveConfirmItem(null);
       setApproveComment("");
     } else {
@@ -201,11 +264,15 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
     }
 
     setIsProcessing(true);
-    const res = rejectRequest(rejectItem.id, currentUser, rejectionReason);
+    const res =
+      rejectItem._source === 'regularization' || rejectItem.type === 'Attendance Corrections'
+        ? rejectRegularization(rejectItem.id, currentUser, rejectionReason)
+        : rejectRequest(rejectItem.id, currentUser, rejectionReason);
     setIsProcessing(false);
 
     if (res.ok) {
       onTriggerToast?.(`Request ${rejectItem.id} rejected.`);
+      setApprovalsList(buildUnifiedApprovals());
       setRejectItem(null);
       setRejectionReason("");
     } else {
@@ -230,7 +297,7 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
   };
 
   return (
-    <div className="flex flex-col gap-4 animate-in fade-in">
+    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
       {/* ================= 1. HEADER & ACTIONS ================= */}
       <div className="glass-card !p-4 border border-line">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -321,29 +388,17 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
 
         {/* Search & Status Filter */}
         <div className="flex items-center gap-2 flex-1 justify-end">
-          <div className="relative min-w-[180px] max-w-xs">
-            <Icon name="search" className="w-3.5 h-3.5 text-muted absolute left-2.5 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search by name, ID, title..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface2 border border-line rounded-lg text-xs text-ink pl-8 pr-3 py-1.5 outline-none focus:border-accent"
-            />
-          </div>
-
-          <Select
-            size="sm"
+          <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="w-36"
-            ariaLabel="Filter approvals by status"
+            aria-label="Filter approvals by status"
           >
             <option value="Pending">Pending Only</option>
             <option value="All">All Statuses</option>
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
-          </Select>
+          </select>
         </div>
       </div>
 

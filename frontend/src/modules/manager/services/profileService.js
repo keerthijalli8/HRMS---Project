@@ -1,9 +1,15 @@
 // Mock Profile and Settings Service
 // Mock only. Replace with real API in production.
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { defaultProfile } from '../data/profile';
 import { defaultSettings } from '../data/settings';
 import { initialSessions } from '../data/sessions';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
 
 const STORAGE_KEYS = {
   PROFILE: 'hrms_profile',
@@ -61,6 +67,15 @@ export const profileService = {
     };
 
     localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(updated));
+    if (hasBackendSession()) {
+      apiClient
+        .put('/v1/auth/profile', {
+          name: updated.name,
+          phone: updated.phone || updated.mobile,
+          profile: updates,
+        })
+        .catch(() => {});
+    }
     return updated;
   },
 
@@ -83,6 +98,9 @@ export const profileService = {
     };
 
     localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(updated));
+    if (hasBackendSession()) {
+      apiClient.put('/v1/auth/profile', { profile: { avatarUrl: dataUrl } }).catch(() => {});
+    }
     return updated;
   },
 
@@ -110,6 +128,16 @@ export const profileService = {
 
   // 5. Get Settings
   async getSettings() {
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/settings/me');
+        if (res?.data && typeof res.data === 'object' && Object.keys(res.data).length) {
+          const merged = { ...defaultSettings, ...res.data };
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+          return merged;
+        }
+      } catch {}
+    }
     await delay();
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.SETTINGS);
@@ -136,6 +164,9 @@ export const profileService = {
     };
 
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(updated));
+    if (hasBackendSession()) {
+      apiClient.put('/v1/settings/me', { settings: updated }).catch(() => {});
+    }
     return updated;
   },
 

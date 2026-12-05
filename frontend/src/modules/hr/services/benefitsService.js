@@ -6,6 +6,7 @@
  * - and dynamic calculations for the Payroll module.
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import {
   getCompanyById,
   getComponents,
@@ -17,6 +18,27 @@ import { getApprovedLopForEmployee } from './lopService.js';
 
 export const PRIMARY_STORAGE_KEY = "hrms_benefits_config_v1";
 export const BENEFITS_UPDATED_EVENT = "hrms_benefits_updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncBenefitsFromApi(companyId = "NEX-IND") {
+  if (!hasBackendSession()) return getSavedBenefitsSelection(companyId);
+  try {
+    const res = await apiClient.get(`/v1/benefits?companyId=${encodeURIComponent(companyId)}`);
+    if (Array.isArray(res?.activeKeys) && res.activeKeys.length) {
+      const finalKeys = Array.from(new Set(["basic_salary", ...res.activeKeys]));
+      localStorage.setItem(PRIMARY_STORAGE_KEY, JSON.stringify(finalKeys));
+      window.dispatchEvent(new CustomEvent(BENEFITS_UPDATED_EVENT, { detail: { selectedKeys: finalKeys, companyId } }));
+      return finalKeys;
+    }
+  } catch (e) {
+    console.warn("Unable to sync benefits from PostgreSQL:", e);
+  }
+  return getSavedBenefitsSelection(companyId);
+}
 
 // Comprehensive catalog of benefit & allowance components matching standard MNC structure
 export const BENEFIT_GROUPS = [
@@ -174,6 +196,9 @@ export function saveBenefitsSelection(selectedKeys, companyId = "NEX-IND", user 
     }
 
     saveCompanyStoreBenefitSelection(companyId, finalKeys, user);
+    if (hasBackendSession()) {
+      apiClient.put("/v1/benefits", { companyId, activeKeys: finalKeys }).catch(() => {});
+    }
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(

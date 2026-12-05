@@ -214,6 +214,19 @@
   outline: none;
 }
 
+.mod-superadmin .ua-stat-card.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent),
+    0 12px 30px rgba(0, 0, 0, 0.12);
+}
+
+.mod-superadmin .ua-stat-card.is-active .ua-stat-icon {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--accent);
+}
+
 .mod-superadmin .ua-stat-top {
   display: flex;
   justify-content: space-between;
@@ -514,6 +527,10 @@
   border-collapse: collapse;
 }
 
+.mod-superadmin .ua-table-details {
+  min-width: 1240px;
+}
+
 .mod-superadmin .ua-table th,
 .mod-superadmin .ua-table td {
   text-align: left;
@@ -778,32 +795,200 @@
   min-height: 40px;
 }
 
-/* INFORMATION */
+/* PERFORMANCE MONITORING */
 
-.mod-superadmin .ua-info {
+.mod-superadmin .ua-monitoring {
+  display: grid;
+  gap: 16px;
+}
+
+.mod-superadmin .ua-monitoring-head,
+.mod-superadmin .ua-monitoring-footer {
   display: flex;
-  align-items: flex-start;
-  gap: 15px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
-  border-radius: 12px;
-  padding: 18px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.mod-superadmin .ua-info > svg {
-  color: var(--accent);
-  flex-shrink: 0;
+.mod-superadmin .ua-overall-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #55d9a8;
 }
 
-.mod-superadmin .ua-info strong {
+.mod-superadmin .ua-overall-status > div {
+  display: grid;
+  gap: 3px;
+}
+
+.mod-superadmin .ua-overall-status span,
+.mod-superadmin .ua-monitoring-updated {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mod-superadmin .ua-overall-status strong {
+  color: #55d9a8;
   font-size: 13px;
 }
 
-.mod-superadmin .ua-info p {
-  font-size: 12px;
-  line-height: 1.7;
+.mod-superadmin .ua-sample-label {
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.35px;
+}
+
+.mod-superadmin .ua-monitoring-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mod-superadmin .ua-monitor-card {
+  --monitor-status: #55d9a8;
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid color-mix(in srgb, var(--monitor-status) 28%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface2) 82%, transparent);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.2s;
+}
+
+.mod-superadmin .ua-monitor-card:hover,
+.mod-superadmin .ua-monitor-card:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.mod-superadmin .ua-monitor-card.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent),
+    0 12px 30px rgba(0, 0, 0, 0.12);
+}
+
+.mod-superadmin .ua-monitor-card.is-active .ua-monitor-card-heading svg {
+  color: var(--accent);
+}
+
+.mod-superadmin .ua-performance-filter {
+  margin: 0 0 12px;
+}
+
+.mod-superadmin .ua-monitor-card.warning {
+  --monitor-status: #f3c35f;
+}
+
+.mod-superadmin .ua-monitor-card.critical {
+  --monitor-status: #ff7884;
+}
+
+.mod-superadmin .ua-monitor-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--muted);
-  margin: 8px 0 0;
+  font-size: 11px;
+}
+
+.mod-superadmin .ua-monitor-card-heading svg,
+.mod-superadmin .ua-monitor-status {
+  color: var(--monitor-status);
+}
+
+.mod-superadmin .ua-monitor-card > strong {
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.2;
+}
+
+.mod-superadmin .ua-monitor-card > small {
+  min-height: 15px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.mod-superadmin .ua-monitor-status,
+.mod-superadmin .ua-status-legend span,
+.mod-superadmin .ua-monitoring-updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mod-superadmin .ua-monitor-status {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mod-superadmin .ua-monitor-status i,
+.mod-superadmin .ua-status-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mod-superadmin .ua-monitor-status.warning {
+  color: #f3c35f;
+}
+
+.mod-superadmin .ua-monitor-status.critical {
+  color: #ff7884;
+}
+
+.mod-superadmin .ua-status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.mod-superadmin .ua-status-legend span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.mod-superadmin .ua-status-legend i.healthy {
+  color: #55d9a8;
+}
+
+.mod-superadmin .ua-status-legend i.warning {
+  color: #f3c35f;
+}
+
+.mod-superadmin .ua-status-legend i.critical {
+  color: #ff7884;
+}
+
+.mod-superadmin .ua-monitoring-updated svg {
+  color: var(--accent);
+}
+
+.mod-superadmin .ua-empty-message {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
 }
 
 /* MODAL */
@@ -894,6 +1079,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .mod-superadmin .ua-monitoring-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .mod-superadmin .ua-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -918,6 +1107,10 @@
 
   .mod-superadmin .ua-stats-four,
 .mod-superadmin .ua-stats-three {
+    grid-template-columns: 1fr;
+  }
+
+  .mod-superadmin .ua-monitoring-grid {
     grid-template-columns: 1fr;
   }
 

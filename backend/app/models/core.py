@@ -1,0 +1,815 @@
+"""Core HRMS SQLAlchemy ORM models matching existing PostgreSQL tables plus Step 1 modules."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    CheckConstraint,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.database import Base
+
+
+def utc_now_str() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+class Employee(Base):
+    __tablename__ = "employees"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    work_email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    department: Mapped[str] = mapped_column(Text, nullable=False)
+    designation: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False, default="EMPLOYEE")
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    face_enrolled: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enrollment_status: Mapped[str] = mapped_column(Text, nullable=False, default="NONE")
+    profile_thumbnail_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    phone: Mapped[str | None] = mapped_column(Text, nullable=True)
+    work_mode: Mapped[str] = mapped_column(Text, nullable=False, default="office")
+    joining_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    profile_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class UserAccount(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("employees.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False, default="EMPLOYEE")
+    face_login_policy: Mapped[str] = mapped_column(Text, nullable=False, default="OPTIONAL")
+    failed_face_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_locked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class Department(Base):
+    __tablename__ = "departments"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    code: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    head_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    manager_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class AttendanceRecord(Base):
+    __tablename__ = "attendance_records"
+    __table_args__ = (Index("idx_attendance_emp_date", "employee_id", "work_date"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    work_date: Mapped[str] = mapped_column(Text, nullable=False)
+    check_in: Mapped[str | None] = mapped_column(Text, nullable=True)
+    check_out: Mapped[str | None] = mapped_column(Text, nullable=True)
+    work_mode: Mapped[str] = mapped_column(Text, nullable=False, default="office")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Present")
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    break_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    location_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class LeaveRequest(Base):
+    __tablename__ = "leave_requests"
+    __table_args__ = (Index("idx_leave_emp_status", "employee_id", "status"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    leave_type: Mapped[str] = mapped_column(Text, nullable=False)
+    start_date: Mapped[str] = mapped_column(Text, nullable=False)
+    end_date: Mapped[str] = mapped_column(Text, nullable=False)
+    days: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class Announcement(Base):
+    __tablename__ = "announcements"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    audience: Mapped[str] = mapped_column(Text, nullable=False, default="ALL")
+    priority: Mapped[str] = mapped_column(Text, nullable=False, default="normal")
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="General")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Published")
+    publish_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class Holiday(Base):
+    __tablename__ = "holidays"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    holiday_date: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="Public")
+    location: Mapped[str] = mapped_column(Text, nullable=False, default="All Locations")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class PayrollRun(Base):
+    __tablename__ = "payroll_runs"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    pay_period: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="draft")
+    employee_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_gross: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    total_deductions: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    total_net: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class DashboardState(Base):
+    __tablename__ = "dashboard_state"
+    __table_args__ = (Index("idx_dashboard_state_dash", "dashboard"),)
+
+    store_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    dashboard: Mapped[str] = mapped_column(Text, nullable=False, default="shared")
+    value_text: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class EmployeeAccessAction(Base):
+    __tablename__ = "employee_access_actions"
+    __table_args__ = (
+        CheckConstraint(
+            "action_type IN ('TEMPORARY_SUSPENSION', 'PERMANENT_TERMINATION')",
+            name="ck_access_action_type",
+        ),
+        CheckConstraint("length(trim(reason)) > 0", name="ck_access_action_reason"),
+        CheckConstraint(
+            "record_status IN ('CONFIRMED', 'CANCELLED', 'REINSTATED', 'REVERSED')",
+            name="ck_access_action_record_status",
+        ),
+        CheckConstraint(
+            "(action_type = 'TEMPORARY_SUSPENSION' AND end_date IS NOT NULL AND end_date >= start_date)"
+            " OR (action_type = 'PERMANENT_TERMINATION' AND end_date IS NULL)",
+            name="ck_access_action_dates",
+        ),
+        Index("idx_access_actions_employee", "employee_id"),
+        Index("idx_access_actions_status", "record_status"),
+        Index("idx_access_actions_dates", "employee_id", "start_date", "end_date"),
+        Index("idx_access_actions_type", "action_type"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("employees.id", ondelete="RESTRICT"), nullable=False
+    )
+    action_type: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    start_date: Mapped[str] = mapped_column(Text, nullable=False)
+    end_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    original_end_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    record_status: Mapped[str] = mapped_column(Text, nullable=False, default="CONFIRMED")
+    previous_active_status: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by_role: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class EmployeeAccessRequest(Base):
+    __tablename__ = "employee_access_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "request_type IN ('CANCELLATION', 'EARLY_REINSTATEMENT', 'EXTENSION', 'TERMINATION_REVERSAL', 'APPEAL')",
+            name="ck_access_req_type",
+        ),
+        CheckConstraint("length(trim(reason)) > 0", name="ck_access_req_reason"),
+        CheckConstraint(
+            "approval_status IN ('PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN')",
+            name="ck_access_req_status",
+        ),
+        CheckConstraint(
+            "request_type <> 'EXTENSION' OR requested_end_date IS NOT NULL",
+            name="ck_access_req_extension",
+        ),
+        CheckConstraint(
+            "approval_status NOT IN ('APPROVED', 'REJECTED') OR "
+            "(reviewed_by IS NOT NULL AND reviewed_by <> requested_by AND reviewed_at IS NOT NULL "
+            "AND review_reason IS NOT NULL AND length(trim(review_reason)) > 0)",
+            name="ck_access_req_review",
+        ),
+        Index("idx_access_requests_action", "action_id"),
+        Index("idx_access_requests_status", "approval_status"),
+        Index("idx_access_requests_creator", "requested_by"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    action_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("employee_access_actions.id", ondelete="RESTRICT"), nullable=False
+    )
+    request_type: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    requested_end_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approval_status: Mapped[str] = mapped_column(Text, nullable=False, default="PENDING")
+    requested_by: Mapped[str] = mapped_column(Text, nullable=False)
+    requested_by_role: Mapped[str] = mapped_column(Text, nullable=False)
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by_role: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# STEP 1 NEW DASHBOARD MODULE TABLES (ORG, BRANDING, HR CONFIG, RECRUITMENT, OFFBOARDING)
+# ============================================================
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    tagline: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise IT Services")
+    domain: Mapped[str | None] = mapped_column(Text, nullable=True)
+    plan_name: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="ACTIVE")
+    theme_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    config_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class JobPosting(Base):
+    __tablename__ = "job_postings"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    department: Mapped[str] = mapped_column(Text, nullable=False)
+    location: Mapped[str] = mapped_column(Text, nullable=False, default="Hyderabad")
+    employment_type: Mapped[str] = mapped_column(Text, nullable=False, default="Full-Time")
+    openings: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="OPEN")
+    created_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class JobApplicant(Base):
+    __tablename__ = "job_applicants"
+    __table_args__ = (Index("idx_applicants_job", "job_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    job_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("job_postings.id", ondelete="CASCADE"), nullable=False
+    )
+    full_name: Mapped[str] = mapped_column(Text, nullable=False)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    phone: Mapped[str | None] = mapped_column(Text, nullable=True)
+    role_title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rating: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expected_ctc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    stage: Mapped[str] = mapped_column(Text, nullable=False, default="Applied")
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class OffboardingRecord(Base):
+    __tablename__ = "offboarding_records"
+    __table_args__ = (Index("idx_offboarding_emp", "employee_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    role_title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    exit_type: Mapped[str] = mapped_column(Text, nullable=False, default="RESIGNATION")
+    resignation_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_working_day: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    clearance_status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending Approval")
+    checklist_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    initiated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class UserSetting(Base):
+    __tablename__ = "user_settings"
+
+    employee_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    settings_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+
+    role_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    permissions_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class TenantRecord(Base):
+    __tablename__ = "tenants"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    domain: Mapped[str | None] = mapped_column(Text, nullable=True)
+    plan_name: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    employees_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    theme_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    modules_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class Shift(Base):
+    __tablename__ = "shifts"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    code: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    start_time: Mapped[str] = mapped_column(Text, nullable=False)
+    end_time: Mapped[str] = mapped_column(Text, nullable=False)
+    grace_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
+    work_mode: Mapped[str] = mapped_column(Text, nullable=False, default="Office")
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class ShiftAssignment(Base):
+    __tablename__ = "shift_assignments"
+    __table_args__ = (Index("idx_shift_assign_emp", "employee_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    shift_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("shifts.id", ondelete="CASCADE"), nullable=False
+    )
+    effective_date: Mapped[str] = mapped_column(Text, nullable=False)
+    assigned_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class AttendanceRegularization(Base):
+    __tablename__ = "attendance_regularizations"
+    __table_args__ = (Index("idx_att_reg_emp_status", "employee_id", "status"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    work_date: Mapped[str] = mapped_column(Text, nullable=False)
+    issue_type: Mapped[str] = mapped_column(Text, nullable=False)
+    corrected_check_in: Mapped[str | None] = mapped_column(Text, nullable=True)
+    corrected_check_out: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# STEP 3: TASKS, NOTIFICATIONS, SUPPORT TICKETS, AUDIT LOGS
+# ============================================================
+
+
+class TaskItem(Base):
+    __tablename__ = "tasks"
+    __table_args__ = (Index("idx_tasks_assignee", "assignee_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assignee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    assignee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_by_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    priority: Mapped[str] = mapped_column(Text, nullable=False, default="Medium")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="To do")
+    progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    due_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    waiting_for_manager: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    checklist_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    comments_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    time_logs_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class NotificationItem(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (Index("idx_notif_emp_read", "employee_id", "is_read"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False, default="all")
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="system")
+    icon: Mapped[str] = mapped_column(Text, nullable=False, default="bell")
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    is_read: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+    __table_args__ = (Index("idx_tickets_emp", "employee_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="General")
+    subject: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    priority: Mapped[str] = mapped_column(Text, nullable=False, default="Normal")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Open")
+    assigned_to: Mapped[str] = mapped_column(Text, nullable=False, default="HR Triage Queue")
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    messages_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+    __table_args__ = (Index("idx_audit_actor", "actor_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    actor_id: Mapped[str] = mapped_column(Text, nullable=False)
+    actor_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="Data changes")
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    module: Mapped[str] = mapped_column(Text, nullable=False, default="General")
+    entity_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    details_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# STEP 4: PAYROLL, LOP, BENEFITS, PERFORMANCE, DOCUMENTS, ONBOARDING
+# ============================================================
+
+
+class PayslipRecord(Base):
+    __tablename__ = "payslips"
+    __table_args__ = (Index("idx_payslip_emp_period", "employee_id", "pay_period"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    payroll_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pay_period: Mapped[str] = mapped_column(Text, nullable=False)
+    gross_salary: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    total_deductions: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    net_salary: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Processed")
+    breakdown_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class LopRecord(Base):
+    __tablename__ = "lop_records"
+    __table_args__ = (Index("idx_lop_emp_month", "employee_id", "payroll_month"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payroll_month: Mapped[str] = mapped_column(Text, nullable=False)
+    from_date: Mapped[str] = mapped_column(Text, nullable=False)
+    to_date: Mapped[str] = mapped_column(Text, nullable=False)
+    days: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    lop_type: Mapped[str] = mapped_column(Text, nullable=False, default="Full Day")
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deduction_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class BenefitConfig(Base):
+    __tablename__ = "benefit_configs"
+
+    company_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    active_keys_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class PerformanceReview(Base):
+    __tablename__ = "performance_reviews"
+    __table_args__ = (Index("idx_perf_emp_cycle", "employee_id", "cycle"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cycle: Mapped[str] = mapped_column(Text, nullable=False, default="Q3 FY27")
+    overall_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    rating: Mapped[str] = mapped_column(Text, nullable=False, default="Meets Expectations")
+    goals_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    feedback_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    self_review_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class EmployeeDocument(Base):
+    __tablename__ = "employee_documents"
+    __table_args__ = (Index("idx_emp_docs_emp", "employee_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="Personal")
+    file_size: Mapped[str] = mapped_column(Text, nullable=False, default="1.0 MB")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending verification")
+    expiry_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uploaded_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class OnboardingCandidate(Base):
+    __tablename__ = "onboarding_candidates"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    role_title: Mapped[str] = mapped_column(Text, nullable=False, default="Employee")
+    department: Mapped[str] = mapped_column(Text, nullable=False, default="Engineering")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Documents Pending")
+    round1_status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    round2_status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    joining_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    documents_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    offer_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# STEP 5: IT ASSETS & SOFTWARE INVENTORY
+# ============================================================
+
+
+class ItAsset(Base):
+    __tablename__ = "it_assets"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    asset_tag: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="Laptop")
+    serial_number: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_to_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_to_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="available")
+    location: Mapped[str] = mapped_column(Text, nullable=False, default="Hyderabad")
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class ItSoftware(Base):
+    __tablename__ = "it_software"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    vendor: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise")
+    total_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    used_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    renewal_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="active")
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# STEP 6: SUPER ADMIN BILLING, PLANS, LICENSES & MODULES
+# ============================================================
+
+
+class SaInvoice(Base):
+    __tablename__ = "sa_invoices"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    company: Mapped[str] = mapped_column(Text, nullable=False)
+    plan: Mapped[str] = mapped_column(Text, nullable=False, default="Starter")
+    amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    tax: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    invoice_date: Mapped[str] = mapped_column(Text, nullable=False)
+    due_date: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    payment_method: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    paid_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    outstanding_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class SaCredit(Base):
+    __tablename__ = "sa_credits"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    company: Mapped[str] = mapped_column(Text, nullable=False)
+    credit_type: Mapped[str] = mapped_column(Text, nullable=False, default="Add")
+    amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    performed_by: Mapped[str] = mapped_column(Text, nullable=False, default="Super Admin")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class SubscriptionPlan(Base):
+    __tablename__ = "subscription_plans"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    tier: Mapped[str] = mapped_column(Text, nullable=False, default="Starter")
+    price: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    annual_price: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    branches: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    storage_gb: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    features_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    dashboard_modules_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    custom_features_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class CompanyLicense(Base):
+    __tablename__ = "company_licenses"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    license_key: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    company: Mapped[str] = mapped_column(Text, nullable=False)
+    plan_name: Mapped[str] = mapped_column(Text, nullable=False, default="Starter")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    issued_at: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class PlatformModule(Base):
+    __tablename__ = "platform_modules"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="Core HR")
+    status: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class SubscriptionRequest(Base):
+    __tablename__ = "subscription_requests"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    company: Mapped[str] = mapped_column(Text, nullable=False)
+    contact_person: Mapped[str] = mapped_column(Text, nullable=False)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    phone: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    address: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    employees_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    plan_name: Mapped[str] = mapped_column(Text, nullable=False, default="Starter")
+    billing_cycle: Mapped[str] = mapped_column(Text, nullable=False, default="Annual")
+    per_employee_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    license_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    license_tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    submitted_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# STEP 7: ADMIN INTEGRATIONS & APPROVAL WORKFLOWS
+# ============================================================
+
+
+class OrgIntegration(Base):
+    __tablename__ = "organization_integrations"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="Communication")
+    provider: Mapped[str] = mapped_column(Text, nullable=False, default="Custom Third-Party Application")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    connection_status: Mapped[str] = mapped_column(Text, nullable=False, default="Disconnected")
+    sync_status: Mapped[str] = mapped_column(Text, nullable=False, default="Not configured")
+    last_sync: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approval_status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending approval")
+    credentials_configured: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    auth_method: Mapped[str] = mapped_column(Text, nullable=False, default="API Key")
+    frequency: Mapped[str] = mapped_column(Text, nullable=False, default="Daily")
+    direction: Mapped[str] = mapped_column(Text, nullable=False, default="Outbound")
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class ApprovalWorkflow(Base):
+    __tablename__ = "approval_workflows"
+    __table_args__ = (Index("idx_workflows_tenant_kind", "tenant_id", "kind"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, default="org-001")
+    kind: Mapped[str] = mapped_column(Text, nullable=False, default="workflows")
+    name: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# STEP 8: WORKSPACE PROJECTS, MEETINGS & TIMESHEETS
+# ============================================================
+
+
+class WorkspaceProject(Base):
+    __tablename__ = "workspace_projects"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, nullable=False, default="PRJ")
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    department: Mapped[str] = mapped_column(Text, nullable=False, default="Engineering")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    lead_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lead_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    priority: Mapped[str] = mapped_column(Text, nullable=False, default="Medium")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="On Track")
+    health: Mapped[str] = mapped_column(Text, nullable=False, default="on-track")
+    progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    start_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    members_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    milestones_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    blockers_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class WorkspaceMeeting(Base):
+    __tablename__ = "workspace_meetings"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    meeting_type: Mapped[str] = mapped_column(Text, nullable=False, default="Team sync")
+    meeting_date: Mapped[str] = mapped_column(Text, nullable=False)
+    start_time: Mapped[str] = mapped_column(Text, nullable=False, default="10:00 AM")
+    end_time: Mapped[str] = mapped_column(Text, nullable=False, default="11:00 AM")
+    location: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    link: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    agenda: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Upcoming")
+    organizer_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    organizer_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attendees_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class TimesheetEntry(Base):
+    __tablename__ = "timesheet_entries"
+    __table_args__ = (Index("idx_timesheet_emp_week", "employee_id", "week_start"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    week_start: Mapped[str] = mapped_column(Text, nullable=False)
+    week_end: Mapped[str] = mapped_column(Text, nullable=False)
+    total_hours: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    entries_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)

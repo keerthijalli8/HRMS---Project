@@ -161,7 +161,7 @@ const initialNotifications = [
     id: "notification-9",
     type: "licenseActivationPending",
     relatedModule: "Tenant Management",
-    targetSubmodule: "Company Activation",
+    targetSubmodule: "License Management",
     filterType: "status",
     filterValue: "Awaiting Activation",
     title: "License activation pending",
@@ -438,7 +438,7 @@ export default function Topbar({ onMenuClick }) {
       <div className="topbar-right">
         <div className="topbar-search-wrap" ref={searchRef}>
           <div className="topbar-search">
-            <Search size={15} />
+            <Search size={16} strokeWidth={2} aria-hidden="true" />
             <input
               type="search"
               placeholder="Search modules..."
@@ -458,7 +458,7 @@ export default function Topbar({ onMenuClick }) {
                 }
               }}
             />
-            {!search && <kbd className="topbar-search-kbd">Ctrl K</kbd>}
+            {!search && <kbd className="topbar-search-kbd">Ctrl + K</kbd>}
           </div>
 
           {searchOpen && search.trim() && (

@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, ArrowLeft, Building2 } from "lucide-react";
 import "./SubscriptionRequest.css";
 import { readLicenseRecords, validateLicenseKey } from "../../utils/licenseKeys";
-import { PLAN_PRICING } from "../../utils/planPricing";
+import { readPlanRecords } from "../../utils/planCatalog";
+import { createPendingSubscriptionRecord } from "../../utils/subscriptionRecords";
 
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-IN", {
@@ -15,10 +16,11 @@ const formatCurrency = (amount) =>
 export default function SubscriptionRequest() {
   const [searchParams] = useSearchParams();
 
+  const plans = readPlanRecords().filter((plan) => plan.status === "Active");
   const requestedPlan = searchParams.get("plan");
-  const initialPlan = PLAN_PRICING[requestedPlan]
+  const initialPlan = plans.some((plan) => plan.name === requestedPlan)
     ? requestedPlan
-    : "Starter";
+    : plans[0]?.name || "";
 
   const [form, setForm] = useState({
     company: "",
@@ -35,11 +37,12 @@ export default function SubscriptionRequest() {
   const [licenseInput, setLicenseInput] = useState("");
   const [validatedLicense, setValidatedLicense] = useState(null);
   const [licenseError, setLicenseError] = useState("");
+  const [submissionError, setSubmissionError] = useState("");
 
-  const rate =
-    PLAN_PRICING[form.plan][
-      form.billing === "Annual" ? "annual" : "monthly"
-    ];
+  const selectedPlan = plans.find((plan) => plan.name === form.plan);
+  const rate = selectedPlan
+    ? Number(form.billing === "Annual" ? selectedPlan.annualPrice : selectedPlan.price) || 0
+    : 0;
 
   const employeeCount = Math.max(0, Number(form.employees) || 0);
   const selectedPrice = rate * employeeCount;
@@ -57,28 +60,27 @@ export default function SubscriptionRequest() {
     event.preventDefault();
     if (!validatedLicense) return;
 
-    const request = {
-      ...form,
-      company: validatedLicense.license.company,
-      licenseTenantId: validatedLicense.license.tenantId,
-      employees: employeeCount,
-      perEmployeeRate: rate,
-      amount: selectedPrice,
-      requestId: `REQ-${Date.now()}`,
-      submittedAt: new Date().toISOString(),
-      status: "Pending",
-    };
-
-    const existingRequests = JSON.parse(
-      localStorage.getItem("subscriptionRequests") || "[]"
-    );
-
-    localStorage.setItem(
-      "subscriptionRequests",
-      JSON.stringify([...existingRequests, request])
-    );
-
-    setSubmitted(true);
+    setSubmissionError("");
+    try {
+      createPendingSubscriptionRecord({
+        tenantId: validatedLicense.license.tenantId,
+        planId: selectedPlan?.id,
+        planName: form.plan,
+        billing: form.billing,
+        employeeCount,
+        sourceRequestId: `REQ-${Date.now()}`,
+        requestDetails: {
+          contactPerson: form.contactPerson,
+          email: form.email,
+          phone: form.phone,
+          address: form.address,
+        },
+      });
+      setSubmitted(true);
+    } catch (error) {
+      console.error("Unable to create the pending subscription record.", error);
+      setSubmissionError(error.message || "Unable to submit the subscription request.");
+    }
   };
 
   const validateAccess = (event) => {
@@ -163,8 +165,7 @@ export default function SubscriptionRequest() {
           <h1>Request Submitted!</h1>
 
           <p>
-            Your subscription request for the {form.plan} plan
-            has been recorded.
+            A pending subscription record for the {form.plan} plan has been created.
           </p>
 
           <div className="request-summary">
@@ -188,8 +189,8 @@ export default function SubscriptionRequest() {
           </div>
 
           <p className="request-note">
-            Your request is pending review. The administrator
-            will need to review and approve it.
+            Payment is pending. Paid access remains disabled until an
+            administrator verifies the payment.
           </p>
 
           <button
@@ -334,9 +335,9 @@ export default function SubscriptionRequest() {
                 value={form.plan}
                 onChange={updateField}
               >
-                <option value="Starter">Starter</option>
-                <option value="Professional">Professional</option>
-                <option value="Enterprise">Enterprise</option>
+                {plans.map((plan) => (
+                  <option key={plan.id} value={plan.name}>{plan.name}</option>
+                ))}
               </select>
             </label>
 
@@ -369,14 +370,16 @@ export default function SubscriptionRequest() {
           <button
             type="submit"
             className="request-submit-btn"
-            disabled={employeeCount < 1}
+            disabled={employeeCount < 1 || !selectedPlan}
           >
             Submit Subscription Request
           </button>
 
+          {submissionError && <p className="license-key-error" role="alert">{submissionError}</p>}
+
           <p className="request-disclaimer">
-            Submitting this form records a request. It does not
-            activate a paid subscription or process a payment.
+            Submitting creates a pending subscription record. It does not
+            activate paid access or process a payment.
           </p>
         </form>
       </div>

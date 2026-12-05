@@ -8,11 +8,47 @@
  * Never automatically marked from attendance logs or leave balance.
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { calculateWorkingDays } from './holidayStore.js';
 import { loadAllEmployees } from './teamService.js';
 
 export const LOP_STORAGE_KEY = "hrms_lop_records_v1";
 export const LOP_EVENT_NAME = "hrms_lop_updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncLopFromApi() {
+  if (!hasBackendSession()) return loadLopRecords();
+  try {
+    const res = await apiClient.get("/v1/payroll/lop");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadLopRecords();
+    const mapped = rows.map((r) => ({
+      id: r.id,
+      employeeId: r.employeeId,
+      employeeName: r.employeeName || r.employeeId,
+      department: r.department || "Engineering",
+      payrollMonth: r.payrollMonth,
+      fromDate: r.fromDate,
+      toDate: r.toDate,
+      days: Number(r.days || 1),
+      lopType: r.lopType || "Full Day",
+      reason: r.reason || "",
+      deductionAmount: Number(r.deductionAmount || 0),
+      status: r.status === "Pending" ? "Pending Approval" : r.status,
+      approvedBy: r.reviewedBy || null,
+      createdAt: r.createdAt,
+    }));
+    saveLopRecords(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync LOP records from PostgreSQL:", e);
+    return loadLopRecords();
+  }
+}
 
 export const LOP_REASONS = [
   "Unapproved Absence",
@@ -480,6 +516,28 @@ export function createLopRecord(payload, currentUser) {
   const updated = [newRecord, ...records];
   saveLopRecords(updated);
 
+  if (hasBackendSession()) {
+    apiClient
+      .post("/v1/payroll/lop", {
+        employeeId: newRecord.employeeId,
+        employeeName: newRecord.employeeName,
+        department: newRecord.department,
+        payrollMonth: newRecord.payrollMonth,
+        fromDate: newRecord.fromDate,
+        toDate: newRecord.toDate,
+        days: Number(newRecord.days || 1),
+        lopType: newRecord.lopType,
+        reason: newRecord.reason,
+        deductionAmount: Number(newRecord.deductionAmount || 0),
+      })
+      .then((res) => {
+        if (res?.id) {
+          saveLopRecords(loadLopRecords().map((item) => (item.id === newRecord.id ? { ...item, id: res.id } : item)));
+        }
+      })
+      .catch(() => {});
+  }
+
   return { ok: true, record: newRecord };
 }
 
@@ -506,6 +564,9 @@ export function approveLopRecord(id, currentUser) {
 
   records[index] = updatedRecord;
   saveLopRecords(records);
+  if (hasBackendSession() && String(id).startsWith("LOP_")) {
+    apiClient.patch(`/v1/payroll/lop/${encodeURIComponent(id)}`, { status: "Approved" }).catch(() => {});
+  }
   return { ok: true, record: updatedRecord };
 }
 
@@ -537,6 +598,9 @@ export function rejectLopRecord(id, rejectionReason, currentUser) {
 
   records[index] = updatedRecord;
   saveLopRecords(records);
+  if (hasBackendSession() && String(id).startsWith("LOP_")) {
+    apiClient.patch(`/v1/payroll/lop/${encodeURIComponent(id)}`, { status: "Rejected" }).catch(() => {});
+  }
   return { ok: true, record: updatedRecord };
 }
 

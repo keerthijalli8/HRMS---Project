@@ -9,6 +9,7 @@ import React, {
   useRef,
 } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { getItAdminPageId, resolveItAdminPath } from '../routes.js';
 
@@ -1155,6 +1156,112 @@ export function StoreProvider({ children }) {
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    Promise.all([
+      apiClient.get('/v1/employees'),
+      apiClient.get('/v1/support/tickets'),
+      apiClient.get('/v1/audit-logs'),
+      apiClient.get('/v1/it/assets'),
+      apiClient.get('/v1/it/software'),
+    ])
+      .then(([empRes, ticketRes, auditRes, assetRes, swRes]) => {
+        if (!active) return;
+        const dbAssets = Array.isArray(assetRes?.data) ? assetRes.data : [];
+        if (dbAssets.length) {
+          setAssets(
+            dbAssets.map((a) =>
+              synchronizeAssetFields(
+                {
+                  id: a.id,
+                  assetTag: a.assetTag,
+                  model: a.name,
+                  category: a.category,
+                  serialNumber: a.serialNumber || a.assetTag,
+                  assignedTo: a.assignedToId || null,
+                  assignedEmployeeName: a.assignedToName || null,
+                  status: a.status || 'available',
+                  location: a.location || 'Hyderabad',
+                  ...(a.meta || {}),
+                },
+                {}
+              )
+            )
+          );
+        }
+        const dbSw = Array.isArray(swRes?.data) ? swRes.data : [];
+        if (dbSw.length) {
+          setSoftware(
+            dbSw.map((s) =>
+              synchronizeSoftwareFields({
+                id: s.id,
+                name: s.name,
+                vendor: s.vendor,
+                totalSeats: s.totalSeats,
+                usedSeats: s.usedSeats,
+                renewalDate: s.renewalDate,
+                status: s.status || 'active',
+                ...(s.meta || {}),
+              })
+            )
+          );
+        }
+        const dbEmps = Array.isArray(empRes?.data) ? empRes.data : [];
+        if (dbEmps.length) {
+          setUsers((prev) => {
+            const byId = new Map(prev.map((u) => [u.id, u]));
+            return dbEmps.map((e) => ({
+              ...(byId.get(e.id) || {}),
+              id: e.id,
+              employeeId: e.id,
+              name: e.name,
+              email: e.work_email,
+              department: e.department,
+              designation: e.designation,
+              role: e.role,
+              status: e.is_active ? 'active' : 'deactivated',
+              avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
+            }));
+          });
+        }
+        const dbTickets = Array.isArray(ticketRes?.data) ? ticketRes.data : [];
+        if (dbTickets.length) {
+          setTickets(
+            dbTickets.map((t) => ({
+              id: t.id,
+              title: t.subject,
+              category: t.category || 'IT',
+              requesterId: t.employeeId,
+              requesterName: t.employeeName || t.employeeId,
+              priority: String(t.priority || 'medium').toLowerCase(),
+              status: String(t.status || 'open').toLowerCase(),
+              assignedTo: t.assignedTo || 'IT Support',
+              description: t.description,
+              createdAt: t.createdAt,
+            }))
+          );
+        }
+        const dbEvents = Array.isArray(auditRes?.data) ? auditRes.data : [];
+        if (dbEvents.length) {
+          setEvents(
+            dbEvents.slice(0, 100).map((ev) => ({
+              id: ev.id,
+              action: ev.action,
+              actor: ev.actor || ev.actorId,
+              module: ev.module,
+              summary: ev.summary,
+              timestamp: ev.createdAt,
+              severity: 'info',
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) {
         clearTimeout(toastTimerRef.current);
@@ -2095,6 +2202,20 @@ export function StoreProvider({ children }) {
       { userId }
     );
 
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      apiClient
+        .patch(`/v1/employees/${encodeURIComponent(userId)}`, {
+          name: updated.name,
+          department: updated.department,
+          designation: updated.designation,
+          role: updated.role,
+          isActive: updated.status === 'deactivated' || updated.status === 'suspended' ? 0 : 1,
+          profile: { status: updated.status, phone: updated.phone, location: updated.location },
+        })
+        .catch(() => {});
+    }
+
     return true;
   }
 
@@ -2460,6 +2581,30 @@ export function StoreProvider({ children }) {
       ...previous,
     ]);
 
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      apiClient
+        .post('/v1/it/assets', {
+          assetTag: newAsset.assetTag,
+          name: newAsset.model || newAsset.name || newAsset.assetTag,
+          category: newAsset.category || 'Laptop',
+          serialNumber: newAsset.serialNumber || undefined,
+          assignedToId: newAsset.assignedTo || undefined,
+          assignedToName: newAsset.assignedEmployeeName || undefined,
+          status: newAsset.status || 'available',
+          location: newAsset.location || 'Hyderabad',
+          meta: { condition: newAsset.condition },
+        })
+        .then((res) => {
+          if (res?.id) {
+            setAssets((previous) =>
+              previous.map((item) => (item.id === newAsset.id ? { ...item, id: res.id } : item))
+            );
+          }
+        })
+        .catch(() => {});
+    }
+
     notifyAction(
       'New Asset Registered',
       `Added ${newAsset.assetTag} (${newAsset.model}).`,
@@ -2599,6 +2744,21 @@ export function StoreProvider({ children }) {
         setCustodyHistory(oldHistory);
       }
     );
+
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:') && String(assetId).startsWith('AST_')) {
+      apiClient
+        .patch(`/v1/it/assets/${encodeURIComponent(assetId)}`, {
+          assetTag: updated.assetTag,
+          name: updated.model || updated.name,
+          category: updated.category,
+          serialNumber: updated.serial || updated.serialNumber,
+          status: updated.status,
+          location: updated.location,
+          meta: { condition: updated.condition },
+        })
+        .catch(() => {});
+    }
 
     return true;
   }
@@ -2775,6 +2935,18 @@ export function StoreProvider({ children }) {
       }
     );
 
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:') && String(assetId).startsWith('AST_')) {
+      apiClient
+        .patch(`/v1/it/assets/${encodeURIComponent(assetId)}`, {
+          status: 'assigned',
+          assignedToId: user.id,
+          assignedToName: user.name,
+          meta: { condition, assignedDate: effectiveDate, assignmentNotes: notes || '' },
+        })
+        .catch(() => {});
+    }
+
     return true;
   }
 
@@ -2909,6 +3081,18 @@ export function StoreProvider({ children }) {
 
       { assetId }
     );
+
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:') && String(assetId).startsWith('AST_')) {
+      apiClient
+        .patch(`/v1/it/assets/${encodeURIComponent(assetId)}`, {
+          status: 'in stock',
+          assignedToId: '',
+          assignedToName: '',
+          meta: { condition: conditionAtReturn, returnDate, returnNotes },
+        })
+        .catch(() => {});
+    }
 
     return true;
   }
@@ -3134,6 +3318,25 @@ export function StoreProvider({ children }) {
       ...previous,
     ]);
 
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      apiClient
+        .post('/v1/support/tickets', {
+          category: newTicket.category || 'Hardware',
+          subject: newTicket.title,
+          description: ticketData.description || newTicket.title,
+          priority: newTicket.priority || 'medium',
+        })
+        .then((res) => {
+          if (res?.id) {
+            setTickets((previous) =>
+              previous.map((item) => (item.id === newTicket.id ? { ...item, id: res.id } : item))
+            );
+          }
+        })
+        .catch(() => {});
+    }
+
     notifyAction(
       'New Helpdesk Ticket',
 
@@ -3234,6 +3437,18 @@ export function StoreProvider({ children }) {
       { ticketId }
     );
 
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:') && String(ticketId).startsWith('TKT_')) {
+      apiClient
+        .patch(`/v1/support/tickets/${encodeURIComponent(ticketId)}`, {
+          status: updated.status,
+          priority: updated.priority,
+          assignedTo: updated.assignedTo,
+          subject: updated.title,
+        })
+        .catch(() => {});
+    }
+
     return true;
   }
 
@@ -3286,6 +3501,15 @@ export function StoreProvider({ children }) {
     );
 
     showToast('Ticket note added.');
+
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:') && String(ticketId).startsWith('TKT_')) {
+      apiClient
+        .patch(`/v1/support/tickets/${encodeURIComponent(ticketId)}`, {
+          replyText: content,
+        })
+        .catch(() => {});
+    }
 
     return true;
   }
@@ -3557,6 +3781,33 @@ export function StoreProvider({ children }) {
       }
     );
 
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      apiClient
+        .post('/v1/it/software', {
+          name: newLicence.name,
+          vendor: newLicence.vendor || 'Enterprise',
+          totalSeats,
+          usedSeats: seatsUsed,
+          renewalDate: newLicence.expiryDate || undefined,
+          status: newLicence.status || 'active',
+          meta: {
+            version: newLicence.version,
+            category: newLicence.category,
+            annualCost,
+            subscriptionModel: newLicence.subscriptionModel,
+          },
+        })
+        .then((res) => {
+          if (res?.id) {
+            setSoftware((previous) =>
+              previous.map((item) => (item.id === newLicence.id ? { ...item, id: res.id } : item))
+            );
+          }
+        })
+        .catch(() => {});
+    }
+
     return newLicence.id;
   }
 
@@ -3638,6 +3889,19 @@ export function StoreProvider({ children }) {
         );
       }
     );
+
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:') && String(softwareId).startsWith('SW_')) {
+      apiClient
+        .patch(`/v1/it/software/${encodeURIComponent(softwareId)}`, {
+          totalSeats: total,
+          usedSeats: used,
+          renewalDate: updated.expiryDate || undefined,
+          status: updated.status,
+          meta: { annualCost: updated.annualCost, category: updated.category },
+        })
+        .catch(() => {});
+    }
 
     return true;
   }

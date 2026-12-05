@@ -42,6 +42,8 @@ import { attendanceService } from '../services/attendanceService.js';
 import { timeToMinutes, timeToSeconds } from '../utils/attendanceEngine.js';
 import { formatDuration, formatDurationWithSeconds, formatTime12, formatDate } from '../utils/format.js';
 import { formatCoordinates, formatDistance, getDeviceGPSLocation, openPunchInGoogleMaps } from '../utils/geo.js';
+import { apiClient, getStoredToken } from '../../../api/index.js';
+import { leaveService } from '../services/leaveService.js';
 import { INITIAL_HOLIDAYS, INITIAL_LEAVE_REQUESTS } from '../data/employee.js';
 import { MOCK_LEAVE_REQUESTS } from '../data/mockLeaves.js';
 
@@ -65,6 +67,8 @@ export function Attendance() {
   const [historyFilter, setHistoryFilter] = useState('all');
   const [historyData, setHistoryData] = useState([]);
   const [regularisations, setRegularisations] = useState([]);
+  const [holidaysData, setHolidaysData] = useState(INITIAL_HOLIDAYS);
+  const [leaveEntries, setLeaveEntries] = useState([]);
 
   // Regularisation form drawer state
   const [regDrawerOpen, setRegDrawerOpen] = useState(false);
@@ -102,9 +106,31 @@ export function Attendance() {
   };
 
   useEffect(() => {
+    if (!user?.employeeId) {
+      setHistoryData([]);
+      setRegularisations([]);
+      return;
+    }
     attendanceService.getHistory().then(setHistoryData);
     attendanceService.getRegularisations().then(setRegularisations);
-  }, [todayData]);
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      apiClient.get('/v1/holidays').then((res) => {
+        if (Array.isArray(res?.data)) {
+          setHolidaysData(res.data.map((h) => ({
+            id: h.id,
+            name: h.title || h.name,
+            festivalName: h.title || h.festivalName || h.name,
+            date: h.holidayDate || h.date,
+            type: h.category || h.type || 'Public',
+          })));
+        }
+      }).catch(() => {});
+      leaveService.getRequests().then((reqs) => {
+        if (Array.isArray(reqs)) setLeaveEntries(reqs);
+      }).catch(() => {});
+    }
+  }, [todayData, user?.employeeId]);
 
   const handleWorkModeChange = async (mode) => {
     setLocalWorkMode(mode);
@@ -1074,10 +1100,10 @@ export function Attendance() {
               subtext="Navigate across months to inspect daily attendance, holidays, leaves, reasons, and approvers"
             >
               <MonthCalendar
-                year={2026}
-                month={10}
-                holidays={INITIAL_HOLIDAYS}
-                leaveEntries={MOCK_LEAVE_REQUESTS || INITIAL_LEAVE_REQUESTS}
+                year={nowDate.getFullYear()}
+                month={nowDate.getMonth()}
+                holidays={holidaysData}
+                leaveEntries={leaveEntries.length ? leaveEntries : (MOCK_LEAVE_REQUESTS || INITIAL_LEAVE_REQUESTS)}
               />
             </Card>
           )}

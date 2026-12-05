@@ -150,47 +150,111 @@ export const OnboardingView = ({ onTriggerToast }) => {
     setSelectedCandidate(null);
   };
 
+  const [onboardingFilter, setOnboardingFilter] = useState("active");
+
   const avgProgress = candidates.length > 0
     ? Math.round(candidates.reduce((sum, c) => sum + (c.progress || 0), 0) / candidates.length)
     : 0;
 
+  const approvedCandidates = candidates.filter(
+    c => c.isAllApproved
+  );
+
+  const correctionCandidates = candidates.filter(
+    c => c.isAnyRejected
+  );
+
+  const visibleCandidates =
+    onboardingFilter === "approved"
+      ? approvedCandidates
+      : onboardingFilter === "correction"
+      ? correctionCandidates
+      : onboardingFilter === "progress"
+      ? [...candidates].sort(
+          (a, b) => Number(a.progress || 0) - Number(b.progress || 0)
+        )
+      : candidates;
+
+  const onboardingKPIs = [
+    {
+      id: "active",
+      label: "Active Onboardings",
+      value: candidates.length,
+      icon: "user-check"
+    },
+    {
+      id: "progress",
+      label: "Overall Progress",
+      value: avgProgress + "%",
+      icon: "trending-up"
+    },
+    {
+      id: "approved",
+      label: "Documents Fully Approved",
+      value: approvedCandidates.length + " / " + candidates.length,
+      icon: "check-circle"
+    },
+    {
+      id: "correction",
+      label: "Correction Required",
+      value: correctionCandidates.length,
+      icon: "alert-triangle"
+    }
+  ];
+
+  const onboardingTitles = {
+    active: "New Joiners",
+    progress: "Candidate-wise Onboarding Progress",
+    approved: "Approved Candidates",
+    correction: "Candidates Requiring Correction"
+  };
+
   return (
-    <div className="flex flex-col gap-4 text-left">
+    <div className="hr-admin-page flex flex-col gap-3 text-left w-full min-w-0">
       
-      {/* 1. KPI SUMMARY TILES */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KPITile metric={String(candidates.length)} label="Active Onboardings" icon="user-check" trend="Nov Batch" />
-        <KPITile metric={`${avgProgress}%`} label="Overall Progress" icon="trending-up" trend="Org Average" />
-        <KPITile
-          metric={String(candidates.filter(c => c.isAllApproved).length) + " / " + candidates.length}
-          label="Documents Fully Approved"
-          icon="check-circle"
-          trend="Verification Passed"
-        />
-        <KPITile
-          metric={String(candidates.filter(c => c.isAnyRejected).length)}
-          label="Correction Required"
-          icon="alert-triangle"
-          trend="Requires Re-upload"
-        />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+        {onboardingKPIs.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={onboardingFilter === item.id}
+            onClick={() => setOnboardingFilter(item.id)}
+            className="glass-card hr-admin-kpi text-left cursor-pointer"
+            style={{
+              minHeight: 94,
+              width: "100%",
+              borderColor: onboardingFilter === item.id
+                ? "var(--accent)"
+                : undefined
+            }}
+          >
+            <div className="flex items-start justify-between gap-2 w-full">
+              <span className="text-xs font-semibold text-ink leading-relaxed">
+                {item.label}
+              </span>
+
+              <Icon
+                name={item.icon}
+                className="w-4 h-4 shrink-0 text-accent"
+              />
+            </div>
+
+            <span className="text-2xl font-bold font-num text-ink">
+              {item.value}
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* 2. ONBOARDING MATRIX TABLE / CARD */}
-      <div className="glass-card !p-5 border border-line">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-          <div>
-            <div className="font-display font-bold text-ink text-base md:text-lg flex items-center gap-2">
-              <span>New Joiners Onboarding Matrix ({candidates.length} Candidates)</span>
-              <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-mono font-semibold">
-                Auto-Synced with Verification
-              </span>
-            </div>
-            <div className="text-xs text-muted mt-0.5">
-              Workflow: Offer Accepted → Documents Submitted → Manual HR Verification → Asset Allocated → Completed
-            </div>
-          </div>
-          <span className="glass-pill px-3 py-1 text-xs font-semibold text-accent border border-accent/30 font-num">
-            Hyderabad Legal Entity · NEX-IND
+      <div className="glass-card !p-3 border border-line">
+        <div className="hr-admin-toolbar border-b border-line pb-3">
+          <h3 className="text-sm font-bold text-ink">
+            {onboardingTitles[onboardingFilter]}
+          </h3>
+
+          <span className="text-xs text-muted">
+            {visibleCandidates.length} candidates
           </span>
         </div>
 
@@ -200,11 +264,33 @@ export const OnboardingView = ({ onTriggerToast }) => {
             <span>Loading synchronized onboarding candidates...</span>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 mt-4">
-            {candidates.map((cand, i) => (
+          <div className="flex flex-col gap-3 mt-3">
+
+            {visibleCandidates.length === 0 && (
+              <div className="py-10 px-4 text-center text-muted">
+                <Icon
+                  name="users"
+                  className="w-6 h-6 mx-auto mb-2 text-accent"
+                />
+
+                <div className="font-semibold text-ink">
+                  No candidates in this category
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setOnboardingFilter("active")}
+                  className="mt-3 text-xs font-semibold text-accent"
+                >
+                  View All Candidates
+                </button>
+              </div>
+            )}
+
+            {visibleCandidates.map((cand, i) => (
               <div
                 key={cand.id || i}
-                className={`p-3.5 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs transition ${
+                className={`p-3 rounded-xl border grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_180px_130px] xl:items-center gap-3 text-xs transition ${
                   cand.isAnyRejected
                     ? 'bg-bad/5 border-bad/40 hover:border-bad'
                     : 'bg-surface2/40 border-line hover:border-accent/40'
@@ -248,12 +334,12 @@ export const OnboardingView = ({ onTriggerToast }) => {
                 </div>
 
                 {/* Ultra-lean Progress Bar (h-0.5) */}
-                <div className="w-full lg:w-56 shrink-0 flex flex-col gap-1.5">
+                <div className="w-full min-w-0 flex flex-col gap-1.5">
                   <div className="flex justify-between text-xs">
                     <span className="text-muted">Onboarding Progress</span>
                     <span className="text-ink font-bold font-num">{cand.progress}%</span>
                   </div>
-                  <div className="w-full h-0.5 rounded-full bg-surface2 overflow-hidden">
+                  <div className="w-full h-1.5 rounded-full bg-surface2 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${cand.isAnyRejected ? 'bg-warn' : 'bg-accent'}`}
                       style={{ width: `${cand.progress}%` }}
@@ -261,12 +347,12 @@ export const OnboardingView = ({ onTriggerToast }) => {
                   </div>
                 </div>
 
-                <div className="shrink-0 flex items-center gap-2">
+                <div className="shrink-0 flex items-center xl:justify-end gap-2">
                   <PrimaryButton
                     onClick={() => setSelectedCandidate(cand)}
                     className="whitespace-nowrap text-xs"
                   >
-                    View Details & Milestones
+                    View Details
                   </PrimaryButton>
                 </div>
               </div>
@@ -316,7 +402,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
                 <span className="font-semibold text-ink">Onboarding Completion</span>
                 <span className="font-bold text-accent font-num text-sm">{selectedCandidate.progress}%</span>
               </div>
-              <div className="w-full h-0.5 rounded-full bg-surface overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-surface overflow-hidden">
                 <div
                   className="h-full rounded-full bg-accent transition-all duration-300"
                   style={{ width: `${selectedCandidate.progress}%` }}

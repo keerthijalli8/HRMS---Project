@@ -9,6 +9,7 @@ import { useAuth } from '../../../auth/AuthContext.jsx';
 
 import {
   authService,
+  syncTeamLeadFromApi,
   teamService,
   approvalService,
   taskService,
@@ -616,6 +617,8 @@ export const TeamLeadProvider = ({
 
           return;
         }
+
+        await syncTeamLeadFromApi(user).catch(() => {});
 
         const members =
           await teamService.getTeamMembers(

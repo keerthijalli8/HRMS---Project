@@ -26,6 +26,10 @@
 .mod-admin .module-detail-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .mod-admin .module-detail-list li { display: flex; align-items: center; gap: 9px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font-size: 12px; }
 .mod-admin .module-detail-list li span { margin-left: auto; color: var(--muted); font-size: 10px; }
+.mod-admin .admin-layout .admin-main-content .module-page .module-metrics.organization-profile-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1180px) { .mod-admin .admin-layout .admin-main-content .module-page .module-metrics.organization-profile-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .mod-admin .admin-layout .admin-main-content .module-page .module-metrics.organization-profile-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .mod-admin .admin-layout .admin-main-content .module-page .module-metrics.organization-profile-metrics { grid-template-columns: 1fr; } }
 @media (max-width: 780px) { .mod-admin .module-form-grid { grid-template-columns: 1fr; } .mod-admin .module-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mod-admin .module-list-row { align-items: flex-start; flex-wrap: wrap; } .mod-admin .module-list-row small { margin-left: 46px; } }
 
 .mod-admin .permissions-target { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }

@@ -4,10 +4,13 @@ import { attendanceRules } from '../config/attendanceRules.js';
 import { evaluateDay, timeStringToMinutes } from '../utils/attendanceEngine.js';
 import { useTick } from '../hooks/useTick.js';
 import CheckoutConfirmDrawer from '../components/attendance/CheckoutConfirmDrawer.jsx';
+import { useAuth } from '../../../auth/AuthContext.jsx';
 
 const AttendanceContext = createContext(null);
 
 export function AttendanceProvider({ children, onTriggerToast }) {
+  const { user } = useAuth();
+  const activeEmpId = user?.employeeId || user?.employee_id || null;
   const [today, setToday] = useState(null);
   const [history, setHistory] = useState([]);
   const [regularisations, setRegularisations] = useState([]);
@@ -22,12 +25,13 @@ export function AttendanceProvider({ children, onTriggerToast }) {
   // Live timer tick every 1000ms
   const currentTimestamp = useTick(1000);
 
-  // Load state from attendanceService / localStorage
+  // Load state from attendanceService / backend
   const loadData = useCallback(async () => {
     try {
+      const now = new Date();
       const [todayRecord, monthData, regList] = await Promise.all([
         attendanceService.getToday(),
-        attendanceService.getMonth(2026, 11),
+        attendanceService.getMonth(now.getFullYear(), now.getMonth() + 1),
         attendanceService.listRegularisations(),
       ]);
       setToday(todayRecord);
@@ -38,14 +42,14 @@ export function AttendanceProvider({ children, onTriggerToast }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [activeEmpId]);
 
   useEffect(() => {
     loadData();
 
     // Multi-tab sync via storage events
     const handleStorageChange = (e) => {
-      if (e.key === 'hrms_my_attendance') {
+      if (e.key === attendanceService.getStorageKey?.() || e.key === 'hrms_my_attendance') {
         loadData();
       }
     };

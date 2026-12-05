@@ -12,7 +12,41 @@
  * Append-only from UI: No user or admin can edit or delete audit events.
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { employeeData } from '../data/mockData.js';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncAuditEventsFromApi() {
+  if (!hasBackendSession()) return loadAuditEvents();
+  try {
+    const res = await apiClient.get("/v1/audit-logs");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadAuditEvents();
+    const mapped = rows.map((r) => ({
+      id: r.id,
+      employeeId: r.actorId,
+      employeeName: r.actor || r.actorId,
+      action: r.action,
+      category: r.category || "Data changes",
+      module: r.module || "General",
+      description: r.summary || r.description,
+      target: r.entityType ? { type: r.entityType, id: r.entityId, name: r.entityId } : null,
+      metadata: r.details || {},
+      timestamp: formatKolkataTimestamp(new Date(r.createdAt || Date.now())),
+      iso: r.createdAt || new Date().toISOString(),
+      status: r.status || "Success",
+    }));
+    saveAuditEvents(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync HR audit events from PostgreSQL:", e);
+    return loadAuditEvents();
+  }
+}
 
 const AUDIT_STORAGE_KEY = "hrdesk_audit_v1";
 const AUDIT_SETTINGS_KEY = "hrdesk_audit_settings_v1";
@@ -467,6 +501,20 @@ export function logEvent({
     // Prepend to newest first
     events.unshift(newEvent);
     saveAuditEvents(events);
+
+    if (hasBackendSession()) {
+      apiClient
+        .post("/v1/audit-logs", {
+          category: newEvent.category,
+          action: newEvent.action,
+          module: newEvent.module,
+          entityType: newEvent.target?.type || undefined,
+          entityId: newEvent.target?.id || undefined,
+          summary: newEvent.description,
+          details: newEvent.metadata || {},
+        })
+        .catch(() => {});
+    }
 
     return newEvent;
   } catch (e) {

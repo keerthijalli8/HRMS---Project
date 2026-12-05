@@ -9,10 +9,21 @@ const LOCAL_ONLY_KEYS = new Set([
   'hrms_color_scheme',
   'theme',
   'loglevel',
-  'hrms_test_only_face_enrollment_v1'
+  'hrms_test_only_face_enrollment_v1',
+  'hrms_emp_attendance_today',
+  'hrms_emp_attendance_history',
+  'hrms_emp_regularisations',
+  'hrms_employee_profile_overrides',
+  'hrms_employee_avatar_url'
 ]);
 
-const LOCAL_ONLY_PREFIXES = ['hrms_test_only_', 'vite-', '__'];
+const LOCAL_ONLY_PREFIXES = [
+  'hrms_test_only_',
+  'hrms_emp_attendance_',
+  'hrms_emp_regularisations',
+  'vite-',
+  '__'
+];
 
 let installed = false;
 let isHydrating = false;
@@ -126,6 +137,44 @@ export async function hydrateDashboardStateFromServer() {
     return false;
   }
 }
+
+function clearEmployeeCachedStorage() {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  pendingUpserts.clear();
+  pendingDeletes.clear();
+
+  const keysToClear = [];
+  for (let i = 0; i < window.localStorage.length; i += 1) {
+    const k = window.localStorage.key(i);
+    if (!k) continue;
+    if (
+      k.startsWith('hrms_emp_attendance_') ||
+      k.startsWith('hrms_emp_regularisations') ||
+      k.startsWith('hrms_emp_') ||
+      k === 'hrms_employee_avatar_url' ||
+      k === 'hrms_employee_profile_overrides'
+    ) {
+      keysToClear.push(k);
+    }
+  }
+
+  const prevHydrating = isHydrating;
+  isHydrating = true;
+  try {
+    for (const k of keysToClear) {
+      window.localStorage.removeItem(k);
+    }
+  } finally {
+    isHydrating = prevHydrating;
+  }
+}
+
+export { clearEmployeeCachedStorage };
 
 export function installPgStateSync() {
   if (installed || typeof window === 'undefined' || typeof Storage === 'undefined') {

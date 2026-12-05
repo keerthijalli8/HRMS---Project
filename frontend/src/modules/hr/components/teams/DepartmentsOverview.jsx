@@ -11,15 +11,6 @@ const CleanDepartmentCard = ({ department, onClick }) => {
     totalEmployees = 0
   } = department;
 
-  const headInitials = head?.name
-    ? head.name
-        .split(' ')
-        .map(n => n[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase()
-    : "—";
-
   return (
     <div
       role="button"
@@ -27,51 +18,56 @@ const CleanDepartmentCard = ({ department, onClick }) => {
       aria-label={`View ${name} department employees`}
       onClick={onClick}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onClick?.();
         }
       }}
-      className="glass-card !p-5 border border-line/70 rounded-2xl bg-surface/50 hover:bg-surface2/40 hover:border-accent/40 transition-all duration-200 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-accent select-none flex flex-col justify-between gap-4"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        minHeight: "138px",
+        padding: "12px",
+        gap: "8px",
+        boxSizing: "border-box"
+      }}
+      className="w-full min-w-0 rounded-lg border border-line bg-surface hover:border-accent/50 hover:bg-surface2/40 cursor-pointer transition-colors group focus:outline-none focus:ring-2 focus:ring-accent"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-surface2/80 flex items-center justify-center shrink-0 text-muted group-hover:text-accent transition-colors">
-            <Icon name={icon} className="w-4 h-4" />
-          </div>
-          <div className="min-w-0 text-left">
-            <h3 className="font-display font-bold text-[15px] text-ink truncate group-hover:text-accent transition-colors">
-              {name}
-            </h3>
-            <p className="text-[11.5px] text-muted font-medium mt-0.5">
-              {formatNumber(totalEmployees)} {totalEmployees === 1 ? 'Member' : 'Members'}
-            </p>
-          </div>
-        </div>
+      {/* Department Name */}
+      <div className="flex items-center gap-1.5 min-w-0">
+        <Icon
+          name={icon}
+          className="w-4 h-4 text-accent shrink-0"
+        />
+        <h3 className="text-xs font-bold text-ink break-words">
+          {name}
+        </h3>
       </div>
 
-      <div className="flex items-center gap-2.5 pt-1">
-        <div className="w-7 h-7 rounded-full bg-surface2 text-ink/90 flex items-center justify-center text-[11px] font-bold shrink-0">
-          {headInitials}
-        </div>
-        <div className="min-w-0 text-left flex items-baseline gap-1.5 truncate">
-          <span className="text-[11px] text-muted shrink-0">Head:</span>
-          <span className="text-xs font-semibold text-ink truncate">
-            {head?.name || "Unassigned"}
-          </span>
-        </div>
+      {/* Members */}
+      <div className="text-xs font-medium text-muted">
+        {formatNumber(totalEmployees)}{" "}
+        {totalEmployees === 1 ? "Member" : "Members"}
       </div>
 
-      <div className="flex items-center justify-between pt-3 !border-t-0 text-xs font-semibold text-muted group-hover:text-ink transition-colors">
+      {/* Department Head */}
+      <div className="text-xs font-semibold text-ink truncate">
+        {head?.name || "Unassigned"}
+      </div>
+
+      {/* Footer (Removed border-t border-line/60 line here) */}
+      <div className="flex items-center justify-between pt-2 text-[11px] font-semibold text-accent">
         <span>View Employees</span>
         <Icon
           name="arrow-right"
-          className="w-3.5 h-3.5 text-muted group-hover:text-accent group-hover:translate-x-1 transition-all"
+          className="w-3.5 h-3.5 text-accent"
         />
       </div>
     </div>
   );
 };
+
 
 export const DepartmentsOverview = ({
   viewFilter = "departments", // "departments" | "employees" | "tls"
@@ -182,39 +178,19 @@ export const DepartmentsOverview = ({
   };
 
   return (
-    <div className="flex flex-col gap-4 w-full">
+    <section className="border border-line rounded-xl bg-surface/60 p-3 w-full min-w-0" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
       {/* ================= TOP SEARCH & ACTION BAR ================= */}
-      <div className="glass-card !p-3.5 border border-line/80 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Search Input */}
-        <div className="relative min-w-[220px] sm:min-w-[280px] flex-1">
-          <Icon name="search" className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={
-              viewFilter === "employees"
-                ? "Search employee by name, ID, role, or department..."
-                : viewFilter === "tls"
-                ? "Search team lead by name or department..."
-                : "Search department, lead, or employee..."
-            }
-            className="w-full pl-8 pr-7 py-1.5 bg-surface2/50 border border-line rounded-xl text-xs text-ink placeholder:text-muted focus:outline-none focus:border-accent transition"
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => setSearchTerm("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-0.5 rounded cursor-pointer"
-              aria-label="Clear search"
-            >
-              <Icon name="x" className="w-3 h-3 text-inherit" />
-            </button>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line/60" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h3 className="font-display font-bold text-sm text-ink">
+          {viewFilter === "employees"
+            ? "Employee Directory"
+            : viewFilter === "tls"
+            ? "Team Leads"
+            : "Departments"}
+        </h3>
 
         {/* Right Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
           {/* Active Section Label + Quick Back to Departments */}
           {viewFilter !== "departments" && onChangeViewFilter && (
             <button
@@ -297,7 +273,7 @@ export const DepartmentsOverview = ({
 
       {/* ================= VIEW A: TOTAL EMPLOYEES DIRECTORY ================= */}
       {viewFilter === "employees" && (
-        <div className="glass-card !p-0 border border-line/80 rounded-2xl overflow-hidden">
+        <div className="border border-line rounded-lg overflow-hidden">
           {filteredEmployees.length === 0 ? (
             <div className="p-10 text-center text-xs text-muted">
               No employees found matching "{searchTerm}".
@@ -307,12 +283,12 @@ export const DepartmentsOverview = ({
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface2/50 text-muted uppercase tracking-wider text-[10.5px] border-b border-line">
                   <tr>
-                    <th className="py-3 px-4">Employee</th>
-                    <th className="py-3 px-4">Department</th>
-                    <th className="py-3 px-4">Role / Designation</th>
-                    <th className="py-3 px-4 text-center">Experience</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 text-right">Profile</th>
+                    <th className="py-2.5 px-3">Employee</th>
+                    <th className="py-2.5 px-3">Department</th>
+                    <th className="py-2.5 px-3">Role / Designation</th>
+                    <th className="py-2.5 px-3 text-center">Experience</th>
+                    <th className="py-2.5 px-3 text-center">Status</th>
+                    <th className="py-2.5 px-3 text-right">Profile</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/50">
@@ -330,7 +306,7 @@ export const DepartmentsOverview = ({
                         onClick={() => onSelectEmployee?.(emp.id)}
                         className="hover:bg-surface2/40 cursor-pointer transition-colors group"
                       >
-                        <td className="py-3 px-4">
+                        <td className="py-2.5 px-3">
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-full bg-surface2 text-ink flex items-center justify-center text-[11px] font-bold shrink-0">
                               {initials}
@@ -343,21 +319,21 @@ export const DepartmentsOverview = ({
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-ink font-medium">
+                        <td className="py-2.5 px-3 text-ink font-medium">
                           {emp.department || emp.dept || "—"}
                         </td>
-                        <td className="py-3 px-4 text-muted">
+                        <td className="py-2.5 px-3 text-muted">
                           {emp.role || emp.designation || "Employee"}
                         </td>
-                        <td className="py-3 px-4 text-center font-num font-semibold text-ink">
+                        <td className="py-2.5 px-3 text-center font-num font-semibold text-ink">
                           {exp} {Number(exp) === 1 ? "yr" : "yrs"}
                         </td>
-                        <td className="py-3 px-4 text-center">
+                        <td className="py-2.5 px-3 text-center">
                           <span className="px-2 py-0.5 rounded-md bg-surface2 border border-line/70 text-[10.5px] font-medium text-ink">
                             {emp.status || "Active"}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-2.5 px-3 text-right">
                           <span className="inline-flex items-center gap-1 text-muted group-hover:text-accent font-semibold text-xs transition-colors">
                             <span>View</span>
                             <Icon name="arrow-right" className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -375,7 +351,7 @@ export const DepartmentsOverview = ({
 
       {/* ================= VIEW B: TEAM LEADS DIRECTORY ================= */}
       {viewFilter === "tls" && (
-        <div className="glass-card !p-0 border border-line/80 rounded-2xl overflow-hidden">
+        <div className="border border-line rounded-lg overflow-hidden">
           {filteredTLs.length === 0 ? (
             <div className="p-10 text-center text-xs text-muted">
               No team leads found matching "{searchTerm}".
@@ -385,11 +361,11 @@ export const DepartmentsOverview = ({
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface2/50 text-muted uppercase tracking-wider text-[10.5px] border-b border-line">
                   <tr>
-                    <th className="py-3 px-4">Team Lead</th>
-                    <th className="py-3 px-4">Department</th>
-                    <th className="py-3 px-4">Designation</th>
-                    <th className="py-3 px-4 text-center">Direct Reports</th>
-                    <th className="py-3 px-4 text-right">Action</th>
+                    <th className="py-2.5 px-3">Team Lead</th>
+                    <th className="py-2.5 px-3">Department</th>
+                    <th className="py-2.5 px-3">Designation</th>
+                    <th className="py-2.5 px-3 text-center">Direct Reports</th>
+                    <th className="py-2.5 px-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/50">
@@ -407,7 +383,7 @@ export const DepartmentsOverview = ({
                         onClick={() => onSelectTL ? onSelectTL(tl.id) : onSelectEmployee?.(tl.id)}
                         className="hover:bg-surface2/40 cursor-pointer transition-colors group"
                       >
-                        <td className="py-3 px-4">
+                        <td className="py-2.5 px-3">
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-full bg-surface2 text-ink flex items-center justify-center text-[11px] font-bold shrink-0">
                               {initials}
@@ -420,16 +396,16 @@ export const DepartmentsOverview = ({
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-ink font-medium">
+                        <td className="py-2.5 px-3 text-ink font-medium">
                           {tl.department || tl.dept || "—"}
                         </td>
-                        <td className="py-3 px-4 text-muted">
+                        <td className="py-2.5 px-3 text-muted">
                           {tl.role || tl.designation || "Team Lead"}
                         </td>
-                        <td className="py-3 px-4 text-center font-num font-bold text-ink">
+                        <td className="py-2.5 px-3 text-center font-num font-bold text-ink">
                           {teamCount} {teamCount === 1 ? "Member" : "Members"}
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-2.5 px-3 text-right">
                           <span className="inline-flex items-center gap-1 text-muted group-hover:text-accent font-semibold text-xs transition-colors">
                             <span>View Team</span>
                             <Icon name="arrow-right" className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -455,19 +431,12 @@ export const DepartmentsOverview = ({
             <div>
               <h4 className="font-display font-bold text-base text-ink">No departments found</h4>
               <p className="text-xs text-muted mt-1 max-w-sm">
-                No department matching "{searchTerm}" was found.
+                No departments are currently available.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setSearchTerm("")}
-              className="px-3.5 py-1.5 rounded-xl bg-accent text-on-accent text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-            >
-              Clear Search
-            </button>
           </div>
         ) : viewMode === "grid" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 items-stretch">
             {filteredDepartments.map(dept => (
               <CleanDepartmentCard
                 key={dept.id}
@@ -477,15 +446,15 @@ export const DepartmentsOverview = ({
             ))}
           </div>
         ) : (
-          <div className="glass-card !p-0 border border-line/80 rounded-2xl overflow-hidden">
+          <div className="border border-line rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface2/50 text-muted uppercase tracking-wider text-[10.5px] border-b border-line">
                   <tr>
-                    <th className="py-3 px-4">Department</th>
-                    <th className="py-3 px-4">Department Head</th>
-                    <th className="py-3 px-4 text-center">Members</th>
-                    <th className="py-3 px-4 text-right">Action</th>
+                    <th className="py-2.5 px-3">Department</th>
+                    <th className="py-2.5 px-3">Department Head</th>
+                    <th className="py-2.5 px-3 text-center">Members</th>
+                    <th className="py-2.5 px-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/50">
@@ -495,17 +464,17 @@ export const DepartmentsOverview = ({
                       onClick={() => onSelectDepartment(dept.id)}
                       className="hover:bg-surface2/40 cursor-pointer transition-colors group"
                     >
-                      <td className="py-3 px-4 font-display font-bold text-ink flex items-center gap-2.5">
+                      <td className="py-2.5 px-3 font-display font-bold text-ink flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-surface2/80 flex items-center justify-center text-muted group-hover:text-accent transition-colors">
                           <Icon name={dept.icon || "briefcase"} className="w-3.5 h-3.5" />
                         </div>
                         <span className="group-hover:text-accent transition-colors">{dept.name}</span>
                       </td>
-                      <td className="py-3 px-4 text-ink font-medium">{dept.head?.name || "Unassigned"}</td>
-                      <td className="py-3 px-4 text-center font-num font-bold text-ink">
+                      <td className="py-2.5 px-3 text-ink font-medium">{dept.head?.name || "Unassigned"}</td>
+                      <td className="py-2.5 px-3 text-center font-num font-bold text-ink">
                         {formatNumber(dept.totalEmployees)}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-3 text-right">
                         <span className="inline-flex items-center gap-1 text-muted group-hover:text-accent font-semibold text-xs transition-colors">
                           <span>View Employees</span>
                           <Icon name="arrow-right" className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -519,7 +488,7 @@ export const DepartmentsOverview = ({
           </div>
         )
       )}
-    </div>
+    </section>
   );
 };
 

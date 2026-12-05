@@ -58,9 +58,9 @@ export const LopRecordsTable = ({ currentUser, onTriggerToast }) => {
   };
 
   return (
-    <div className="flex flex-col gap-4 animate-in fade-in duration-200">
+    <div className="lop-records-panel flex flex-col gap-3">
       {/* Search and Filters Bar */}
-      <div className="p-4 rounded-xl bg-surface2/40 border border-line flex flex-col md:flex-row items-center justify-between gap-3">
+      <div className="lop-toolbar p-3 rounded-xl bg-surface2/40 border border-line flex flex-col md:flex-row items-center justify-between gap-3">
         {/* Search Input */}
         <div className="relative w-full md:w-80">
           <Icon name="search" className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
@@ -71,7 +71,7 @@ export const LopRecordsTable = ({ currentUser, onTriggerToast }) => {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search by Employee, ID, Reason, or LOP ID..."
+            placeholder="Search employee, ID or reason..."
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface/60 border border-line/80 text-xs text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent"
           />
         </div>
@@ -142,11 +142,11 @@ export const LopRecordsTable = ({ currentUser, onTriggerToast }) => {
       </div>
 
       {/* Records Table (బాక్సులు తొలగించి క్లీన్ లుక్) */}
-      <div className="glass-card !p-0 border border-line overflow-hidden bg-transparent">
+      <div className="glass-card !p-0 border border-line overflow-hidden bg-surface">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-line/60 bg-surface2/40 text-muted font-bold tracking-wider uppercase text-[10.5px]">
+              <tr className="border-b border-line/60 bg-surface2/40 text-muted font-bold text-[11px]">
                 <th className="py-3 px-3.5">LOP ID</th>
                 <th className="py-3 px-3.5">Employee</th>
                 <th className="py-3 px-3.5">Department</th>
@@ -161,7 +161,7 @@ export const LopRecordsTable = ({ currentUser, onTriggerToast }) => {
             <tbody className="divide-y divide-line/30 font-data">
               {paginatedRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-muted">
+                  <td colSpan={9} className="py-8 text-center text-muted">
                     <Icon name="alert-triangle" className="w-8 h-8 text-muted mx-auto mb-2 opacity-50" />
                     No Loss of Pay records match the selected filters.
                   </td>
@@ -194,7 +194,7 @@ export const LopRecordsTable = ({ currentUser, onTriggerToast }) => {
                       {/* Department & Role */}
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         <span className="font-semibold text-ink block">{r.department}</span>
-                        <span className="text-[10.5px] text-muted">{r.designation}</span>
+                        <span className="text-[11px] text-muted">{r.designation}</span>
                       </td>
 
                       {/* Dates & Type */}
@@ -202,7 +202,7 @@ export const LopRecordsTable = ({ currentUser, onTriggerToast }) => {
                         <span className="font-medium text-ink block">
                           {r.fromDate} {r.fromDate !== r.toDate ? `→ ${r.toDate}` : ''}
                         </span>
-                        <span className="text-[10.5px] text-muted">{r.lopType}</span>
+                        <span className="text-[11px] text-muted">{r.lopType}</span>
                       </td>
 
                       {/* Days */}
@@ -224,7 +224,7 @@ export const LopRecordsTable = ({ currentUser, onTriggerToast }) => {
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block ${
                           isApproved ? "bg-good/15 text-good border-good/30" :
-                          isPending ? "bg-accent2/20 text-accent2 border-accent2/40 animate-pulse" :
+                          isPending ? "bg-amber-500/10 text-amber-300 border-amber-500/30" :
                           isRejected ? "bg-bad/15 text-bad border-bad/30" :
                           "bg-surface2 text-muted border-line"
                         }`}>

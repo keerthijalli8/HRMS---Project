@@ -2,19 +2,6 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon.jsx';
 
-/**
- * Reusable Monsoon Glass <Select> Component
- * 
- * Features:
- * - Trigger: Dark glass styling matching app inputs, chevron icon, focus ring
- * - Panel: Rendered via createPortal to document.body (immune to card overflow:hidden)
- * - Auto-positioning & Flip: Opens below trigger, flips above if screen space is constrained
- * - Search Filter: Automatically surfaces a search box when options count > 8
- * - Keyboard Navigation: Arrow Up/Down, Enter, Space, Escape, Home, End
- * - Accessibility: role="combobox", role="listbox", role="option", aria-expanded
- * - Backward Compatible: Supports both `options` array and standard `<option>` children
- * - Form & Filter integration: emits synthetic change event and raw value
- */
 export const Select = ({
   options: propOptions,
   children,
@@ -23,11 +10,11 @@ export const Select = ({
   onChange,
   onValueChange,
   placeholder = "Select...",
-  size = "md", // "sm" | "md"
+  size = "md",
   disabled = false,
   error = false,
   clearable = false,
-  searchable, // if undefined, auto-enables when options > 8
+  searchable, 
   className = "",
   triggerClassName = "",
   panelClassName = "",
@@ -38,7 +25,6 @@ export const Select = ({
   autoWidth = false,
   ...restProps
 }) => {
-  // Normalize options from either propOptions or JSX children (<option>, <optgroup>)
   const parsedOptions = useMemo(() => {
     if (Array.isArray(propOptions)) {
       return propOptions.map(opt => {
@@ -54,7 +40,6 @@ export const Select = ({
       });
     }
 
-    // Extract from JSX children if options prop was not provided
     if (children) {
       const extracted = [];
       React.Children.forEach(children, child => {
@@ -86,27 +71,22 @@ export const Select = ({
     return [];
   }, [propOptions, children]);
 
-  // Controlled or uncontrolled value
   const [internalValue, setInternalValue] = useState(() => {
     return value !== undefined ? (value != null ? String(value) : "") : (defaultValue != null ? String(defaultValue) : "");
   });
 
   const selectedValue = value !== undefined ? (value != null ? String(value) : "") : internalValue;
 
-  // Selected Option object
   const selectedOption = useMemo(() => {
     return parsedOptions.find(o => o.value === selectedValue) || null;
   }, [parsedOptions, selectedValue]);
 
-  // Open/Close state
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
 
-  // Auto-searchable threshold: > 8 options unless explicitly configured
   const isSearchable = searchable !== undefined ? Boolean(searchable) : parsedOptions.length > 8;
 
-  // Filtered options based on search query
   const filteredOptions = useMemo(() => {
     if (!isSearchable || !searchQuery.trim()) return parsedOptions;
     const q = searchQuery.toLowerCase().trim();
@@ -116,13 +96,11 @@ export const Select = ({
     });
   }, [parsedOptions, isSearchable, searchQuery]);
 
-  // DOM refs
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
   const searchInputRef = useRef(null);
   const listRef = useRef(null);
 
-  // Position calculation for Portal floating menu (viewport fixed)
   const [coords, setCoords] = useState({ top: 0, left: 0, width: 0, placement: "bottom" });
 
   const calculateCoords = useCallback(() => {
@@ -138,7 +116,6 @@ export const Select = ({
     let placement = "bottom";
     let top = rect.bottom + 4;
 
-    // Flip above if space below is limited and space above is greater
     if (spaceBelow < panelMaxHeight && spaceAbove > spaceBelow) {
       placement = "top";
       top = rect.top - 4;
@@ -179,7 +156,6 @@ export const Select = ({
     }
   };
 
-  // Update position when opening or on window resize / scroll
   useEffect(() => {
     if (!isOpen) return;
     updatePosition();
@@ -197,11 +173,9 @@ export const Select = ({
     };
   }, [isOpen, updatePosition]);
 
-  // Focus search input when panel opens without causing page scroll
   useEffect(() => {
     if (isOpen) {
       setSearchQuery("");
-      // Find initial active index matching current selection
       const idx = filteredOptions.findIndex(o => o.value === selectedValue);
       setActiveIndex(idx >= 0 ? idx : 0);
 
@@ -215,7 +189,6 @@ export const Select = ({
     }
   }, [isOpen, isSearchable, selectedValue, filteredOptions]);
 
-  // Outside click listener
   useEffect(() => {
     if (!isOpen) return;
 
@@ -238,7 +211,6 @@ export const Select = ({
     };
   }, [isOpen]);
 
-  // Commit selection
   const handleSelectOption = (opt) => {
     if (!opt || opt.disabled) return;
     const newVal = opt.value;
@@ -247,12 +219,10 @@ export const Select = ({
     }
     setIsOpen(false);
 
-    // Call onValueChange if provided
     if (onValueChange) {
       onValueChange(newVal);
     }
 
-    // Call onChange with synthetic event (and raw value as 2nd param)
     if (onChange) {
       const syntheticEvent = {
         target: { value: newVal, name: name || id || '' },
@@ -263,11 +233,9 @@ export const Select = ({
       onChange(syntheticEvent, newVal);
     }
 
-    // Re-focus trigger without jumping page
     triggerRef.current?.focus({ preventScroll: true });
   };
 
-  // Clear selection handler
   const handleClear = (e) => {
     e.stopPropagation();
     if (disabled) return;
@@ -291,7 +259,6 @@ export const Select = ({
     }
   };
 
-  // Keyboard navigation on Trigger & Panel
   const handleKeyDown = (e) => {
     if (disabled) return;
 
@@ -305,7 +272,6 @@ export const Select = ({
       return;
     }
 
-    // When open
     if (e.key === 'Escape') {
       e.preventDefault();
       setIsOpen(false);
@@ -364,7 +330,6 @@ export const Select = ({
     }
   };
 
-  // Keep active option in view
   useEffect(() => {
     if (!isOpen || activeIndex < 0 || !listRef.current) return;
     const activeEl = listRef.current.children[activeIndex];
@@ -373,7 +338,6 @@ export const Select = ({
     }
   }, [activeIndex, isOpen]);
 
-  // Size styles
   const isSm = size === "sm";
   const sizeClasses = isSm
     ? "h-8 text-xs px-2.5 rounded-lg gap-1.5"
@@ -401,11 +365,10 @@ export const Select = ({
             : error
             ? "bg-bad/10 border-bad text-bad focus:ring-2 focus:ring-bad/30"
             : isOpen
-            ? "bg-surface2 border-accent text-ink ring-2 ring-accent/20 shadow-sm"
+            ? "bg-surface border-accent text-ink ring-2 ring-accent/20 shadow-sm"
             : "bg-surface2/70 hover:bg-surface2 border-line hover:border-accent/60 text-ink"
         } ${sizeClasses} ${triggerClassName}`}
       >
-        {/* Selected Label / Placeholder */}
         <div className="flex items-center gap-1.5 truncate flex-1 min-w-0 pr-1">
           {selectedOption?.icon && (
             <Icon name={selectedOption.icon} className="w-3.5 h-3.5 text-accent shrink-0" />
@@ -415,7 +378,6 @@ export const Select = ({
           </span>
         </div>
 
-        {/* Clear Icon (Optional) & Chevron */}
         <div className="flex items-center gap-1 shrink-0 ml-1">
           {clearable && selectedOption && !disabled && (
             <span
@@ -435,7 +397,7 @@ export const Select = ({
         </div>
       </button>
 
-      {/* Floating Options Panel rendered via Portal */}
+      {/* Floating Options Panel rendered via Portal - Dark/Light Theme Compatible */}
       {isOpen && typeof document !== 'undefined' && createPortal(
         <div
           ref={panelRef}
@@ -452,11 +414,11 @@ export const Select = ({
             overflowY: 'auto',
             zIndex: 99999
           }}
-          className={`glass-panel overflow-hidden rounded-xl border border-white/15 bg-[#0f2330]/95 backdrop-blur-md shadow-2xl shadow-black/80 animate-in fade-in zoom-in-95 duration-100 ${panelClassName}`}
+          className={`overflow-hidden rounded-xl border border-line bg-[#0e222d] text-white shadow-2xl shadow-black/80 animate-in fade-in zoom-in-95 duration-100 ${panelClassName}`}
         >
-          {/* Optional Search Input for lists with > 8 options */}
+          {/* Optional Search Input */}
           {isSearchable && (
-            <div className="p-2 border-b border-line/40 bg-surface2/30 sticky top-0 z-10 flex items-center gap-2">
+            <div className="p-2 border-b border-white/10 bg-[#142d3a] sticky top-0 z-10 flex items-center gap-2">
               <Icon name="search" className="w-3.5 h-3.5 text-muted shrink-0 ml-1" />
               <input
                 ref={searchInputRef}
@@ -464,13 +426,13 @@ export const Select = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search options..."
-                className="w-full bg-transparent border-0 text-xs text-ink placeholder-muted/70 focus:outline-none focus:ring-0"
+                className="w-full bg-transparent border-0 text-xs text-white placeholder:text-muted focus:outline-none focus:ring-0"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="p-0.5 rounded text-muted hover:text-ink text-[11px]"
+                  className="p-0.5 rounded text-muted hover:text-white text-[11px]"
                 >
                   <Icon name="x" className="w-3 h-3" />
                 </button>
@@ -481,7 +443,7 @@ export const Select = ({
           {/* Options List */}
           <div
             ref={listRef}
-            className="max-h-60 overflow-y-auto p-1 sidebar-scroll-container flex flex-col gap-0.5"
+            className="max-h-60 overflow-y-auto p-1 sidebar-scroll-container flex flex-col gap-0.5 bg-[#0e222d] text-white"
           >
             {filteredOptions.length === 0 ? (
               <div className="py-4 text-center text-xs text-muted">
@@ -504,10 +466,10 @@ export const Select = ({
                       opt.disabled
                         ? "opacity-40 cursor-not-allowed text-muted"
                         : isSelected
-                        ? "bg-accent/15 text-accent font-semibold"
+                        ? "bg-accent/20 text-accent font-semibold"
                         : isHighlighted
-                        ? "bg-white/[0.08] text-ink"
-                        : "text-ink/90 hover:bg-white/[0.06] hover:text-ink"
+                        ? "bg-white/[0.08] text-white"
+                        : "text-white/90 hover:bg-white/[0.06] hover:text-white"
                     }`}
                   >
                     <div className="flex items-center gap-2 truncate min-w-0">
@@ -522,7 +484,6 @@ export const Select = ({
                       <span className="truncate">{opt.label}</span>
                     </div>
 
-                    {/* Teal checkmark indicator for selected item */}
                     {isSelected && (
                       <Icon name="check" className="w-3.5 h-3.5 text-accent shrink-0" />
                     )}

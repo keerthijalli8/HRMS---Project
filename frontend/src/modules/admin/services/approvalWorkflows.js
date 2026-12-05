@@ -229,6 +229,25 @@ const normalize = (_kind, row) => row;
 
 export async function loadApprovalData(tenantId = getTenantId()) {
   const demo = demoApprovalData();
+  const { apiClient, getStoredToken } = await import("../../../api/index.js");
+  const token = getStoredToken();
+  if (token && !token.startsWith("hrms-test-only:")) {
+    try {
+      const res = await apiClient.get(`/v1/workflows?tenantId=${encodeURIComponent(tenantId)}`);
+      if (res?.data && typeof res.data === "object") {
+        const result = Object.fromEntries(
+          ["workflows", "approvers", "escalations", "history"].map((kind) => {
+            const dbRows = Array.isArray(res.data[kind]) ? res.data[kind] : [];
+            if (dbRows.length) writeCache(tenantId, kind, dbRows);
+            return [kind, dbRows.length ? dbRows : readCache(tenantId, kind, demo[kind])];
+          })
+        );
+        return { ...result, isDemo: false };
+      }
+    } catch (err) {
+      console.warn("Unable to load workflows from PostgreSQL:", err);
+    }
+  }
 
   const result = Object.fromEntries(
     ["workflows", "approvers", "escalations", "history"].map((kind) => {
@@ -252,12 +271,26 @@ export async function saveApprovalRecord(kind, row, tenantId = getTenantId()) {
     throw new Error(`Invalid approval record type: ${kind}`);
   }
 
+  const { apiClient, getStoredToken } = await import("../../../api/index.js");
+  const token = getStoredToken();
+  let saved = row;
+  if (token && !token.startsWith("hrms-test-only:")) {
+    const res = await apiClient.post("/v1/workflows", {
+      id: row.id,
+      tenantId,
+      kind,
+      name: row.name || row.approverRole || row.id,
+      payload: row,
+    });
+    if (res?.data) saved = res.data;
+  }
+
   const rows = readCache(tenantId, kind)
-    .filter((item) => item.id !== row.id)
-    .concat(row);
+    .filter((item) => item.id !== saved.id)
+    .concat(saved);
 
   writeCache(tenantId, kind, rows);
-  return row;
+  return saved;
 }
 
 export async function removeApprovalRecord(kind, id, tenantId = getTenantId()) {
@@ -265,6 +298,12 @@ export async function removeApprovalRecord(kind, id, tenantId = getTenantId()) {
 
   if (!validKinds.includes(kind)) {
     throw new Error(`Invalid approval record type: ${kind}`);
+  }
+
+  const { apiClient, getStoredToken } = await import("../../../api/index.js");
+  const token = getStoredToken();
+  if (token && !token.startsWith("hrms-test-only:")) {
+    await apiClient.delete(`/v1/workflows/${encodeURIComponent(id)}`).catch(() => {});
   }
 
   writeCache(

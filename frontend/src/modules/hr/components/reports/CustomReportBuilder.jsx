@@ -92,7 +92,6 @@ export const CustomReportBuilder = ({ currentUser, onTriggerToast }) => {
   const [chartType, setChartType] = useState("bar"); // bar, line, area, pie
 
   // Table search & sort
-  const [tableSearch, setTableSearch] = useState("");
   const [sortField, setSortField] = useState("id");
   const [sortAsc, setSortAsc] = useState(true);
 
@@ -184,13 +183,6 @@ export const CustomReportBuilder = ({ currentUser, onTriggerToast }) => {
   // Filtered and Sorted Table Data
   const tableData = useMemo(() => {
     let list = [...scopedData];
-    if (tableSearch.trim()) {
-      const q = tableSearch.toLowerCase();
-      list = list.filter(row => {
-        return Object.values(row).some(v => String(v).toLowerCase().includes(q));
-      });
-    }
-
     list.sort((a, b) => {
       const valA = a[sortField];
       const valB = b[sortField];
@@ -204,7 +196,7 @@ export const CustomReportBuilder = ({ currentUser, onTriggerToast }) => {
     });
 
     return list;
-  }, [scopedData, tableSearch, sortField, sortAsc]);
+  }, [scopedData, sortField, sortAsc]);
 
   const handleSort = (fieldKey) => {
     if (sortField === fieldKey) {
@@ -461,15 +453,6 @@ export const CustomReportBuilder = ({ currentUser, onTriggerToast }) => {
             <span className="text-[11px] font-data text-muted">({tableData.length} records matching scope)</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search custom records..."
-                value={tableSearch}
-                onChange={(e) => setTableSearch(e.target.value)}
-                className="bg-surface2/60 border border-line rounded px-2.5 py-1 text-xs text-ink placeholder:text-muted outline-none focus:border-accent w-52"
-              />
-            </div>
             <button
               type="button"
               onClick={handleExportCustomCSV}

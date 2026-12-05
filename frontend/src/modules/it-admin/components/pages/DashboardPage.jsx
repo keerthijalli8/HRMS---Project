@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { Card, KpiTile } from '../shared/Card';
@@ -8,11 +7,9 @@ import { Avatar } from '../shared/Avatar';
 import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { LineChart, BarChart, DonutChart } from '../shared/SVGChart';
-import { useLockBodyScroll } from '../../utils/scrollLock';
 
 import {
   IconUsers,
-  IconKey,
   IconLaptop,
   IconShare,
   IconHeadphones,
@@ -21,9 +18,7 @@ import {
   IconChart,
   IconArrowRight,
   IconClock,
-  IconCheck,
-  IconAlertTriangle,
-  IconPlus
+  IconCheck
 } from '../shared/Icons';
 
 // ============================================================
@@ -57,9 +52,6 @@ const number = value => {
   const result = Number(value);
   return Number.isFinite(result) ? result : 0;
 };
-
-const money = value =>
-  `₹${number(value).toLocaleString('en-IN')}`;
 
 const percentage = (value, total) =>
   total > 0 ? Math.round((value / total) * 100) : 0;
@@ -277,20 +269,6 @@ function ViewAllButton({ onClick, children = 'View All' }) {
   );
 }
 
-function PreviewMetric({ label, value, color }) {
-  return (
-    <div className="rounded-xl border border-line bg-surface2/40 p-4 flex flex-col gap-2">
-      <span className="text-[11px] text-muted uppercase tracking-wider font-semibold">
-        {label}
-      </span>
-
-      <span className={`font-display font-bold text-[24px] break-words ${color || 'text-ink'}`}>
-        {value}
-      </span>
-    </div>
-  );
-}
-
 function QuickAction({ icon: Icon, label, description, onClick }) {
   return (
     <button
@@ -327,11 +305,8 @@ export function DashboardPage() {
     tickets = [],
     software = [],
     events = [],
-    custodyHistory = [],
     pendingRequests = [],
-    accessMatrix = {},
     activeSessions = [],
-    scheduledReports = [],
     approveAccessRequest,
     rejectAccessRequest,
     markLicenceRenewed,
@@ -339,8 +314,6 @@ export function DashboardPage() {
     navigate,
     setActiveDrawer,
     setDrawerPayload,
-    activeSubDashboard,
-    closeSubDashboard,
     hasPermission
   } = useStore();
 
@@ -355,12 +328,8 @@ export function DashboardPage() {
   const canReadSecurity = canRead('Security');
   const canReadReports = canRead('Reports');
 
-  const [activeCategoryModal, setActiveCategoryModal] =
-    useState(null);
-
   const [trendPeriod, setTrendPeriod] = useState(7);
   const [today, setToday] = useState(() => dateKey());
-
   const [confirmation, setConfirmation] = useState(null);
 
   useEffect(() => {
@@ -383,14 +352,6 @@ export function DashboardPage() {
     user => normalize(user.status) === 'provisioning'
   ).length;
 
-  const suspendedUsers = users.filter(
-    user => normalize(user.status) === 'suspended'
-  ).length;
-
-  const deactivatedUsers = users.filter(
-    user => normalize(user.status) === 'deactivated'
-  ).length;
-
   // ==========================================================
   // ASSET METRICS
   // ==========================================================
@@ -406,22 +367,6 @@ export function DashboardPage() {
   const overdueAssets = assets.filter(
     asset => normalize(asset.status) === 'overdue return'
   ).length;
-
-  const maintenanceAssets = assets.filter(
-    asset => ['in repair', 'maintenance'].includes(
-      normalize(asset.status)
-    )
-  ).length;
-
-  const retiredAssets = assets.filter(
-    asset => normalize(asset.status) === 'retired'
-  ).length;
-
-  const totalAssetValue = assets.reduce(
-    (sum, asset) =>
-      sum + number(asset.cost ?? asset.purchaseCost),
-    0
-  );
 
   const upcomingWarranties = assets.filter(asset => {
     const days = daysUntil(asset.warrantyEnd, today);
@@ -439,23 +384,12 @@ export function DashboardPage() {
   // ==========================================================
 
   const unresolvedTickets = tickets.filter(isPendingTicket);
-
   const resolvedTickets = tickets.filter(isResolved);
-
   const breachedTickets = unresolvedTickets.filter(isBreached);
 
   const criticalTickets = unresolvedTickets.filter(
     ticket => normalize(ticket.priority) === 'critical'
   );
-
-  const inProgressTickets = tickets.filter(
-    ticket => normalize(ticket.status) === 'in progress'
-  ).length;
-
-  const unassignedTickets = unresolvedTickets.filter(
-    ticket => !ticket.assignedTo ||
-      normalize(ticket.assignedTo) === 'unassigned'
-  ).length;
 
   const ticketResolutionRate = tickets.length
     ? `${percentage(resolvedTickets.length, tickets.length)}%`
@@ -476,17 +410,6 @@ export function DashboardPage() {
     request => normalize(request.status) === 'approved'
   ).length;
 
-  const rejectedAccessRequests = pendingRequests.filter(
-    request => normalize(request.status) === 'rejected'
-  ).length;
-
-  const grantedApplicationAccess = Object.values(accessMatrix)
-    .reduce((total, permissions) => (
-      total + Object.values(permissions || {}).filter(
-        status => normalize(status) === 'granted'
-      ).length
-    ), 0);
-
   // ==========================================================
   // SOFTWARE METRICS
   // ==========================================================
@@ -498,20 +421,6 @@ export function DashboardPage() {
 
   const usedLicenceSeats = software.reduce(
     (total, licence) => total + number(licence.seatsUsed),
-    0
-  );
-
-  const availableLicenceSeats = software.reduce(
-    (total, licence) => total + Math.max(
-      0,
-      number(licence.totalSeats) - number(licence.seatsUsed)
-    ),
-    0
-  );
-
-  const annualSoftwareCost = software.reduce(
-    (total, licence) =>
-      total + number(licence.annualCost ?? licence.costPerYear),
     0
   );
 
@@ -536,10 +445,6 @@ export function DashboardPage() {
   const expiringLicences = renewalRecords.filter(
     licence => licence.remainingDays >= 0
   );
-
-  const licenceUtilisation = totalLicenceSeats
-    ? `${percentage(usedLicenceSeats, totalLicenceSeats)}%`
-    : '—';
 
   // ==========================================================
   // SECURITY METRICS
@@ -592,19 +497,6 @@ export function DashboardPage() {
       .slice(0, 5)
   ), [events]);
 
-  const recentAllocations = useMemo(() => (
-    [...custodyHistory]
-      .sort((a, b) => (
-        (
-          firstValidDate(b.returnDate, b.assignedDate) ?? 0
-        ) -
-        (
-          firstValidDate(a.returnDate, a.assignedDate) ?? 0
-        )
-      ))
-      .slice(0, 5)
-  ), [custodyHistory]);
-
   const priorityTickets = useMemo(() => (
     tickets
       .filter(isPendingTicket)
@@ -619,21 +511,6 @@ export function DashboardPage() {
       })
       .slice(0, 5)
   ), [tickets]);
-
-  const priorityAlerts = useMemo(() => (
-    events
-      .filter(isOpenAlert)
-      .sort((a, b) => {
-        const priority =
-          (PRIORITY_ORDER[normalize(a.severity)] ?? 99) -
-          (PRIORITY_ORDER[normalize(b.severity)] ?? 99);
-
-        return priority ||
-          (eventTimestamp(b) ?? 0) -
-          (eventTimestamp(a) ?? 0);
-      })
-      .slice(0, 5)
-  ), [events]);
 
   // ==========================================================
   // DYNAMIC ANALYTICS
@@ -729,268 +606,10 @@ export function DashboardPage() {
   );
 
   // ==========================================================
-  // AVAILABLE REPORT SOURCES
-  // ==========================================================
-
-  const availableReportCount =
-    Number(canReadUsers) +
-    (canReadAssets ? 2 : 0) +
-    Number(canReadSoftware) +
-    Number(canReadTickets);
-
-  // ==========================================================
-  // SUB-DASHBOARD MODULE PREVIEWS
-  // ==========================================================
-
-  const modules = [
-    {
-      id: 'accounts',
-      page: 'accounts',
-      permission: 'User Profiles',
-      title: 'User Accounts',
-      icon: IconUsers,
-      badge: `${users.length} Total`,
-      badgeColor: 'var(--good)',
-      metric: `${activeUsers} Active Accounts`,
-      summary: 'Manage employee accounts, provisioning and account lifecycle.',
-      highlight: `${provisioningUsers} Provisioning`,
-      metrics: [
-        { label: 'Total Accounts', value: users.length },
-        { label: 'Active Accounts', value: activeUsers, color: 'text-good' },
-        { label: 'Provisioning', value: provisioningUsers, color: 'text-info' },
-        { label: 'Suspended', value: suspendedUsers, color: 'text-warn' },
-        { label: 'Deactivated', value: deactivatedUsers, color: 'text-bad' }
-      ]
-    },
-    {
-      id: 'access',
-      page: 'access',
-      permission: 'Security',
-      title: 'Access Management',
-      icon: IconKey,
-      badge: `${pendingAccessRequests.length} Pending`,
-      badgeColor: 'var(--warn)',
-      metric: `${grantedApplicationAccess} Application Grants`,
-      summary: 'Manage technical application access, role permissions and approval requests.',
-      highlight: `${approvedAccessRequests} Approved`,
-      metrics: [
-        { label: 'Application Grants', value: grantedApplicationAccess },
-        { label: 'Pending Requests', value: pendingAccessRequests.length, color: 'text-warn' },
-        { label: 'Approved Requests', value: approvedAccessRequests, color: 'text-good' },
-        { label: 'Rejected Requests', value: rejectedAccessRequests, color: 'text-bad' }
-      ]
-    },
-    {
-      id: 'devices',
-      page: 'inventory',
-      permission: 'Assets',
-      title: 'Asset Management',
-      icon: IconLaptop,
-      badge: `${assets.length} Assets`,
-      badgeColor: 'var(--good)',
-      metric: `${availableAssets} Available`,
-      summary: 'Maintain hardware inventory, condition, warranty and lifecycle status.',
-      highlight: `${upcomingWarranties.length} Warranties Due`,
-      metrics: [
-        { label: 'Total Assets', value: assets.length },
-        { label: 'Available Stock', value: availableAssets, color: 'text-good' },
-        { label: 'Assigned', value: assignedAssets, color: 'text-info' },
-        { label: 'In Repair', value: maintenanceAssets, color: 'text-warn' },
-        { label: 'Retired', value: retiredAssets },
-        { label: 'Purchase Value', value: money(totalAssetValue) }
-      ]
-    },
-    {
-      id: 'allocation',
-      page: 'allocate',
-      permission: 'Assets',
-      title: 'Asset Allocation',
-      icon: IconShare,
-      badge: `${overdueAssets} Overdue`,
-      badgeColor: overdueAssets ? 'var(--bad)' : 'var(--good)',
-      metric: `${assignedAssets + overdueAssets} In Custody`,
-      summary: 'Assign, return and transfer assets with custody and condition records.',
-      highlight: `${custodyHistory.length} Custody Records`,
-      metrics: [
-        { label: 'Available Assets', value: availableAssets },
-        { label: 'Assets In Custody', value: assignedAssets + overdueAssets },
-        { label: 'Overdue Returns', value: overdueAssets, color: 'text-bad' },
-        { label: 'Custody Records', value: custodyHistory.length },
-        {
-          label: 'Recorded Returns',
-          value: custodyHistory.filter(record => record.returnDate).length,
-          color: 'text-good'
-        }
-      ]
-    },
-    {
-      id: 'helpdesk',
-      page: 'desk',
-      permission: 'Helpdesk',
-      title: 'Helpdesk',
-      icon: IconHeadphones,
-      badge: `${unresolvedTickets.length} Open`,
-      badgeColor: 'var(--info)',
-      metric: `${resolvedTickets.length} Resolved`,
-      summary: 'Create, assign, prioritize and resolve employee support tickets.',
-      highlight: `${breachedTickets.length} SLA Breaches`,
-      metrics: [
-        { label: 'Total Tickets', value: tickets.length },
-        { label: 'Unresolved', value: unresolvedTickets.length },
-        { label: 'In Progress', value: inProgressTickets },
-        { label: 'Unassigned', value: unassignedTickets, color: 'text-warn' },
-        { label: 'Resolved / Closed', value: resolvedTickets.length, color: 'text-good' },
-        { label: 'Open SLA Breaches', value: breachedTickets.length, color: 'text-bad' },
-        { label: 'Resolution Rate', value: ticketResolutionRate }
-      ]
-    },
-    {
-      id: 'software',
-      page: 'licences',
-      permission: 'Software',
-      title: 'Software Management',
-      icon: IconPackage,
-      badge: `${renewalRecords.length} Renewals Due`,
-      badgeColor: renewalRecords.length ? 'var(--warn)' : 'var(--good)',
-      metric: `${software.length} Licences`,
-      summary: 'Track licence capacity, employee allocation and software renewals.',
-      highlight: `${availableLicenceSeats} Unused Seats`,
-      metrics: [
-        { label: 'Software Licences', value: software.length },
-        { label: 'Total Seats', value: totalLicenceSeats },
-        { label: 'Used Seats', value: usedLicenceSeats },
-        { label: 'Unused Seats', value: availableLicenceSeats, color: 'text-good' },
-        { label: 'Utilisation', value: licenceUtilisation },
-        { label: 'Expiring Within 30 Days', value: expiringLicences.length, color: 'text-warn' },
-        { label: 'Expired Licences', value: expiredLicences.length, color: 'text-bad' },
-        { label: 'Annual Cost', value: money(annualSoftwareCost) }
-      ]
-    },
-    {
-      id: 'security',
-      page: 'events',
-      permission: 'Security',
-      title: 'Security & Activity',
-      icon: IconShield,
-      badge: `${activeAlerts.length} Alerts`,
-      badgeColor: activeAlerts.length ? 'var(--bad)' : 'var(--good)',
-      metric: `${activeSessions.length} Active Sessions`,
-      summary: 'Review login activity, security alerts, sessions and administrative audit events.',
-      highlight: `${criticalAlerts.length} Critical Alerts`,
-      metrics: [
-        { label: 'Total Events', value: events.length },
-        { label: 'Successful Logins', value: successfulLogins.length, color: 'text-good' },
-        { label: 'Failed Logins', value: failedLogins.length, color: 'text-bad' },
-        { label: 'Pending Alerts', value: activeAlerts.length, color: 'text-warn' },
-        { label: 'Acknowledged Alerts', value: reviewedAlerts },
-        { label: 'Active Sessions', value: activeSessions.length },
-        { label: 'Admin Activities', value: adminActivities.length }
-      ]
-    },
-    {
-      id: 'reports',
-      page: 'reports',
-      permission: 'Reports',
-      title: 'IT Reports',
-      icon: IconChart,
-      badge: 'CSV & Print',
-      badgeColor: 'var(--accent)',
-      metric: `${availableReportCount} Available Reports`,
-      summary: 'Generate reports from the current inventory, licences and ticket records.',
-      highlight: 'Filtered Reports & Exports',
-      metrics: [
-        { label: 'Available Report Types', value: availableReportCount },
-        {
-          label: 'Enabled Local Report Schedules',
-          value: scheduledReports.filter(report => report.active).length
-        },
-        ...(canReadAssets ? [
-          { label: 'Asset Records', value: assets.length }
-        ] : []),
-        ...(canReadSoftware ? [
-          { label: 'Licence Records', value: software.length }
-        ] : []),
-        ...(canReadTickets ? [
-          { label: 'Ticket Records', value: tickets.length }
-        ] : []),
-        ...(canReadUsers ? [
-          { label: 'Employee Records', value: users.length }
-        ] : [])
-      ]
-    }
-  ];
-
-  const visibleModules = modules.filter(
-    module => canRead(module.permission) &&
-      (
-        module.id !== 'reports' ||
-        availableReportCount > 0
-      )
-  );
-
-  const legacyModuleId = activeSubDashboard === 'permissions'
-    ? 'access'
-    : activeSubDashboard;
-
-  const selectedModuleId = activeCategoryModal ||
-    (
-      legacyModuleId && legacyModuleId !== 'overview'
-        ? legacyModuleId
-        : null
-    );
-
-  const activeModule = visibleModules.find(
-    module => module.id === selectedModuleId
-  );
-
-  const openModulePreview = id => {
-    if (visibleModules.some(module => module.id === id)) {
-      setActiveCategoryModal(id);
-    }
-  };
-
-  const closeModulePreview = () => {
-    setActiveCategoryModal(null);
-
-    if (
-      activeSubDashboard &&
-      activeSubDashboard !== 'overview'
-    ) {
-      closeSubDashboard?.();
-    }
-  };
-
-  useLockBodyScroll(Boolean(activeModule));
-
-  useEffect(() => {
-    if (!activeModule) return;
-
-    const handleEscape = event => {
-      if (event.key === 'Escape') {
-        setActiveCategoryModal(null);
-        closeSubDashboard?.();
-      }
-    };
-
-    window.addEventListener('keydown', handleEscape);
-
-    return () =>
-      window.removeEventListener('keydown', handleEscape);
-  }, [Boolean(activeModule), closeSubDashboard]);
-
-  const openFullModule = module => {
-    if (!module || !canRead(module.permission)) return;
-
-    closeModulePreview();
-    navigate(module.page);
-  };
-
-  // ==========================================================
   // QUICK ACTIONS
   // ==========================================================
 
   const openDrawer = drawerId => {
-    closeModulePreview();
     setDrawerPayload?.(null);
     setActiveDrawer(drawerId);
   };
@@ -1078,7 +697,7 @@ export function DashboardPage() {
   };
 
   // ==========================================================
-  // OVERVIEW KPI CONFIGURATION
+  // OVERVIEW KPI CONFIGURATION (DIRECT PAGE REDIRECTS)
   // ==========================================================
 
   const overviewKPIs = [
@@ -1089,7 +708,7 @@ export function DashboardPage() {
       value: users.length,
       delta: `${activeUsers} Active · ${provisioningUsers} Provisioning`,
       deltaType: 'good',
-      target: 'accounts'
+      page: 'accounts'
     },
     {
       id: 'assets',
@@ -1098,7 +717,7 @@ export function DashboardPage() {
       value: assets.length,
       delta: `${assignedAssets} Assigned · ${availableAssets} Available`,
       deltaType: 'neutral',
-      target: 'devices'
+      page: 'inventory'
     },
     {
       id: 'tickets',
@@ -1107,7 +726,7 @@ export function DashboardPage() {
       value: unresolvedTickets.length,
       delta: `${breachedTickets.length} Recorded SLA Breaches`,
       deltaType: breachedTickets.length ? 'bad' : 'good',
-      target: 'helpdesk'
+      page: 'desk'
     },
     {
       id: 'alerts',
@@ -1116,7 +735,7 @@ export function DashboardPage() {
       value: activeAlerts.length,
       delta: `${criticalAlerts.length} Critical · Pending Review`,
       deltaType: activeAlerts.length ? 'bad' : 'good',
-      target: 'security'
+      page: 'events'
     },
     {
       id: 'available',
@@ -1125,7 +744,7 @@ export function DashboardPage() {
       value: `${availableAssets} / ${assignedAssets}`,
       delta: `${overdueAssets} Overdue Returns`,
       deltaType: overdueAssets ? 'warn' : 'good',
-      target: 'allocation'
+      page: 'allocate'
     },
     {
       id: 'requests',
@@ -1134,7 +753,7 @@ export function DashboardPage() {
       value: pendingAccessRequests.length,
       delta: `${approvedAccessRequests} Approved Requests`,
       deltaType: pendingAccessRequests.length ? 'warn' : 'good',
-      target: 'access'
+      page: 'access'
     },
     {
       id: 'licences',
@@ -1143,7 +762,7 @@ export function DashboardPage() {
       value: software.length,
       delta: `${usedLicenceSeats} / ${totalLicenceSeats} Seats Used`,
       deltaType: 'neutral',
-      target: 'software'
+      page: 'licences'
     },
     {
       id: 'renewals',
@@ -1152,7 +771,7 @@ export function DashboardPage() {
       value: renewalRecords.length,
       delta: `${expiredLicences.length} Expired · ${expiringLicences.length} Upcoming`,
       deltaType: renewalRecords.length ? 'warn' : 'good',
-      target: 'software'
+      page: 'licences'
     },
     {
       id: 'resolved',
@@ -1161,7 +780,7 @@ export function DashboardPage() {
       value: resolvedTickets.length,
       delta: `${ticketResolutionRate} Resolution Rate`,
       deltaType: 'good',
-      target: 'helpdesk'
+      page: 'desk'
     },
     {
       id: 'sessions',
@@ -1170,7 +789,7 @@ export function DashboardPage() {
       value: activeSessions.length,
       delta: `${failedLogins.length} Recorded Failed Logins`,
       deltaType: failedLogins.length ? 'warn' : 'neutral',
-      target: 'security'
+      page: 'events'
     },
     {
       id: 'warranties',
@@ -1179,7 +798,7 @@ export function DashboardPage() {
       value: upcomingWarranties.length,
       delta: 'Due within the next 30 days',
       deltaType: upcomingWarranties.length ? 'warn' : 'good',
-      target: 'devices'
+      page: 'inventory'
     },
     {
       id: 'activity',
@@ -1188,7 +807,7 @@ export function DashboardPage() {
       value: adminActivities.length,
       delta: `${events.length} Total Recorded Events`,
       deltaType: 'neutral',
-      target: 'security'
+      page: 'events'
     }
   ].filter(item => canRead(item.permission));
 
@@ -1221,7 +840,7 @@ export function DashboardPage() {
                 deltaType={item.deltaType}
                 compact
                 wrapDetails
-                onClick={() => openModulePreview(item.target)}
+                onClick={() => navigate(item.page)}
               />
             ))}
           </div>
@@ -1567,172 +1186,6 @@ export function DashboardPage() {
             </Card>
           )}
 
-          {/* RECENT ASSET ALLOCATIONS AND RETURNS */}
-
-          {canReadAssets && (
-            <Card
-              title="Latest Asset Allocations"
-              subText="Recent equipment handovers and returns"
-              action={
-                <ViewAllButton
-                  onClick={() => navigate('allocate')}
-                />
-              }
-            >
-              {recentAllocations.length ? (
-                <div className="flex flex-col divide-y divide-dashed divide-line">
-
-                  {recentAllocations.map(record => (
-                    <button
-                      key={record.id}
-                      type="button"
-                      onClick={() => navigate('allocate')}
-                      className="flex items-center justify-between gap-3 py-3 px-1 text-left hover:bg-surface2/40 transition-colors rounded-lg"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-
-                        <div className="w-9 h-9 shrink-0 rounded-lg border border-line bg-surface2 flex items-center justify-center text-accent">
-                          <IconLaptop className="w-4 h-4" />
-                        </div>
-
-                        <div className="flex flex-col gap-1 min-w-0">
-
-                          <span className="text-[13px] font-bold text-accent font-data">
-                            {record.assetTag}
-                          </span>
-
-                          <span className="text-[12px] text-ink truncate">
-                            {record.model}
-                          </span>
-
-                          <span className="text-[11px] text-muted truncate">
-                            {record.returnDate
-                              ? 'Returned by'
-                              : 'Assigned to'}: {record.userName || '—'}
-                          </span>
-
-                          <span className="text-[10.5px] text-muted">
-                            {record.returnDate || record.assignedDate || '—'}
-                          </span>
-
-                        </div>
-                      </div>
-
-                      <span className={`shrink-0 px-2.5 py-1 rounded-full border text-[10.5px] font-semibold ${
-                        record.returnDate
-                          ? 'border-good/30 bg-good/10 text-good'
-                          : 'border-info/30 bg-info/10 text-info'
-                      }`}>
-                        {record.returnDate ? 'Returned' : 'In Custody'}
-                      </span>
-                    </button>
-                  ))}
-
-                </div>
-              ) : (
-                <EmptyState
-                  icon={IconShare}
-                  message="No custody history recorded."
-                />
-              )}
-            </Card>
-          )}
-
-          {/* PENDING ACCESS REQUESTS */}
-
-          {canReadSecurity && (
-            <Card
-              title={`Pending Access Requests (${pendingAccessRequests.length})`}
-              subText="Technical access requests awaiting approval"
-              action={
-                <ViewAllButton
-                  onClick={() => navigate('access')}
-                />
-              }
-            >
-              {pendingAccessRequests.length ? (
-                <div className="flex flex-col divide-y divide-dashed divide-line">
-
-                  {pendingAccessRequests.slice(0, 5).map(request => (
-                    <div
-                      key={request.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar
-                          name={request.userName || 'Employee'}
-                          size={30}
-                        />
-
-                        <div className="flex flex-col gap-1 min-w-0">
-
-                          <span className="text-[13px] font-semibold text-ink">
-                            {request.userName}
-                          </span>
-
-                          <span className="text-[12px] text-muted">
-                            Requested:
-                            {' '}
-                            <strong className="text-accent">
-                              {request.app}
-                            </strong>
-                          </span>
-
-                          <span className="text-[10.5px] text-muted">
-                            {request.requestedDate || request.time || '—'}
-                          </span>
-
-                        </div>
-                      </div>
-
-                      {canUpdate('Security') ? (
-                        <div className="flex items-center gap-1.5">
-
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => setConfirmation({
-                              type: 'approve',
-                              id: request.id,
-                              title: 'Approve Access Request',
-                              message: `Grant ${request.app} access to ${request.userName} in the local access matrix?`,
-                              label: 'Approve Access'
-                            })}
-                          >
-                            Approve
-                          </Button>
-
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={() => setConfirmation({
-                              type: 'reject',
-                              id: request.id,
-                              title: 'Reject Access Request',
-                              message: `Reject ${request.userName}'s pending request for ${request.app}?`,
-                              label: 'Reject Request'
-                            })}
-                          >
-                            Reject
-                          </Button>
-
-                        </div>
-                      ) : (
-                        <StatusPill status="pending" />
-                      )}
-                    </div>
-                  ))}
-
-                </div>
-              ) : (
-                <EmptyState
-                  icon={IconCheck}
-                  message="No pending access requests."
-                />
-              )}
-            </Card>
-          )}
-
           {/* SOFTWARE RENEWAL QUEUE */}
 
           {canReadSoftware && (
@@ -1824,6 +1277,7 @@ export function DashboardPage() {
 
           {canReadTickets && (
             <Card
+              className="lg:col-span-2"
               title="Priority Support Tickets"
               subText={`${criticalTickets.length} unresolved critical tickets`}
               action={
@@ -1872,91 +1326,6 @@ export function DashboardPage() {
                 <EmptyState
                   icon={IconCheck}
                   message="No unresolved support tickets."
-                />
-              )}
-            </Card>
-          )}
-
-          {/* SECURITY ALERT QUEUE */}
-
-          {canReadSecurity && (
-            <Card
-              title={`Security Alerts (${activeAlerts.length})`}
-              subText="Unacknowledged security events"
-              action={
-                <ViewAllButton
-                  onClick={() => navigate('events')}
-                />
-              }
-            >
-              {priorityAlerts.length ? (
-                <div className="flex flex-col gap-2.5">
-
-                  {priorityAlerts.map(alert => (
-                    <div
-                      key={alert.id}
-                      className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
-                        normalize(alert.severity) === 'critical'
-                          ? 'border-bad/30 bg-bad/5'
-                          : 'border-line bg-surface2/30'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-
-                        <IconAlertTriangle
-                          className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            normalize(alert.severity) === 'critical'
-                              ? 'text-bad'
-                              : 'text-warn'
-                          }`}
-                        />
-
-                        <div className="flex flex-col gap-1 min-w-0">
-
-                          <button
-                            type="button"
-                            onClick={() => navigate('events')}
-                            className="text-[12.5px] text-left font-semibold text-ink hover:text-accent"
-                          >
-                            {alert.event}
-                          </button>
-
-                          <span className="text-[11px] text-muted">
-                            {alert.userName || 'System'} ·
-                            {' '}{alert.severity || 'Unspecified'}
-                          </span>
-
-                          <span className="text-[10.5px] text-muted">
-                            {alert.time || alert.createdAt || '—'}
-                          </span>
-
-                        </div>
-                      </div>
-
-                      {canUpdate('Security') && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setConfirmation({
-                            type: 'acknowledge',
-                            id: alert.id,
-                            title: 'Acknowledge Security Alert',
-                            message: `Mark "${alert.event}" as reviewed? This does not resolve the underlying security issue.`,
-                            label: 'Acknowledge'
-                          })}
-                        >
-                          Acknowledge
-                        </Button>
-                      )}
-
-                    </div>
-                  ))}
-
-                </div>
-              ) : (
-                <EmptyState
-                  icon={IconCheck}
-                  message="No unacknowledged alerts in recorded security activity."
                 />
               )}
             </Card>
@@ -2013,263 +1382,6 @@ export function DashboardPage() {
         </section>
       )}
 
-      {/* SECTION 7: MODULE OPERATIONS HUB */}
-
-      {visibleModules.length > 0 && (
-        <section className="flex flex-col gap-3 pt-2">
-
-          <SectionHeading
-            title="IT Administration Modules"
-            description="Quick access to operational workspaces"
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--gap)]">
-
-            {visibleModules.map(module => {
-              const Icon = module.icon;
-
-              return (
-                <button
-                  type="button"
-                  key={module.id}
-                  data-sub-card={module.id}
-                  onClick={() => openModulePreview(module.id)}
-                  className="p-4 rounded-[var(--radius)] bg-surface border border-line hover:border-accent hover:bg-surface2 transition-all cursor-pointer group flex flex-col justify-between gap-3 shadow-[var(--card-shadow)] backdrop-blur-[18px] text-left"
-                >
-
-                  <div className="flex flex-col gap-3">
-
-                    <div className="flex items-center justify-between gap-2">
-
-                      <div className="w-9 h-9 shrink-0 rounded-lg bg-surface2 border border-line flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-on-accent transition-colors">
-                        <Icon className="w-4 h-4" />
-                      </div>
-
-                      <span
-                        style={{ color: module.badgeColor }}
-                        className="text-[10.5px] font-semibold px-2 py-1 rounded-full border border-line bg-surface2"
-                      >
-                        {module.badge}
-                      </span>
-
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-
-                      <h4 className="font-display font-bold text-[15px] text-ink group-hover:text-accent transition-colors">
-                        {module.title}
-                      </h4>
-
-                      <span className="text-[13px] font-data font-bold text-ink">
-                        {module.metric}
-                      </span>
-
-                      <span className="text-[11.5px] text-muted">
-                        {module.summary}
-                      </span>
-
-                    </div>
-
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-dashed border-line">
-
-                    <span className="text-[10.5px] text-muted">
-                      {module.highlight}
-                    </span>
-
-                    <span className="text-accent font-semibold text-[11px] flex items-center gap-1 shrink-0">
-                      Open Panel
-                      <IconArrowRight className="w-3.5 h-3.5" />
-                    </span>
-
-                  </div>
-
-                </button>
-              );
-            })}
-
-          </div>
-        </section>
-      )}
-
-      {/* MODULE PREVIEW MODAL */}
-
-      {activeModule && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="module-preview-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
-        >
-
-          <div
-            className="absolute inset-0 bg-black/75 backdrop-blur-md"
-            onClick={closeModulePreview}
-            aria-hidden="true"
-          />
-
-          <div
-            id="slide-over-subdashboard-panel"
-            className="relative z-10 w-full max-w-[1000px] max-h-[88vh] bg-surface border border-line rounded-[var(--radius)] backdrop-blur-[18px] shadow-card flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
-          >
-
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-line shrink-0">
-
-              <div className="flex items-center gap-3">
-
-                <div className="w-10 h-10 shrink-0 rounded-xl bg-surface2 border border-line flex items-center justify-center text-accent">
-                  {React.createElement(activeModule.icon, {
-                    className: 'w-5 h-5'
-                  })}
-                </div>
-
-                <div>
-                  <h3
-                    id="module-preview-title"
-                    className="font-display font-bold text-[18px] text-ink"
-                  >
-                    {activeModule.title}
-                  </h3>
-
-                  <p className="text-[12px] text-muted">
-                    {activeModule.summary}
-                  </p>
-                </div>
-
-              </div>
-
-              <div className="flex items-center gap-2">
-
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={closeModulePreview}
-                >
-                  Close
-                </Button>
-
-                <button
-                  type="button"
-                  onClick={closeModulePreview}
-                  aria-label="Close module preview"
-                  className="p-2 rounded-lg text-muted hover:text-ink hover:bg-surface2"
-                >
-                  ✕
-                </button>
-
-              </div>
-
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5">
-
-              <SectionHeading
-                title="Module Overview"
-                description="Current stored records"
-              />
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {activeModule.metrics.map(metric => (
-                  <PreviewMetric
-                    key={metric.label}
-                    label={metric.label}
-                    value={metric.value}
-                    color={metric.color}
-                  />
-                ))}
-              </div>
-
-              {activeModule.id === 'devices' &&
-                assetDistributionData.length > 0 && (
-                  <Card title="Inventory Distribution">
-                    <DonutChart
-                      data={assetDistributionData}
-                      size={150}
-                    />
-                  </Card>
-              )}
-
-              {activeModule.id === 'accounts' &&
-                userActivityData.length > 0 && (
-                  <Card title="Active Users by Department">
-                    <div className="overflow-x-auto">
-                      <div style={{
-                        minWidth: Math.max(
-                          340,
-                          userActivityData.length * 90
-                        )
-                      }}>
-                        <BarChart
-                          data={userActivityData}
-                          height={200}
-                        />
-                      </div>
-                    </div>
-                  </Card>
-              )}
-
-              {activeModule.id === 'helpdesk' &&
-                hasTrendData && (
-                  <Card title="Support Ticket Trends">
-                    <LineChart
-                      data={trendData}
-                      height={200}
-                      xKey="label"
-                      yKey1="opened"
-                      yKey2="resolved"
-                      y1Label="Created"
-                      y2Label="Resolved"
-                    />
-                  </Card>
-              )}
-
-              {activeModule.id === 'security' &&
-                events.length > 0 && (
-                  <Card title="Security Event Breakdown">
-                    <BarChart
-                      data={securityEventsData}
-                      height={200}
-                    />
-                  </Card>
-              )}
-
-              <div className="p-4 rounded-xl border border-line bg-surface2/30 flex flex-col gap-1.5">
-                <span className="text-[13px] font-semibold text-ink">
-                  Manage {activeModule.title}
-                </span>
-
-                <span className="text-[12px] text-muted">
-                  Open the full workspace to manage records, apply
-                  filters and perform authorized operations.
-                </span>
-              </div>
-
-            </div>
-
-            <div className="flex items-center justify-end gap-2 p-4 border-t border-line shrink-0">
-
-              <Button
-                variant="secondary"
-                onClick={closeModulePreview}
-              >
-                Back to Dashboard
-              </Button>
-
-              <Button
-                variant="primary"
-                onClick={() => openFullModule(activeModule)}
-              >
-                Open Full Page
-                <IconArrowRight className="w-4 h-4" />
-              </Button>
-
-            </div>
-
-          </div>
-        </div>
-      )}
-
       {/* CONFIRMATION DIALOG */}
 
       <ConfirmDialog
@@ -2280,21 +1392,6 @@ export function DashboardPage() {
         onConfirm={confirmAction}
         onCancel={() => setConfirmation(null)}
       />
-
-      {/* DATA SOURCE INFORMATION */}
-
-      <div className="flex items-start gap-2 p-3 rounded-xl border border-line bg-surface2/30">
-
-        <IconShield className="w-4 h-4 text-muted shrink-0 mt-0.5" />
-
-        <p className="text-[11px] text-muted">
-          Dashboard metrics are calculated from local application records.
-          Date-based reports use Indian Standard Time. External identity
-          provisioning, device monitoring and vendor transactions require
-          backend integration.
-        </p>
-
-      </div>
 
     </div>
   );

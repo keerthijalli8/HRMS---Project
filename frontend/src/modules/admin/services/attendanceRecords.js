@@ -1,6 +1,35 @@
+import { apiClient, getStoredToken } from "../../../api/index.js";
+
 const ATTENDANCE_RECORDS_KEY = "hrms-attendance-records-v2";
 
 const recordKey = (record) => `${record.date}:${record.employeeId}`;
+
+export async function syncAttendanceRecordsFromApi() {
+  const token = getStoredToken();
+  if (!token || token.startsWith("hrms-test-only:")) return readAttendanceRecords();
+  try {
+    const res = await apiClient.get("/v1/attendance");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    const mapped = rows.map((r) => ({
+      id: r.id,
+      date: r.workDate,
+      employeeId: r.employeeId,
+      checkIn: r.checkIn || "",
+      checkOut: r.checkOut || "",
+      workMode: r.workMode || "office",
+      status: r.status || "Present",
+      notes: r.notes || "",
+      breakMinutes: r.breakMinutes || 0,
+      location: r.location || {},
+    }));
+    localStorage.setItem(ATTENDANCE_RECORDS_KEY, JSON.stringify(mapped));
+    window.dispatchEvent(new Event("hrms-attendance-updated"));
+    return mapped;
+  } catch (error) {
+    console.warn("Unable to sync admin attendance records from API:", error);
+    return readAttendanceRecords();
+  }
+}
 
 export function readAttendanceRecords() {
   try {
@@ -41,4 +70,16 @@ export function saveAttendanceRecord(record) {
   localStorage.setItem(ATTENDANCE_RECORDS_KEY, JSON.stringify(nextRecords));
   window.dispatchEvent(new Event("hrms-attendance-updated"));
   return record;
+}
+
+export async function punchInToApi(payload = {}) {
+  const token = getStoredToken();
+  if (!token || token.startsWith("hrms-test-only:")) return null;
+  return apiClient.post("/v1/attendance/punch-in", payload);
+}
+
+export async function punchOutToApi(payload = {}) {
+  const token = getStoredToken();
+  if (!token || token.startsWith("hrms-test-only:")) return null;
+  return apiClient.post("/v1/attendance/punch-out", payload);
 }

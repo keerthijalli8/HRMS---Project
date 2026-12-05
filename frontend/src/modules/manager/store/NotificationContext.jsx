@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { initialNotifications } from '../data/notifications';
 
 const NotificationContext = createContext(null);
@@ -7,22 +8,58 @@ export function NotificationProvider({ children, onTriggerToast, onApproveLeave,
   const [notifications, setNotifications] = useState(initialNotifications);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    apiClient
+      .get('/v1/notifications')
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        setNotifications(
+          res.data.map((n) => ({
+            id: n.id,
+            category: n.category || 'System',
+            title: n.title,
+            detail: n.message || n.desc || '',
+            time: (n.createdAt || '').slice(0, 10) || 'Just now',
+            unread: !n.isRead,
+            actionable: false,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   const markAsRead = (id) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(id).startsWith('NOTIF_')) {
+      apiClient.patch(`/v1/notifications/${encodeURIComponent(id)}/read`, { isRead: true }).catch(() => {});
+    }
   };
 
   const markAsUnread = (id) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, unread: true } : n))
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(id).startsWith('NOTIF_')) {
+      apiClient.patch(`/v1/notifications/${encodeURIComponent(id)}/read`, { isRead: false }).catch(() => {});
+    }
   };
 
   const markAllAsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      apiClient.post('/v1/notifications/read-all', {}).catch(() => {});
+    }
     if (onTriggerToast) {
       onTriggerToast('Marked all notifications as read');
     }

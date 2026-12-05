@@ -1,5 +1,6 @@
 export const LICENSE_STORAGE_KEY = "hrms.superadmin.licenses.v1";
 export const TENANT_STORAGE_KEY = "hrms.superadmin.tenants.v1";
+export const TENANT_RECORDS_UPDATED_EVENT = "hrms:tenant-updated";
 export const LICENSE_STATUSES = [
   "Pending Activation",
   "Active",
@@ -8,7 +9,138 @@ export const LICENSE_STATUSES = [
   "Revoked",
 ];
 
+const LEGACY_ORGANIZATION_STORAGE_KEY = "hrms-organizations";
+const ORGANIZATION_MIGRATION_KEY = "hrms.superadmin.tenants.organization-migration.v1";
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+const normalizeCompanyName = (value) =>
+  String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const hasValue = (value) =>
+  value !== null && value !== undefined && String(value).trim() !== "";
+
+const fillMissing = (record, field, value) =>
+  hasValue(record[field]) || !hasValue(value) ? record[field] : value;
+
+export function migrateLegacyOrganizationRecords(tenants, organizations) {
+  const migrated = [...tenants];
+  const legacyIds = new Map();
+  let changed = false;
+
+  organizations.forEach((organization, index) => {
+    if (!organization || typeof organization !== "object") return;
+    const name = String(
+      organization.name || organization.company || organization.organization || ""
+    ).trim();
+    if (!name) return;
+
+    const legacyId = String(
+      organization.id || organization.organizationId || organization.tenantId || ""
+    ).trim();
+    const normalizedName = normalizeCompanyName(name);
+    const existing = migrated.find((tenant) =>
+      tenant && typeof tenant === "object" && (
+      (legacyId && (
+        tenant.id === legacyId ||
+        (Array.isArray(tenant.legacyOrganizationIds) &&
+          tenant.legacyOrganizationIds.includes(legacyId))
+      )) ||
+      normalizeCompanyName(tenant.name) === normalizedName
+      )
+    );
+
+    if (existing) {
+      const aliases = new Set(existing.legacyOrganizationIds || []);
+      if (legacyId && legacyId !== existing.id) aliases.add(legacyId);
+      const updated = {
+        ...existing,
+        name: fillMissing(existing, "name", name),
+        contact: fillMissing(existing, "contact", organization.contact || organization.contactPerson),
+        contactPerson: fillMissing(existing, "contactPerson", organization.contactPerson || organization.contact),
+        email: fillMissing(existing, "email", organization.email),
+        phone: fillMissing(existing, "phone", organization.phone || organization.phoneNumber),
+        location: fillMissing(existing, "location", organization.location),
+        address: fillMissing(existing, "address", organization.address || organization.companyAddress),
+        companyAddress: fillMissing(existing, "companyAddress", organization.companyAddress || organization.address),
+        industry: fillMissing(existing, "industry", organization.industry),
+        website: fillMissing(existing, "website", organization.website),
+        employeeCount: fillMissing(existing, "employeeCount", organization.employeeCount ?? organization.employees),
+        activeUsers: fillMissing(existing, "activeUsers", organization.activeUsers),
+        date: fillMissing(existing, "date", organization.date || organization.createdAt),
+        legacyOrganizationPlan: fillMissing(
+          existing,
+          "legacyOrganizationPlan",
+          organization.plan
+        ),
+        legacyOrganizationIds: [...aliases],
+      };
+      migrated[migrated.indexOf(existing)] = updated;
+      if (legacyId) legacyIds.set(legacyId, updated.id);
+      changed = true;
+      return;
+    }
+
+    let id = legacyId || `ORG-LEGACY-${normalizedName || index + 1}`;
+    if (migrated.some((tenant) => tenant.id === id)) {
+      id = `ORG-LEGACY-${normalizedName || index + 1}`;
+      let suffix = 2;
+      while (migrated.some((tenant) => tenant.id === id)) {
+        id = `ORG-LEGACY-${normalizedName || index + 1}-${suffix}`;
+        suffix += 1;
+      }
+    }
+    const legacyPlan = organization.plan || "";
+    migrated.push({
+      ...organization,
+      id,
+      name,
+      contact: organization.contact || organization.contactPerson || "",
+      contactPerson: organization.contactPerson || organization.contact || "",
+      email: organization.email || "",
+      phone: organization.phone || organization.phoneNumber || "",
+      location: organization.location || "",
+      address: organization.address || organization.companyAddress || "",
+      companyAddress: organization.companyAddress || organization.address || "",
+      employeeCount: organization.employeeCount ?? organization.employees ?? "",
+      status: organization.status || "Pending",
+      date: organization.date || organization.createdAt || todayISO(),
+      plan: "",
+      subscriptionStatus: "Pending Subscription",
+      purchasedDashboards: [],
+      selectedDashboards: [],
+      selectedDashboardIds: [],
+      dashboardModules: {},
+      subscriptionEntitlements: [],
+      enabledModules: [],
+      enabledFeatures: [],
+      permissions: [],
+      legacyOrganizationPlan: legacyPlan,
+      legacyOrganizationIds: legacyId ? [legacyId] : [],
+    });
+    if (legacyId) legacyIds.set(legacyId, id);
+    changed = true;
+  });
+
+  return { records: migrated, legacyIds, changed };
+}
+
+export function resolveTenantId(reference, tenants = readTenantRecords()) {
+  const value = String(reference || "").trim();
+  if (!value) return null;
+  const exact = tenants.find((tenant) => tenant.id === value);
+  if (exact) return exact.id;
+
+  const legacyIdMatch = tenants.find((tenant) =>
+    Array.isArray(tenant.legacyOrganizationIds) &&
+    tenant.legacyOrganizationIds.includes(value)
+  );
+  if (legacyIdMatch) return legacyIdMatch.id;
+
+  const normalizedName = normalizeCompanyName(value);
+  return tenants.find((tenant) =>
+    normalizeCompanyName(tenant.name) === normalizedName
+  )?.id || null;
+}
 
 export function todayISO() {
   const date = new Date();
@@ -44,17 +176,42 @@ export function saveLicenseRecords(records) {
 }
 
 export function readTenantRecords(fallback = []) {
+  let tenants;
   try {
     const records = JSON.parse(localStorage.getItem(TENANT_STORAGE_KEY) || "null");
-    return Array.isArray(records) ? records : fallback;
-  } catch {
+    tenants = Array.isArray(records) ? records : fallback;
+  } catch (error) {
+    console.error("Unable to read tenant records from browser storage.", error);
     return fallback;
   }
+
+  try {
+    if (localStorage.getItem(ORGANIZATION_MIGRATION_KEY) === "true") return tenants;
+    const legacyValue = localStorage.getItem(LEGACY_ORGANIZATION_STORAGE_KEY);
+    if (legacyValue) {
+      const organizations = JSON.parse(legacyValue);
+      if (!Array.isArray(organizations)) {
+        throw new Error("Legacy organization records must be stored as an array.");
+      }
+
+      const result = migrateLegacyOrganizationRecords(tenants, organizations);
+      if (result.changed) {
+        localStorage.setItem(TENANT_STORAGE_KEY, JSON.stringify(result.records));
+        window.dispatchEvent(new Event(TENANT_RECORDS_UPDATED_EVENT));
+        tenants = result.records;
+      }
+    }
+    localStorage.setItem(ORGANIZATION_MIGRATION_KEY, "true");
+  } catch (error) {
+    console.error("Unable to migrate legacy organization records.", error);
+  }
+
+  return tenants;
 }
 
 export function saveTenantRecords(records) {
   localStorage.setItem(TENANT_STORAGE_KEY, JSON.stringify(records));
-  window.dispatchEvent(new Event("hrms:tenant-updated"));
+  window.dispatchEvent(new Event(TENANT_RECORDS_UPDATED_EVENT));
 }
 
 export function createLicenseKey(records = []) {

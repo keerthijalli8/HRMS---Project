@@ -3,53 +3,24 @@ import {
   readLicenseRecords,
   readTenantRecords,
 } from "./licenseKeys";
+import { readPlanRecords } from "./planCatalog";
 
 export const CURRENT_COMPANY_KEY = "hrms.company.currentTenant.v1";
 
-export const MODULES_BY_PLAN = {
-  Starter: [
-    "Dashboard",
-    "Employee Management",
-    "Attendance",
-    "Leave Management",
-  ],
-  Professional: [
-    "Dashboard",
-    "Employee Management",
-    "Payroll",
-    "Attendance",
-    "Leave Management",
-    "Recruitment",
-    "Performance",
-    "Reports & Analytics",
-    "Document Management",
-  ],
-  Enterprise: [
-    "Dashboard",
-    "Employee Management",
-    "Payroll",
-    "Attendance",
-    "Leave Management",
-    "Recruitment",
-    "Performance",
-    "Reports & Analytics",
-    "Document Management",
-    "API Access",
-    "Audit Logs",
-  ],
-};
-
 export function getModulesForPlan(planName) {
-  try {
-    const savedPlans = JSON.parse(localStorage.getItem("hrms.superadmin.plans.v2") || "null");
-    if (Array.isArray(savedPlans)) {
-      const plan = savedPlans.find((item) => (item.tier || item.name) === planName);
-      if (Array.isArray(plan?.features)) return plan.features;
-    }
-  } catch {
-    return MODULES_BY_PLAN[planName] || MODULES_BY_PLAN.Starter;
-  }
-  return MODULES_BY_PLAN[planName] || MODULES_BY_PLAN.Starter;
+  const plan = readPlanRecords().find((item) =>
+    String(item.tier || item.name).toLowerCase() === String(planName || "").toLowerCase()
+  );
+  if (!plan) return [];
+
+  const features = (Array.isArray(plan.features) ? plan.features : [])
+    .map((feature) => typeof feature === "string" ? feature : feature?.name)
+    .filter(Boolean);
+  const customFeatures = (Array.isArray(plan.customFeatures) ? plan.customFeatures : [])
+    .filter((feature) => feature.enabled !== false)
+    .map((feature) => feature.name)
+    .filter(Boolean);
+  return [...new Set([...features, ...customFeatures])];
 }
 
 export const COMPANY_WIDGETS = [

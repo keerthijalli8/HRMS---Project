@@ -1,0 +1,60 @@
+"""Configuration loaded from backend/.env with PostgreSQL and JWT settings."""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(BACKEND_ROOT / ".env")
+
+
+def normalize_database_url(raw_url: str, sqlite_fallback_path: Path) -> tuple[str, bool]:
+    """Return a SQLAlchemy-compatible URL and whether it targets PostgreSQL."""
+    url = (raw_url or "").strip()
+    if not url:
+        sqlite_fallback_path.parent.mkdir(parents=True, exist_ok=True)
+        return f"sqlite:///{sqlite_fallback_path.as_posix()}", False
+
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+    elif url.startswith("postgresql+psycopg2://"):
+        url = "postgresql+psycopg://" + url[len("postgresql+psycopg2://") :]
+
+    return url, url.startswith("postgresql")
+
+
+class Settings:
+    """Runtime settings for the FastAPI backend."""
+
+    def __init__(self) -> None:
+        self.root_dir: Path = BACKEND_ROOT
+        self.port: int = int(os.getenv("PORT", "5006"))
+        self.env: str = os.getenv("NODE_ENV", os.getenv("APP_ENV", "development"))
+        self.cors_origin_raw: str = os.getenv("CORS_ORIGIN", "*").strip()
+        self.jwt_secret: str = (
+            os.getenv("JWT_SECRET", "hrms_super_secure_jwt_secret_token_2026_key").strip()
+        )
+        raw_db_url = os.getenv("DATABASE_URL", "").strip()
+        sqlite_rel = os.getenv("SQLITE_FALLBACK_PATH", "./data/hrms_dashboards.sqlite")
+        self.sqlite_fallback_path: Path = (BACKEND_ROOT / sqlite_rel).resolve()
+        self.sqlalchemy_database_url, self.is_postgres = normalize_database_url(
+            raw_db_url, self.sqlite_fallback_path
+        )
+        self.db_ssl: bool = os.getenv("DB_SSL", "false").lower() == "true" or bool(
+            re.search(r"sslmode=(require|verify-full|verify-ca)", raw_db_url, re.IGNORECASE)
+        )
+
+    @property
+    def cors_origins(self) -> list[str]:
+        if not self.cors_origin_raw or self.cors_origin_raw == "*":
+            return ["*"]
+        return [item.strip() for item in self.cors_origin_raw.split(",") if item.strip()]
+
+
+settings = Settings()

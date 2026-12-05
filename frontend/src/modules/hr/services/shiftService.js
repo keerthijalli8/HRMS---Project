@@ -7,12 +7,56 @@
  * Event: "hrms-shifts-updated"
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { isHolidayDate, getHolidayByDate } from './holidayStore.js';
 import { loadApprovals } from './approvalStore.js';
 import { getEmployeeList } from './attendanceLog.js';
 
 const STORAGE_KEY = "hrms_shifts_v1";
 const EVENT_NAME = "hrms-shifts-updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncShiftsFromApi(viewer) {
+  if (!hasBackendSession()) return getShifts(viewer);
+  try {
+    const res = await apiClient.get("/v1/shifts?includeInactive=true");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return getShifts(viewer);
+    const store = loadStore();
+    const companyId = getCompanyId(viewer);
+    const existingList = Array.isArray(store.shifts[companyId]) ? store.shifts[companyId] : [];
+    const byCode = new Map(existingList.map((s) => [s.code, s]));
+    const merged = rows.map((r, idx) => {
+      const prev = byCode.get(r.code) || {};
+      return {
+        ...prev,
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        start: r.startTime,
+        end: r.endTime,
+        breakMinutes: prev.breakMinutes || 60,
+        graceMinutes: r.graceMinutes ?? 15,
+        color: prev.color || PRESET_SHIFT_COLORS[idx % PRESET_SHIFT_COLORS.length],
+        active: r.isActive !== false,
+        isDefault: r.code === "GEN",
+        versions: prev.versions || [
+          { effectiveFrom: null, start: r.startTime, end: r.endTime, breakMinutes: prev.breakMinutes || 60, graceMinutes: r.graceMinutes ?? 15 }
+        ]
+      };
+    });
+    store.shifts[companyId] = merged;
+    saveStore(store);
+    return getShifts(viewer);
+  } catch (e) {
+    console.warn("Unable to sync shifts from PostgreSQL:", e);
+    return getShifts(viewer);
+  }
+}
 
 // When true, HR-published roster changes require employee acceptance before taking effect
 export const ROSTER_REQUIRES_ACCEPTANCE = true;
@@ -901,6 +945,18 @@ export function saveShift(viewer, shiftData) {
     };
     list.push(newShift);
     saveStore(store);
+    if (hasBackendSession()) {
+      apiClient
+        .post("/v1/shifts", {
+          name: newShift.name,
+          code: newShift.code,
+          startTime: newShift.start,
+          endTime: newShift.end,
+          graceMinutes: newShift.graceMinutes,
+          workMode: "Office"
+        })
+        .catch(() => {});
+    }
     return { ok: true, shift: enrichShift(newShift) };
   }
 
@@ -923,13 +979,20 @@ export function saveShift(viewer, shiftData) {
     }];
   }
 
-  const currentVer = getShiftVersionForDate(existing, null);
+  const currentVer = getShiftVersionForDate(existing, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
   const timingChanged = (
     currentVer.start !== shiftData.start ||
     currentVer.end !== shiftData.end ||
     Number(currentVer.breakMinutes) !== breakMin ||
     Number(currentVer.graceMinutes) !== graceMin
   );
+
+  if (timingChanged && !shiftData.effectiveFrom) {
+    return {
+      ok: false,
+      error: "Select an effective date for the timing change."
+    };
+  }
 
   if (timingChanged && shiftData.effectiveFrom) {
     // Push new version
@@ -947,12 +1010,14 @@ export function saveShift(viewer, shiftData) {
       companyId,
       text: `Timing of ${name} changes to ${formatTime12(shiftData.start)} to ${formatTime12(shiftData.end)} from ${formatDateDisplay(shiftData.effectiveFrom)}.`
     });
-  } else if (!timingChanged) {
-    // Basic edits only
-    existing.name = name;
-    existing.code = code;
-    existing.color = shiftData.color || existing.color;
-    if (shiftData.active !== undefined) existing.active = shiftData.active;
+  }
+
+  existing.name = name;
+  existing.code = code;
+  existing.color = shiftData.color || existing.color;
+
+  if (shiftData.active !== undefined && !existing.isDefault) {
+    existing.active = Boolean(shiftData.active);
   }
 
   saveStore(store);
@@ -966,7 +1031,13 @@ export function setShiftActive(viewer, id, active) {
   }
   const store = loadStore();
   const companyId = getCompanyId(viewer);
-  const list = store.shifts[companyId] || [];
+  if (!store.shifts[companyId]) {
+    store.shifts[companyId] = DEFAULT_SHIFTS.map(s => ({
+      ...s,
+      versions: (s.versions || []).map(v => ({ ...v }))
+    }));
+  }
+  const list = store.shifts[companyId];
   const shift = list.find(s => s.id === id);
   if (!shift) return { ok: false, error: "Shift not found." };
   if (shift.isDefault && !active) {
@@ -984,7 +1055,13 @@ export function deleteShift(viewer, id) {
   }
   const store = loadStore();
   const companyId = getCompanyId(viewer);
-  const list = store.shifts[companyId] || [];
+  if (!store.shifts[companyId]) {
+    store.shifts[companyId] = DEFAULT_SHIFTS.map(s => ({
+      ...s,
+      versions: (s.versions || []).map(v => ({ ...v }))
+    }));
+  }
+  const list = store.shifts[companyId];
   const shift = list.find(s => s.id === id);
   if (!shift) return { ok: false, error: "Shift not found." };
   if (shift.isDefault) {

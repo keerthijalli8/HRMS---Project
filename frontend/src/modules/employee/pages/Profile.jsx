@@ -1,7 +1,7 @@
 // src/pages/Profile.jsx
 // Employee profile: interactive header, editable personal data, locked work details, emergency contacts, and activity logs.
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   User,
   Briefcase,
@@ -20,6 +20,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { authService } from '../services/authService.js';
 import { Card } from '../components/Card.jsx';
@@ -30,35 +31,78 @@ import { Progress } from '../components/Progress.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { Drawer } from '../components/Drawer.jsx';
 import { Table } from '../components/Table.jsx';
-import { INITIAL_EMPLOYEE } from '../data/employee.js';
 import { formatDate } from '../utils/format.js';
+
+function buildFormFromProfile(p) {
+  return {
+    name: p.name,
+    preferredName: p.preferredName,
+    mobile: p.mobile,
+    personalEmail: p.personalEmail,
+    gender: p.gender,
+    bloodGroup: p.bloodGroup,
+    maritalStatus: p.maritalStatus,
+    currentAddress: p.currentAddress,
+    permanentAddress: p.permanentAddress,
+    city: p.city,
+    state: p.state,
+    pincode: p.pincode,
+    sameAsCurrent: p.currentAddress === p.permanentAddress
+  };
+}
 
 export function Profile() {
   const { user, updateAvatar, updateProfile } = useAuth();
   const { showToast } = useToast();
 
-  const initialStored = authService.getStoredProfile();
+  const initialStored = authService.getStoredProfile(user);
   const [activeTab, setActiveTab] = useState('personal'); // personal, work, emergency, activity
   const [profile, setProfile] = useState(initialStored);
-  const [formData, setFormData] = useState({
-    name: initialStored.name,
-    preferredName: initialStored.preferredName,
-    mobile: initialStored.mobile,
-    personalEmail: initialStored.personalEmail,
-    gender: initialStored.gender,
-    bloodGroup: initialStored.bloodGroup,
-    maritalStatus: initialStored.maritalStatus,
-    currentAddress: initialStored.currentAddress,
-    permanentAddress: initialStored.permanentAddress,
-    city: initialStored.city,
-    state: initialStored.state,
-    pincode: initialStored.pincode,
-    sameAsCurrent: initialStored.currentAddress === initialStored.permanentAddress
-  });
+  const [formData, setFormData] = useState(() => buildFormFromProfile(initialStored));
 
   const [isDirty, setIsDirty] = useState(false);
   const [isSavingPersonal, setIsSavingPersonal] = useState(false);
   const hasEditedPreferredRef = useRef(false);
+  const lastEmployeeIdRef = useRef(user?.employeeId || null);
+
+  useEffect(() => {
+    const empChanged = lastEmployeeIdRef.current !== (user?.employeeId || null);
+    lastEmployeeIdRef.current = user?.employeeId || null;
+
+    const synced = authService.getStoredProfile(user);
+    setProfile(synced);
+    if (empChanged || !isDirty) {
+      setFormData(buildFormFromProfile(synced));
+      if (empChanged) {
+        hasEditedPreferredRef.current = false;
+        setIsDirty(false);
+      }
+    }
+
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:') || !user?.employeeId) {
+      return;
+    }
+
+    let cancelled = false;
+    apiClient
+      .get('/v1/auth/me')
+      .then((res) => {
+        if (cancelled || !res?.user) return;
+        const merged = authService.getStoredProfile({ ...user, ...res.user });
+        setProfile(merged);
+        if (empChanged || !isDirty) {
+          setFormData(buildFormFromProfile(merged));
+        }
+      })
+      .catch(() => {
+        // fallback cleanly to AuthContext user
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.employeeId, user?.name, user?.department, user?.designation, user?.email, user?.role, user?.avatarUrl]);
   const [photoDrawerOpen, setPhotoDrawerOpen] = useState(false);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [photoFileName, setPhotoFileName] = useState('');
@@ -271,9 +315,9 @@ export function Profile() {
               </p>
 
               <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                <Tag color="accent">EMPLOYEE</Tag>
-                <Tag>{profile.id}</Tag>
-                <Tag>{profile.location}</Tag>
+                <Tag color="accent">{profile.role || user?.role || 'EMPLOYEE'}</Tag>
+                <Tag>{user?.employeeId || profile.id}</Tag>
+                <Tag>{profile.location || profile.city}</Tag>
               </div>
             </div>
           </div>

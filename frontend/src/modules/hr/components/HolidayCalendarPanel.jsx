@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Icon } from './Icon.jsx';
 import { KPITile } from './KPITile.jsx';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
-import { Select } from './Select.jsx';
+
 import { formatDate } from '../utils/format.js';
 import { AddHolidayModal } from './holidays/AddHolidayModal.jsx';
 import { HolidayDetailModal } from './holidays/HolidayDetailModal.jsx';
@@ -11,6 +11,7 @@ import { ImportHolidaysModal } from './holidays/ImportHolidaysModal.jsx';
 import {
   loadHolidays,
   subscribeHolidays,
+  syncHolidaysFromApi,
   getFilteredHolidays,
   deleteHoliday,
   exportHolidaysToCSV,
@@ -32,12 +33,12 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
   }, [currentUser]);
 
   // Selected Year & Month state (Supports 2026 & 2027)
-  const [selectedYear, setSelectedYear] = useState(2026);
-  const [calendarMonth, setCalendarMonth] = useState(11); // 1-indexed, default Nov (11)
+  const [selectedYear, setSelectedYear] = useState(() => Number(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 4)));
+  const [calendarMonth, setCalendarMonth] = useState(() => Number(new Intl.DateTimeFormat("en-US", { month: "numeric", timeZone: "Asia/Kolkata" }).format(new Date()))); // 1-indexed, default Nov (11)
   const [activeView, setActiveView] = useState("monthly"); // "monthly" | "yearly" | "list"
 
   // Filter states
-  const [searchQuery, setSearchQuery] = useState("");
+  const [kpiFilter, setKpiFilter] = useState("all");
   const [filterMonth, setFilterMonth] = useState("All");
   const [filterLocation, setFilterLocation] = useState("All");
   const [filterType, setFilterType] = useState("All");
@@ -52,11 +53,12 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
   const [deletingHoliday, setDeletingHoliday] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  // Sync with store updates
+  // Sync with store updates and hydrate from PostgreSQL
   useEffect(() => {
     const unsubscribe = subscribeHolidays((updatedList) => {
       setAllHolidays(updatedList);
     });
+    syncHolidaysFromApi().catch(() => {});
     return unsubscribe;
   }, []);
 
@@ -76,14 +78,47 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
 
   // Comprehensive Filtered Holidays for List/Calendar
   const displayedHolidays = useMemo(() => {
-    return getFilteredHolidays({
+    const records = getFilteredHolidays({
       year: selectedYear,
       month: filterMonth,
       state: filterLocation,
-      type: filterType,
-      search: searchQuery
+      type: filterType
     });
-  }, [allHolidays, selectedYear, filterMonth, filterLocation, filterType, searchQuery]);
+
+    return records.filter(h => {
+      if (kpiFilter === "upcoming") {
+        return h.date >= todayIso && h.status === "Active";
+      }
+      if (kpiFilter === "optional") {
+        return h.isOptional;
+      }
+      if (kpiFilter === "month") {
+        return h.date.startsWith(todayIso.slice(0, 7)) &&
+          h.status === "Active";
+      }
+      return true;
+    });
+  }, [
+    allHolidays, selectedYear, filterMonth,
+    filterLocation, filterType, kpiFilter, todayIso
+  ]);
+
+  const handleKpiClick = key => {
+    setFilterType("All");
+    setFilterLocation("All");
+    setFilterMonth("All");
+    setKpiFilter(key);
+    setActiveView("list");
+  };
+
+  const handleViewChange = view => {
+    setKpiFilter("all");
+    setActiveView(view);
+  };
+
+  const selectClass =
+    "h-9 px-3 rounded-lg bg-surface2 border border-line text-xs font-semibold text-ink outline-none focus:border-accent cursor-pointer";
+
 
   // Dashboard KPI Metrics
   const kpiStats = useMemo(() => {
@@ -91,12 +126,10 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
     const upcoming = yearHolidays.filter(h => h.date >= todayIso && h.status === "Active").length;
     const optional = yearHolidays.filter(h => h.isOptional).length;
 
-    const currentMonthNum = parseInt(todayIso.split("-")[1], 10);
-    const thisMonthCount = yearHolidays.filter(h => {
-      const m = parseInt(h.date.split("-")[1], 10);
-      return m === currentMonthNum && h.status === "Active";
-    }).length;
-
+    const thisMonthCount = yearHolidays.filter(h =>
+      h.date.startsWith(todayIso.slice(0, 7)) &&
+      h.status === "Active"
+    ).length;
     return { total, upcoming, optional, thisMonthCount };
   }, [yearHolidays, todayIso]);
 
@@ -104,15 +137,15 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
   const getTypeBadge = (type) => {
     switch (type) {
       case "National":
-        return "bg-amber-500/20 text-amber-400 border-amber-500/40";
+        return "bg-amber-500/20 text-ink border-amber-500/40";
       case "Festival":
-        return "bg-purple-500/20 text-purple-400 border-purple-500/40";
+        return "bg-purple-500/20 text-ink border-purple-500/40";
       case "Regional":
-        return "bg-cyan-500/20 text-cyan-400 border-cyan-500/40";
+        return "bg-cyan-500/20 text-ink border-cyan-500/40";
       case "Optional":
-        return "bg-yellow-500/20 text-yellow-400 border-yellow-500/40";
+        return "bg-yellow-500/20 text-ink border-yellow-500/40";
       case "Company":
-        return "bg-blue-500/20 text-blue-400 border-blue-500/40";
+        return "bg-blue-500/20 text-ink border-blue-500/40";
       default:
         return "bg-surface2 text-ink border-line";
     }
@@ -151,7 +184,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
   };
 
   return (
-    <div className="flex flex-col gap-4" id="printable-holiday-calendar">
+    <div className="flex flex-col gap-3 w-full min-w-0" id="printable-holiday-calendar">
       <style>{`
         @media print {
           body * { visibility: hidden; }
@@ -162,42 +195,36 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
       `}</style>
 
       {/* 1. HEADER & ACTIONS BAR */}
-      <div className="glass-card !p-4 border border-line">
+      <div className="glass-card !p-3 border border-line rounded-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-accent/15 text-accent flex items-center justify-center font-bold">
-              <Icon name="calendar" className="w-5 h-5 text-accent" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent/10 text-accent border border-accent/20">
-                  {selectedYear} Schedule
-                </span>
-              </div>
-              <p className="text-[12px] text-muted mt-1">
-                Statutory national, cultural festivals, and regional gazetted holidays for India IT hubs (Hyderabad & Telangana)
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <Icon name="calendar" className="w-4 h-4 text-accent" />
+            <span className="text-sm font-semibold text-ink">
+              Holiday Schedule
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-surface2 border border-line text-xs font-semibold text-ink">
+              {selectedYear}
+            </span>
           </div>
-
           <div className="flex flex-wrap items-center gap-2 no-print">
             {/* Year Selector - 2026 & 2027 Supported */}
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-muted font-semibold uppercase text-[10.5px]">Year:</span>
-              <Select
-                size="sm"
+              <select
+                
                 value={selectedYear}
                 onChange={(e) => {
                   setSelectedYear(Number(e.target.value));
+                  setKpiFilter("all");
                   setCalendarMonth(1);
                 }}
-                className="w-24"
+                className={`${selectClass} w-24`}
               >
                 <option value={2025}>2025</option>
                 <option value={2026}>2026</option>
                 <option value={2027}>2027</option>
                 <option value={2028}>2028</option>
-              </Select>
+              </select>
             </div>
 
             <SecondaryButton icon="download" onClick={handleExportCSV}>
@@ -234,29 +261,33 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
 
       {/* 2. DASHBOARD KPI CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KPITile
+        <KPITile hideSuffix={true}
           metric={kpiStats.total}
           label={`Total Holidays (${selectedYear})`}
           icon="calendar"
-          trend="Statutory Roster"
+          trend="Annual Holiday Schedule"
+          onClick={() => handleKpiClick("all")}
         />
-        <KPITile
+        <KPITile hideSuffix={true}
           metric={kpiStats.upcoming}
           label="Upcoming Holidays"
           icon="trending-up"
-          trend="Balance of Year"
+          trend="Upcoming Scheduled Holidays"
+          onClick={() => handleKpiClick("upcoming")}
         />
-        <KPITile
+        <KPITile hideSuffix={true}
           metric={kpiStats.optional}
           label="Restricted / Optional"
           icon="check-circle"
-          trend="Floating Allowance"
+          trend="Optional Holidays"
+          onClick={() => handleKpiClick("optional")}
         />
-        <KPITile
+        <KPITile hideSuffix={true}
           metric={kpiStats.thisMonthCount}
           label="This Month Count"
           icon="clock"
           trend="Scheduled Days Off"
+          onClick={() => handleKpiClick("month")}
         />
       </div>
 
@@ -266,7 +297,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
           <div className="flex items-center gap-1 bg-surface2 p-1 rounded-lg border border-line text-xs font-medium">
             <button
               type="button"
-              onClick={() => setActiveView("monthly")}
+              onClick={() => handleViewChange("monthly")}
               className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 font-semibold ${
                 activeView === "monthly" ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"
               }`}
@@ -276,7 +307,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
             </button>
             <button
               type="button"
-              onClick={() => setActiveView("yearly")}
+              onClick={() => handleViewChange("yearly")}
               className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 font-semibold ${
                 activeView === "yearly" ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"
               }`}
@@ -286,7 +317,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
             </button>
             <button
               type="button"
-              onClick={() => setActiveView("list")}
+              onClick={() => handleViewChange("list")}
               className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 font-semibold ${
                 activeView === "list" ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"
               }`}
@@ -297,47 +328,61 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[170px]">
-              <Icon name="search" className="w-3.5 h-3.5 text-muted absolute left-2.5 top-2.5" />
-              <input
-                type="text"
-                placeholder="Search holiday..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-surface2 border border-line rounded-lg text-xs text-ink pl-8 pr-3 py-1.5 outline-none focus:border-accent"
-              />
-            </div>
-
-            <Select
-              size="sm"
+<select
+              
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="w-36"
+              className={`${selectClass} w-36`}
             >
               <option value="All">All Types</option>
               {HOLIDAY_TYPES.map(t => (
                 <option key={t} value={t}>{t}</option>
               ))}
-            </Select>
+            </select>
 
-            <Select
-              size="sm"
+            <select
+              
               value={filterLocation}
               onChange={(e) => setFilterLocation(e.target.value)}
-              className="w-40"
+              className={`${selectClass} w-40`}
             >
               <option value="All">All Locations</option>
               {APPLICABLE_LOCATIONS.map(loc => (
                 <option key={loc} value={loc}>{loc}</option>
               ))}
-            </Select>
+            </select>
           </div>
         </div>
       </div>
 
+            {activeView === "list" && kpiFilter !== "all" && (
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-line bg-surface2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+            <span>
+              {{
+                upcoming: "Upcoming Holidays",
+                optional: "Restricted / Optional Holidays",
+                month: "Current Month Holidays"
+              }[kpiFilter]}
+            </span>
+            <span className="text-muted">
+              ({displayedHolidays.length})
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleKpiClick("all")}
+            className="px-3 py-1 rounded-md border border-line bg-surface text-xs font-semibold text-ink"
+          >
+            Clear Filter
+          </button>
+        </div>
+      )}
+
       {/* 4. MAIN VIEWS */}
       {activeView === "monthly" && (
-        <div className="glass-card !p-4 border border-line flex flex-col gap-4">
+        <div className="glass-card !p-3 border border-line rounded-xl flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
             <div className="flex items-center gap-2">
               <button
@@ -361,7 +406,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
               </button>
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto text-[11px] font-semibold text-muted">
+            <div className="flex flex-wrap items-center gap-1 text-[11px] font-semibold text-muted">
               {MONTH_NAMES.map((name, idx) => (
                 <button
                   key={name}
@@ -377,7 +422,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-1.5 w-full min-w-0">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
               <div key={d} className="text-center font-bold text-muted text-xs uppercase py-1 border-b border-line">
                 {d}
@@ -393,14 +438,14 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
               return (
                 <>
                   {blanks.map(b => (
-                    <div key={`blank-${b}`} className="min-h-[85px] rounded-xl bg-surface2/20 border border-line/40 opacity-40" />
+                    <div key={`blank-${b}`} className="min-h-[72px] min-w-0 rounded-xl bg-surface2/20 border border-line/40 opacity-40" />
                   ))}
 
                   {days.map(d => {
                     const monthPadded = String(calendarMonth).padStart(2, '0');
                     const dayPadded = String(d).padStart(2, '0');
                     const dateStr = `${selectedYear}-${monthPadded}-${dayPadded}`;
-                    const holidaysOnDay = yearHolidays.filter(h => h.date === dateStr);
+                    const holidaysOnDay = displayedHolidays.filter(h => h.date === dateStr);
                     const isToday = dateStr === todayIso;
                     const dayOfWeekNum = new Date(selectedYear, calendarMonth - 1, d).getDay();
                     const isWeekend = dayOfWeekNum === 0 || dayOfWeekNum === 6;
@@ -408,11 +453,11 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
                     return (
                       <div
                         key={d}
-                        className={`min-h-[85px] rounded-xl p-2 border flex flex-col justify-between transition ${
+                        className={`min-h-[72px] min-w-0 rounded-lg p-1.5 border flex flex-col justify-start transition ${
                           isToday
                             ? "border-accent bg-accent/5 ring-1 ring-accent"
                             : holidaysOnDay.length > 0
-                            ? "border-purple-500/40 bg-purple-500/10"
+                            ? "border-accent/40 bg-accent/5"
                             : isWeekend
                             ? "border-line/60 bg-surface2/30"
                             : "border-line bg-surface"
@@ -430,7 +475,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
                               key={h.id}
                               type="button"
                               onClick={() => setViewingHoliday(h)}
-                              className="text-left p-1 rounded-md bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-[11px] font-semibold text-purple-200 truncate transition"
+                              className="text-left p-1 rounded-md bg-accent/10 hover:bg-accent/20 border border-accent/30 text-[11px] font-semibold text-ink truncate transition"
                             >
                               <div className="truncate">{h.name}</div>
                             </button>
@@ -450,7 +495,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {MONTH_NAMES.map((mName, mIdx) => {
             const mNum = mIdx + 1;
-            const mHolidays = yearHolidays.filter(h => parseInt(h.date.split("-")[1], 10) === mNum);
+            const mHolidays = displayedHolidays.filter(h => parseInt(h.date.split("-")[1], 10) === mNum);
 
             return (
               <div key={mName} className="glass-card !p-3 border border-line flex flex-col justify-between">
@@ -488,7 +533,7 @@ export const HolidayCalendarPanel = ({ currentUser, onTriggerToast }) => {
                 <div className="pt-2 mt-2 border-t border-line/40 text-right">
                   <button
                     type="button"
-                    onClick={() => { setCalendarMonth(mNum); setActiveView("monthly"); }}
+                    onClick={() => { setCalendarMonth(mNum); handleViewChange("monthly"); }}
                     className="text-[11px] text-accent hover:underline font-semibold"
                   >
                     Open Grid →

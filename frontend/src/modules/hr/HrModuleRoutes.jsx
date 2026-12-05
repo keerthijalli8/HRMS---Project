@@ -155,8 +155,8 @@ function HrShell() {
   }, [currentRoute, currentUser]);
 
   return (
-    <div className="mod-hr min-h-screen text-ink flex flex-col items-center">
-      <div className="w-full max-w-[1440px] px-4 md:px-6 py-2.5 flex flex-col md:flex-row gap-6">
+    <div className="mod-hr w-full min-h-screen text-ink flex flex-col items-start">
+      <div className="w-full max-w-[1440px] pl-0 pr-4 md:pr-6 py-2.5 flex flex-col md:flex-row gap-6">
         <Sidebar
           currentRoute={currentRoute}
           setCurrentRoute={navigateTo}

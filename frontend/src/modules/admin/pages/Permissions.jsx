@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { apiClient, getStoredToken } from "../../../api/index.js";
 import {
   Check,
   ChevronDown,
@@ -246,6 +247,29 @@ export default function Permissions() {
       ? targetId
       : selectedPerson?.role || "Employee";
 
+  const hasBackendSession = () => {
+    const t = getStoredToken();
+    return Boolean(t && !t.startsWith("hrms-test-only:"));
+  };
+
+  useEffect(() => {
+    if (!hasBackendSession()) return;
+    let active = true;
+    apiClient
+      .get("/v1/permissions")
+      .then((res) => {
+        if (!active || !res?.data || typeof res.data !== "object") return;
+        const permKey = targetType === "role" ? String(targetId).toUpperCase() : `USER:${targetId}`;
+        if (res.data[permKey]) {
+          setPermissionState(normalizePermissionState(res.data[permKey], selectedRole));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [targetType, targetId, selectedRole]);
+
   const selectTarget = async (type, id) => {
     setTargetType(type);
     setTargetId(id);
@@ -363,9 +387,18 @@ export default function Permissions() {
         keyFor(targetType, targetId),
         JSON.stringify(permissionState),
       );
-      setNotice("Permissions saved locally.");
+      if (hasBackendSession()) {
+        const roleKey = targetType === "role" ? String(targetId).toUpperCase() : `USER:${targetId}`;
+        await apiClient.put("/v1/permissions", {
+          roleKey,
+          permissions: permissionState,
+        });
+        setNotice("Permissions saved to database.");
+      } else {
+        setNotice("Permissions saved locally.");
+      }
     } catch {
-      setNotice("Unable to save permissions in this browser.");
+      setNotice("Unable to save permissions.");
     }
 
     setLoading(false);

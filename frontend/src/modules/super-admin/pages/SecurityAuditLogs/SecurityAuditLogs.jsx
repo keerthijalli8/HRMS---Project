@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { apiClient, getStoredToken } from "../../../../api/index.js";
 import {
   Activity,
   AlertTriangle,
@@ -22,6 +23,7 @@ import {
   XCircle
 } from "lucide-react";
 import "./SecurityAuditLogs.css";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const PAGE_SIZE = 6;
 
@@ -219,7 +221,35 @@ const escapeCsv = (value) =>
 
 export default function SecurityAuditLogs() {
   const [searchParams] = useSearchParams();
-  const [logs] = useState(initialLogs);
+  const [logs, setLogs] = useState(initialLogs);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith("hrms-test-only:")) return;
+    let active = true;
+    apiClient
+      .get("/v1/audit-logs")
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        const mapped = res.data.map((r, idx) => ({
+          id: r.id || idx + 1,
+          activity: r.action || "System Activity",
+          user: r.actor || r.actorId || "System",
+          module: r.module || "General",
+          category: r.category === "Security" ? "Security Alerts" : "Administrative Activities",
+          action: r.action,
+          date: new Date(r.createdAt || Date.now()).toLocaleString("en-IN"),
+          timestamp: r.createdAt || new Date().toISOString(),
+          ip: r.details?.ip || "127.0.0.1",
+          result: r.status || "Success",
+          severity: "Low",
+          details: r.summary || r.description || "",
+        }));
+        setLogs((prev) => [...mapped, ...prev.filter((p) => typeof p.id === "number")]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const requestedTab = searchParams.get("tab");
   const validTabs = TABS.map((tab) => tab.id);
   const initialTab = validTabs.includes(requestedTab) ? requestedTab : "overview";
@@ -379,20 +409,7 @@ export default function SecurityAuditLogs() {
       .map((row) => row.map(escapeCsv).join(","))
       .join("\r\n");
 
-    const blob = new Blob(["\uFEFF", csv], {
-      type: "text/csv;charset=utf-8;"
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "security-audit-logs.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return downloadAuthorizedCsv("security-audit-logs.csv", csv);
   };
 
   const renderTable = () => (

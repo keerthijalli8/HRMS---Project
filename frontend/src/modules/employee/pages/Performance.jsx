@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import {
   Target,
   MessageSquare,
@@ -60,6 +61,38 @@ export function Performance() {
   const [reviewDevGoals, setReviewDevGoals] = useState(INITIAL_PERFORMANCE.reviewCycle.developmentGoals);
   const [reviewLocked, setReviewLocked] = useState(false);
 
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    apiClient
+      .get('/v1/performance')
+      .then((res) => {
+        const latest = res?.data?.[0];
+        if (!active || !latest) return;
+        setPerfData((prev) => ({
+          ...prev,
+          goals: latest.goals?.length ? latest.goals : prev.goals,
+          feedback: latest.feedback?.length ? latest.feedback : prev.feedback,
+        }));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const persistPerformance = (nextGoals, nextFeedback, nextSelfReview) => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    apiClient
+      .post('/v1/performance', {
+        cycle: 'Q3 FY27',
+        goals: nextGoals,
+        feedback: nextFeedback,
+        selfReview: nextSelfReview,
+      })
+      .catch(() => {});
+  };
+
   const handleTabChange = (tabId) => {
     setSearchParams({ tab: tabId });
   };
@@ -79,10 +112,12 @@ export function Performance() {
       keyResults: goalKeyResults
     };
 
+    const nextGoals = [...perfData.goals, newG];
     setPerfData(prev => ({
       ...prev,
-      goals: [...prev.goals, newG]
+      goals: nextGoals
     }));
+    persistPerformance(nextGoals, perfData.feedback, undefined);
 
     setAddGoalDrawerOpen(false);
     setGoalTitle('');
@@ -103,10 +138,12 @@ export function Performance() {
       content: feedbackText
     };
 
+    const nextFeedback = [newFb, ...perfData.feedback];
     setPerfData(prev => ({
       ...prev,
-      feedback: [newFb, ...prev.feedback]
+      feedback: nextFeedback
     }));
+    persistPerformance(perfData.goals, nextFeedback, undefined);
 
     setFeedbackDrawerOpen(false);
     setFeedbackText('');
@@ -116,6 +153,13 @@ export function Performance() {
   const handleSubmitSelfReview = (e) => {
     e.preventDefault();
     setReviewLocked(true);
+    persistPerformance(perfData.goals, perfData.feedback, {
+      competencyScores,
+      achievements: reviewAchievements,
+      challenges: reviewChallenges,
+      developmentGoals: reviewDevGoals,
+      submittedAt: new Date().toISOString()
+    });
     showToast('Q3 Self-Review submitted to Priya Nair.', {
       duration: 300000, // 5 minutes Undo window (Section 19)
       undoLabel: 'Undo',

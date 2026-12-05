@@ -29,6 +29,10 @@ import { SegBar } from '../components/SegBar.jsx';
 import { PunchControl } from '../components/PunchControl.jsx';
 import { Drawer } from '../components/Drawer.jsx';
 import { LocationMap } from '../components/LocationMap.jsx';
+import { apiClient, getStoredToken } from '../../../api/index.js';
+import { attendanceService } from '../services/attendanceService.js';
+import { taskService } from '../services/taskService.js';
+import { leaveService } from '../services/leaveService.js';
 import {
   INITIAL_TASKS,
   INITIAL_LEAVE_BALANCES,
@@ -44,19 +48,87 @@ export function Overview() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [heroMapOpen, setHeroMapOpen] = useState(false);
+  const hasSession = Boolean(getStoredToken() && !getStoredToken().startsWith('hrms-test-only:'));
+
+  const [tasksList, setTasksList] = useState(() => (hasSession ? [] : INITIAL_TASKS));
+  const [leaveBalances, setLeaveBalances] = useState(() => (hasSession ? {
+    casual: { available: 0, total: 12 },
+    sick: { available: 0, total: 8 },
+    earned: { available: 0, total: 15 },
+    compoff: { available: 0, total: 2 },
+  } : INITIAL_LEAVE_BALANCES));
+  const [leaveRequests, setLeaveRequests] = useState([]);
+  const [holidaysList, setHolidaysList] = useState(() => (hasSession ? [] : INITIAL_HOLIDAYS));
+  const [attendanceHistory, setAttendanceHistory] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      taskService.getTasks().catch(() => null),
+      leaveService.getLeaveDashboardData({ delayMs: 0 }).catch(() => null),
+      attendanceService.getHistory().catch(() => null),
+      hasSession ? apiClient.get('/v1/holidays').catch(() => null) : Promise.resolve(null),
+    ]).then(([tasksRes, leaveRes, histRes, holRes]) => {
+      if (!active) return;
+      if (Array.isArray(tasksRes)) setTasksList(tasksRes);
+      if (leaveRes?.balances) setLeaveBalances(leaveRes.balances);
+      if (Array.isArray(leaveRes?.requests)) setLeaveRequests(leaveRes.requests);
+      if (Array.isArray(histRes)) setAttendanceHistory(histRes);
+      if (Array.isArray(holRes?.data)) {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const mappedHols = holRes.data.map((h) => {
+          const dStr = h.holidayDate || h.date || '';
+          const dt = dStr ? new Date(`${dStr}T12:00:00+05:30`) : new Date();
+          const daysRem = dStr ? Math.max(0, Math.ceil((dt.getTime() - Date.now()) / 86400000)) : 0;
+          return {
+            id: h.id,
+            name: h.title || h.name,
+            festivalName: h.title || h.festivalName || h.name,
+            date: dStr,
+            day: dt.toLocaleDateString('en-US', { weekday: 'short' }),
+            type: h.category || h.type || 'Public',
+            daysRemaining: daysRem,
+          };
+        }).filter((h) => !h.date || h.date >= todayIso);
+        setHolidaysList(mappedHols);
+      }
+    });
+    return () => { active = false; };
+  }, [hasSession, user?.employeeId]);
+
+  const nowMonthKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
+  const monthLabel = nowDate.toLocaleDateString('en-US', { month: 'long' });
+  const monthRecords = attendanceHistory.filter((h) => String(h.date || '').startsWith(nowMonthKey));
+  const presentDaysCount = monthRecords.filter((h) => Boolean(h.checkIn)).length || (todayData?.checkIn ? 1 : 0);
+  const lateDaysCount = monthRecords.filter((h) => h.evaluation?.flags?.includes('LATE') || h.evaluation?.isLate).length;
+  const approvedLeavesDays = leaveRequests
+    .filter((l) => l.status === 'Approved' && String(l.startDate || '').startsWith(nowMonthKey))
+    .reduce((sum, l) => sum + Number(l.days || 1), 0);
+  const pendingLeavesCount = leaveRequests.filter((l) => l.status === 'Pending').length;
+  const totalNetMin = monthRecords.reduce((sum, h) => sum + Number(h.evaluation?.netMinutes || 0), 0);
+  const avgNetMin = monthRecords.length ? Math.round(totalNetMin / monthRecords.length) : 0;
+  const avgWorkHoursDisplay = monthRecords.length ? formatDuration(avgNetMin) : '0h 00m';
+  const totalAvailableLeave = Number(
+    (leaveBalances.casual?.available || 0) +
+    (leaveBalances.sick?.available || 0) +
+    (leaveBalances.earned?.available || 0) +
+    (leaveBalances.compoff?.available || 0)
+  );
+  const pendingTasksCount = tasksList.filter((t) => String(t.status || '').toLowerCase() !== 'done').length;
 
   // Top 4 tasks due soon
-  const dueSoonTasks = INITIAL_TASKS.slice(0, 4);
+  const dueSoonTasks = tasksList.slice(0, 4);
 
   // Next 3 holidays
-  const upcomingHolidays = INITIAL_HOLIDAYS.slice(0, 3);
+  const upcomingHolidays = holidaysList.slice(0, 3);
 
   // Month attendance breakdown segments
+  const holidayOffCount = holidaysList.filter((h) => String(h.date || '').startsWith(nowMonthKey)).length;
   const monthSegments = [
-    { label: 'Present', value: 16, color: 'var(--good)' },
-    { label: 'Leave', value: 1, color: 'var(--accent2)' },
+    { label: 'Present', value: presentDaysCount, color: 'var(--good)' },
+    { label: 'Leave', value: approvedLeavesDays, color: 'var(--accent2)' },
     { label: 'Absent', value: 0, color: 'var(--bad)' },
-    { label: 'Holiday & Off', value: 6, color: 'var(--muted)' }
+    { label: 'Holiday & Off', value: holidayOffCount, color: 'var(--muted)' }
   ];
 
   return (
@@ -85,37 +157,37 @@ export function Overview() {
             </h2>
 
             <p className="text-[12.5px] text-muted leading-relaxed">
-              2 tasks due this week, 1 leave pending review, payslip for Oct is ready.
+              {pendingTasksCount} active {pendingTasksCount === 1 ? 'task' : 'tasks'}, {pendingLeavesCount} leave {pendingLeavesCount === 1 ? 'request' : 'requests'} pending review.
             </p>
 
             <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
               <Tag color="accent">{user?.department || 'Engineering'}</Tag>
               <Tag>{user?.shift || 'General 9:30 AM – 6:30 PM'}</Tag>
-              <Tag>Reports to Priya Nair</Tag>
+              {user?.managerName && <Tag>Reports to {user.managerName}</Tag>}
             </div>
           </div>
 
           {/* Right Hero Breakdown & Quick Actions */}
           <div className="p-3 sm:p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2.5">
             <div className="flex items-center justify-between text-[11.5px]">
-              <span className="font-semibold text-ink">November Attendance Progress</span>
-              <span className="text-muted font-mono">16 of 22 Working Days</span>
+              <span className="font-semibold text-ink">{monthLabel} Attendance Progress</span>
+              <span className="text-muted font-mono">{presentDaysCount} Recorded {presentDaysCount === 1 ? 'Day' : 'Days'}</span>
             </div>
 
             <SegBar segments={monthSegments} height={8} label="Monthly attendance breakdown" />
 
             <div className="flex items-center justify-between text-[10.5px] text-muted flex-wrap gap-2">
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-good" /> 16 Present
+                <span className="w-1.5 h-1.5 rounded-full bg-good" /> {presentDaysCount} Present
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent2" /> 1 Leave
+                <span className="w-1.5 h-1.5 rounded-full bg-accent2" /> {approvedLeavesDays} Leave
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-bad" /> 0 Absent
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-muted" /> 6 Holidays / Off
+                <span className="w-1.5 h-1.5 rounded-full bg-muted" /> {holidayOffCount} Holidays
               </span>
             </div>
 
@@ -175,8 +247,8 @@ export function Overview() {
       >
         <KpiTile
           label="Present Days"
-          value="16"
-          delta="+2 days"
+          value={String(presentDaysCount)}
+          delta={todayData?.checkIn ? 'Checked in today' : 'Not punched'}
           isPositive={true}
           subtext="this month"
           icon={CheckCircle2}
@@ -195,28 +267,28 @@ export function Overview() {
         />
         <KpiTile
           label="Leave Balance"
-          value="26.5"
+          value={String(totalAvailableLeave)}
           delta="Days total"
-          subtext="7 CL, 8 SL, 12 EL"
+          subtext={`${leaveBalances.casual?.available ?? 0} CL, ${leaveBalances.sick?.available ?? 0} SL, ${leaveBalances.earned?.available ?? 0} EL`}
           icon={CalendarDays}
           to="/employee/leave"
           onClick={() => navigate('/employee/leave')}
         />
         <KpiTile
           label="Pending Tasks"
-          value="5"
-          delta="2 due soon"
-          isPositive={false}
-          subtext="1 in review"
+          value={String(pendingTasksCount)}
+          delta={`${tasksList.length} total`}
+          isPositive={pendingTasksCount === 0}
+          subtext="live tracker"
           icon={CheckSquare}
           to="/employee/tasks"
           onClick={() => navigate('/employee/tasks')}
         />
         <KpiTile
           label="Late Marks"
-          value="1 / 3"
-          delta="2 free left"
-          isPositive={true}
+          value={`${lateDaysCount} / 3`}
+          delta={`${Math.max(0, 3 - lateDaysCount)} free left`}
+          isPositive={lateDaysCount < 3}
           subtext="grace active"
           icon={AlertTriangle}
           to="/employee/attendance"
@@ -225,15 +297,10 @@ export function Overview() {
         <KpiTile
           label="Avg Work Hours"
           valueClassName="text-[clamp(15px,1.2vw,19px)]"
-          value={
-            <span className="inline-flex flex-wrap items-baseline gap-x-1 leading-tight">
-              <span>8h 24m</span>
-              <span className="text-[11px] xl:text-[12px] text-muted font-mono font-semibold">18s</span>
-            </span>
-          }
-          delta="+24m 18s"
-          isPositive={true}
-          subtext="daily target 8h"
+          value={avgWorkHoursDisplay}
+          delta="8h target"
+          isPositive={avgNetMin >= 480 || monthRecords.length === 0}
+          subtext="month average"
           icon={Clock}
           to="/employee/attendance"
           onClick={() => navigate('/employee/attendance')}
@@ -314,12 +381,12 @@ export function Overview() {
             <div className="flex justify-between text-[12px] mb-1">
               <span className="text-ink font-medium">Casual Leave (CL)</span>
               <span className="text-muted font-mono">
-                {INITIAL_LEAVE_BALANCES.casual.available} of {INITIAL_LEAVE_BALANCES.casual.total} left
+                {leaveBalances.casual?.available ?? 0} of {leaveBalances.casual?.total ?? 12} left
               </span>
             </div>
             <Progress
-              value={INITIAL_LEAVE_BALANCES.casual.available}
-              max={INITIAL_LEAVE_BALANCES.casual.total}
+              value={leaveBalances.casual?.available ?? 0}
+              max={leaveBalances.casual?.total ?? 12}
               height={6}
             />
           </div>
@@ -328,12 +395,12 @@ export function Overview() {
             <div className="flex justify-between text-[12px] mb-1">
               <span className="text-ink font-medium">Sick Leave (SL)</span>
               <span className="text-muted font-mono">
-                {INITIAL_LEAVE_BALANCES.sick.available} of {INITIAL_LEAVE_BALANCES.sick.total} left
+                {leaveBalances.sick?.available ?? 0} of {leaveBalances.sick?.total ?? 8} left
               </span>
             </div>
             <Progress
-              value={INITIAL_LEAVE_BALANCES.sick.available}
-              max={INITIAL_LEAVE_BALANCES.sick.total}
+              value={leaveBalances.sick?.available ?? 0}
+              max={leaveBalances.sick?.total ?? 8}
               height={6}
             />
           </div>
@@ -342,12 +409,12 @@ export function Overview() {
             <div className="flex justify-between text-[12px] mb-1">
               <span className="text-ink font-medium">Earned Leave (EL)</span>
               <span className="text-muted font-mono">
-                {INITIAL_LEAVE_BALANCES.earned.available} of {INITIAL_LEAVE_BALANCES.earned.total} left
+                {leaveBalances.earned?.available ?? 0} of {leaveBalances.earned?.total ?? 15} left
               </span>
             </div>
             <Progress
-              value={INITIAL_LEAVE_BALANCES.earned.available}
-              max={INITIAL_LEAVE_BALANCES.earned.total}
+              value={leaveBalances.earned?.available ?? 0}
+              max={leaveBalances.earned?.total ?? 15}
               height={6}
             />
           </div>
@@ -356,12 +423,12 @@ export function Overview() {
             <div className="flex justify-between text-[12px] mb-1">
               <span className="text-ink font-medium">Comp-off (CO)</span>
               <span className="text-muted font-mono">
-                {INITIAL_LEAVE_BALANCES.compoff.available} days
+                {leaveBalances.compoff?.available ?? 0} days
               </span>
             </div>
             <Progress
-              value={INITIAL_LEAVE_BALANCES.compoff.available}
-              max={2}
+              value={leaveBalances.compoff?.available ?? 0}
+              max={Math.max(2, leaveBalances.compoff?.total ?? 2)}
               height={6}
             />
           </div>

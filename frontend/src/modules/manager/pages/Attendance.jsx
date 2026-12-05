@@ -59,7 +59,17 @@ export default function Attendance({
   const [filterStatus, setFilterStatus] = useState('all');
   const [teamFilter, setTeamFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
-  const DATES = ['3 Nov 2026', '4 Nov 2026', '5 Nov 2026', '6 Nov 2026 (Today)', '7 Nov 2026'];
+  const DATES = React.useMemo(() => {
+    const list = [];
+    const base = new Date();
+    for (let offset = -3; offset <= 1; offset += 1) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + offset);
+      const label = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      list.push(offset === 0 ? `${label} (Today)` : label);
+    }
+    return list;
+  }, []);
   const [dateIdx, setDateIdx] = useState(3);
   const selectedDate = DATES[dateIdx];
 

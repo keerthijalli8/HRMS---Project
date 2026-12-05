@@ -18,18 +18,67 @@ import {
   loadAttendanceStore,
   saveAttendanceStore,
   subscribeAttendanceStore,
+  syncAttendanceFromApi,
   checkIn as logCheckIn,
   checkOut as logCheckOut,
   startBreak as logStartBreak,
   endBreak as logEndBreak
 } from './attendanceLog.js';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { employeeData } from '../data/mockData.js';
+import { loadEmployees, syncEmployeesFromApi } from './employeeStore.js';
 import { isHolidayDate, getHolidayByDate } from './holidayStore.js';
 import { loadWfhRequests, saveWfhRequests, subscribeWorkMode } from './wfoWfhStore.js';
 
 const REGULARIZATION_KEY = "hrms_regularization_requests_v1";
 const AUDIT_LOG_KEY = "hrms_attendance_audit_log_v1";
 const ATTENDANCE_EVENT = "hrms_attendance_service_updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+function getAllActiveEmployees() {
+  const loaded = loadEmployees();
+  return Array.isArray(loaded) && loaded.length ? loaded : employeeData;
+}
+
+export async function syncAttendanceServiceFromApi(dateKey = null) {
+  if (!hasBackendSession()) return;
+  try {
+    await Promise.all([
+      syncEmployeesFromApi(),
+      syncAttendanceFromApi(dateKey),
+      apiClient.get("/v1/attendance/regularizations").then((res) => {
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const emps = new Map(getAllActiveEmployees().map((e) => [e.id, e]));
+        const mapped = rows.map((r) => {
+          const emp = emps.get(r.employeeId);
+          return {
+            id: r.id,
+            employeeId: r.employeeId,
+            employeeName: emp?.name || r.employeeId,
+            dept: emp?.dept || emp?.department || "General",
+            dateKey: r.workDate,
+            requestedIn: r.correctedCheckIn || "--",
+            requestedOut: r.correctedCheckOut || "--",
+            reason: r.reason || "",
+            status: r.status || "Pending",
+            createdAt: r.createdAt || new Date().toISOString(),
+            reviewedBy: r.reviewedBy || null,
+            reviewedAt: null,
+            comment: r.reviewComment || null,
+          };
+        });
+        saveRegularizationRequests(mapped);
+      }).catch(() => {}),
+    ]);
+    notifyAttendanceServiceUpdated();
+  } catch (err) {
+    console.warn("syncAttendanceServiceFromApi failed:", err);
+  }
+}
 
 // 9 Hours target in ms
 export const NINE_HOURS_MS = WORK_HOURS * 60 * 60 * 1000;
@@ -464,18 +513,18 @@ export function getTeamAttendance({ date, filters = {}, viewer }) {
   const effective = getEffectiveDayRecords(dateKey);
   const auditLog = loadAttendanceAuditLog();
 
-  // Get full employee list
-  const allEmps = employeeData.map(e => ({
+  // Get full employee list (synced from PostgreSQL)
+  const allEmps = getAllActiveEmployees().map(e => ({
     id: e.id,
     employeeId: e.id,
     name: e.name,
     email: e.email,
-    dept: e.dept || "General",
-    role: e.role || "Employee",
+    dept: e.dept || e.department || "General",
+    role: e.role || e.designation || "Employee",
     companyId: e.companyId || "NEX-IND",
     mgr: e.mgr || "",
     avatarUrl: e.avatarUrl || null,
-    location: "Hyderabad"
+    location: e.location || "Hyderabad"
   }));
 
   // Scoping: Manager sees only reporting team by default, HR/Admin see everyone
@@ -756,6 +805,16 @@ export function requestRegularization({ user, date, checkInTime, checkOutTime, r
   list.unshift(newReq);
   saveRegularizationRequests(list);
 
+  if (hasBackendSession()) {
+    apiClient.post("/v1/attendance/regularizations", {
+      workDate: date,
+      issueType: "Attendance Regularization",
+      correctedCheckIn: checkInTime || "09:00 AM",
+      correctedCheckOut: checkOutTime || "06:00 PM",
+      reason: reason.trim(),
+    }).catch((err) => console.warn("Failed to submit HR regularization to PostgreSQL:", err));
+  }
+
   return { ok: true, id, message: "Regularization request submitted for manager approval." };
 }
 
@@ -806,6 +865,12 @@ export function approveRegularization(requestId, reviewer, comment = "") {
   } catch (e) {}
 
   notifyAttendanceServiceUpdated();
+  if (hasBackendSession() && String(requestId).startsWith("REG_")) {
+    apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(requestId)}`, {
+      status: "Approved",
+      comment,
+    }).catch((err) => console.warn("Failed to persist HR regularization approval:", err));
+  }
   return { ok: true, message: `Approved regularization for ${req.employeeName}` };
 }
 
@@ -821,6 +886,12 @@ export function rejectRegularization(requestId, reviewer, comment = "") {
 
   saveRegularizationRequests(list);
   notifyAttendanceServiceUpdated();
+  if (hasBackendSession() && String(requestId).startsWith("REG_")) {
+    apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(requestId)}`, {
+      status: "Rejected",
+      comment,
+    }).catch((err) => console.warn("Failed to persist HR regularization rejection:", err));
+  }
   return { ok: true, message: `Rejected regularization request ${requestId}` };
 }
 
@@ -837,7 +908,7 @@ export function updateAttendanceManual({ employeeId, dateKey, checkInTime, check
   const oldRec = store[dateKey][employeeId] || null;
   const oldVal = oldRec ? `${oldRec.status || 'Active'} (${oldRec.sessions?.[0]?.in ? formatKolkataTime(oldRec.sessions[0].in) : '--'} - ${oldRec.sessions?.[0]?.out ? formatKolkataTime(oldRec.sessions[0].out) : '--'})` : "No Record / Absent";
 
-  const targetEmp = employeeData.find(e => e.id === employeeId);
+  const targetEmp = getAllActiveEmployees().find(e => e.id === employeeId);
   const name = targetEmp?.name || "Employee";
   const dept = targetEmp?.dept || "General";
 
@@ -904,7 +975,7 @@ export function bulkMarkAttendance({ employeeIds = [], dateKey, status = "Presen
   const auditList = loadAttendanceAuditLog();
 
   employeeIds.forEach(id => {
-    const targetEmp = employeeData.find(e => e.id === id);
+    const targetEmp = getAllActiveEmployees().find(e => e.id === id);
     const name = targetEmp?.name || id;
     const dept = targetEmp?.dept || "General";
 
@@ -969,13 +1040,14 @@ export function getMonthlyMatrix({ year, month, viewer }) {
   const todayKey = getKolkataDateKey();
 
   const isManager = isManagerRole(viewer) && !isHRorAdmin(viewer);
-  let emps = employeeData;
+  const allActive = getAllActiveEmployees();
+  let emps = allActive;
   if (isManager) {
     const viewerName = viewer?.name || "";
     const viewerId = viewer?.employeeId || viewer?.id || "";
-    emps = employeeData.filter(e => e.mgr === viewerName || e.mgr === viewerId || e.id === viewerId);
+    emps = allActive.filter(e => e.mgr === viewerName || e.mgr === viewerId || e.id === viewerId);
     if (emps.length <= 1 && viewer?.dept) {
-      emps = employeeData.filter(e => e.dept === viewer.dept);
+      emps = allActive.filter(e => e.dept === viewer.dept);
     }
   }
 
@@ -1116,7 +1188,7 @@ export function getPendingApprovalsCount(viewer) {
     const viewerName = viewer?.name || "";
     const viewerId = viewer?.employeeId || viewer?.id || "";
     const reportingIds = new Set(
-      employeeData.filter(e => e.mgr === viewerName || e.mgr === viewerId).map(e => e.id)
+      getAllActiveEmployees().filter(e => e.mgr === viewerName || e.mgr === viewerId).map(e => e.id)
     );
     if (reportingIds.size > 0) {
       pendingReg = pendingReg.filter(r => reportingIds.has(r.employeeId));
@@ -1242,7 +1314,7 @@ export function getDepartmentsSummary(date, viewer) {
 
   const departmentCards = visibleDepts.map(dept => {
     // All employees in this department
-    const deptEmps = employeeData.filter(e =>
+    const deptEmps = getAllActiveEmployees().filter(e =>
       (e.dept || e.department || "").toLowerCase() === dept.name.toLowerCase() ||
       (e.dept || e.department || "").toLowerCase() === dept.id.toLowerCase()
     );
@@ -1374,7 +1446,7 @@ export function getDepartmentAttendance(departmentId, date, filters = {}, page =
   const auditLog = loadAttendanceAuditLog();
 
   // Department employees
-  const deptEmps = employeeData.filter(e =>
+  const deptEmps = getAllActiveEmployees().filter(e =>
     (e.dept || e.department || "").toLowerCase() === dept.name.toLowerCase() ||
     (e.dept || e.department || "").toLowerCase() === dept.id.toLowerCase()
   );
@@ -1618,7 +1690,7 @@ export function getDepartmentRequests(departmentId) {
   );
 
   const deptEmpIds = new Set(
-    employeeData
+    getAllActiveEmployees()
       .filter(e => (e.dept || e.department || "").toLowerCase() === dept.name.toLowerCase())
       .map(e => e.id)
   );

@@ -14,7 +14,7 @@ export const TeamDepartmentsPage = ({
   onTriggerToast
 }) => {
   const todayKey = useMemo(() => getKolkataDateKey(), []);
-  const [searchTerm, setSearchTerm] = useState("");
+
   const [viewMode, setViewMode] = useState("grid"); // "grid" | "list"
 
   // Fetch summary data for selected date
@@ -23,16 +23,6 @@ export const TeamDepartmentsPage = ({
   }, [selectedDate, currentUser]);
 
   const { overall = {}, departments = [] } = summaryData;
-
-  // Filter departments by search
-  const filteredDepartments = useMemo(() => {
-    if (!searchTerm.trim()) return departments;
-    const q = searchTerm.trim().toLowerCase();
-    return departments.filter(d =>
-      d.name.toLowerCase().includes(q) ||
-      (d.head?.name || "").toLowerCase().includes(q)
-    );
-  }, [departments, searchTerm]);
 
   // Date steppers
   const handlePrevDay = () => {
@@ -67,7 +57,7 @@ export const TeamDepartmentsPage = ({
       "Status"
     ];
 
-    const rows = filteredDepartments.map(d => [
+    const rows = departments.map(d => [
       `"${d.name}"`,
       `"${d.head?.name || 'Unassigned'}"`,
       d.totalEmployees,
@@ -88,17 +78,17 @@ export const TeamDepartmentsPage = ({
     a.setAttribute("download", `departments-attendance-summary-${selectedDate}.csv`);
     document.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
-    onTriggerToast?.(`Exported summary for ${filteredDepartments.length} departments.`);
+    document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    onTriggerToast?.(`Exported summary for ${departments.length} departments.`);
   };
 
   return (
-    <div className="flex flex-col gap-4 w-full">
+    <div className="flex flex-col gap-3 w-full min-w-0">
       {/* ================= 1. TOP BAR ================= */}
-      <div className="glass-card !p-3.5 border border-line rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-md">
+      <div className="glass-card !p-3 border border-line rounded-xl" style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "12px", width: "100%" }}>
         {/* Left: Date Picker with Prev/Next Day Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center bg-surface2/60 border border-line rounded-xl p-0.5">
+          <div className="inline-flex items-center bg-surface2/60 border border-line rounded-lg p-0.5">
             <button
               type="button"
               onClick={handlePrevDay}
@@ -107,7 +97,7 @@ export const TeamDepartmentsPage = ({
             >
               <Icon name="chevron-left" className="w-4 h-4 text-inherit" />
             </button>
-            <div className="px-3 py-1 text-xs font-bold text-ink flex items-center gap-1.5 min-w-[140px] justify-center">
+            <div className="px-3 h-8 text-xs font-semibold text-ink flex items-center gap-1.5 whitespace-nowrap justify-center">
               <Icon name="calendar" className="w-3.5 h-3.5 text-accent" />
               <span>{formatDisplayDate(selectedDate)}</span>
             </div>
@@ -137,42 +127,20 @@ export const TeamDepartmentsPage = ({
             max={todayKey}
             value={selectedDate}
             onChange={(e) => e.target.value && onDateChange(e.target.value)}
-            className="px-2.5 py-1 bg-surface2/40 border border-line rounded-xl text-xs text-ink focus:outline-none focus:border-accent cursor-pointer"
+            className="h-9 px-2.5 bg-surface2/40 border border-line rounded-lg text-xs text-ink focus:outline-none focus:border-accent cursor-pointer"
             aria-label="Select specific date"
           />
         </div>
 
-        {/* Right: Search + View Mode + Export Button */}
+        {/* Right: View Mode and Export */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Search box */}
-          <div className="relative min-w-[200px] sm:min-w-[240px] flex-1 sm:flex-initial">
-            <Icon name="search" className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search department..."
-              className="w-full pl-8 pr-7 py-1.5 bg-surface2/50 border border-line rounded-xl text-xs text-ink placeholder:text-muted focus:outline-none focus:border-accent transition"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-0.5 rounded cursor-pointer"
-                aria-label="Clear search"
-              >
-                <Icon name="x" className="w-3 h-3 text-inherit" />
-              </button>
-            )}
-          </div>
-
           {/* View Mode Toggle */}
-          <div className="inline-flex items-center p-0.5 bg-surface2/50 border border-line rounded-xl text-xs">
+          <div className="inline-flex items-center gap-1 p-0.5 bg-surface2/50 border border-line rounded-lg text-xs">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
               aria-label="Grid view"
-              className={`p-1.5 rounded-lg transition cursor-pointer ${
+              className={`h-8 w-8 inline-flex items-center justify-center rounded-md transition cursor-pointer ${
                 viewMode === "grid" ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"
               }`}
             >
@@ -182,7 +150,7 @@ export const TeamDepartmentsPage = ({
               type="button"
               onClick={() => setViewMode("list")}
               aria-label="List view"
-              className={`p-1.5 rounded-lg transition cursor-pointer ${
+              className={`h-8 w-8 inline-flex items-center justify-center rounded-md transition cursor-pointer ${
                 viewMode === "list" ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"
               }`}
             >
@@ -194,7 +162,7 @@ export const TeamDepartmentsPage = ({
           <button
             type="button"
             onClick={handleExportSummary}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface2/60 border border-line hover:border-accent/40 text-xs font-semibold text-ink hover:text-accent transition cursor-pointer shadow-sm"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-surface2/60 border border-line hover:border-accent text-xs font-semibold text-ink hover:text-accent transition cursor-pointer whitespace-nowrap"
           >
             <Icon name="download" className="w-3.5 h-3.5 text-inherit" />
             <span>Export</span>
@@ -205,29 +173,34 @@ export const TeamDepartmentsPage = ({
       {/* ================= 2. OVERALL SUMMARY STRIP ================= */}
       <DepartmentSummaryStrip overall={overall} />
 
-      {/* ================= 3. DEPARTMENTS GRID / LIST ================= */}
-      {filteredDepartments.length === 0 ? (
-        <div className="glass-card !p-10 border border-line rounded-2xl flex flex-col items-center justify-center text-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-surface2/60 border border-line flex items-center justify-center text-muted">
-            <Icon name="search" className="w-6 h-6 text-muted" />
+      {/* Department Attendance Heading */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <h3 className="font-display font-semibold text-sm text-ink">
+          Department Attendance
+        </h3>
+        <span className="text-xs font-medium text-muted">
+          {departments.length} Departments
+        </span>
+      </div>
+
+      {/* Department Grid / List */}
+      {departments.length === 0 ? (
+        <div className="glass-card !p-8 border border-line rounded-xl flex flex-col items-center justify-center text-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-surface2 border border-line flex items-center justify-center">
+            <Icon name="users" className="w-5 h-5 text-muted" />
           </div>
           <div>
-            <h4 className="font-display font-bold text-base text-ink">No departments found</h4>
-            <p className="text-xs text-muted mt-1 max-w-sm">
-              No department matching "{searchTerm}" was found. Try clearing your search term.
+            <h4 className="font-display font-semibold text-sm text-ink">
+              No departments available
+            </h4>
+            <p className="text-xs text-muted mt-1">
+              No department attendance records are available for the selected date.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setSearchTerm("")}
-            className="px-3.5 py-1.5 rounded-xl bg-accent text-on-accent text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-          >
-            Clear Search
-          </button>
         </div>
-      ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredDepartments.map(dept => (
+) : viewMode === "grid" ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-stretch w-full min-w-0">
+          {departments.map(dept => (
             <DepartmentCard
               key={dept.id}
               department={dept}
@@ -237,7 +210,7 @@ export const TeamDepartmentsPage = ({
         </div>
       ) : (
         /* List View */
-        <div className="glass-card !p-2 border border-line rounded-2xl overflow-hidden shadow-md">
+        <div className="glass-card !p-3 border border-line rounded-xl min-w-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-surface2/40 text-muted uppercase tracking-wider text-[10px] border-b border-line">
@@ -255,7 +228,7 @@ export const TeamDepartmentsPage = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/40">
-                {filteredDepartments.map(dept => (
+                {departments.map(dept => (
                   <tr
                     key={dept.id}
                     onClick={() => onSelectDepartment(dept.id)}

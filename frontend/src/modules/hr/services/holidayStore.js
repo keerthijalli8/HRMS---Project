@@ -5,8 +5,44 @@
  * Ready for future FastAPI + PostgreSQL REST endpoints.
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
+
 const STORAGE_KEY = "hrms_holidays_v1";
 const EVENT_NAME = "hrms_holidays_updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncHolidaysFromApi() {
+  if (!hasBackendSession()) return loadHolidays();
+  try {
+    const res = await apiClient.get("/v1/holidays");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadHolidays();
+    const mapped = rows.map((h) => ({
+      id: h.id,
+      name: h.title || h.name,
+      date: h.holidayDate || h.date,
+      year: Number(String(h.holidayDate || h.date || "2026").slice(0, 4)) || 2026,
+      dayOfWeek: getDayOfWeek(h.holidayDate || h.date),
+      type: h.category || "Festival",
+      category: h.category || "Public Holiday",
+      location: h.location || "All India",
+      departments: ["All Departments"],
+      description: "",
+      isOptional: String(h.category || "").toLowerCase().includes("optional"),
+      repeatAnnually: false,
+      status: "Active"
+    }));
+    saveHolidays(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync holidays from PostgreSQL:", e);
+    return loadHolidays();
+  }
+}
 
 // Standard Holiday Types & Categories
 export const HOLIDAY_TYPES = [
@@ -710,6 +746,25 @@ export function addHoliday(holidayData) {
   const updated = [...list, newHoliday].sort((a, b) => a.date.localeCompare(b.date));
   saveHolidays(updated);
 
+  if (hasBackendSession()) {
+    apiClient
+      .post("/v1/holidays", {
+        title: newHoliday.name,
+        holidayDate: newHoliday.date,
+        category: newHoliday.type || newHoliday.category || "Public",
+        location: newHoliday.location || "All Locations"
+      })
+      .then((res) => {
+        if (res?.id) {
+          const synced = loadHolidays().map((item) =>
+            item.id === newHoliday.id ? { ...item, id: res.id } : item
+          );
+          saveHolidays(synced);
+        }
+      })
+      .catch((err) => console.warn("Failed to persist holiday:", err));
+  }
+
   return { ok: true, holiday: newHoliday };
 }
 
@@ -747,6 +802,9 @@ export function deleteHoliday(id) {
   const list = loadHolidays();
   const updated = list.filter(h => h.id !== id);
   saveHolidays(updated);
+  if (hasBackendSession() && String(id).startsWith("HOL_")) {
+    apiClient.delete(`/v1/holidays/${encodeURIComponent(id)}`).catch(() => {});
+  }
   return true;
 }
 

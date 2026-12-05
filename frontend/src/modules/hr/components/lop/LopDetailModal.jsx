@@ -11,8 +11,8 @@ export const LopDetailModal = ({ record, onClose }) => {
   const isRejected = record.status === "Rejected";
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="glass-card max-w-2xl w-full !p-6 border border-line relative animate-in fade-in duration-200">
+    <div className="lop-detail-panel fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+      <div className="glass-card max-w-2xl w-full !p-3 border border-line relative">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line/60 pb-3">
           <div className="flex items-center gap-3">
@@ -24,7 +24,7 @@ export const LopDetailModal = ({ record, onClose }) => {
                 <h3 className="font-bold text-ink text-base">{record.id}</h3>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
                   isApproved ? "bg-good/15 text-good border-good/30" :
-                  isPending ? "bg-accent2/20 text-accent2 border-accent2/40" :
+                  isPending ? "bg-amber-500/10 text-amber-300 border-amber-500/30" :
                   isRejected ? "bg-bad/15 text-bad border-bad/30" :
                   "bg-surface2 text-muted border-line"
                 }`}>
@@ -46,7 +46,7 @@ export const LopDetailModal = ({ record, onClose }) => {
         </div>
 
         {/* Content Body */}
-        <div className="flex flex-col gap-4 py-4 text-xs font-data">
+        <div className="flex flex-col gap-3 py-4 text-xs font-data">
           {/* Employee Card (ప్రొఫెషనల్ లుక్ కోసం పిక్చర్ పూర్తిగా తొలగించబడింది) */}
           <div className="p-3.5 rounded-xl bg-surface2/40 border border-line/60 flex items-center justify-between">
             <div>
@@ -56,7 +56,7 @@ export const LopDetailModal = ({ record, onClose }) => {
               </div>
             </div>
             <div className="text-right">
-              <span className="text-[10.5px] text-muted block">Daily Salary Rate:</span>
+              <span className="text-[11px] text-muted block">Daily Salary Rate:</span>
               <strong className="text-ink text-sm font-num">{formatCurrency(record.dailyRate)}</strong>
             </div>
           </div>
@@ -64,19 +64,19 @@ export const LopDetailModal = ({ record, onClose }) => {
           {/* LOP Details Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-xl bg-surface/40 border border-line/60">
-              <span className="text-muted text-[10.5px] block">From Date</span>
+              <span className="text-muted text-[11px] block">From Date</span>
               <strong className="text-ink font-semibold">{record.fromDate}</strong>
             </div>
             <div className="p-3 rounded-xl bg-surface/40 border border-line/60">
-              <span className="text-muted text-[10.5px] block">To Date</span>
+              <span className="text-muted text-[11px] block">To Date</span>
               <strong className="text-ink font-semibold">{record.toDate}</strong>
             </div>
             <div className="p-3 rounded-xl bg-surface/40 border border-line/60">
-              <span className="text-muted text-[10.5px] block">LOP Type</span>
+              <span className="text-muted text-[11px] block">LOP Type</span>
               <strong className="text-ink font-semibold">{record.lopType}</strong>
             </div>
             <div className="p-3 rounded-xl bg-surface/40 border border-line/60">
-              <span className="text-muted text-[10.5px] block">Working Days</span>
+              <span className="text-muted text-[11px] block">Working Days</span>
               <strong className="text-ink font-num font-bold text-sm">{record.lopDays} Days</strong>
             </div>
           </div>

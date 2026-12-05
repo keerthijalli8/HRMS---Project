@@ -4,298 +4,512 @@ import { Icon } from '../components/Icon.jsx';
 import { WorkModeSettingsModal } from '../components/wfo/WorkModeSettingsModal.jsx';
 import { loadWorkModeSettings, subscribeWorkMode } from '../services/wfoWfhStore.js';
 import { loadAuditSettings, saveAuditSettings } from '../services/auditService.js';
-import { ThemeToggleButton } from '../../../components/ThemeToggleButton.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 
-export const SettingsView = ({ currentUser, onTriggerToast }) => {
-  const { theme } = useTheme();
-  const [isWfoModalOpen, setIsWfoModalOpen] = useState(false);
-  const [workSettings, setWorkSettings] = useState(() => loadWorkModeSettings());
-  const [auditSettings, setAuditSettings] = useState(() => loadAuditSettings());
-  const [hasAuditChanges, setHasAuditChanges] = useState(false);
+const panel =
+  'glass-card !p-3 !rounded-xl w-full min-w-0';
 
-  useEffect(() => {
-    const unsub = subscribeWorkMode(() => setWorkSettings(loadWorkModeSettings()));
-    return unsub;
-  }, []);
+const inner =
+  'rounded-lg border border-line bg-surface2/40 p-3 min-w-0';
 
-  const handleToggleCategory = (catKey) => {
+const categories = [
+  [
+    'Sessions',
+    'Sessions & Authentication',
+    'Login, logout and session changes'
+  ],
+  [
+    'Attendance',
+    'Attendance & Roster',
+    'Check-in, check-out, breaks and WFH'
+  ],
+  [
+    'Data changes',
+    'Data Modifications',
+    'Employee, payroll and task changes'
+  ],
+  [
+    'Approvals',
+    'Approvals & Sign-offs',
+    'Leave, bonus and task approvals'
+  ],
+  [
+    'Files',
+    'Documents & Files',
+    'Uploads, downloads and document access'
+  ],
+  [
+    'Sensitive',
+    'Sensitive Data Access',
+    'Salary and confidential profile access'
+  ]
+];
+
+function SectionTitle({ icon, children }) {
+  return (
+    <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+      <Icon
+        name={icon}
+        className="w-4 h-4 text-accent shrink-0"
+      />
+      {children}
+    </h3>
+  );
+}
+
+function DetailRow({ label, value }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 border-b border-line last:border-b-0">
+      <span className="text-xs text-muted">
+        {label}
+      </span>
+
+      <span className="text-xs font-semibold text-ink break-words">
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function ToggleRow({
+  title,
+  description,
+  checked,
+  onChange
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface2/40 px-3 py-2 cursor-pointer hover:border-accent">
+
+      <span className="min-w-0">
+        <span className="block text-xs font-semibold text-ink">
+          {title}
+        </span>
+
+        <span className="block text-xs text-muted mt-1">
+          {description}
+        </span>
+      </span>
+
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="w-4 h-4 shrink-0 cursor-pointer"
+        style={{
+          accentColor: 'var(--accent)'
+        }}
+      />
+
+    </label>
+  );
+}
+
+export const SettingsView = ({
+  currentUser,
+  onTriggerToast
+}) => {
+
+  const { theme, setTheme } = useTheme();
+
+  const [isWfoModalOpen, setIsWfoModalOpen] =
+    useState(false);
+
+  const [workSettings, setWorkSettings] =
+    useState(loadWorkModeSettings);
+
+  const [auditSettings, setAuditSettings] =
+    useState(loadAuditSettings);
+
+  const [hasAuditChanges, setHasAuditChanges] =
+    useState(false);
+
+  useEffect(
+    () => subscribeWorkMode(
+      () => setWorkSettings(loadWorkModeSettings())
+    ),
+    []
+  );
+
+  const updateAudit = (key, value) => {
+    setAuditSettings(prev => ({
+      ...prev,
+      [key]: value
+    }));
+
+    setHasAuditChanges(true);
+  };
+
+  const toggleCategory = key => {
     setAuditSettings(prev => ({
       ...prev,
       enabledCategories: {
         ...prev.enabledCategories,
-        [catKey]: !prev.enabledCategories[catKey]
+        [key]: prev.enabledCategories?.[key] === false
       }
     }));
+
     setHasAuditChanges(true);
   };
 
-  const handleToggleNav = () => {
-    setAuditSettings(prev => ({
-      ...prev,
-      trackNavigation: !prev.trackNavigation
-    }));
-    setHasAuditChanges(true);
-  };
+  const saveAudit = () => {
+    const result = saveAuditSettings(
+      auditSettings,
+      currentUser
+    );
 
-  const handleRetentionChange = (days) => {
-    setAuditSettings(prev => ({
-      ...prev,
-      retentionDays: Number(days)
-    }));
-    setHasAuditChanges(true);
-  };
+    if (result.ok) {
+      setAuditSettings(
+        result.settings || loadAuditSettings()
+      );
 
-  const handleSaveAuditSettings = () => {
-    const res = saveAuditSettings(auditSettings, currentUser);
-    if (res.ok) {
       setHasAuditChanges(false);
-      onTriggerToast?.("Audit governance policies saved and logged.");
+
+      onTriggerToast?.('Audit policy saved.');
     } else {
-      onTriggerToast?.("Failed to save audit settings.");
+      onTriggerToast?.('Failed to save audit policy.');
     }
   };
 
+  const cancelAudit = () => {
+    setAuditSettings(loadAuditSettings());
+    setHasAuditChanges(false);
+  };
+
+  const office = workSettings.primaryOffice || {};
+  const wifi = workSettings.wifiVerification || {};
+  const wfh = workSettings.wfhPolicy || {};
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* 0. Appearance & Theme Card */}
-      <div className="glass-card flex flex-row items-center justify-between gap-4 flex-wrap">
-        <div>
-          <div className="font-display font-bold text-ink text-[16px]">
-            Appearance & Theme ({theme === 'light' ? 'Light' : 'Dark'})
-          </div>
-          <div className="text-[12px] text-muted mt-0.5">
-            Switch between Dark and Light modes across all HRMS dashboards
-          </div>
-        </div>
-        <ThemeToggleButton />
-      </div>
+    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0 text-left">
 
-      {/* 1. Main Enterprise Configuration Card */}
-      <div className="glass-card">
-        <div className="font-display font-bold text-ink text-[16px]">HR Enterprise Configuration & Policies</div>
-        <div className="text-[12px] text-muted -mt-2">Configure master rosters, statutory parameters, and permission levels</div>
+      {/* APPEARANCE AND THEME */}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-          {/* Statutory Card */}
-          <div className="p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2">
-            <div className="font-semibold text-ink text-sm">Statutory PF & ESI Parameters</div>
-            <div className="text-xs text-muted">Statutory values labelled "Configurable example, to be validated"</div>
-            <div className="flex flex-col gap-1.5 mt-1 text-xs">
-              <label className="flex justify-between">
-                <span className="text-muted">Employee PF Contribution:</span>
-                <span className="font-data font-bold text-ink">12% of Basic</span>
-              </label>
-              <label className="flex justify-between">
-                <span className="text-muted">Employer PF Matching:</span>
-                <span className="font-data font-bold text-ink">12% (3.67% PF + 8.33% EPS)</span>
-              </label>
-              <label className="flex justify-between">
-                <span className="text-muted">Professional Tax (Telangana Slab):</span>
-                <span className="font-data font-bold text-ink">₹200 / Month</span>
-              </label>
-            </div>
-          </div>
+      <section className={panel}>
 
-          {/* Attendance & Shift Rules */}
-          <div className="p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2">
-            <div className="font-semibold text-ink text-sm">Attendance & Shift Rules</div>
-            <div className="text-xs text-muted">Biometric integration tolerance parameters</div>
-            <div className="flex flex-col gap-1.5 mt-1 text-xs">
-              <label className="flex justify-between">
-                <span className="text-muted">Standard Shift Hours:</span>
-                <span className="font-data font-bold text-ink">09:30 AM – 06:30 PM IST</span>
-              </label>
-              <label className="flex justify-between">
-                <span className="text-muted">Grace Time For Late Punch:</span>
-                <span className="font-data font-bold text-ink">15 Minutes (09:45 AM)</span>
-              </label>
-              <label className="flex justify-between">
-                <span className="text-muted">Half-Day Deduction:</span>
-                <span className="font-data font-bold text-ink">&lt; 4 Hours Working</span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
-          <SecondaryButton onClick={() => onTriggerToast("Settings reset to defaults")}>Cancel</SecondaryButton>
-          <PrimaryButton icon="check" onClick={() => onTriggerToast("HR Configuration settings saved successfully")}>Save Changes</PrimaryButton>
-        </div>
-      </div>
-
-      {/* 2. Work Mode & Geofence Policy Card */}
-      <div className="glass-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="font-display font-bold text-ink text-[16px] flex items-center gap-2">
-              <Icon name="map-pin" className="w-4 h-4 text-accent" />
-              <span>WFO Geofence & WFH Governance Policy</span>
-            </div>
-            <div className="text-[12px] text-muted mt-0.5">
-              Dual-factor on-premise verification (GPS coordinates + Corporate Wi-Fi) and department WFH limits
-            </div>
-          </div>
-          <PrimaryButton icon="settings" onClick={() => setIsWfoModalOpen(true)}>
-            Configure Geofence & WFH
-          </PrimaryButton>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 text-xs">
-          <div className="p-3 rounded-xl bg-surface2/40 border border-line flex flex-col gap-1">
-            <span className="text-muted uppercase text-[10.5px] font-semibold">Primary Office</span>
-            <span className="font-bold text-ink truncate">{workSettings.primaryOffice.name}</span>
-            <span className="text-muted font-mono text-[11px] truncate">{workSettings.primaryOffice.address}</span>
-            <span className="font-data font-semibold text-accent text-[11px] mt-1">
-              Geofence Radius: {workSettings.primaryOffice.geofenceRadiusMeters} meters
-            </span>
-          </div>
+          <SectionTitle icon="settings">
+            Appearance & Theme
+          </SectionTitle>
 
-          <div className="p-3 rounded-xl bg-surface2/40 border border-line flex flex-col gap-1">
-            <span className="text-muted uppercase text-[10.5px] font-semibold">Dual-Factor Verification</span>
-            <span className="font-bold text-ink">
-              {workSettings.wifiVerification.requireDualFactor ? "Mandated (GPS + Wi-Fi)" : "Geofence Only"}
-            </span>
-            <span className="text-muted text-[11px]">
-              SSIDs: {workSettings.wifiVerification.corporateSSIDs.slice(0, 2).join(", ")}
-            </span>
-            <span className="text-good font-semibold text-[11px] mt-1">
-              Wi-Fi Check Active
-            </span>
-          </div>
+          <div className="flex items-center gap-1 rounded-lg border border-line bg-surface2 p-1">
 
-          <div className="p-3 rounded-xl bg-surface2/40 border border-line flex flex-col gap-1">
-            <span className="text-muted uppercase text-[10.5px] font-semibold">WFH Monthly Quota</span>
-            <span className="font-bold text-ink font-data">{workSettings.wfhPolicy.maxWfhDaysPerMonth} Days Max / Month</span>
-            <span className="text-muted text-[11px]">Notice: {workSettings.wfhPolicy.advanceNoticeHours} hours</span>
-            <span className="text-accent font-semibold text-[11px] mt-1">
-              {workSettings.wfhPolicy.globalApprovalRequired ? "Manager Sign-off Mandated" : "Flexible Remote"}
-            </span>
+            {['light', 'dark'].map(mode => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={theme === mode}
+                onClick={() => setTheme(mode)}
+                className={
+                  'inline-flex items-center gap-2 px-3 h-8 rounded-md text-xs font-semibold transition ' +
+                  (
+                    theme === mode
+                      ? 'bg-accent text-on-accent'
+                      : 'text-ink hover:bg-surface'
+                  )
+                }
+              >
+                <Icon
+                  name={mode === 'light' ? 'sun' : 'moon'}
+                  className="w-4 h-4"
+                />
+
+                {mode === 'light' ? 'Light' : 'Dark'}
+
+              </button>
+            ))}
+
           </div>
         </div>
+      </section>
+
+
+      {/* STATUTORY AND ATTENDANCE POLICIES */}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+
+        <section className={panel}>
+
+          <SectionTitle icon="file-text">
+            Statutory Settings
+          </SectionTitle>
+
+          <span className="text-xs text-muted">
+            Reference values - not editable; verify before payroll use.
+          </span>
+
+          <div className={inner}>
+
+            <DetailRow
+              label="Employee PF"
+              value="12% of Basic"
+            />
+
+            <DetailRow
+              label="Employer PF"
+              value="12% (3.67% PF + 8.33% EPS)"
+            />
+
+            <DetailRow
+              label="Professional Tax (Telangana example)"
+              value="INR 200 / Month"
+            />
+
+          </div>
+        </section>
+
+        <section className={panel}>
+
+          <SectionTitle icon="clock">
+            Attendance & Shift Rules
+          </SectionTitle>
+
+          <span className="text-xs text-muted">
+            Reference values - not editable here.
+          </span>
+
+          <div className={inner}>
+
+            <DetailRow
+              label="Standard Shift"
+              value="09:30 AM - 06:30 PM IST"
+            />
+
+            <DetailRow
+              label="Grace Period"
+              value="15 Minutes (09:45 AM)"
+            />
+
+            <DetailRow
+              label="Half-Day"
+              value="Under 4 Hours"
+            />
+
+          </div>
+        </section>
+
       </div>
 
-      {/* 3. In-App Activity Audit Governance & Privacy Policy Card */}
-      <div className="glass-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-accent/20 text-accent flex items-center justify-center font-bold">
-              <Icon name="shield" className="w-5 h-5 text-accent" />
-            </div>
-            <div>
-              <div className="font-display font-bold text-ink text-[16px]">
-                In-App Activity Logging & Retention Governance
-              </div>
-              <div className="text-[12px] text-muted">
-                DPDPA 2023 & SOC-2 compliance parameters governing employee audit trail persistence
-              </div>
-            </div>
+
+      {/* GEOFENCE AND WORK FROM HOME */}
+
+      <section className={panel}>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+
+          <SectionTitle icon="map-pin">
+            Geofence & WFH Policy
+          </SectionTitle>
+
+          <PrimaryButton
+            icon="settings"
+            onClick={() => setIsWfoModalOpen(true)}
+          >
+            Configure
+          </PrimaryButton>
+
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+
+          <div className={inner + ' flex flex-col gap-1.5'}>
+
+            <span className="text-xs text-muted">
+              Primary Office
+            </span>
+
+            <strong className="text-sm text-ink break-words">
+              {office.name || 'Not configured'}
+            </strong>
+
+            <span className="text-xs text-muted break-words">
+              {office.address}
+            </span>
+
+            <span className="text-xs font-semibold text-accent">
+              Radius: {office.geofenceRadiusMeters ?? '-'} m
+            </span>
+
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className={inner + ' flex flex-col gap-1.5'}>
+
+            <span className="text-xs text-muted">
+              Verification Method
+            </span>
+
+            <strong className="text-sm text-ink">
+              {wifi.requireDualFactor
+                ? 'GPS + Wi-Fi'
+                : 'Geofence Only'}
+            </strong>
+
+            <span className="text-xs text-muted break-words">
+              SSIDs: {
+                (wifi.corporateSSIDs || [])
+                  .slice(0, 2)
+                  .join(', ') || 'Not configured'
+              }
+            </span>
+
+          </div>
+
+          <div className={inner + ' flex flex-col gap-1.5'}>
+
+            <span className="text-xs text-muted">
+              WFH Monthly Quota
+            </span>
+
+            <strong className="text-sm text-ink">
+              {wfh.maxWfhDaysPerMonth ?? '-'} Days / Month
+            </strong>
+
+            <span className="text-xs text-muted">
+              Notice: {wfh.advanceNoticeHours ?? '-'} hours
+            </span>
+
+            <span className="text-xs text-accent">
+              {wfh.globalApprovalRequired
+                ? 'Manager approval required'
+                : 'Flexible remote'}
+            </span>
+
+          </div>
+
+        </div>
+      </section>
+
+
+      {/* AUDIT AND ACTIVITY SETTINGS */}
+
+      <section className={panel}>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+
+          <SectionTitle icon="shield">
+            Audit & Activity Settings
+          </SectionTitle>
+
+          <div className="flex flex-wrap items-center gap-2">
+
+            {hasAuditChanges && (
+              <span className="text-xs text-warn">
+                Unsaved changes
+              </span>
+            )}
+
+            <SecondaryButton
+              onClick={cancelAudit}
+              disabled={!hasAuditChanges}
+            >
+              Cancel
+            </SecondaryButton>
+
             <PrimaryButton
               icon="check"
+              onClick={saveAudit}
               disabled={!hasAuditChanges}
-              onClick={handleSaveAuditSettings}
             >
               Save Audit Policy
             </PrimaryButton>
+
           </div>
+
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3 text-xs">
-          {/* Tracked Categories Toggles */}
-          <div className="p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2.5">
-            <div className="font-semibold text-ink text-sm flex items-center justify-between">
-              <span>Tracked In-App Categories</span>
-              <span className="text-[10px] text-muted">Changes are logged</span>
-            </div>
-            <p className="text-muted text-[11px]">
-              Toggle telemetry tracking for in-app modules. Personal external activity is never recorded.
-            </p>
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
 
-            <div className="flex flex-col gap-2 mt-1">
-              {/* Navigation Tracking Toggle */}
-              <label className="flex items-center justify-between p-2 rounded-lg bg-surface border border-line/60 cursor-pointer hover:border-accent">
-                <div>
-                  <span className="font-semibold text-ink block">Navigation & Route Tracking</span>
-                  <span className="text-[10.5px] text-muted">Log page views and time spent per module</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={auditSettings.trackNavigation}
-                  onChange={handleToggleNav}
-                  className="accent-accent w-4 h-4 cursor-pointer"
-                />
-              </label>
+          <div className="min-w-0 flex flex-col gap-2">
 
-              {/* Specific Categories */}
-              {[
-                { key: "Sessions", title: "Sessions & Authentication", desc: "Login, logout, session timeout, password changes" },
-                { key: "Attendance", title: "Attendance & Roster Punches", desc: "Check-in, check-out, breaks, WFH passes" },
-                { key: "Data changes", title: "Data Modifications", desc: "Field-level diffs on employee, payroll, tasks" },
-                { key: "Approvals", title: "Approvals & Sign-offs", desc: "Leave, bonus, task completion approvals" },
-                { key: "Files", title: "Document & File Telemetry", desc: "Uploads, downloads, KYC document access" },
-                { key: "Sensitive", title: "Sensitive Data Access", desc: "Confidential salary unlocks and profile audits" }
-              ].map(cat => (
-                <label key={cat.key} className="flex items-center justify-between p-2 rounded-lg bg-surface border border-line/60 cursor-pointer hover:border-accent">
-                  <div>
-                    <span className="font-semibold text-ink block">{cat.title}</span>
-                    <span className="text-[10.5px] text-muted">{cat.desc}</span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={auditSettings.enabledCategories[cat.key] !== false}
-                    onChange={() => handleToggleCategory(cat.key)}
-                    className="accent-accent w-4 h-4 cursor-pointer"
+            <h4 className="text-xs font-semibold text-ink">
+              Activity Tracking
+            </h4>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+
+              <ToggleRow
+                title="Navigation & Route Tracking"
+                description="Page views and time spent in modules"
+                checked={Boolean(auditSettings.trackNavigation)}
+                onChange={() => updateAudit(
+                  'trackNavigation',
+                  !auditSettings.trackNavigation
+                )}
+              />
+
+              {categories.map(
+                ([key, title, description]) => (
+                  <ToggleRow
+                    key={key}
+                    title={title}
+                    description={description}
+                    checked={
+                      auditSettings.enabledCategories?.[key] !== false
+                    }
+                    onChange={() => toggleCategory(key)}
                   />
-                </label>
-              ))}
+                )
+              )}
+
             </div>
           </div>
 
-          {/* Retention & Compliance Controls */}
-          <div className="p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-3">
-            <div className="font-semibold text-ink text-sm">Audit Data Retention Period</div>
-            <p className="text-muted text-[11px] leading-relaxed">
-              Historical audit records older than this duration are automatically purged to satisfy Indian DPDPA 2023 data minimization mandates.
-            </p>
+          <div className={inner + ' flex flex-col gap-3 self-start'}>
 
-            <div className="flex flex-col gap-1.5 mt-1">
-              <label className="text-muted text-xs font-semibold">Automatic Purge Schedule:</label>
+            <h4 className="text-xs font-semibold text-ink">
+              Data Retention
+            </h4>
+
+            <label className="flex flex-col gap-2 text-xs text-muted">
+
+              Retention Period
+
               <select
                 value={auditSettings.retentionDays}
-                onChange={(e) => handleRetentionChange(e.target.value)}
-                className="w-full bg-surface2 border border-line rounded-lg p-2 text-ink text-xs focus:border-accent outline-none"
+                onChange={e => updateAudit(
+                  'retentionDays',
+                  Number(e.target.value)
+                )}
+                className="w-full h-9 rounded-lg border border-line bg-surface2 px-3 text-xs text-ink"
               >
-                <option value={30}>30 Days (Short-term review)</option>
-                <option value={60}>60 Days</option>
-                <option value={90}>90 Days (Quarterly compliance)</option>
-                <option value={180}>180 Days (Default enterprise standard)</option>
-                <option value={365}>365 Days (Annual statutory audit)</option>
+                {[30, 60, 90, 180, 365].map(days => (
+                  <option key={days} value={days}>
+                    {days} Days
+                  </option>
+                ))}
               </select>
-            </div>
 
-            <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 flex flex-col gap-1 mt-2">
-              <strong className="text-emerald-200">Append-Only Immutability</strong>
-              <span>
-                All audit log events are permanently append-only and cryptographically timestamped in Asia/Kolkata (IST). Neither employees nor administrators can edit or delete logs from the user interface.
+            </label>
+
+            <div className="text-xs text-muted border-t border-line pt-2">
+
+              Last saved:
+
+              <span className="text-ink">
+                {' '}
+                {auditSettings.lastUpdated
+                  ? new Date(
+                      auditSettings.lastUpdated
+                    ).toLocaleDateString()
+                  : 'Not recorded'}
               </span>
+
             </div>
 
-            <div className="text-[11px] text-muted mt-auto pt-2 border-t border-line/40">
-              Last Policy Review: <span className="font-mono text-ink">{auditSettings.lastUpdated ? new Date(auditSettings.lastUpdated).toLocaleDateString() : 'Active'}</span>
-            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Modals */}
+        </div>
+      </section>
+
+
+      {/* EXISTING CONFIGURATION MODAL */}
+
       <WorkModeSettingsModal
         isOpen={isWfoModalOpen}
         onClose={() => setIsWfoModalOpen(false)}
         onTriggerToast={onTriggerToast}
       />
+
     </div>
   );
 };

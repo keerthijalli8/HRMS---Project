@@ -1,6 +1,37 @@
 import { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNavigation } from "../../context/NavigationContext.jsx";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  LabelList,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  readSubscriptionRecords,
+  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
+  SUBSCRIPTION_STORAGE_KEY,
+} from "../../utils/subscriptionRecords.js";
+import {
+  readTenantRecords,
+  TENANT_RECORDS_UPDATED_EVENT,
+  TENANT_STORAGE_KEY,
+} from "../../utils/licenseKeys.js";
+import {
+  PLATFORM_USERS_STORAGE_KEY,
+  PLATFORM_USERS_UPDATED_EVENT,
+  readPlatformUserRecords,
+} from "../../utils/platformUserRecords.js";
+import {
+  getDashboardPlanDistribution,
+  getDashboardRecentActivities,
+  getDashboardSubscriptionMetrics,
+  getDashboardUserGrowthData,
+} from "../../utils/dashboardMetrics.js";
 
 import {
   Building2,
@@ -33,14 +64,15 @@ import {
 } from "lucide-react";
 
 import "./Dashboard.css";
+import { apiClient, getStoredToken } from "../../../../api/index.js";
 
 const kpiData = [
   {
     title: "Total Tenants",
-    value: "7",
-    change: "+12.8%",
+    value: "",
+    change: "",
     trend: "up",
-    description: "Compared to last month",
+    description: "Saved tenant records",
     icon: Building2,
     color: "mint",
     path: "/super-admin/tenants",
@@ -48,10 +80,10 @@ const kpiData = [
   },
   {
     title: "Active Organizations",
-    value: "3",
-    change: "+8.4%",
+    value: "",
+    change: "",
     trend: "up",
-    description: "Compared to last month",
+    description: "Tenants with active status",
     icon: Building,
     color: "violet",
     path: "/super-admin/organizations",
@@ -59,10 +91,10 @@ const kpiData = [
   },
   {
     title: "Platform Users",
-    value: "3",
-    change: "+15.2%",
+    value: "",
+    change: "",
     trend: "up",
-    description: "Compared to last month",
+    description: "Saved platform-user records",
     icon: Users,
     color: "blue",
     path: "/super-admin/platform-users",
@@ -70,10 +102,10 @@ const kpiData = [
   },
   {
     title: "Active Subscriptions",
-    value: "4",
-    change: "+6.7%",
+    value: "",
+    change: "",
     trend: "up",
-    description: "Compared to last month",
+    description: "Verified active records",
     icon: CreditCard,
     color: "mint",
     path: "/super-admin/subscriptions",
@@ -81,10 +113,10 @@ const kpiData = [
   },
   {
     title: "Monthly Revenue",
-    value: "₹7,999",
-    change: "+11.3%",
+    value: "",
+    change: "",
     trend: "up",
-    description: "Compared to last month",
+    description: "Paid active subscriptions",
     icon: IndianRupee,
     color: "gold",
     path: "/super-admin/billing",
@@ -92,10 +124,10 @@ const kpiData = [
   },
   {
     title: "Pending Payments",
-    value: "1",
-    change: "-3.2%",
+    value: "",
+    change: "",
     trend: "down",
-    description: "Compared to last month",
+    description: "Pending or overdue records",
     icon: Clock,
     color: "orange",
     path: "/super-admin/billing",
@@ -106,141 +138,73 @@ const kpiData = [
 const dashboardSections = [
   { id: "overview", label: "Overview", count: "6 KPIs" },
   { id: "health", label: "Platform Health", count: "4" },
-  { id: "subscriptions", label: "Subscriptions", count: "9" },
+  { id: "subscriptions", label: "Subscriptions" },
   { id: "analytics", label: "Usage Analytics", count: "3" },
   { id: "activities", label: "Recent Activities", count: "5" },
-  { id: "security", label: "Security", count: "Logs" },
+  { id: "security", label: "Security Logs" },
 ];
 
-const subscriptionPlans = [
-  {
-    name: "Starter",
-    organizations: 3,
-    percentage: 33,
-    amount: "₹999",
-    color: "starter",
-  },
-  {
-    name: "Professional",
-    organizations: 3,
-    percentage: 33,
-    amount: "₹2,499",
-    color: "professional",
-  },
-  {
-    name: "Enterprise",
-    organizations: 3,
-    percentage: 34,
-    amount: "₹4,999",
-    color: "enterprise",
-  },
-];
+const securityRecords = [];
+const TENANT_ACTIVATION_ACTIVITY_KEY = "superAdminTenantActivationActivity";
+const LEGACY_TENANT_ACTIVATION_ACTIVITY_KEY = "hrms.superadmin.activation.history.v1";
 
-const subscriptionStatuses = [
-  {
-    name: "Active",
-    count: 4,
-    color: "status-active",
-    filter: "active",
-  },
-  {
-    name: "Trial",
-    count: 1,
-    color: "status-trial",
-    filter: "trial",
-  },
-  {
-    name: "Expired",
-    count: 1,
-    color: "status-expired",
-    filter: "expired",
-  },
-  {
-    name: "Suspended",
-    count: 1,
-    color: "status-suspended",
-    filter: "suspended",
-  },
-  {
-    name: "Cancelled",
-    count: 2,
-    color: "status-expired",
-    filter: "cancelled",
-  },
-];
+function readDashboardActivationHistory() {
+  try {
+    const stored =
+      localStorage.getItem(TENANT_ACTIVATION_ACTIVITY_KEY) ||
+      localStorage.getItem(LEGACY_TENANT_ACTIVATION_ACTIVITY_KEY);
+    if (!stored) return { records: [], error: "" };
+
+    const records = JSON.parse(stored);
+    if (!Array.isArray(records)) {
+      throw new TypeError("Tenant activation history must be stored as an array.");
+    }
+    return {
+      records: records.filter((record) => record && typeof record === "object"),
+      error: "",
+    };
+  } catch (error) {
+    console.error("Unable to load tenant activity for the dashboard.", error);
+    return {
+      records: [],
+      error: "Tenant activity could not be loaded from browser storage.",
+    };
+  }
+}
 
 const securitySummaryCards = [
-  { label: "Total Security Events", value: 6, filter: "all", tab: "all", tone: "mint" },
-  { label: "Failed Login Attempts", value: 1, filter: "failed", tab: "login", tone: "orange" },
-  { label: "Suspicious Activities", value: 1, filter: "suspicious", tab: "alerts", tone: "violet" },
-  { label: "Active Security Alerts", value: 3, filter: "active", tab: "alerts", tone: "red" },
-];
-
-const securityDemoRecords = [
-  { id: "SEC-001", date: "24 Nov 2026, 09:30 AM", user: "Admin One", company: "Technomold IT Solutions", activity: "Successful admin login", ip: "192.168.1.10", severity: "Low", status: "Resolved", type: "Login" },
-  { id: "SEC-002", date: "24 Nov 2026, 09:18 AM", user: "Unknown User", company: "TechnoMold IT SOLUTIONS PVT LTD", activity: "Failed login attempt", ip: "192.168.1.50", severity: "High", status: "Open", type: "Login" },
-  { id: "SEC-003", date: "23 Nov 2026, 04:12 PM", user: "Super Admin", company: "All Companies", activity: "Password change", ip: "192.168.1.11", severity: "Medium", status: "Resolved", type: "Account" },
-  { id: "SEC-004", date: "23 Nov 2026, 02:35 PM", user: "Super Admin", company: "Bluewave Solutions", activity: "Role permission updated", ip: "192.168.1.11", severity: "Medium", status: "Resolved", type: "Admin" },
-  { id: "SEC-005", date: "22 Nov 2026, 11:10 AM", user: "Unknown User", company: "Multiple Companies", activity: "Suspicious login detected", ip: "192.168.1.52", severity: "High", status: "Open", type: "Suspicious" },
-  { id: "SEC-006", date: "22 Nov 2026, 10:05 AM", user: "Super Admin", company: "Nova Systems", activity: "User account suspended", ip: "192.168.1.11", severity: "High", status: "Open", type: "Admin" },
-];
-
-const activities = [
   {
-    title: "New organization registered",
-    description: "Apex Technologies joined the platform",
-    time: "10 minutes ago",
-    icon: Building2,
-    color: "mint",
-    path: "/super-admin/organizations",
+    label: "Total Security Events",
+    value: securityRecords.length,
+    filter: "all",
+    tab: "all",
+    tone: "mint",
   },
   {
-    title: "Subscription upgraded",
-    description: "Bluewave Solutions upgraded to Enterprise",
-    time: "35 minutes ago",
-    icon: TrendingUp,
-    color: "violet",
-    path: "/super-admin/subscriptions",
+    label: "Failed Login Attempts",
+    value: securityRecords.filter((record) =>
+      record.type === "Login" && record.status === "Failed"
+    ).length,
+    filter: "failed",
+    tab: "login",
+    tone: "orange",
   },
   {
-    title: "Payment received",
-    description: "₹24,990 received from Nova Systems",
-    time: "1 hour ago",
-    icon: IndianRupee,
-    color: "green",
-    path: "/super-admin/billing",
+    label: "Suspicious Activities",
+    value: securityRecords.filter((record) => record.type === "Suspicious").length,
+    filter: "suspicious",
+    tab: "alerts",
+    tone: "violet",
   },
   {
-    title: "New platform user added",
-    description: "A new administrator account was created",
-    time: "2 hours ago",
-    icon: UserPlus,
-    color: "blue",
-    path: "/super-admin/platform-users",
+    label: "Active Security Alerts",
+    value: securityRecords.filter((record) =>
+      record.severity === "High" && record.status === "Open"
+    ).length,
+    filter: "active",
+    tab: "alerts",
+    tone: "red",
   },
-  {
-    title: "Plan updated",
-    description: "Professional plan pricing was updated",
-    time: "3 hours ago",
-    icon: FileText,
-    color: "orange",
-    path: "/super-admin/plans",
-  },
-];
-
-const usageData = [
-  { month: "Jan", value: 35 },
-  { month: "Feb", value: 48 },
-  { month: "Mar", value: 42 },
-  { month: "Apr", value: 61 },
-  { month: "May", value: 55 },
-  { month: "Jun", value: 72 },
-  { month: "Jul", value: 65 },
-  { month: "Aug", value: 82 },
-  { month: "Sep", value: 74 },
-  { month: "Oct", value: 90 },
-  { month: "Nov", value: 86 },
-  { month: "Dec", value: 100 },
 ];
 
 function SectionHeading({ title, subtitle, action, onAction }) {
@@ -268,7 +232,7 @@ function KpiCard({ item }) {
   const getDestination = () => {
     const params = new URLSearchParams();
     if (item.filter === "all") {
-      if (item.path === "/super-admin/subscriptions") params.set("status", "all");
+      params.set("status", "all");
       return `${item.path}${params.toString() ? `?${params}` : ""}`;
     }
     if (item.path === "/super-admin/billing") {
@@ -305,22 +269,19 @@ function KpiCard({ item }) {
         )
       }
     >
-      <div className="kpi-card-top">
+      <div className="kpi-card-heading">
+        <div className="kpi-title">{item.title}</div>
         <div className={`kpi-icon ${item.color}`}>
-          <Icon size={21} />
+          <Icon size={19} />
         </div>
-
-        <ArrowUpRight className="kpi-open-icon" size={17} />
       </div>
-
-      <div className="kpi-title">{item.title}</div>
 
       <div className="kpi-value">{item.value}</div>
 
       <div className="kpi-bottom">
-        <span className={`kpi-change ${item.trend}`}>
-          <TrendIcon size={13} />
-          {item.change}
+        <span className={`kpi-change ${item.change ? item.trend : "neutral"}`}>
+          {item.change ? <TrendIcon size={13} /> : null}
+          {item.change || "—"}
         </span>
 
         <span className="kpi-description">
@@ -356,10 +317,186 @@ export default function Dashboard() {
   const [securityType, setSecurityType] = useState("All");
   const [securityStatus, setSecurityStatus] = useState("All");
   const [selectedSecurityRecord, setSelectedSecurityRecord] = useState(null);
+  const [initialSubscriptionState] = useState(() => {
+    try {
+      return { records: readSubscriptionRecords(), error: "" };
+    } catch (error) {
+      console.error("Unable to load subscription records for the dashboard.", error);
+      return { records: [], error: "Subscription counts could not be loaded from browser storage." };
+    }
+  });
+  const [subscriptionRecords, setSubscriptionRecords] = useState(initialSubscriptionState.records);
+  const [subscriptionStorageError, setSubscriptionStorageError] = useState(initialSubscriptionState.error);
+  const [tenantRecords, setTenantRecords] = useState(() => readTenantRecords());
+  const [platformUsers, setPlatformUsers] = useState(readPlatformUserRecords);
+  const userGrowthChart = getDashboardUserGrowthData(platformUsers);
+  const usageData = userGrowthChart.data;
+  const hasUsageChartData = usageData.length > 0;
+  const isSampleAnalyticsData = userGrowthChart.source === "sample";
+  const [initialActivationHistory] = useState(readDashboardActivationHistory);
+  const [activationHistory, setActivationHistory] = useState(initialActivationHistory.records);
+  const [activationHistoryError, setActivationHistoryError] = useState(initialActivationHistory.error);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith("hrms-test-only:")) return undefined;
+    let active = true;
+    Promise.all([
+      apiClient.get("/v1/tenants").catch(() => null),
+      apiClient.get("/v1/employees").catch(() => null),
+    ]).then(([tenRes, empRes]) => {
+      if (!active) return;
+      if (Array.isArray(tenRes?.data) && tenRes.data.length) {
+        setTenantRecords(tenRes.data.map((t) => ({
+          id: t.id,
+          name: t.name,
+          plan: t.planName,
+          status: t.status,
+          employeesCount: t.employeesCount,
+          domain: t.domain,
+        })));
+      }
+      if (Array.isArray(empRes?.data) && empRes.data.length) {
+        setPlatformUsers(empRes.data.map((e) => ({
+          id: e.id,
+          name: e.name,
+          email: e.work_email,
+          role: e.role || e.designation || "EMPLOYEE",
+          status: e.is_active ? "Active" : "Suspended",
+          createdAt: e.created_at || new Date().toISOString(),
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const refreshSubscriptions = () => {
+      try {
+        setSubscriptionRecords(readSubscriptionRecords());
+        setSubscriptionStorageError("");
+      } catch (error) {
+        console.error("Unable to refresh dashboard subscription records.", error);
+        setSubscriptionRecords([]);
+        setSubscriptionStorageError("Subscription counts could not be loaded from browser storage.");
+      }
+    };
+    const refreshTenants = () => setTenantRecords(readTenantRecords());
+    const refreshPlatformUsers = () => setPlatformUsers(readPlatformUserRecords());
+    const refreshActivationHistory = () => {
+      const result = readDashboardActivationHistory();
+      setActivationHistory(result.records);
+      setActivationHistoryError(result.error);
+    };
+    const refreshSubscriptionStorage = (event) => {
+      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
+    };
+    const refreshTenantStorage = (event) => {
+      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
+    };
+    const refreshPlatformUserStorage = (event) => {
+      if (event.key === PLATFORM_USERS_STORAGE_KEY) refreshPlatformUsers();
+    };
+    const refreshActivationStorage = (event) => {
+      if (
+        event.key === TENANT_ACTIVATION_ACTIVITY_KEY ||
+        event.key === LEGACY_TENANT_ACTIVATION_ACTIVITY_KEY
+      ) {
+        refreshActivationHistory();
+      }
+    };
+
+    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+    window.addEventListener("storage", refreshSubscriptionStorage);
+    window.addEventListener("storage", refreshTenantStorage);
+    window.addEventListener(PLATFORM_USERS_UPDATED_EVENT, refreshPlatformUsers);
+    window.addEventListener("storage", refreshPlatformUserStorage);
+    window.addEventListener("storage", refreshActivationStorage);
+    return () => {
+      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
+      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+      window.removeEventListener("storage", refreshSubscriptionStorage);
+      window.removeEventListener("storage", refreshTenantStorage);
+      window.removeEventListener(PLATFORM_USERS_UPDATED_EVENT, refreshPlatformUsers);
+      window.removeEventListener("storage", refreshPlatformUserStorage);
+      window.removeEventListener("storage", refreshActivationStorage);
+    };
+  }, []);
+
+  const {
+    activeSubscriptionCount,
+    pendingPaymentCount,
+    monthlyRevenue,
+  } = getDashboardSubscriptionMetrics(subscriptionRecords);
+  const planDistribution = getDashboardPlanDistribution(subscriptionRecords, tenantRecords);
+  const subscriptionStatuses = [
+    { name: "Active", color: "status-active", filter: "active" },
+    { name: "Pending", color: "status-trial", filter: "pending" },
+    { name: "Expired", color: "status-expired", filter: "expired" },
+    { name: "Suspended", color: "status-suspended", filter: "suspended" },
+    { name: "Cancelled", color: "status-expired", filter: "cancelled" },
+  ].map((status) => ({
+    ...status,
+    count: subscriptionRecords.filter((record) => record.status === status.name).length,
+  }));
+  const planPalette = ["starter", "professional", "enterprise"];
+  const subscriptionPlans = planDistribution.plans.map((plan, index) => {
+    const colorName = ["starter", "professional", "enterprise"].includes(plan.name.toLowerCase())
+      ? plan.name.toLowerCase()
+      : planPalette[index % planPalette.length];
+    return {
+      ...plan,
+      color: colorName,
+      percentage: planDistribution.organizationCount
+        ? Math.round((plan.organizations / planDistribution.organizationCount) * 100)
+        : 0,
+    };
+  });
+  const activityRecords = getDashboardRecentActivities(
+    tenantRecords,
+    subscriptionRecords,
+    activationHistory
+  );
+  const activities = activityRecords.slice(0, 5);
+  const dashboardDataError = [subscriptionStorageError, activationHistoryError]
+    .filter(Boolean)
+    .join(" ");
+  const dashboardKpiData = kpiData.map((item) => {
+    if (item.title === "Total Tenants") {
+      return { ...item, value: tenantRecords.length.toLocaleString("en-IN") };
+    }
+    if (item.title === "Active Organizations") {
+      return {
+        ...item,
+        value: tenantRecords.filter((tenant) => tenant.status === "Active").length.toLocaleString("en-IN"),
+      };
+    }
+    if (item.title === "Platform Users") {
+      return { ...item, value: platformUsers.length.toLocaleString("en-IN") };
+    }
+    if (item.title === "Active Subscriptions") {
+      return { ...item, value: activeSubscriptionCount.toLocaleString("en-IN") };
+    }
+    if (item.title === "Monthly Revenue") {
+      return {
+        ...item,
+        value: new Intl.NumberFormat("en-IN", {
+          style: "currency",
+          currency: "INR",
+          maximumFractionDigits: 0,
+        }).format(monthlyRevenue),
+      };
+    }
+    if (item.title === "Pending Payments") {
+      return { ...item, value: pendingPaymentCount.toLocaleString("en-IN") };
+    }
+    return item;
+  });
 
   const securityFilteredRecords = useMemo(() => {
     const term = securitySearch.trim().toLowerCase();
-    return securityDemoRecords.filter((record) =>
+    return securityRecords.filter((record) =>
       (!term || [record.id, record.date, record.user, record.company, record.activity, record.ip, record.severity, record.status]
         .join(" ").toLowerCase().includes(term)) &&
       (securitySeverity === "All" || record.severity === securitySeverity) &&
@@ -401,6 +538,9 @@ export default function Dashboard() {
             Here's what's happening across your HRMS platform today.
           </p>
         </div>
+        {dashboardDataError && (
+          <p className="dashboard-data-error" role="alert">{dashboardDataError}</p>
+        )}
 
         <div className="dash-quick-actions">
           <button onClick={() => navigate("/super-admin/tenants")}>
@@ -431,7 +571,17 @@ export default function Dashboard() {
             onClick={() => setActiveSection(section.id)}
           >
             <span>{section.label}</span>
-            <small>{section.count}</small>
+            <small>
+              {section.id === "security"
+                ? securityRecords.length
+                : section.id === "activities"
+                ? activityRecords.length
+                : section.id === "analytics"
+                ? usageData.length
+                : section.id === "subscriptions"
+                ? subscriptionRecords.length
+                : section.count}
+            </small>
           </button>
         ))}
       </div>
@@ -440,7 +590,7 @@ export default function Dashboard() {
 
       {showSection("overview") && (
         <div className="dash-kpi-grid sa-main-kpi-grid">
-          {kpiData.map((item) => (
+          {dashboardKpiData.map((item) => (
             <KpiCard key={item.title} item={item} />
           ))}
         </div>
@@ -452,7 +602,7 @@ export default function Dashboard() {
         <section className="dash-section">
           <SectionHeading
             title="Platform Health"
-            subtitle="Real-time overview of your platform infrastructure"
+            subtitle="Overview of your platform infrastructure"
             action="View Monitoring"
             onAction={() => navigate("/super-admin/monitoring")}
           />
@@ -583,11 +733,11 @@ export default function Dashboard() {
                   TOTAL SUBSCRIPTIONS
                 </span>
 
-                <h3>9</h3>
+                <h3>{subscriptionRecords.length.toLocaleString("en-IN")}</h3>
 
                 <span className="subscription-growth">
-                  <TrendingUp size={14} />
-                  6.7% from last month
+                  <CreditCard size={14} />
+                  Saved subscription records
                 </span>
               </div>
 
@@ -645,7 +795,7 @@ export default function Dashboard() {
                   className="plan-card"
                   onClick={() =>
                     navigate(
-                      `/subscriptions?plan=${encodeURIComponent(plan.name)}`
+                      `/super-admin/subscriptions?plan=${encodeURIComponent(plan.name)}`
                     )
                   }
                 >
@@ -669,10 +819,17 @@ export default function Dashboard() {
                   </div>
 
                   <span className="plan-percentage">
-                    {plan.percentage}% of subscriptions
+                    {plan.percentage}% of organizations
                   </span>
                 </button>
               ))}
+              {!subscriptionPlans.length && (
+                <p className="dash-empty-state">
+                  {subscriptionRecords.length
+                    ? "No valid subscription records with selected plans."
+                    : "No subscription records yet."}
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -696,12 +853,7 @@ export default function Dashboard() {
                   TOTAL PLATFORM USERS
                 </span>
 
-                <h3>3</h3>
-
-                <span className="analytics-growth">
-                  <TrendingUp size={14} />
-                  15.2% growth this year
-                </span>
+                <h3>{platformUsers.length}</h3>
               </div>
 
               <button
@@ -714,26 +866,86 @@ export default function Dashboard() {
             </div>
 
             <div className="analytics-chart">
-              {usageData.map((item) => (
-                <div className="chart-column" key={item.month}>
-                  <div className="chart-bar-area">
-                    <div
-                      className="chart-bar"
-                      style={{ height: `${item.value}%` }}
-                      title={`${item.value}% activity`}
+              {hasUsageChartData ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={usageData}
+                    margin={{ top: 20, right: 12, left: 0, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="dashboardUserGrowthFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.32} />
+                        <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="month"
+                      interval={0}
+                      tick={{ fill: "var(--muted)", fontSize: 10 }}
+                      tickLine={false}
+                      axisLine={{ stroke: "var(--line)" }}
+                      minTickGap={0}
                     />
-                  </div>
-
-                  <span>{item.month}</span>
-                </div>
-              ))}
+                    <YAxis
+                      width={42}
+                      allowDecimals={false}
+                      domain={[0, "dataMax"]}
+                      tick={{ fill: "var(--muted)", fontSize: 10 }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(value) => Number(value).toLocaleString("en-IN")}
+                    />
+                    <Tooltip
+                      labelFormatter={(month) => `${month} ${new Date().getFullYear()}`}
+                      formatter={(value) => [
+                        `${Number(value).toLocaleString("en-IN")} users`,
+                        isSampleAnalyticsData ? "Sample platform users" : "Platform users",
+                      ]}
+                      contentStyle={{
+                        border: "1px solid var(--line)",
+                        borderRadius: "10px",
+                        background: "var(--surface2)",
+                        color: "var(--ink)",
+                        fontSize: "11px",
+                      }}
+                      labelStyle={{ color: "var(--muted)" }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="value"
+                      stroke="var(--accent)"
+                      strokeWidth={2.5}
+                      fill="url(#dashboardUserGrowthFill)"
+                      dot={{ r: 3, fill: "var(--accent)", strokeWidth: 0 }}
+                      activeDot={{ r: 5, fill: "var(--accent)" }}
+                      isAnimationActive={false}
+                    >
+                      <LabelList
+                        dataKey="value"
+                        position="top"
+                        formatter={(value) => Number(value).toLocaleString("en-IN")}
+                        fill="var(--muted)"
+                        fontSize={9}
+                      />
+                    </Area>
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="dash-empty-state">No usage data available yet</p>
+              )}
             </div>
 
             <div className="chart-footer">
               <span>
                 <span className="chart-legend-dot" />
-                User growth trend
+                {isSampleAnalyticsData
+                  ? "Monthly user growth"
+                  : "Saved platform-user growth"}
               </span>
+              {isSampleAnalyticsData && (
+                <span className="analytics-data-badge">Sample Analytics Data</span>
+              )}
             </div>
           </div>
         </section>
@@ -747,20 +959,32 @@ export default function Dashboard() {
             title="Recent Activities"
             subtitle="Latest actions and updates across your platform"
             action="View Audit Logs"
-            onAction={() => navigate("/super-admin/security-audit-logs")}
+            onAction={() => navigate("/super-admin/security-audit-logs?tab=all")}
           />
 
           <div className="activity-panel">
-            {activities.map((activity, index) => {
-              const Icon = activity.icon;
+            {!activities.length && (
+              <p className="dash-empty-state">No recent activity has been recorded.</p>
+            )}
+            {activities.map((activity) => {
+              const Icon = activity.type === "tenant"
+                ? Building2
+                : activity.type === "activation"
+                  ? ShieldAlert
+                  : CreditCard;
+              const activityColor = activity.type === "tenant"
+                ? "mint"
+                : activity.type === "activation"
+                  ? "orange"
+                  : "violet";
 
               return (
                 <button
                   className="activity-row"
-                  key={index}
+                  key={activity.id}
                   onClick={() => navigate(activity.path)}
                 >
-                  <div className={`activity-icon ${activity.color}`}>
+                  <div className={`activity-icon ${activityColor}`}>
                     <Icon size={18} />
                   </div>
 
@@ -823,7 +1047,6 @@ export default function Dashboard() {
               );
             })}
           </div>
-
           <div className="dash-security-table-panel">
             <div className="dash-security-toolbar">
               <div className="dash-security-search">
@@ -901,12 +1124,12 @@ export default function Dashboard() {
                     </tr>
                   ))}
                   {!securityFilteredRecords.length && (
-                    <tr><td colSpan="8" className="dash-security-empty">No matching demo security records.</td></tr>
+                    <tr><td colSpan="8" className="dash-security-empty">No security event records are available.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
-            <p className="dash-security-count">{securityFilteredRecords.length} matching example records</p>
+            <p className="dash-security-count">{securityFilteredRecords.length} matching records</p>
           </div>
 
           {selectedSecurityRecord && (
@@ -914,7 +1137,7 @@ export default function Dashboard() {
               <div className="dash-security-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
                 <div className="dash-security-modal-heading">
                   <div>
-                    <span>DEMO SECURITY RECORD</span>
+                    <span>SECURITY RECORD</span>
                     <h3>{selectedSecurityRecord.activity}</h3>
                   </div>
                   <button type="button" onClick={() => setSelectedSecurityRecord(null)} aria-label="Close details"><X size={18} /></button>

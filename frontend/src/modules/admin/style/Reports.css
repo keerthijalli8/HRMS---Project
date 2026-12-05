@@ -351,6 +351,7 @@
 .mod-admin .audit-page { gap: 18px; }
 .mod-admin .audit-scope-note { display: flex; align-items: center; gap: 9px; padding: 12px 14px; border: 1px solid rgba(110,231,208,.22); border-radius: 12px; background: rgba(110,231,208,.07); color: var(--muted); font-size: 12px; }
 .mod-admin .audit-page .audit-scope-note { display: none; }
+.mod-admin .audit-page .audit-scope-note.sample-data-note { display: flex; }
 .mod-admin .audit-page .reports-data-note { display: none; }
 .mod-admin .audit-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .mod-admin .audit-kpis .reports-metric-button { min-height: 126px; }

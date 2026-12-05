@@ -283,8 +283,10 @@
 
 .mod-it [class~="dashboard-metric-card"] {
   box-sizing: border-box;
-  min-height: 116px;
-  padding: calc(var(--pad) - 4px) var(--pad);
+  min-height: 104px;
+  padding:
+    max(8px, calc(var(--pad) - 8px))
+    max(12px, calc(var(--pad) - 4px));
   background:
     linear-gradient(
       145deg,
@@ -304,8 +306,31 @@
   border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 
+.mod-it .account-status-kpi:not(:disabled):hover {
+  position: relative;
+  z-index: 1;
+  transform: translateY(-2px);
+  filter: brightness(1.12);
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent),
+    0 10px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+.mod-it #status-filter-badge-active:hover {
+  background-color: color-mix(in srgb, var(--good) 24%, var(--surface2));
+}
+
+.mod-it #status-filter-badge-provisioning:hover {
+  background-color: color-mix(in srgb, var(--info) 24%, var(--surface2));
+}
+
+.mod-it #status-filter-badge-suspended:hover {
+  background-color: color-mix(in srgb, var(--warn) 24%, var(--surface2));
+}
+
 .mod-it [class~="dashboard-metric-card--compact"] {
-  min-height: 104px;
+  min-height: 96px;
 }
 
 .mod-it [class~="dashboard-metric-label"] {
@@ -330,7 +355,7 @@
 }
 
 .mod-it [class~="dashboard-metric-card--wrapped"] {
-  min-height: 128px;
+  min-height: 116px;
 }
 
 .mod-it [class~="dashboard-metric-detail--wrapped"] {

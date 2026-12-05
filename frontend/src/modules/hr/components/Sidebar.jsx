@@ -158,12 +158,178 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
   };
 
   return (
-    <aside className="w-full md:w-[var(--rail,236px)] shrink-0 md:sticky md:top-0 h-auto md:h-screen flex flex-col bg-transparent border-r border-line z-20 overflow-hidden select-none font-sans">
+    <aside className="hr-sidebar-clean w-full md:w-[var(--rail,236px)] shrink-0 md:sticky md:top-0 h-auto md:h-screen flex flex-col bg-transparent border-r border-line z-20 overflow-hidden select-none font-sans">
+      <style>{`
+        .hr-sidebar-clean {
+          box-sizing: border-box;
+          padding: 0 !important;
+          margin-inline: 0 !important;
+          min-width: 0;
+          font-family: Manrope, sans-serif;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-brand {
+          width: 100%;
+          min-height: 70px;
+          padding: 12px 10px !important;
+          margin: 0 !important;
+          gap: 8px;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-logo {
+          width: 100%;
+          justify-content: center;
+          padding: 0;
+          margin: 0;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-logo img,
+        .hr-sidebar-clean .hr-sidebar-logo svg {
+          max-width: 100%;
+          object-fit: contain;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-navigation {
+          box-sizing: border-box;
+          width: 100% !important;
+          min-width: 0;
+          padding: 12px 8px !important;
+          margin: 0 !important;
+          gap: 16px !important;
+          align-items: stretch !important;
+          overflow-x: hidden;
+          overflow-y: auto;
+          scrollbar-width: thin;
+          scrollbar-color: var(--line) transparent;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-section {
+          width: 100%;
+          min-width: 0;
+          padding: 0 !important;
+          margin: 0 !important;
+          gap: 3px;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-section-title {
+          padding: 0 10px 5px !important;
+          margin: 0 !important;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: .55px;
+          line-height: 1.5;
+          text-transform: uppercase;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-link {
+          box-sizing: border-box;
+          width: 100% !important;
+          min-width: 0;
+          min-height: 38px;
+          height: auto;
+          padding: 8px 9px !important;
+          margin: 0 !important;
+          gap: 6px;
+          border-radius: 8px;
+          justify-content: space-between;
+          font-size: 12px;
+          font-weight: 500;
+          line-height: 1.4;
+          text-decoration: none;
+          box-shadow: none !important;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-link-content {
+          flex: 1 1 auto;
+          width: auto;
+          min-width: 0;
+          gap: 9px !important;
+          align-items: center;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-link-content svg {
+          width: 16px;
+          height: 16px;
+          min-width: 16px;
+          flex-shrink: 0;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-label {
+          flex: 1 1 auto;
+          min-width: 0;
+          white-space: normal !important;
+          overflow: visible !important;
+          text-overflow: clip !important;
+          overflow-wrap: anywhere;
+          font-size: 12px;
+          line-height: 1.4;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 20px;
+          height: 20px;
+          padding: 0 5px;
+          margin-left: auto;
+          border-radius: 6px;
+          font-size: 10px;
+          font-weight: 600;
+          line-height: 1;
+          flex-shrink: 0;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-active-indicator {
+          left: 0;
+          top: 50%;
+          width: 3px;
+          height: 20px;
+          transform: translateY(-50%);
+          border-radius: 0 3px 3px 0;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-link:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: -2px;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-navigation::-webkit-scrollbar {
+          width: 4px;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-navigation::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .hr-sidebar-clean .hr-sidebar-navigation::-webkit-scrollbar-thumb {
+          background: var(--line);
+          border-radius: 6px;
+        }
+
+        @media (max-width: 767px) {
+          .hr-sidebar-clean .hr-sidebar-brand {
+            min-height: 58px;
+            padding: 8px 12px !important;
+          }
+
+          .hr-sidebar-clean .hr-sidebar-logo {
+            justify-content: flex-start;
+          }
+
+          .hr-sidebar-clean .hr-sidebar-navigation {
+            padding: 8px !important;
+          }
+        }
+      `}</style>
+
       {/* 1. Technomold Logo Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-line shrink-0">
+      <div className="hr-sidebar-brand flex items-center justify-between border-b border-line shrink-0">
         <div
           onClick={() => handleSelectRoute("dashboard")}
-          className="flex items-center gap-2.5 cursor-pointer group min-w-0"
+          className="hr-sidebar-logo flex items-center cursor-pointer group min-w-0"
         >
           <BrandLogo className="block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none" />
         </div>
@@ -185,11 +351,11 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
         aria-label="Main Navigation"
         className={`${
           mobileMenuOpen ? "flex max-h-[65vh]" : "hidden md:flex"
-        } sidebar-scroll-container flex-1 min-h-0 flex-col gap-4 p-4 overflow-y-auto`}
+        } hr-sidebar-navigation sidebar-scroll-container flex-1 min-h-0 flex-col overflow-y-auto`}
       >
         {groupedSections.map(section => (
-          <div key={section.title} className="flex flex-col gap-1">
-            <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted select-none">
+          <div key={section.title} className="hr-sidebar-section flex flex-col">
+            <div className="hr-sidebar-section-title text-muted select-none">
               {section.title}
             </div>
 
@@ -206,9 +372,9 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) => {
                     const active = isActive || routeActive;
-                    return `relative flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all text-left cursor-pointer group ${
+                    return `hr-sidebar-link relative flex items-center text-left cursor-pointer group transition-colors ${
                       active
-                        ? "bg-surface2 text-accent border border-line shadow-sm font-semibold"
+                        ? "bg-surface2 text-accent border border-line font-semibold"
                         : "text-muted hover:bg-surface2/60 hover:text-ink border border-transparent"
                     }`;
                   }}
@@ -219,22 +385,22 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                       <>
                         {/* Active Left Pill Indicator */}
                         {active && (
-                          <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-accent" />
+                          <span className="hr-sidebar-active-indicator absolute bg-accent" />
                         )}
 
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="hr-sidebar-link-content flex items-center min-w-0">
                           <Icon
                             name={item.icon}
                             className={`w-4 h-4 shrink-0 transition-colors ${
                               active ? "text-accent" : "text-muted group-hover:text-ink"
                             }`}
                           />
-                          <span className="truncate">{item.label}</span>
+                          <span className="hr-sidebar-label">{item.label}</span>
                         </div>
 
                         {badgeValue && (
                           <span
-                            className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full tabular-nums font-num shrink-0 ${
+                            className={`hr-sidebar-badge tabular-nums font-num shrink-0 ${
                               active
                                 ? "bg-accent/15 text-accent border border-accent/30"
                                 : "bg-surface2 text-muted border border-line"

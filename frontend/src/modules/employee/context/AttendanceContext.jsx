@@ -2,6 +2,7 @@
 // Manages live attendance state, punch operations, multi-tab sync, and real-time net/gross tick calculations.
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useAuth } from '../../../auth/AuthContext.jsx';
 import { attendanceService } from '../services/attendanceService.js';
 import { evaluateDay, timeToMinutes } from '../utils/attendanceEngine.js';
 import { ATTENDANCE_RULES } from '../config/attendanceRules.js';
@@ -9,6 +10,8 @@ import { ATTENDANCE_RULES } from '../config/attendanceRules.js';
 const AttendanceContext = createContext(null);
 
 export function AttendanceProvider({ children }) {
+  const { user } = useAuth();
+  const authEmployeeId = user?.employeeId || user?.employee_id || null;
   const [todayData, setTodayData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [nowDate, setNowDate] = useState(() => new Date());
@@ -26,21 +29,44 @@ export function AttendanceProvider({ children }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Load initial today record
+  // Load initial / switched-user today record
   const refreshToday = useCallback(async () => {
+    if (!authEmployeeId) {
+      setTodayData(null);
+      setLoading(false);
+      return;
+    }
     const data = await attendanceService.getToday();
     setTodayData(data);
     setLoading(false);
-  }, []);
+  }, [authEmployeeId]);
 
   useEffect(() => {
-    refreshToday();
-  }, [refreshToday]);
+    let cancelled = false;
+    setTodayData(null);
+    setLoading(true);
+    if (!authEmployeeId) {
+      setLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+    attendanceService.getToday().then((data) => {
+      if (!cancelled) {
+        setTodayData(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authEmployeeId]);
 
-  // Sync across browser tabs via storage events
+  // Sync across browser tabs only for the currently authenticated employee's key
   useEffect(() => {
     const handleStorage = (e) => {
-      if (e.key === 'hrms_emp_attendance_today') {
+      const activeKey = attendanceService.getTodayStorageKey?.();
+      if (activeKey && e.key === activeKey) {
         try {
           if (e.newValue) {
             setTodayData(JSON.parse(e.newValue));

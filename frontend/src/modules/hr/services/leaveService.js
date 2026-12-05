@@ -9,6 +9,7 @@
  * - Broadcasts "hrms_leave_updated" and "hrms_approvals_updated" events
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { addNotification } from './notificationStore.js';
 import { loadApprovals, saveApprovals } from './approvalStore.js';
 import { loadAttendanceStore, saveAttendanceStore } from './attendanceLog.js';
@@ -18,6 +19,45 @@ import { logEvent } from './auditService.js';
 const LEAVE_STORAGE_KEY = "hrms_leave_requests_v1";
 const BALANCE_STORAGE_KEY = "hrms_leave_balances_v1";
 const LEAVE_EVENT_NAME = "hrms_leave_updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncLeavesFromApi() {
+  if (!hasBackendSession()) return loadLeaveRequests();
+  try {
+    const res = await apiClient.get("/v1/leaves");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadLeaveRequests();
+    const mapped = rows.map((r) => ({
+      id: r.id,
+      approvalStoreId: `APP-${r.id}`,
+      employeeId: r.employeeId,
+      employeeName: r.employeeName || r.employeeId,
+      department: r.department || "Engineering",
+      leaveType: r.leaveType,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      dates: `${r.startDate} to ${r.endDate}`,
+      daysCount: Number(r.days || 1),
+      appliedReason: r.reason || "",
+      reason: r.reason || "",
+      submittedDate: r.submittedDate || (r.createdAt || "").slice(0, 10),
+      status: r.status || "Pending",
+      decision: r.status === "Pending" ? null : r.status,
+      approvalNote: r.reviewComment || null,
+      rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : null,
+      decidedBy: r.reviewedBy || null
+    }));
+    saveLeaveRequests(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync HR leave requests from PostgreSQL:", e);
+    return loadLeaveRequests();
+  }
+}
 
 // Default Leave Balances (Annual Quotas in India: Casual, Sick/Medical, Earned/Privilege)
 const INITIAL_BALANCES = {
@@ -485,6 +525,12 @@ export function approveLeaveRequest(requestId, approver, { note = "", isLop = fa
 
   requests[idx] = req;
   saveLeaveRequests(requests);
+  if (hasBackendSession() && String(req.id).startsWith("LV_")) {
+    apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
+      status: "Approved",
+      comment: trimmedNote
+    }).catch(() => {});
+  }
 
   // Mark employee attendance calendar
   markAttendanceCalendarForLeave(req.employeeId, req.startDate, req.endDate);
@@ -597,6 +643,12 @@ export function rejectLeaveRequest(requestId, approver, { rejectionReason, reaso
 
   requests[idx] = req;
   saveLeaveRequests(requests);
+  if (hasBackendSession() && String(req.id).startsWith("LV_")) {
+    apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
+      status: "Rejected",
+      comment: req.reviewComments
+    }).catch(() => {});
+  }
 
   // Sync with approvalStore.js
   try {
@@ -773,6 +825,23 @@ export function applyLeave(formData, currentUser) {
 
   requests.unshift(newRequest);
   saveLeaveRequests(requests);
+
+  if (hasBackendSession()) {
+    apiClient.post("/v1/leaves", {
+      leaveType,
+      startDate: newRequest.startDate,
+      endDate: newRequest.endDate,
+      days: daysCount,
+      reason: newRequest.reason
+    }).then((res) => {
+      if (res?.id) {
+        const synced = loadLeaveRequests().map((item) =>
+          item.id === newId ? { ...item, id: res.id } : item
+        );
+        saveLeaveRequests(synced);
+      }
+    }).catch(() => {});
+  }
 
   // Sync to approvalStore
   try {

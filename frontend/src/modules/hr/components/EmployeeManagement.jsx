@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Icon } from './Icon.jsx';
+import { apiClient, getStoredToken } from '../../../api/index.js';
+import { syncEmployeesFromApi } from '../services/employeeStore.js';
 
 const INITIAL_EMPLOYEES = [
   {
@@ -40,7 +42,7 @@ const INITIAL_EMPLOYEES = [
   }
 ];
 
-export function EmployeeManagement() {
+export function EmployeeManagement({ onTriggerToast }) {
   const [employees, setEmployees] = useState(() => {
     try {
       const saved = localStorage.getItem('nexora_employees');
@@ -50,7 +52,6 @@ export function EmployeeManagement() {
     }
   });
 
-  const [searchTerm, setSearchTerm] = useState("");
   const [filterDept, setFilterDept] = useState("All");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -71,6 +72,33 @@ export function EmployeeManagement() {
   useEffect(() => {
     localStorage.setItem('nexora_employees', JSON.stringify(employees));
   }, [employees]);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return undefined;
+    let active = true;
+    apiClient
+      .get('/v1/employees')
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        setEmployees(
+          res.data.map((e) => ({
+            id: e.id,
+            name: e.name,
+            email: e.work_email || e.email || '',
+            phone: e.phone || e.profile?.mobile || '',
+            role: e.designation || e.role || 'Employee',
+            department: e.department || 'Engineering',
+            employmentType: e.profile?.type || 'Full-Time',
+            joinDate: e.joining_date || '',
+            status: e.is_active === 0 ? 'Inactive' : (e.profile?.status || 'Active'),
+            manager: e.profile?.mgr || '',
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleOpenAdd = () => {
     setEditingId(null);
@@ -95,9 +123,50 @@ export function EmployeeManagement() {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.email.trim()) return;
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      try {
+        if (editingId) {
+          await apiClient.patch(`/v1/employees/${encodeURIComponent(editingId)}`, {
+            name: formData.name.trim(),
+            department: formData.department,
+            designation: formData.role.trim(),
+            phone: formData.phone || undefined,
+            joiningDate: formData.joinDate || undefined,
+            isActive: formData.status === 'Inactive' ? 0 : 1,
+            profile: {
+              type: formData.employmentType,
+              mgr: formData.manager,
+              status: formData.status,
+            },
+          });
+        } else {
+          await apiClient.post('/v1/employees', {
+            id: formData.id.trim().toUpperCase(),
+            name: formData.name.trim(),
+            workEmail: formData.email.trim().toLowerCase(),
+            department: formData.department,
+            designation: formData.role.trim(),
+            role: 'EMPLOYEE',
+            phone: formData.phone || undefined,
+            joiningDate: formData.joinDate || undefined,
+            profile: {
+              type: formData.employmentType,
+              mgr: formData.manager,
+              status: formData.status,
+            },
+          });
+        }
+        syncEmployeesFromApi().catch(() => {});
+        onTriggerToast?.(editingId ? `Updated ${formData.name} in PostgreSQL.` : `Created ${formData.name} in PostgreSQL.`);
+      } catch (err) {
+        onTriggerToast?.(err?.message || 'Unable to save employee to PostgreSQL.');
+        return;
+      }
+    }
 
     if (editingId) {
       setEmployees(prev => prev.map(emp => emp.id === editingId ? formData : emp));
@@ -108,24 +177,13 @@ export function EmployeeManagement() {
   };
 
   const filteredEmployees = employees.filter(emp => {
-    const matchesSearch =
-      emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      emp.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      emp.role.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (emp.manager && emp.manager.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesDept = filterDept === "All" || emp.department === filterDept;
-    return matchesSearch && matchesDept;
+    return matchesDept;
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="text-xs text-muted">
-            Create & update employee records, employment details, and reporting managers.
-          </p>
-        </div>
+    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
+      <div className="hr-admin-toolbar">
         <button
           type="button"
           onClick={handleOpenAdd}
@@ -134,24 +192,10 @@ export function EmployeeManagement() {
           <Icon name="plus" className="w-4 h-4" />
           <span>Add New Employee</span>
         </button>
-      </div>
-
-      {/* Search & Department Filter */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1 sm:max-w-md">
-          <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
-          <input
-            type="text"
-            placeholder="Search by name, ID, role, or manager..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-surface2/60 border border-line rounded-xl pl-10 pr-4 py-2.5 text-xs text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent shadow-sm"
-          />
-        </div>
         <select
           value={filterDept}
           onChange={(e) => setFilterDept(e.target.value)}
-          className="w-full sm:w-48 bg-surface2/60 border border-line rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none focus:border-accent shadow-sm cursor-pointer"
+          className="order-first w-full sm:w-48 bg-surface2/60 border border-line rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none focus:border-accent shadow-sm cursor-pointer"
         >
           <option value="All">All Departments</option>
           <option value="Engineering">Engineering</option>
@@ -162,10 +206,10 @@ export function EmployeeManagement() {
       </div>
 
       {/* Employee Records Table (Glass Card style) */}
-      <div className="glass-card border border-line/80 rounded-2xl shadow-xl overflow-x-auto">
+      <div className="glass-card !p-0 border border-line rounded-xl overflow-x-auto w-full">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-line/60 text-muted uppercase text-[10px] tracking-wider bg-surface2/40">
+            <tr className="text-muted uppercase text-[10px] tracking-wider bg-surface2/40">
               <th className="p-4 font-semibold">Employee Info</th>
               <th className="p-4 font-semibold">Employment Details</th>
               <th className="p-4 font-semibold">Reporting Manager</th>
@@ -173,7 +217,7 @@ export function EmployeeManagement() {
               <th className="p-4 font-semibold text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line/40 text-xs">
+          <tbody className="text-xs">
             {filteredEmployees.length > 0 ? (
               filteredEmployees.map((emp) => (
                 <tr key={emp.id} className="hover:bg-surface2/30 transition">
@@ -190,7 +234,7 @@ export function EmployeeManagement() {
                   </td>
                   <td className="p-4">
                     <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${
-                      emp.status === 'Active' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                      emp.status === 'Active' ? 'bg-emerald-500/10 text-good border border-emerald-500/20' : 'bg-amber-500/10 text-warn border border-amber-500/20'
                     }`}>
                       {emp.status}
                     </span>
@@ -209,7 +253,7 @@ export function EmployeeManagement() {
             ) : (
               <tr>
                 <td colSpan="5" className="p-8 text-center text-muted text-xs">
-                  No employee records found matching your search.
+                  No employee records in this department.
                 </td>
               </tr>
             )}
@@ -220,7 +264,7 @@ export function EmployeeManagement() {
       {/* Create / Update Employee Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="glass-card bg-[#0e1626] border border-line rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150">
+          <div className="glass-card hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="bg-surface2/80 border-b border-line p-4 flex justify-between items-center">
               <h3 className="font-semibold text-sm text-ink font-display">
                 {editingId ? `Update Employee Record (${editingId})` : "Create New Employee Record"}

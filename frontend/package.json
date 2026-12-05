@@ -8,6 +8,7 @@
     "dev": "node scripts/dev.js",
     "dev:vite": "vite",
     "build": "vite build",
+    "test": "vitest run src/modules/super-admin/utils/dashboardMetrics.test.js src/modules/super-admin/utils/subscriptionRecords.test.js src/modules/super-admin/utils/tenantRecords.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "pdfmake": "^0.3.15",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "react-is": "^18.3.1",
     "react-router-dom": "^7.18.5",
     "recharts": "^3.11.1"
   },
@@ -31,6 +33,7 @@
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
-    "vite": "^6.0.5"
+    "vite": "^6.0.5",
+    "vitest": "^5.1.2"
   }
 }

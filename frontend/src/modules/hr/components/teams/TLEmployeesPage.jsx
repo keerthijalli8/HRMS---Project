@@ -58,23 +58,23 @@ export default function TLEmployeesPage({
           (emp.designation || "").toLowerCase().includes(q);
         if (!matches) return false;
       }
-      if (filters.status !== "all" && emp.status !== filters.status) return false;
-      if (filters.workMode !== "all" && emp.workMode !== filters.workMode) return false;
+      if (filters.status?.toLowerCase() !== "all" && emp.status !== filters.status) return false;
+      if (filters.workMode?.toLowerCase() !== "all" && emp.workMode !== filters.workMode) return false;
       return true;
     });
   }, [employees, filters]);
 
   if (!tl) {
     return (
-      <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center">
+      <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-line bg-surface2/40 p-8 text-center">
         <Icon name="alert-circle" className="mb-3 h-10 w-10 text-amber-400" />
-        <h3 className="text-lg font-semibold text-white">Team Lead Not Found</h3>
-        <p className="mt-1 text-sm text-white/50">
+        <h3 className="text-lg font-semibold text-ink">Team Lead Not Found</h3>
+        <p className="mt-1 text-sm text-muted">
           The requested Team Lead profile or team could not be located.
         </p>
         <button
           onClick={onBack}
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-surface2 px-4 py-2 text-sm font-semibold text-ink hover:bg-surface2"
         >
           <Icon name="arrow-left" className="h-4 w-4" />
           <span>Back to My Team</span>
@@ -101,14 +101,14 @@ export default function TLEmployeesPage({
       : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Top Navigation & Breadcrumbs */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <TeamBreadcrumbs items={breadcrumbs} onNavigate={onNavigate} />
 
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface2 px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface2 hover:text-ink"
         >
           <Icon name="arrow-left" className="h-3.5 w-3.5" />
           <span>Back to Team Leads</span>
@@ -116,18 +116,18 @@ export default function TLEmployeesPage({
       </div>
 
       {/* TL Summary Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-teal-500/30 bg-gradient-to-r from-teal-950/40 via-emerald-950/20 to-black/40 p-6 backdrop-blur-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="glass-card rounded-xl border border-line !p-3.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
               {tl.avatar ? (
                 <img
                   src={tl.avatar}
                   alt={tl.name}
-                  className="h-16 w-16 rounded-full object-cover ring-2 ring-teal-400/50"
+                  className="h-12 w-12 rounded-full object-cover ring-2 ring-teal-400/50"
                 />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-teal-500/20 to-emerald-500/20 text-xl font-bold text-teal-300 ring-2 ring-teal-400/50">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-teal-500/20 to-emerald-500/20 text-xl font-bold text-accent ring-2 ring-teal-400/50">
                   {tlInitials}
                 </div>
               )}
@@ -136,31 +136,31 @@ export default function TLEmployeesPage({
 
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl font-bold text-white">{tl.name}</h1>
-                <span className="font-mono text-xs font-semibold text-teal-300/80">{tl.id}</span>
-                <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-teal-300 border border-teal-500/30">
+                <h1 className="text-xl font-bold text-ink">{tl.name}</h1>
+                <span className="font-mono text-xs font-semibold text-accent/80">{tl.id}</span>
+                <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-accent border border-teal-500/30">
                   Team Lead
                 </span>
-                <ExperienceBadge experienceYears={tl.totalExperienceYears} previousCompanies={tl.previousCompanies} />
+                <ExperienceBadge totalYears={tl.totalExperienceYears} previousCompanies={tl.previousCompanies} />
               </div>
-              <p className="mt-1 text-sm text-white/70">
-                {tl.designation} &bull; <span className="text-white/90">{tl.department}</span>
+              <p className="mt-1 text-sm text-muted">
+                {tl.designation} &bull; <span className="text-muted">{tl.department}</span>
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-white/50">
+              <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted">
                 {tl.email && (
-                  <span className="inline-flex items-center gap-1.5 hover:text-white">
+                  <span className="inline-flex items-center gap-1.5 hover:text-ink">
                     <Icon name="mail" className="h-3.5 w-3.5" />
                     <span>{tl.email}</span>
                   </span>
                 )}
                 {tl.phone && (
-                  <span className="inline-flex items-center gap-1.5 hover:text-white">
+                  <span className="inline-flex items-center gap-1.5 hover:text-ink">
                     <Icon name="phone" className="h-3.5 w-3.5" />
                     <span className="font-mono">{tl.phone}</span>
                   </span>
                 )}
                 {mainTl && (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-300/80">
+                  <span className="inline-flex items-center gap-1.5 text-accent/80">
                     <Icon name="users" className="h-3.5 w-3.5" />
                     <span>Reports to: {mainTl.name} (Main TL)</span>
                   </span>
@@ -172,7 +172,7 @@ export default function TLEmployeesPage({
           <div className="flex items-center gap-3">
             <button
               onClick={() => onSelectEmployee && onSelectEmployee(tl.id)}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-white/10"
+              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface2 px-4 py-2 text-xs font-semibold text-ink transition-all hover:bg-surface2"
             >
               <Icon name="info" className="h-4 w-4" />
               <span>Full Profile</span>
@@ -180,7 +180,7 @@ export default function TLEmployeesPage({
             {onAddMember && (currentUserRole === "HR" || currentUserRole === "Admin") && (
               <button
                 onClick={() => onAddMember(tl.id)}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-teal-500/20 transition-all hover:brightness-110"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 px-4 py-2 text-xs font-semibold text-ink shadow-lg shadow-teal-500/20 transition-all hover:brightness-110"
               >
                 <Icon name="plus" className="h-4 w-4" />
                 <span>Add Member</span>
@@ -192,63 +192,63 @@ export default function TLEmployeesPage({
 
       {/* Metric Cards Row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-md">
-          <div className="flex items-center justify-between text-white/50">
+        <div className="rounded-2xl border border-line bg-surface2/40 p-4 backdrop-blur-md">
+          <div className="flex items-center justify-between text-muted">
             <span className="text-xs font-medium">Team Size</span>
-            <Icon name="users" className="h-4 w-4 text-teal-400" />
+            <Icon name="users" className="h-4 w-4 text-accent" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-bold text-white">{totalMembers}</span>
-            <span className="text-xs text-white/40">direct members</span>
+            <span className="font-mono text-2xl font-bold text-ink">{totalMembers}</span>
+            <span className="text-xs text-muted">direct members</span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-md">
-          <div className="flex items-center justify-between text-white/50">
+        <div className="rounded-2xl border border-line bg-surface2/40 p-4 backdrop-blur-md">
+          <div className="flex items-center justify-between text-muted">
             <span className="text-xs font-medium">Active Status</span>
             <Icon name="check-circle" className="h-4 w-4 text-emerald-400" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-mono text-2xl font-bold text-emerald-400">{activeMembers}</span>
-            <span className="text-xs text-white/40">of {totalMembers} active</span>
+            <span className="text-xs text-muted">of {totalMembers} active</span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-md">
-          <div className="flex items-center justify-between text-white/50">
+        <div className="rounded-2xl border border-line bg-surface2/40 p-4 backdrop-blur-md">
+          <div className="flex items-center justify-between text-muted">
             <span className="text-xs font-medium">Avg Experience</span>
             <Icon name="award" className="h-4 w-4 text-amber-400" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-bold text-white">{avgExpYears}</span>
-            <span className="text-xs text-white/40">years</span>
+            <span className="font-mono text-2xl font-bold text-ink">{avgExpYears}</span>
+            <span className="text-xs text-muted">years</span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-md">
-          <div className="flex items-center justify-between text-white/50">
+        <div className="rounded-2xl border border-line bg-surface2/40 p-4 backdrop-blur-md">
+          <div className="flex items-center justify-between text-muted">
             <span className="text-xs font-medium">Department</span>
             <Icon name="briefcase" className="h-4 w-4 text-purple-400" />
           </div>
           <div className="mt-2">
-            <span className="truncate text-base font-bold text-white">{tl.department}</span>
+            <span className="truncate text-base font-bold text-ink">{tl.department}</span>
           </div>
         </div>
       </div>
 
       {/* Filter & View Switcher Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-md md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface2/40 p-4 backdrop-blur-md md:flex-row md:items-center md:justify-between">
         <EmployeeFilters filters={filters} onChange={setFilters} />
 
         <div className="flex items-center gap-2 self-end md:self-auto">
           {/* View Mode Toggle */}
-          <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+          <div className="flex rounded-xl border border-line bg-surface2 p-1">
             <button
               onClick={() => setViewMode("grid")}
               className={`rounded-lg p-1.5 transition-colors ${
                 viewMode === "grid"
-                  ? "bg-white/15 text-white shadow-sm"
-                  : "text-white/50 hover:text-white"
+                  ? "bg-surface2 text-ink shadow-sm"
+                  : "text-muted hover:text-ink"
               }`}
               title="Grid View"
             >
@@ -258,8 +258,8 @@ export default function TLEmployeesPage({
               onClick={() => setViewMode("table")}
               className={`rounded-lg p-1.5 transition-colors ${
                 viewMode === "table"
-                  ? "bg-white/15 text-white shadow-sm"
-                  : "text-white/50 hover:text-white"
+                  ? "bg-surface2 text-ink shadow-sm"
+                  : "text-muted hover:text-ink"
               }`}
               title="Table View"
             >
@@ -271,20 +271,20 @@ export default function TLEmployeesPage({
 
       {/* Employees Content (Grid or Table) */}
       {filteredEmployees.length === 0 ? (
-        <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center">
-          <Icon name="users" className="mb-2 h-8 w-8 text-white/20" />
-          <h4 className="text-sm font-semibold text-white">No Team Members Found</h4>
-          <p className="mt-1 text-xs text-white/50">
+        <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-line bg-surface2/40 p-8 text-center">
+          <Icon name="users" className="mb-2 h-8 w-8 text-muted" />
+          <h4 className="text-sm font-semibold text-ink">No Team Members Found</h4>
+          <p className="mt-1 text-xs text-muted">
             No employees reporting to {tl.name} match the current filter criteria.
           </p>
         </div>
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 items-stretch">
           {filteredEmployees.map((employee) => (
             <EmployeeCard
               key={employee.id}
               employee={employee}
-              onClick={() => onSelectEmployee && onSelectEmployee(employee.id)}
+              onViewProfile={() => onSelectEmployee?.(employee.id)}
               onEdit={onEditEmployee ? () => onEditEmployee(employee) : undefined}
               onDelete={(target) => setEmployeeToDelete(target)}
               canEdit={true}

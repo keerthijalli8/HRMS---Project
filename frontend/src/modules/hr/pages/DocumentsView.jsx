@@ -15,14 +15,14 @@ import { CandidateVerificationModal } from '../components/documents/CandidateVer
 
 export const DocumentsView = ({ currentUser, onTriggerToast }) => {
   // Determine user & role
-  const user = currentUser || (() => {
+  const user = useMemo(() => currentUser || (() => {
     try {
       const saved = localStorage.getItem("hrms_user");
       return saved ? JSON.parse(saved) : null;
     } catch (e) {
       return null;
     }
-  })();
+  })(), [currentUser]);
 
   const role = (user?.systemRole || user?.role || "").toLowerCase();
   const isHR = role.includes("hr") || role.includes("admin") || role.includes("lead") || role.includes("manager");
@@ -31,10 +31,10 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
   const [activeTab, setActiveTab] = useState("repository");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
 
   // Persistent Backend Documents
   const [backendDocs, setBackendDocs] = useState([]);
+  const [repositoryLoaded, setRepositoryLoaded] = useState(false);
   const [isLoadingDocs, setIsLoadingDocs] = useState(true);
 
   // Candidates Verification Queue Data
@@ -52,18 +52,19 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
   const loadDocuments = useCallback(async () => {
     try {
       setIsLoadingDocs(true);
+      setRepositoryLoaded(false);
       const docs = await fetchDocuments({
         currentUser: user,
-        category: categoryFilter,
-        search: searchQuery
+        category: "All"
       });
       setBackendDocs(docs);
+      setRepositoryLoaded(Array.isArray(docs));
     } catch (err) {
       console.error("Failed to load backend documents:", err);
     } finally {
       setIsLoadingDocs(false);
     }
-  }, [user, categoryFilter, searchQuery]);
+  }, [user]);
 
   // Load candidate list from backend API
   const loadCandidates = useCallback(async () => {
@@ -138,7 +139,7 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-good/15 text-good border border-good/30">
           <Icon name="check-circle" className="w-3 h-3" />
-          <span>docs_approved</span>
+          <span>Approved</span>
         </span>
       );
     }
@@ -146,7 +147,7 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-bad/15 text-bad border border-bad/30">
           <Icon name="alert-triangle" className="w-3 h-3" />
-          <span>docs_rejected</span>
+          <span>Rejected</span>
         </span>
       );
     }
@@ -154,20 +155,147 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-accent/15 text-accent border border-accent/30">
           <Icon name="clock" className="w-3 h-3" />
-          <span>offer_accepted</span>
+          <span>Offer Accepted</span>
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-warn/15 text-warn border border-warn/30">
         <Icon name="clock" className="w-3 h-3" />
-        <span>docs_review</span>
+        <span>Pending Review</span>
       </span>
     );
   };
 
+  const documentStatus = doc => {
+    const status = String(
+      doc.status || doc.approvalStatus || ""
+    ).toLowerCase();
+
+    if (status.includes("rejected")) return "Rejected";
+
+    if (/approved|verified/.test(status) || status === "active") {
+      return "Approved";
+    }
+
+    return "Pending";
+  };
+
+  const sampleDocuments = [
+    {
+      id: "DEMO-DOC-001",
+      name: "Employment Agreement",
+      owner: "Sample Employee 01",
+      category: "General",
+      status: "Approved"
+    },
+    {
+      id: "DEMO-DOC-002",
+      name: "Educational Certificate",
+      owner: "Sample Employee 02",
+      category: "General",
+      status: "Verified"
+    },
+    {
+      id: "DEMO-DOC-003",
+      name: "Identity Verification",
+      owner: "Sample Employee 03",
+      category: "General",
+      status: "Approved"
+    },
+    {
+      id: "DEMO-DOC-004",
+      name: "Experience Certificate",
+      owner: "Sample Employee 04",
+      category: "General",
+      status: "Verified"
+    },
+    {
+      id: "DEMO-DOC-005",
+      name: "Address Verification",
+      owner: "Sample Employee 05",
+      category: "General",
+      status: "Rejected"
+    },
+    {
+      id: "DEMO-DOC-006",
+      name: "Bank Details Form",
+      owner: "Sample Employee 06",
+      category: "General",
+      status: "Rejected"
+    },
+    {
+      id: "DEMO-DOC-007",
+      name: "Joining Declaration",
+      owner: "Sample Employee 07",
+      category: "General",
+      status: "Pending"
+    },
+    {
+      id: "DEMO-DOC-008",
+      name: "Policy Acknowledgement",
+      owner: "Sample Employee 08",
+      category: "General",
+      status: "Pending"
+    }
+  ];
+
+  const showDemoDocs =
+    isHR &&
+    repositoryLoaded &&
+    !isLoadingDocs &&
+    backendDocs.length === 0;
+
+  const repositoryDocs = showDemoDocs
+    ? sampleDocuments
+    : backendDocs;
+
+  const visibleDocs = repositoryDocs.filter(doc =>
+    (
+      categoryFilter === "All" ||
+      (doc.category || doc.documentType || "General") === categoryFilter
+    ) &&
+    (
+      statusFilter === "All" ||
+      documentStatus(doc) === statusFilter
+    )
+  );
+
+  const documentKPIs = [
+    {
+      label: "Total Documents",
+      status: "All",
+      metric: repositoryDocs.length,
+      icon: "file-text"
+    },
+    {
+      label: "Approved & Verified",
+      status: "Approved",
+      metric: repositoryDocs.filter(
+        d => documentStatus(d) === "Approved"
+      ).length,
+      icon: "check-circle"
+    },
+    {
+      label: "Rejected / Action Required",
+      status: "Rejected",
+      metric: repositoryDocs.filter(
+        d => documentStatus(d) === "Rejected"
+      ).length,
+      icon: "alert-triangle"
+    },
+    {
+      label: "Pending Verification",
+      status: "Pending",
+      metric: repositoryDocs.filter(
+        d => documentStatus(d) === "Pending"
+      ).length,
+      icon: "clock"
+    }
+  ];
+
   return (
-    <div className="flex flex-col gap-4 text-xs text-left">
+    <div className="hr-admin-page flex flex-col gap-3 text-xs text-left w-full min-w-0">
       
       {/* Top Header & Tab Pill Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
@@ -186,7 +314,7 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
                 <Icon name="folder" className="w-3.5 h-3.5" />
                 <span>Document Repository</span>
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-surface2 text-ink border border-line">
-                  {backendDocs.length}
+                  {repositoryDocs.length}
                 </span>
               </button>
 
@@ -232,49 +360,38 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
       {(!isHR || activeTab === "repository") && (
         <div className="flex flex-col gap-4">
           
-          {/* Summary KPI Tiles */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <KPITile
-              metric={String(backendDocs.length)}
-              label={isHR ? "Total Repository Documents" : "My Stored Documents"}
-              icon="file-text"
-            />
-            <KPITile
-              metric={String(backendDocs.filter(d => (d.status || d.approvalStatus || '').includes("Approved") || (d.status || '').includes("Verified") || (d.status || '').includes("Active")).length)}
-              label="Approved & Verified"
-              icon="check-circle"
-            />
-            <KPITile
-              metric={String(backendDocs.filter(d => (d.status || d.approvalStatus || '').includes("Rejected")).length)}
-              label="Rejected / Action Required"
-              icon="alert-triangle"
-            />
-            <KPITile
-              metric={
-                backendDocs.length > 0
-                  ? `${(backendDocs.reduce((acc, d) => acc + (d.size || 0), 0) / 1024).toFixed(1)} KB`
-                  : "0 KB"
-              }
-              label="Backend Storage Used"
-              icon="hard-drive"
-            />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 w-full">
+            {documentKPIs.map(item => (
+              <button
+                key={item.status}
+                type="button"
+                className="glass-card hr-admin-kpi text-left"
+                aria-pressed={statusFilter === item.status}
+                onClick={() => {
+                  setStatusFilter(item.status);
+                  setCategoryFilter("All");
+                }}
+              >
+                <span className="flex items-center justify-between gap-2 text-xs font-semibold text-muted">
+                  {item.label}
+
+                  <Icon
+                    name={item.icon}
+                    className="w-4 h-4 text-accent shrink-0"
+                  />
+                </span>
+
+                <span className="text-2xl font-num font-bold text-ink">
+                  {item.metric}
+                </span>
+              </button>
+            ))}
           </div>
 
-          {/* Filters Bar: Search, Category & Status */}
-          <div className="glass-card !p-3.5 border border-line rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 flex-1 max-w-md">
-              <div className="relative w-full">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by candidate name, ID, document type, or file..."
-                  className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface2 border border-line text-xs text-ink placeholder:text-muted focus:outline-none focus:border-accent"
-                />
-                <Icon name="search" className="w-4 h-4 text-muted absolute left-3 top-2.5" />
-              </div>
-            </div>
-
+          <div className="hr-admin-toolbar">
+            <span className="text-sm font-bold text-ink">
+              {isHR ? "Document Repository" : "My Documents"}
+            </span>
             <div className="flex items-center gap-3 flex-wrap">
               <div className="flex items-center gap-2">
                 <span className="text-muted text-[11px] whitespace-nowrap">Category:</span>
@@ -310,25 +427,14 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
           </div>
 
           {/* Documents Table */}
-          <div className="glass-card !p-0 overflow-hidden border border-line rounded-[20px]">
+          <div className="glass-card !p-0 overflow-hidden border border-line rounded-xl">
             <div className="p-4 border-b border-line flex items-center justify-between bg-surface/40">
-              <div>
-                <h3 className="font-display font-bold text-ink text-sm sm:text-base">
-                  {isHR ? "Enterprise Employee & Candidate Document Repository" : "My Personal Documents"}
-                </h3>
-                <p className="text-[11px] text-muted">
-                  Displays all verification outcomes, approval timestamps, rejection reasons, and persistent storage references
-                </p>
-              </div>
-              <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
-                {backendDocs.filter(d => {
-                  if (statusFilter === 'All') return true;
-                  const s = (d.status || d.approvalStatus || '').toLowerCase();
-                  if (statusFilter === 'Approved') return s.includes('approved') || s.includes('active') || s.includes('verified');
-                  if (statusFilter === 'Rejected') return s.includes('rejected');
-                  if (statusFilter === 'Pending') return s.includes('pending');
-                  return true;
-                }).length} files
+              <span className="text-xs font-semibold text-ink">
+                Document Records
+              </span>
+
+              <span className="text-xs text-muted">
+                {visibleDocs.length} files {showDemoDocs ? "(Demo)" : ""}
               </span>
             </div>
 
@@ -337,7 +443,84 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
                 <Icon name="loader" className="w-6 h-6 animate-spin text-accent" />
                 <span>Loading documents from repository...</span>
               </div>
-            ) : backendDocs.length === 0 ? (
+            ) : showDemoDocs && visibleDocs.length > 0 ? (
+
+              <div className="w-full overflow-x-auto">
+
+                <div className="px-4 py-3 text-xs text-muted border-b border-line">
+                  Demo records - preview only. These are not actual employee documents.
+                </div>
+
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-surface2 text-ink">
+                    <tr>
+                      <th className="px-4 py-3">Document</th>
+                      <th className="px-4 py-3">Employee</th>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Verification Status</th>
+                      <th className="px-4 py-3 text-right">Record Type</th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-line">
+
+                    {visibleDocs.map(doc => (
+                      <tr key={doc.id} className="hover:bg-surface2/40">
+
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <Icon
+                              name="file-text"
+                              className="w-4 h-4 text-accent shrink-0"
+                            />
+
+                            <div>
+                              <div className="font-semibold text-ink">
+                                {doc.name}
+                              </div>
+
+                              <div className="text-muted text-[11px] mt-1">
+                                {doc.id}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-ink">
+                          {doc.owner}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-ink">
+                          {doc.category}
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={
+                              "inline-flex px-2.5 py-1 rounded-lg border font-semibold " +
+                              (documentStatus(doc) === "Approved"
+                                ? "bg-good/10 text-good border-good/30"
+                                : documentStatus(doc) === "Rejected"
+                                ? "bg-bad/10 text-bad border-bad/30"
+                                : "bg-warn/10 text-warn border-warn/30")
+                            }
+                          >
+                            {documentStatus(doc)}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right text-muted">
+                          Demo
+                        </td>
+
+                      </tr>
+                    ))}
+
+                  </tbody>
+                </table>
+              </div>
+
+            ) : visibleDocs.length === 0 ? (
               <div className="p-12 text-center text-muted flex flex-col items-center justify-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-surface2 border border-line text-muted flex items-center justify-center">
                   <Icon name="file-text" className="w-6 h-6" />
@@ -345,8 +528,8 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
                 <div>
                   <div className="font-semibold text-ink text-sm">No Documents Found</div>
                   <div className="text-xs text-muted mt-1 max-w-sm">
-                    {searchQuery || categoryFilter !== 'All'
-                      ? "No documents matched your current search or category filter."
+                    {categoryFilter !== 'All' || statusFilter !== 'All'
+                      ? "No documents match the selected filters."
                       : "Verified or rejected candidate documents automatically appear here when reviewed in the Verification Queue."}
                   </div>
                 </div>
@@ -377,18 +560,10 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-dashed divide-line">
-                    {backendDocs
-                      .filter(d => {
-                        if (statusFilter === 'All') return true;
-                        const s = (d.status || d.approvalStatus || '').toLowerCase();
-                        if (statusFilter === 'Approved') return s.includes('approved') || s.includes('active') || s.includes('verified');
-                        if (statusFilter === 'Rejected') return s.includes('rejected');
-                        if (statusFilter === 'Pending') return s.includes('pending');
-                        return true;
-                      })
+                    {visibleDocs
                       .map((doc) => {
-                        const isRejected = (doc.status || doc.approvalStatus || '').toLowerCase().includes('rejected');
-                        const isApproved = (doc.status || doc.approvalStatus || '').toLowerCase().includes('approved') || (doc.status || '').toLowerCase().includes('active') || (doc.status || '').toLowerCase().includes('verified');
+                        const isRejected = documentStatus(doc) === "Rejected";
+                        const isApproved = documentStatus(doc) === "Approved";
 
                         return (
                           <tr key={doc.id} className="hover:bg-surface2/40 transition">
@@ -534,11 +709,10 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
       {/* ================= TAB 2: CANDIDATE VERIFICATION QUEUE (HR ONLY) ================= */}
       {isHR && activeTab === "queue" && (
         <div className="flex flex-col gap-4">
-          <div className="glass-card !p-4 border border-line rounded-[20px]">
+          <div className="glass-card !p-4 border border-line rounded-xl">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div>
-                <h3 className="font-display font-bold text-ink text-base">Candidate Onboarding & Document Verification Queue</h3>
-                <p className="text-xs text-muted">Aadhaar, PAN, degree certificate, cancelled cheque and relieving letter verification across candidates</p>
+                <h3 className="font-display font-bold text-ink text-base">Verification Queue</h3>
               </div>
               <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
                 {candidatesList.length} Candidates

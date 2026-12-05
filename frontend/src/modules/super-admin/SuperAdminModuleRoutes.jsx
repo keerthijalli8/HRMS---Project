@@ -107,7 +107,7 @@ export function SuperAdminModuleRoutes() {
           <Route path="settings" element={<Settings />} />
           <Route path="settings/general" element={<Navigate to="/super-admin/settings?tab=general" replace />} />
           <Route path="settings/profile" element={<Navigate to="/super-admin/settings?tab=profile" replace />} />
-          <Route path="settings/roles" element={<Navigate to="/super-admin/settings?tab=roles" replace />} />
+          <Route path="settings/roles" element={<Navigate to="/super-admin/settings?tab=general" replace />} />
           <Route path="settings/security" element={<Navigate to="/super-admin/settings?tab=security" replace />} />
         </Route>
       </Routes>

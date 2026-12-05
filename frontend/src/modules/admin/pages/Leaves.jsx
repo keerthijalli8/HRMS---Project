@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { apiClient, getStoredToken } from "../../../api/index.js";
 import "../style/Leaves.css";
 import {
   CalendarDays,
@@ -45,7 +46,7 @@ function Leaves() {
   const [filter, setFilter] = useKpiFilter("All");
   const [selectedLeave, setSelectedLeave] = useState(null);
 
-  const [leaveData] = useState(() => {
+  const [leaveData, setLeaveData] = useState(() => {
     try {
       const saved = localStorage.getItem("hrms-leave-requests");
       if (!saved) return initialLeaveData;
@@ -57,6 +58,37 @@ function Leaves() {
       return initialLeaveData;
     }
   });
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith("hrms-test-only:")) return;
+    let active = true;
+    apiClient
+      .get("/v1/leaves")
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        const mapped = res.data.map((r) => ({
+          id: r.id,
+          employeeId: r.employeeId,
+          name: r.employeeName || r.employeeId,
+          department: r.department || "Engineering",
+          leaveType: r.leaveType,
+          from: r.startDate,
+          to: r.endDate,
+          days: Number(r.days || 1),
+          reason: r.reason || "",
+          status: r.status || "Pending",
+          approvedBy: r.status === "Approved" ? (r.reviewedBy || "HR Admin") : null,
+          rejectedBy: r.status === "Rejected" ? (r.reviewedBy || "HR Admin") : null,
+          rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : "",
+          approvalDate: r.createdAt || "",
+          rejectionDate: r.createdAt || "",
+        }));
+        setLeaveData(mapped);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("hrms-leave-requests", JSON.stringify(leaveData));

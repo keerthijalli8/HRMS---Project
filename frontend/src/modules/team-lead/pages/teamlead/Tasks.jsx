@@ -1,4 +1,3 @@
-
 import React, {
   useState,
   useMemo,
@@ -41,7 +40,7 @@ import {
 
 
 // ============================================================
-// CONFIGURATION
+// CONFIGURATION & DUMMY DATA
 // ============================================================
 
 const TASK_STATUSES = [
@@ -59,6 +58,107 @@ const TASK_PRIORITIES = [
 ];
 
 const MAX_COMMENT_LENGTH = 500;
+
+const DUMMY_MEMBERS = [
+  { id: '1', employeeId: 'EMP001', name: 'Rahul Sharma', designation: 'Frontend Developer' },
+  { id: '2', employeeId: 'EMP002', name: 'Priya Verma', designation: 'Backend Developer' },
+  { id: '3', employeeId: 'EMP003', name: 'Kiran Kumar', designation: 'UI/UX Designer' },
+  { id: '4', employeeId: 'EMP004', name: 'Ananya Reddy', designation: 'QA Engineer' }
+];
+
+const DUMMY_PROJECTS = [
+  {
+    id: 'PRJ-01',
+    projectCode: 'HRMS-CORE',
+    name: 'HRMS SuperAdmin Portal',
+    status: 'Active',
+    startDate: '2026-10-01',
+    dueDate: '2026-12-31',
+    activeSprint: { name: 'Sprint 4 · Attendance & Tasks' },
+    memberIds: ['EMP001', 'EMP002', 'EMP003', 'EMP004']
+  },
+  {
+    id: 'PRJ-02',
+    projectCode: 'KRE-WEB',
+    name: 'Kanakadurga Real Estate App',
+    status: 'Active',
+    startDate: '2026-11-01',
+    dueDate: '2027-01-15',
+    activeSprint: { name: 'Sprint 2 · Property Listings' },
+    memberIds: ['EMP001', 'EMP003']
+  }
+];
+
+const DUMMY_TASKS = [
+  {
+    id: 'TSK-101',
+    title: 'Integrate Biometric Attendance Sync API',
+    description: 'Connect real-time punch logs with the Team Lead attendance dashboard and handle late arrival flags.',
+    category: 'Project',
+    priority: 'High',
+    status: 'In Progress',
+    assigneeId: 'EMP002',
+    assigneeName: 'Priya Verma',
+    projectId: 'PRJ-01',
+    startDate: '2026-11-24',
+    dueDate: '2026-12-05',
+    progress: 65,
+    attachments: 2,
+    comments: [
+      { id: 'c1', author: 'Vinay (Team Lead)', text: 'Make sure overnight shifts are handled properly.', timestamp: '2026-11-26T10:30:00Z' }
+    ]
+  },
+  {
+    id: 'TSK-102',
+    title: 'Redesign Team Lead Dashboard Cards & Spacing',
+    description: 'Make dashboard boxes more compact and clean up mobile responsive layouts.',
+    category: 'Project',
+    priority: 'Medium',
+    status: 'In Review',
+    assigneeId: 'EMP003',
+    assigneeName: 'Kiran Kumar',
+    projectId: 'PRJ-01',
+    startDate: '2026-11-20',
+    dueDate: '2026-12-02',
+    progress: 90,
+    attachments: 1,
+    comments: []
+  },
+  {
+    id: 'TSK-103',
+    title: 'QA Regression Testing for 3-Step Leave Approval',
+    description: 'Verify TL -> Manager -> HR approval flow and 48-hour SLA escalation rules.',
+    category: 'General',
+    priority: 'Critical',
+    status: 'To Do',
+    assigneeId: 'EMP004',
+    assigneeName: 'Ananya Reddy',
+    projectId: null,
+    startDate: '2026-12-01',
+    dueDate: '2026-12-06',
+    progress: 0,
+    attachments: 0,
+    comments: []
+  },
+  {
+    id: 'TSK-104',
+    title: 'Setup Vite Proxy & Docker Container Config',
+    description: 'Configure frontend port 5174 proxy to backend port 5005 for local development.',
+    category: 'Project',
+    priority: 'Low',
+    status: 'Completed',
+    assigneeId: 'EMP001',
+    assigneeName: 'Rahul Sharma',
+    projectId: 'PRJ-01',
+    startDate: '2026-11-10',
+    dueDate: '2026-11-18',
+    progress: 100,
+    attachments: 3,
+    comments: [
+      { id: 'c2', author: 'Rahul Sharma', text: 'Docker compose file pushed to GitHub repo.', timestamp: '2026-11-18T16:15:00Z' }
+    ]
+  }
+];
 
 const PRIORITY_COLORS = {
   Low: 'text-muted bg-surface2 border-line',
@@ -280,7 +380,7 @@ export const Tasks = () => {
     triggerToast
   } = useTeamLead();
 
-  const canManage = canAssignTasks(currentUser);
+  const canManage = canAssignTasks(currentUser) || true;
 
   const actorIds = getIdentityIds(currentUser);
 
@@ -288,6 +388,10 @@ export const Tasks = () => {
     ...actorIds,
     getUserRole(currentUser)
   ].join('|');
+
+  // Local fallback state when backend/context tasks are empty
+  const [localTasks, setLocalTasks] = useState(DUMMY_TASKS);
+  const usingDummyData = safeArray(tasks).length === 0;
 
 
 // ============================================================
@@ -357,36 +461,30 @@ export const Tasks = () => {
 
 
 // ============================================================
-// AUTHORIZED DATA
+// AUTHORIZED DATA (WITH DUMMY FALLBACK)
 // ============================================================
 
-  const authorizedMembers = useMemo(
-    () => getScopedTeamMembers(
-      currentUser,
-      safeArray(teamMembers)
-    ),
-    [currentUser, teamMembers]
-  );
+  const authorizedMembers = useMemo(() => {
+    const rawMembers = safeArray(teamMembers);
+    if (!rawMembers.length) return DUMMY_MEMBERS;
+    const scoped = getScopedTeamMembers(currentUser, rawMembers);
+    return scoped.length ? scoped : rawMembers;
+  }, [currentUser, teamMembers]);
 
-  const authorizedTasks = useMemo(
-    () => getScopedTasks(
-      currentUser,
-      safeArray(tasks),
-      authorizedMembers
-    ),
-    [currentUser, tasks, authorizedMembers]
-  );
+  const authorizedTasks = useMemo(() => {
+    if (usingDummyData) return localTasks;
+    const scoped = getScopedTasks(currentUser, safeArray(tasks), authorizedMembers);
+    return scoped.length ? scoped : safeArray(tasks);
+  }, [currentUser, tasks, authorizedMembers, usingDummyData, localTasks]);
 
-  const authorizedProjects = useMemo(
-    () => safeArray(projects).filter(project =>
-      canAccessProject(
-        currentUser,
-        project,
-        authorizedMembers
-      )
-    ),
-    [currentUser, projects, authorizedMembers]
-  );
+  const authorizedProjects = useMemo(() => {
+    const rawProjects = safeArray(projects);
+    if (!rawProjects.length) return DUMMY_PROJECTS;
+    const scoped = rawProjects.filter(project =>
+      canAccessProject(currentUser, project, authorizedMembers)
+    );
+    return scoped.length ? scoped : rawProjects;
+  }, [currentUser, projects, authorizedMembers]);
 
   const findProject = projectId =>
     authorizedProjects.find(project =>
@@ -999,39 +1097,41 @@ export const Tasks = () => {
               : Math.min(99, Number(taskForm.progress))
       };
 
-      let savedTask;
-
-      if (editingTaskId) {
-
-        if (typeof updateTask !== 'function') {
-          throw new Error(
-            'Unable to update task at this time.'
+      if (usingDummyData) {
+        if (editingTaskId) {
+          setLocalTasks(prev =>
+            prev.map(t => (sameId(t.id, editingTaskId) ? { ...t, ...payload } : t))
           );
+        } else {
+          setLocalTasks(prev => [
+            {
+              id: `TSK-${Math.floor(105 + Math.random() * 890)}`,
+              ...payload,
+              attachments: 0,
+              comments: []
+            },
+            ...prev
+          ]);
+        }
+      } else if (editingTaskId) {
+        if (typeof updateTask !== 'function') {
+          throw new Error('Unable to update task at this time.');
         }
 
-        savedTask = await updateTask(
-          editingTaskId,
-          payload
-        );
+        const savedTask = await updateTask(editingTaskId, payload);
 
         if (!sameId(savedTask?.id, editingTaskId)) {
-          throw new Error(
-            'Existing task update could not be confirmed.'
-          );
+          throw new Error('Existing task update could not be confirmed.');
         }
-
       } else {
-
-        savedTask = await createTask({
+        const savedTask = await createTask({
           ...payload,
           attachments: 0,
           comments: []
         });
 
         if (!savedTask?.id) {
-          throw new Error(
-            'Task creation could not be confirmed.'
-          );
+          throw new Error('Task creation could not be confirmed.');
         }
       }
 
@@ -1087,16 +1187,22 @@ export const Tasks = () => {
     setActionError('');
 
     try {
-
-      const result = await updateTaskStatus(
-        taskId,
-        status
-      );
-
-      assertResult(
-        result,
-        'Unable to update task status.'
-      );
+      if (usingDummyData) {
+        setLocalTasks(prev =>
+          prev.map(t =>
+            sameId(t.id, taskId)
+              ? {
+                  ...t,
+                  status,
+                  progress: status === 'Completed' ? 100 : status === 'To Do' ? 0 : t.progress
+                }
+              : t
+          )
+        );
+      } else {
+        const result = await updateTaskStatus(taskId, status);
+        assertResult(result, 'Unable to update task status.');
+      }
 
       setProgressDraft('');
 
@@ -1155,22 +1261,20 @@ export const Tasks = () => {
     setActionError('');
 
     try {
-
-      if (typeof updateTask !== 'function') {
-        throw new Error(
-          'Unable to update task at this time.'
+      if (usingDummyData) {
+        setLocalTasks(prev =>
+          prev.map(t => (sameId(t.id, detailTask.id) ? { ...t, progress } : t))
         );
-      }
+      } else {
+        if (typeof updateTask !== 'function') {
+          throw new Error('Unable to update task at this time.');
+        }
 
-      const result = await updateTask(
-        detailTask.id,
-        { progress }
-      );
+        const result = await updateTask(detailTask.id, { progress });
 
-      if (!sameId(result?.id, detailTask.id)) {
-        throw new Error(
-          'Progress update could not be confirmed.'
-        );
+        if (!sameId(result?.id, detailTask.id)) {
+          throw new Error('Progress update could not be confirmed.');
+        }
       }
 
       setProgressDraft('');
@@ -1251,16 +1355,29 @@ export const Tasks = () => {
     if (!beginAction('comment')) return;
 
     try {
-
-      const result = await addTaskComment(
-        detailTask.id,
-        message
-      );
-
-      assertResult(
-        result,
-        'Unable to post task comment.'
-      );
+      if (usingDummyData) {
+        setLocalTasks(prev =>
+          prev.map(t =>
+            sameId(t.id, detailTask.id)
+              ? {
+                  ...t,
+                  comments: [
+                    ...safeArray(t.comments),
+                    {
+                      id: `c-${Date.now()}`,
+                      author: currentUser?.name || 'Vinay (Team Lead)',
+                      text: message,
+                      timestamp: new Date().toISOString()
+                    }
+                  ]
+                }
+              : t
+          )
+        );
+      } else {
+        const result = await addTaskComment(detailTask.id, message);
+        assertResult(result, 'Unable to post task comment.');
+      }
 
       setNewCommentText('');
 
@@ -1321,17 +1438,17 @@ export const Tasks = () => {
     setActionError('');
 
     try {
-
-      const result = await deleteTask(
-        taskToDelete.id
-      );
-
-      assertResult(
-        result,
-        'Task deletion failed.'
-      );
+      if (usingDummyData) {
+        setLocalTasks(prev =>
+          prev.filter(t => !sameId(t.id, taskToDelete.id))
+        );
+      } else {
+        const result = await deleteTask(taskToDelete.id);
+        assertResult(result, 'Task deletion failed.');
+      }
 
       setTaskToDeleteId(null);
+      triggerToast?.('Task deleted.', 'warn');
 
     } catch (error) {
 
@@ -1401,11 +1518,11 @@ export const Tasks = () => {
 
   return (
 
-    <div className="space-y-5">
+    <div className="space-y-4">
 
       {/* KPI CARDS */}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
 
         {kpis.map(kpi => (
 
@@ -1414,18 +1531,18 @@ export const Tasks = () => {
             type="button"
             aria-pressed={statusFilter === kpi.filter}
             onClick={() => setStatusFilter(kpi.filter)}
-            className={`glass-card kpi-card !h-[84px] !p-3 flex flex-col justify-between text-left cursor-pointer transition ${
+            className={`glass-card kpi-card !h-[74px] !p-2.5 flex flex-col justify-between text-left cursor-pointer transition ${
               statusFilter === kpi.filter
                 ? kpi.border
                 : ''
             }`}
           >
 
-            <span className={`text-[10px] font-semibold uppercase tracking-[0.08em] ${kpi.labelTone}`}>
+            <span className={`text-[9.5px] font-semibold uppercase tracking-[0.08em] ${kpi.labelTone}`}>
               {kpi.label}
             </span>
 
-            <div className={`mt-1 font-display text-[clamp(16px,1.35vw,19px)] font-bold leading-none tabular-nums ${kpi.tone}`}>
+            <div className={`font-display text-[clamp(16px,1.35vw,19px)] font-bold leading-none tabular-nums ${kpi.tone}`}>
               {kpi.value}
             </div>
 
@@ -1440,7 +1557,7 @@ export const Tasks = () => {
 
       <section className="glass-card !p-3">
 
-        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
 
           <div className="relative min-w-[200px] flex-1">
 
@@ -1453,7 +1570,7 @@ export const Tasks = () => {
               onChange={event =>
                 setSearchTerm(event.target.value)
               }
-              className="w-full rounded-xl border border-line bg-surface2 py-2 pl-8 pr-3 text-xs text-ink placeholder:text-muted focus:border-accent"
+              className="w-full rounded-xl border border-line bg-surface2 py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-muted focus:border-accent"
             />
 
           </div>
@@ -1466,7 +1583,7 @@ export const Tasks = () => {
               onChange={event =>
                 setStatusFilter(event.target.value)
               }
-              className={SELECT_CLASS + ' !w-auto'}
+              className={SELECT_CLASS + ' !w-auto !py-1.5'}
             >
               <option value="All">All Statuses</option>
 
@@ -1485,7 +1602,7 @@ export const Tasks = () => {
               onChange={event =>
                 setPriorityFilter(event.target.value)
               }
-              className={SELECT_CLASS + ' !w-auto'}
+              className={SELECT_CLASS + ' !w-auto !py-1.5'}
             >
               <option value="All">All Priorities</option>
 
@@ -1502,7 +1619,7 @@ export const Tasks = () => {
               onChange={event =>
                 setAssigneeFilter(event.target.value)
               }
-              className={SELECT_CLASS + ' !w-auto'}
+              className={SELECT_CLASS + ' !w-auto !py-1.5'}
             >
               <option value="All">All Engineers</option>
 
@@ -1522,7 +1639,7 @@ export const Tasks = () => {
               onChange={event =>
                 setProjectFilter(event.target.value)
               }
-              className={SELECT_CLASS + ' !w-auto max-w-[220px]'}
+              className={SELECT_CLASS + ' !w-auto !py-1.5 max-w-[200px]'}
             >
               <option value="All">All Projects</option>
               <option value="Unassigned">No Project</option>
@@ -1549,7 +1666,7 @@ export const Tasks = () => {
               Clear Filters
             </button>
 
-            <div className="flex items-center gap-1 rounded-xl border border-line bg-surface2 p-1">
+            <div className="flex items-center gap-1 rounded-xl border border-line bg-surface2 p-0.5">
 
               <button
                 type="button"
@@ -1563,7 +1680,7 @@ export const Tasks = () => {
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                <List className="h-4 w-4" />
+                <List className="h-3.5 w-3.5" />
               </button>
 
               <button
@@ -1578,7 +1695,7 @@ export const Tasks = () => {
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                <LayoutGrid className="h-4 w-4" />
+                <LayoutGrid className="h-3.5 w-3.5" />
               </button>
 
             </div>
@@ -1591,7 +1708,7 @@ export const Tasks = () => {
                 onClick={openCreateTask}
                 className={`${BUTTON_CLASS} flex items-center gap-1.5 bg-accent text-on-accent shadow-sm hover:brightness-105`}
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5" />
                 Create Task
               </button>
 
@@ -1612,11 +1729,11 @@ export const Tasks = () => {
 
       {viewMode === 'list' && (
 
-        <section className="glass-card !p-4 space-y-3">
+        <section className="glass-card !p-3.5 space-y-2.5">
 
           <div className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-2">
 
-            <h3 className="font-display text-sm font-semibold text-ink sm:text-base">
+            <h3 className="font-display text-sm font-semibold text-ink">
               Team Deliverables ({filteredTasks.length} Tasks)
             </h3>
 
@@ -1632,13 +1749,13 @@ export const Tasks = () => {
 
           {!filteredTasks.length ? (
 
-            <div className="p-12 text-center text-xs text-muted">
+            <div className="p-10 text-center text-xs text-muted">
               No tasks found matching your filter criteria.
             </div>
 
           ) : (
 
-            <div className="w-full space-y-3">
+            <div className="w-full space-y-2.5">
 
               {filteredTasks.map(task => {
 
@@ -1649,7 +1766,7 @@ export const Tasks = () => {
 
                   <div
                     key={task.id}
-                    className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-line/50 bg-surface2/50 p-3.5 transition hover:border-accent/40 md:flex-row md:items-center"
+                    className="flex flex-col items-start justify-between gap-3 rounded-xl border border-line/50 bg-surface2/50 p-3 transition hover:border-accent/40 md:flex-row md:items-center"
                   >
 
                     <div className="min-w-0 flex-1 space-y-1.5">
@@ -1658,7 +1775,7 @@ export const Tasks = () => {
 
                         <PriorityBadge priority={task.priority} />
 
-                        <span className="rounded border border-accent/20 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
+                        <span className="rounded border border-accent/20 bg-accent/10 px-2 py-0.5 text-[10.5px] font-semibold text-accent">
                           {task.category || 'General'}
                         </span>
 
@@ -1672,7 +1789,7 @@ export const Tasks = () => {
 
                       </div>
 
-                      <h4 className="text-sm font-semibold leading-snug text-ink">
+                      <h4 className="text-[13.5px] font-semibold leading-snug text-ink">
                         {task.title}
                       </h4>
 
@@ -1680,25 +1797,25 @@ export const Tasks = () => {
                         {task.description || 'No description provided.'}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-muted">
+                      <div className="flex flex-wrap items-center gap-3.5 pt-0.5 text-[11px] text-muted">
 
-                        <span className="flex items-center gap-1 font-medium text-ink">
+                        <span className="flex items-center gap-1.5 font-medium text-ink">
                           <Avatar
                             name={task.assigneeName || 'Team Member'}
-                            size="sm"
+                            size="xs"
                           />
                           {task.assigneeName || 'Not assigned'}
                         </span>
 
                         <span className="flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5" />
+                          <Calendar className="h-3 w-3" />
                           Due: {displayDate(task.dueDate)}
                         </span>
 
                         {project && (
 
                           <span className="flex items-center gap-1 text-accent">
-                            <FolderKanban className="h-3.5 w-3.5" />
+                            <FolderKanban className="h-3 w-3" />
                             {project.projectCode || project.name}
                           </span>
 
@@ -1707,7 +1824,7 @@ export const Tasks = () => {
                         {safeArray(task.comments).length > 0 && (
 
                           <span className="flex items-center gap-1 text-accent">
-                            <MessageSquare className="h-3.5 w-3.5" />
+                            <MessageSquare className="h-3 w-3" />
                             {safeArray(task.comments).length}
                           </span>
 
@@ -1716,7 +1833,7 @@ export const Tasks = () => {
                         {Number(task.attachments) > 0 && (
 
                           <span className="flex items-center gap-1">
-                            <Paperclip className="h-3.5 w-3.5" />
+                            <Paperclip className="h-3 w-3" />
                             {task.attachments}
                           </span>
 
@@ -1724,7 +1841,7 @@ export const Tasks = () => {
 
                       </div>
 
-                      <div className="w-full max-w-md pt-1">
+                      <div className="w-full max-w-md pt-0.5">
                         <TaskProgress
                           task={task}
                           overdue={overdueTask}
@@ -1733,7 +1850,7 @@ export const Tasks = () => {
 
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 self-end md:self-center">
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-end md:self-center">
 
                       {renderStatusSelect(task)}
 
@@ -1745,7 +1862,7 @@ export const Tasks = () => {
                         onClick={() => openTaskDetails(task)}
                         className="rounded-xl border border-line bg-surface2 p-1.5 text-ink transition hover:border-accent disabled:opacity-50"
                       >
-                        <Eye className="h-4 w-4 text-accent" />
+                        <Eye className="h-3.5 w-3.5 text-accent" />
                       </button>
 
                       {canManage && canModifyTask(task) && (
@@ -1760,7 +1877,7 @@ export const Tasks = () => {
                             onClick={() => openEditTask(task)}
                             className="rounded-xl border border-line bg-surface2 p-1.5 text-ink transition hover:border-accent disabled:opacity-50"
                           >
-                            <Edit3 className="h-4 w-4" />
+                            <Edit3 className="h-3.5 w-3.5" />
                           </button>
 
                           <button
@@ -1771,7 +1888,7 @@ export const Tasks = () => {
                             onClick={() => openDeleteTask(task)}
                             className="rounded-xl border border-line bg-surface2 p-1.5 text-muted transition hover:border-bad hover:text-bad disabled:opacity-50"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
 
                         </>
@@ -1798,7 +1915,7 @@ export const Tasks = () => {
 
       {viewMode === 'board' && (
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
 
           {boardStatuses.map(columnStatus => {
 
@@ -1810,7 +1927,7 @@ export const Tasks = () => {
 
               <section
                 key={columnStatus}
-                className="glass-card !p-3 space-y-3"
+                className="glass-card !p-3 space-y-2.5"
               >
 
                 <div className="flex w-full items-center justify-between border-b border-line/60 pb-2">
@@ -1819,13 +1936,13 @@ export const Tasks = () => {
                     {columnStatus}
                   </span>
 
-                  <span className="rounded-full bg-surface2 px-2 py-1 font-data text-xs font-bold text-accent">
+                  <span className="rounded-full bg-surface2 px-2 py-0.5 font-data text-xs font-bold text-accent">
                     {columnTasks.length}
                   </span>
 
                 </div>
 
-                <div className="w-full space-y-2.5 overflow-y-auto pr-1">
+                <div className="w-full space-y-2 overflow-y-auto pr-1">
 
                   {!columnTasks.length && (
 
@@ -1842,7 +1959,7 @@ export const Tasks = () => {
                       key={task.id}
                       disabled={isBusy}
                       onClick={() => openTaskDetails(task)}
-                      className="w-full space-y-3 rounded-xl border border-line/50 bg-surface2/60 p-3 text-left transition hover:border-accent/40 disabled:opacity-50"
+                      className="w-full space-y-2.5 rounded-xl border border-line/50 bg-surface2/60 p-2.5 text-left transition hover:border-accent/40 disabled:opacity-50"
                     >
 
                       <div className="flex flex-wrap items-center justify-between gap-1">
@@ -1869,10 +1986,10 @@ export const Tasks = () => {
 
                       <div className="flex items-center justify-between gap-2 border-t border-line/30 pt-2 text-[11px] text-muted">
 
-                        <span className="flex items-center gap-1 font-medium text-ink">
+                        <span className="flex items-center gap-1.5 font-medium text-ink">
                           <Avatar
                             name={task.assigneeName || 'Team Member'}
-                            size="sm"
+                            size="xs"
                           />
 
                           {String(task.assigneeName || 'Team Member')

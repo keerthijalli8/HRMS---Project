@@ -1,7 +1,11 @@
 // src/auth/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { authApi, getStoredToken, setStoredToken } from '../api/index.js';
-import { hydrateDashboardStateFromServer, flushPendingStateWrites } from '../services/pgStateSync.js';
+import { apiClient, authApi, getStoredToken, setStoredToken } from '../api/index.js';
+import {
+  hydrateDashboardStateFromServer,
+  flushPendingStateWrites,
+  clearEmployeeCachedStorage
+} from '../services/pgStateSync.js';
 import { normalizeRoles, getHighestPriorityRole } from './roles.js';
 
 const AuthContext = createContext(null);
@@ -133,6 +137,7 @@ export function AuthProvider({ children }) {
 
   const applyAuthenticatedSession = async (res) => {
     const normalized = normalizeUser(res.user);
+    clearEmployeeCachedStorage();
     if (res.token) {
       setStoredToken(res.token);
       setToken(res.token);
@@ -140,6 +145,13 @@ export function AuthProvider({ children }) {
     await hydrateDashboardStateFromServer();
     setUser(normalized);
     setPending2FA(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('hrms:auth-changed', {
+          detail: { employeeId: normalized?.employeeId || null }
+        })
+      );
+    }
     return normalized;
   };
 
@@ -228,10 +240,16 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     flushPendingStateWrites({ keepalive: true });
+    clearEmployeeCachedStorage();
     setStoredToken(null);
     setToken(null);
     setUser(null);
     setPending2FA(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('hrms:auth-changed', { detail: { employeeId: null } })
+      );
+    }
   };
 
   const refreshUser = async () => {
@@ -245,12 +263,26 @@ export function AuthProvider({ children }) {
   };
 
   const updateProfile = async (updates = {}) => {
+    const scopeId = user?.employeeId || user?.employee_id || 'anonymous';
+    const overrideKey = `hrms_employee_profile_overrides::${scopeId}`;
     try {
-      const raw = localStorage.getItem('hrms_employee_profile_overrides');
+      const raw = localStorage.getItem(overrideKey);
       const prev = raw ? JSON.parse(raw) : {};
-      localStorage.setItem('hrms_employee_profile_overrides', JSON.stringify({ ...prev, ...updates }));
+      localStorage.setItem(overrideKey, JSON.stringify({ ...prev, ...updates }));
     } catch {
       // ignore storage errors
+    }
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      try {
+        await apiClient.put('/v1/auth/profile', {
+          name: updates.name || undefined,
+          phone: updates.mobile || updates.phone || undefined,
+          profile: updates
+        });
+      } catch (err) {
+        console.warn('Failed to persist profile update to backend:', err);
+      }
     }
     let nextUser = null;
     setUser(prev => {
@@ -261,14 +293,26 @@ export function AuthProvider({ children }) {
   };
 
   const updateAvatar = async (avatarUrl) => {
+    const scopeId = user?.employeeId || user?.employee_id || 'anonymous';
+    const avatarKey = `hrms_employee_avatar_url::${scopeId}`;
     try {
       if (avatarUrl) {
-        localStorage.setItem('hrms_employee_avatar_url', avatarUrl);
+        localStorage.setItem(avatarKey, avatarUrl);
       } else {
-        localStorage.removeItem('hrms_employee_avatar_url');
+        localStorage.removeItem(avatarKey);
       }
     } catch {
       // ignore storage errors
+    }
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      try {
+        await apiClient.put('/v1/auth/profile', {
+          profile: { avatarUrl: avatarUrl || null }
+        });
+      } catch (err) {
+        console.warn('Failed to persist avatar update to backend:', err);
+      }
     }
     let nextUser = null;
     setUser(prev => {

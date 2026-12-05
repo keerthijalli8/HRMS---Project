@@ -1,9 +1,82 @@
 import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
+import { requireSuperAdminAuthorization } from "./digitalSignature";
 
 pdfMake.addVirtualFileSystem(pdfFonts);
 
+const SIGNATURE_BLOCK_WIDTH = 180;
+const SIGNATURE_SCAN_SIZE = 1200;
+
 const normalize = (value) => String(value ?? "-");
+
+// Saved signature canvases can contain uneven transparent padding around the visible ink.
+const cropSignatureToVisibleBounds = (source) => new Promise((resolve, reject) => {
+  const image = new Image();
+  image.onerror = () => reject(new Error("Unable to load the configured signature image."));
+  image.onload = () => {
+    try {
+      const scale = Math.min(1, SIGNATURE_SCAN_SIZE / Math.max(image.naturalWidth, image.naturalHeight));
+      const scanWidth = Math.max(1, Math.round(image.naturalWidth * scale));
+      const scanHeight = Math.max(1, Math.round(image.naturalHeight * scale));
+      const scanCanvas = document.createElement("canvas");
+      scanCanvas.width = scanWidth;
+      scanCanvas.height = scanHeight;
+      const scanContext = scanCanvas.getContext("2d", { willReadFrequently: true });
+      if (!scanContext) throw new Error("Unable to inspect the configured signature image.");
+      scanContext.drawImage(image, 0, 0, scanWidth, scanHeight);
+
+      const pixels = scanContext.getImageData(0, 0, scanWidth, scanHeight).data;
+      let left = scanWidth;
+      let top = scanHeight;
+      let right = -1;
+      let bottom = -1;
+      for (let y = 0; y < scanHeight; y += 1) {
+        for (let x = 0; x < scanWidth; x += 1) {
+          const index = (y * scanWidth + x) * 4;
+          const visibleInk = pixels[index + 3] > 8 &&
+            (pixels[index] < 245 || pixels[index + 1] < 245 || pixels[index + 2] < 245);
+          if (!visibleInk) continue;
+          left = Math.min(left, x);
+          top = Math.min(top, y);
+          right = Math.max(right, x);
+          bottom = Math.max(bottom, y);
+        }
+      }
+
+      if (right < left || bottom < top) {
+        resolve(source);
+        return;
+      }
+
+      const sourceLeft = Math.floor(left / scale);
+      const sourceTop = Math.floor(top / scale);
+      const sourceRight = Math.min(image.naturalWidth, Math.ceil((right + 1) / scale));
+      const sourceBottom = Math.min(image.naturalHeight, Math.ceil((bottom + 1) / scale));
+      const cropWidth = sourceRight - sourceLeft;
+      const cropHeight = sourceBottom - sourceTop;
+      const cropCanvas = document.createElement("canvas");
+      cropCanvas.width = cropWidth;
+      cropCanvas.height = cropHeight;
+      const cropContext = cropCanvas.getContext("2d");
+      if (!cropContext) throw new Error("Unable to crop the configured signature image.");
+      cropContext.drawImage(
+        image,
+        sourceLeft,
+        sourceTop,
+        cropWidth,
+        cropHeight,
+        0,
+        0,
+        cropWidth,
+        cropHeight
+      );
+      resolve(cropCanvas.toDataURL("image/png"));
+    } catch (error) {
+      reject(error);
+    }
+  };
+  image.src = source;
+});
 
 const sectionHeaders = (heading, width) => {
   const name = heading.toLowerCase();
@@ -95,6 +168,30 @@ const detailTable = (rows, isAmountSummary = false) => {
   };
 };
 
+const fullWidthDetailTable = (rows) => ({
+  table: {
+    widths: ["*"],
+    body: rows.map((row, index) => [{
+      stack: [
+        { text: normalize(row.label), style: "label" },
+        { text: normalize(row.value), style: "value" },
+      ],
+      fillColor: index % 2 ? "#F5F8FA" : "#FFFFFF",
+      margin: [8, 8, 8, 8],
+    }]),
+  },
+  layout: {
+    hLineColor: () => "#D6E1E5",
+    vLineColor: () => "#D6E1E5",
+    hLineWidth: () => 0.6,
+    vLineWidth: () => 0.6,
+    paddingLeft: () => 0,
+    paddingRight: () => 0,
+    paddingTop: () => 0,
+    paddingBottom: () => 0,
+  },
+});
+
 const subtitleFor = (title, sections, subtitle) => {
   if (subtitle) return subtitle;
   const profile = sections.find((section) => section.heading && section.heading.toLowerCase().includes("details")) || sections[0];
@@ -102,7 +199,18 @@ const subtitleFor = (title, sections, subtitle) => {
   return organization ? `${organization} | Report details` : "Selected record details";
 };
 
-export const downloadPdf = (filename, title, sections, options = {}) => {
+export const downloadPdf = async (filename, title, sections, options = {}) => {
+  const authorization = requireSuperAdminAuthorization();
+  if (!authorization) return false;
+  let signature;
+  try {
+    signature = await cropSignatureToVisibleBounds(authorization.signature);
+  } catch (error) {
+    console.error("Unable to prepare the configured signature for the PDF.", error);
+    window.alert("Unable to prepare your saved signature. Please review Profile settings and try again.");
+    return false;
+  }
+
   const content = [
     { text: options.reportTitle || normalize(title).toUpperCase(), style: "title" },
     { text: subtitleFor(title, sections, options.subtitle), style: "subtitle", margin: [0, 3, 0, 20] },
@@ -112,7 +220,41 @@ export const downloadPdf = (filename, title, sections, options = {}) => {
     const rows = section.rows || [];
     content.push({ text: heading.toUpperCase(), style: "section", margin: [0, 12, 0, 8] });
     const objects = rows.filter((row) => row && typeof row === "object");
-    content.push(objects.length === rows.length ? detailTable(objects, heading.toLowerCase().includes("amount")) : relatedTable(heading, rows));
+    content.push(objects.length === rows.length
+      ? (section.fullWidth
+        ? fullWidthDetailTable(objects)
+        : detailTable(objects, heading.toLowerCase().includes("amount")))
+      : relatedTable(heading, rows));
+  });
+  content.push({
+    unbreakable: true,
+    columns: [
+      {
+        width: "*",
+        text: `Authorization Date: ${authorization.date}`,
+        fontSize: 9,
+        color: "#18343C",
+        margin: [0, 40, 0, 0],
+      },
+      {
+        width: SIGNATURE_BLOCK_WIDTH,
+        stack: [
+          {
+            image: signature,
+            fit: [120, 40],
+            alignment: "center",
+          },
+          {
+            text: "Authorized by",
+            fontSize: 9,
+            color: "#18343C",
+            alignment: "center",
+          },
+        ],
+      },
+    ],
+    columnGap: 0,
+    margin: [0, 14, 0, 0],
   });
   const documentDefinition = {
     pageSize: "A4",
@@ -139,5 +281,12 @@ export const downloadPdf = (filename, title, sections, options = {}) => {
     }),
     info: { title: normalize(title), subject: "HRMS report" },
   };
-  pdfMake.createPdf(documentDefinition).download(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+  try {
+    await pdfMake.createPdf(documentDefinition).download(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+    return true;
+  } catch (error) {
+    console.error("Unable to generate the authorized PDF.", error);
+    window.alert("Unable to generate this authorized PDF. Please try again.");
+    return false;
+  }
 };

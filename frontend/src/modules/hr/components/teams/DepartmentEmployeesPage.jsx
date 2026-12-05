@@ -148,9 +148,9 @@ export const DepartmentEmployeesPage = ({
   ];
 
   return (
-    <div className="flex flex-col gap-4 w-full animate-fadeIn">
+    <div className="flex flex-col gap-3 w-full min-w-0 animate-fadeIn">
       {/* Header & Breadcrumb */}
-      <div className="glass-card !p-4 border border-line rounded-2xl flex flex-col gap-3 shadow-md">
+      <div className="glass-card !p-3 border border-line rounded-xl flex flex-col gap-3 shadow-md">
         <TeamBreadcrumbs
           items={[
             { label: department.name, route: null }
@@ -323,7 +323,7 @@ export const DepartmentEmployeesPage = ({
           </button>
         </div>
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-stretch">
           {employees.map(emp => (
             <EmployeeCard
               key={emp.id}
@@ -346,7 +346,7 @@ export const DepartmentEmployeesPage = ({
           totalPages={totalPages}
           onPageChange={setPage}
           selectedIds={selectedIds}
-          onSelectEmployee={handleProfileNav}
+          onSelectEmployee={handleSelectEmployee}
           onViewActivity={(id) => handleProfileNav(id, "activity")}
           onSelectAll={handleSelectAll}
           onViewProfile={handleProfileNav}

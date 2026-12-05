@@ -1,799 +1,1931 @@
+
 /**
- * Unified Task Management Store for HRMS India
- * Supports My Tasks, Assigned by Me, Team Monitoring, Kanban, Activity Tracking, and Real-time Alerts.
- * Persisted in localStorage (hrms_tasks_v1).
- * Ready for future FastAPI + PostgreSQL integration.
+ * Unified Task Management Store - HRMS
+ * Supports assignment, monitoring, task history,
+ * progress updates, reassignment, cancellation,
+ * verification and notifications.
  */
 
-import { addNotification } from './notificationStore.js';
+import { apiClient, getStoredToken } from "../../../api/index.js";
+import { addNotification } from "./notificationStore.js";
 
 const STORAGE_KEY = "hrms_tasks_v1";
 const EVENT_NAME = "hrms_tasks_updated";
 
-export const TASK_PRIORITIES = ["High", "Medium", "Low"];
-export const TASK_STATUSES = ["Pending", "In Progress", "On Hold", "Completed", "Closed"];
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+function patchTaskToApi(task, metaExtra = {}) {
+  if (!task || !hasBackendSession() || !String(task.id).startsWith("TSK_")) return;
+  apiClient
+    .patch(`/v1/tasks/${encodeURIComponent(task.id)}`, {
+      status: task.status,
+      progress: task.progress,
+      meta: { activityHistory: task.activityHistory, ...metaExtra }
+    })
+    .catch(() => {});
+}
+
+export async function syncTasksFromApi() {
+  if (!hasBackendSession()) return loadAllTasks();
+  try {
+    const res = await apiClient.get("/v1/tasks");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadAllTasks();
+    const mapped = rows.map(t => {
+      const meta = t.meta && typeof t.meta === "object" ? t.meta : {};
+      return {
+        ...meta,
+        id: t.id,
+        title: t.title,
+        description: t.description || "",
+        assigneeId: t.assigneeId,
+        assigneeName: t.assigneeName || t.assigneeId,
+        assigneeRole: meta.assigneeRole || "Team Member",
+        assigneeDept: meta.assigneeDept || "General",
+        assignedByEmpId: t.assignedBy || "EMP-1001",
+        assignedByName: t.assignedByName || "HR Manager",
+        assignedByRole: meta.assignedByRole || "HR Manager",
+        assignedDate: (t.createdAt || "").slice(0, 10),
+        startDate: meta.startDate || (t.createdAt || "").slice(0, 10),
+        dueDate: t.dueDate || "",
+        priority: t.priority || "Medium",
+        status: t.status || "Pending",
+        progress: Number(t.progress ?? 0),
+        instructions: meta.instructions || "",
+        attachments: meta.attachments || [],
+        comments: Array.isArray(t.comments) ? t.comments : [],
+        activityHistory: Array.isArray(meta.activityHistory) ? meta.activityHistory : []
+      };
+    });
+    saveAllTasks(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync HR tasks from PostgreSQL:", e);
+    return loadAllTasks();
+  }
+}
+
+export const TASK_PRIORITIES = [
+  "Critical",
+  "High",
+  "Medium",
+  "Low"
+];
+
+export const TASK_STATUSES = [
+  "Pending",
+  "In Progress",
+  "On Hold",
+  "Completed",
+  "Closed",
+  "Cancelled"
+];
+
+export const TASK_CATEGORIES = [
+  "Employee Documentation",
+  "Recruitment & Onboarding",
+  "Payroll & Compliance",
+  "Attendance & Leave",
+  "Performance Review",
+  "Training & Development",
+  "Employee Engagement",
+  "Offboarding",
+  "Administrative Tasks",
+  "Project Management",
+  "Technical Tasks",
+  "Team Operations"
+];
+
+const FINAL_STATUSES = [
+  "Completed",
+  "Closed",
+  "Cancelled",
+  "Canceled"
+];
+
+
+// ============================================================
+// UTILITIES
+// ============================================================
+
+const text = value => String(value ?? "").trim();
+
+const normalize = value =>
+  text(value).toLowerCase();
+
+const employeeId = user =>
+  text(user?.employeeId || user?.id);
+
+const employeeName = user =>
+  text(user?.name || user?.fullName);
+
+const employeeRole = user =>
+  text(
+    user?.role ||
+    user?.designation ||
+    user?.systemRole ||
+    "Employee"
+  );
+
+const employeeDept = user =>
+  text(user?.dept || user?.department || "General");
+
+const now = () => new Date().toISOString();
+
+function today() {
+  const date = new Date();
+
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
+function uniqueId(prefix = "TSK") {
+  const random = globalThis.crypto?.randomUUID?.();
+
+  return random
+    ? `${prefix}-${random.slice(0, 8).toUpperCase()}`
+    : `${prefix}-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 7)}`;
+}
+
+function validDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text(value))) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00Z`);
+
+  return (
+    Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+  );
+}
+
+function dateNumber(value) {
+  return new Date(`${value}T00:00:00Z`).getTime();
+}
+
+function samePerson(user, id, name) {
+  if (!user) return false;
+
+  const currentId = normalize(employeeId(user));
+  const targetId = normalize(id);
+
+  if (currentId && targetId) {
+    return currentId === targetId;
+  }
+
+  const currentName = normalize(employeeName(user));
+
+  return Boolean(
+    currentName &&
+    name &&
+    currentName === normalize(name)
+  );
+}
+
+function roleText(user) {
+  return [
+    user?.systemRole,
+    user?.role,
+    user?.designation
+  ]
+    .map(normalize)
+    .join(" ")
+    .replace(/[_-]/g, " ");
+}
+
+function isHR(user) {
+  return /\bhr\b|human resources|hrbp/.test(
+    roleText(user)
+  );
+}
+
+function isExecutive(user) {
+  const role = roleText(user);
+
+  return (
+    /\bsuper\s*admin\b/.test(role) ||
+    normalize(user?.systemRole) === "admin" ||
+    /\bhr\s*(manager|admin|head|lead)\b/.test(role) ||
+    /\bdirector\b/.test(role)
+  );
+}
+
+function isFinal(task) {
+  return FINAL_STATUSES.includes(task?.status);
+}
+
+function sameCompany(user, target) {
+  if (!user || !target) return false;
+
+  const keys = [
+    "tenantId",
+    "companyId",
+    "organizationId"
+  ];
+
+  return keys.every(key => {
+    if (!user[key] || !target[key]) return true;
+
+    return normalize(user[key]) === normalize(target[key]);
+  });
+}
+
+function isAssignee(task, user) {
+  return sameCompany(user, task) &&
+    samePerson(
+      user,
+      task.assigneeId,
+      task.assigneeName
+    );
+}
+
+function isAssigner(task, user) {
+  return sameCompany(user, task) &&
+    samePerson(
+      user,
+      task.assignedByEmpId,
+      task.assignedByName
+    );
+}
+
+function requireUser(user) {
+  if (!user || !employeeId(user)) {
+    throw new Error("Valid employee session required.");
+  }
+}
+
+function requireAssignee(task, user) {
+  requireUser(user);
+
+  if (!isAssignee(task, user)) {
+    throw new Error(
+      "Only the assigned employee can perform this action."
+    );
+  }
+}
+
+function requireManager(task, user) {
+  requireUser(user);
+
+  if (!canManageTask(task, user)) {
+    throw new Error(
+      "You do not have permission to manage this task."
+    );
+  }
+}
+
+function requireEditable(task) {
+  if (isFinal(task)) {
+    throw new Error(
+      "Completed, closed or cancelled tasks cannot be modified."
+    );
+  }
+}
+
+function activity(action, user) {
+  return {
+    id: uniqueId("a"),
+    action,
+    by: employeeName(user) || "User",
+    byEmployeeId: employeeId(user),
+    timestamp: now()
+  };
+}
+
+function commentEntry(message, user) {
+  return {
+    id: uniqueId("c"),
+    author: employeeName(user) || "User",
+    authorId: employeeId(user),
+    authorRole: employeeRole(user),
+    text: text(message),
+    timestamp: now()
+  };
+}
+
+function withActivity(task, changes, action, user) {
+  return {
+    ...task,
+    ...changes,
+    updatedAt: now(),
+    activityHistory: [
+      ...(task.activityHistory || []),
+      activity(action, user)
+    ]
+  };
+}
+
+function notify(task, target, title, desc, icon) {
+  if (!target) return;
+
+  try {
+    addNotification({
+      title,
+      desc,
+      icon: icon || "check-square",
+      type: "task",
+      targetEmployeeId: target,
+      taskId: task.id
+    });
+  } catch (error) {
+    console.warn(
+      "Task saved, but notification failed:",
+      error
+    );
+  }
+}
+
+
+// ============================================================
+// INITIAL SAMPLE TASKS
+// ============================================================
+
+function sampleTask({
+  id,
+  title,
+  description,
+  category,
+  assignee,
+  assigner,
+  assignedDate,
+  startDate,
+  dueDate,
+  priority,
+  status,
+  progress,
+  instructions = "",
+  attachments = [],
+  comments = [],
+  extra = {}
+}) {
+  return {
+    id,
+    title,
+    description,
+    category,
+    taskCategory: category,
+
+    assigneeId: assignee.id,
+    assigneeName: assignee.name,
+    assigneeRole: assignee.role,
+    assigneeDept: assignee.dept,
+
+    assignedByEmpId: assigner.id,
+    assignedByName: assigner.name,
+    assignedByRole: assigner.role,
+
+    assignedDate,
+    startDate,
+    dueDate,
+    priority,
+    status,
+    progress,
+    instructions,
+    attachments,
+    comments,
+
+    activityHistory: [
+      {
+        id: `a-${id}`,
+        action: "Task Assigned",
+        by: assigner.name,
+        timestamp: `${assignedDate}T09:00:00.000Z`
+      }
+    ],
+
+    ...extra
+  };
+}
+
+const POOJA = {
+  id: "EMP-1088",
+  name: "Pooja Patel",
+  role: "Senior HRBP",
+  dept: "Human Resources"
+};
+
+const MEERA = {
+  id: "EMP-1001",
+  name: "Meera Reddy",
+  role: "HR Manager",
+  dept: "Human Resources"
+};
+
+const AARAV = {
+  id: "EMP-1042",
+  name: "Aarav Sharma",
+  role: "Engineering Manager",
+  dept: "Engineering"
+};
 
 const INITIAL_TASKS = [
-  {
+
+  sampleTask({
     id: "TSK-1001",
     title: "Q3 Indian Payroll Compliance Audit",
-    description: "Audit PF, ESI, Professional Tax (PT), and TDS deductions for all October payroll runs across Bengaluru and Hyderabad legal entities. Reconcile Form 16 Part A/B and prepare compliance certificate for executive signoff.",
-    assigneeId: "EMP-1088",
-    assigneeName: "Pooja Patel",
-    assigneeRole: "Senior HRBP",
-    assigneeDept: "Human Resources",
-    assignedByEmpId: "EMP-1001",
-    assignedByName: "Meera Reddy",
-    assignedByRole: "HR Manager",
+    description:
+      "Audit PF, ESI, PT and TDS deductions. Reconcile payroll compliance records.",
+    category: "Payroll & Compliance",
+    assignee: POOJA,
+    assigner: MEERA,
     assignedDate: "2026-11-05",
     startDate: "2026-11-06",
     dueDate: "2026-11-12",
     priority: "High",
     status: "In Progress",
     progress: 65,
-    instructions: "Please reconcile all Telangana PT brackets against latest official state commercial tax gazettes.",
+    instructions:
+      "Reconcile Telangana professional tax brackets.",
     attachments: [
-      { name: "Oct_Payroll_Summary_Hyd.xlsx", size: "2.4 MB", type: "excel" },
-      { name: "Compliance_Checklist_Q3.pdf", size: "540 KB", type: "pdf" }
-    ],
-    comments: [
       {
-        id: "c-1",
-        author: "Meera Reddy",
-        authorRole: "HR Manager",
-        text: "Please prioritize the Hyderabad headcount TDS calculations first.",
-        timestamp: "2026-11-06T11:30:00.000Z"
+        name: "Oct_Payroll_Summary_Hyd.xlsx",
+        size: "2.4 MB",
+        type: "excel"
       },
       {
-        id: "c-2",
-        author: "Pooja Patel",
-        authorRole: "Senior HRBP",
-        text: "Bengaluru entities verified. Reconciling Hyderabad and Pune branches today.",
-        timestamp: "2026-11-08T15:20:00.000Z"
+        name: "Compliance_Checklist_Q3.pdf",
+        size: "540 KB",
+        type: "pdf"
       }
-    ],
-    activityHistory: [
-      { id: "a-1", action: "Task Assigned", by: "Meera Reddy", timestamp: "2026-11-05T09:00:00.000Z" },
-      { id: "a-2", action: "Task Started", by: "Pooja Patel", timestamp: "2026-11-06T10:15:00.000Z" },
-      { id: "a-3", action: "Progress updated to 65%", by: "Pooja Patel", timestamp: "2026-11-08T15:20:00.000Z" }
     ]
-  },
-  {
+  }),
+
+  sampleTask({
     id: "TSK-1002",
     title: "Kubernetes Cluster Node Migration (Hyderabad Hub)",
-    description: "Perform zero-downtime rolling upgrade of AWS EKS worker nodes in ap-south-1 region for HRMS core services and attendance microservice endpoints.",
-    assigneeId: "EMP-1145",
-    assigneeName: "Sneha Nair",
-    assigneeRole: "DevOps Specialist",
-    assigneeDept: "Engineering",
-    assignedByEmpId: "EMP-1042",
-    assignedByName: "Aarav Sharma",
-    assignedByRole: "Engineering Manager",
+    description:
+      "Perform rolling upgrade of AWS EKS worker nodes for HRMS services.",
+    category: "Technical Tasks",
+    assignee: {
+      id: "EMP-1145",
+      name: "Sneha Nair",
+      role: "DevOps Specialist",
+      dept: "Engineering"
+    },
+    assigner: AARAV,
     assignedDate: "2026-11-07",
     startDate: "2026-11-08",
     dueDate: "2026-11-14",
     priority: "High",
     status: "In Progress",
     progress: 80,
-    instructions: "Maintain canary traffic splitting to ensure 99.99% uptime during shift-change hours.",
     attachments: [
-      { name: "EKS_Upgrade_Playbook_v2.pdf", size: "1.1 MB", type: "pdf" }
-    ],
-    comments: [
       {
-        id: "c-3",
-        author: "Aarav Sharma",
-        authorRole: "Engineering Manager",
-        text: "Make sure backup snapshot is captured before draining worker node pool 2.",
-        timestamp: "2026-11-08T09:15:00.000Z"
+        name: "EKS_Upgrade_Playbook_v2.pdf",
+        size: "1.1 MB",
+        type: "pdf"
       }
-    ],
-    activityHistory: [
-      { id: "a-4", action: "Task Assigned", by: "Aarav Sharma", timestamp: "2026-11-07T10:00:00.000Z" },
-      { id: "a-5", action: "Task Started", by: "Sneha Nair", timestamp: "2026-11-08T08:30:00.000Z" },
-      { id: "a-6", action: "Progress updated to 80%", by: "Sneha Nair", timestamp: "2026-11-09T17:45:00.000Z" }
     ]
-  },
-  {
+  }),
+
+  sampleTask({
     id: "TSK-1003",
     title: "POSH Awareness Training Deck Review",
-    description: "Review annual Prevention of Sexual Harassment (POSH) mandatory training deck for FY 26-27 with internal IC committee recommendations.",
-    assigneeId: "EMP-1088",
-    assigneeName: "Pooja Patel",
-    assigneeRole: "Senior HRBP",
-    assigneeDept: "Human Resources",
-    assignedByEmpId: "EMP-1001",
-    assignedByName: "Meera Reddy",
-    assignedByRole: "HR Manager",
+    description:
+      "Review annual POSH awareness training material and committee recommendations.",
+    category: "Training & Development",
+    assignee: POOJA,
+    assigner: MEERA,
     assignedDate: "2026-11-09",
     startDate: "2026-11-10",
     dueDate: "2026-11-16",
     priority: "Medium",
     status: "Pending",
     progress: 0,
-    instructions: "Ensure updated contact emails of Hyderabad and Bengaluru IC presiding officers are listed.",
     attachments: [
-      { name: "POSH_Training_Draft_2026.pptx", size: "4.8 MB", type: "ppt" }
-    ],
-    comments: [],
-    activityHistory: [
-      { id: "a-7", action: "Task Assigned", by: "Meera Reddy", timestamp: "2026-11-09T14:00:00.000Z" }
+      {
+        name: "POSH_Training_Draft_2026.pptx",
+        size: "4.8 MB",
+        type: "ppt"
+      }
     ]
-  },
-  {
+  }),
+
+  sampleTask({
     id: "TSK-1004",
     title: "Gratuity Valuation Report Preparation",
-    description: "Compile employee actuarial liability inputs and service tenure records for annual valuation as mandated under Payment of Gratuity Act 1972.",
-    assigneeId: "EMP-1088",
-    assigneeName: "Pooja Patel",
-    assigneeRole: "Senior HRBP",
-    assigneeDept: "Human Resources",
-    assignedByEmpId: "EMP-1001",
-    assignedByName: "Meera Reddy",
-    assignedByRole: "HR Manager",
+    description:
+      "Compile employee liability inputs and service tenure records for annual valuation.",
+    category: "Payroll & Compliance",
+    assignee: POOJA,
+    assigner: MEERA,
     assignedDate: "2026-11-01",
     startDate: "2026-11-02",
-    dueDate: "2026-11-08", // Overdue by 2 days!
+    dueDate: "2026-11-08",
     priority: "High",
     status: "In Progress",
     progress: 40,
-    instructions: "Cross-check salary baselines with last 10 months basic+DA amounts.",
     attachments: [
-      { name: "Actuarial_Input_Template.xlsx", size: "820 KB", type: "excel" }
-    ],
-    comments: [
       {
-        id: "c-4",
-        author: "Meera Reddy",
-        authorRole: "HR Manager",
-        text: "This is now overdue. Please expedite so auditors can begin review.",
-        timestamp: "2026-11-09T09:00:00.000Z"
+        name: "Actuarial_Input_Template.xlsx",
+        size: "820 KB",
+        type: "excel"
       }
-    ],
-    activityHistory: [
-      { id: "a-8", action: "Task Assigned", by: "Meera Reddy", timestamp: "2026-11-01T09:00:00.000Z" },
-      { id: "a-9", action: "Task Started", by: "Pooja Patel", timestamp: "2026-11-02T11:00:00.000Z" },
-      { id: "a-10", action: "Progress updated to 40%", by: "Pooja Patel", timestamp: "2026-11-06T16:30:00.000Z" }
     ]
-  },
-  {
+  }),
+
+  sampleTask({
     id: "TSK-1005",
     title: "Form 12BB Proof Verification Batch #1",
-    description: "Validate HRA rent agreements, Section 80C insurance receipts, and Section 80D medical policies uploaded by employees during interim investment proof window.",
-    assigneeId: "EMP-1088",
-    assigneeName: "Pooja Patel",
-    assigneeRole: "Senior HRBP",
-    assigneeDept: "Human Resources",
-    assignedByEmpId: "EMP-1001",
-    assignedByName: "Meera Reddy",
-    assignedByRole: "HR Manager",
+    description:
+      "Validate employee investment declarations and supporting documents.",
+    category: "Payroll & Compliance",
+    assignee: POOJA,
+    assigner: MEERA,
     assignedDate: "2026-11-03",
     startDate: "2026-11-03",
     dueDate: "2026-11-09",
     priority: "Medium",
     status: "Completed",
     progress: 100,
-    instructions: "Ensure landlord PAN is attached for all annual rents exceeding ₹1,00,000.",
-    completionRemarks: "Verified all 142 employee declarations for Batch #1. Landlord PAN validated for all applicable HRA claims.",
-    completionProof: { name: "Batch1_Verification_Signoff.pdf", size: "450 KB", type: "pdf", uploadedAt: "2026-11-09T18:00:00.000Z" },
-    attachments: [],
-    comments: [
-      {
-        id: "c-5",
-        author: "Pooja Patel",
-        authorRole: "Senior HRBP",
-        text: "Completed verification and compiled discrepancy list.",
-        timestamp: "2026-11-09T18:05:00.000Z"
+    extra: {
+      completionRemarks:
+        "Verified all 142 employee declarations for Batch #1.",
+      completionProof: {
+        name: "Batch1_Verification_Signoff.pdf",
+        size: "450 KB",
+        type: "pdf",
+        uploadedAt: "2026-11-09T18:00:00.000Z"
       }
-    ],
-    activityHistory: [
-      { id: "a-11", action: "Task Assigned", by: "Meera Reddy", timestamp: "2026-11-03T10:00:00.000Z" },
-      { id: "a-12", action: "Task Started", by: "Pooja Patel", timestamp: "2026-11-03T11:30:00.000Z" },
-      { id: "a-13", action: "Task Marked as Completed", by: "Pooja Patel", timestamp: "2026-11-09T18:00:00.000Z" }
-    ]
-  },
-  {
+    }
+  }),
+
+  sampleTask({
     id: "TSK-1006",
     title: "Monsoon Glass Design System Dark Mode Contrast Audit",
-    description: "Audit WCAG 2.1 AA color contrast compliance for text, cards, buttons, status pills and SVG sparklines across all application views.",
-    assigneeId: "EMP-1234",
-    assigneeName: "Devansh Mehta",
-    assigneeRole: "Frontend Engineer II",
-    assigneeDept: "Engineering",
-    assignedByEmpId: "EMP-1042",
-    assignedByName: "Aarav Sharma",
-    assignedByRole: "Engineering Manager",
+    description:
+      "Review UI contrast across cards, buttons, text and application views.",
+    category: "Technical Tasks",
+    assignee: {
+      id: "EMP-1234",
+      name: "Devansh Mehta",
+      role: "Frontend Engineer II",
+      dept: "Engineering"
+    },
+    assigner: AARAV,
     assignedDate: "2026-11-06",
     startDate: "2026-11-07",
-    dueDate: "2026-11-11", // Due tomorrow
+    dueDate: "2026-11-11",
     priority: "Medium",
     status: "In Progress",
-    progress: 50,
-    instructions: "Verify muted text `#8da2be` against surface background `#0f1d32`.",
-    attachments: [],
-    comments: [],
-    activityHistory: [
-      { id: "a-14", action: "Task Assigned", by: "Aarav Sharma", timestamp: "2026-11-06T11:00:00.000Z" },
-      { id: "a-15", action: "Task Started", by: "Devansh Mehta", timestamp: "2026-11-07T09:30:00.000Z" },
-      { id: "a-16", action: "Progress updated to 50%", by: "Devansh Mehta", timestamp: "2026-11-09T16:00:00.000Z" }
-    ]
-  },
-  {
+    progress: 50
+  }),
+
+  sampleTask({
     id: "TSK-1007",
     title: "EPF ECR Filing Validation for October",
-    description: "Generate Electronic Challan cum Return (ECR) text format file and validate UAN vs Aadhaar seeding status before 15th portal deadline.",
-    assigneeId: "EMP-1201",
-    assigneeName: "Kavita Rao",
-    assigneeRole: "Lead Payroll Accountant",
-    assigneeDept: "Finance",
-    assignedByEmpId: "EMP-1001",
-    assignedByName: "Meera Reddy",
-    assignedByRole: "HR Manager",
+    description:
+      "Validate employee provident fund ECR filing and employee records.",
+    category: "Payroll & Compliance",
+    assignee: {
+      id: "EMP-1201",
+      name: "Kavita Rao",
+      role: "Lead Payroll Accountant",
+      dept: "Finance"
+    },
+    assigner: MEERA,
     assignedDate: "2026-11-07",
     startDate: "2026-11-08",
     dueDate: "2026-11-13",
     priority: "High",
     status: "In Progress",
-    progress: 75,
-    instructions: "Cross-verify voluntary PF deductions under VPF column.",
-    attachments: [],
-    comments: [],
-    activityHistory: [
-      { id: "a-17", action: "Task Assigned", by: "Meera Reddy", timestamp: "2026-11-07T12:00:00.000Z" },
-      { id: "a-18", action: "Progress updated to 75%", by: "Kavita Rao", timestamp: "2026-11-09T14:30:00.000Z" }
-    ]
-  },
-  {
+    progress: 75
+  }),
+
+  sampleTask({
     id: "TSK-1008",
     title: "Candidate Background Verification (Tech Team Hires)",
-    description: "Conduct credential and past employment verification with external agency for 4 shortlisted frontend and cloud engineers.",
-    assigneeId: "EMP-1088",
-    assigneeName: "Pooja Patel",
-    assigneeRole: "Senior HRBP",
-    assigneeDept: "Human Resources",
-    assignedByEmpId: "EMP-1001",
-    assignedByName: "Meera Reddy",
-    assignedByRole: "HR Manager",
+    description:
+      "Coordinate credential and employment verification for shortlisted candidates.",
+    category: "Recruitment & Onboarding",
+    assignee: POOJA,
+    assigner: MEERA,
     assignedDate: "2026-10-25",
     startDate: "2026-10-26",
     dueDate: "2026-11-02",
     priority: "Low",
     status: "Closed",
     progress: 100,
-    instructions: "Check criminal background and educational degrees via Digilocker/vendor API.",
-    completionRemarks: "Vendor reports received with clean verification results for all 4 candidates.",
-    closedBy: "Meera Reddy",
-    closedAt: "2026-11-03T11:00:00.000Z",
-    closingNote: "Verified and closed. Good job on swift turnaround.",
-    attachments: [],
-    comments: [],
-    activityHistory: [
-      { id: "a-19", action: "Task Assigned", by: "Meera Reddy", timestamp: "2026-10-25T10:00:00.000Z" },
-      { id: "a-20", action: "Task Marked as Completed", by: "Pooja Patel", timestamp: "2026-11-02T16:00:00.000Z" },
-      { id: "a-21", action: "Task Verified & Closed", by: "Meera Reddy", timestamp: "2026-11-03T11:00:00.000Z" }
-    ]
-  }
+    extra: {
+      completionRemarks:
+        "Vendor verification reports received.",
+      closedBy: "Meera Reddy",
+      closedAt: "2026-11-03T11:00:00.000Z",
+      closingNote: "Verified and closed."
+    }
+  })
+
 ];
 
-export function isTaskOverdue(task) {
-  if (!task || task.status === "Completed" || task.status === "Closed") return false;
-  if (!task.dueDate) return false;
-  const due = new Date(task.dueDate);
-  due.setHours(23, 59, 59, 999);
-  return due.getTime() < Date.now();
+
+// ============================================================
+// STORAGE AND MIGRATION
+// ============================================================
+
+function inferCategory(task) {
+  const value = normalize(
+    `${task.title || ""} ${task.description || ""}`
+  );
+
+  if (/payroll|gratuity|tds|epf|form 12bb|compliance/.test(value)) {
+    return "Payroll & Compliance";
+  }
+
+  if (/recruitment|candidate|hiring|onboarding/.test(value)) {
+    return "Recruitment & Onboarding";
+  }
+
+  if (/training|posh|learning/.test(value)) {
+    return "Training & Development";
+  }
+
+  if (/attendance|leave|shift/.test(value)) {
+    return "Attendance & Leave";
+  }
+
+  if (/performance|appraisal/.test(value)) {
+    return "Performance Review";
+  }
+
+  if (/kubernetes|software|frontend|backend|design system/.test(value)) {
+    return "Technical Tasks";
+  }
+
+  return "Administrative Tasks";
 }
 
-export function getTaskDueNotice(task) {
-  if (!task || !task.dueDate) return null;
-  if (task.status === "Completed") return { text: "Completed", type: "good" };
-  if (task.status === "Closed") return { text: "Closed", type: "neutral" };
+function migrateTask(task) {
+  const category =
+    task.category ||
+    task.taskCategory ||
+    inferCategory(task);
 
-  const due = new Date(task.dueDate);
-  due.setHours(23, 59, 59, 999);
-  const now = new Date();
-  const diffDays = Math.round((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const status =
+    task.status === "Canceled"
+      ? "Cancelled"
+      : task.status || "Pending";
 
-  if (diffDays < 0) {
-    const overdueDays = Math.abs(diffDays);
-    return { text: `Overdue by ${overdueDays}d`, type: "bad", isOverdue: true };
-  }
-  if (diffDays === 0) {
-    return { text: "Due Today", type: "warn", isToday: true };
-  }
-  if (diffDays === 1) {
-    return { text: "Due Tomorrow", type: "warn" };
-  }
-  if (diffDays <= 3) {
-    return { text: `Due in ${diffDays}d`, type: "warn" };
-  }
-  return { text: `Due in ${diffDays}d`, type: "muted" };
+  return {
+    ...task,
+    category,
+    taskCategory: category,
+    status,
+
+    priority: TASK_PRIORITIES.includes(task.priority)
+      ? task.priority
+      : "Medium",
+
+    progress: Math.max(
+      0,
+      Math.min(100, Number(task.progress) || 0)
+    ),
+
+    attachments: Array.isArray(task.attachments)
+      ? task.attachments
+      : [],
+
+    comments: Array.isArray(task.comments)
+      ? task.comments
+      : [],
+
+    activityHistory: Array.isArray(task.activityHistory)
+      ? task.activityHistory
+      : []
+  };
 }
 
 export function loadAllTasks() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+
+  if (raw === null) {
+    const initial = INITIAL_TASKS.map(migrateTask);
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(initial)
+    );
+
+    return initial;
+  }
+
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_TASKS));
-      return INITIAL_TASKS;
-    }
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed;
-    return INITIAL_TASKS;
-  } catch (e) {
-    console.warn("Failed to load tasks from storage", e);
-    return INITIAL_TASKS;
+
+    if (!Array.isArray(parsed)) {
+      throw new Error("Invalid task storage format.");
+    }
+
+    return parsed.map(migrateTask);
+
+  } catch (error) {
+    console.error("Unable to read task storage:", error);
+
+    throw new Error(
+      "Task storage could not be read. Existing data has not been overwritten."
+    );
   }
 }
 
 export function saveAllTasks(tasks) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: tasks }));
-  } catch (e) {
-    console.error("Failed to save tasks", e);
+  if (!Array.isArray(tasks)) {
+    throw new Error("Invalid task list.");
   }
+
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(tasks)
+  );
+
+  window.dispatchEvent(
+    new CustomEvent(EVENT_NAME, {
+      detail: tasks
+    })
+  );
+
+  return tasks;
 }
 
-/**
- * Check if the user is authorized to assign and monitor team tasks
- */
+export function getTaskById(taskId) {
+  return loadAllTasks().find(
+    task => task.id === taskId
+  ) || null;
+}
+
+function modifyTask(taskId, updater) {
+  const tasks = loadAllTasks();
+
+  const index = tasks.findIndex(
+    task => task.id === taskId
+  );
+
+  if (index === -1) {
+    throw new Error("Task not found.");
+  }
+
+  const updated = updater(tasks[index]);
+
+  const next = [...tasks];
+
+  next[index] = updated;
+
+  saveAllTasks(next);
+
+  return updated;
+}
+
+
+// ============================================================
+// ROLE AND PERMISSION MANAGEMENT
+// ============================================================
+
 export function canUserAssignTasks(user) {
   if (!user) return false;
-  const sysRole = (user.systemRole || "").toLowerCase();
-  const role = (user.role || "").toLowerCase();
-  if (sysRole === "admin" || sysRole.includes("hr") || sysRole.includes("manager") || sysRole.includes("lead")) {
+
+  const role = roleText(user);
+
+  return (
+    isExecutive(user) ||
+    isHR(user) ||
+    /\bmanager\b|\blead\b|\bhead\b|\badmin\b|\barchitect\b/.test(role)
+  );
+}
+
+export function canAssignToEmployee(user, target) {
+  if (
+    !canUserAssignTasks(user) ||
+    !employeeId(target) ||
+    !sameCompany(user, target)
+  ) {
+    return false;
+  }
+
+  if (
+    samePerson(
+      user,
+      employeeId(target),
+      employeeName(target)
+    )
+  ) {
+    return false;
+  }
+
+  const status = normalize(
+    target.employmentStatus || target.status
+  );
+
+  if (
+    target.isActive === false ||
+    [
+      "inactive",
+      "suspended",
+      "terminated",
+      "resigned",
+      "disabled"
+    ].includes(status)
+  ) {
+    return false;
+  }
+
+  const targetRole = roleText(target);
+
+  if (/\bsuper\s*admin\b/.test(targetRole)) {
+    return false;
+  }
+
+  if (isHR(user) && !isExecutive(user)) {
+    if (
+      /\bhr\s*(manager|head|admin|lead)\b|\bdirector\b/.test(targetRole)
+    ) {
+      return false;
+    }
+  }
+
+  if (isHR(user) || isExecutive(user)) {
     return true;
   }
-  return role.includes("manager") || role.includes("lead") || role.includes("head") || role.includes("hr") || role.includes("architect") || role.includes("admin");
+
+  const sourceDept = normalize(employeeDept(user));
+  const targetDept = normalize(employeeDept(target));
+
+  return sourceDept === targetDept;
 }
 
-/**
- * Filter tasks assigned to the current employee only (My Tasks)
- */
+export function canManageTask(task, user) {
+  if (!task || !user || !sameCompany(user, task)) {
+    return false;
+  }
+
+  if (isAssigner(task, user)) {
+    return true;
+  }
+
+  if (!canUserAssignTasks(user)) {
+    return false;
+  }
+
+  if (isExecutive(user)) {
+    return true;
+  }
+
+  return Boolean(
+    normalize(user.dept || user.department) &&
+    normalize(user.dept || user.department) ===
+      normalize(task.assigneeDept)
+  );
+}
+
+
+// ============================================================
+// TASK FILTERS
+// ============================================================
+
 export function getMyTasks(user) {
-  const all = loadAllTasks();
-  if (!user) return all;
-  const empId = user.employeeId || "";
-  const name = (user.name || "").trim().toLowerCase();
-
-  return all.filter(t => {
-    if (empId && t.assigneeId === empId) return true;
-    if (name && (t.assigneeName || "").trim().toLowerCase() === name) return true;
-    return false;
-  });
-}
-
-/**
- * Filter tasks assigned by the supervisor, or all company tasks if Admin/HR Manager
- */
-export function getTeamTasks(user) {
-  const all = loadAllTasks();
   if (!user) return [];
-  const empId = user.employeeId || "";
-  const name = (user.name || "").trim().toLowerCase();
-  const sysRole = (user.systemRole || "").toLowerCase();
-  const role = (user.role || "").toLowerCase();
 
-  const isExecutive = sysRole === "admin" || sysRole === "hr manager" || role.includes("hr manager") || role.includes("director");
+  return loadAllTasks().filter(task =>
+    isAssignee(task, user)
+  );
+}
 
-  return all.filter(t => {
-    if (isExecutive) return true;
-    if (empId && t.assignedByEmpId === empId) return true;
-    if (name && (t.assignedByName || "").trim().toLowerCase() === name) return true;
-    // Also include department tasks if manager of that department
-    if (user.dept && t.assigneeDept === user.dept) return true;
+export function getAssignedByMeTasks(user) {
+  if (!user) return [];
+
+  return loadAllTasks().filter(task =>
+    isAssigner(task, user)
+  );
+}
+
+export function getTeamTasks(user) {
+  if (!canUserAssignTasks(user)) {
+    return [];
+  }
+
+  return loadAllTasks().filter(task =>
+    canManageTask(task, user)
+  );
+}
+
+export function getTaskHistory(user) {
+  if (!user) return [];
+
+  return loadAllTasks().filter(task =>
+    isFinal(task) &&
+    (
+      isAssignee(task, user) ||
+      canManageTask(task, user)
+    )
+  );
+}
+
+
+// ============================================================
+// DUE DATE AND OVERDUE CALCULATION
+// ============================================================
+
+export function isTaskOverdue(task) {
+  if (
+    !task ||
+    isFinal(task) ||
+    !validDate(task.dueDate)
+  ) {
     return false;
-  });
+  }
+
+  return task.dueDate < today();
 }
 
-/**
- * Calculate KPI summary stats for a given task list
- */
-export function getTaskStats(taskList) {
-  const tasks = taskList || [];
-  let totalAssigned = tasks.length;
-  let pending = 0;
-  let inProgress = 0;
-  let completed = 0;
-  let overdue = 0;
+export function getTaskDueNotice(task) {
+  if (!task) return null;
 
-  tasks.forEach(t => {
-    if (t.status === "Pending") pending++;
-    else if (t.status === "In Progress" || t.status === "On Hold") inProgress++;
-    else if (t.status === "Completed" || t.status === "Closed") completed++;
+  if (task.status === "Completed") {
+    return {
+      text: "Completed",
+      type: "good"
+    };
+  }
 
-    if (isTaskOverdue(t)) overdue++;
-  });
+  if (task.status === "Closed") {
+    return {
+      text: "Closed",
+      type: "neutral"
+    };
+  }
 
-  return { totalAssigned, pending, inProgress, completed, overdue };
+  if (
+    task.status === "Cancelled" ||
+    task.status === "Canceled"
+  ) {
+    return {
+      text: "Cancelled",
+      type: "neutral"
+    };
+  }
+
+  if (!validDate(task.dueDate)) {
+    return null;
+  }
+
+  const diffDays = Math.round(
+    (
+      dateNumber(task.dueDate) -
+      dateNumber(today())
+    ) / 86400000
+  );
+
+  if (diffDays < 0) {
+    return {
+      text: `Overdue by ${Math.abs(diffDays)}d`,
+      type: "bad",
+      isOverdue: true
+    };
+  }
+
+  if (diffDays === 0) {
+    return {
+      text: "Due Today",
+      type: "warn",
+      isToday: true
+    };
+  }
+
+  if (diffDays === 1) {
+    return {
+      text: "Due Tomorrow",
+      type: "warn"
+    };
+  }
+
+  return {
+    text: `Due in ${diffDays}d`,
+    type: diffDays <= 3 ? "warn" : "muted"
+  };
 }
 
-/**
- * Assign a new task (can assign to multiple employees)
- */
+
+// ============================================================
+// KPI SUMMARY
+// ============================================================
+
+export function getTaskStats(taskList = []) {
+  const tasks = Array.isArray(taskList)
+    ? taskList
+    : [];
+
+  const stats = {
+    totalAssigned: tasks.length,
+    pending: 0,
+    inProgress: 0,
+    completed: 0,
+    closed: 0,
+    cancelled: 0,
+    onHold: 0,
+    overdue: 0,
+    active: 0,
+    completionRate: 0
+  };
+
+  tasks.forEach(task => {
+    switch (task.status) {
+
+      case "Pending":
+        stats.pending++;
+        break;
+
+      case "In Progress":
+        stats.inProgress++;
+        break;
+
+      case "On Hold":
+        stats.inProgress++;
+        stats.onHold++;
+        break;
+
+      case "Completed":
+        stats.completed++;
+        break;
+
+      case "Closed":
+        stats.completed++;
+        stats.closed++;
+        break;
+
+      case "Cancelled":
+      case "Canceled":
+        stats.cancelled++;
+        break;
+
+      default:
+        break;
+    }
+
+    if (isTaskOverdue(task)) {
+      stats.overdue++;
+    }
+
+    if (!isFinal(task)) {
+      stats.active++;
+    }
+  });
+
+  const applicable =
+    stats.totalAssigned - stats.cancelled;
+
+  stats.completionRate = applicable > 0
+    ? Math.round(
+        (stats.completed / applicable) * 100
+      )
+    : 0;
+
+  return stats;
+}
+
+
+// ============================================================
+// CREATE AND ASSIGN TASK
+// ============================================================
+
 export function createTask(taskData, creatorUser) {
-  const all = loadAllTasks();
+  requireUser(creatorUser);
+
+  if (!canUserAssignTasks(creatorUser)) {
+    throw new Error(
+      "You do not have task assignment permission."
+    );
+  }
+
   const {
     title,
     description,
-    assignees = [], // Array of employee objects { id, name, role, dept }
+    assignees = [],
     priority = "Medium",
-    startDate,
+    startDate = today(),
     dueDate,
     instructions = "",
     attachments = []
-  } = taskData;
+  } = taskData || {};
 
-  const createdTasks = [];
-  const baseTime = Date.now();
+  const category =
+    taskData?.category ||
+    taskData?.taskCategory ||
+    "Administrative Tasks";
 
-  assignees.forEach((assignee, index) => {
-    const taskId = `TSK-${baseTime.toString().slice(-4)}${index + 1}`;
-    const newTask = {
-      id: taskId,
-      title: title.trim(),
-      description: description.trim(),
-      assigneeId: assignee.id || assignee.employeeId,
-      assigneeName: assignee.name,
-      assigneeRole: assignee.role || assignee.designation || "Team Member",
-      assigneeDept: assignee.dept || assignee.department || "General",
-      assignedByEmpId: creatorUser?.employeeId || "EMP-1001",
-      assignedByName: creatorUser?.name || "Meera Reddy",
-      assignedByRole: creatorUser?.role || "HR Manager",
-      assignedDate: new Date().toISOString().split("T")[0],
-      startDate: startDate || new Date().toISOString().split("T")[0],
-      dueDate,
-      priority,
-      status: "Pending",
-      progress: 0,
-      instructions: instructions ? instructions.trim() : "",
-      attachments: attachments || [],
-      comments: [],
-      activityHistory: [
-        {
-          id: `a-${Date.now()}-${index}`,
-          action: "Task Assigned",
-          by: creatorUser?.name || "Supervisor",
-          timestamp: new Date().toISOString()
-        }
-      ]
-    };
+  if (!text(title)) {
+    throw new Error("Task title is required.");
+  }
 
-    createdTasks.push(newTask);
+  if (!text(description)) {
+    throw new Error("Task description is required.");
+  }
 
-    // Send Notification to Employee
-    addNotification({
-      title: `New Task: ${newTask.title}`,
-      desc: `Assigned by ${newTask.assignedByName} (${newTask.assignedByRole}). Due on ${newTask.dueDate}.`,
-      icon: "check-square",
-      type: "task",
-      targetEmployeeId: newTask.assigneeId,
-      taskId: newTask.id
-    });
+  if (!TASK_PRIORITIES.includes(priority)) {
+    throw new Error("Invalid task priority.");
+  }
+
+  if (
+    !validDate(startDate) ||
+    !validDate(dueDate) ||
+    dueDate < startDate ||
+    dueDate < today()
+  ) {
+    throw new Error("Invalid task dates.");
+  }
+
+  if (
+    !Array.isArray(assignees) ||
+    !assignees.length
+  ) {
+    throw new Error("Select at least one employee.");
+  }
+
+  const uniqueEmployees = [
+    ...new Map(
+      assignees.map(employee => [
+        employeeId(employee),
+        employee
+      ])
+    ).values()
+  ];
+
+  uniqueEmployees.forEach(employee => {
+    if (!canAssignToEmployee(creatorUser, employee)) {
+      throw new Error(
+        `Assignment not permitted for ${employeeName(employee) || "selected employee"}.`
+      );
+    }
   });
 
-  const updated = [...createdTasks, ...all];
-  saveAllTasks(updated);
+  const all = loadAllTasks();
+
+  const createdTasks = uniqueEmployees.map(employee => ({
+    id: uniqueId(),
+
+    title: text(title),
+    description: text(description),
+    category,
+    taskCategory: category,
+
+    assigneeId: employeeId(employee),
+    assigneeName: employeeName(employee),
+    assigneeRole: employeeRole(employee),
+    assigneeDept: employeeDept(employee),
+
+    assignedByEmpId: employeeId(creatorUser),
+    assignedByName: employeeName(creatorUser),
+    assignedByRole: employeeRole(creatorUser),
+
+    tenantId:
+      creatorUser.tenantId ||
+      employee.tenantId ||
+      null,
+
+    companyId:
+      creatorUser.companyId ||
+      employee.companyId ||
+      null,
+
+    organizationId:
+      creatorUser.organizationId ||
+      employee.organizationId ||
+      null,
+
+    assignedDate: today(),
+    startDate,
+    dueDate,
+
+    priority,
+    status: "Pending",
+    progress: 0,
+
+    instructions: text(instructions),
+
+    attachments: Array.isArray(attachments)
+      ? attachments
+      : [],
+
+    comments: [],
+
+    activityHistory: [
+      activity("Task Assigned", creatorUser)
+    ],
+
+    createdAt: now(),
+    updatedAt: now()
+  }));
+
+  saveAllTasks([
+    ...createdTasks,
+    ...all
+  ]);
+
+  if (hasBackendSession()) {
+    createdTasks.forEach(ct => {
+      apiClient
+        .post("/v1/tasks", {
+          title: ct.title,
+          description: ct.description,
+          assigneeId: ct.assigneeId,
+          assigneeName: ct.assigneeName,
+          priority: ct.priority,
+          status: ct.status,
+          dueDate: ct.dueDate || undefined,
+          meta: {
+            assigneeRole: ct.assigneeRole,
+            assigneeDept: ct.assigneeDept,
+            assignedByRole: ct.assignedByRole,
+            startDate: ct.startDate,
+            instructions: ct.instructions,
+            activityHistory: ct.activityHistory
+          }
+        })
+        .then(res => {
+          if (res?.id) {
+            const synced = loadAllTasks().map(item =>
+              item.id === ct.id ? { ...item, id: res.id } : item
+            );
+            saveAllTasks(synced);
+          }
+        })
+        .catch(() => {});
+    });
+  }
+
+  createdTasks.forEach(task => {
+    notify(
+      task,
+      task.assigneeId,
+      `New Task: ${task.title}`,
+      `Assigned by ${task.assignedByName}. Due on ${task.dueDate}.`,
+      "check-square"
+    );
+  });
+
   return createdTasks;
 }
 
-/**
- * Start a task (Employee action)
- */
+
+// ============================================================
+// START TASK
+// ============================================================
+
 export function startTask(taskId, user) {
-  const all = loadAllTasks();
-  const updated = all.map(t => {
-    if (t.id === taskId) {
-      const newProgress = t.progress === 0 ? 15 : t.progress;
-      return {
-        ...t,
+  const task = modifyTask(taskId, current => {
+    requireAssignee(current, user);
+
+    if (current.status !== "Pending") {
+      throw new Error(
+        "Only pending tasks can be started."
+      );
+    }
+
+    return withActivity(
+      current,
+      {
         status: "In Progress",
-        progress: newProgress,
-        activityHistory: [
-          ...(t.activityHistory || []),
-          {
-            id: `a-${Date.now()}`,
-            action: "Task Started",
-            by: user?.name || "Employee",
-            timestamp: new Date().toISOString()
-          }
-        ]
-      };
-    }
-    return t;
+        progress: current.progress || 15,
+        startedAt: now()
+      },
+      "Task Started",
+      user
+    );
   });
 
-  saveAllTasks(updated);
+  notify(
+    task,
+    task.assignedByEmpId,
+    `Task Started: ${task.title}`,
+    `${employeeName(user)} started working on this task.`,
+    "play"
+  );
 
-  const task = updated.find(t => t.id === taskId);
-  if (task) {
-    addNotification({
-      title: `Task Started: ${task.title}`,
-      desc: `${user?.name || "Employee"} started working on this task.`,
-      icon: "play",
-      type: "task",
-      targetEmployeeId: task.assignedByEmpId,
-      taskId: task.id
-    });
-  }
+  patchTaskToApi(task);
+
   return task;
 }
 
-/**
- * Update task progress (Employee action)
- */
-export function updateTaskProgress(taskId, progress, status, note, user) {
-  const all = loadAllTasks();
-  const updated = all.map(t => {
-    if (t.id === taskId) {
-      const historyItem = {
-        id: `a-${Date.now()}`,
-        action: `Progress updated to ${progress}% (${status})`,
-        by: user?.name || "Employee",
-        timestamp: new Date().toISOString()
-      };
-      const comments = note ? [
-        ...(t.comments || []),
-        {
-          id: `c-${Date.now()}`,
-          author: user?.name || "Employee",
-          authorRole: user?.role || "Team Member",
-          text: `Progress update (${progress}%): ${note}`,
-          timestamp: new Date().toISOString()
-        }
-      ] : (t.comments || []);
 
-      return {
-        ...t,
-        progress: Number(progress),
-        status: status || t.status,
-        comments,
-        activityHistory: [...(t.activityHistory || []), historyItem]
-      };
+// ============================================================
+// UPDATE TASK PROGRESS
+// Supports both old and new modal signatures.
+// ============================================================
+
+export function updateTaskProgress(
+  taskId,
+  progress,
+  status,
+  note,
+  user
+) {
+  // New modal:
+  // updateTaskProgress(id, progress, currentUser)
+
+  if (status && typeof status === "object") {
+    user = status;
+    status = undefined;
+    note = "";
+  }
+
+  // Optional four-argument signature.
+
+  if (note && typeof note === "object" && !user) {
+    user = note;
+    note = "";
+  }
+
+  const numericProgress = Number(progress);
+
+  if (
+    !Number.isFinite(numericProgress) ||
+    numericProgress < 0 ||
+    numericProgress > 100
+  ) {
+    throw new Error(
+      "Progress must be between 0 and 100."
+    );
+  }
+
+  const task = modifyTask(taskId, current => {
+    requireAssignee(current, user);
+    requireEditable(current);
+
+    if (
+      !["In Progress", "On Hold"].includes(current.status)
+    ) {
+      throw new Error("Start the task before updating progress.");
     }
-    return t;
+
+    const nextStatus = status || current.status;
+
+    if (
+      !["In Progress", "On Hold"].includes(nextStatus)
+    ) {
+      throw new Error(
+        "Use the completion action to submit a completed task."
+      );
+    }
+
+    const comments = [
+      ...(current.comments || [])
+    ];
+
+    if (text(note)) {
+      comments.push(
+        commentEntry(
+          `Progress update (${numericProgress}%): ${text(note)}`,
+          user
+        )
+      );
+    }
+
+    return withActivity(
+      current,
+      {
+        progress: numericProgress,
+        status: nextStatus,
+        comments
+      },
+      `Progress updated to ${numericProgress}% (${nextStatus})`,
+      user
+    );
   });
 
-  saveAllTasks(updated);
+  notify(
+    task,
+    task.assignedByEmpId,
+    `Progress Update: ${task.title}`,
+    `${employeeName(user)} updated progress to ${numericProgress}%.`,
+    "trending-up"
+  );
 
-  const task = updated.find(t => t.id === taskId);
-  if (task) {
-    addNotification({
-      title: `Progress Update: ${task.title} (${progress}%)`,
-      desc: `${user?.name || "Employee"} updated progress to ${progress}%.${note ? ` Note: "${note}"` : ""}`,
-      icon: "trending-up",
-      type: "task",
-      targetEmployeeId: task.assignedByEmpId,
-      taskId: task.id
-    });
-  }
   return task;
 }
 
-/**
- * Mark task as completed with remarks and proof attachment (Employee action)
- */
-export function completeTask(taskId, completionRemarks, completionProof, user) {
-  const all = loadAllTasks();
-  const updated = all.map(t => {
-    if (t.id === taskId) {
-      return {
-        ...t,
+
+// ============================================================
+// COMPLETE TASK
+// Supports old and new modal signatures.
+// ============================================================
+
+export function completeTask(
+  taskId,
+  completionRemarks,
+  completionProof,
+  user
+) {
+  // New modal:
+  // completeTask(id, remarks, currentUser)
+
+  if (
+    !user &&
+    completionProof &&
+    typeof completionProof === "object" &&
+    (
+      completionProof.employeeId ||
+      completionProof.id
+    )
+  ) {
+    user = completionProof;
+    completionProof = null;
+  }
+
+  if (!text(completionRemarks)) {
+    throw new Error(
+      "Completion remarks are required."
+    );
+  }
+
+  const task = modifyTask(taskId, current => {
+    requireAssignee(current, user);
+
+    if (
+      !["In Progress", "On Hold"].includes(current.status)
+    ) {
+      throw new Error(
+        "Only active tasks can be submitted for review."
+      );
+    }
+
+    return withActivity(
+      current,
+      {
         status: "Completed",
         progress: 100,
-        completionRemarks: completionRemarks || "Task completed successfully.",
+        completionRemarks: text(completionRemarks),
         completionProof: completionProof || null,
-        activityHistory: [
-          ...(t.activityHistory || []),
-          {
-            id: `a-${Date.now()}`,
-            action: "Task Marked as Completed",
-            by: user?.name || "Employee",
-            timestamp: new Date().toISOString()
-          }
-        ]
-      };
-    }
-    return t;
+        completedAt: now()
+      },
+      "Task Marked as Completed",
+      user
+    );
   });
 
-  saveAllTasks(updated);
+  notify(
+    task,
+    task.assignedByEmpId,
+    `Task Completed: ${task.title}`,
+    `${employeeName(user)} submitted the task for review.`,
+    "check-circle"
+  );
 
-  const task = updated.find(t => t.id === taskId);
-  if (task) {
-    addNotification({
-      title: `Task Completed: ${task.title}`,
-      desc: `${user?.name || "Employee"} completed the task and submitted completion remarks for review.`,
-      icon: "check-circle",
-      type: "task",
-      targetEmployeeId: task.assignedByEmpId,
-      taskId: task.id
-    });
-  }
+  patchTaskToApi(task, { completionRemarks: task.completionRemarks });
+
   return task;
 }
 
-/**
- * Verify and close a completed task (Supervisor action)
- */
-export function verifyAndCloseTask(taskId, closingNote, supervisor) {
-  const all = loadAllTasks();
-  const updated = all.map(t => {
-    if (t.id === taskId) {
-      return {
-        ...t,
+
+// ============================================================
+// VERIFY AND CLOSE TASK
+// ============================================================
+
+export function verifyAndCloseTask(
+  taskId,
+  closingNote,
+  supervisor
+) {
+  const task = modifyTask(taskId, current => {
+    requireManager(current, supervisor);
+
+    if (isAssignee(current, supervisor)) {
+      throw new Error(
+        "Employees cannot verify their own completed tasks."
+      );
+    }
+
+    if (current.status !== "Completed") {
+      throw new Error(
+        "Only completed tasks can be verified and closed."
+      );
+    }
+
+    return withActivity(
+      current,
+      {
         status: "Closed",
-        closedBy: supervisor?.name || "Supervisor",
-        closedAt: new Date().toISOString(),
-        closingNote: closingNote || "Verified and approved.",
-        activityHistory: [
-          ...(t.activityHistory || []),
-          {
-            id: `a-${Date.now()}`,
-            action: "Task Verified & Closed",
-            by: supervisor?.name || "Supervisor",
-            timestamp: new Date().toISOString()
-          }
-        ]
-      };
-    }
-    return t;
+        progress: 100,
+        closedBy: employeeName(supervisor),
+        closedByEmpId: employeeId(supervisor),
+        closedAt: now(),
+        closingNote:
+          text(closingNote) || "Verified and approved."
+      },
+      "Task Verified & Closed",
+      supervisor
+    );
   });
 
-  saveAllTasks(updated);
+  notify(
+    task,
+    task.assigneeId,
+    `Task Verified & Closed: ${task.title}`,
+    `${employeeName(supervisor)} verified and closed your task.`,
+    "check-circle"
+  );
 
-  const task = updated.find(t => t.id === taskId);
-  if (task) {
-    addNotification({
-      title: `Task Verified & Closed: ${task.title}`,
-      desc: `${supervisor?.name || "Supervisor"} verified and closed your task. "${closingNote || "Great work!"}"`,
-      icon: "check-circle",
-      type: "task",
-      targetEmployeeId: task.assigneeId,
-      taskId: task.id
-    });
-  }
+  patchTaskToApi(task, {
+    closedBy: task.closedBy,
+    closedAt: task.closedAt,
+    closingNote: task.closingNote
+  });
+
   return task;
 }
 
-/**
- * Reassign task with mandatory reason (Supervisor action)
- */
-export function reassignTask(taskId, newAssignee, reason, supervisor) {
-  const all = loadAllTasks();
-  const updated = all.map(t => {
-    if (t.id === taskId) {
-      return {
-        ...t,
-        assigneeId: newAssignee.id || newAssignee.employeeId,
-        assigneeName: newAssignee.name,
-        assigneeRole: newAssignee.role || newAssignee.designation,
-        assigneeDept: newAssignee.dept || newAssignee.department,
-        activityHistory: [
-          ...(t.activityHistory || []),
-          {
-            id: `a-${Date.now()}`,
-            action: `Reassigned to ${newAssignee.name}. Reason: ${reason}`,
-            by: supervisor?.name || "Supervisor",
-            timestamp: new Date().toISOString()
-          }
-        ]
-      };
+
+// ============================================================
+// EDIT TASK DETAILS
+// ============================================================
+
+export function updateTaskDetails(
+  taskId,
+  changes,
+  supervisor
+) {
+  const task = modifyTask(taskId, current => {
+    requireManager(current, supervisor);
+    requireEditable(current);
+
+    const updates = {};
+
+    if (changes.title !== undefined) {
+      if (!text(changes.title)) {
+        throw new Error("Task title is required.");
+      }
+
+      updates.title = text(changes.title);
     }
-    return t;
+
+    if (changes.description !== undefined) {
+      if (!text(changes.description)) {
+        throw new Error("Description is required.");
+      }
+
+      updates.description = text(changes.description);
+    }
+
+    if (changes.priority !== undefined) {
+      if (!TASK_PRIORITIES.includes(changes.priority)) {
+        throw new Error("Invalid task priority.");
+      }
+
+      updates.priority = changes.priority;
+    }
+
+    if (
+      changes.category !== undefined ||
+      changes.taskCategory !== undefined
+    ) {
+      const category = text(
+        changes.category || changes.taskCategory
+      );
+
+      if (!category) {
+        throw new Error("Task category is required.");
+      }
+
+      updates.category = category;
+      updates.taskCategory = category;
+    }
+
+    if (changes.instructions !== undefined) {
+      updates.instructions = text(changes.instructions);
+    }
+
+    if (changes.attachments !== undefined) {
+      if (!Array.isArray(changes.attachments)) {
+        throw new Error("Invalid attachments.");
+      }
+
+      updates.attachments = changes.attachments;
+    }
+
+    return withActivity(
+      current,
+      updates,
+      "Task Details Updated",
+      supervisor
+    );
   });
 
-  saveAllTasks(updated);
+  notify(
+    task,
+    task.assigneeId,
+    `Task Updated: ${task.title}`,
+    `${employeeName(supervisor)} updated task details.`,
+    "edit"
+  );
 
-  const task = updated.find(t => t.id === taskId);
-  if (task) {
-    addNotification({
-      title: `Task Reassigned: ${task.title}`,
-      desc: `Assigned to you by ${supervisor?.name || "Supervisor"}. Reason: ${reason}`,
-      icon: "check-square",
-      type: "task",
-      targetEmployeeId: task.assigneeId,
-      taskId: task.id
-    });
-  }
   return task;
 }
 
-/**
- * Change due date with mandatory reason (Supervisor action)
- */
-export function changeTaskDueDate(taskId, newDueDate, reason, supervisor) {
-  const all = loadAllTasks();
-  const updated = all.map(t => {
-    if (t.id === taskId) {
-      const oldDue = t.dueDate;
-      return {
-        ...t,
+export const editTask = updateTaskDetails;
+
+
+// ============================================================
+// REASSIGN TASK
+// ============================================================
+
+export function reassignTask(
+  taskId,
+  newAssignee,
+  reason,
+  supervisor
+) {
+  // New modal:
+  // reassignTask(id, employee, currentUser)
+
+  if (reason && typeof reason === "object") {
+    supervisor = reason;
+    reason = "Reassigned by supervisor.";
+  }
+
+  const reassignmentReason =
+    text(reason) || "Reassigned by supervisor.";
+
+  let previousAssigneeId = "";
+
+  const task = modifyTask(taskId, current => {
+    requireManager(current, supervisor);
+    requireEditable(current);
+
+    if (!canAssignToEmployee(supervisor, newAssignee)) {
+      throw new Error(
+        "The selected employee is not eligible."
+      );
+    }
+
+    if (
+      normalize(employeeId(newAssignee)) ===
+      normalize(current.assigneeId)
+    ) {
+      throw new Error(
+        "Select a different employee."
+      );
+    }
+
+    previousAssigneeId = current.assigneeId;
+
+    return withActivity(
+      current,
+      {
+        assigneeId: employeeId(newAssignee),
+        assigneeName: employeeName(newAssignee),
+        assigneeRole: employeeRole(newAssignee),
+        assigneeDept: employeeDept(newAssignee),
+
+        previousAssigneeId,
+        reassignmentReason,
+        reassignedAt: now(),
+        reassignedBy: employeeName(supervisor)
+      },
+      `Reassigned to ${employeeName(newAssignee)}. Reason: ${reassignmentReason}`,
+      supervisor
+    );
+  });
+
+  notify(
+    task,
+    task.assigneeId,
+    `Task Reassigned: ${task.title}`,
+    `Assigned to you by ${employeeName(supervisor)}. Reason: ${reassignmentReason}`,
+    "check-square"
+  );
+
+  if (previousAssigneeId !== task.assigneeId) {
+    notify(
+      task,
+      previousAssigneeId,
+      `Task Reassigned: ${task.title}`,
+      `This task has been reassigned to ${task.assigneeName}.`,
+      "users"
+    );
+  }
+
+  return task;
+}
+
+
+// ============================================================
+// CHANGE DUE DATE
+// ============================================================
+
+export function changeTaskDueDate(
+  taskId,
+  newDueDate,
+  reason,
+  supervisor
+) {
+  // New modal:
+  // changeTaskDueDate(id, date, currentUser)
+
+  if (reason && typeof reason === "object") {
+    supervisor = reason;
+    reason = "Deadline revised by supervisor.";
+  }
+
+  const changeReason =
+    text(reason) || "Deadline revised by supervisor.";
+
+  if (
+    !validDate(newDueDate) ||
+    newDueDate < today()
+  ) {
+    throw new Error("Select a valid future due date or today.");
+  }
+
+  const task = modifyTask(taskId, current => {
+    requireManager(current, supervisor);
+    requireEditable(current);
+
+    if (
+      current.startDate &&
+      newDueDate < current.startDate
+    ) {
+      throw new Error(
+        "Due date cannot be before the start date."
+      );
+    }
+
+    if (newDueDate === current.dueDate) {
+      throw new Error(
+        "Select a different due date."
+      );
+    }
+
+    return withActivity(
+      current,
+      {
+        previousDueDate: current.dueDate,
         dueDate: newDueDate,
-        activityHistory: [
-          ...(t.activityHistory || []),
-          {
-            id: `a-${Date.now()}`,
-            action: `Due date changed from ${oldDue} to ${newDueDate}. Reason: ${reason}`,
-            by: supervisor?.name || "Supervisor",
-            timestamp: new Date().toISOString()
-          }
-        ]
-      };
-    }
-    return t;
+        dueDateChangeReason: changeReason,
+        dueDateChangedAt: now()
+      },
+      `Due date changed from ${current.dueDate} to ${newDueDate}. Reason: ${changeReason}`,
+      supervisor
+    );
   });
 
-  saveAllTasks(updated);
+  notify(
+    task,
+    task.assigneeId,
+    `Task Due Date Updated: ${task.title}`,
+    `New deadline: ${newDueDate}. Reason: ${changeReason}`,
+    "calendar"
+  );
 
-  const task = updated.find(t => t.id === taskId);
-  if (task) {
-    addNotification({
-      title: `Task Due Date Updated: ${task.title}`,
-      desc: `Due date updated to ${newDueDate} by ${supervisor?.name || "Supervisor"}. Reason: ${reason}`,
-      icon: "calendar",
-      type: "task",
-      targetEmployeeId: task.assigneeId,
-      taskId: task.id
-    });
-  }
   return task;
 }
 
-/**
- * Add a comment to task discussion
- */
-export function addTaskComment(taskId, commentText, user) {
-  if (!commentText || !commentText.trim()) return;
-  const all = loadAllTasks();
-  let targetTask = null;
 
-  const updated = all.map(t => {
-    if (t.id === taskId) {
-      const newComment = {
-        id: `c-${Date.now()}`,
-        author: user?.name || "User",
-        authorRole: user?.role || user?.systemRole || "Staff",
-        text: commentText.trim(),
-        timestamp: new Date().toISOString()
-      };
-      targetTask = t;
-      return {
-        ...t,
-        comments: [...(t.comments || []), newComment]
-      };
-    }
-    return t;
+// ============================================================
+// CANCEL TASK - SOFT CANCELLATION
+// ============================================================
+
+export function cancelTask(
+  taskId,
+  reason,
+  supervisor
+) {
+  if (!text(reason)) {
+    throw new Error(
+      "Cancellation reason is required."
+    );
+  }
+
+  const task = modifyTask(taskId, current => {
+    requireManager(current, supervisor);
+    requireEditable(current);
+
+    return withActivity(
+      current,
+      {
+        previousStatus: current.status,
+        status: "Cancelled",
+        cancellationReason: text(reason),
+        cancelledBy: employeeName(supervisor),
+        cancelledByEmpId: employeeId(supervisor),
+        cancelledAt: now()
+      },
+      `Task Cancelled. Reason: ${text(reason)}`,
+      supervisor
+    );
   });
 
-  saveAllTasks(updated);
+  notify(
+    task,
+    task.assigneeId,
+    `Task Cancelled: ${task.title}`,
+    `Cancelled by ${employeeName(supervisor)}. Reason: ${text(reason)}`,
+    "x-circle"
+  );
 
-  if (targetTask) {
-    const isAssignee = user?.employeeId === targetTask.assigneeId;
-    const recipientId = isAssignee ? targetTask.assignedByEmpId : targetTask.assigneeId;
-
-    addNotification({
-      title: `New Comment on: ${targetTask.title}`,
-      desc: `${user?.name || "Colleague"}: "${commentText.trim().slice(0, 70)}${commentText.length > 70 ? "..." : ""}"`,
-      icon: "message-square",
-      type: "task",
-      targetEmployeeId: recipientId,
-      taskId: targetTask.id
-    });
-  }
+  return task;
 }
 
-/**
- * Subscribe to task updates
- */
+
+// ============================================================
+// TASK COMMENTS AND DISCUSSION
+// ============================================================
+
+export function addTaskComment(
+  taskId,
+  commentText,
+  user
+) {
+  requireUser(user);
+
+  if (!text(commentText)) {
+    throw new Error("Comment cannot be empty.");
+  }
+
+  const task = modifyTask(taskId, current => {
+    if (
+      !isAssignee(current, user) &&
+      !canManageTask(current, user)
+    ) {
+      throw new Error(
+        "You do not have access to this discussion."
+      );
+    }
+
+    return withActivity(
+      current,
+      {
+        comments: [
+          ...(current.comments || []),
+          commentEntry(commentText, user)
+        ]
+      },
+      "Comment Added",
+      user
+    );
+  });
+
+  const recipientId = isAssignee(task, user)
+    ? task.assignedByEmpId
+    : task.assigneeId;
+
+  if (recipientId !== employeeId(user)) {
+    notify(
+      task,
+      recipientId,
+      `New Comment on: ${task.title}`,
+      `${employeeName(user)}: ${text(commentText).slice(0, 100)}`,
+      "message-square"
+    );
+  }
+
+  return task;
+}
+
+
+// ============================================================
+// TASK UPDATE SUBSCRIPTION
+// ============================================================
+
 export function subscribeTasks(callback) {
-  const handler = () => {
+  if (typeof callback !== "function") {
+    return () => {};
+  }
+
+  const handler = event => {
+    if (
+      event.type === "storage" &&
+      event.key !== null &&
+      event.key !== STORAGE_KEY
+    ) {
+      return;
+    }
+
     callback();
   };
-  window.addEventListener(EVENT_NAME, handler);
-  window.addEventListener("storage", handler);
+
+  window.addEventListener(
+    EVENT_NAME,
+    handler
+  );
+
+  window.addEventListener(
+    "storage",
+    handler
+  );
+
   return () => {
-    window.removeEventListener(EVENT_NAME, handler);
-    window.removeEventListener("storage", handler);
+    window.removeEventListener(
+      EVENT_NAME,
+      handler
+    );
+
+    window.removeEventListener(
+      "storage",
+      handler
+    );
   };
 }

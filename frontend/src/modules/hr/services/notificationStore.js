@@ -4,8 +4,41 @@
  * Persisted in localStorage (hrms_notifications_v1).
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
+
 const STORAGE_KEY = "hrms_notifications_v1";
 const EVENT_NAME = "hrms_notifications_updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncNotificationsFromApi() {
+  if (!hasBackendSession()) return loadAllNotifications();
+  try {
+    const res = await apiClient.get("/v1/notifications");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadAllNotifications();
+    const mapped = rows.map((n) => ({
+      id: n.id,
+      icon: n.icon || "bell",
+      title: n.title,
+      desc: n.message || n.desc || "",
+      time: (n.createdAt || "").slice(0, 10) || "Just now",
+      timestamp: Date.parse(n.createdAt) || Date.now(),
+      unread: !n.isRead,
+      targetEmployeeId: n.employeeId || "all",
+      type: n.category || "system",
+      taskId: n.meta?.taskId,
+    }));
+    saveAllNotifications(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync HR notifications from PostgreSQL:", e);
+    return loadAllNotifications();
+  }
+}
 
 const INITIAL_NOTIFICATIONS = [
   {
@@ -136,6 +169,18 @@ export function addNotification({ title, desc, icon = "bell", type = "task", tar
   };
   const updated = [newNotif, ...all];
   saveAllNotifications(updated);
+  if (hasBackendSession()) {
+    apiClient
+      .post("/v1/notifications", {
+        employeeId: targetEmployeeId || "all",
+        category: type || "system",
+        icon: icon || "bell",
+        title,
+        message: desc || title,
+        meta: taskId ? { taskId } : {},
+      })
+      .catch(() => {});
+  }
   return newNotif;
 }
 
@@ -143,6 +188,9 @@ export function markAsRead(notificationId) {
   const all = loadAllNotifications();
   const updated = all.map(n => n.id === notificationId ? { ...n, unread: false } : n);
   saveAllNotifications(updated);
+  if (hasBackendSession() && String(notificationId).startsWith("NOTIF_")) {
+    apiClient.patch(`/v1/notifications/${encodeURIComponent(notificationId)}/read`, { isRead: true }).catch(() => {});
+  }
 }
 
 export function markAllAsReadForUser(user) {
@@ -155,6 +203,9 @@ export function markAllAsReadForUser(user) {
     return n;
   });
   saveAllNotifications(updated);
+  if (hasBackendSession()) {
+    apiClient.post("/v1/notifications/read-all", {}).catch(() => {});
+  }
 }
 
 export function getUnreadCountForUser(user) {

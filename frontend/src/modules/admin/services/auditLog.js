@@ -1,4 +1,26 @@
+import { apiClient, getStoredToken } from "../../../api/index.js";
+
 const AUDIT_LOG_KEY = "hrms-admin-audit-log";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncAuditLogFromApi() {
+  if (!hasBackendSession()) return readAuditLog();
+  try {
+    const res = await apiClient.get("/v1/audit-logs");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return readAuditLog();
+    localStorage.setItem(AUDIT_LOG_KEY, JSON.stringify(rows.slice(0, 500)));
+    window.dispatchEvent(new Event("hrms-audit-log-updated"));
+    return rows;
+  } catch (error) {
+    console.warn("Unable to sync audit history from backend:", error);
+    return readAuditLog();
+  }
+}
 
 export function readAuditLog() {
   try {
@@ -30,5 +52,18 @@ export function recordAuditEvent(event) {
     JSON.stringify([nextEvent, ...auditLog].slice(0, 500))
   );
   window.dispatchEvent(new Event("hrms-audit-log-updated"));
+  if (hasBackendSession()) {
+    apiClient
+      .post("/v1/audit-logs", {
+        category: event.category || "Admin",
+        action: event.action || "activity",
+        module: event.module || event.entityType || "Admin",
+        entityType: event.entityType || undefined,
+        entityId: event.entityId || undefined,
+        summary: event.summary || event.action || "Admin action recorded",
+        details: event.details || {}
+      })
+      .catch(() => {});
+  }
   return nextEvent;
 }

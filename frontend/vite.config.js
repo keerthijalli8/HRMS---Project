@@ -22,17 +22,23 @@ export default defineConfig({
     port: 5174,
     host: true,
     proxy: {
+      '/api/v1': {
+        target: 'http://127.0.0.1:5006',
+        changeOrigin: true,
+        secure: false,
+        configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
+      },
       '/api/hrms': {
         target: 'http://127.0.0.1:5006',
         changeOrigin: true,
         secure: false,
-        configure: createProxyErrorHandler('HRMS Backend API (backend/)', 5006)
+        configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
       '/api/state': {
         target: 'http://127.0.0.1:5006',
         changeOrigin: true,
         secure: false,
-        configure: createProxyErrorHandler('HRMS Backend API (backend/)', 5006)
+        configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
       '/api': {
         target: 'http://127.0.0.1:5005',

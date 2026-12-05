@@ -4,10 +4,55 @@
  * Ready for future FastAPI + PostgreSQL REST integration.
  */
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { employeeData as initialMockEmployees } from '../data/mockData.js';
 
 const STORAGE_KEY = "hrms_employees_v1";
 const EVENT_NAME = "hrms_employees_updated";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+function normalizeBackendToHrEmployee(row) {
+  const extra = row?.profile && typeof row.profile === "object" ? row.profile : {};
+  const parts = String(row.name || "Employee").trim().split(/\s+/);
+  return {
+    ...extra,
+    id: row.id,
+    name: row.name,
+    firstName: extra.firstName || parts[0] || row.name,
+    lastName: extra.lastName || (parts.length > 1 ? parts.slice(1).join(" ") : ""),
+    email: row.work_email || extra.email || "",
+    dept: row.department || extra.dept || "Engineering",
+    role: extra.jobRole || row.designation || extra.role || row.role || "Employee",
+    jobRole: extra.jobRole || row.designation || "",
+    rawRole: row.role || "EMPLOYEE",
+    designation: row.designation || row.role || "Employee",
+    mobile: row.phone || extra.mobile || "",
+    joined: row.joining_date || extra.joined || "",
+    workMode: row.work_mode || extra.workMode || "office",
+    status: row.is_active === 0 ? "Inactive" : (extra.status || "Active"),
+  };
+}
+
+export async function syncEmployeesFromApi() {
+  if (!hasBackendSession()) {
+    return loadEmployees();
+  }
+  try {
+    const res = await apiClient.get("/v1/employees");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    if (!rows.length) return loadEmployees();
+    const mapped = rows.map(normalizeBackendToHrEmployee);
+    saveEmployeesToStorage(mapped);
+    return mapped;
+  } catch (e) {
+    console.warn("Unable to sync HR employees from PostgreSQL:", e);
+    return loadEmployees();
+  }
+}
 
 // Standard Indian Departments
 export const DEPARTMENTS = [
@@ -440,6 +485,44 @@ export function saveEmployee(formData, isEdit = false, originalId = null) {
   }
 
   saveEmployeesToStorage(updatedList);
+  if (hasBackendSession()) {
+    const profilePayload = {
+      firstName: employeeRecord.firstName,
+      lastName: employeeRecord.lastName,
+      jobRole: employeeRecord.jobRole || employeeRecord.role,
+      location: employeeRecord.location,
+      shift: employeeRecord.shift,
+      type: employeeRecord.type,
+      mgr: employeeRecord.mgr,
+      salary: employeeRecord.salary,
+      currentAddress: employeeRecord.currentAddress,
+      permanentAddress: employeeRecord.permanentAddress,
+      status: employeeRecord.status,
+    };
+    const apiCall = isEdit
+      ? apiClient.patch(`/v1/employees/${encodeURIComponent(cleanId)}`, {
+          name: employeeRecord.name,
+          department: employeeRecord.dept,
+          designation: employeeRecord.jobRole || employeeRecord.role || "Employee",
+          role: employeeRecord.rawRole || "EMPLOYEE",
+          isActive: employeeRecord.status === "Inactive" ? 0 : 1,
+          phone: employeeRecord.mobile || undefined,
+          joiningDate: employeeRecord.joined || undefined,
+          profile: profilePayload,
+        })
+      : apiClient.post("/v1/employees", {
+          id: cleanId,
+          name: employeeRecord.name,
+          workEmail: employeeRecord.email,
+          department: employeeRecord.dept,
+          designation: employeeRecord.jobRole || employeeRecord.role || "Employee",
+          role: employeeRecord.rawRole || "EMPLOYEE",
+          phone: employeeRecord.mobile || undefined,
+          joiningDate: employeeRecord.joined || undefined,
+          profile: profilePayload,
+        });
+    apiCall.catch((err) => console.warn("Failed to sync employee to PostgreSQL:", err));
+  }
   return { ok: true, employee: employeeRecord };
 }
 
@@ -450,5 +533,10 @@ export function deleteEmployee(id) {
   const cleanId = String(id).trim().toUpperCase();
   const updatedList = list.filter(e => (e.id || "").toUpperCase() !== cleanId);
   saveEmployeesToStorage(updatedList);
+  if (hasBackendSession()) {
+    apiClient.delete(`/v1/employees/${encodeURIComponent(cleanId)}`).catch((err) => {
+      console.warn("Failed to deactivate employee in PostgreSQL:", err);
+    });
+  }
   return true;
 }

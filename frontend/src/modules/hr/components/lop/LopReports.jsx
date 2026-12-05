@@ -78,15 +78,15 @@ export const LopReports = ({ onTriggerToast }) => {
   const totalDaysAll = deptSummaries.reduce((a, b) => a + b.totalDays, 0);
 
   return (
-    <div className="flex flex-col gap-6 animate-in fade-in duration-200">
+    <div className="lop-reports-panel flex flex-col gap-3">
       {/* Report Controls Bar */}
-      <div className="p-4 rounded-xl bg-surface2/60 border border-line flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="lop-toolbar p-3 rounded-xl bg-surface2/60 border border-line flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-accent/15 border border-accent/30 text-accent flex items-center justify-center">
             <Icon name="bar-chart-2" className="w-5 h-5 text-accent" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-ink">Loss of Pay Analytics & Financial Impact</h3>
+            <h3 className="text-sm font-bold text-ink">LOP Reports</h3>
             <p className="text-xs text-muted font-data">
               Department-wise and employee-wise salary deduction summaries for audit and accounting reconciliation.
             </p>
@@ -114,8 +114,8 @@ export const LopReports = ({ onTriggerToast }) => {
       </div>
 
       {/* Report High-Level Totals */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-card !p-4 border border-line">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="glass-card !p-3 border border-line">
           <span className="text-xs text-muted font-medium">Departments Impacted</span>
           <div className="text-2xl font-num font-bold text-ink mt-1">
             {deptSummaries.length}
@@ -123,7 +123,7 @@ export const LopReports = ({ onTriggerToast }) => {
           <span className="text-[11px] text-muted font-data">With recorded LOP requests</span>
         </div>
 
-        <div className="glass-card !p-4 border border-line">
+        <div className="glass-card !p-3 border border-line">
           <span className="text-xs text-muted font-medium">Total LOP Working Days</span>
           <div className="text-2xl font-num font-bold text-ink mt-1">
             {Number(totalDaysAll.toFixed(1))} Days
@@ -131,21 +131,21 @@ export const LopReports = ({ onTriggerToast }) => {
           <span className="text-[11px] text-muted font-data">Approved unpaid absences</span>
         </div>
 
-        <div className="glass-card !p-4 border border-line">
+        <div className="glass-card !p-3 border border-line">
           <span className="text-xs text-muted font-medium">Total Net Payroll Deductions</span>
           <div className="text-2xl font-num font-extrabold text-bad mt-1">
             {formatCurrency(totalDeductionsAll)}
           </div>
-          <span className="text-[11px] text-bad/80 font-data">Financial savings on payroll cost</span>
+          <span className="text-[11px] text-bad/80 font-data">Approved payroll deductions</span>
         </div>
       </div>
 
       {/* Department-wise Table */}
-      <div className="glass-card !p-5 border border-line flex flex-col gap-4">
+      <div className="glass-card !p-3 border border-line flex flex-col gap-3">
         <div className="flex items-center justify-between border-b border-line/60 pb-3">
           <h4 className="text-sm font-bold text-ink flex items-center gap-2">
             <Icon name="users" className="w-4 h-4 text-accent" />
-            Department-Wise LOP Summary
+            Department Summary
           </h4>
           <span className="text-[11px] text-muted font-data">Period: {selectedMonth}</span>
         </div>
@@ -195,11 +195,11 @@ export const LopReports = ({ onTriggerToast }) => {
       </div>
 
       {/* Employee-wise Top Impact Table */}
-      <div className="glass-card !p-5 border border-line flex flex-col gap-4">
+      <div className="glass-card !p-3 border border-line flex flex-col gap-3">
         <div className="flex items-center justify-between border-b border-line/60 pb-3">
           <h4 className="text-sm font-bold text-ink flex items-center gap-2">
             <Icon name="user-check" className="w-4 h-4 text-accent" />
-            Employee-Wise LOP Breakdown
+            Employee Breakdown
           </h4>
           <span className="text-[11px] text-muted font-data">{employeeSummaries.length} Employees affected</span>
         </div>
@@ -239,7 +239,7 @@ export const LopReports = ({ onTriggerToast }) => {
                     </td>
                     <td className="py-3 px-3">
                       <span className="font-semibold text-ink block">{emp.department}</span>
-                      <span className="text-[10.5px] text-muted">{emp.designation}</span>
+                      <span className="text-[11px] text-muted">{emp.designation}</span>
                     </td>
                     <td className="py-3 px-3 text-center font-num font-bold text-ink">
                       {emp.totalDays}d

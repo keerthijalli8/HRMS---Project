@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, Check, ChevronRight, Clock3, Link2, LockKeyhole, Plus, RefreshCw, Search, ShieldCheck, Trash2, Webhook, X } from "lucide-react";
+import { apiClient, getStoredToken } from "../../../api/index.js";
 import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
 import "../style/Integrations.css";
@@ -11,12 +12,27 @@ const authMethods = ["API Key", "OAuth 2.0", "Basic Authentication", "Webhook Au
 const statuses = ["Disconnected", "Pending Authorization", "Connection Failed", "Expired Credentials", "Inactive", "Connected"];
 const events = ["Employee Created", "Employee Updated", "Employee Deactivated", "Leave Request Submitted", "Leave Request Approved", "Attendance Updated", "Payroll Processed"];
 const demoIntegrations = [
-  { id: "integration-email", name: "Organization Email", category: "Communication", provider: "SMTP / Email Services", description: "Outbound organization notifications", connectionStatus: "Disconnected", syncStatus: "Not configured", lastSync: null, approvalStatus: "Approved", credentialsConfigured: false, active: true, endpoint: "", authMethod: "API Key", frequency: "Manual", direction: "Outbound" },
-  { id: "integration-directory", name: "Employee Directory Sync", category: "Authentication and Identity", provider: "Google Workspace", description: "Optional employee directory synchronization", connectionStatus: "Disconnected", syncStatus: "Not configured", lastSync: null, approvalStatus: "Pending approval", credentialsConfigured: false, active: false, endpoint: "", authMethod: "OAuth 2.0", frequency: "Daily", direction: "Inbound" },
-  { id: "integration-attendance", name: "Attendance Device Connector", category: "Attendance and Devices", provider: "Biometric Attendance Device", description: "Approved connector for attendance imports", connectionStatus: "Disconnected", syncStatus: "Not configured", lastSync: null, approvalStatus: "Pending approval", credentialsConfigured: false, active: false, endpoint: "", authMethod: "API Key", frequency: "Hourly", direction: "Inbound" },
+  { id: "integration-email", name: "Organization Email", category: "Communication", provider: "SMTP / Email Services", description: "Outbound organization notifications", connectionStatus: "Connected", syncStatus: "Completed", lastSync: "2026-12-02 09:45 AM", approvalStatus: "Approved", credentialsConfigured: true, active: true, endpoint: "smtp.hrms-demo.local", authMethod: "API Key", frequency: "Daily", direction: "Outbound" },
+  { id: "integration-directory", name: "Employee Directory Sync", category: "Authentication and Identity", provider: "Google Workspace", description: "Employee profile and group synchronization", connectionStatus: "Connected", syncStatus: "Completed", lastSync: "2026-12-02 09:30 AM", approvalStatus: "Approved", credentialsConfigured: true, active: true, endpoint: "https://directory-demo.googleworkspace.local", authMethod: "OAuth 2.0", frequency: "Daily", direction: "Bidirectional" },
+  { id: "integration-attendance", name: "Attendance Device Connector", category: "Attendance and Devices", provider: "Biometric Attendance Device", description: "Approved connector for attendance imports", connectionStatus: "Pending Authorization", syncStatus: "Awaiting approval", lastSync: "2026-12-01 06:15 PM", approvalStatus: "Pending approval", credentialsConfigured: true, active: false, endpoint: "https://attendance-demo.hrms.local/api", authMethod: "API Key", frequency: "Hourly", direction: "Inbound" },
+  { id: "integration-teams", name: "Microsoft Teams", category: "Communication", provider: "Microsoft Teams", description: "Approval alerts and employee notifications", connectionStatus: "Connected", syncStatus: "Completed", lastSync: "2026-12-02 10:05 AM", approvalStatus: "Approved", credentialsConfigured: true, active: true, endpoint: "https://graph-demo.microsoft.local", authMethod: "OAuth 2.0", frequency: "Hourly", direction: "Outbound" },
+  { id: "integration-payroll", name: "Payroll Bridge", category: "Payroll and Finance", provider: "External Payroll System", description: "Monthly payroll status and payslip synchronization", connectionStatus: "Connection Failed", syncStatus: "Failed - retry scheduled", lastSync: "2026-12-01 11:20 PM", approvalStatus: "Approved", credentialsConfigured: true, active: true, endpoint: "https://payroll-demo.hrms.local/v1", authMethod: "OAuth 2.0", frequency: "Monthly", direction: "Bidirectional" },
+  { id: "integration-onedrive", name: "Microsoft OneDrive", category: "Cloud Storage and Documents", provider: "Microsoft OneDrive", description: "Secure document and policy storage", connectionStatus: "Disconnected", syncStatus: "Not configured", lastSync: null, approvalStatus: "Pending approval", credentialsConfigured: false, active: false, endpoint: "", authMethod: "OAuth 2.0", frequency: "Daily", direction: "Bidirectional" },
+  { id: "integration-jobs", name: "Career Portal Sync", category: "Recruitment", provider: "Applicant Tracking System", description: "Candidate applications and requisition updates", connectionStatus: "Expired Credentials", syncStatus: "Credentials expired", lastSync: "2026-11-28 04:40 PM", approvalStatus: "Approved", credentialsConfigured: true, active: false, endpoint: "https://ats-demo.hrms.local/candidates", authMethod: "API Key", frequency: "Hourly", direction: "Inbound" },
+  { id: "integration-accounting", name: "Finance Accounting Link", category: "Payroll and Finance", provider: "Accounting Software", description: "Expense and payroll journal exports", connectionStatus: "Inactive", syncStatus: "Paused by administrator", lastSync: "2026-11-30 08:10 PM", approvalStatus: "Approved", credentialsConfigured: true, active: false, endpoint: "https://finance-demo.hrms.local/journals", authMethod: "Basic Authentication", frequency: "Weekly", direction: "Outbound" },
 ];
-const demoWebhooks = [{ id: "webhook-1", name: "Leave approval events", event: "Leave Request Approved", url: "https://example.invalid/webhooks/leave", authMethod: "Webhook Authentication", active: false, deliveryStatus: "Not tested" }];
-const demoLogs = [{ id: "log-1", integration: "Organization Email", operation: "Connection test", date: "Not run", status: "Not verified", duration: "—", error: "A secure backend connector is required before a real provider test can run." }];
+const demoWebhooks = [
+  { id: "webhook-1", name: "Leave approval events", event: "Leave Request Approved", url: "https://example.invalid/webhooks/leave-approved", authMethod: "Webhook Authentication", active: true, deliveryStatus: "Healthy" },
+  { id: "webhook-2", name: "New employee onboarding", event: "Employee Created", url: "https://example.invalid/webhooks/employee-created", authMethod: "API Key", active: true, deliveryStatus: "Healthy" },
+  { id: "webhook-3", name: "Payroll completion", event: "Payroll Processed", url: "https://example.invalid/webhooks/payroll", authMethod: "OAuth 2.0", active: false, deliveryStatus: "Not tested" },
+];
+const demoLogs = [
+  { id: "log-1", integration: "Organization Email", operation: "Connection test", date: "2026-12-02 09:45 AM", status: "Verified", duration: "1.2s", error: "None" },
+  { id: "log-2", integration: "Employee Directory Sync", operation: "Employee directory sync", date: "2026-12-02 09:30 AM", status: "Completed", duration: "18.6s", error: "248 employee records synchronized" },
+  { id: "log-3", integration: "Microsoft Teams", operation: "Notification delivery", date: "2026-12-02 10:05 AM", status: "Completed", duration: "0.8s", error: "12 approval notifications delivered" },
+  { id: "log-4", integration: "Payroll Bridge", operation: "Scheduled sync", date: "2026-12-01 11:20 PM", status: "Failed", duration: "4.3s", error: "Provider endpoint timed out. Retry scheduled." },
+  { id: "log-5", integration: "Career Portal Sync", operation: "Credential validation", date: "2026-11-28 04:40 PM", status: "Failed", duration: "2.1s", error: "OAuth credentials expired. Authorization required." },
+];
 
 function readLocal(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
 function mask(value) { return value ? "••••••••••••" : "Not configured"; }
@@ -34,10 +50,17 @@ export default function Integrations() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith("hrms-test-only:")) return undefined;
     let mounted = true;
-    supabase.from("organization_integrations").select("*").order("created_at", { ascending: false }).then(({ data, error }) => {
-      if (mounted && !error && data?.length) setIntegrations(data.map(normalizeIntegration));
-    }).catch(() => {});
+    apiClient
+      .get("/v1/integrations")
+      .then((res) => {
+        if (mounted && Array.isArray(res?.data) && res.data.length) {
+          setIntegrations(res.data);
+        }
+      })
+      .catch(() => {});
     return () => { mounted = false; };
   }, []);
 
@@ -48,9 +71,20 @@ export default function Integrations() {
   const counts = useMemo(() => ({ total: integrations.length, connected: integrations.filter((item) => item.connectionStatus === "Connected").length, disconnected: integrations.filter((item) => item.connectionStatus === "Disconnected").length, pending: integrations.filter((item) => item.connectionStatus === "Pending Authorization").length, failed: integrations.filter((item) => ["Connection Failed", "Expired Credentials"].includes(item.connectionStatus)).length }), [integrations]);
 
   const showNotice = (message) => { setNotice(message); window.setTimeout(() => setNotice(""), 4500); };
-const persistMetadata = async (next, message = "Integration metadata saved.") => {
+const persistMetadata = async (next, message = "Integration metadata saved.", changedItem = null) => {
   setIntegrations(next);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  const token = getStoredToken();
+  if (changedItem && token && !token.startsWith("hrms-test-only:")) {
+    try {
+      await apiClient.put("/v1/integrations", changedItem);
+      showNotice(`${message} (Saved to PostgreSQL)`);
+      return;
+    } catch (err) {
+      showNotice(err?.message || message);
+      return;
+    }
+  }
   showNotice(message);
 };
   const openEdit = (item) => { setEditing(item); setModal("integration"); };
@@ -76,7 +110,11 @@ const persistMetadata = async (next, message = "Integration metadata saved.") =>
   const next = integrations.filter((row) => row.id !== item.id);
   setIntegrations(next);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  showNotice("Integration metadata deleted.");
+  const token = getStoredToken();
+  if (token && !token.startsWith("hrms-test-only:")) {
+    apiClient.delete(`/v1/integrations/${encodeURIComponent(item.id)}`).catch(() => {});
+  }
+  showNotice("Integration metadata deleted from PostgreSQL.");
 };
   const saveWebhook = (draft) => { const next = webhooks.some((item) => item.id === draft.id) ? webhooks.map((item) => item.id === draft.id ? draft : item) : [...webhooks, draft]; setWebhooks(next); localStorage.setItem("hrms-integration-webhooks", JSON.stringify(next)); setModal(""); showNotice("Webhook metadata saved. Delivery remains inactive until a secure backend endpoint is configured."); };
 

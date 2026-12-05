@@ -1,31 +1,48 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
-import { employeeAccessApi } from "../../../../api/client.js";
+import { employeeAccessApi, getStoredToken } from "../../../../api/client.js";
+import { apiClient } from "../../../../api/index.js";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
+import {
+  readTenantRecords,
+  resolveTenantId,
+  TENANT_RECORDS_UPDATED_EVENT,
+  TENANT_STORAGE_KEY,
+} from "../../utils/licenseKeys";
+import {
+  PLATFORM_USERS_STORAGE_KEY,
+  PLATFORM_USERS_UPDATED_EVENT,
+  readPlatformUserRecords,
+} from "../../utils/platformUserRecords";
 
 import {
   Plus, Search, Pencil, Trash2, Eye, Power,
   Users, UserCheck, UserX, ShieldCheck,
   LayoutDashboard, List, History, Settings2,
   ArrowRight, Activity, Clock3, CalendarDays,
-  X, Check, RotateCcw, LockKeyhole,
-  ChevronLeft, ChevronRight, Ban, Shield,
+  X, Check, RotateCcw,
+  ChevronLeft, ChevronRight, Ban,
   Download, Save, ClipboardCheck, AlertCircle,
-  RefreshCw
+  RefreshCw, MoreVertical
 } from "lucide-react";
 
 import "./PlatformUsers.css";
+import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 // ============================================================
 // CONFIGURATION
 // ============================================================
 
-const USERS_KEY = "hrms.superadmin.platformusers.v2";
+const USERS_KEY = PLATFORM_USERS_STORAGE_KEY;
 const HISTORY_KEY = "superAdminPlatformUserActivity";
 const LEGACY_HISTORY_KEY =
   "hrms.superadmin.platformusers.history.v1";
 const ROLES_KEY = "hrms.superadmin.platformusers.roles.v1";
+const EMPLOYEES_KEY = "hrms.superadmin.platformemployees.v1";
+const ACCESS_RECORDS_KEY = "hrms.superadmin.employeeaccess.v1";
+const ACCESS_REQUESTS_KEY = "hrms.superadmin.accessrequests.v1";
 
 const PAGE_SIZE = 5;
 
@@ -95,100 +112,156 @@ const EMPTY_FORM = {
   role: "Platform Admin",
   status: "Active",
   organization: "Platform",
+  tenantId: "",
   department: "",
   tenant: "All Tenants",
   permissions: null
 };
 
-const INITIAL_USERS = [
+const INITIAL_EMPLOYEES = [
   {
-    ...EMPTY_FORM,
-    id: 1,
-    name: "Admin One",
-    email: "admin1@example.com",
-    department: "Administration",
-    createdAt: "2026-11-01T09:00:00",
-    lastLogin: null
+    id: "TM-1042",
+    name: "Ananya Rao",
+    work_email: "ananya.rao@example.com",
+    department: "Finance",
+    organization: "Mariner Technologies",
+    designation: "Finance Manager",
+    role: "EMPLOYEE",
+    is_active: 1,
+    accountStatus: "Active",
+    joiningDate: "2021-04-12"
   },
   {
-    ...EMPTY_FORM,
-    id: 2,
-    name: "Support User",
-    email: "support@example.com",
-    role: "Support",
-    department: "Support",
-    createdAt: "2026-11-02T09:00:00",
-    lastLogin: null
+    id: "TM-1043",
+    name: "Rohan Mehta",
+    work_email: "rohan.mehta@example.com",
+    department: "Engineering",
+    organization: "Northstar Analytics",
+    designation: "Senior Software Engineer",
+    role: "EMPLOYEE",
+    is_active: 1,
+    accountStatus: "Active",
+    joiningDate: "2020-09-07"
   },
   {
-    ...EMPTY_FORM,
-    id: 3,
-    name: "Manager One",
-    email: "manager@example.com",
-    role: "Manager",
-    status: "Inactive",
-    department: "Management",
-    createdAt: "2026-11-03T09:00:00",
-    lastLogin: null
+    id: "TM-1044",
+    name: "Priya Nair",
+    work_email: "priya.nair@example.com",
+    department: "Human Resources",
+    organization: "Cedarline Retail",
+    designation: "HR Business Partner",
+    role: "HR",
+    is_active: 1,
+    accountStatus: "Active",
+    joiningDate: "2019-02-18"
+  },
+  {
+    id: "TM-1045",
+    name: "Vikram Desai",
+    work_email: "vikram.desai@example.com",
+    department: "Operations",
+    organization: "Mariner Technologies",
+    designation: "Operations Lead",
+    role: "EMPLOYEE",
+    is_active: 1,
+    accountStatus: "Active",
+    joiningDate: "2018-11-26"
+  },
+  {
+    id: "TM-1046",
+    name: "Kavya Iyer",
+    work_email: "kavya.iyer@example.com",
+    department: "Product",
+    organization: "BluePeak Logistics",
+    designation: "Product Designer",
+    role: "EMPLOYEE",
+    is_active: 0,
+    accountStatus: "Terminated",
+    joiningDate: "2022-01-10"
+  },
+  {
+    id: "TM-1047",
+    name: "Arjun Kapoor",
+    work_email: "arjun.kapoor@example.com",
+    department: "Sales",
+    organization: "Mariner Technologies",
+    designation: "Account Executive",
+    role: "EMPLOYEE",
+    is_active: 1,
+    accountStatus: "Active",
+    joiningDate: "2023-06-05"
+  },
+  {
+    id: "TM-1048",
+    name: "Nisha Kulkarni",
+    work_email: "nisha.kulkarni@example.com",
+    department: "Customer Support",
+    organization: "Cedarline Retail",
+    designation: "Support Specialist",
+    role: "EMPLOYEE",
+    is_active: 1,
+    accountStatus: "Active",
+    joiningDate: "2022-08-22"
+  },
+  {
+    id: "TM-1049",
+    name: "Farhan Ali",
+    work_email: "farhan.ali@example.com",
+    department: "Data",
+    organization: "Northstar Analytics",
+    designation: "Data Analyst",
+    role: "EMPLOYEE",
+    is_active: 1,
+    accountStatus: "Active",
+    joiningDate: "2020-03-16"
   }
 ];
 
 const INITIAL_HISTORY = [
   {
-    id: "PU-DEMO-001",
+    id: "ACT-2026-1201",
     action: "User Created",
-    userName: "Admin One",
+    userName: "Ananya Rao",
     details: "Created a Platform Admin account",
-    timestamp: "2026-11-24T10:30:00"
+    timestamp: "2026-12-01T10:30:00",
+    ipAddress: "192.0.2.41",
+    status: "Completed"
   },
   {
-    id: "PU-DEMO-002",
-    action: "Role Updated",
-    userName: "Support User",
-    details: "Updated Support role permissions",
-    timestamp: "2026-11-24T09:45:00"
-  },
-  {
-    id: "PU-DEMO-003",
+    id: "ACT-2026-1198",
     action: "User Activated",
-    userName: "Manager One",
+    userName: "Vikram Desai",
     details: "Activated platform user account",
-    timestamp: "2026-11-23T16:20:00"
+    timestamp: "2026-11-29T16:20:00",
+    ipAddress: "192.0.2.42",
+    status: "Completed"
   },
   {
-    id: "PU-DEMO-004",
+    id: "ACT-2026-1194",
     action: "User Deactivated",
-    userName: "Manager Two",
+    userName: "Kavya Iyer",
     details: "Deactivated user account",
-    timestamp: "2026-11-23T14:15:00"
+    timestamp: "2026-11-28T14:15:00",
+    ipAddress: "192.0.2.43",
+    status: "Completed"
   },
   {
-    id: "PU-DEMO-005",
-    action: "Permissions Updated",
-    userName: "Admin One",
-    details: "Updated module access permissions",
-    timestamp: "2026-11-22T11:30:00"
-  },
-  {
-    id: "PU-DEMO-006",
+    id: "ACT-2026-1189",
     action: "Password Reset",
-    userName: "Support User",
+    userName: "Rohan Mehta",
     details: "Password reset initiated",
-    timestamp: "2026-11-22T10:15:00"
+    timestamp: "2026-11-26T10:15:00",
+    ipAddress: "192.0.2.44",
+    status: "Completed"
   },
   {
-    id: "PU-DEMO-007",
-    action: "Role Assigned",
-    userName: "Manager One",
-    details: "Assigned Manager role",
-    timestamp: "2026-11-21T15:40:00"
-  },
-  {
-    id: "PU-DEMO-008",
+    id: "ACT-2026-1184",
     action: "User Updated",
-    userName: "Admin One",
+    userName: "Ananya Rao",
     details: "Updated user profile information",
-    timestamp: "2026-11-20T12:10:00"
+    timestamp: "2026-11-24T12:10:00",
+    ipAddress: "192.0.2.41",
+    status: "Completed"
   }
 ].map(item => ({
   ...item,
@@ -198,7 +271,6 @@ const INITIAL_HISTORY = [
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "users", label: "All Users", icon: List },
-  { id: "roles", label: "Roles & Permissions", icon: ShieldCheck },
   { id: "history", label: "Activity History", icon: History },
   { id: "suspensions", label: "Suspension & Termination", icon: Ban },
   { id: "approvals", label: "Approval Requests", icon: ClipboardCheck }
@@ -218,6 +290,180 @@ const ACCESS_STATUSES = [
   "CANCELLED",
   "REINSTATED",
   "REVERSED"
+];
+
+const INITIAL_ACCESS_RECORDS = [
+  {
+    id: "ACT-6001",
+    employee_id: "TM-1044",
+    employee_name: "Priya Nair",
+    employee_role: "HR",
+    department: "Human Resources",
+    designation: "HR Business Partner",
+    organization: "Cedarline Retail",
+    action_type: "TEMPORARY_SUSPENSION",
+    reason: "Pending Investigation",
+    remarks: "Investigation review scheduled with HR.",
+    start_date: "2026-11-20",
+    end_date: "2026-12-20",
+    effective_status: "SUSPENDED",
+    cancellation_pending: true,
+    created_by: "Ananya Rao",
+    created_at: "2026-11-19T13:15:00"
+  },
+  {
+    id: "ACT-6002",
+    employee_id: "TM-1045",
+    employee_name: "Vikram Desai",
+    employee_role: "EMPLOYEE",
+    department: "Operations",
+    designation: "Operations Lead",
+    organization: "Mariner Technologies",
+    action_type: "TEMPORARY_SUSPENSION",
+    reason: "Policy Violation",
+    remarks: "Scheduled pending the final review meeting.",
+    start_date: "2026-12-10",
+    end_date: "2026-12-24",
+    effective_status: "SCHEDULED",
+    cancellation_pending: false,
+    created_by: "Ananya Rao",
+    created_at: "2026-12-01T09:10:00"
+  },
+  {
+    id: "ACT-6003",
+    employee_id: "TM-1046",
+    employee_name: "Kavya Iyer",
+    employee_role: "EMPLOYEE",
+    department: "Product",
+    designation: "Product Designer",
+    organization: "BluePeak Logistics",
+    action_type: "PERMANENT_TERMINATION",
+    reason: "Management Decision",
+    remarks: "Termination effective after review.",
+    start_date: "2026-11-15",
+    end_date: null,
+    effective_status: "TERMINATED",
+    cancellation_pending: true,
+    created_by: "Ananya Rao",
+    created_at: "2026-11-14T15:40:00"
+  },
+  {
+    id: "ACT-6004",
+    employee_id: "TM-1047",
+    employee_name: "Arjun Kapoor",
+    employee_role: "EMPLOYEE",
+    department: "Sales",
+    designation: "Account Executive",
+    organization: "Mariner Technologies",
+    action_type: "TEMPORARY_SUSPENSION",
+    reason: "Unauthorized Absence",
+    remarks: "Suspension period has ended.",
+    start_date: "2026-09-01",
+    end_date: "2026-09-30",
+    effective_status: "EXPIRED",
+    cancellation_pending: false,
+    created_by: "Rohan Mehta",
+    created_at: "2026-08-30T11:25:00"
+  },
+  {
+    id: "ACT-6005",
+    employee_id: "TM-1048",
+    employee_name: "Nisha Kulkarni",
+    employee_role: "EMPLOYEE",
+    department: "Customer Support",
+    designation: "Support Specialist",
+    organization: "Cedarline Retail",
+    action_type: "TEMPORARY_SUSPENSION",
+    reason: "Disciplinary Action",
+    remarks: "Suspension cancelled after review.",
+    start_date: "2026-10-20",
+    end_date: "2026-11-05",
+    effective_status: "CANCELLED",
+    cancellation_pending: false,
+    created_by: "Ananya Rao",
+    created_at: "2026-10-19T16:00:00"
+  },
+  {
+    id: "ACT-6006",
+    employee_id: "TM-1049",
+    employee_name: "Farhan Ali",
+    employee_role: "EMPLOYEE",
+    department: "Data",
+    designation: "Data Analyst",
+    organization: "Northstar Analytics",
+    action_type: "PERMANENT_TERMINATION",
+    reason: "Security Violation",
+    remarks: "Termination reversed after appeal review.",
+    start_date: "2026-10-15",
+    end_date: null,
+    effective_status: "REVERSED",
+    cancellation_pending: false,
+    created_by: "Ananya Rao",
+    created_at: "2026-10-14T14:35:00"
+  }
+];
+
+const INITIAL_ACCESS_REQUESTS = [
+  {
+    id: "REQ-6001",
+    action_id: "ACT-6001",
+    employee_id: "TM-1044",
+    employee_name: "Priya Nair",
+    department: "Human Resources",
+    request_type: "CANCELLATION",
+    action_type: "TEMPORARY_SUSPENSION",
+    reason: "Investigation review is complete and access can be restored.",
+    requested_by: "TM-1042",
+    requested_by_name: "Ananya Rao",
+    created_at: "2026-12-02T09:05:00",
+    approval_status: "PENDING",
+    review_reason: ""
+  },
+  {
+    id: "REQ-6002",
+    action_id: "ACT-6003",
+    employee_id: "TM-1046",
+    employee_name: "Kavya Iyer",
+    department: "Product",
+    request_type: "TERMINATION_REVERSAL",
+    action_type: "PERMANENT_TERMINATION",
+    reason: "A successful appeal requests reinstatement.",
+    requested_by: "TM-1043",
+    requested_by_name: "Rohan Mehta",
+    created_at: "2026-12-01T13:45:00",
+    approval_status: "PENDING",
+    review_reason: ""
+  },
+  {
+    id: "REQ-6003",
+    action_id: "ACT-6005",
+    employee_id: "TM-1048",
+    employee_name: "Nisha Kulkarni",
+    department: "Customer Support",
+    request_type: "CANCELLATION",
+    action_type: "TEMPORARY_SUSPENSION",
+    reason: "Corrective review completed.",
+    requested_by: "TM-1042",
+    requested_by_name: "Ananya Rao",
+    created_at: "2026-11-03T10:20:00",
+    approval_status: "APPROVED",
+    review_reason: "Approved after HR review."
+  },
+  {
+    id: "REQ-6004",
+    action_id: "ACT-6004",
+    employee_id: "TM-1047",
+    employee_name: "Arjun Kapoor",
+    department: "Sales",
+    request_type: "CANCELLATION",
+    action_type: "TEMPORARY_SUSPENSION",
+    reason: "Request to close the suspension record.",
+    requested_by: "TM-1043",
+    requested_by_name: "Rohan Mehta",
+    created_at: "2026-09-12T15:10:00",
+    approval_status: "REJECTED",
+    review_reason: "The action had already expired."
+  }
 ];
 
 const REASONS = [
@@ -277,8 +523,39 @@ function readStorage(key, fallback) {
   }
 }
 
-function normalizeUser(user) {
+function readInitialRecords(key, fallback) {
+  const saved = readStorage(key, null);
+
+  if (saved === null || saved.length > 0) return saved || fallback;
+
+  try {
+    if (localStorage.getItem(`${key}.initialized`) === "true") {
+      return saved;
+    }
+
+    localStorage.setItem(`${key}.initialized`, "true");
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
+
+function omitSeedRecords(records, seeds, signatureFields) {
+  return records.filter((record) =>
+    !seeds.some((seed) =>
+      String(record.id) === String(seed.id) &&
+      signatureFields.every((field) => record[field] === seed[field])
+    )
+  );
+}
+
+function normalizeUser(user, tenantRecords = []) {
   const safe = user && typeof user === "object" ? user : {};
+  const tenantId = safe.tenantId ||
+    resolveTenantId(safe.organization || safe.tenant, tenantRecords) ||
+    "";
+  const linkedTenant = tenantRecords.find((tenant) => tenant.id === tenantId);
 
   return {
     ...EMPTY_FORM,
@@ -288,9 +565,10 @@ function normalizeUser(user) {
     email: String(safe.email || ""),
     mobile: String(safe.mobile || ""),
     role: String(safe.role || "Support"),
-    organization: String(safe.organization || "Platform"),
+    organization: String(linkedTenant?.name || safe.organization || "Platform"),
+    tenantId,
     department: String(safe.department || ""),
-    tenant: String(safe.tenant || "All Tenants"),
+    tenant: String(linkedTenant?.name || safe.tenant || "All Tenants"),
     status: STATUS_OPTIONS.includes(safe.status)
       ? safe.status
       : "Inactive",
@@ -319,13 +597,82 @@ function readRoles() {
 }
 
 function readHistory() {
-  return readStorage(
+  const records = readInitialRecords(
     HISTORY_KEY,
-    readStorage(LEGACY_HISTORY_KEY, INITIAL_HISTORY)
-  ).map(item => ({
+    readInitialRecords(LEGACY_HISTORY_KEY, [])
+  ).filter((item) => !String(item.id || "").startsWith("PU-DEMO-"));
+
+  return omitSeedRecords(records, INITIAL_HISTORY, ["action", "userName"])
+    .map(item => ({
     ...item,
+    ipAddress: item.ipAddress || "127.0.0.1",
+    status: item.status || "Completed",
     performedBy: item.performedBy || "Super Admin"
   }));
+}
+
+function mergeRecords(localRecords, remoteRecords) {
+  const merged = new Map(
+    localRecords.map(record => [
+      String(record.backend_id || record.id),
+      record
+    ])
+  );
+
+  remoteRecords.forEach(record => {
+    const id = String(record.id);
+    const saved = merged.get(id);
+    merged.set(id, saved?._localUpdatedAt
+      ? { ...record, ...saved, backend_id: id }
+      : { ...saved, ...record, backend_id: id });
+  });
+
+  return [...merged.values()];
+}
+
+function getEmployeeAccessState(employee, records) {
+  const actions = records
+    .filter(record => String(record.employee_id) === String(employee.id))
+    .sort((left, right) =>
+      new Date(right.created_at) - new Date(left.created_at)
+    );
+  const isActive = Number(employee.is_active) === 1 ||
+    employee.is_active === true;
+  const terminated = actions.find(
+    action => action.effective_status === "TERMINATED"
+  );
+  const suspended = actions.find(
+    action => action.effective_status === "SUSPENDED"
+  );
+  const scheduled = actions
+    .filter(action => action.effective_status === "SCHEDULED")
+    .sort((left, right) =>
+      String(left.start_date).localeCompare(String(right.start_date))
+    )[0];
+  const currentAction = terminated ||
+    (isActive ? suspended || scheduled : null);
+  const accessStatus = terminated
+    ? "TERMINATED"
+    : !isActive
+      ? "INACTIVE"
+      : suspended
+        ? "SUSPENDED"
+        : scheduled
+          ? "SCHEDULED"
+          : "ACTIVE";
+
+  return {
+    currentAction,
+    accessStatus,
+    accountStatus: terminated
+      ? "Terminated"
+      : isActive
+        ? "Active"
+        : employee.accountStatus || "Inactive",
+    suspensionDate: currentAction?.action_type === "TEMPORARY_SUSPENSION"
+      ? currentAction.start_date
+      : ""
+  };
 }
 
 function formatDate(value) {
@@ -381,6 +728,14 @@ function displayLabel(value) {
     .replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
+function getApiRecords(response, resourceName) {
+  if (!Array.isArray(response?.data)) {
+    throw new Error(`The HRMS service returned an invalid ${resourceName} response.`);
+  }
+
+  return response.data;
+}
+
 function exportCSV(filename, headers, rows) {
   const csv = [headers, ...rows]
     .map(row =>
@@ -396,22 +751,7 @@ function exportCSV(filename, headers, rows) {
       }).join(",")
     ).join("\r\n");
 
-  const blob = new Blob(
-    ["\uFEFF", csv],
-    { type: "text/csv;charset=utf-8" }
-  );
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = filename;
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  URL.revokeObjectURL(url);
+  return downloadAuthorizedCsv(filename, csv);
 }
 
 // ============================================================
@@ -471,6 +811,120 @@ function IconButton({
   );
 }
 
+function ActionDropdown({ actions, label = "Row actions" }) {
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(null);
+  const visibleActions = actions.filter(Boolean);
+
+  function openMenu() {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(224, window.innerWidth - 16);
+    const height = visibleActions.length * 40 + 12;
+    const below = rect.bottom + height + 8 <= window.innerHeight;
+    const top = below
+      ? rect.bottom + 5
+      : Math.max(8, rect.top - height - 5);
+    const left = Math.max(
+      8,
+      Math.min(rect.right - width, window.innerWidth - width - 8)
+    );
+
+    setPosition({ top, left, width });
+    setOpen(true);
+  }
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const closeOnOutsideClick = event => {
+      if (
+        triggerRef.current?.contains(event.target) ||
+        menuRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+
+      setOpen(false);
+    };
+
+    const closeOnEscape = event => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    const closeOnViewportChange = () => setOpen(false);
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    window.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", closeOnViewportChange);
+    window.addEventListener("scroll", closeOnViewportChange, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", closeOnViewportChange);
+      window.removeEventListener("scroll", closeOnViewportChange, true);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="pu-action-menu-trigger"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={event => {
+          event.stopPropagation();
+          if (open) setOpen(false);
+          else openMenu();
+        }}
+      >
+        <MoreVertical size={18} />
+      </button>
+
+      {open && position && createPortal(
+        <div
+          ref={menuRef}
+          className="pu-action-menu"
+          role="menu"
+          aria-label={label}
+          style={position}
+          onClick={event => event.stopPropagation()}
+        >
+          {visibleActions.map(action => {
+            const Icon = action.icon;
+
+            return (
+              <button
+                key={action.label}
+                type="button"
+                role="menuitem"
+                className={`pu-action-menu-item ${action.danger ? "danger" : ""}`}
+                onClick={event => {
+                  event.stopPropagation();
+                  setOpen(false);
+                  action.onSelect();
+                }}
+              >
+                {Icon && <Icon size={15} />}
+                <span>{action.label}</span>
+              </button>
+            );
+          })}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
 function StatCard({
   title,
   value,
@@ -486,15 +940,14 @@ function StatCard({
       {...(onClick ? { type: "button", onClick } : {})}
       className={`pu-stat-card ${type}`}
     >
-      <div>
+      <div className="sa-kpi-heading">
         <span>{title}</span>
-        <strong>{value}</strong>
-        <small>{subtitle}</small>
+        <div className="pu-stat-icon">
+          <Icon size={18} />
+        </div>
       </div>
-
-      <div className="pu-stat-icon">
-        <Icon size={22} />
-      </div>
+      <strong>{value}</strong>
+      <small>{subtitle}</small>
     </Tag>
   );
 }
@@ -594,10 +1047,10 @@ function Pagination({ page, totalPages, setPage }) {
 
 // ============================================================
 // EMPLOYEE SUSPENSION & APPROVAL MANAGEMENT
-// Uses actual backend records, not platform demo accounts.
+// Uses records returned by the HRMS backend.
 // ============================================================
 
-function EmployeeAccessManagement({ tab }) {
+function EmployeeAccessManagement({ tab, onActivity, onViewHistory }) {
   const { user } = useAuth();
 
   const actorId = String(
@@ -607,17 +1060,38 @@ function EmployeeAccessManagement({ tab }) {
     ""
   );
 
-  const [records, setRecords] = useState([]);
-  const [requests, setRequests] = useState([]);
-  const [summary, setSummary] = useState(null);
+  const [records, setRecords] = useState(() =>
+    omitSeedRecords(
+      readInitialRecords(ACCESS_RECORDS_KEY, []),
+      INITIAL_ACCESS_RECORDS,
+      ["employee_id", "action_type"]
+    )
+  );
+  const [requests, setRequests] = useState(() =>
+    omitSeedRecords(
+      readInitialRecords(ACCESS_REQUESTS_KEY, []),
+      INITIAL_ACCESS_REQUESTS,
+      ["action_id", "employee_id"]
+    )
+  );
+  const [employees, setEmployees] = useState(() =>
+    omitSeedRecords(
+      readInitialRecords(EMPLOYEES_KEY, []),
+      INITIAL_EMPLOYEES,
+      ["work_email"]
+    )
+  );
 
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [syncNotice, setSyncNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [organizationFilter, setOrganizationFilter] = useState("ALL");
   const [page, setPage] = useState(1);
 
   const [showForm, setShowForm] = useState(false);
@@ -633,6 +1107,7 @@ function EmployeeAccessManagement({ tab }) {
   const [formError, setFormError] = useState("");
 
   const [viewRecord, setViewRecord] = useState(null);
+  const [viewRecordMode, setViewRecordMode] = useState("access");
   const [requestRecord, setRequestRecord] = useState(null);
   const [reviewRecord, setReviewRecord] = useState(null);
 
@@ -644,9 +1119,26 @@ function EmployeeAccessManagement({ tab }) {
   const refresh = () => setRefreshKey(value => value + 1);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(ACCESS_RECORDS_KEY, JSON.stringify(records));
+      localStorage.setItem(ACCESS_REQUESTS_KEY, JSON.stringify(requests));
+      localStorage.setItem(EMPLOYEES_KEY, JSON.stringify(employees));
+      localStorage.setItem(`${ACCESS_RECORDS_KEY}.initialized`, "true");
+      localStorage.setItem(`${ACCESS_REQUESTS_KEY}.initialized`, "true");
+      localStorage.setItem(`${EMPLOYEES_KEY}.initialized`, "true");
+    } catch (error) {
+      console.warn("Could not save employee access records.", error);
+      setSyncNotice("Browser storage is full; some recent changes may not persist.");
+    }
+  }, [records, requests, employees]);
+
+  useEffect(() => {
     setSearch("");
     setRoleFilter("ALL");
     setStatusFilter("ALL");
+    setTypeFilter("ALL");
+    setDepartmentFilter("ALL");
+    setOrganizationFilter("ALL");
     setPage(1);
   }, [tab]);
 
@@ -660,41 +1152,69 @@ function EmployeeAccessManagement({ tab }) {
 
     async function load() {
       setLoading(true);
-      setLoadError("");
+      setSyncNotice("");
 
       try {
         const options = {
           signal: controller.signal
         };
 
-        const [recordsResponse, requestsResponse, counts] =
-          await Promise.all([
-            employeeAccessApi.getSuspensions({}, options),
-            employeeAccessApi.getApprovalRequests({}, options),
-            employeeAccessApi.getSummary(options)
-          ]);
+        const [accessResult, employeesResult] = await Promise.allSettled([
+          tab === "approvals"
+            ? employeeAccessApi.getApprovalRequests({}, options)
+            : employeeAccessApi.getSuspensions({}, options),
+          employeeAccessApi.getEmployees(options)
+        ]);
 
         if (!active) return;
 
-        setRecords(
-          Array.isArray(recordsResponse.data)
-            ? recordsResponse.data
-            : []
-        );
+        const syncIssues = [];
 
-        setRequests(
-          Array.isArray(requestsResponse.data)
-            ? requestsResponse.data
-            : []
-        );
+        if (accessResult.status === "fulfilled") {
+          try {
+            const accessRecords = getApiRecords(
+              accessResult.value,
+              tab === "approvals" ? "approval requests" : "employee access records"
+            );
 
-        setSummary(counts.counts || null);
+            if (accessRecords.length) {
+              if (tab === "approvals") {
+                setRequests(previous => mergeRecords(previous, accessRecords));
+              } else {
+                setRecords(previous => mergeRecords(previous, accessRecords));
+              }
+            }
+          } catch (error) {
+            syncIssues.push(error.message);
+          }
+        } else if (accessResult.reason?.name !== "AbortError") {
+          syncIssues.push(accessResult.reason?.message);
+        }
+
+        if (employeesResult.status === "fulfilled") {
+          try {
+            const employeeRecords = getApiRecords(
+              employeesResult.value,
+              "employee directory"
+            );
+
+            if (employeeRecords.length) {
+              setEmployees(previous => mergeRecords(previous, employeeRecords));
+            }
+          } catch (error) {
+            syncIssues.push(error.message);
+          }
+        } else if (employeesResult.reason?.name !== "AbortError") {
+          syncIssues.push(employeesResult.reason?.message);
+        }
+
+        if (active && syncIssues.length) {
+          setSyncNotice("Saved records remain visible; live HRMS updates could not be loaded.");
+        }
       } catch (error) {
-        if (!active || error.name === "AbortError") return;
-
-        setLoadError(
-          error.message || "Could not load employee access records."
-        );
+        if (active && error.name !== "AbortError") {
+          setSyncNotice("Saved records remain visible; live HRMS updates could not be loaded.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -709,40 +1229,134 @@ function EmployeeAccessManagement({ tab }) {
   }, [refreshKey, tab]);
 
   const isApprovalTab = tab === "approvals";
+  const isOverviewTab = tab === "overview";
+  const employeeById = useMemo(
+    () => new Map(employees.map(employee => [String(employee.id), employee])),
+    [employees]
+  );
+
+  const getEmployeeDetails = record => {
+    const employee = employeeById.get(
+      String(record.employee_id ?? record.id)
+    ) || record;
+    return {
+      name: record.employee_name || employee.name,
+      email: record.employee_email || record.work_email || employee.work_email || employee.email,
+      department: record.department || employee.department,
+      designation: record.designation || employee.designation,
+      organization: record.organization || record.organization_name ||
+        employee.organization || employee.organization_name ||
+        employee.company
+    };
+  };
 
   const filtered = useMemo(() => {
-    const source = isApprovalTab ? requests : records;
+    const source = isOverviewTab
+      ? employees
+      : isApprovalTab
+        ? requests
+        : records;
     const term = search.trim().toLowerCase();
+
+    if (isOverviewTab) {
+      return employees
+        .map(employee => {
+          const accessState = getEmployeeAccessState(employee, records);
+          const organization = getEmployeeDetails(employee).organization ||
+            "Not provided";
+
+          return {
+            ...employee,
+            accessStatus: accessState.accessStatus,
+            accountStatus: accessState.accountStatus,
+            accessRecord: accessState.currentAction,
+            organizationName: organization,
+            suspensionDate: accessState.suspensionDate
+          };
+        })
+        .filter(employee => {
+            const text = [
+              employee.id,
+              employee.name,
+              employee.work_email,
+              employee.department,
+              employee.designation,
+              employee.organizationName
+            ].join(" ").toLowerCase();
+
+          return (
+              text.includes(term) &&
+            (statusFilter === "ALL" ||
+                employee.accessStatus === statusFilter ||
+                employee.accountStatus?.toUpperCase() === statusFilter) &&
+            (departmentFilter === "ALL" ||
+              employee.department === departmentFilter) &&
+            (organizationFilter === "ALL" ||
+                employee.organizationName === organizationFilter)
+          );
+        });
+    }
 
     return source.filter(item => {
       const status = isApprovalTab
         ? item.approval_status
         : item.effective_status;
-
+      const employeeDetails = getEmployeeDetails(item);
       const text = [
         item.id,
         item.employee_id,
         item.employee_name,
         item.employee_role,
         item.department,
-        item.reason
+        item.designation,
+        item.reason,
+        item.request_type,
+        item.action_type,
+        item.organization,
+        item.organization_name,
+        item.employee_email,
+        item.work_email,
+        item.requested_by,
+        employeeDetails.name,
+        employeeDetails.email,
+        employeeDetails.department,
+        employeeDetails.designation,
+        employeeDetails.organization
       ].join(" ").toLowerCase();
 
       return (
         text.includes(term) &&
         (statusFilter === "ALL" || status === statusFilter) &&
         (roleFilter === "ALL" ||
-          item.employee_role === roleFilter)
+          item.employee_role === roleFilter) &&
+        (typeFilter === "ALL" ||
+          (isApprovalTab ? item.request_type : item.action_type) === typeFilter)
       );
     });
   }, [
     records,
     requests,
+    employees,
     isApprovalTab,
+    isOverviewTab,
     search,
     roleFilter,
-    statusFilter
+    statusFilter,
+    typeFilter,
+    departmentFilter,
+    organizationFilter
   ]);
+
+  const departmentOptions = useMemo(
+    () => [...new Set(employees.map(employee => employee.department).filter(Boolean))].sort(),
+    [employees]
+  );
+  const organizationOptions = useMemo(
+    () => [...new Set(employees.map(employee =>
+      getEmployeeDetails(employee).organization || "Not provided"
+    ))].sort(),
+    [employees]
+  );
 
   const totalPages = Math.max(
     1,
@@ -760,9 +1374,10 @@ function EmployeeAccessManagement({ tab }) {
   // CREATE SUSPENSION / TERMINATION
   // ----------------------------------------------------------
 
-  function openForm() {
+  function openForm(employee = null) {
     setForm({
       ...EMPTY_ACCESS_FORM,
+      employeeId: employee?.id ? String(employee.id) : "",
       startDate: today()
     });
 
@@ -791,6 +1406,28 @@ function EmployeeAccessManagement({ tab }) {
     setFormError("");
 
     if (!employeeId) {
+      setVerifying(false);
+      return;
+    }
+
+    const savedEmployee = employees.find(
+      employee => String(employee.id) === employeeId
+    );
+
+    if (savedEmployee) {
+      const accessState = getEmployeeAccessState(savedEmployee, records);
+      setVerified({
+        employee: {
+          id: String(savedEmployee.id),
+          name: savedEmployee.name,
+          role: savedEmployee.role || "EMPLOYEE",
+          department: savedEmployee.department,
+          designation: savedEmployee.designation
+        },
+        access: {
+          status: accessState.accessStatus
+        }
+      });
       setVerifying(false);
       return;
     }
@@ -844,7 +1481,7 @@ function EmployeeAccessManagement({ tab }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [showForm, form.employeeId, actorId]);
+  }, [showForm, form.employeeId, actorId, employees, records]);
 
   // ----------------------------------------------------------
   // UPDATED: REASON SELECTION
@@ -956,31 +1593,107 @@ function EmployeeAccessManagement({ tab }) {
 
     if (!confirmed) return;
 
-    setBusy(true);
+    const activeRecordExists = records.some(record =>
+      String(record.employee_id) === verified.employee.id &&
+      ["SCHEDULED", "SUSPENDED", "TERMINATED"].includes(
+        record.effective_status
+      )
+    );
 
-    try {
-      const result = permanent
-        ? await employeeAccessApi.terminateEmployee(payload)
-        : await employeeAccessApi.suspendEmployee(payload);
-
-      notifySaveSuccess(
-        result.message || "Employee access action recorded."
-      );
-
-      setShowForm(false);
-      setVerified(null);
-
-      setForm({
-        ...EMPTY_ACCESS_FORM,
-        startDate: today()
-      });
-
-      refresh();
-    } catch (error) {
-      setFormError(error.message);
-    } finally {
-      setBusy(false);
+    if (activeRecordExists) {
+      setFormError("This employee already has an active or scheduled access action.");
+      return;
     }
+
+    const savedEmployee = employees.find(
+      employee => String(employee.id) === verified.employee.id
+    ) || {
+      ...verified.employee,
+      work_email: verified.employee.work_email || "",
+      department: verified.employee.department || "",
+      designation: verified.employee.designation || "",
+      organization: verified.employee.organization || "Not provided",
+      is_active: 1,
+      accountStatus: "Active",
+      joiningDate: ""
+    };
+    const startsLater = form.startDate > today();
+    const savedAt = new Date().toISOString();
+    const effectiveStatus = startsLater
+      ? "SCHEDULED"
+      : permanent
+        ? "TERMINATED"
+        : "SUSPENDED";
+    const savedRecord = {
+      id: `ACT-${Date.now()}`,
+      employee_id: verified.employee.id,
+      employee_name: verified.employee.name,
+      employee_role: verified.employee.role,
+      department: verified.employee.department,
+      designation: verified.employee.designation,
+      organization: savedEmployee.organization,
+      action_type: permanent
+        ? "PERMANENT_TERMINATION"
+        : "TEMPORARY_SUSPENSION",
+      reason: finalReason,
+      remarks: form.remarks.trim(),
+      start_date: form.startDate,
+      end_date: permanent ? null : form.endDate,
+      effective_status: effectiveStatus,
+      cancellation_pending: false,
+      created_by: user?.name || "Super Admin",
+      created_at: savedAt,
+      _localUpdatedAt: savedAt
+    };
+
+    setRecords(previous => [savedRecord, ...previous]);
+    setEmployees(previous => mergeRecords(
+      previous,
+      [{
+        ...savedEmployee,
+        is_active: effectiveStatus === "TERMINATED" ? 0 : savedEmployee.is_active,
+        accountStatus: effectiveStatus === "TERMINATED"
+          ? "Terminated"
+          : savedEmployee.accountStatus || "Active",
+        _localUpdatedAt: savedAt
+      }]
+    ));
+    onActivity?.(
+      permanent ? "Employee Terminated" : "Employee Suspended",
+      verified.employee.name,
+      `${permanent ? "Termination" : "Suspension"} recorded for ${form.startDate}.`,
+      "Completed",
+      false
+    );
+    setShowForm(false);
+    setVerified(null);
+    setForm({ ...EMPTY_ACCESS_FORM, startDate: today() });
+    notifySaveSuccess("Employee access action saved.");
+
+    Promise.resolve()
+      .then(() => permanent
+        ? employeeAccessApi.terminateEmployee(payload)
+        : employeeAccessApi.suspendEmployee(payload)
+      )
+      .then(result => {
+        if (result?.data?.id) {
+          setRecords(previous => previous.map(record =>
+            record.id === savedRecord.id
+                ? {
+                    ...record,
+                    ...result.data,
+                    id: record.id,
+                    backend_id: result.data.id,
+                    _localUpdatedAt: savedAt
+                  }
+              : record
+          ));
+        }
+        setSyncNotice("");
+      })
+      .catch(() => {
+        setSyncNotice("Changes remain saved here; live HRMS synchronization could not be completed.");
+      });
   }
 
   // ----------------------------------------------------------
@@ -988,6 +1701,14 @@ function EmployeeAccessManagement({ tab }) {
   // ----------------------------------------------------------
 
   function openCancellation(record) {
+    if (requests.some(request =>
+      String(request.action_id) === String(record.id) &&
+      request.approval_status === "PENDING"
+    )) {
+      setSyncNotice("A pending change request already exists for this action.");
+      return;
+    }
+
     setRequestRecord(record);
     setRequestReason("");
     setRequestRemarks("");
@@ -1004,30 +1725,136 @@ function EmployeeAccessManagement({ tab }) {
       return;
     }
 
-    setBusy(true);
-    setFormError("");
+    const confirmed = window.confirm(
+      `Submit a ${requestRecord.action_type === "PERMANENT_TERMINATION"
+        ? "termination reversal"
+        : "suspension cancellation"} request for ` +
+      `${requestRecord.employee_name}? The existing restriction remains ` +
+      "active until an authorized approver approves the request."
+    );
 
-    try {
-      const result =
-        await employeeAccessApi.requestCancellation(
-          requestRecord.id,
-          {
-            reason: requestReason,
-            remarks: requestRemarks
+    if (!confirmed) return;
+
+    const savedAt = new Date().toISOString();
+    const savedRequest = {
+      id: `REQ-${Date.now()}`,
+      action_id: requestRecord.id,
+      employee_id: requestRecord.employee_id,
+      employee_name: requestRecord.employee_name,
+      department: requestRecord.department,
+      request_type: requestRecord.action_type === "PERMANENT_TERMINATION"
+        ? "TERMINATION_REVERSAL"
+        : "CANCELLATION",
+      action_type: requestRecord.action_type,
+      reason: requestReason.trim(),
+      remarks: requestRemarks.trim(),
+      requested_by: actorId || "LOCAL-ADMIN",
+      requested_by_name: user?.name || "Super Admin",
+      created_at: savedAt,
+      approval_status: "PENDING",
+      review_reason: "",
+      _localUpdatedAt: savedAt
+    };
+
+    setRequests(previous => [savedRequest, ...previous]);
+    setRecords(previous => previous.map(record =>
+      record.id === requestRecord.id
+        ? {
+            ...record,
+            cancellation_pending: true,
+            _localUpdatedAt: savedAt
           }
-        );
+        : record
+    ));
+    onActivity?.(
+      "Access Change Requested",
+      requestRecord.employee_name,
+      `${displayLabel(savedRequest.request_type)} request submitted.`,
+      "Pending",
+      false
+    );
+    setRequestRecord(null);
+    setFormError("");
+    notifySaveSuccess("Request saved.");
 
-      notifySaveSuccess(
-        result.message || "Cancellation request submitted."
-      );
+    Promise.resolve()
+      .then(() => employeeAccessApi.requestCancellation(
+        requestRecord.backend_id || requestRecord.id,
+        {
+          reason: requestReason.trim(),
+          remarks: requestRemarks.trim()
+        }
+      ))
+      .then(result => {
+        if (result?.id) {
+          setRequests(previous => previous.map(request =>
+            request.id === savedRequest.id
+              ? { ...request, backend_id: result.id }
+              : request
+          ));
+        }
+        setSyncNotice("");
+      })
+      .catch(() => {
+        setSyncNotice("The request is saved here; live HRMS synchronization could not be completed.");
+      });
+  }
 
-      setRequestRecord(null);
-      refresh();
-    } catch (error) {
-      setFormError(error.message);
-    } finally {
-      setBusy(false);
-    }
+  function changeAccessStatus(record, nextStatus) {
+    if (!record || record.cancellation_pending) return;
+
+    const validTransition =
+      (record.action_type === "TEMPORARY_SUSPENSION" &&
+        ["SCHEDULED", "SUSPENDED"].includes(record.effective_status) &&
+        nextStatus === "CANCELLED") ||
+      (record.action_type === "PERMANENT_TERMINATION" &&
+        record.effective_status === "TERMINATED" &&
+        nextStatus === "REVERSED");
+
+    if (!validTransition) return;
+
+    const actionLabel = nextStatus === "CANCELLED"
+      ? "Cancel this suspension"
+      : "Reverse this termination";
+
+    if (!window.confirm(
+      `${actionLabel} for ${record.employee_name}?`
+    )) return;
+
+    setRecords(previous => previous.map(item =>
+      item.id === record.id
+        ? {
+            ...item,
+            effective_status: nextStatus,
+            cancellation_pending: false,
+            updated_at: new Date().toISOString(),
+            _localUpdatedAt: new Date().toISOString()
+          }
+        : item
+    ));
+
+    setEmployees(previous => previous.map(employee =>
+      String(employee.id) === String(record.employee_id)
+        ? {
+            ...employee,
+            is_active: 1,
+            accountStatus: "Active",
+            _localUpdatedAt: new Date().toISOString()
+          }
+        : employee
+    ));
+    onActivity?.(
+      nextStatus === "CANCELLED" ? "Suspension Cancelled" : "Termination Reversed",
+      record.employee_name,
+      `${actionLabel} and restored employee access.`,
+      "Completed",
+      false
+    );
+    notifySaveSuccess(
+      nextStatus === "CANCELLED"
+        ? "Suspension cancelled."
+        : "Termination reversed."
+    );
   }
 
   // ----------------------------------------------------------
@@ -1045,6 +1872,11 @@ function EmployeeAccessManagement({ tab }) {
     event.preventDefault();
 
     if (busy || !reviewRecord) return;
+
+    if (reviewRecord.approval_status !== "PENDING") {
+      setFormError("This request has already been processed.");
+      return;
+    }
 
     if (!reviewReason.trim()) {
       setFormError("Review reason is required.");
@@ -1065,29 +1897,91 @@ function EmployeeAccessManagement({ tab }) {
 
     if (!confirmed) return;
 
-    setBusy(true);
-    setFormError("");
+    const approvalStatus = decision;
+    const reviewedAt = new Date().toISOString();
+    const reviewPayload = {
+      approval_status: approvalStatus,
+      review_reason: reviewReason.trim(),
+      reviewed_by: user?.name || "Super Admin",
+      reviewed_at: reviewedAt,
+      _localUpdatedAt: reviewedAt
+    };
 
-    try {
-      const result = decision === "APPROVED"
-        ? await employeeAccessApi.approveRequest(
-            reviewRecord.id,
-            reviewReason
-          )
-        : await employeeAccessApi.rejectRequest(
-            reviewRecord.id,
-            reviewReason
-          );
+    setRequests(previous => previous.map(request =>
+      request.id === reviewRecord.id &&
+      request.approval_status === "PENDING"
+        ? { ...request, ...reviewPayload }
+        : request
+    ));
 
-      notifySaveSuccess(result.message);
+    if (approvalStatus === "APPROVED") {
+      const newActionStatus =
+        reviewRecord.request_type === "TERMINATION_REVERSAL"
+          ? "REVERSED"
+          : "CANCELLED";
 
-      setReviewRecord(null);
-      refresh();
-    } catch (error) {
-      setFormError(error.message);
-    } finally {
-      setBusy(false);
+      setRecords(previous => previous.map(record =>
+        String(record.id) === String(reviewRecord.action_id) ||
+        String(record.backend_id) === String(reviewRecord.action_id)
+          ? {
+              ...record,
+              effective_status: newActionStatus,
+              cancellation_pending: false,
+              updated_at: reviewedAt,
+              _localUpdatedAt: reviewedAt
+            }
+          : record
+      ));
+      setEmployees(previous => previous.map(employee =>
+        String(employee.id) === String(reviewRecord.employee_id)
+          ? {
+              ...employee,
+              is_active: 1,
+              accountStatus: "Active",
+              _localUpdatedAt: reviewedAt
+            }
+          : employee
+      ));
+    } else {
+      setRecords(previous => previous.map(record =>
+        String(record.id) === String(reviewRecord.action_id) ||
+        String(record.backend_id) === String(reviewRecord.action_id)
+          ? {
+              ...record,
+              cancellation_pending: false,
+              _localUpdatedAt: reviewedAt
+            }
+          : record
+      ));
     }
+
+    onActivity?.(
+      approvalStatus === "APPROVED" ? "Request Approved" : "Request Rejected",
+      reviewRecord.employee_name,
+      `${reviewRecord.id} ${approvalStatus.toLowerCase()}: ${reviewReason.trim()}`,
+      approvalStatus,
+      false
+    );
+    setReviewRecord(null);
+    setFormError("");
+    notifySaveSuccess(`Request ${approvalStatus.toLowerCase()}.`);
+
+    const apiAction = approvalStatus === "APPROVED"
+      ? () => employeeAccessApi.approveRequest(
+          reviewRecord.backend_id || reviewRecord.id,
+          reviewReason.trim()
+        )
+      : () => employeeAccessApi.rejectRequest(
+          reviewRecord.backend_id || reviewRecord.id,
+          reviewReason.trim()
+        );
+
+    Promise.resolve()
+      .then(apiAction)
+      .then(() => setSyncNotice(""))
+      .catch(() => {
+        setSyncNotice("The decision is saved here; live HRMS synchronization could not be completed.");
+      });
   }
 
   async function withdrawRequest(record) {
@@ -1097,19 +1991,46 @@ function EmployeeAccessManagement({ tab }) {
       return;
     }
 
-    setBusy(true);
+      if (record.approval_status !== "PENDING") return;
 
-    try {
-      await employeeAccessApi.withdrawRequest(record.id);
+      const withdrawnAt = new Date().toISOString();
+      setRequests(previous => previous.map(request =>
+        request.id === record.id
+          ? {
+              ...request,
+              approval_status: "WITHDRAWN",
+              reviewed_at: withdrawnAt,
+              _localUpdatedAt: withdrawnAt
+            }
+          : request
+      ));
+      setRecords(previous => previous.map(action =>
+        String(action.id) === String(record.action_id) ||
+        String(action.backend_id) === String(record.action_id)
+          ? {
+              ...action,
+              cancellation_pending: false,
+              _localUpdatedAt: withdrawnAt
+            }
+          : action
+      ));
+      onActivity?.(
+        "Request Withdrawn",
+        record.employee_name,
+        `${record.id} was withdrawn by its requester.`,
+        "Withdrawn",
+        false
+      );
+      notifySaveSuccess("Request withdrawn.");
 
-      notifySaveSuccess("Request withdrawn successfully.");
-
-      refresh();
-    } catch (error) {
-      setLoadError(error.message);
-    } finally {
-      setBusy(false);
-    }
+      Promise.resolve()
+        .then(() => employeeAccessApi.withdrawRequest(
+          record.backend_id || record.id
+        ))
+        .then(() => setSyncNotice(""))
+        .catch(() => {
+          setSyncNotice("The withdrawal is saved here; live HRMS synchronization could not be completed.");
+        });
   }
 
   function exportRecords() {
@@ -1120,21 +2041,29 @@ function EmployeeAccessManagement({ tab }) {
           "Request ID",
           "Employee ID",
           "Employee Name",
+          "Department",
+          "Organization",
           "Request Type",
-          "Reason",
-          "Status",
+          "Original Action",
+          "Request Reason",
+          "Request Date",
           "Requested By",
-          "Reviewed By"
+          "Status",
+          "Review Reason"
         ],
         filtered.map(item => [
           item.id,
           item.employee_id,
-          item.employee_name,
+          getEmployeeDetails(item).name || "Not provided",
+          getEmployeeDetails(item).department || "Not provided",
+          getEmployeeDetails(item).organization || "Not provided",
           item.request_type,
+          item.action_type,
           item.reason,
-          item.approval_status,
+          item.created_at,
           item.requested_by,
-          item.reviewed_by
+          item.approval_status,
+          item.review_reason
         ])
       );
     } else {
@@ -1143,58 +2072,67 @@ function EmployeeAccessManagement({ tab }) {
         [
           "Employee ID",
           "Employee Name",
-          "Role",
-          "Action",
-          "Start Date",
-          "End Date",
+          "Department",
+          "Designation",
+          "Action Type",
           "Reason",
+          "Effective Date",
+          "End Date",
           "Status",
-          "Created By"
+          "Created By",
+          "Email",
+          "Organization"
         ],
         filtered.map(item => [
           item.employee_id,
-          item.employee_name,
-          item.employee_role,
+          getEmployeeDetails(item).name || "Not provided",
+          getEmployeeDetails(item).department || "Not provided",
+          getEmployeeDetails(item).designation || "Not provided",
           item.action_type,
+          item.reason,
           item.start_date,
           item.end_date,
-          item.reason,
           item.effective_status,
-          item.created_by
+          item.created_by,
+          getEmployeeDetails(item).email || "Not provided",
+          getEmployeeDetails(item).organization || "Not provided"
         ])
       );
     }
   }
 
   function filterKpi(status) {
+    setSearch("");
+    setRoleFilter("ALL");
+    setTypeFilter("ALL");
     setStatusFilter(status);
     setPage(1);
   }
 
-  const count = key =>
-    loading || loadError ? "—" : summary?.[key] ?? "—";
+  const count = status =>
+    records.filter(item => item.effective_status === status).length;
 
   const approvalCount = status =>
-    loading || loadError
-      ? "—"
-      : requests.filter(
-          item => item.approval_status === status
-        ).length;
+    requests.filter(item => item.approval_status === status).length;
 
   return (
     <>
       <div className="pu-overview-heading">
         <div>
           <h2>
-            {isApprovalTab
-              ? "Approval Requests"
-              : "Suspension & Termination"}
+            {isOverviewTab
+              ? "Employee Access Management"
+              : isApprovalTab
+                ? "Approval Requests"
+                : "Suspension & Termination"}
           </h2>
 
           <p>
-            {isApprovalTab
-              ? "Review cancellation and termination reversal requests."
-              : "Manage employee and HR attendance and account restrictions."}
+            {isOverviewTab
+              ? "Employee records and their current access status from HRMS."
+              : isApprovalTab
+                ? "Review cancellation and termination reversal requests."
+                : "Manage employee and HR attendance and account restrictions."}
           </p>
         </div>
 
@@ -1202,40 +2140,34 @@ function EmployeeAccessManagement({ tab }) {
           className="pu-secondary"
           type="button"
           onClick={refresh}
-          disabled={loading || busy}
+          disabled={busy}
         >
           <RefreshCw size={16} />
           Refresh
         </button>
       </div>
 
-      {!isApprovalTab ? (
+      {!isApprovalTab && !isOverviewTab ? (
         <div className="pu-stats">
           {[
-            ["Active Suspensions", "activeSuspensions",
-              Ban, "SUSPENDED"],
-            ["Scheduled Actions", "scheduledActions",
-              CalendarDays, "SCHEDULED"],
-            ["Terminated Users", "terminatedUsers",
-              UserX, "TERMINATED"],
-            ["Expired Suspensions", "expiredSuspensions",
-              Clock3, "EXPIRED"],
-            ["Cancelled Suspensions", "cancelledSuspensions",
-              RotateCcw, "CANCELLED"],
-            ["Reversed Terminations", "reversedTerminations",
-              UserCheck, "REVERSED"]
-          ].map(([title, key, icon, status]) => (
+            ["Active Suspensions", "SUSPENDED", Ban],
+            ["Scheduled Actions", "SCHEDULED", CalendarDays],
+            ["Terminated Users", "TERMINATED", UserX],
+            ["Expired Suspensions", "EXPIRED", Clock3],
+            ["Cancelled Suspensions", "CANCELLED", RotateCcw],
+            ["Reversed Terminations", "REVERSED", UserCheck]
+          ].map(([title, status, icon]) => (
             <StatCard
-              key={key}
+              key={status}
               title={title}
-              value={count(key)}
+              value={count(status)}
               icon={icon}
               subtitle="View records"
               onClick={() => filterKpi(status)}
             />
           ))}
         </div>
-      ) : (
+      ) : isApprovalTab ? (
         <div className="pu-stats">
           {[
             ["Pending Requests", "PENDING", Clock3],
@@ -1252,7 +2184,7 @@ function EmployeeAccessManagement({ tab }) {
             />
           ))}
         </div>
-      )}
+      ) : null}
 
       <section className="pu-panel">
         <div className="pu-panel-head">
@@ -1266,33 +2198,35 @@ function EmployeeAccessManagement({ tab }) {
             <p>
               {isApprovalTab
                 ? "Requests require an independent authorized approver."
-                : "Verified employee accounts from the HRMS database."}
+                : isOverviewTab
+                  ? "Employee details are loaded from the HRMS employee directory."
+                  : "Verified employee accounts from the HRMS database."}
             </p>
           </div>
 
-          <div className="pu-table-actions">
-            <button
-              type="button"
-              className="pu-secondary"
-              disabled={loading || !!loadError}
-              onClick={exportRecords}
-            >
-              <Download size={16} />
-              Export CSV
-            </button>
-
-            {!isApprovalTab && (
+          {!isOverviewTab && (
+            <div className="pu-table-actions">
               <button
                 type="button"
-                className="pu-primary"
-                disabled={loading || !!loadError}
-                onClick={openForm}
+                className="pu-secondary"
+                onClick={exportRecords}
               >
-                <Plus size={17} />
-                New Action
+                <Download size={16} />
+                Export CSV
               </button>
-            )}
-          </div>
+
+              {!isApprovalTab && (
+                <button
+                  type="button"
+                  className="pu-primary"
+                  onClick={openForm}
+                >
+                  <Plus size={17} />
+                  New Action
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="pu-toolbar">
@@ -1309,19 +2243,78 @@ function EmployeeAccessManagement({ tab }) {
             />
           </div>
 
-          <select
-            value={roleFilter}
-            aria-label="Employee role"
-            onChange={event => {
-              setRoleFilter(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All Roles</option>
-            <option value="EMPLOYEE">Employee</option>
-            <option value="HR">HR</option>
-            <option value="HR_ADMIN">HR Admin</option>
-          </select>
+          {isOverviewTab ? (
+            <>
+              <select
+                value={departmentFilter}
+                aria-label="Department"
+                onChange={event => {
+                  setDepartmentFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="ALL">All Departments</option>
+                {departmentOptions.map(department => (
+                  <option key={department} value={department}>
+                    {department}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={organizationFilter}
+                aria-label="Organization"
+                onChange={event => {
+                  setOrganizationFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="ALL">All Organizations</option>
+                {organizationOptions.map(organization => (
+                  <option key={organization} value={organization}>
+                    {organization}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <>
+              <select
+                value={roleFilter}
+                aria-label="Employee role"
+                onChange={event => {
+                  setRoleFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="ALL">All Roles</option>
+                <option value="EMPLOYEE">Employee</option>
+                <option value="HR">HR</option>
+                <option value="HR_ADMIN">HR Admin</option>
+              </select>
+
+              <select
+                value={typeFilter}
+                aria-label={isApprovalTab ? "Request type" : "Action type"}
+                onChange={event => {
+                  setTypeFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="ALL">
+                  {isApprovalTab ? "All Request Types" : "All Action Types"}
+                </option>
+                {(isApprovalTab
+                  ? ["CANCELLATION", "TERMINATION_REVERSAL"]
+                  : ["TEMPORARY_SUSPENSION", "PERMANENT_TERMINATION"]
+                ).map(type => (
+                  <option key={type} value={type}>
+                    {displayLabel(type)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
 
           <select
             value={statusFilter}
@@ -1333,7 +2326,9 @@ function EmployeeAccessManagement({ tab }) {
           >
             <option value="ALL">All Statuses</option>
 
-            {(isApprovalTab
+            {(isOverviewTab
+              ? ["ACTIVE", "INACTIVE", "SCHEDULED", "SUSPENDED", "TERMINATED"]
+              : isApprovalTab
               ? ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"]
               : ACCESS_STATUSES
             ).map(status => (
@@ -1349,7 +2344,10 @@ function EmployeeAccessManagement({ tab }) {
             onClick={() => {
               setSearch("");
               setRoleFilter("ALL");
+              setTypeFilter("ALL");
               setStatusFilter("ALL");
+              setDepartmentFilter("ALL");
+              setOrganizationFilter("ALL");
               setPage(1);
             }}
           >
@@ -1358,54 +2356,67 @@ function EmployeeAccessManagement({ tab }) {
           </button>
         </div>
 
-        {loadError && (
-          <div className="pu-error" role="alert">
-            <strong>Unable to load records</strong>
-            <p>{loadError}</p>
-
-            <button
-              type="button"
-              className="pu-secondary"
-              onClick={refresh}
-            >
-              Try Again
-            </button>
-          </div>
-        )}
-
-        {loading ? (
-          <EmptyState
-            icon={RefreshCw}
-            title="Loading records..."
-            description="Connecting to the HRMS backend."
-          />
-        ) : !loadError && (
-          <>
+        <>
+            {syncNotice && (
+              <p className="pu-sync-status" role="status">
+                {syncNotice}
+              </p>
+            )}
+            {loading && (
+              <p className="pu-sync-status" role="status">
+                Refreshing saved records with HRMS data…
+              </p>
+            )}
             <p className="pu-count">
               Showing {filtered.length} matching records
             </p>
 
             <div className="pu-table-wrap">
-              <table className="pu-table">
+              <table className={`pu-table ${
+                isOverviewTab
+                  ? "pu-employee-overview-table"
+                  : isApprovalTab
+                    ? "pu-approval-table"
+                    : "pu-access-table"
+              }`}>
                 <thead>
-                  {isApprovalTab ? (
+                  {isOverviewTab ? (
                     <tr>
                       <th>Employee ID</th>
-                      <th>Employee</th>
+                      <th>Employee Name</th>
+                      <th>Email</th>
+                      <th>Department</th>
+                      <th>Organization</th>
+                      <th>Designation</th>
+                      <th>Account Status</th>
+                      <th>Access Status</th>
+                      <th>Joining Date</th>
+                      <th>Actions</th>
+                    </tr>
+                  ) : isApprovalTab ? (
+                    <tr>
+                      <th>Request ID</th>
+                      <th>Employee ID</th>
+                      <th>Employee Name</th>
+                      <th>Department</th>
+                      <th>Organization</th>
                       <th>Request Type</th>
-                      <th>Reason</th>
+                      <th>Original Action</th>
+                      <th>Request Reason</th>
+                      <th>Request Date</th>
                       <th>Requested By</th>
-                      <th>Requested At</th>
                       <th>Status</th>
                       <th>Actions</th>
                     </tr>
                   ) : (
                     <tr>
                       <th>Employee ID</th>
-                      <th>Employee</th>
-                      <th>Role</th>
+                      <th>Employee Name</th>
+                      <th>Department</th>
+                      <th>Organization</th>
                       <th>Action Type</th>
-                      <th>Start Date</th>
+                      <th>Reason</th>
+                      <th>Effective Date</th>
                       <th>End Date</th>
                       <th>Status</th>
                       <th>Actions</th>
@@ -1415,36 +2426,78 @@ function EmployeeAccessManagement({ tab }) {
 
                 <tbody>
                   {paginated.map(record => (
-                    <tr key={record.id}>
-                      <td>{record.employee_id}</td>
-
-                      <td>
-                        <div className="pu-table-user">
-                          <span className="pu-avatar">
-                            {(record.employee_name || "?")
-                              .charAt(0)
-                              .toUpperCase()}
-                          </span>
-
-                          <strong>
-                            {record.employee_name}
-                          </strong>
-                        </div>
-                      </td>
-
-                      {isApprovalTab ? (
+                    <tr
+                      key={record.id}
+                      className={isOverviewTab ? "pu-clickable-row" : ""}
+                      onClick={isOverviewTab
+                        ? () => {
+                            setViewRecord(record);
+                            setViewRecordMode("employee");
+                          }
+                        : undefined}
+                      onKeyDown={isOverviewTab
+                        ? event => {
+                            if (event.target.closest("button")) return;
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setViewRecord(record);
+                              setViewRecordMode("employee");
+                            }
+                          }
+                        : undefined}
+                      role={isOverviewTab ? "button" : undefined}
+                      tabIndex={isOverviewTab ? 0 : undefined}
+                      aria-label={isOverviewTab
+                        ? `View employee ${record.name}`
+                        : undefined}
+                    >
+                      {isOverviewTab ? (
                         <>
+                          <td>{record.id}</td>
                           <td>
-                            {displayLabel(record.request_type)}
+                            <div className="pu-table-user">
+                              <span className="pu-avatar">
+                                {(record.name || "?").charAt(0).toUpperCase()}
+                              </span>
+                              <strong>{record.name || "Not provided"}</strong>
+                            </div>
                           </td>
-
-                          <td>{record.reason}</td>
-                          <td>{record.requested_by}</td>
-
+                          <td>{record.work_email || record.email || "Not provided"}</td>
+                          <td>{record.department || "Not provided"}</td>
+                          <td>{record.organizationName}</td>
+                          <td>{record.designation || "Not provided"}</td>
+                          <td><StatusBadge status={record.accountStatus} /></td>
                           <td>
-                            {formatDate(record.created_at)}
+                            <StatusBadge status={record.accessStatus} />
+                            {record.accessRecord?.cancellation_pending && (
+                              <div className="pu-count pu-inline-status">
+                                Request Pending
+                              </div>
+                            )}
                           </td>
-
+                          <td>{formatDateOnly(
+                            record.joiningDate ||
+                            record.joining_date ||
+                            record.created_at
+                          )}</td>
+                        </>
+                      ) : isApprovalTab ? (
+                        <>
+                          <td>{record.id}</td>
+                          <td>{record.employee_id}</td>
+                          <td>{getEmployeeDetails(record).name || "Not provided"}</td>
+                          <td>{getEmployeeDetails(record).department || "Not provided"}</td>
+                          <td>{getEmployeeDetails(record).organization || "Not provided"}</td>
+                          <td>{displayLabel(record.request_type)}</td>
+                          <td>{displayLabel(record.action_type)}</td>
+                          <td>{record.reason || "Not provided"}</td>
+                          <td>{formatDate(record.created_at)}</td>
+                          <td>
+                            {record.requested_by_name ||
+                              employeeById.get(String(record.requested_by))?.name ||
+                              record.requested_by ||
+                              "Not provided"}
+                          </td>
                           <td>
                             <StatusBadge
                               status={record.approval_status}
@@ -1453,13 +2506,23 @@ function EmployeeAccessManagement({ tab }) {
                         </>
                       ) : (
                         <>
+                          <td>{record.employee_id}</td>
                           <td>
-                            {displayLabel(record.employee_role)}
+                            <div className="pu-table-user">
+                              <span className="pu-avatar">
+                                {(record.employee_name || "?")
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </span>
+                              <strong>{record.employee_name || "Not provided"}</strong>
+                            </div>
                           </td>
-
+                          <td>{getEmployeeDetails(record).department || "Not provided"}</td>
+                          <td>{getEmployeeDetails(record).organization || "Not provided"}</td>
                           <td>
                             {displayLabel(record.action_type)}
                           </td>
+                          <td>{record.reason || "Not provided"}</td>
 
                           <td>
                             {formatDateOnly(record.start_date)}
@@ -1490,80 +2553,173 @@ function EmployeeAccessManagement({ tab }) {
                       )}
 
                       <td>
-                        <div className="pu-table-actions">
-                          <IconButton
-                            icon={Eye}
-                            title="View details"
-                            onClick={() => setViewRecord(record)}
+                        {isOverviewTab ? (
+                          <ActionDropdown
+                            label={`Actions for ${record.name}`}
+                            actions={[
+                              {
+                                label: "View Details",
+                                icon: Eye,
+                                onSelect: () => {
+                                  setViewRecord(record);
+                                  setViewRecordMode("employee");
+                                }
+                              },
+                              record.accessStatus === "ACTIVE" && {
+                                label: "Suspend Access",
+                                icon: Ban,
+                                danger: true,
+                                onSelect: () => openForm(record)
+                              },
+                              record.accessRecord &&
+                                !record.accessRecord.cancellation_pending &&
+                                (["SUSPENDED", "TERMINATED"].includes(record.accessStatus) ||
+                                  (record.accessStatus === "SCHEDULED" &&
+                                    record.accessRecord.action_type === "TEMPORARY_SUSPENSION")) && {
+                                    label: record.accessStatus === "SCHEDULED"
+                                      ? "Cancel Scheduled Suspension"
+                                      : "Reactivate Access",
+                                    icon: record.accessStatus === "TERMINATED"
+                                      ? UserCheck
+                                      : RotateCcw,
+                                    onSelect: () =>
+                                      changeAccessStatus(
+                                        record.accessRecord,
+                                        record.accessStatus === "TERMINATED"
+                                          ? "REVERSED"
+                                          : "CANCELLED"
+                                      )
+                                  },
+                              {
+                                label: "View History",
+                                icon: History,
+                                onSelect: () =>
+                                  onViewHistory?.(record.name || record.id)
+                              }
+                            ]}
                           />
-
-                          {isApprovalTab ? (
-                            record.approval_status === "PENDING" &&
-                            (
-                              actorId &&
-                              String(record.requested_by) === actorId
-                              ? (
-                                <IconButton
-                                  icon={RotateCcw}
-                                  title="Withdraw request"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    withdrawRequest(record)
+                        ) : isApprovalTab ? (
+                          <ActionDropdown
+                            label={`Actions for request ${record.id}`}
+                            actions={[
+                              {
+                                label: "View Request Details",
+                                icon: Eye,
+                                onSelect: () => {
+                                  setViewRecord(record);
+                                  setViewRecordMode("request");
+                                }
+                              },
+                              record.approval_status === "PENDING" &&
+                                actorId &&
+                                String(record.requested_by) === actorId
+                                ? {
+                                    label: "Withdraw Request",
+                                    icon: RotateCcw,
+                                    onSelect: () => withdrawRequest(record)
                                   }
-                                />
-                              ) : (
-                                <>
-                                  <IconButton
-                                    icon={Check}
-                                    title="Approve request"
-                                    disabled={busy}
-                                    onClick={() =>
-                                      openReview(record, "APPROVED")
+                                : record.approval_status === "PENDING"
+                                  ? {
+                                      label: "Approve Request",
+                                      icon: Check,
+                                      onSelect: () =>
+                                        openReview(record, "APPROVED")
                                     }
-                                  />
-
-                                  <IconButton
-                                    icon={X}
-                                    title="Reject request"
-                                    danger
-                                    disabled={busy}
-                                    onClick={() =>
+                                  : null,
+                              record.approval_status === "PENDING" &&
+                                !(actorId &&
+                                  String(record.requested_by) === actorId) && {
+                                    label: "Reject Request",
+                                    icon: X,
+                                    danger: true,
+                                    onSelect: () =>
                                       openReview(record, "REJECTED")
-                                    }
-                                  />
-                                </>
-                              )
-                            )
-                          ) : (
-                            [
-                              "SCHEDULED",
-                              "SUSPENDED",
-                              "TERMINATED"
-                            ].includes(record.effective_status) &&
-                            !record.cancellation_pending && (
-                              <IconButton
-                                icon={RotateCcw}
-                                title={
-                                  record.action_type ===
-                                  "PERMANENT_TERMINATION"
-                                    ? "Request termination reversal"
-                                    : "Request suspension cancellation"
+                                  }
+                            ]}
+                          />
+                        ) : (
+                          <ActionDropdown
+                            label={`Actions for ${record.employee_name}`}
+                            actions={[
+                              {
+                                label: "View Details",
+                                icon: Eye,
+                                onSelect: () => {
+                                  setViewRecord(record);
+                                  setViewRecordMode("access");
                                 }
-                                onClick={() =>
-                                  openCancellation(record)
-                                }
-                              />
-                            )
-                          )}
-                        </div>
+                              },
+                              record.effective_status === "SCHEDULED" &&
+                                record.action_type === "TEMPORARY_SUSPENSION" &&
+                                !record.cancellation_pending && {
+                                  label: "Request Suspension Cancellation",
+                                  icon: ClipboardCheck,
+                                  onSelect: () => openCancellation(record)
+                                },
+                              record.effective_status === "SCHEDULED" &&
+                                record.action_type === "TEMPORARY_SUSPENSION" &&
+                                !record.cancellation_pending && {
+                                  label: "Cancel Scheduled Suspension",
+                                  icon: CalendarDays,
+                                  danger: true,
+                                  onSelect: () =>
+                                    changeAccessStatus(record, "CANCELLED")
+                                },
+                              record.effective_status === "SUSPENDED" &&
+                                !record.cancellation_pending && {
+                                  label: "Request Suspension Cancellation",
+                                  icon: ClipboardCheck,
+                                  onSelect: () => openCancellation(record)
+                                },
+                              record.effective_status === "SUSPENDED" &&
+                                !record.cancellation_pending && {
+                                  label: "Cancel Suspension",
+                                  icon: X,
+                                  danger: true,
+                                  onSelect: () =>
+                                    changeAccessStatus(record, "CANCELLED")
+                                },
+                              record.effective_status === "TERMINATED" &&
+                                !record.cancellation_pending && {
+                                  label: "Request Termination Reversal",
+                                  icon: ClipboardCheck,
+                                  onSelect: () => openCancellation(record)
+                                },
+                              record.effective_status === "TERMINATED" &&
+                                !record.cancellation_pending && {
+                                  label: "Reverse Termination",
+                                  icon: UserCheck,
+                                  danger: true,
+                                  onSelect: () =>
+                                    changeAccessStatus(record, "REVERSED")
+                                },
+                              {
+                                label: "View History",
+                                icon: History,
+                                onSelect: () =>
+                                  onViewHistory?.(
+                                    getEmployeeDetails(record).name ||
+                                    record.employee_id
+                                  )
+                              }
+                            ]}
+                          />
+                        )}
                       </td>
                     </tr>
                   ))}
 
                   {!paginated.length && (
                     <tr>
-                      <td colSpan={8} className="pu-empty-cell">
-                        No matching records found.
+                      <td
+                        colSpan={isOverviewTab ? 10 : isApprovalTab ? 12 : 10}
+                        className="pu-empty-cell"
+                      >
+                        {isOverviewTab
+                          ? "No employee records found."
+                          : isApprovalTab
+                            ? "No requests found."
+                            : "No records found."}
                       </td>
                     </tr>
                   )}
@@ -1576,8 +2732,7 @@ function EmployeeAccessManagement({ tab }) {
               totalPages={totalPages}
               setPage={setPage}
             />
-          </>
-        )}
+        </>
       </section>
 
       {/* NEW SUSPENSION / TERMINATION MODAL */}
@@ -1600,9 +2755,10 @@ function EmployeeAccessManagement({ tab }) {
 
                 <input
                   required
+                  list="pu-employee-options"
                   value={form.employeeId}
                   disabled={busy}
-                  placeholder="Enter Employee ID"
+                  placeholder="Search or select an employee"
                   onChange={event => {
                     setForm(previous => ({
                       ...previous,
@@ -1614,6 +2770,15 @@ function EmployeeAccessManagement({ tab }) {
                     setFormError("");
                   }}
                 />
+                <datalist id="pu-employee-options">
+                  {employees.map(employee => (
+                    <option
+                      key={employee.id}
+                      value={employee.id}
+                      label={`${employee.name} — ${employee.work_email || ""}`}
+                    />
+                  ))}
+                </datalist>
               </label>
 
               <label>
@@ -1897,39 +3062,77 @@ function EmployeeAccessManagement({ tab }) {
 
       {viewRecord && (
         <Modal
-          title="Employee Access Details"
-          subtitle="Recorded action and request information."
+          title={viewRecordMode === "employee"
+            ? "Employee Access Details"
+            : viewRecordMode === "request"
+              ? "Approval Request Details"
+              : "Employee Access Action Details"}
+          subtitle={viewRecordMode === "employee"
+            ? "Employee directory information and current access status."
+            : "Recorded action and request information."}
           onClose={() => setViewRecord(null)}
           wide
         >
           <div className="pu-detail-grid">
-            {[
-              ["Record ID", viewRecord.id],
-              ["Employee ID", viewRecord.employee_id],
-              ["Employee Name", viewRecord.employee_name],
-              ["Role", displayLabel(viewRecord.employee_role)],
-              ["Department", viewRecord.department],
-              ["Action Type", displayLabel(viewRecord.action_type)],
-              ["Start Date", formatDateOnly(viewRecord.start_date)],
-              ["End Date", formatDateOnly(viewRecord.end_date)],
-              ["Reason", viewRecord.reason],
-              ["Remarks", viewRecord.remarks],
-              [
-                "Status",
-                displayLabel(
-                  viewRecord.approval_status ||
-                  viewRecord.effective_status
-                )
-              ],
-              [
-                "Created / Requested By",
-                viewRecord.requested_by || viewRecord.created_by
-              ],
-              ["Created At", formatDate(viewRecord.created_at)],
-              ["Reviewed By", viewRecord.reviewed_by],
-              ["Review Reason", viewRecord.review_reason],
-              ["Reviewed At", formatDate(viewRecord.reviewed_at)]
-            ].map(([label, value]) => (
+            {(viewRecordMode === "employee"
+              ? [
+                  ["Employee ID", viewRecord.id],
+                  ["Employee Name", viewRecord.name],
+                  ["Email", viewRecord.work_email || viewRecord.email],
+                  ["Department", viewRecord.department],
+                  ["Designation", viewRecord.designation],
+                  ["Organization", viewRecord.organizationName],
+                  ["Account Status", viewRecord.accountStatus],
+                  ["Access Status", displayLabel(viewRecord.accessStatus)],
+                  ["Joining Date", formatDateOnly(
+                    viewRecord.joiningDate ||
+                    viewRecord.joining_date ||
+                    viewRecord.created_at
+                  )],
+                  ["Suspension Date", formatDateOnly(viewRecord.suspensionDate)],
+                  ["Action Type", viewRecord.accessRecord
+                    ? displayLabel(viewRecord.accessRecord.action_type)
+                    : "None"],
+                  ["Reason", viewRecord.accessRecord?.reason || "Not applicable"]
+                ]
+              : [
+                  ["Record ID", viewRecord.id],
+                  ["Employee ID", viewRecord.employee_id],
+                  ["Employee Name", getEmployeeDetails(viewRecord).name],
+                  ["Email", getEmployeeDetails(viewRecord).email || "Not provided"],
+                  ["Department", getEmployeeDetails(viewRecord).department],
+                  ["Designation", getEmployeeDetails(viewRecord).designation],
+                  ["Organization", getEmployeeDetails(viewRecord).organization || "Not provided"],
+                  ["Request Type", viewRecord.request_type
+                    ? displayLabel(viewRecord.request_type)
+                    : "Not applicable"],
+                  ["Original Action", viewRecord.action_type
+                    ? displayLabel(viewRecord.action_type)
+                    : "Not applicable"],
+                  ["Action Type", displayLabel(viewRecord.action_type)],
+                  ["Effective Date", formatDateOnly(viewRecord.start_date)],
+                  ["Requested Date", viewRecord.request_type
+                    ? formatDate(viewRecord.created_at)
+                    : "Not applicable"],
+                  ["End Date", formatDateOnly(viewRecord.end_date)],
+                  ["Request Reason", viewRecord.reason],
+                  ["Remarks", viewRecord.remarks],
+                  [
+                    "Status",
+                    displayLabel(viewRecord.approval_status || viewRecord.effective_status)
+                  ],
+                  [
+                    "Created / Requested By",
+                    viewRecord.requested_by_name ||
+                      viewRecord.requested_by ||
+                      viewRecord.created_by
+                  ],
+                  ["Created At", formatDate(viewRecord.created_at)],
+                  ["Reviewed By", viewRecord.reviewed_by],
+                  ["Review Reason", viewRecord.review_reason],
+                  ["Reviewed At", formatDate(viewRecord.reviewed_at)]
+                ]
+            ).map(([label, value]) => (
               <div className="pu-detail" key={label}>
                 <span>{label}</span>
                 <strong>{value || "—"}</strong>
@@ -2084,7 +3287,9 @@ function EmployeeAccessManagement({ tab }) {
 
             <div className="pu-form-grid">
               <label style={{ gridColumn: "1 / -1" }}>
-                Review Reason *
+                {decision === "REJECTED"
+                  ? "Rejection Reason *"
+                  : "Review Reason *"}
 
                 <textarea
                   required
@@ -2152,12 +3357,13 @@ function EmployeeAccessManagement({ tab }) {
 
 export default function PlatformUsers() {
   const [searchParams] = useSearchParams();
+  const [tenantRecords, setTenantRecords] = useState(readTenantRecords);
 
   const [users, setUsers] = useState(() =>
-    readStorage(USERS_KEY, INITIAL_USERS).map(normalizeUser)
+    readPlatformUserRecords().map((user) => normalizeUser(user, tenantRecords))
   );
 
-  const [roles, setRoles] = useState(readRoles);
+  const [roles] = useState(readRoles);
   const [history, setHistory] = useState(readHistory);
 
   const [tab, setTab] = useState("overview");
@@ -2177,14 +3383,6 @@ export default function PlatformUsers() {
 
   const [viewId, setViewId] = useState(null);
 
-  const [permissionUserId, setPermissionUserId] =
-    useState(null);
-
-  const [editingRole, setEditingRole] = useState(null);
-
-  const [rolePermissions, setRolePermissions] =
-    useState([]);
-
   const [historySearch, setHistorySearch] = useState("");
 
   const [historyRoleFilter, setHistoryRoleFilter] =
@@ -2195,8 +3393,6 @@ export default function PlatformUsers() {
 
   const [historyFrom, setHistoryFrom] = useState("");
   const [historyTo, setHistoryTo] = useState("");
-
-  const [accessSummary, setAccessSummary] = useState(null);
 
   useEffect(() => {
     const requestedTab = searchParams.get("tab");
@@ -2229,8 +3425,27 @@ export default function PlatformUsers() {
   }, [searchParams]);
 
   useEffect(() => {
+    const refreshTenants = () => {
+      const tenants = readTenantRecords();
+      setTenantRecords(tenants);
+      setUsers((previous) => previous.map((user) => normalizeUser(user, tenants)));
+    };
+    const handleStorage = (event) => {
+      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
+    };
+    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      localStorage.setItem(`${USERS_KEY}.initialized`, "true");
+      window.dispatchEvent(new Event(PLATFORM_USERS_UPDATED_EVENT));
     } catch (error) {
       console.warn("Could not save platform users.", error);
     }
@@ -2239,59 +3454,73 @@ export default function PlatformUsers() {
   useEffect(() => {
     try {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      localStorage.setItem(`${HISTORY_KEY}.initialized`, "true");
     } catch (error) {
       console.warn("Could not save platform user history.", error);
     }
   }, [history]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(ROLES_KEY, JSON.stringify(roles));
-    } catch (error) {
-      console.warn("Could not save platform roles.", error);
-    }
-  }, [roles]);
-
-  useEffect(() => {
-    if (tab !== "overview") return;
-
+    const token = getStoredToken();
+    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    const controller = new AbortController();
-
-    setAccessSummary(null);
-
-    employeeAccessApi.getSummary({
-      signal: controller.signal
-    }).then(result => {
-      if (active) setAccessSummary(result.counts || null);
-    }).catch(() => {
-      if (active) setAccessSummary(null);
+    Promise.all([
+      apiClient.get("/v1/employees").catch(() => null),
+      apiClient.get("/v1/audit-logs").catch(() => null),
+    ]).then(([empRes, auditRes]) => {
+      if (!active) return;
+      if (Array.isArray(empRes?.data) && empRes.data.length) {
+        setUsers(empRes.data.map((e) => normalizeUser({
+          id: e.id,
+          name: e.name,
+          email: e.work_email,
+          role: e.role || e.designation || "EMPLOYEE",
+          organization: "Technomold IT Solutions",
+          department: e.department,
+          status: e.is_active ? "Active" : "Suspended",
+          lastLogin: (e.created_at || "").slice(0, 10) || "Active",
+        })));
+      }
+      if (Array.isArray(auditRes?.data) && auditRes.data.length) {
+        setHistory(auditRes.data.slice(0, 100).map((ev) => ({
+          id: ev.id,
+          action: ev.action,
+          userName: ev.actor || ev.actorId,
+          details: ev.summary,
+          timestamp: ev.createdAt,
+          performedBy: ev.actor || "System",
+        })));
+      }
     });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [tab]);
+    return () => { active = false; };
+  }, []);
 
   // ==========================================================
   // ACTIVITY LOGGING
   // ==========================================================
 
-  function logActivity(action, userName, details) {
+  function logActivity(
+    action,
+    userName,
+    details,
+    status = "Completed",
+    announce = true
+  ) {
     const entry = {
-      id: `PU-${Date.now()}-${Math.random()
+      id: `ACT-${Date.now()}-${Math.random()
         .toString(36).slice(2, 7)}`,
       action,
       userName,
       details,
       timestamp: new Date().toISOString(),
-      performedBy: "Super Admin"
+      performedBy: "Super Admin",
+      ipAddress: "127.0.0.1",
+      status
     };
 
     setHistory(previous => [entry, ...previous]);
 
-    notifySaveSuccess(`${action} completed successfully.`);
+    if (announce) notifySaveSuccess(`${action} completed successfully.`);
   }
 
   // ==========================================================
@@ -2319,9 +3548,7 @@ export default function PlatformUsers() {
     ).length
   }));
 
-  const organizations = [
-    ...new Set(users.map(user => user.organization).filter(Boolean))
-  ];
+  const organizations = tenantRecords.map((tenant) => tenant.name);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -2377,10 +3604,6 @@ export default function PlatformUsers() {
 
   const selectedUser = users.find(user => user.id === viewId);
 
-  const permissionUser = users.find(
-    user => user.id === permissionUserId
-  );
-
   const sortedHistory = useMemo(() =>
     [...history].sort(
       (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
@@ -2404,10 +3627,14 @@ export default function PlatformUsers() {
 
       return (
         [
+          item.id,
           item.action,
           item.userName,
           item.email,
-          item.details
+          item.details,
+          item.ipAddress,
+          item.status,
+          item.performedBy
         ].join(" ").toLowerCase().includes(term) &&
         (
           historyRoleFilter === "All" ||
@@ -2451,6 +3678,15 @@ export default function PlatformUsers() {
           block: "start"
         });
     });
+  }
+
+  function viewActivityHistory(searchTerm) {
+    setHistorySearch(searchTerm || "");
+    setHistoryRoleFilter("All");
+    setHistoryTypeFilter("All");
+    setHistoryFrom("");
+    setHistoryTo("");
+    navigate("history");
   }
 
   function resetFilters() {
@@ -2499,6 +3735,7 @@ export default function PlatformUsers() {
       role: user.role,
       status: user.status,
       organization: user.organization || "Platform",
+      tenantId: user.tenantId || "",
       department: user.department || "",
       tenant: user.tenant || "All Tenants",
       permissions: user.permissions
@@ -2540,14 +3777,17 @@ export default function PlatformUsers() {
       return;
     }
 
+    const linkedTenantId = resolveTenantId(form.tenantId || form.organization, tenantRecords);
+    const linkedTenant = tenantRecords.find((tenant) => tenant.id === linkedTenantId);
     const payload = {
       ...form,
       name,
       email,
       mobile: form.mobile.trim(),
-      organization: form.organization.trim() || "Platform",
+      organization: linkedTenant?.name || form.organization.trim() || "Platform",
+      tenantId: linkedTenant?.id || "",
       department: form.department.trim(),
-      tenant: form.tenant.trim() || "All Tenants"
+      tenant: linkedTenant?.name || form.tenant.trim() || "All Tenants"
     };
 
     if (editing !== null) {
@@ -2595,8 +3835,6 @@ export default function PlatformUsers() {
     );
 
     setViewId(null);
-    setPermissionUserId(null);
-
     logActivity(
       "User Deleted",
       user.name,
@@ -2626,101 +3864,13 @@ export default function PlatformUsers() {
     );
   }
 
-  // ==========================================================
-  // USER / ROLE PERMISSIONS
-  // ==========================================================
-
-  function getEffectivePermissions(user) {
-    if (!user) return [];
-
-    return Array.isArray(user.permissions)
-      ? user.permissions
-      : roles.find(role => role.name === user.role)
-          ?.permissions || [];
-  }
-
-  function toggleUserPermission(module) {
-    if (!permissionUser) return;
-
-    const current = getEffectivePermissions(permissionUser);
-
-    const next = current.includes(module)
-      ? current.filter(item => item !== module)
-      : [...current, module];
-
-    setUsers(previous =>
-      previous.map(user =>
-        user.id === permissionUser.id
-          ? { ...user, permissions: next }
-          : user
-      )
-    );
-
-    logActivity(
-      "Permission Updated",
-      permissionUser.name,
-      `Changed access to ${module}`
-    );
-  }
-
-  function resetUserPermissions() {
-    if (!permissionUser) return;
-
-    setUsers(previous =>
-      previous.map(user =>
-        user.id === permissionUser.id
-          ? { ...user, permissions: null }
-          : user
-      )
-    );
-
-    logActivity(
-      "Permissions Reset",
-      permissionUser.name,
-      "Restored role-based permissions"
-    );
-  }
-
-  function editRolePermissions(role) {
-    setEditingRole(role.name);
-    setRolePermissions([...role.permissions]);
-  }
-
-  function toggleRolePermission(module) {
-    setRolePermissions(previous =>
-      previous.includes(module)
-        ? previous.filter(item => item !== module)
-        : [...previous, module]
-    );
-  }
-
-  function saveRolePermissions() {
-    if (!editingRole) return;
-
-    setRoles(previous =>
-      previous.map(role =>
-        role.name === editingRole
-          ? { ...role, permissions: [...rolePermissions] }
-          : role
-      )
-    );
-
-    logActivity(
-      "Role Permissions Updated",
-      editingRole,
-      "Updated default module access for role"
-    );
-
-    setEditingRole(null);
-  }
-
   function exportUsers() {
     exportCSV(
       "platform-users.csv",
       [
-        "ID", "Name", "Email", "Mobile", "Role",
-        "Organization", "Department", "Tenant",
-        "Status", "Created At"
+        "User ID", "Name", "Email", "Mobile", "Role",
+        "Organization", "Department", "Tenant Access",
+        "Status", "Created Date", "Last Login"
       ],
       filtered.map(user => [
         user.id,
@@ -2732,7 +3882,32 @@ export default function PlatformUsers() {
         user.department,
         user.tenant,
         user.status,
-        user.createdAt
+        user.createdAt,
+        user.lastLogin
+      ])
+    );
+  }
+
+  function exportHistory() {
+    exportCSV(
+      "platform-user-activity.csv",
+      [
+        "Activity ID",
+        "User",
+        "Action",
+        "Description",
+        "Date and Time",
+        "IP Address",
+        "Status"
+      ],
+      filteredHistory.map(item => [
+        item.id,
+        item.userName,
+        item.action,
+        item.details,
+        item.timestamp,
+        item.ipAddress,
+        item.status
       ])
     );
   }
@@ -2751,8 +3926,7 @@ export default function PlatformUsers() {
       <div className="pu-header">
         <div>
           <p>
-            Manage platform accounts, roles, permissions
-            and employee access restrictions.
+            Manage platform accounts and employee access restrictions.
           </p>
         </div>
 
@@ -2792,7 +3966,10 @@ export default function PlatformUsers() {
         })}
       </div>
 
-      <div id="pu-main-content">
+      <div
+        id="pu-main-content"
+        className={tab === "overview" ? "pu-overview-flow" : ""}
+      >
 
         {/* OVERVIEW TAB */}
 
@@ -2833,59 +4010,11 @@ export default function PlatformUsers() {
               ))}
             </div>
 
-            <section
-              className="pu-panel"
-              style={{ marginBottom: "20px" }}
-            >
-              <div className="pu-panel-head">
-                <div>
-                  <h3>Employee Access Management</h3>
-
-                  <p>
-                    Employee and HR restrictions from the backend.
-                    Platform account counts are shown separately.
-                  </p>
-                </div>
-
-                <ShieldCheck size={19} />
-              </div>
-
-              <div className="pu-stats" style={{ marginBottom: 0 }}>
-                {[
-                  [
-                    "Active Employee Suspensions",
-                    "activeSuspensions", Ban, "suspensions"
-                  ],
-                  [
-                    "Terminated Employees",
-                    "terminatedUsers", UserX, "suspensions"
-                  ],
-                  [
-                    "Pending Approvals",
-                    "pendingApprovals", ClipboardCheck, "approvals"
-                  ]
-                ].map(([title, key, icon, target]) => (
-                  <StatCard
-                    key={key}
-                    title={title}
-                    value={accessSummary?.[key] ?? "—"}
-                    icon={icon}
-                    subtitle="View employee access records"
-                    onClick={() => navigate(target)}
-                  />
-                ))}
-              </div>
-
-              {!accessSummary && (
-                <p
-                  className="pu-count"
-                  style={{ marginTop: "12px" }}
-                >
-                  Employee access counts are unavailable until
-                  the backend responds successfully.
-                </p>
-              )}
-            </section>
+            <EmployeeAccessManagement
+              tab="overview"
+              onActivity={logActivity}
+              onViewHistory={viewActivityHistory}
+            />
 
             <div className="pu-overview-grid">
 
@@ -3065,10 +4194,6 @@ export default function PlatformUsers() {
                     [
                       "Manage Users", "Search and update accounts",
                       Users, () => navigate("users")
-                    ],
-                    [
-                      "Roles & Permissions", "Configure module access",
-                      ShieldCheck, () => navigate("roles")
                     ],
                     [
                       "Activity History", "Review account changes",
@@ -3300,9 +4425,9 @@ export default function PlatformUsers() {
                   <thead>
                     <tr>
                       {[
-                        "ID", "Name", "Email", "Role",
-                        "Organization", "Tenant Access",
-                        "Status", "Actions"
+                        "User ID", "Name", "Email", "Role",
+                        "Organization", "Tenant Access", "Status",
+                        "Created Date", "Last Login", "Actions"
                       ].map(label => (
                         <th key={label}>{label}</th>
                       ))}
@@ -3312,7 +4437,9 @@ export default function PlatformUsers() {
                   <tbody>
                     {paginated.map(user => (
                       <tr key={user.id}>
-                        <td>PU-{user.id}</td>
+                        <td>{String(user.id).startsWith("PU-")
+                          ? user.id
+                          : `PU-${user.id}`}</td>
 
                         <td>
                           <div className="pu-table-user">
@@ -3332,6 +4459,8 @@ export default function PlatformUsers() {
                         <td>
                           <StatusBadge status={user.status} />
                         </td>
+                        <td>{formatDate(user.createdAt)}</td>
+                        <td>{formatDate(user.lastLogin)}</td>
 
                         <td>
                           <div className="pu-table-actions">
@@ -3345,14 +4474,6 @@ export default function PlatformUsers() {
                               icon={Pencil}
                               title={`Edit ${user.name}`}
                               onClick={() => editUser(user)}
-                            />
-
-                            <IconButton
-                              icon={LockKeyhole}
-                              title="Manage permissions"
-                              onClick={() =>
-                                setPermissionUserId(user.id)
-                              }
                             />
 
                             <IconButton
@@ -3374,9 +4495,16 @@ export default function PlatformUsers() {
 
                             <IconButton
                               icon={Ban}
-                              title="Suspend local platform account"
+                              title={user.status === "Suspended"
+                                ? "Reactivate platform account"
+                                : "Suspend platform account"}
                               onClick={() =>
-                                changeStatus(user, "Suspended")
+                                changeStatus(
+                                  user,
+                                  user.status === "Suspended"
+                                    ? "Active"
+                                    : "Suspended"
+                                )
                               }
                             />
 
@@ -3393,7 +4521,7 @@ export default function PlatformUsers() {
 
                     {!paginated.length && (
                       <tr>
-                        <td colSpan={8} className="pu-empty-cell">
+                        <td colSpan={10} className="pu-empty-cell">
                           No matching users found.
                         </td>
                       </tr>
@@ -3411,78 +4539,6 @@ export default function PlatformUsers() {
           </>
         )}
 
-        {/* ROLES AND PERMISSIONS */}
-
-        {tab === "roles" && (
-          <section className="pu-panel">
-            <div className="pu-panel-head">
-              <div>
-                <h2>Roles & Permissions</h2>
-                <p>Configure default platform module permissions.</p>
-              </div>
-
-              <ShieldCheck size={21} />
-            </div>
-
-            <div className="pu-role-cards">
-              {roles.map(role => (
-                <div className="pu-role-card" key={role.name}>
-                  <div className="pu-role-card-top">
-                    <span className="pu-role-icon">
-                      <Shield size={20} />
-                    </span>
-
-                    <span className="pu-role-users">
-                      {users.filter(
-                        user => user.role === role.name
-                      ).length} users
-                    </span>
-                  </div>
-
-                  <h3>{role.name}</h3>
-                  <p>{role.description}</p>
-
-                  <div className="pu-role-info">
-                    <span>Module Permissions</span>
-
-                    <strong>
-                      {role.permissions.length}/{MODULES.length}
-                    </strong>
-                  </div>
-
-                  <div className="pu-role-module-list">
-                    {MODULES.map(module => {
-                      const allowed =
-                        role.permissions.includes(module);
-
-                      return (
-                        <div
-                          key={module}
-                          className={allowed ? "allowed" : "denied"}
-                        >
-                          {allowed
-                            ? <Check size={14} />
-                            : <X size={14} />}
-                          {module}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="pu-secondary pu-full-width"
-                    onClick={() => editRolePermissions(role)}
-                  >
-                    <Pencil size={15} />
-                    Edit Role Permissions
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
         {/* ACTIVITY HISTORY */}
 
         {tab === "history" && (
@@ -3493,10 +4549,20 @@ export default function PlatformUsers() {
                 <p>Locally recorded platform user activities.</p>
               </div>
 
-              <span className="pu-history-count">
-                <History size={15} />
-                {filteredHistory.length} of {history.length} activities
-              </span>
+              <div className="pu-table-actions">
+                <span className="pu-history-count">
+                  <History size={15} />
+                  {filteredHistory.length} of {history.length} activities
+                </span>
+                <button
+                  type="button"
+                  className="pu-secondary"
+                  onClick={exportHistory}
+                >
+                  <Download size={16} />
+                  Export CSV
+                </button>
+              </div>
             </div>
 
             <div className="pu-history-filters">
@@ -3508,7 +4574,7 @@ export default function PlatformUsers() {
                   onChange={event =>
                     setHistorySearch(event.target.value)
                   }
-                  placeholder="Search user, email or activity..."
+                  placeholder="Search activity, user, IP address or status..."
                 />
               </div>
 
@@ -3584,39 +4650,41 @@ export default function PlatformUsers() {
               <table className="pu-table">
                 <thead>
                   <tr>
-                    <th>Date & Time</th>
-                    <th>Activity</th>
-                    <th>User / Role</th>
+                    <th>Activity ID</th>
+                    <th>User</th>
+                    <th>Action</th>
                     <th>Description</th>
-                    <th>Performed By</th>
+                    <th>Date and Time</th>
+                    <th>IP Address</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {filteredHistory.map(item => (
                     <tr key={item.id}>
+                      <td>{item.id}</td>
+                      <td>{item.userName || "Not provided"}</td>
+                      <td>
+                        <span className="pu-history-action">
+                          {item.action}
+                        </span>
+                      </td>
+                      <td>{item.details}</td>
                       <td>
                         <span className="pu-date">
                           <CalendarDays size={15} />
                           {formatDate(item.timestamp)}
                         </span>
                       </td>
-
-                      <td>
-                        <span className="pu-history-action">
-                          {item.action}
-                        </span>
-                      </td>
-
-                      <td>{item.userName}</td>
-                      <td>{item.details}</td>
-                      <td>{item.performedBy || "Super Admin"}</td>
+                      <td>{item.ipAddress || "127.0.0.1"}</td>
+                      <td><StatusBadge status={item.status || "Completed"} /></td>
                     </tr>
                   ))}
 
                   {!filteredHistory.length && (
                     <tr>
-                      <td colSpan={5} className="pu-empty-cell">
+                      <td colSpan={7} className="pu-empty-cell">
                         No activities recorded yet.
                       </td>
                     </tr>
@@ -3630,7 +4698,11 @@ export default function PlatformUsers() {
         {/* BACKEND-CONNECTED TABS */}
 
         {isAccessTab && (
-          <EmployeeAccessManagement tab={tab} />
+          <EmployeeAccessManagement
+            tab={tab}
+            onActivity={logActivity}
+            onViewHistory={viewActivityHistory}
+          />
         )}
       </div>
 
@@ -3726,6 +4798,7 @@ export default function PlatformUsers() {
                 Organization
 
                 <input
+                  list="platform-user-organizations"
                   value={form.organization}
                   onChange={event =>
                     setForm(previous => ({
@@ -3734,6 +4807,12 @@ export default function PlatformUsers() {
                     }))
                   }
                 />
+                <datalist id="platform-user-organizations">
+                  <option value="Platform" />
+                  {tenantRecords.map((tenant) => (
+                    <option key={tenant.id} value={tenant.name} />
+                  ))}
+                </datalist>
               </label>
 
               <label>
@@ -3816,32 +4895,6 @@ export default function PlatformUsers() {
             ))}
           </div>
 
-          <h3 className="pu-section-title">
-            Effective Module Permissions
-          </h3>
-
-          <div className="pu-permission-grid">
-            {MODULES.map(module => {
-              const allowed =
-                getEffectivePermissions(selectedUser)
-                  .includes(module);
-
-              return (
-                <div
-                  key={module}
-                  className={
-                    `pu-permission-item ${allowed ? "allowed" : "denied"}`
-                  }
-                >
-                  {allowed
-                    ? <Check size={15} />
-                    : <X size={15} />}
-                  {module}
-                </div>
-              );
-            })}
-          </div>
-
           <div className="pu-actions">
             <button
               type="button"
@@ -3863,117 +4916,6 @@ export default function PlatformUsers() {
         </Modal>
       )}
 
-      {/* USER PERMISSIONS MODAL */}
-
-      {permissionUser && (
-        <Modal
-          title={`Manage Permissions — ${permissionUser.name}`}
-          subtitle="Override or restore role-based permissions."
-          onClose={() => setPermissionUserId(null)}
-          wide
-        >
-          <div className="pu-permission-info">
-            <ShieldCheck size={18} />
-
-            <div>
-              <strong>{permissionUser.role}</strong>
-
-              <p>
-                {Array.isArray(permissionUser.permissions)
-                  ? "Custom user permissions are enabled."
-                  : "Permissions inherited from assigned role."}
-              </p>
-            </div>
-          </div>
-
-          <div className="pu-permission-grid">
-            {MODULES.map(module => (
-              <label
-                key={module}
-                className="pu-permission-choice"
-              >
-                <input
-                  type="checkbox"
-                  checked={
-                    getEffectivePermissions(permissionUser)
-                      .includes(module)
-                  }
-                  onChange={() => toggleUserPermission(module)}
-                />
-
-                {module}
-              </label>
-            ))}
-          </div>
-
-          <div className="pu-actions">
-            <button
-              type="button"
-              className="pu-secondary"
-              onClick={resetUserPermissions}
-            >
-              <RotateCcw size={16} />
-              Reset to Role
-            </button>
-
-            <button
-              type="button"
-              className="pu-primary"
-              onClick={() => setPermissionUserId(null)}
-            >
-              <Check size={16} />
-              Done
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      {/* ROLE PERMISSIONS MODAL */}
-
-      {editingRole && (
-        <Modal
-          title={`Edit ${editingRole} Permissions`}
-          subtitle="Changes apply to users inheriting this role."
-          onClose={() => setEditingRole(null)}
-          wide
-        >
-          <div className="pu-permission-grid">
-            {MODULES.map(module => (
-              <label
-                key={module}
-                className="pu-permission-choice"
-              >
-                <input
-                  type="checkbox"
-                  checked={rolePermissions.includes(module)}
-                  onChange={() => toggleRolePermission(module)}
-                />
-
-                {module}
-              </label>
-            ))}
-          </div>
-
-          <div className="pu-actions">
-            <button
-              type="button"
-              className="pu-secondary"
-              onClick={() => setEditingRole(null)}
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              className="pu-primary"
-              onClick={saveRolePermissions}
-            >
-              <Save size={16} />
-              Save Permissions
-            </button>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

@@ -2527,13 +2527,6 @@ export function AssetManagementPage() {
 
                 <tr className="border-b border-line">
 
-                  <th
-                    scope="col"
-                    className={HEADER_CLASS}
-                  >
-                    No.
-                  </th>
-
                   {sortableHeader(
                     'Asset ID',
                     'assetId'
@@ -2608,7 +2601,7 @@ export function AssetManagementPage() {
 
               <tbody>
 
-                {paginatedAssets.map((asset, index) => {
+                {paginatedAssets.map(asset => {
                   const assignee = canReadUsers
                     ? getAssignedUser(asset, users)
                     : null;
@@ -2630,16 +2623,6 @@ export function AssetManagementPage() {
                       }
                       className="border-b border-dashed border-line hover:bg-surface2/40 transition-colors cursor-pointer group"
                     >
-
-                      <td className={`${CELL_CLASS} text-muted font-data`}>
-
-                        {
-                          (currentPage - 1) *
-                            pageSize +
-                          index + 1
-                        }
-
-                      </td>
 
                       <td className={`${CELL_CLASS} font-data font-bold text-accent whitespace-nowrap`}>
 

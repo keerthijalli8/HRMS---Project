@@ -1,3 +1,4 @@
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import {
   prepareAttendanceCorrection,
   commitAttendanceCorrection
@@ -1149,6 +1150,197 @@ export const authService = {
 // TEAM SERVICE
 // ============================================================
 
+export const syncTeamLeadFromApi = async (user = null) => {
+  const token = getStoredToken();
+  if (!token || token.startsWith('hrms-test-only:')) return false;
+  try {
+    const [empRes, taskRes, leaveRes, regRes, attRes, projRes, tsRes] = await Promise.all([
+      apiClient.get('/v1/employees'),
+      apiClient.get('/v1/tasks'),
+      apiClient.get('/v1/leaves'),
+      apiClient.get('/v1/attendance/regularizations'),
+      apiClient.get('/v1/attendance').catch(() => null),
+      apiClient.get('/v1/projects').catch(() => null),
+      apiClient.get('/v1/timesheets').catch(() => null),
+    ]);
+    const dbEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
+    const empNameMap = new Map(dbEmployees.map((e) => [e.id, e.name]));
+    const empDeptMap = new Map(dbEmployees.map((e) => [e.id, e.department || 'Engineering']));
+
+    if (dbEmployees.length) {
+      const existing = readStorage(STORAGE_KEYS.MEMBERS, initialTeamMembers);
+      const byId = new Map(safeArray(existing).map((m) => [String(m.id || m.employeeId), m]));
+      const leadId = user?.employeeId || currentTeamLead.id;
+      const mergedMembers = dbEmployees.map((e) => ({
+        ...(byId.get(e.id) || {}),
+        id: e.id,
+        employeeId: e.id,
+        name: e.name,
+        email: e.work_email,
+        department: e.department,
+        dept: e.department,
+        role: e.designation || e.role,
+        designation: e.designation || e.role,
+        teamLeadId: byId.get(e.id)?.teamLeadId || leadId,
+        managerId: byId.get(e.id)?.managerId || leadId,
+        status: e.is_active ? 'Active' : 'Inactive',
+      }));
+      writeStorage(STORAGE_KEYS.MEMBERS, mergedMembers);
+      writeStorage(STORAGE_KEYS.MEMBERS_INITIALIZED, true);
+    }
+
+    const dbAttendance = Array.isArray(attRes?.data) ? attRes.data : [];
+    const sessionsByEmp = {};
+    for (const a of dbAttendance) {
+      if (!a.employeeId || !a.workDate) continue;
+      const toIso = (dStr, tStr) => {
+        if (!tStr) return null;
+        const s = String(tStr).trim();
+        if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return s;
+        const m12 = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+        if (m12) {
+          let hh = Number(m12[1]);
+          if (m12[4].toUpperCase() === 'PM' && hh < 12) hh += 12;
+          if (m12[4].toUpperCase() === 'AM' && hh === 12) hh = 0;
+          return `${dStr}T${String(hh).padStart(2, '0')}:${m12[2]}:${m12[3] || '00'}+05:30`;
+        }
+        const m24 = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+        if (m24) return `${dStr}T${String(Number(m24[1])).padStart(2, '0')}:${m24[2]}:${m24[3] || '00'}+05:30`;
+        return null;
+      };
+      const checkInTime = toIso(a.workDate, a.checkIn);
+      const checkOutTime = a.checkOut ? toIso(a.workDate, a.checkOut) : null;
+      const modeRaw = String(a.workMode || 'office').toLowerCase();
+      const recObj = {
+        dateKey: a.workDate,
+        employeeId: a.employeeId,
+        employeeName: empNameMap.get(a.employeeId) || a.employeeId,
+        checkInTime,
+        checkOutTime,
+        workMode: modeRaw === 'wfh' || modeRaw === 'remote' ? 'WFH' : 'Office',
+        status: a.status || (checkOutTime ? 'Checked Out' : 'Checked In'),
+        locationLabel: a.location?.address || (modeRaw === 'wfh' ? 'Remote' : 'Office'),
+        breaks: [],
+        updatedAt: Date.now(),
+      };
+      writeStorage(`technomold_teamlead_attendance_${a.employeeId}_${a.workDate}`, recObj);
+      if (!sessionsByEmp[a.employeeId] || a.workDate >= sessionsByEmp[a.employeeId].dateKey) {
+        sessionsByEmp[a.employeeId] = recObj;
+      }
+    }
+    writeStorage('technomold_teamlead_attendance_sessions', sessionsByEmp);
+
+    const dbTasks = Array.isArray(taskRes?.data) ? taskRes.data : [];
+    const mappedTasks = dbTasks.map((t) => ({
+      ...(t.meta || {}),
+      id: t.id,
+      title: t.title,
+      description: t.description || '',
+      assigneeId: t.assigneeId,
+      assigneeName: t.assigneeName || empNameMap.get(t.assigneeId) || t.assigneeId,
+      createdById: t.assignedBy || (user?.employeeId || currentTeamLead.id),
+      priority: t.priority || 'Medium',
+      status: t.status || 'To Do',
+      progress: Number(t.progress ?? 0),
+      dueDate: t.dueDate || '',
+      comments: Array.isArray(t.comments) ? t.comments : [],
+      createdAt: t.createdAt,
+    }));
+    writeStorage(STORAGE_KEYS.TASKS, mappedTasks);
+    writeStorage(STORAGE_KEYS.TASKS_INITIALIZED, true);
+
+    const dbLeaves = Array.isArray(leaveRes?.data) ? leaveRes.data : [];
+    const dbRegs = Array.isArray(regRes?.data) ? regRes.data : [];
+    const dbProjects = Array.isArray(projRes?.data) ? projRes.data : [];
+    const dbTimesheets = Array.isArray(tsRes?.data) ? tsRes.data : [];
+
+    if (dbProjects.length) {
+      writeStorage(STORAGE_KEYS.PROJECTS, dbProjects.map((p) => ({
+        ...(p.meta || {}),
+        id: p.id,
+        projectCode: p.code,
+        name: p.name,
+        department: p.department,
+        description: p.description,
+        leadName: p.leadName,
+        teamLeadId: p.leadId || (user?.employeeId || currentTeamLead.id),
+        ownerId: p.leadId || (user?.employeeId || currentTeamLead.id),
+        priority: p.priority || 'Medium',
+        status: p.status || 'Planning',
+        health: p.health || 'on-track',
+        progress: Number(p.progress ?? 0),
+        startDate: p.startDate,
+        dueDate: p.targetDate,
+        memberIds: Array.isArray(p.teamMembers) ? p.teamMembers.map((m) => m.id || m).filter(Boolean) : [],
+        milestones: Array.isArray(p.milestones) ? p.milestones : [],
+        createdAt: p.createdAt,
+      })));
+      writeStorage(STORAGE_KEYS.PROJECTS_INITIALIZED, true);
+    }
+
+    const mappedApprovals = [
+      ...dbTimesheets.map((t) => ({
+        id: t.id,
+        category: 'Timesheet Approval',
+        employeeId: t.employeeId,
+        employeeName: t.employeeName || empNameMap.get(t.employeeId) || t.employeeId,
+        department: t.department || empDeptMap.get(t.employeeId) || 'Engineering',
+        requestType: 'Weekly Timesheet',
+        weekStart: t.weekStart,
+        weekEnd: t.weekEnd,
+        fromDate: t.weekStart,
+        toDate: t.weekEnd,
+        totalHours: Number(t.totalHours || 0),
+        submittedHours: Number(t.totalHours || 0),
+        timesheetEntries: Array.isArray(t.entries) ? t.entries : [],
+        reason: t.reason || '',
+        status: String(t.status || 'Pending').toLowerCase(),
+        requestDate: t.createdAt,
+        submittedAt: t.createdAt,
+      })),
+      ...dbLeaves.map((l) => ({
+        id: l.id,
+        category: 'Leave Approval',
+        employeeId: l.employeeId,
+        employeeName: l.employeeName || empNameMap.get(l.employeeId) || l.employeeId,
+        department: l.department || empDeptMap.get(l.employeeId) || 'Engineering',
+        requestType: l.leaveType,
+        fromDate: l.startDate,
+        toDate: l.endDate,
+        totalDays: Number(l.days || 1),
+        reason: l.reason || '',
+        status: String(l.status || 'Pending').toLowerCase(),
+        teamLeadApproval: String(l.status || 'Pending').toLowerCase(),
+        hrApproval: String(l.status || 'Pending').toLowerCase(),
+        requestDate: l.createdAt,
+        submittedAt: l.createdAt,
+      })),
+      ...dbRegs.map((r) => ({
+        id: r.id,
+        category: 'Attendance Regularization',
+        employeeId: r.employeeId,
+        employeeName: empNameMap.get(r.employeeId) || r.employeeId,
+        department: empDeptMap.get(r.employeeId) || 'Engineering',
+        requestType: r.issueType,
+        fromDate: r.workDate,
+        toDate: r.workDate,
+        attendanceDate: r.workDate,
+        requestedCheckIn: r.correctedCheckIn || null,
+        requestedCheckOut: r.correctedCheckOut || null,
+        reason: r.reason || '',
+        status: String(r.status || 'Pending').toLowerCase(),
+        requestDate: r.createdAt,
+        submittedAt: r.createdAt,
+      })),
+    ];
+    writeStorage(STORAGE_KEYS.APPROVALS, mappedApprovals);
+    return true;
+  } catch (err) {
+    console.warn('Unable to sync team-lead data from API:', err);
+    return false;
+  }
+};
+
 export const teamService = {
   async getTeamMembers(user = currentTeamLead) {
     const members = getTeamMemberRecords();
@@ -1856,6 +2048,27 @@ export const approvalService = {
 
       }
 
+      const token = getStoredToken();
+      if (token && !token.startsWith('hrms-test-only:')) {
+        const mappedStatus = decision === 'approved' ? 'Approved' : 'Rejected';
+        if (String(id).startsWith('LV_')) {
+          apiClient.patch(`/v1/leaves/${encodeURIComponent(id)}/review`, {
+            status: mappedStatus,
+            comment: comment || mappedStatus,
+          }).catch(() => {});
+        } else if (String(id).startsWith('REG_')) {
+          apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(id)}`, {
+            status: mappedStatus,
+            comment: comment || mappedStatus,
+          }).catch(() => {});
+        } else if (String(id).startsWith('TS_')) {
+          apiClient.patch(`/v1/timesheets/${encodeURIComponent(id)}/review`, {
+            status: mappedStatus,
+            comment: comment || mappedStatus,
+          }).catch(() => {});
+        }
+      }
+
       emitApprovalUpdate({
         approvalId: id,
         employeeId: target.employeeId,
@@ -2253,6 +2466,22 @@ export const attendanceRegularizationService = {
 
     // Only the request is saved.
     // Actual attendance changes require approval.
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      try {
+        const res = await apiClient.post('/v1/attendance/regularizations', {
+          workDate: attendanceDate,
+          issueType: requestType,
+          correctedCheckIn: input?.requestedCheckIn || null,
+          correctedCheckOut: input?.requestedCheckOut || null,
+          reason,
+        });
+        if (res?.id) request.id = res.id;
+      } catch (err) {
+        console.warn('Failed to persist regularization to PostgreSQL:', err);
+      }
+    }
 
     saveApprovalRecords([
       request,
@@ -2976,14 +3205,27 @@ export const employeeTimesheetService = {
     };
 
     saveApprovalRecords([
-
       request,
-
       ...approvals.filter(item =>
         !sameId(item.id, request.id)
       )
-
     ]);
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      apiClient.post('/v1/timesheets', {
+        weekStart,
+        weekEnd,
+        totalHours: Number(submittedHours || 0),
+        entries,
+        reason,
+      }).then((res) => {
+        if (res?.id) {
+          request.id = res.id;
+          saveApprovalRecords([request, ...getApprovalRecords().filter((i) => i.id !== request.id && i.weekStart !== weekStart)]);
+        }
+      }).catch(() => {});
+    }
 
     emitApprovalUpdate({
 
@@ -3274,6 +3516,22 @@ export const leaveService = {
         ]
       });
 
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      try {
+        const res = await apiClient.post('/v1/leaves', {
+          leaveType: requestType,
+          startDate: fromDate,
+          endDate: toDate,
+          days: totalDays,
+          reason,
+        });
+        if (res?.id) request.id = res.id;
+      } catch (err) {
+        console.warn('Failed to persist leave request to PostgreSQL:', err);
+      }
+    }
+
     saveApprovalRecords([
       request,
       ...records
@@ -3548,6 +3806,19 @@ export const performanceService = {
       STORAGE_KEYS.FEEDBACK,
       [newEntry, ...feedbackList]
     );
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      apiClient
+        .post('/v1/performance', {
+          employeeId: newEntry.employeeId,
+          employeeName: newEntry.employeeName,
+          cycle: 'Q3 FY27',
+          overallScore: Number(newEntry.rating || 4) * 20,
+          feedback: [newEntry],
+        })
+        .catch(() => {});
+    }
 
     return newEntry;
   },
@@ -3913,6 +4184,28 @@ export const taskService = {
       [newTask, ...tasks]
     );
 
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      try {
+        const res = await apiClient.post('/v1/tasks', {
+          title: newTask.title,
+          description: newTask.description || '',
+          assigneeId: newTask.assigneeId || undefined,
+          assigneeName: newTask.assigneeName || undefined,
+          priority: newTask.priority || 'Medium',
+          status: newTask.status || 'To Do',
+          dueDate: newTask.dueDate || undefined,
+          meta: { projectId: newTask.projectId, startDate: newTask.startDate },
+        });
+        if (res?.id) {
+          newTask.id = res.id;
+          setStored(STORAGE_KEYS.TASKS, [newTask, ...tasks]);
+        }
+      } catch (err) {
+        console.warn('Failed to create task in PostgreSQL:', err);
+      }
+    }
+
     return newTask;
   },
 
@@ -3983,6 +4276,11 @@ export const taskService = {
           : task
       )
     );
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(taskId).startsWith('TSK_')) {
+      apiClient.patch(`/v1/tasks/${encodeURIComponent(taskId)}`, { status, progress }).catch(() => {});
+    }
 
     return updatedTask;
   },
@@ -4092,6 +4390,20 @@ export const taskService = {
       )
     );
 
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(taskId).startsWith('TSK_')) {
+      apiClient.patch(`/v1/tasks/${encodeURIComponent(taskId)}`, {
+        title: updatedTask.title,
+        description: updatedTask.description,
+        assigneeId: updatedTask.assigneeId,
+        assigneeName: updatedTask.assigneeName,
+        priority: updatedTask.priority,
+        status: updatedTask.status,
+        progress: updatedTask.progress,
+        dueDate: updatedTask.dueDate,
+      }).catch(() => {});
+    }
+
     return updatedTask;
   },
 
@@ -4131,6 +4443,11 @@ export const taskService = {
         task => !sameId(task.id, taskId)
       )
     );
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(taskId).startsWith('TSK_')) {
+      apiClient.delete(`/v1/tasks/${encodeURIComponent(taskId)}`).catch(() => {});
+    }
 
     return {
       success: true,
@@ -4210,6 +4527,11 @@ export const taskService = {
           : task
       )
     );
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(taskId).startsWith('TSK_')) {
+      apiClient.patch(`/v1/tasks/${encodeURIComponent(taskId)}`, { comments: updatedTask.comments }).catch(() => {});
+    }
 
     return updatedTask;
   }
@@ -5119,6 +5441,35 @@ export const projectService = {
       [created, ...projects]
     );
 
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      try {
+        const res = await apiClient.post('/v1/projects', {
+          code: created.projectCode,
+          name: created.name,
+          department: created.department,
+          description: created.description,
+          leadId: created.leadId || created.teamLeadId,
+          leadName: created.leadName,
+          priority: created.priority,
+          status: created.status,
+          health: created.health || 'on-track',
+          progress: created.progress || 0,
+          startDate: created.startDate || null,
+          targetDate: created.dueDate || null,
+          members: memberIds.map((id) => ({ id })),
+          milestones: created.milestones || [],
+          meta: { activeSprint: created.activeSprint, memberRoles },
+        });
+        if (res?.id) {
+          created.id = res.id;
+          setStored(STORAGE_KEYS.PROJECTS, [created, ...projects]);
+        }
+      } catch (err) {
+        console.warn('Failed to create project in PostgreSQL:', err);
+      }
+    }
+
     return created;
   },
 
@@ -5331,6 +5682,25 @@ export const projectService = {
           : project
       )
     );
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(projectId).startsWith('PRJ_')) {
+      apiClient.patch(`/v1/projects/${encodeURIComponent(projectId)}`, {
+        code: updatedProject.projectCode,
+        name: updatedProject.name,
+        department: updatedProject.department,
+        description: updatedProject.description,
+        priority: updatedProject.priority,
+        status: updatedProject.status,
+        health: updatedProject.health || 'on-track',
+        progress: updatedProject.progress || 0,
+        startDate: updatedProject.startDate || null,
+        targetDate: updatedProject.dueDate || null,
+        members: memberIds.map((id) => ({ id })),
+        milestones: updatedProject.milestones || [],
+        meta: { activeSprint: updatedProject.activeSprint, memberRoles },
+      }).catch(() => {});
+    }
 
     return updatedProject;
   },

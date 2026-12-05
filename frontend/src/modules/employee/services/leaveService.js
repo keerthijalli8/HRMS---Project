@@ -2,6 +2,7 @@
 // Frontend service layer backed by /src/data/mockLeaves.js & localStorage.
 // Designed so a real REST/GraphQL API can replace these async methods without changing any UI components.
 
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { MOCK_LEAVE_BALANCES, MOCK_LEAVE_REQUESTS } from '../data/mockLeaves.js';
 import { INITIAL_HOLIDAYS } from '../data/employee.js';
 import { LEAVE_POLICY } from '../config/leavePolicy.js';
@@ -9,6 +10,51 @@ import { getFinalStatus } from '../utils/leaveStatus.js';
 
 const STORAGE_BALANCES_KEY = 'hrms_emp_leave_balances_v2';
 const STORAGE_REQUESTS_KEY = 'hrms_emp_leave_requests_v2';
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
+
+function mapServerLeaveToUi(row) {
+  const decisionStatus = row.status === 'Withdrawn' ? 'Cancelled' : (row.status || 'Pending');
+  return {
+    id: row.id,
+    leaveType: row.leaveType,
+    fromDate: row.startDate || row.fromDate,
+    toDate: row.endDate || row.toDate,
+    days: Number(row.days || row.daysCount || 1),
+    reason: row.reason || '',
+    status: decisionStatus,
+    appliedOn: row.createdAt || new Date().toISOString(),
+    approvals: [
+      {
+        role: 'HR',
+        name: row.reviewedBy || 'HR & Manager',
+        decision: decisionStatus,
+        remark: row.reviewComment || (decisionStatus === 'Pending' ? 'Awaiting approval.' : decisionStatus),
+        decidedAt: decisionStatus === 'Pending' ? null : (row.createdAt || null)
+      }
+    ]
+  };
+}
+
+function mergeBalancesFromApi(apiData) {
+  if (!apiData) return load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
+  const base = { ...MOCK_LEAVE_BALANCES };
+  ['casual', 'sick', 'earned'].forEach((k) => {
+    if (apiData[k]) {
+      base[k] = {
+        ...(base[k] || {}),
+        total: apiData[k].total,
+        used: apiData[k].used,
+        available: apiData[k].available,
+        pending: base[k]?.pending || 0
+      };
+    }
+  });
+  return base;
+}
 
 function load(key, defaultVal) {
   try {
@@ -71,21 +117,56 @@ export const leaveService = {
    * Pass { simulateError: true } to test the Error/Retry UI flow.
    */
   async getLeaveDashboardData({ simulateError = false, delayMs = 450 } = {}) {
-    await new Promise((r) => setTimeout(r, delayMs));
     if (simulateError) {
       throw new Error('Failed to fetch leave records from HRMS API (Simulated 503 Service Unavailable).');
     }
+    if (hasBackendSession()) {
+      try {
+        const [balRes, reqRes] = await Promise.all([
+          apiClient.get('/v1/leaves/balances'),
+          apiClient.get('/v1/leaves')
+        ]);
+        const balances = mergeBalancesFromApi(balRes?.data);
+        const requests = Array.isArray(reqRes?.data) ? reqRes.data.map(mapServerLeaveToUi) : [];
+        save(STORAGE_BALANCES_KEY, balances);
+        save(STORAGE_REQUESTS_KEY, requests);
+        return { balances, requests };
+      } catch (err) {
+        console.warn('Failed to fetch leave dashboard data from API:', err);
+      }
+    }
+    await new Promise((r) => setTimeout(r, delayMs));
     const balances = load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
     const requests = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
     return { balances, requests };
   },
 
   async getBalances() {
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/leaves/balances');
+        const balances = mergeBalancesFromApi(res?.data);
+        save(STORAGE_BALANCES_KEY, balances);
+        return balances;
+      } catch (err) {
+        console.warn('Failed to fetch leave balances from API:', err);
+      }
+    }
     await new Promise((r) => setTimeout(r, 250));
     return load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
   },
 
   async getRequests() {
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/leaves');
+        const requests = Array.isArray(res?.data) ? res.data.map(mapServerLeaveToUi) : [];
+        save(STORAGE_REQUESTS_KEY, requests);
+        return requests;
+      } catch (err) {
+        console.warn('Failed to fetch leave requests from API:', err);
+      }
+    }
     await new Promise((r) => setTimeout(r, 300));
     return load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
   },
@@ -171,15 +252,32 @@ export const leaveService = {
    * Persists to localStorage and updates pending quota.
    */
   async applyLeave({ leaveType, fromDate, toDate, reason, days: customDays }) {
-    await new Promise((r) => setTimeout(r, 350));
-
-    const requests = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
-    const balances = load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
-
     const days = customDays ?? calculateWorkingDays(fromDate, toDate);
     if (days <= 0) {
       throw new Error('Cannot submit leave for 0 working days.');
     }
+
+    if (hasBackendSession()) {
+      const res = await apiClient.post('/v1/leaves', {
+        leaveType,
+        startDate: fromDate,
+        endDate: toDate,
+        days,
+        reason: String(reason).trim()
+      });
+      const newRequest = mapServerLeaveToUi(res.data);
+      const currentReq = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
+      const updatedRequests = [newRequest, ...currentReq.filter((r) => r.id !== newRequest.id)];
+      const balances = res.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
+      save(STORAGE_REQUESTS_KEY, updatedRequests);
+      save(STORAGE_BALANCES_KEY, balances);
+      return { newRequest, requests: updatedRequests, balances };
+    }
+
+    await new Promise((r) => setTimeout(r, 350));
+
+    const requests = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
+    const balances = load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
 
     const balKey = resolveBalanceKey(leaveType);
     if (balKey && balances[balKey] && days > balances[balKey].available) {
@@ -244,6 +342,16 @@ export const leaveService = {
    * Cancels a Pending leave request and restores pending quota.
    */
   async cancelLeave(id) {
+    if (hasBackendSession() && String(id).startsWith('LV_')) {
+      const res = await apiClient.post(`/v1/leaves/${encodeURIComponent(id)}/withdraw`, {});
+      const requests = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS).map((r) =>
+        r.id === id ? { ...r, status: 'Cancelled' } : r
+      );
+      const balances = res?.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
+      save(STORAGE_REQUESTS_KEY, requests);
+      save(STORAGE_BALANCES_KEY, balances);
+      return { requests, balances };
+    }
     await new Promise((r) => setTimeout(r, 300));
     const requests = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
     const balances = load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);

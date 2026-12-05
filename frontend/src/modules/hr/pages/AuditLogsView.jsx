@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { SecondaryButton } from '../components/Buttons.jsx';
 import { AuditLogViewer } from '../components/audit/AuditLogViewer.jsx';
+import { syncAuditEventsFromApi } from '../services/auditService.js';
 
 export const AuditLogsView = ({ currentUser, setCurrentRoute, onTriggerToast }) => {
+  useEffect(() => {
+    syncAuditEventsFromApi().catch(() => {});
+  }, []);
   const isHrOrAdmin = (() => {
     const r = (currentUser?.systemRole || currentUser?.role || "").toLowerCase();
     return r.includes("admin") || r.includes("hr");

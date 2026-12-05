@@ -1,7 +1,8 @@
 // src/pages/Holidays.jsx
 // Holiday calendar module: interactive month calendar, FY 2026-27 holiday directory, optional picks, and .ics export.
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import {
   Calendar as CalendarIcon,
   Download,
@@ -18,6 +19,7 @@ import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
 import { Tag } from '../components/Tag.jsx';
 import { Table } from '../components/Table.jsx';
 import { Calendar } from '../components/Calendar.jsx';
+import { leaveService } from '../services/leaveService.js';
 import {
   INITIAL_HOLIDAYS,
   INITIAL_OPTIONAL_PICKS,
@@ -29,10 +31,38 @@ import { formatDate } from '../utils/format.js';
 export function Holidays() {
   const { showToast } = useToast();
   const [holidays, setHolidays] = useState(INITIAL_HOLIDAYS);
+  const [leaveEntries, setLeaveEntries] = useState([]);
   const [pickedOptional, setPickedOptional] = useState(INITIAL_OPTIONAL_PICKS);
-  const [currentMonth, setCurrentMonth] = useState(10); // 10 = November
-  const [currentYear, setCurrentYear] = useState(2026);
+  const [currentMonth, setCurrentMonth] = useState(() => new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState(() => new Date().getFullYear());
   const [typeFilter, setTypeFilter] = useState('ALL');
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    Promise.all([
+      apiClient.get('/v1/holidays').catch(() => null),
+      leaveService.getRequests().catch(() => null),
+    ]).then(([res, reqs]) => {
+      if (!active) return;
+      if (Array.isArray(res?.data)) {
+        const mapped = res.data.map((h) => ({
+          id: h.id,
+          name: h.title || h.name,
+          festivalName: h.title || h.festivalName || h.name,
+          date: h.holidayDate || h.date,
+          type: h.category || h.type || 'Public',
+          location: h.location || 'All Locations'
+        }));
+        setHolidays(mapped);
+      }
+      if (Array.isArray(reqs)) {
+        setLeaveEntries(reqs);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const maxOptionalPicks = 2;
 
@@ -105,7 +135,7 @@ export function Holidays() {
             year={currentYear}
             month={currentMonth}
             holidays={holidays}
-            leaveEntries={MOCK_LEAVE_REQUESTS || INITIAL_LEAVE_REQUESTS}
+            leaveEntries={leaveEntries.length ? leaveEntries : INITIAL_LEAVE_REQUESTS}
           />
         </div>
       </Card>

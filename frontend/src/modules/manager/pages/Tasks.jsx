@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import Drawer from '../components/Drawer';
@@ -41,6 +42,38 @@ import {
 export default function Tasks({ employees = [], onTriggerToast }) {
   const [tasks, setTasks] = useState(initialTasks);
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    apiClient
+      .get('/v1/tasks')
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        const dbTasks = res.data.map((t) => ({
+          ...(t.meta || {}),
+          id: t.id,
+          title: t.title,
+          description: t.description || '',
+          status: t.status || 'To do',
+          assigneeId: t.assigneeId,
+          assigneeName: t.assigneeName || t.assigneeId,
+          assigneeAvatar: (t.assigneeName || 'TM').slice(0, 2).toUpperCase(),
+          priority: t.priority || 'Medium',
+          dueDate: t.dueDate || '',
+          subtasks: t.checklist || [],
+          comments: t.comments || [],
+          activity: t.meta?.activity || [{ action: 'Loaded from database', time: (t.createdAt || '').slice(0, 10) }],
+        }));
+        setTasks((prev) => {
+          const ids = new Set(dbTasks.map((d) => d.id));
+          return [...dbTasks, ...prev.filter((p) => !ids.has(p.id))];
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [selectedPerson, setSelectedPerson] = useState('all');
   const [filterPriority, setFilterPriority] = useState('all');
 
@@ -99,6 +132,15 @@ export default function Tasks({ employees = [], onTriggerToast }) {
       `Moved "${targetTask.title}" to ${targetStatus}`,
       () => setTasks(prev)
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(taskId).startsWith('TSK_')) {
+      apiClient
+        .patch(`/v1/tasks/${encodeURIComponent(taskId)}`, {
+          status: targetStatus,
+          progress: targetStatus === 'Done' ? 100 : undefined,
+        })
+        .catch(() => {});
+    }
   };
 
   // Assign Task submit
@@ -132,6 +174,27 @@ export default function Tasks({ employees = [], onTriggerToast }) {
 
     const prev = [...tasks];
     setTasks([newTask, ...tasks]);
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      apiClient
+        .post('/v1/tasks', {
+          title: newTask.title,
+          description: newTask.description,
+          assigneeId: newTask.assigneeId,
+          assigneeName: newTask.assigneeName,
+          priority: newTask.priority,
+          status: newTask.status,
+          dueDate: newTask.dueDate,
+          checklist: newTask.subtasks,
+          meta: { linkedGoal: newTask.linkedGoal, startDate: newTask.startDate, activity: newTask.activity },
+        })
+        .then((res) => {
+          if (res?.id) {
+            setTasks((curr) => curr.map((t) => (t.id === newTask.id ? { ...t, id: res.id } : t)));
+          }
+        })
+        .catch(() => {});
+    }
     setIsAssignDrawerOpen(false);
     setAssignForm({
       title: '',

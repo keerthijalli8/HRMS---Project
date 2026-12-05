@@ -2276,6 +2276,12 @@ export function ITReportsPage() {
 
       {/* FILTERED REPORT SUMMARY */}
 
+      <div
+        className={activeReportTab === 'asset_status'
+          ? 'grid grid-cols-1 lg:grid-cols-2 items-start gap-5'
+          : 'flex flex-col gap-5'}
+      >
+
       <Card
         title={`${REPORT_NAMES[activeReportTab]} — Summary`}
         subText="Metrics calculated from the currently filtered records"
@@ -2338,7 +2344,7 @@ export function ITReportsPage() {
 
           <BarChart
             data={chartData}
-            height={220}
+            height={activeReportTab === 'asset_status' ? 180 : 220}
             ariaLabel={chartTitles[activeReportTab]}
           />
 
@@ -2353,6 +2359,8 @@ export function ITReportsPage() {
         )}
 
       </Card>
+
+      </div>
 
       {/* REPORT TABLE */}
 
@@ -2388,10 +2396,6 @@ export function ITReportsPage() {
               <thead>
 
                 <tr className="border-b border-line text-muted font-bold uppercase tracking-wider text-[11px]">
-
-                  <th scope="col" className="px-3 py-3">
-                    No.
-                  </th>
 
                   {columns.map((column, index) => (
                     <th
@@ -2434,7 +2438,7 @@ export function ITReportsPage() {
 
               <tbody className="divide-y divide-dashed divide-line">
 
-                {paginatedRecords.map((record, index) => (
+                {paginatedRecords.map(record => (
                   <tr
                     key={record.id}
                     tabIndex={0}
@@ -2450,10 +2454,6 @@ export function ITReportsPage() {
                     }}
                     className="hover:bg-surface2/50 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-accent"
                   >
-
-                    <td className="px-3 py-3 text-muted font-data">
-                      {(currentPage - 1) * pageSize + index + 1}
-                    </td>
 
                     {columns.map(column => (
                       <td

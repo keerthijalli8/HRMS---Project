@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import Drawer from '../components/Drawer';
@@ -79,6 +80,34 @@ export default function Performance({ employees = [], onTriggerToast }) {
 
   // Goals State
   const [goals, setGoals] = useState(initialGoals);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    apiClient
+      .get('/v1/performance')
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        const dbGoals = res.data.flatMap((r) =>
+          Array.isArray(r.goals)
+            ? r.goals.map((g) => ({
+                ...g,
+                employeeId: g.employeeId || r.employeeId,
+                employeeName: g.employeeName || r.employeeName || r.employeeId,
+              }))
+            : []
+        );
+        if (dbGoals.length) {
+          setGoals((prev) => {
+            const seen = new Set(dbGoals.map((g) => g.id));
+            return [...dbGoals, ...prev.filter((p) => !seen.has(p.id))];
+          });
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [groupBy, setGroupBy] = useState('person'); // 'person' | 'objective'
   const [isGoalDrawerOpen, setIsGoalDrawerOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);

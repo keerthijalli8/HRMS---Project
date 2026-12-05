@@ -1,5 +1,15 @@
 import { getOrganizationEmployees } from "../data/organizationData";
-import { readEmployeeRecords, saveEmployeeRecords } from "./employeeRecords";
+import { apiClient, getStoredToken } from "../../../api/index.js";
+import {
+  normalizeBackendEmployee,
+  readEmployeeRecords,
+  saveEmployeeRecords,
+} from "./employeeRecords";
+
+function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
 
 const firstValue = (record, keys, fallback = "") => {
   for (const key of keys) {
@@ -388,6 +398,50 @@ function buildDepartmentRecords(departmentRows, employees) {
 }
 
 export async function fetchDepartmentHierarchy() {
+  if (hasBackendSession()) {
+    try {
+      const [deptRes, empRes] = await Promise.all([
+        apiClient.get("/v1/departments"),
+        apiClient.get("/v1/employees"),
+      ]);
+      const rawDepartments = Array.isArray(deptRes?.data) ? deptRes.data : [];
+      const rawEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
+
+      if (rawDepartments.length || rawEmployees.length) {
+        const mappedAdminEmployees = rawEmployees.map(normalizeBackendEmployee);
+        if (mappedAdminEmployees.length) {
+          saveEmployeeRecords(mappedAdminEmployees);
+        }
+        const normalizedEmployees = mappedAdminEmployees.map(normalizeEmployee);
+        const normalizedDepartments = rawDepartments.map((d) =>
+          normalizeDepartment({
+            id: d.id,
+            name: d.name,
+            code: d.code,
+            headName: d.head_name,
+            description: d.description,
+            status: d.status || "Active",
+            managerId: d.manager_id || "",
+          })
+        );
+        localStorage.setItem(
+          "hrms-department-records",
+          JSON.stringify(normalizedDepartments)
+        );
+        return {
+          source: "postgres-api",
+          employees: normalizedEmployees,
+          departments: buildDepartmentRecords(
+            normalizedDepartments,
+            normalizedEmployees
+          ),
+        };
+      }
+    } catch (error) {
+      console.warn("Unable to fetch department hierarchy from API:", error);
+    }
+  }
+
   const fallback = getFallbackDepartmentHierarchy();
 
   return {
@@ -427,6 +481,41 @@ export function getFallbackDepartmentHierarchy() {
 }
 
 export async function saveDepartment(department) {
+  let backendSaved = null;
+  if (hasBackendSession()) {
+    try {
+      const code = String(
+        department.code ||
+          (department.name || "DEPT")
+            .replace(/[^a-zA-Z0-9]/g, "")
+            .slice(0, 6) ||
+          "DEPT"
+      ).toUpperCase();
+      const isExistingDb = department.id && String(department.id).startsWith("DEPT_");
+      const res = isExistingDb
+        ? await apiClient.patch(`/v1/departments/${encodeURIComponent(department.id)}`, {
+            name: department.name,
+            headName: department.headName || department.managerName || undefined,
+            description: department.description,
+            status: department.status || "Active",
+            managerId: department.managerId || undefined,
+          })
+        : await apiClient.post("/v1/departments", {
+            name: department.name,
+            code,
+            headName: department.headName || department.managerName || undefined,
+            description: department.description || undefined,
+            status: department.status || "Active",
+            managerId: department.managerId || undefined,
+          });
+      if (res?.data) {
+        backendSaved = normalizeDepartment(res.data);
+      }
+    } catch (error) {
+      console.warn("Unable to save department to API:", error);
+    }
+  }
+
   const existing = (() => {
     try {
       const parsed = JSON.parse(
@@ -438,7 +527,7 @@ export async function saveDepartment(department) {
     }
   })();
 
-  const localRecord = {
+  const localRecord = backendSaved || {
     ...department,
     id: department.id || `LOCAL-DEPT-${Date.now()}`,
     managerId: department.managerId || "",
@@ -454,7 +543,7 @@ export async function saveDepartment(department) {
   );
 
   return {
-    source: "local-demo",
+    source: backendSaved ? "postgres-api" : "local-demo",
     data: localRecord,
   };
 }
@@ -464,6 +553,31 @@ export async function updateDepartmentMembership(
   employeeIds,
   managerId
 ) {
+  let syncedBackend = false;
+  if (hasBackendSession()) {
+    try {
+      if (department?.id && !String(department.id).startsWith("DEMO-") && !String(department.id).startsWith("LOCAL-")) {
+        await apiClient.patch(`/v1/departments/${encodeURIComponent(department.id)}`, {
+          managerId: managerId || undefined,
+        }).catch(() => {});
+      }
+      await Promise.all(
+        employeeIds.map((empId) =>
+          apiClient.patch(`/v1/employees/${encodeURIComponent(String(empId))}`, {
+            department: department.name,
+            profile: {
+              departmentId: department.id,
+              managerId: managerId || "",
+            },
+          }).catch(() => {})
+        )
+      );
+      syncedBackend = true;
+    } catch (error) {
+      console.warn("Unable to sync department membership to API:", error);
+    }
+  }
+
   const assignments = new Set(employeeIds.map((id) => String(id)));
   const localRecords = readEmployeeRecords();
 

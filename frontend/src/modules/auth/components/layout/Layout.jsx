@@ -15,7 +15,7 @@ export function Layout({ children, title }) {
   }, [pathname]);
 
   return (
-    <div className="min-h-screen max-w-[1640px] mx-auto px-4 sm:px-6">
+    <div className="min-h-screen max-w-[1640px] ml-0 mr-auto pl-0 pr-4 sm:pr-6">
       {/* Shell Grid: [236px | minmax(0,1fr)] */}
       <div className="flex flex-col md:grid md:grid-cols-[var(--rail)_minmax(0,1fr)] md:gap-6">
         <Rail />

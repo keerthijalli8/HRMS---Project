@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import {
@@ -193,13 +194,41 @@ const EMPLOYEE_RECORD = {
 };
 
 export default function MyPayslips({ onTriggerToast }) {
+  const [payslipHistory, setPayslipHistory] = useState(PAYSLIP_HISTORY);
   const [selectedMonth, setSelectedMonth] = useState('November 2026');
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+    let active = true;
+    apiClient
+      .get('/v1/payroll/payslips')
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        const dbSlips = res.data.map((s) => ({
+          ...PAYSLIP_HISTORY[0],
+          id: s.id,
+          month: s.payPeriod,
+          shortMonth: s.payPeriod,
+          status: s.status || 'Disbursed',
+          gross: `₹${Number(s.grossSalary || 0).toLocaleString('en-IN')}`,
+          deductionsTotal: `₹${Number(s.totalDeductions || 0).toLocaleString('en-IN')}`,
+          net: `₹${Number(s.netSalary || 0).toLocaleString('en-IN')}`,
+        }));
+        setPayslipHistory((prev) => {
+          const seen = new Set(dbSlips.map((d) => d.month));
+          return [...dbSlips, ...prev.filter((p) => !seen.has(p.month))];
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const notify = (msg, undoFn) => {
     if (onTriggerToast) onTriggerToast(msg, undoFn);
   };
 
-  const currentSlip = PAYSLIP_HISTORY.find((p) => p.month === selectedMonth) || PAYSLIP_HISTORY[0];
+  const currentSlip = payslipHistory.find((p) => p.month === selectedMonth) || payslipHistory[0];
 
   const handleDownloadPdf = (slip = currentSlip) => {
     downloadPayslipPDF(slip, EMPLOYEE_RECORD);
@@ -324,7 +353,7 @@ export default function MyPayslips({ onTriggerToast }) {
 
       {/* Monthly Payslip Selector Cards with Direct Download Option on Every Card */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {PAYSLIP_HISTORY.map((ps) => {
+        {payslipHistory.map((ps) => {
           const isSelected = ps.month === selectedMonth;
 
           return (

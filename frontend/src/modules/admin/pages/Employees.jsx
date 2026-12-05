@@ -18,7 +18,13 @@ import {
 import "../style/Employee.css";
 import { readAdminProfile } from "../services/adminProfile";
 import { recordAuditEvent } from "../services/auditLog";
-import { readEmployeeRecords, saveEmployeeRecords } from "../services/employeeRecords";
+import {
+  createEmployeeInApi,
+  readEmployeeRecords,
+  saveEmployeeRecords,
+  syncEmployeeRecordsFromApi,
+  updateEmployeeInApi,
+} from "../services/employeeRecords";
 import { useKpiFilter, useKpiNavigation, useKpiScopedState } from "../hooks/useKpiNavigation";
 import { downloadCsv } from "../utils/downloadCsv";
 import { useSearchParams } from "react-router-dom";
@@ -124,6 +130,16 @@ function Employees() {
   const [workModeDesignation, setWorkModeDesignation] = useKpiScopedState(kpiFilter, "All");
   const [searchTerm, setSearchTerm] = useKpiScopedState(kpiFilter, searchParams.get("q") || "");
   const [selectedEmployee, setSelectedEmployee] = useKpiScopedState(kpiFilter, null);
+
+  useEffect(() => {
+    let active = true;
+    syncEmployeeRecordsFromApi().then((list) => {
+      if (active && Array.isArray(list) && list.length) {
+        setEmployeeData(list);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     saveEmployeeRecords(employeeData);
@@ -418,6 +434,9 @@ function Employees() {
         return;
       }
 
+      createEmployeeInApi(employeeDraft).catch((err) => {
+        console.warn("Failed to persist new employee to backend:", err);
+      });
       setEmployeeData((current) => [...current, employeeDraft]);
       setSelectedEmployee(employeeDraft);
       setIsCreatingEmployee(false);
@@ -454,6 +473,9 @@ function Employees() {
       return;
     }
 
+    updateEmployeeInApi(updatedEmployee.id, updatedEmployee).catch((err) => {
+      console.warn("Failed to persist employee update to backend:", err);
+    });
     setEmployeeData((current) => current.map((employee) =>
       employee.id === updatedEmployee.id ? updatedEmployee : employee
     ));

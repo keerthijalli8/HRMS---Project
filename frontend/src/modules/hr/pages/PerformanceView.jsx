@@ -1,244 +1,436 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiClient, getStoredToken } from '../../../api/index.js';
 import { Icon } from '../components/Icon.jsx';
 import { Avatar } from '../components/Avatar.jsx';
+import { getPerformanceList } from '../data/performanceData.js';
 
-export const PerformanceView = ({ currentUser, onTriggerToast }) => {
-  const [searchTerm, setSearchTerm] = useState("");
+function SummaryCards({ items, selected, onSelect }) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+      {items.map(item => (
+        <button
+          key={item.id}
+          type="button"
+          aria-pressed={selected === item.id}
+          onClick={() => onSelect(item.id)}
+          className="glass-card hr-admin-kpi text-left cursor-pointer"
+          style={{
+            minHeight: 86,
+            borderColor: selected === item.id
+              ? 'var(--accent)'
+              : undefined
+          }}
+        >
+          <div className="flex items-start justify-between gap-2 w-full">
+            <span className="text-xs font-semibold text-ink">
+              {item.label}
+            </span>
 
-  // Sample Data for Rating Distribution
-  const ratingDistribution = [
-    { rating: "5 - Outstanding", count: 1, percentage: 8, width: "8%" },
-    { rating: "4 - Exceeds Expectations", count: 4, percentage: 33, width: "33%" },
-    { rating: "3 - Meets Expectations", count: 7, percentage: 58, width: "58%" },
-    { rating: "2 - Needs Improvement", count: 0, percentage: 0, width: "0%" },
-    { rating: "1 - Unsatisfactory", count: 0, percentage: 0, width: "0%" },
-  ];
+            <Icon
+              name={item.icon}
+              className="w-4 h-4 text-accent shrink-0"
+            />
+          </div>
 
-  // Department Performance Data
-  const departmentPerformance = [
-    { dept: "Human Resources", evaluated: 2, score: 86, width: "86%" },
-    { dept: "Sales", evaluated: 1, score: 82, width: "82%" },
-    { dept: "Marketing", evaluated: 1, score: 80, width: "80%" },
-    { dept: "Finance", evaluated: 1, score: 78, width: "78%" },
-    { dept: "Engineering", evaluated: 4, score: "77.5", width: "77.5%" },
-    { dept: "Operations", evaluated: 1, score: 75, width: "75%" },
-    { dept: "Design", evaluated: 1, score: 72, width: "72%" },
-    { dept: "Support", evaluated: 1, score: 70, width: "70%" },
-  ];
+          <span className="text-xl font-bold font-num text-ink break-words">
+            {item.value}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
-  // Sample Employee Performance Records
-  const employees = [
-    { id: "EMP-1042", name: "Aarav Sharma", role: "MAIN_TL", dept: "Engineering", overall: 91, rating: "Outstanding", trend: "+0", status: "Reviewed" },
-    { id: "EMP-1001", name: "Meera Reddy", role: "TL", dept: "Human Resources", overall: 88, rating: "Exceeds Expectations", trend: "+2", status: "Reviewed" },
-    { id: "EMP-1088", name: "Pooja Patel", role: "EMPLOYEE", dept: "Human Resources", overall: 84, rating: "Exceeds Expectations", trend: "-1", status: "Reviewed" },
-    { id: "EMP-1301", name: "Vikram Malhotra", role: "TL", dept: "Sales", overall: 82, rating: "Exceeds Expectations", trend: "+0", status: "Reviewed" },
-    { id: "EMP-1401", name: "Ananya Roy", role: "EMPLOYEE", dept: "Marketing", overall: 80, rating: "Exceeds Expectations", trend: "+0", status: "Reviewed" },
-    { id: "EMP-2002", name: "Anita Desai", role: "EMPLOYEE", dept: "Engineering", overall: 79, rating: "Meets Expectations", trend: "+0", status: "Reviewed" },
-    { id: "EMP-1201", name: "Kavita Rao", role: "EMPLOYEE", dept: "Finance", overall: 78, rating: "Meets Expectations", trend: "+3", status: "Reviewed" },
-    { id: "EMP-1501", name: "Suresh Menon", role: "EMPLOYEE", dept: "Operations", overall: 75, rating: "Meets Expectations", trend: "+2", status: "Reviewed" },
-  ];
 
-  const filteredEmployees = employees.filter(emp => 
-    emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    emp.dept.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    emp.id.toLowerCase().includes(searchTerm.toLowerCase())
+export const PerformanceView = ({ currentUser }) => {
+
+  const [filter, setFilter] = useState('all');
+  const [dept, setDept] = useState('All');
+  const [selected, setSelected] = useState(null);
+  const [records, setRecords] = useState(() => getPerformanceList(currentUser));
+
+  useEffect(() => {
+    const baseRecords = getPerformanceList(currentUser);
+    setRecords(baseRecords);
+
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) return;
+
+    let active = true;
+    apiClient
+      .get('/v1/performance')
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+        const byId = new Map(baseRecords.map((e) => [e.employeeId, e]));
+        res.data.forEach((r) => {
+          const empId = r.employeeId;
+          if (!empId) return;
+          const prev = byId.get(empId) || {};
+          byId.set(empId, {
+            ...prev,
+            employeeId: empId,
+            name: r.employeeName || prev.name || empId,
+            role: prev.role || 'Employee',
+            dept: r.department || prev.dept || 'Engineering',
+            overall: Number(r.overallScore ?? prev.overall ?? 80),
+            rating: r.rating || prev.rating || 'Meets Expectations',
+            status: r.status || prev.status || 'Reviewed',
+            summary: r.comments || r.summary || prev.summary || ''
+          });
+        });
+        setRecords([...byId.values()]);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser]);
+
+  const reviewed = records.filter(
+    r => r.status === 'Reviewed' && r.overall != null
+  );
+
+  const top = reviewed.filter(
+    r => r.overall >= 85
+  );
+
+  const attention = reviewed.filter(
+    r => r.overall < 65
+  );
+
+  const visible = (
+    filter === 'reviewed'
+      ? reviewed
+      : filter === 'top'
+      ? top
+      : filter === 'attention'
+      ? attention
+      : records
+  ).filter(r => dept === 'All' || r.dept === dept);
+
+  const record = records.find(
+    r => r.employeeId === selected
   );
 
   return (
-    <div className="flex flex-col gap-6 w-full animate-in fade-in">
-      {/* Page Header */}
-      <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border border-line shadow-sm">
-        <div>
-          <p className="text-xs text-muted">
-            Comprehensive analytics, rating distributions, and departmental performance benchmarks.
-          </p>
-        </div>
-        <div className="glass-pill px-3 py-1.5 text-xs text-accent font-data font-semibold">
-          Q3 FY27 Active Cycle
-        </div>
-      </div>
 
-      {/* Main Grid Section (Analytics & Graphs) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        
-        {/* 1. Rating Distribution Card */}
-        <div className="glass-card flex flex-col gap-5 border border-line shadow-lg">
-          <div className="flex items-center justify-between border-b border-line/60 pb-3">
-            <div>
-              <h2 className="font-display font-bold text-ink text-base">Rating Distribution</h2>
-              <p className="text-xs text-muted">Overall performance bands across organization</p>
-            </div>
-            <span className="px-2.5 py-1 rounded-lg bg-accent/15 text-accent border border-accent/30 text-xs font-data font-bold">
-              Q3 FY27
-            </span>
-          </div>
+    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
 
-          <div className="flex flex-col gap-4">
-            {ratingDistribution.map((item, idx) => (
-              <div key={idx} className="flex flex-col gap-1.5 p-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-ink">{item.rating}</span>
-                  <span className="font-num font-bold text-muted">
-                    {item.count} <span className="font-normal text-[11px]">({item.percentage}%)</span>
-                  </span>
-                </div>
-                {/* Clean line where the color fills according to percentage width */}
-                <div className="w-full h-0.5 rounded-full bg-surface2 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-accent transition-all duration-500"
-                    style={{ width: item.width }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <SummaryCards
+        selected={filter}
+        onSelect={id => {
+          setFilter(id);
+          setDept('All');
+          setSelected(null);
+        }}
+        items={[
+          {
+            id:'all',
+            label:'Total Employees',
+            value:records.length,
+            icon:'users'
+          },
+          {
+            id:'reviewed',
+            label:'Reviewed',
+            value:reviewed.length,
+            icon:'check-circle'
+          },
+          {
+            id:'top',
+            label:'Top Performers (85+)',
+            value:top.length,
+            icon:'trending-up'
+          },
+          {
+            id:'attention',
+            label:'Needs Improvement (<65)',
+            value:attention.length,
+            icon:'alert-triangle'
+          }
+        ]}
+      />
 
-        {/* 2. Department Performance Card */}
-        <div className="glass-card flex flex-col gap-5 border border-line shadow-lg">
-          <div className="flex items-center justify-between border-b border-line/60 pb-3">
-            <div>
-              <h2 className="font-display font-bold text-ink text-base">Department Performance</h2>
-              <p className="text-xs text-muted">Average score and headcounts sorted high to low</p>
-            </div>
-            <span className="text-xs text-muted font-num bg-surface2 px-2.5 py-1 rounded-lg border border-line">
-              8 Departments
-            </span>
-          </div>
+      <div className="glass-card !p-0 overflow-hidden border border-line">
 
-          <div className="flex flex-col gap-4 max-h-[380px] overflow-y-auto pr-1">
-            {departmentPerformance.map((dept, idx) => (
-              <div key={idx} className="flex flex-col gap-1.5 p-2">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-ink">{dept.dept}</span>
-                    <span className="text-[10.5px] text-muted">({dept.evaluated} evaluated)</span>
-                  </div>
-                  <span className="font-num font-bold text-accent text-xs">
-                    {dept.score} <span className="text-[10px] font-normal text-muted">/ 100 ({dept.width})</span>
-                  </span>
-                </div>
-                {/* Clean line filled according to score width */}
-                <div className="w-full h-0.5 rounded-full bg-surface2 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-accent transition-all duration-500"
-                    style={{ width: dept.width }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <div className="p-3 flex flex-wrap items-center justify-between gap-2 border-b border-line">
 
-      </div>
-
-      {/* Employee Performance Records Table */}
-      <div className="glass-card overflow-hidden !p-0 border border-line shadow-lg mt-2">
-        <div className="p-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface2/40">
           <div>
-            <h3 className="font-display font-bold text-ink text-base">Employee Performance Records</h3>
-            <p className="text-xs text-muted">Review performance ratings, overall scores, and 6-month trends</p>
+            <h3 className="text-sm font-semibold text-ink">
+              Employee Performance Records
+            </h3>
+
+            <span className="text-xs text-muted">
+              {visible.length} records - Demo appraisal data
+            </span>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Icon name="search" className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search employee, ID, dept..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg bg-surface2/60 border border-line text-xs text-ink placeholder:text-muted focus:outline-none focus:border-accent"
-            />
-          </div>
+
+          <select
+            aria-label="Department"
+            value={dept}
+            onChange={e => setDept(e.target.value)}
+            className="h-9 rounded-lg px-3 text-xs"
+          >
+            <option value="All">
+              All Departments
+            </option>
+
+            {[...new Set(records.map(r => r.dept))]
+              .sort()
+              .map(d => (
+                <option key={d}>{d}</option>
+              ))
+            }
+          </select>
+
         </div>
 
         <div className="overflow-x-auto">
+
           <table className="w-full text-left text-xs">
-            <thead className="bg-surface2/60 border-b border-line text-muted uppercase text-[10.5px] font-semibold tracking-wider">
+
+            <thead className="bg-surface2 text-ink">
               <tr>
-                <th className="py-3.5 px-4">EMP ID</th>
-                <th className="py-3.5 px-4">Employee</th>
-                <th className="py-3.5 px-4">Department</th>
-                <th className="py-3.5 px-4">Overall</th>
-                <th className="py-3.5 px-4">Rating</th>
-                <th className="py-3.5 px-4">Trend (6M)</th>
-                <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+                {[
+                  'Employee',
+                  'Department',
+                  'Score',
+                  'Rating',
+                  'Status',
+                  'Actions'
+                ].map(h => (
+                  <th
+                    key={h}
+                    className="p-3 whitespace-nowrap"
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line/60">
-              {filteredEmployees.length === 0 ? (
+
+            <tbody className="divide-y divide-line">
+
+              {visible.length === 0 && (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center text-muted text-xs">
-                    No employee performance records found.
+                  <td
+                    colSpan={6}
+                    className="p-8 text-center text-muted"
+                  >
+                    No matching performance records.
                   </td>
                 </tr>
-              ) : (
-                filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-surface2/30 transition">
-                    <td className="py-3.5 px-4 font-mono text-accent font-semibold">
-                      {emp.id}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2.5">
-                        <Avatar name={emp.name} />
-                        <div>
-                          <div className="font-semibold text-ink">{emp.name}</div>
-                          <div className="text-[10.5px] text-muted">{emp.role}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-muted">{emp.dept}</td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <span className="font-num font-bold text-ink">{emp.overall}</span>
-                        <div className="w-16 h-0.5 rounded-full bg-surface2 overflow-hidden">
-                          <div 
-                            className="h-full bg-accent rounded-full" 
-                            style={{ width: `${emp.overall}%` }} 
-                          />
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* RATING Column (Clean text & dot without box) */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full ${
-                          emp.rating === "Outstanding" ? "bg-emerald-400" :
-                          emp.rating === "Exceeds Expectations" ? "bg-accent" :
-                          "bg-sky-400"
-                        }`} />
-                        <span className="text-xs font-medium text-ink">
-                          {emp.rating}
-                        </span>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 font-mono text-muted">
-                      {emp.trend}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="text-xs text-ink font-medium">
-                        {emp.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onTriggerToast?.(`Viewing performance profile for ${emp.name}`)}
-                        className="px-3 py-1.5 rounded-lg bg-surface2/80 border border-line text-accent hover:bg-accent hover:text-on-accent transition text-xs font-semibold cursor-pointer shadow-xs"
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))
               )}
+
+              {visible.map(r => (
+
+                <tr
+                  key={r.employeeId}
+                  className="hover:bg-surface2/40"
+                >
+
+                  <td className="p-3">
+
+                    <div className="flex items-center gap-2">
+
+                      <Avatar name={r.name} />
+
+                      <div>
+                        <div className="font-semibold text-ink">
+                          {r.name}
+                        </div>
+
+                        <div className="text-muted">
+                          {r.employeeId}
+                        </div>
+                      </div>
+
+                    </div>
+
+                  </td>
+
+                  <td className="p-3">
+                    {r.dept}
+                  </td>
+
+                  <td className="p-3 font-semibold text-ink">
+                    {r.overall == null
+                      ? 'Not rated'
+                      : r.overall + '%'}
+                  </td>
+
+                  <td className="p-3">
+                    {r.ratingLabel}
+                  </td>
+
+                  <td className="p-3">
+                    {r.status}
+                  </td>
+
+                  <td className="p-3">
+
+                    <button
+                      type="button"
+                      onClick={() => setSelected(r.employeeId)}
+                      className="h-8 px-3 rounded-lg border border-line text-accent font-semibold hover:border-accent"
+                    >
+                      View Details
+                    </button>
+
+                  </td>
+
+                </tr>
+
+              ))}
+
             </tbody>
+
           </table>
+
         </div>
+
       </div>
+
+
+      {/* EMPLOYEE PERFORMANCE DETAILS */}
+
+      {record && (
+
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setSelected(null)}
+        >
+
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Performance details"
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-xl border border-line p-4 text-ink text-xs"
+            style={{
+              background:'var(--surface-dark)'
+            }}
+          >
+
+            <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+
+              <div>
+                <h2 className="text-sm font-bold">
+                  {record.name}
+                </h2>
+
+                <p className="text-muted">
+                  {record.employeeId} / {record.dept}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setSelected(null)}
+              >
+                <Icon name="x" className="w-5 h-5" />
+              </button>
+
+            </div>
+
+            <p className="my-3 text-muted">
+              Demo appraisal data
+            </p>
+
+            <div className="grid grid-cols-2 gap-3">
+
+              <div className="border border-line rounded-lg p-3">
+
+                Overall Score
+
+                <div className="text-xl font-bold">
+                  {record.overall == null
+                    ? 'Not rated'
+                    : record.overall + '%'}
+                </div>
+
+              </div>
+
+              <div className="border border-line rounded-lg p-3">
+
+                Rating
+
+                <div className="font-semibold mt-2">
+                  {record.ratingLabel}
+                </div>
+
+              </div>
+
+            </div>
+
+            {(record.metrics || []).map(m => (
+
+              <div
+                key={m.key}
+                className="flex justify-between border-b border-line py-3"
+              >
+                <span>{m.label}</span>
+                <strong>{m.score}%</strong>
+              </div>
+
+            ))}
+
+            {(record.goals || []).length > 0 && (
+              <h3 className="font-semibold mt-4">
+                Goals
+              </h3>
+            )}
+
+            {(record.goals || []).map((g,i) => (
+
+              <div
+                key={i}
+                className="flex items-center justify-between gap-3 border-b border-line py-3"
+              >
+                <span>{g.title}</span>
+                <strong className="shrink-0">
+                  {g.progress}%
+                </strong>
+              </div>
+
+            ))}
+
+            {record.feedback && (
+
+              <div className="mt-3 rounded-lg border border-line p-3">
+
+                <strong>Manager Feedback</strong>
+
+                <p className="mt-2">
+                  {record.feedback.text}
+                </p>
+
+              </div>
+
+            )}
+
+            <div className="flex justify-end mt-4">
+
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="h-9 px-4 rounded-lg bg-accent text-on-accent font-semibold"
+              >
+                Close
+              </button>
+
+            </div>
+
+          </section>
+
+        </div>
+
+      )}
+
     </div>
+
   );
 };
 

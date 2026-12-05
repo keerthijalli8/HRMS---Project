@@ -119,6 +119,7 @@ export const ProfileProvider = ({ children }) => {
 
     if (typeof authUpdateProfile === "function") {
       authUpdateProfile({
+        ...nextFields,
         name: nextFields.name,
         mobile: nextFields.mobile,
         avatarUrl: nextFields.avatarUrl,
