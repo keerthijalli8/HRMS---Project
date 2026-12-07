@@ -10,11 +10,14 @@ import {
   UserRound,
   Settings,
   LogOut,
+  X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
 import { useTheme } from "../../../../context/ThemeContext.jsx";
 import { DashboardSwitcher } from "../../../../components/DashboardSwitcher.jsx";
+import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { SUPERADMIN_PAGE_NAMES } from "../../routes";
 import { getNotificationDestination } from "../../utils/notificationNavigation";
 import { buildSearchRegistry, matchesSearch } from "../../utils/globalSearchRegistry";
@@ -219,7 +222,7 @@ function readNotifications() {
   }
 }
 
-export default function Topbar({ onMenuClick }) {
+export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user: authUser, logout } = useAuth();
@@ -241,6 +244,7 @@ export default function Topbar({ onMenuClick }) {
   });
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [popover, setPopover] = useState("");
   const { theme: globalTheme, setTheme: setGlobalTheme } = useTheme();
   const [theme, setTheme] = useState(() => {
@@ -289,6 +293,135 @@ export default function Topbar({ onMenuClick }) {
   }, [theme]);
 
   useEffect(() => {
+    let active = true;
+    const isAnnVisible = (ann, nowMs = Date.now()) => {
+      if (!ann) return false;
+      const st = String(ann.status || "Published").toLowerCase();
+      if (st === "draft" || st === "drafts" || st === "archived") return false;
+      if (st === "scheduled" && ann.publishAt) {
+        const ts = Date.parse(ann.publishAt);
+        return !Number.isNaN(ts) && ts <= nowMs;
+      }
+      return true;
+    };
+
+    const mergeRemote = (serverNotifs, serverAnns) => {
+      if (!active) return;
+      setNotifications((previous) => {
+        const prevById = new Map((Array.isArray(previous) ? previous : []).map((n) => [String(n.id), n]));
+        let savedById = new Map();
+        try {
+          const saved = JSON.parse(localStorage.getItem("superAdminNotifications") || "[]");
+          if (Array.isArray(saved)) {
+            savedById = new Map(saved.map((n) => [String(n.id), n]));
+          }
+        } catch {
+          // ignore
+        }
+
+        const mappedServer = (Array.isArray(serverNotifs) ? serverNotifs : []).map((n) => {
+          const id = String(n.id);
+          const prev = prevById.get(id) || savedById.get(id);
+          const annId = n.meta?.announcementId ? String(n.meta.announcementId) : undefined;
+          return {
+            id,
+            notificationId: id,
+            announcementId: annId,
+            type: annId || String(n.category || "").toLowerCase() === "announcement" ? "announcement" : n.category || "system",
+            title: n.title,
+            detail: n.message || n.desc || "",
+            description: n.message || n.desc || "",
+            time: (n.createdAt || "").slice(0, 10) || "Just now",
+            timestamp: n.createdAt || "",
+            read: prev ? Boolean(prev.read) : Boolean(n.isRead),
+            relatedRecordId: null,
+          };
+        });
+
+        const coveredAnnIds = new Set(mappedServer.map((n) => n.announcementId).filter(Boolean).map(String));
+        const mappedAnns = (Array.isArray(serverAnns) ? serverAnns : [])
+          .filter((a) => isAnnVisible(a))
+          .filter((a) => !coveredAnnIds.has(String(a.id)))
+          .map((a) => {
+            const id = `ANN_NOTIF_${a.id}`;
+            const prev = prevById.get(id) || savedById.get(id);
+            const ts = a.publishAt || a.createdAt || "";
+            const body = a.message || a.content || a.description || "";
+            return {
+              id,
+              notificationId: id,
+              announcementId: String(a.id),
+              type: "announcement",
+              title: a.title || "Announcement",
+              detail: body,
+              description: body,
+              time: (typeof ts === "string" ? ts.slice(0, 10) : "") || "Announcement",
+              timestamp: ts,
+              read: prev ? Boolean(prev.read) : false,
+              relatedRecordId: null,
+            };
+          });
+
+        const remoteIds = new Set([...mappedServer, ...mappedAnns].map((item) => item.id));
+        const existingLocal = (Array.isArray(previous) ? previous : []).filter(
+          (item) =>
+            !String(item.id).startsWith("NOTIF_") &&
+            !String(item.id).startsWith("ANN_NOTIF_") &&
+            !remoteIds.has(String(item.id))
+        );
+        return [...mappedServer, ...mappedAnns, ...existingLocal];
+      });
+    };
+
+    const syncSuperAdminNotifs = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) {
+        try {
+          const demoAnns = [
+            ...(JSON.parse(localStorage.getItem("hrms_mgr_announcements_v1") || "[]") || []),
+            ...(JSON.parse(localStorage.getItem("hrms_announcements_v1") || "[]") || []),
+            ...(JSON.parse(localStorage.getItem("hrms_emp_announcements") || "[]") || []),
+          ];
+          const byId = new Map();
+          demoAnns.forEach((a) => {
+            if (a && a.id && !byId.has(String(a.id))) byId.set(String(a.id), a);
+          });
+          if (byId.size) {
+            mergeRemote([], Array.from(byId.values()));
+          }
+        } catch {
+          // ignore
+        }
+        return Promise.resolve();
+      }
+      return Promise.all([
+        apiClient.get("/v1/notifications").catch(() => null),
+        apiClient.get("/v1/announcements").catch(() => null),
+      ])
+        .then(([notifRes, annRes]) => {
+          const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
+          const dbAnns = Array.isArray(annRes?.data) ? annRes.data : [];
+          if (dbNotifs.length || dbAnns.length) {
+            mergeRemote(dbNotifs, dbAnns);
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncSuperAdminNotifs();
+    const unsub = subscribeLiveSync(
+      ["notifications", "announcements", "holidays", "state"],
+      syncSuperAdminNotifs
+    );
+    window.addEventListener("storage", syncSuperAdminNotifs);
+    return () => {
+      active = false;
+      unsub();
+      window.removeEventListener("storage", syncSuperAdminNotifs);
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(
         "superAdminNotifications",
@@ -312,10 +445,16 @@ export default function Topbar({ onMenuClick }) {
   }, []);
 
   useEffect(() => {
+    setMobileSearchOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
     const closePopovers = (event) => {
       if (!topbarRef.current?.contains(event.target)) {
         setPopover("");
         setSearchOpen(false);
+        setMobileSearchOpen(false);
       }
     };
 
@@ -421,6 +560,10 @@ export default function Topbar({ onMenuClick }) {
         item.id === notification.id ? { ...item, read: true } : item
       )
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:") && String(notification.id).startsWith("NOTIF_")) {
+      apiClient.patch(`/v1/notifications/${encodeURIComponent(notification.id)}/read`, { isRead: true }).catch(() => {});
+    }
     setPopover("");
     navigate(getNotificationDestination(notification));
   };
@@ -428,7 +571,16 @@ export default function Topbar({ onMenuClick }) {
   return (
     <header className="topbar" ref={topbarRef}>
       <div className="topbar-left">
-        <button className="mobile-menu-button" onClick={onMenuClick}>
+        <button
+          ref={hamburgerRef}
+          type="button"
+          data-touch="compact"
+          className="mobile-menu-button"
+          onClick={onMenuClick}
+          aria-label="Open navigation menu"
+          aria-expanded={mobileOpen}
+          aria-controls="superadmin-nav-sidebar"
+        >
           <Menu size={21} />
         </button>
 
@@ -436,7 +588,20 @@ export default function Topbar({ onMenuClick }) {
       </div>
 
       <div className="topbar-right">
-        <div className="topbar-search-wrap" ref={searchRef}>
+        <button
+          type="button"
+          data-touch="compact"
+          className="topbar-mobile-search-btn"
+          aria-label="Open search"
+          onClick={() => {
+            setMobileSearchOpen(true);
+            window.setTimeout(() => searchRef.current?.querySelector("input")?.focus(), 40);
+          }}
+        >
+          <Search size={17} />
+        </button>
+
+        <div className={`topbar-search-wrap${mobileSearchOpen ? " is-mobile-open" : ""}`} ref={searchRef}>
           <div className="topbar-search">
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             <input
@@ -450,16 +615,34 @@ export default function Topbar({ onMenuClick }) {
                 setSearchOpen(true);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Escape") setSearchOpen(false);
+                if (event.key === "Escape") {
+                  setSearchOpen(false);
+                  setMobileSearchOpen(false);
+                }
                 if (event.key === "Enter" && searchResults[0]) {
                   navigate(searchResults[0].path);
                   setSearch("");
                   setSearchOpen(false);
+                  setMobileSearchOpen(false);
                 }
               }}
             />
-            {!search && <kbd className="topbar-search-kbd">Ctrl + K</kbd>}
+            {!search && <kbd className="topbar-search-kbd">Ctrl K</kbd>}
           </div>
+
+          {mobileSearchOpen && (
+            <button
+              type="button"
+              className="topbar-mobile-search-close"
+              aria-label="Close search"
+              onClick={() => {
+                setSearchOpen(false);
+                setMobileSearchOpen(false);
+              }}
+            >
+              <X size={17} />
+            </button>
+          )}
 
           {searchOpen && search.trim() && (
             <div className="topbar-popover topbar-search-popover">
@@ -474,6 +657,7 @@ export default function Topbar({ onMenuClick }) {
                         navigate(item.path);
                         setSearch("");
                         setSearchOpen(false);
+                        setMobileSearchOpen(false);
                       }}
                     >
                       <span>{highlightSearchText(item.label, search)}</span>
@@ -491,6 +675,7 @@ export default function Topbar({ onMenuClick }) {
         <div className="topbar-action-wrap topbar-notification-wrap">
           <button
             type="button"
+            data-touch="compact"
             className="topbar-icon-button notification-button"
             title="Notifications"
             aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
@@ -501,11 +686,12 @@ export default function Topbar({ onMenuClick }) {
             }}
           >
             <Bell size={17} />
-            {unreadCount > 0 && (
-              <span className="notification-count" aria-label={`${unreadCount} new notifications`}>
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
+            <span
+              className={`notification-count${unreadCount === 0 ? " is-zero" : ""}`}
+              aria-label={`${unreadCount} unread notifications`}
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
           </button>
           {popover === "notifications" && (
             <div className="topbar-popover topbar-notifications">
@@ -538,50 +724,60 @@ export default function Topbar({ onMenuClick }) {
           <DashboardSwitcher />
         </div>
 
-        <button
-          type="button"
-          className="profile-menu"
-          title={authUser?.name || firstName}
-          aria-label="Open profile menu"
-          aria-expanded={popover === "profile"}
-          onClick={() => {
-            setSearchOpen(false);
-            setPopover(popover === "profile" ? "" : "profile");
-          }}
-        >
-          <div className="profile-avatar">
-            {firstName.charAt(0).toUpperCase()}
-          </div>
-        </button>
-        {popover === "profile" && (
-          <div className="topbar-popover topbar-menu topbar-profile-menu">
-            <div className="topbar-profile-header">
-              <strong>{authUser?.name || firstName}</strong>
-              <small>{authUser?.email || "sa@company.in"}</small>
+        <div className="topbar-profile-anchor">
+          <button
+            type="button"
+            data-touch="compact"
+            className="profile-menu"
+            title={authUser?.name || firstName}
+            aria-label="Open profile menu"
+            aria-haspopup="menu"
+            aria-expanded={popover === "profile"}
+            onClick={() => {
+              setSearchOpen(false);
+              setPopover(popover === "profile" ? "" : "profile");
+            }}
+          >
+            <div className="profile-avatar">
+              {firstName.charAt(0).toUpperCase()}
             </div>
-            <button type="button" onClick={() => { navigate("/super-admin/settings/profile"); setPopover(""); }}>
-              <UserRound size={15} />
-              Profile settings
-            </button>
-            <button type="button" onClick={() => { navigate("/super-admin/settings"); setPopover(""); }}>
-              <Settings size={15} />
-              General settings
-            </button>
-            <div className="topbar-profile-divider" />
-            <button
-              type="button"
-              className="topbar-profile-signout"
-              onClick={() => {
-                setPopover("");
-                logout();
-                navigate("/login", { replace: true });
-              }}
-            >
-              <LogOut size={15} />
-              Sign out
-            </button>
-          </div>
-        )}
+          </button>
+          {popover === "profile" && (
+            <div className="topbar-popover topbar-menu topbar-profile-menu" role="menu" aria-label="Super Admin profile menu">
+              <div className="topbar-profile-header">
+                <div className="topbar-profile-avatar">
+                  {firstName.charAt(0).toUpperCase()}
+                </div>
+                <div className="topbar-profile-meta">
+                  <strong>{authUser?.name || firstName}</strong>
+                  <small>{authUser?.designation || authUser?.role || authUser?.email || "Super Admin"}</small>
+                </div>
+              </div>
+              <button type="button" role="menuitem" onClick={() => { navigate("/super-admin/settings/profile"); setPopover(""); }}>
+                <UserRound size={15} />
+                <span>My profile</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => { navigate("/super-admin/settings"); setPopover(""); }}>
+                <Settings size={15} />
+                <span>Settings</span>
+              </button>
+              <div className="topbar-profile-divider" />
+              <button
+                type="button"
+                role="menuitem"
+                className="topbar-profile-signout"
+                onClick={() => {
+                  setPopover("");
+                  logout();
+                  navigate("/login", { replace: true });
+                }}
+              >
+                <LogOut size={15} />
+                <span>Sign out</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

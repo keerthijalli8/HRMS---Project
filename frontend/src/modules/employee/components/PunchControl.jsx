@@ -124,9 +124,9 @@ export function PunchControl({ compact = false, className = '' }) {
 
   if (compact) {
     return (
-      <div className={`flex items-center gap-2 ${className}`}>
+      <div className={`flex items-center gap-1 sm:gap-2 ${className}`}>
         {isCheckedIn ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             {/* GPS Location Chip */}
             {todayData?.checkInLocation && (
               <button
@@ -149,22 +149,23 @@ export function PunchControl({ compact = false, className = '' }) {
             )}
 
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface2/70 border border-line text-[12px] font-mono font-semibold text-ink tabular-nums"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface2/70 border border-line text-[12px] font-mono font-semibold text-ink tabular-nums"
               title={`In: ${formatTime12(todayData?.checkIn)} · Net: ${formatDurationWithSeconds(evaluation.netSeconds)} · Break: ${formatDurationWithSeconds(recordedBreakSeconds)}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${activeBreak ? 'bg-warn' : 'bg-good'}`} />
               {formatDurationWithSeconds(evaluation.netSeconds)}
             </span>
             {activeBreak ? (
-              <SecondaryButton size="sm" onClick={handleEndBreak} className="text-warn border-warn/40 font-mono tabular-nums">
-                End break ({formatDurationWithSeconds(activeBreakElapsedSec)})
+              <SecondaryButton size="sm" data-touch="compact" onClick={handleEndBreak} className="h-7 sm:h-auto px-2 sm:px-3 text-[11px] sm:text-xs text-warn border-warn/40 font-mono tabular-nums whitespace-nowrap">
+                <span className="sm:hidden">End Break</span>
+                <span className="hidden sm:inline">End break ({formatDurationWithSeconds(activeBreakElapsedSec)})</span>
               </SecondaryButton>
             ) : (
-              <SecondaryButton size="sm" onClick={() => setBreakDrawer(true)}>
+              <SecondaryButton size="sm" data-touch="compact" onClick={() => setBreakDrawer(true)} className="hidden sm:inline-flex">
                 Break
               </SecondaryButton>
             )}
-            <PrimaryButton size="sm" onClick={handlePunchOutClick}>
+            <PrimaryButton size="sm" data-touch="compact" onClick={handlePunchOutClick} className="h-7 sm:h-auto whitespace-nowrap px-2 sm:px-3 text-[11px] sm:text-xs">
               Check out
             </PrimaryButton>
           </div>
@@ -180,7 +181,7 @@ export function PunchControl({ compact = false, className = '' }) {
               </button>
             )}
             <span
-              className="text-[12px] font-mono font-semibold text-ink tabular-nums px-2 py-0.5 rounded-full bg-surface2/60 border border-line"
+              className="hidden sm:inline-block text-[12px] font-mono font-semibold text-ink tabular-nums px-2 py-0.5 rounded-full bg-surface2/60 border border-line"
               title={`In: ${formatTime12(todayData?.checkIn)} · Out: ${formatTime12(todayData?.checkOut)} · Break: ${formatDurationWithSeconds(recordedBreakSeconds)} · Daily limit: 1 check-in/day`}
             >
               {formatDurationWithSeconds(evaluation.netSeconds)}
@@ -194,7 +195,7 @@ export function PunchControl({ compact = false, className = '' }) {
                 {formatTime12(nowDate)}
               </span>
             )}
-            <PrimaryButton size="sm" onClick={() => initiateCheckIn()}>
+            <PrimaryButton size="sm" data-touch="compact" onClick={() => initiateCheckIn()} className="h-7 sm:h-auto whitespace-nowrap px-2.5 sm:px-3 text-[11px] sm:text-xs">
               Check in
             </PrimaryButton>
           </div>

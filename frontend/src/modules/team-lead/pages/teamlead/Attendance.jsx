@@ -2024,8 +2024,8 @@ export const Attendance = () => {
             </div>
 
             <div className="
-              grid grid-cols-7 gap-1 text-center
-              text-[10px] font-bold text-muted
+              grid grid-cols-7 gap-0.5 sm:gap-1 text-center
+              text-[9.5px] sm:text-[10px] font-bold text-muted
               uppercase tracking-wider my-2
             ">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => (
@@ -2035,9 +2035,9 @@ export const Attendance = () => {
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {Array.from({ length: firstDayOffset }).map((_, index) => (
-                <div key={`blank-${index}`} className="min-h-[54px]" />
+                <div key={`blank-${index}`} className="min-h-[42px] sm:min-h-[54px]" />
               ))}
 
               {Array.from({ length: daysInMonth }).map((_, index) => {
@@ -2054,12 +2054,13 @@ export const Attendance = () => {
                   <button
                     key={dateKey}
                     type="button"
+                    data-touch="compact"
                     disabled={isFuture}
                     onClick={() => handleDateChange(dateKey)}
                     className={`
-                      min-h-[58px] p-1.5 rounded-lg
+                      min-h-[42px] sm:min-h-[58px] min-w-0 p-1 sm:p-1.5 rounded-lg
                       border text-left flex flex-col
-                      justify-between transition disabled:opacity-30
+                      justify-between transition disabled:opacity-30 overflow-hidden
                       ${isSelected
                         ? 'bg-surface2 border-accent shadow-sm'
                         : isToday
@@ -2069,23 +2070,23 @@ export const Attendance = () => {
                             : 'bg-surface2/50 border-line/50 hover:border-accent/40'}
                     `}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className={`text-[11px] font-bold ${isToday ? 'text-accent' : 'text-ink'}`}>
+                    <div className="flex items-center justify-between w-full gap-0.5">
+                      <span className={`text-[10.5px] sm:text-[11px] font-bold ${isToday ? 'text-accent' : 'text-ink'}`}>
                         {day}
                       </span>
-                      {isToday && <span className="text-[8px] text-accent">Today</span>}
+                      {isToday && <span className="hidden sm:inline text-[8px] text-accent">Today</span>}
                     </div>
 
                     {isFuture ? (
-                      <span className="text-[8.5px] text-muted">Upcoming</span>
+                      <span className="text-[8.5px] text-muted truncate w-full">Upcoming</span>
                     ) : daySummary.recorded > 0 ? (
-                      <div className="space-y-0.5 text-[8.5px] leading-tight">
-                        {daySummary.present > 0 && <div className="text-good">{daySummary.present} Present</div>}
-                        {daySummary.remote > 0 && <div className="text-info">{daySummary.remote} Remote</div>}
-                        {daySummary.late > 0 && <div className="text-warn">{daySummary.late} Late</div>}
+                      <div className="space-y-0.5 text-[8.5px] leading-tight w-full overflow-hidden">
+                        {daySummary.present > 0 && <div className="text-good truncate">{daySummary.present} Present</div>}
+                        {daySummary.remote > 0 && <div className="text-info truncate">{daySummary.remote} Remote</div>}
+                        {daySummary.late > 0 && <div className="text-warn truncate">{daySummary.late} Late</div>}
                       </div>
                     ) : (
-                      <span className="text-[8.5px] text-muted">
+                      <span className="text-[8.5px] text-muted truncate w-full">
                         {isWeekend ? 'Weekend' : 'No record'}
                       </span>
                     )}

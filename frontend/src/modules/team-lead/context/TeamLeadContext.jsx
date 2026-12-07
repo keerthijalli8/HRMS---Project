@@ -6,6 +6,7 @@ import React, {
   useRef
 } from 'react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 
 import {
   authService,
@@ -922,17 +923,24 @@ export const TeamLeadProvider = ({
   // NOTIFICATION REFRESH
   // ==========================================================
 
+  const tasksRef = useRef(tasks);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
+
   const refreshNotifications = async (
     user,
     identity,
     members,
-    approvalRecords
+    approvalRecords,
+    latestTasks = tasksRef.current
   ) => {
     const updatedNotifications =
       await notificationService.getNotifications(
         user,
         members,
-        tasks,
+        latestTasks,
         approvalRecords
       );
 
@@ -963,7 +971,7 @@ export const TeamLeadProvider = ({
 
     let cancelled = false;
 
-    const syncApprovalData = async () => {
+    const syncApprovalData = async ({ syncRemote = true } = {}) => {
       if (
         cancelled ||
         approvalLocks.current.size > 0 ||
@@ -976,6 +984,11 @@ export const TeamLeadProvider = ({
         effectiveIdentity;
 
       try {
+        if (syncRemote) {
+          await syncTeamLeadFromApi(effectiveUser).catch(() => {});
+        }
+        if (cancelled) return;
+
         const result =
           await refreshApprovalData({
             user: effectiveUser,
@@ -987,12 +1000,33 @@ export const TeamLeadProvider = ({
           result &&
           isCurrentIdentity(identity)
         ) {
+          const scopedMembers = result.teamMembers || [];
+          const [tsks, scopedProjects] = await Promise.all([
+            taskService.getTasks(effectiveUser, scopedMembers).catch(() => null),
+            projectService.getProjects(effectiveUser, scopedMembers).catch(() => null),
+          ]);
+          const nextTasks = Array.isArray(tsks)
+            ? getScopedTasks(effectiveUser, tsks, scopedMembers)
+            : tasksRef.current;
           await refreshNotifications(
             effectiveUser,
             identity,
-            result.teamMembers,
-            result.approvals
+            scopedMembers,
+            result.approvals,
+            nextTasks
           );
+          if (!cancelled && isCurrentIdentity(identity)) {
+            if (Array.isArray(tsks)) {
+              setTasks(nextTasks);
+            }
+            if (Array.isArray(scopedProjects)) {
+              setProjects(
+                scopedProjects.filter(project =>
+                  canAccessProject(effectiveUser, project, scopedMembers)
+                )
+              );
+            }
+          }
         }
 
       } catch (error) {
@@ -1023,7 +1057,9 @@ export const TeamLeadProvider = ({
             key.includes('team_member') ||
             key.includes('teammember') ||
             key === 'technomold_teamlead_members' ||
-            key.includes('notification')
+            key.includes('notification') ||
+            key.includes('announcement') ||
+            key.includes('holiday')
           )
         )
       ) {
@@ -1038,6 +1074,24 @@ export const TeamLeadProvider = ({
         syncApprovalData();
       }
     };
+
+    const unsubLive = subscribeLiveSync(
+      [
+        'leaves',
+        'attendance',
+        'tasks',
+        'employees',
+        'notifications',
+        'performance',
+        'payroll',
+        'projects',
+        'announcements',
+        'holidays',
+        'state'
+      ],
+      () => syncApprovalData({ syncRemote: true }),
+      { triggerOnFocus: false }
+    );
 
     window.addEventListener(
       'storage',
@@ -1061,6 +1115,7 @@ export const TeamLeadProvider = ({
 
     return () => {
       cancelled = true;
+      unsubLive();
 
       window.removeEventListener(
         'storage',
@@ -1086,8 +1141,7 @@ export const TeamLeadProvider = ({
   }, [
     effectiveIdentity,
     isLoading,
-    loadError,
-    tasks
+    loadError
   ]);
 
   // ==========================================================

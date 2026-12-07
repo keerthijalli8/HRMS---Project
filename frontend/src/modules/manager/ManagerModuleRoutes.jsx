@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Phone, Mail, ShieldAlert, Check } from 'lucide-react';
 import { apiClient, getStoredToken } from '../../api/index.js';
@@ -31,6 +31,12 @@ import { AttendanceProvider } from './context/AttendanceContext.jsx';
 
 // Utilities
 import { exportAttendanceCSV } from './utils/exportUtils';
+import {
+  LEAVE_SYNC_STORAGE_KEY,
+  notifyLeaveUpdated,
+  syncLocalLeaveDecision,
+} from '../employee/services/leaveService.js';
+import { subscribeLiveSync } from '../../services/liveSync.js';
 
 // Pages
 import Overview from './pages/Overview';
@@ -137,6 +143,36 @@ function ManagerAppContent() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const hamburgerRef = useRef(null);
+  const wasMobileNavOpenRef = useRef(false);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileNavOpen) {
+      wasMobileNavOpenRef.current = true;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setMobileNavOpen(false);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
+    }
+    if (wasMobileNavOpenRef.current) {
+      wasMobileNavOpenRef.current = false;
+      hamburgerRef.current?.focus();
+    }
+    return undefined;
+  }, [mobileNavOpen]);
 
   // Live state for dashboard
   const [employees, setEmployees] = useState(initialEmployees);
@@ -158,12 +194,11 @@ function ManagerAppContent() {
 
   // Toast with Undo state
   const [toast, setToast] = useState(null);
+  const inFlightReviewsRef = useRef(new Set());
 
-  // Hydrate manager team directory, today's attendance, leaves & regularizations from PostgreSQL
-  useEffect(() => {
+  const syncManagerData = useCallback(() => {
     const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
-    let active = true;
+    if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
     const todayKey = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata',
       year: 'numeric',
@@ -171,14 +206,13 @@ function ManagerAppContent() {
       day: '2-digit',
     }).format(new Date());
 
-    Promise.all([
+    return Promise.all([
       apiClient.get('/v1/employees'),
       apiClient.get('/v1/leaves'),
       apiClient.get('/v1/attendance/regularizations'),
       apiClient.get(`/v1/attendance?fromDate=${todayKey}&toDate=${todayKey}`),
     ])
       .then(([empRes, leaveRes, regRes, attRes]) => {
-        if (!active) return;
         const dbEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
         const dbLeaves = Array.isArray(leaveRes?.data) ? leaveRes.data : [];
         const dbAtt = Array.isArray(attRes?.data) ? attRes.data : [];
@@ -252,14 +286,51 @@ function ManagerAppContent() {
             reason: r.reason,
             status: r.status || 'Pending',
           })),
-        ];
+        ].filter((c) => !inFlightReviewsRef.current.has(String(c.id)));
         setPendingRequests(combined.filter((c) => c.status === 'Pending'));
         setApprovedRequests(combined.filter((c) => c.status === 'Approved'));
         setRejectedRequests(combined.filter((c) => c.status === 'Rejected'));
       })
       .catch(() => {});
-    return () => { active = false; };
   }, []);
+
+  // Hydrate manager team directory, today's attendance, leaves & regularizations from PostgreSQL
+  useEffect(() => {
+    let active = true;
+    const safeSync = () => {
+      if (!active) return;
+      syncManagerData();
+    };
+
+    safeSync();
+
+    const unsubLive = subscribeLiveSync(
+      ['employees', 'departments', 'leaves', 'attendance', 'shifts', 'notifications', 'state'],
+      safeSync
+    );
+    const handleStorage = (e) => {
+      if (
+        !e.key ||
+        e.key === LEAVE_SYNC_STORAGE_KEY ||
+        e.key === 'hrms_leave_updated' ||
+        e.key === 'hrms_emp_leave_requests_v2'
+      ) {
+        safeSync();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('hrms:leaves-updated', safeSync);
+    window.addEventListener('hrms_leave_updated', safeSync);
+
+    return () => {
+      active = false;
+      unsubLive();
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('hrms:leaves-updated', safeSync);
+      window.removeEventListener('hrms_leave_updated', safeSync);
+    };
+  }, [syncManagerData]);
 
   const handleNavigate = (pageIdOrRoute) => {
     const target = resolveManagerTarget(pageIdOrRoute);
@@ -287,18 +358,32 @@ function ManagerAppContent() {
     ]);
 
     const token = getStoredToken();
+    const reviewerName = user?.name || 'Manager';
+    const isLeaveReq = String(req.id).toUpperCase().startsWith('LV_') || req.badgeType === 'leave';
     if (token && !token.startsWith('hrms-test-only:')) {
-      if (String(req.id).startsWith('LV_')) {
+      if (String(req.id).toUpperCase().startsWith('LV_')) {
+        inFlightReviewsRef.current.add(String(req.id));
         apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
           status: 'Approved',
           comment: 'Approved by Manager',
-        }).catch(() => {});
-      } else if (String(req.id).startsWith('REG_')) {
+        })
+          .then(() => {
+            notifyLeaveUpdated({ id: req.id, status: 'Approved' });
+          })
+          .catch(() => {})
+          .finally(() => {
+            inFlightReviewsRef.current.delete(String(req.id));
+          });
+      } else if (String(req.id).toUpperCase().startsWith('REG_')) {
         apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(req.id)}`, {
           status: 'Approved',
           comment: 'Approved by Manager',
         }).catch(() => {});
+      } else if (isLeaveReq) {
+        syncLocalLeaveDecision(req.id, 'Approved', 'Approved by Manager', reviewerName);
       }
+    } else if (isLeaveReq) {
+      syncLocalLeaveDecision(req.id, 'Approved', 'Approved by Manager', reviewerName);
     }
 
     if (req.badgeType === 'regular') {
@@ -336,18 +421,33 @@ function ManagerAppContent() {
     ]);
 
     const token = getStoredToken();
+    const reviewerName = user?.name || 'Manager';
+    const rejectRemark = req.customReason || req.reason || 'Rejected by Manager';
+    const isLeaveReq = String(req.id).toUpperCase().startsWith('LV_') || req.badgeType === 'leave';
     if (token && !token.startsWith('hrms-test-only:')) {
-      if (String(req.id).startsWith('LV_')) {
+      if (String(req.id).toUpperCase().startsWith('LV_')) {
+        inFlightReviewsRef.current.add(String(req.id));
         apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
           status: 'Rejected',
-          comment: req.customReason || req.reason || 'Rejected by Manager',
-        }).catch(() => {});
-      } else if (String(req.id).startsWith('REG_')) {
+          comment: rejectRemark,
+        })
+          .then(() => {
+            notifyLeaveUpdated({ id: req.id, status: 'Rejected' });
+          })
+          .catch(() => {})
+          .finally(() => {
+            inFlightReviewsRef.current.delete(String(req.id));
+          });
+      } else if (String(req.id).toUpperCase().startsWith('REG_')) {
         apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(req.id)}`, {
           status: 'Rejected',
-          comment: req.customReason || req.reason || 'Rejected by Manager',
+          comment: rejectRemark,
         }).catch(() => {});
+      } else if (isLeaveReq) {
+        syncLocalLeaveDecision(req.id, 'Rejected', rejectRemark, reviewerName);
       }
+    } else if (isLeaveReq) {
+      syncLocalLeaveDecision(req.id, 'Rejected', rejectRemark, reviewerName);
     }
 
     setToast({
@@ -441,7 +541,7 @@ function ManagerAppContent() {
 
   return (
     <div
-      className="mod-manager flex flex-col md:flex-row min-h-screen text-ink antialiased selection:bg-accent selection:text-on-accent"
+      className="mod-manager flex flex-col md:flex-row min-h-[100dvh] text-ink antialiased selection:bg-accent selection:text-on-accent"
       data-density={settings?.preferences?.displayDensity === 'Compact' ? 'compact' : undefined}
     >
       {/* 1. Left Navigation Rail */}
@@ -450,10 +550,12 @@ function ManagerAppContent() {
           leavePending: pendingLeaves.length,
           unreadNotifs: unreadCount,
         }}
+        mobileOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
       />
 
       {/* 2. Main Workspace Layout */}
-      <div className="flex-1 min-w-0 flex flex-col px-3 sm:px-6 md:px-8 py-2 md:py-2.5 gap-3">
+      <div className="flex-1 min-w-0 flex flex-col px-3 sm:px-5 md:px-6 lg:px-8 py-2 md:py-2.5 gap-3">
         <Header
           pageTitle={pageTitle}
           searchQuery={searchQuery}
@@ -469,6 +571,9 @@ function ManagerAppContent() {
           employees={employees}
           onSelectEmployee={(emp) => setSelectedEmployee(emp)}
           pendingRequests={pendingRequests}
+          navOpen={mobileNavOpen}
+          onOpenNav={() => setMobileNavOpen(true)}
+          hamburgerRef={hamburgerRef}
         />
 
         {/* Header Bell Drawer */}

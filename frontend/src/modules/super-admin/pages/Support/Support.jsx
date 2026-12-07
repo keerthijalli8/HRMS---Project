@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import {
   Activity,
   AlertCircle,
@@ -492,42 +493,50 @@ export default function Support() {
   }, [searchParams, requestedStatus]);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return undefined;
     let active = true;
-    apiClient
-      .get("/v1/support/tickets")
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data)) return;
-        const mapped = res.data.map((t) => ({
-          id: t.id,
-          subject: t.subject,
-          company: "Technomold IT Solutions",
-          requesterId: t.employeeId,
-          requesterName: t.employeeName || t.employeeId,
-          category: t.category || "Technical",
-          description: t.description || "",
-          priority: t.priority || "Medium",
-          status: t.status || "Open",
-          assignedTo: t.assignedTo || "Unassigned",
-          escalationLevel: "None",
-          escalationReason: "",
-          createdAt: t.createdAt,
-          updatedAt: t.updatedAt || t.createdAt,
-          messages: Array.isArray(t.messages)
-            ? t.messages.map((m) => ({
-                senderName: m.sender,
-                senderRole: m.role,
-                body: m.text,
-                createdAt: m.time,
-              }))
-            : [],
-          history: [],
-        }));
-        setTickets(mapped);
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncTickets = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      return apiClient
+        .get("/v1/support/tickets")
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data)) return;
+          const mapped = res.data.map((t) => ({
+            id: t.id,
+            subject: t.subject,
+            company: "Technomold IT Solutions",
+            requesterId: t.employeeId,
+            requesterName: t.employeeName || t.employeeId,
+            category: t.category || "Technical",
+            description: t.description || "",
+            priority: t.priority || "Medium",
+            status: t.status || "Open",
+            assignedTo: t.assignedTo || "Unassigned",
+            escalationLevel: "None",
+            escalationReason: "",
+            createdAt: t.createdAt,
+            updatedAt: t.updatedAt || t.createdAt,
+            messages: Array.isArray(t.messages)
+              ? t.messages.map((m) => ({
+                  senderName: m.sender,
+                  senderRole: m.role,
+                  body: m.text,
+                  createdAt: m.time,
+                }))
+              : [],
+            history: [],
+          }));
+          setTickets(mapped);
+        })
+        .catch(() => {});
+    };
+
+    syncTickets();
+    const unsub = subscribeLiveSync(["tickets", "state"], syncTickets);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {

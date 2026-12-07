@@ -22,8 +22,8 @@
 
 .mod-superadmin .subscription-page-heading h1 {
   margin: 8px 0 6px;
-  font-family: "Syne", sans-serif;
-  font-size: 27px;
+  font-family: var(--font-primary);
+  font-size: clamp(18px, 2.2vw, 24px);
 }
 
 .mod-superadmin .subscription-page-heading p,
@@ -142,7 +142,7 @@
 
 .mod-superadmin .subscription-stat-card h2 {
   margin: 0;
-  font-family: "Syne",sans-serif;
+  font-family: var(--font-primary);
   font-size: 24px;
 }
 
@@ -197,8 +197,8 @@
 
 .mod-superadmin .subscription-section-heading h2 {
   margin: 0 0 6px;
-  font-family: "Syne",sans-serif;
-  font-size: 17px;
+  font-family: var(--font-primary);
+  font-size: 18px;
 }
 
 .mod-superadmin .subscription-record-count {
@@ -506,14 +506,14 @@
 
 .mod-superadmin .subscription-plan-card h3 {
   margin: 19px 0 4px;
-  font-family: "Syne",sans-serif;
+  font-family: var(--font-primary);
   font-size: 23px;
 }
 
 .mod-superadmin .subscription-plan-card h3 small {
   color: var(--muted);
-  font-family: "Manrope",sans-serif;
-  font-size: 10px;
+  font-family: var(--font-primary);
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -626,7 +626,7 @@
 
 .mod-superadmin .subscription-modal-header h2 {
   margin: 8px 0 5px;
-  font-family: "Syne",sans-serif;
+  font-family: var(--font-primary);
   font-size: 20px;
 }
 
@@ -699,7 +699,7 @@
 
 .mod-superadmin .subscription-live-total strong {
   color: var(--accent);
-  font-family: "Syne",sans-serif;
+  font-family: var(--font-primary);
   font-size: 18px;
 }
 
@@ -719,7 +719,7 @@
   gap: 8px;
   margin: 0 0 14px;
   color: var(--accent);
-  font-family: "Syne",sans-serif;
+  font-family: var(--font-primary);
   font-size: 13px;
 }
 
@@ -818,7 +818,7 @@
 
 .mod-superadmin .subscription-comparison strong {
   color: var(--accent);
-  font-family: "Syne",sans-serif;
+  font-family: var(--font-primary);
   font-size: 15px;
 }
 

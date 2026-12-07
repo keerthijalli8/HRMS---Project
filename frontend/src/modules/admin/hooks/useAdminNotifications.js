@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  getAdminNotifications, notificationChangeEvent, updateAdminNotificationState,
+  getAdminNotifications, notificationChangeEvent, syncAdminNotificationsFromApi, updateAdminNotificationState,
 } from "../services/adminNotifications";
+import { syncAnnouncementsFromApi } from "../services/announcements";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 
 const DATA_EVENTS = [
   "storage",
@@ -38,10 +40,35 @@ export default function useAdminNotifications() {
   };
 
   useEffect(() => {
+    let active = true;
     const changeEvent = notificationChangeEvent();
+    const syncRemote = () =>
+      Promise.all([
+        syncAnnouncementsFromApi().catch(() => {}),
+        syncAdminNotificationsFromApi().catch(() => {}),
+      ])
+        .then(() => {
+          if (active) refresh();
+        })
+        .catch(() => {});
+
+    syncRemote();
+    const unsubSync = subscribeLiveSync(["all"], (evt) => {
+      refresh();
+      const topics = Array.isArray(evt?.topics) ? evt.topics : [];
+      const shouldSyncAnns =
+        evt?.reason === "focus" ||
+        evt?.reason === "poll" ||
+        topics.some((t) => ["all", "state", "announcements", "holidays", "notifications"].includes(t));
+      if (shouldSyncAnns) {
+        syncRemote();
+      }
+    });
     window.addEventListener(changeEvent, refresh);
     DATA_EVENTS.forEach((eventName) => window.addEventListener(eventName, refresh));
     return () => {
+      active = false;
+      unsubSync();
       window.removeEventListener(changeEvent, refresh);
       DATA_EVENTS.forEach((eventName) => window.removeEventListener(eventName, refresh));
     };

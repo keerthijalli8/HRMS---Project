@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import secrets
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, status
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, authenticate, require_hr
-from app.models.core import Announcement
+from app.models.core import Announcement, NotificationItem
 
 router = APIRouter(prefix="/announcements", tags=["Announcements"])
 
@@ -91,6 +92,30 @@ def create_announcement(
         created_by=user.employee_id,
     )
     db.add(ann)
+    if ann.status == "Published":
+        recipients = (
+            payload.meta.get("recipients")
+            if isinstance(payload.meta, dict) and isinstance(payload.meta.get("recipients"), list)
+            else []
+        )
+        targets = recipients if (ann.audience.upper() == "SELECTED" and recipients) else ["all"]
+        for target_id in targets:
+            db.add(
+                NotificationItem(
+                    id=f"NOTIF_{uuid.uuid4().hex[:8]}",
+                    employee_id=str(target_id),
+                    category="announcement",
+                    icon="megaphone",
+                    title=ann.title,
+                    message=ann.message,
+                    is_read=False,
+                    meta_json=json.dumps({
+                        "announcementId": ann.id,
+                        "priority": ann.priority,
+                        "category": ann.category,
+                    }),
+                )
+            )
     db.commit()
     return {"success": True, "id": ann.id, "data": _serialize_announcement(ann)}
 
@@ -115,6 +140,7 @@ def update_announcement(
         ann.priority = payload.priority.strip()
     if payload.category is not None:
         ann.category = payload.category.strip()
+    prev_status = ann.status
     if payload.status is not None:
         ann.status = payload.status.strip()
     if payload.publishAt is not None:
@@ -125,6 +151,23 @@ def update_announcement(
         merged = json.loads(ann.meta_json or "{}")
         merged.update(payload.meta)
         ann.meta_json = json.dumps(merged)
+    if prev_status != "Published" and ann.status == "Published":
+        db.add(
+            NotificationItem(
+                id=f"NOTIF_{uuid.uuid4().hex[:8]}",
+                employee_id="all",
+                category="announcement",
+                icon="megaphone",
+                title=ann.title,
+                message=ann.message,
+                is_read=False,
+                meta_json=json.dumps({
+                    "announcementId": ann.id,
+                    "priority": ann.priority,
+                    "category": ann.category,
+                }),
+            )
+        )
     db.commit()
     return {"success": True, "data": _serialize_announcement(ann)}
 

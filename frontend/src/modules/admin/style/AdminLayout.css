@@ -1,30 +1,61 @@
+.mod-admin {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .mod-admin .admin-layout {
   display: grid;
   grid-template-columns: var(--rail) minmax(0, 1fr);
-  column-gap: 24px;
+  column-gap: 14px;
   width: min(1640px, 100%);
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto 0 0;
-  padding-inline: max(16px, env(safe-area-inset-left))
-    max(16px, env(safe-area-inset-right));
+  padding-inline: max(10px, env(safe-area-inset-left))
+    max(12px, env(safe-area-inset-right));
 }
 
 .mod-admin .admin-main-content {
   position: relative;
   min-width: 0;
   min-height: 100vh;
-  padding: 6px 0 24px;
+  min-height: 100dvh;
+  padding: 4px 0 16px;
   overflow-x: clip;
 }
 
-@media (max-width: 900px) {
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mod-admin {
+    --rail: 72px;
+  }
+
+  .mod-admin .admin-layout {
+    column-gap: 16px;
+  }
+}
+
+@media (max-width: 767px) {
   .mod-admin .admin-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+    padding-inline: max(12px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
   }
 
   .mod-admin .admin-main-content {
     min-height: auto;
     padding: 6px 0 24px;
+  }
+
+  .mod-admin .admin-main-content h1 {
+    font-size: clamp(1.25rem, 4.8vw, 1.75rem);
+  }
+
+  .mod-admin .admin-main-content h2 {
+    font-size: clamp(1.0625rem, 3.8vw, 1.375rem);
+  }
+
+  .mod-admin .admin-main-content table {
+    max-width: 100%;
   }
 }

@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { TECHNOMOLD_LOGO_BASE64 } from "../assets/logoBase64.js";
 
 import {
@@ -29,15 +30,15 @@ const PAYROLL_DAYS = 30;
 const PAGE_SIZE = 5;
 
 const COLORS = {
-  bg: "#10242e",
-  panel: "#142c37",
-  surface: "#193440",
-  border: "#34515b",
-  text: "#e5eff0",
-  muted: "#9fb2ba",
-  accent: "#61d8c4",
-  good: "#4fdb91",
-  warn: "#e7c45d",
+  bg: "var(--bg)",
+  panel: "var(--surface)",
+  surface: "var(--surface2)",
+  border: "var(--line)",
+  text: "var(--ink)",
+  muted: "var(--muted)",
+  accent: "var(--accent)",
+  good: "var(--good)",
+  warn: "var(--warn)",
 };
 
 const num = (value) => {
@@ -476,8 +477,11 @@ function getPayslipRows(employee) {
 
 const panelStyle = {
   background: COLORS.panel,
-  border: `1px solid ${COLORS.border}`,
-  borderRadius: 16,
+  border: "var(--card-border, 1px solid var(--line))",
+  boxShadow: "var(--card-shadow)",
+  backdropFilter: "var(--blur)",
+  WebkitBackdropFilter: "var(--blur)",
+  borderRadius: "var(--radius, 16px)",
   padding: 20,
   minWidth: 0,
 };
@@ -541,9 +545,10 @@ function MetricCard({
         padding: "11px 11px",
         borderRadius: 12,
         border: `1px solid ${COLORS.border}`,
-        background:
-          "linear-gradient(145deg, #193440 0%, #10242e 100%)",
-        boxShadow: active ? `0 0 0 1px ${accent}40, 0 8px 20px rgba(0,0,0,0.18)` : "0 5px 15px rgba(0,0,0,0.10)",
+        background: "var(--surface)",
+        backdropFilter: "var(--blur)",
+        WebkitBackdropFilter: "var(--blur)",
+        boxShadow: active ? `0 0 0 1px ${accent}40, var(--card-shadow)` : "var(--card-shadow)",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
@@ -636,9 +641,9 @@ function SummaryCard({
     >
       <div
         style={{
-          fontSize: 10,
+          fontSize: 12,
           color: COLORS.muted,
-          fontWeight: 600,
+          fontWeight: 500,
           lineHeight: 1.3,
         }}
       >
@@ -647,8 +652,8 @@ function SummaryCard({
 
       <strong
         style={{
-          fontSize: "clamp(15px, 1.3vw, 20px)",
-          fontWeight: 800,
+          fontSize: "clamp(18px, 1.6vw, 24px)",
+          fontWeight: 700,
           color: accent,
           whiteSpace: "nowrap",
           overflow: "hidden",
@@ -678,7 +683,7 @@ function SectionHeading({ title, subtitle, action }) {
         <h2
           style={{
             fontSize: 20,
-            fontWeight: 800,
+            fontWeight: 600,
             color: COLORS.text,
             margin: 0,
           }}
@@ -735,7 +740,7 @@ function Dialog({ title, children, onClose }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: 14,
+        padding: 8,
       }}
     >
       <div
@@ -743,23 +748,26 @@ function Dialog({ title, children, onClose }) {
         aria-modal="true"
         aria-label={title}
         style={{
-          background: COLORS.panel,
+          background: "var(--card-bg, var(--drawer-bg))",
           color: COLORS.text,
           border: `1px solid ${COLORS.border}`,
+          backdropFilter: "var(--blur)",
+          WebkitBackdropFilter: "var(--blur)",
           borderRadius: 16,
           width: "100%",
           maxWidth: 1120,
-          maxHeight: "94vh",
+          maxHeight: "94dvh",
           overflowY: "auto",
-          padding: 20,
+          overscrollBehavior: "contain",
+          padding: 16,
         }}
       >
         <div className="flex items-center justify-between gap-3 mb-5">
-          <h2 className="text-lg font-bold">{title}</h2>
+          <h2 className="text-lg font-bold min-w-0 truncate">{title}</h2>
 
           <button
             type="button"
-            className="btn2"
+            className="btn2 shrink-0 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 inline-flex items-center justify-center"
             onClick={onClose}
             aria-label="Close modal"
           >
@@ -1760,10 +1768,12 @@ function PayrollProcessingPanel({
         width: "100%",
         minWidth: 0,
         padding: "24px 22px",
-        borderRadius: 18,
-        background:
-          "radial-gradient(ellipse at top right, rgba(80,60,150,0.13), transparent 45%), #10242e",
-        border: "1px solid #294550",
+        borderRadius: "var(--radius, 18px)",
+        background: "var(--surface)",
+        border: "var(--card-border, 1px solid var(--line))",
+        boxShadow: "var(--card-shadow)",
+        backdropFilter: "var(--blur)",
+        WebkitBackdropFilter: "var(--blur)",
         color: COLORS.text,
       }}
     >
@@ -1775,9 +1785,9 @@ function PayrollProcessingPanel({
             style={{
               padding: "9px 17px",
               borderRadius: 25,
-              background: "rgba(92,211,190,0.12)",
+              background: "color-mix(in srgb, var(--accent) 14%, transparent)",
               color: COLORS.accent,
-              border: "1px solid #347a75",
+              border: "1px solid color-mix(in srgb, var(--accent) 40%, transparent)",
               fontSize: 12,
               fontWeight: 700,
             }}
@@ -1798,7 +1808,7 @@ function PayrollProcessingPanel({
         <div
           style={{
             height: 8,
-            background: "#2b414c",
+            background: "var(--surface2)",
             borderRadius: 10,
             overflow: "hidden",
           }}
@@ -1808,14 +1818,14 @@ function PayrollProcessingPanel({
               width: `${progress}%`,
               height: "100%",
               background:
-                "linear-gradient(90deg, #39b8a8, #65d9c7)",
+                "linear-gradient(90deg, var(--accent), var(--accent2))",
               transition: "width 0.3s ease",
             }}
           />
         </div>
       </div>
 
-      <div style={responsiveGrid(420)}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
         <div style={{ minWidth: 0 }}>
           <div
             style={{
@@ -1853,13 +1863,13 @@ function PayrollProcessingPanel({
                         background: completed
                           ? COLORS.good
                           : active
-                          ? "#38d3df"
-                          : "#30434d",
+                          ? "var(--accent)"
+                          : "var(--surface2)",
                         color:
                           completed || active
-                            ? "#08262b"
-                            : "#c4d0d5",
-                        fontWeight: 800,
+                            ? "var(--on-accent)"
+                            : "var(--muted)",
+                        fontWeight: 700,
                       }}
                     >
                       {completed ? "✓" : number}
@@ -1870,7 +1880,7 @@ function PayrollProcessingPanel({
                         fontSize: 11,
                         color: active
                           ? COLORS.accent
-                          : "#b7c7cc",
+                          : "var(--muted)",
                       }}
                     >
                       {stage.short}
@@ -1901,7 +1911,7 @@ function PayrollProcessingPanel({
                     flexWrap: "wrap",
                     gap: 12,
                     padding: "13px 0",
-                    borderBottom: "1px solid #294550",
+                    borderBottom: "1px solid var(--line)",
                   }}
                 >
                   <span style={{ fontSize: 12 }}>
@@ -1916,7 +1926,7 @@ function PayrollProcessingPanel({
                       color: completed
                         ? COLORS.good
                         : active
-                        ? "#38d3df"
+                        ? "var(--accent)"
                         : COLORS.warn,
                     }}
                   >
@@ -2102,32 +2112,40 @@ export default function PayrollPage({
   );
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    apiClient
-      .get("/v1/payroll/payslips")
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        const dbSlips = res.data.map((s) =>
-          normalizePayroll({
-            id: s.employeeId || s.id,
-            name: s.employeeName || "Employee",
-            month: s.payPeriod,
-            gross: Number(s.grossSalary || 0),
-            deductions: Number(s.totalDeductions || 0),
-            net: Number(s.netSalary || 0),
-            status: s.status || "Processed",
-          })
-        );
-        setPayrollList((prev) => {
-          const byKey = new Map(prev.map((p) => [`${p.id}:${p.month || ""}`, p]));
-          dbSlips.forEach((p) => byKey.set(`${p.id}:${p.month || ""}`, p));
-          return [...byKey.values()];
-        });
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncPayslips = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      return apiClient
+        .get("/v1/payroll/payslips")
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          const dbSlips = res.data.map((s) =>
+            normalizePayroll({
+              id: s.employeeId || s.id,
+              name: s.employeeName || "Employee",
+              month: s.payPeriod,
+              gross: Number(s.grossSalary || 0),
+              deductions: Number(s.totalDeductions || 0),
+              net: Number(s.netSalary || 0),
+              status: s.status || "Processed",
+            })
+          );
+          setPayrollList((prev) => {
+            const byKey = new Map(prev.map((p) => [`${p.id}:${p.month || ""}`, p]));
+            dbSlips.forEach((p) => byKey.set(`${p.id}:${p.month || ""}`, p));
+            return [...byKey.values()];
+          });
+        })
+        .catch(() => {});
+    };
+
+    syncPayslips();
+    const unsub = subscribeLiveSync(["payroll", "state"], syncPayslips);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -2482,8 +2500,8 @@ export default function PayrollPage({
       {/* NAVIGATION TABS */}
 
       <div
-        className="tabs sub w flex items-center gap-2 overflow-x-auto p-1.5 rounded-full bg-surface2/60 border border-line"
-        style={{ gridColumn: "1 / -1" }}
+        className="tabs sub w flex items-center gap-2 overflow-x-auto max-w-full p-1.5 rounded-full bg-surface2/60 border border-line"
+        style={{ gridColumn: "1 / -1", minWidth: 0 }}
       >
         {submenus.map(([id, label]) => {
           const isSelected = activeSubmenu === id;
@@ -2532,10 +2550,12 @@ export default function PayrollPage({
             gridColumn: "1 / -1",
             width: "100%",
             minWidth: 0,
-            borderRadius: 16,
-            border: `1px solid ${COLORS.border}`,
-            background:
-              "radial-gradient(ellipse at top right, rgba(90,65,170,0.20), transparent 34%), #122630",
+            borderRadius: "var(--radius, 16px)",
+            border: "var(--card-border, 1px solid var(--line))",
+            background: "var(--surface)",
+            boxShadow: "var(--card-shadow)",
+            backdropFilter: "var(--blur)",
+            WebkitBackdropFilter: "var(--blur)",
             padding: "22px 18px",
             color: COLORS.text,
           }}
@@ -2585,10 +2605,10 @@ export default function PayrollPage({
             title="Employee Salary Master & Leave Deductions"
             sub="Your confidential monthly payroll record"
           >
-            <div className="flex flex-wrap gap-2 justify-between items-center mb-4">
-              <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 justify-between sm:items-center mb-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 w-full sm:w-auto">
                 <input
-                  className="inp text-xs"
+                  className="inp text-xs w-full sm:w-auto"
                   placeholder="Search employee, ID or role"
                   value={search}
                   onChange={(event) => {
@@ -2598,7 +2618,7 @@ export default function PayrollPage({
                 />
 
                 <select
-                  className="inp text-xs"
+                  className="inp text-xs w-full sm:w-auto"
                   value={deptFilter}
                   onChange={(event) => {
                     setDeptFilter(event.target.value);
@@ -2936,7 +2956,7 @@ export default function PayrollPage({
                   <section
                     style={{
                       ...panelStyle,
-                      background: "#2b404a",
+                      background: COLORS.surface,
                       minHeight: 205,
                     }}
                   >
@@ -3020,7 +3040,7 @@ export default function PayrollPage({
                       key={item.label}
                       style={{
                         ...panelStyle,
-                        background: "#2b404a",
+                        background: COLORS.surface,
                         minHeight: 205,
                         display: "flex",
                         flexDirection: "column",
@@ -3056,7 +3076,7 @@ export default function PayrollPage({
                 <div
                   style={{
                     ...panelStyle,
-                    background: "#2b404a",
+                    background: COLORS.surface,
                     marginTop: 16,
                     marginBottom: 18,
                   }}

@@ -53,14 +53,14 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 text-center font-display text-[11px] text-muted uppercase">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center font-display text-[10px] sm:text-[11px] text-muted uppercase">
         <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {/* Blank pad for start day */}
         {Array.from({ length: startDayOffset }).map((_, i) => (
-          <div key={`empty-${i}`} className="min-h-[44px] sm:min-h-[48px] rounded-lg bg-surface/30 opacity-40"></div>
+          <div key={`empty-${i}`} className="min-h-[40px] sm:min-h-[48px] rounded-lg bg-surface/30 opacity-40"></div>
         ))}
 
         {days.map(d => {
@@ -76,8 +76,10 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
           return (
             <button
               key={d}
+              type="button"
+              data-touch="compact"
               onClick={() => onSelectDate(d)}
-              className={`min-h-[44px] sm:min-h-[48px] p-2 rounded-lg border min-w-0 cursor-pointer flex flex-col justify-between items-start transition text-left relative ${
+              className={`min-h-[40px] sm:min-h-[48px] p-1 sm:p-2 rounded-lg border min-w-0 cursor-pointer flex flex-col justify-between items-start transition text-left relative ${
                 isWeekend ? "opacity-55" : ""
               } ${
                 isSelected ? "ring-1 ring-accent border-accent bg-accent/10" : "border-line bg-surface2 hover:bg-surface2/80"

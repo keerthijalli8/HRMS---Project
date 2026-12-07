@@ -37,10 +37,10 @@ export const KPITile = ({ metric, label, icon, trend, unit, isWarn = false, hide
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
     >
       <div className="flex items-center justify-between text-muted">
-        <span className="text-[10px] uppercase tracking-[0.08em] font-semibold">{label}</span>
-        <Icon name={icon} className="w-4 h-4 text-accent" />
+        <span className="text-[13px] font-medium leading-tight">{label}</span>
+        <Icon name={icon} className="w-5 h-5 text-accent shrink-0" />
       </div>
-      <div className="text-[clamp(18px,1.6vw,22px)] font-display font-bold text-ink leading-none flex items-baseline">
+      <div className="text-[clamp(22px,2.3vw,31px)] font-display font-bold text-ink leading-none flex items-baseline">
         <Num value={metric} unit={unit} weight="font-bold" />
       </div>
       {trend && (

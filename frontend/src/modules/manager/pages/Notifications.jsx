@@ -6,6 +6,7 @@ import { CheckCheck, Filter } from 'lucide-react';
 
 const CATEGORIES = [
   'All',
+  'Announcements',
   'Approvals',
   'Attendance',
   'Performance',
@@ -41,6 +42,12 @@ export default function Notifications({ onNavigate }) {
     { label: 'Today', items: filtered.filter((n) => n.timestamp === 'Today') },
     { label: 'Yesterday', items: filtered.filter((n) => n.timestamp === 'Yesterday') },
     { label: 'Earlier this week', items: filtered.filter((n) => n.timestamp === 'Earlier this week') },
+    {
+      label: 'Earlier',
+      items: filtered.filter(
+        (n) => !['Today', 'Yesterday', 'Earlier this week'].includes(n.timestamp)
+      ),
+    },
   ].filter((g) => g.items.length > 0);
 
   return (
@@ -135,7 +142,7 @@ export default function Notifications({ onNavigate }) {
                   <div key={group.label} className="flex flex-col gap-2">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted font-mono px-1">
                       {group.label}
-                    </h3>npm run dev
+                    </h3>
                     <div role="list" className="flex flex-col gap-2">
                       {group.items.map((item) => (
                         <NotificationRow

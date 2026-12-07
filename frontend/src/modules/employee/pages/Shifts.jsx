@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Clock,
   Calendar,
@@ -32,31 +33,39 @@ export function Shifts() {
   const [swapDrawerOpen, setSwapDrawerOpen] = useState(false);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
     let active = true;
-    Promise.all([
-      apiClient.get('/v1/shifts/assignments'),
-      apiClient.get('/v1/shifts')
-    ])
-      .then(([assignRes, shiftsRes]) => {
-        if (!active) return;
-        const assigned = assignRes?.data?.[0]?.shift || shiftsRes?.data?.[0];
-        if (!assigned) return;
-        setShiftsData((prev) => ({
-          ...prev,
-          current: {
-            ...prev.current,
-            name: `${assigned.name} Shift`,
-            code: assigned.code,
-            timings: `${assigned.startTime} – ${assigned.endTime}`,
-            gracePeriod: `${assigned.graceMinutes} mins`,
-            workLocation: `${assigned.workMode} (Assigned)`
-          }
-        }));
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncShifts = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      return Promise.all([
+        apiClient.get('/v1/shifts/assignments'),
+        apiClient.get('/v1/shifts')
+      ])
+        .then(([assignRes, shiftsRes]) => {
+          if (!active) return;
+          const assigned = assignRes?.data?.[0]?.shift || shiftsRes?.data?.[0];
+          if (!assigned) return;
+          setShiftsData((prev) => ({
+            ...prev,
+            current: {
+              ...prev.current,
+              name: `${assigned.name} Shift`,
+              code: assigned.code,
+              timings: `${assigned.startTime} – ${assigned.endTime}`,
+              gracePeriod: `${assigned.graceMinutes} mins`,
+              workLocation: `${assigned.workMode} (Assigned)`
+            }
+          }));
+        })
+        .catch(() => {});
+    };
+
+    syncShifts();
+    const unsub = subscribeLiveSync(['shifts', 'attendance', 'state'], syncShifts);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Swap form state
@@ -203,7 +212,7 @@ export function Shifts() {
         title="Weekly Shift Roster"
         subtext="Week of 02 Nov – 08 Nov 2026 (Read-only view matching manager roster)"
       >
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {shiftsData.roster.map((r, idx) => {
             const isToday = r.date === '06 Nov';
             const isWeekend = r.shift === 'Weekly Off';

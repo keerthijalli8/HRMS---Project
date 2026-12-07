@@ -656,22 +656,33 @@ def get_attendance(
         stmt.order_by(AttendanceRecord.work_date.desc(), AttendanceRecord.created_at.desc()).limit(200)
     ).all()
 
-    data = [
-        {
-            "id": a.id,
-            "employee_id": a.employee_id,
-            "work_date": a.work_date,
-            "check_in": a.check_in,
-            "check_out": a.check_out,
-            "work_mode": a.work_mode,
-            "status": a.status,
-            "notes": a.notes,
-            "created_at": a.created_at,
-            "employee_name": e.name if e else None,
-            "department": e.department if e else None,
-        }
-        for a, e in rows
-    ]
+    data = []
+    for a, e in rows:
+        try:
+            breaks = json.loads(getattr(a, "breaks_json", None) or "[]")
+            if not isinstance(breaks, list):
+                breaks = []
+        except Exception:
+            breaks = []
+        active_break = next((b for b in reversed(breaks) if isinstance(b, dict) and not b.get("end")), None)
+        data.append(
+            {
+                "id": a.id,
+                "employee_id": a.employee_id,
+                "work_date": a.work_date,
+                "check_in": a.check_in,
+                "check_out": a.check_out,
+                "work_mode": a.work_mode,
+                "status": a.status,
+                "notes": a.notes,
+                "break_minutes": a.break_minutes,
+                "breaks": breaks,
+                "activeBreak": active_break,
+                "created_at": a.created_at,
+                "employee_name": e.name if e else None,
+                "department": e.department if e else None,
+            }
+        )
     return {"count": len(data), "data": data}
 
 
@@ -724,6 +735,13 @@ async def post_attendance(
             existing.status = str(body.get("status"))
         if body.get("notes") is not None:
             existing.notes = body.get("notes")
+        if isinstance(body.get("breaks"), list):
+            existing.breaks_json = json.dumps(body.get("breaks"))
+        if body.get("breakMinutes") is not None:
+            try:
+                existing.break_minutes = int(body.get("breakMinutes") or 0)
+            except Exception:
+                pass
         db.commit()
         return {"success": True, "id": existing.id, "updated": True}
 

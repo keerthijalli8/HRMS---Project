@@ -49,14 +49,37 @@ html.light .mod-employee select option:focus {
   color: #000000;
 }
 
+/* Responsive Sidebar Rail Width Token */
+.mod-employee {
+  --rail: 236px;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mod-employee {
+    --rail: 72px;
+  }
+}
+
 /* Overview Widget Grid */
 .mod-employee .overview-grid {
   display: grid;
   gap: var(--gap);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mod-employee .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mod-employee [data-w="hello"],
+  .mod-employee [data-w="kpis"],
+  .mod-employee [data-w="leavebal"] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
   .mod-employee .overview-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
@@ -73,13 +96,6 @@ html.light .mod-employee select option:focus {
   .mod-employee [data-w="leavebal"] { grid-area: leavebal; }
   .mod-employee [data-w="ann"] { grid-area: ann; }
   .mod-employee [data-w="hol"] { grid-area: hol; }
-}
-
-@media (max-width: 1099px) {
-  .mod-employee [data-w="hello"],
-  .mod-employee [data-w="kpis"] {
-    grid-column: 1 / -1;
-  }
 }
 
 .mod-employee .kpi-tile {
@@ -119,6 +135,8 @@ html.light .mod-employee select option:focus {
   background-color: var(--surface);
   border: 1px solid var(--line);
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
   scrollbar-width: none;
 }
 
@@ -160,7 +178,8 @@ html.light .mod-employee select option:focus {
 }
 
 /* ===== My Attendance: Today tab ===== */
-.mod-employee .att-panel{position:relative;overflow:hidden;border-radius:24px;padding:20px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,transparent),color-mix(in srgb,var(--accent2) 14%,transparent)),color-mix(in srgb,var(--surface) 60%,transparent);box-shadow:0 20px 60px -20px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.mod-employee .att-panel{position:relative;overflow:hidden;border-radius:18px;padding:16px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,transparent),color-mix(in srgb,var(--accent2) 14%,transparent)),color-mix(in srgb,var(--surface) 60%,transparent);box-shadow:0 20px 60px -20px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+@media(min-width:768px){.mod-employee .att-panel{border-radius:24px;padding:24px}}
 @media(min-width:1024px){.mod-employee .att-panel{padding:32px}}
 .mod-employee .att-panel::before,.mod-employee .att-panel::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;filter:blur(60px);pointer-events:none}
 .mod-employee .att-panel::before{top:-80px;left:-60px;background:color-mix(in srgb,var(--accent) 22%,transparent)}
@@ -175,7 +194,7 @@ html.light .mod-employee select option:focus {
 .mod-employee .att-seg button:disabled{opacity:.6;cursor:not-allowed}
 .mod-employee .att-metrics{border-radius:20px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);background:color-mix(in srgb,var(--surface) 55%,transparent);padding:20px}
 @media(min-width:1024px){.mod-employee .att-metrics{padding:24px}}
-.mod-employee .att-net{font-family:'Manrope',sans-serif;font-weight:800;font-size:clamp(2.5rem,5vw,3.75rem);line-height:1;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 55%,white));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px color-mix(in srgb,var(--accent) 45%,transparent))}
+.mod-employee .att-net{font-family:var(--font-primary);font-weight:var(--font-weight-bold);font-size:clamp(2.5rem,5vw,3.75rem);line-height:1;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 55%,white));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px color-mix(in srgb,var(--accent) 45%,transparent))}
 .mod-employee .att-net.is-paused{background:linear-gradient(90deg,var(--warn),color-mix(in srgb,var(--warn) 55%,white));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--warn) 40%,transparent))}
 .mod-employee .att-net.is-done{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--ink);filter:none}
 .mod-employee .att-net.is-idle{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--muted);filter:none}
@@ -186,7 +205,7 @@ html.light .mod-employee select option:focus {
 .mod-employee .att-pill.muted{color:var(--muted);border-color:var(--line);background:color-mix(in srgb,var(--muted) 10%,transparent)}
 .mod-employee .att-dot{width:8px;height:8px;border-radius:50%;background:currentColor}
 .mod-employee .att-dot.pulse{animation:att-ping 1.6s ease-out infinite}
-.mod-employee .att-pct{font-family:'Manrope',sans-serif;font-size:1.875rem;font-weight:800;line-height:1;color:var(--accent);font-variant-numeric:lining-nums tabular-nums}
+.mod-employee .att-pct{font-family:var(--font-primary);font-size:1.875rem;font-weight:var(--font-weight-bold);line-height:1;color:var(--accent);font-variant-numeric:lining-nums tabular-nums}
 .mod-employee .att-pct.is-done{color:var(--good)}
 .mod-employee .att-bar{position:relative;height:12px;border-radius:999px;background:color-mix(in srgb,#000 28%,transparent);box-shadow:inset 0 1px 3px rgba(0,0,0,.5);overflow:hidden}
 .mod-employee .att-bar::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,transparent 24.8%,color-mix(in srgb,var(--line) 70%,transparent) 24.8% 25.2%,transparent 25.2% 49.8%,color-mix(in srgb,var(--line) 70%,transparent) 49.8% 50.2%,transparent 50.2% 74.8%,color-mix(in srgb,var(--line) 70%,transparent) 74.8% 75.2%,transparent 75.2%)}
@@ -200,7 +219,7 @@ html.light .mod-employee select option:focus {
 .mod-employee .att-icon{width:32px;height:32px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
 .mod-employee .att-card.is-break .att-icon{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 .mod-employee .att-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
-.mod-employee .att-value{font-family:'Manrope',sans-serif;font-weight:800;font-size:1.5rem;line-height:1.2;font-variant-numeric:lining-nums tabular-nums}
+.mod-employee .att-value{font-family:var(--font-primary);font-weight:var(--font-weight-bold);font-size:1.5rem;line-height:1.2;font-variant-numeric:lining-nums tabular-nums}
 .mod-employee .att-sub{font-size:12px;color:var(--muted)}
 .mod-employee .att-btn{flex:1;height:56px;border-radius:16px;font-size:16px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:filter .2s,transform .1s,background .2s}
 .mod-employee .att-btn:active{transform:scale(.99)}
@@ -253,4 +272,12 @@ html.light .mod-employee .att-panel {
 .mod-employee button > .w-3.h-3.rounded-full:empty,
 .mod-employee button > .w-3\.5.h-3\.5.rounded-full:empty {
   display: none !important;
+}
+
+@media (max-width: 767px) {
+  .mod-employee input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .mod-employee select,
+  .mod-employee textarea {
+    font-size: max(16px, 1rem) !important;
+  }
 }

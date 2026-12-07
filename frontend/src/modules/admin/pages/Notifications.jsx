@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Bell, CheckCheck, CircleAlert } from "lucide-react";
+import { Bell, CheckCheck, CircleAlert } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { NotificationItems } from "../components/TopNavigation";
 import useAdminNotifications from "../hooks/useAdminNotifications";
@@ -23,7 +23,6 @@ export default function Notifications() {
       <div>
         <p>Updates derived from saved browser records and bundled demonstration data.</p>
       </div>
-      <button type="button" className="notifications-back" onClick={() => navigate("/admin/dashboard")}><ArrowLeft size={16} /> Back to Overview</button>
     </header>
     <section className="notifications-panel">
       <div className="notifications-panel-heading">

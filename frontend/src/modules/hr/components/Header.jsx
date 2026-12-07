@@ -35,7 +35,10 @@ export const Header = ({
   currentUser: propUser,
   onNavigate,
   onLogout,
-  onTriggerToast
+  onTriggerToast,
+  navOpen = false,
+  onOpenNav,
+  hamburgerRef
 }) => {
   const profileCtx = useProfile();
   const activeUser = profileCtx?.profile || propUser;
@@ -111,24 +114,26 @@ export const Header = ({
     }
   };
 
-  // Render Attendance Controls: [Check-In Live Time] -> [Break] -> [Check Out / Checked Out] (Without Reset button)
+  // Render Attendance Controls (compact on <640px, matching Employee Header)
   const renderAttendanceControls = () => (
-    <div className="flex items-center gap-2 shrink-0">
+    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
       {hasCheckedOutToday ? (
         <div
           title={`Checked out at ${checkOutFormatted} • Total Break: ${formattedBreak}`}
-          className="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-1.5 select-none cursor-not-allowed"
+          className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] sm:text-xs font-semibold flex items-center gap-1 select-none whitespace-nowrap"
         >
-          <Icon name="check" className="w-3.5 h-3.5" />
-          <span>Checked Out ({checkOutFormatted})</span>
+          <Icon name="check" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+          <span className="sm:hidden">Out {checkOutFormatted}</span>
+          <span className="hidden sm:inline">Checked Out ({checkOutFormatted})</span>
         </div>
       ) : state === 'not_checked_in' ? (
         <button
           type="button"
+          data-touch="compact"
           onClick={handleCheckInClick}
-          className="px-3.5 py-1.5 rounded-full bg-surface2/80 border border-accent/60 text-accent hover:bg-accent hover:text-on-accent text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
+          className="h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-accent text-on-accent hover:brightness-110 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
         >
-          <Icon name="clock" className="w-3.5 h-3.5" />
+          <Icon name="clock" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           <span>Check In</span>
         </button>
       ) : (
@@ -136,43 +141,45 @@ export const Header = ({
           {/* 1. Check-In Live Time & Worked Duration */}
           <div
             title={`Checked in at ${checkInFormatted}`}
-            className="px-3 py-1.5 rounded-full bg-surface2/80 border border-line text-xs font-semibold flex items-center gap-1.5 text-ink select-none"
+            className="hidden sm:flex px-3 py-1.5 rounded-full bg-surface2/80 border border-line text-xs font-semibold items-center gap-1.5 text-ink select-none whitespace-nowrap"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-muted text-[11px]">In: {checkInFormatted}</span>
-            <span className="font-mono font-bold text-accent">{formattedWorked}</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="hidden xl:inline text-muted text-[11px]">In: {checkInFormatted}</span>
+            <span className="font-mono font-bold text-accent tabular-nums">{formattedWorked}</span>
           </div>
 
           {/* 2. Break Button */}
           <button
             type="button"
+            data-touch="compact"
             onClick={handleBreakToggleClick}
-            className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+            className={`${state === 'on_break' ? 'flex' : 'hidden sm:flex'} h-8 sm:h-auto px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full border text-[11px] sm:text-xs font-semibold transition items-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
               state === 'on_break'
                 ? 'bg-accent/15 border-accent/40 text-accent'
                 : 'bg-surface2/80 border-line text-ink hover:border-line'
             }`}
           >
-            <Icon name="coffee" className="w-3.5 h-3.5 text-accent" />
+            <Icon name="coffee" className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-accent shrink-0" />
             <span>{state === 'on_break' ? 'End Break' : 'Break'}</span>
-            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-surface2 text-accent">
+            <span className="hidden md:inline font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-surface2 text-accent tabular-nums">
               {formattedBreak}
             </span>
           </button>
 
-          {/* 3. Check Out Button (Medium Red / Rose Theme) */}
+          {/* 3. Check Out Button */}
           <button
             type="button"
+            data-touch="compact"
             disabled={state === 'on_break'}
             onClick={handleCheckOutClick}
             title={state === 'on_break' ? 'End your break before checking out' : 'Complete shift & Check Out'}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${
+            className={`h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 whitespace-nowrap ${
               state === 'on_break'
                 ? 'bg-surface2/40 border border-line text-muted opacity-50 cursor-not-allowed'
                 : 'bg-rose-500 border border-rose-500 text-white hover:bg-rose-500 hover:text-white cursor-pointer'
             }`}
           >
-            <Icon name="log-out" className="w-3.5 h-3.5" />
+            <Icon name="log-out" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>Check Out</span>
           </button>
         </>
@@ -181,39 +188,62 @@ export const Header = ({
   );
 
   return (
-    <header className="flex flex-col gap-2 py-1.5 border-b border-line/30 z-30 relative w-full box-border min-w-0 overflow-visible">
+    <header
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}
+      className="sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-2 py-1.5 backdrop-blur-xl border-b border-line/30 mb-2 min-w-0 overflow-visible"
+    >
+      {/* Unified Header Row (matching Employee Dashboard Header) */}
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
+        {/* LEFT: Mobile Hamburger (<768px) + Page h1 */}
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
+          <button
+            ref={hamburgerRef}
+            type="button"
+            data-touch="compact"
+            onClick={() => onOpenNav?.()}
+            aria-label="Open navigation menu"
+            aria-expanded={navOpen}
+            aria-controls="hr-mobile-nav-drawer"
+            className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition-colors shrink-0 cursor-pointer"
+          >
+            <Icon name="menu" className="w-5 h-5 text-ink" />
+          </button>
 
-      {/* ================= DESKTOP LAYOUT (>= 640px) ================= */}
-      <div className="hidden sm:flex items-center justify-between gap-3 w-full min-w-0">
-
-        {/* LEFT: Page h1 */}
-        <h1 className="font-display font-bold text-[clamp(18px,1.55vw,22px)] text-ink leading-tight tracking-tight truncate whitespace-nowrap">
-          {pageTitle}
-        </h1>
+          <h1 className="font-display font-bold text-[clamp(15px,1.55vw,22px)] text-ink leading-tight tracking-tight min-w-0 flex-1 truncate whitespace-nowrap">
+            {pageTitle}
+          </h1>
+        </div>
 
         {/* RIGHT: Switcher + Search + Attendance + Notifications + Circular Profile */}
-        <div className="flex items-center gap-2 shrink-0 flex-wrap xl:flex-nowrap justify-end">
-          <DashboardSwitcher />
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0 justify-end">
+          <DashboardSwitcher className="hidden sm:block" />
 
-          <div className="hidden lg:block w-48 xl:w-52 shrink-0">
+          <div className="hidden md:block w-36 lg:w-44 xl:w-48 shrink-0">
             <HeaderSearch currentUser={activeUser} onNavigate={onNavigate} />
           </div>
+
+          <HeaderSearch currentUser={activeUser} onNavigate={onNavigate} isMobile={true} className="md:hidden" />
 
           {renderAttendanceControls()}
 
           <button
             type="button"
+            data-touch="compact"
             onClick={() => onNavigate("notifications")}
-            className="w-9 h-9 rounded-full bg-surface2 border border-line text-muted hover:text-ink hover:border-accent/60 relative transition flex items-center justify-center cursor-pointer shrink-0"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors cursor-pointer shrink-0"
             title={`Notifications (${unreadCount} unread)`}
             aria-label={`Notifications (${unreadCount} unread)`}
           >
-            <Icon name="bell" className="w-4 h-4" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent2 text-white font-bold text-[9px] flex items-center justify-center shadow-md">
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
+            <Icon name="bell" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span
+              className={`absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full font-bold text-[9px] flex items-center justify-center shadow-md tabular-nums ${
+                unreadCount > 0
+                  ? "bg-accent2 text-white"
+                  : "bg-surface2 text-muted border border-line"
+              }`}
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
           </button>
 
           <ProfileAvatar
@@ -221,48 +251,6 @@ export const Header = ({
             onClick={() => setProfilePanelOpen(prev => !prev)}
             isOpen={profilePanelOpen}
           />
-        </div>
-      </div>
-
-      {/* ================= MOBILE LAYOUT (< 640px) ================= */}
-      <div className="flex sm:hidden flex-col gap-2.5 w-full min-w-0">
-        <div className="flex items-center justify-between w-full min-w-0 gap-2">
-          <div className="text-left min-w-0 truncate">
-            <span className="text-[10px] text-muted uppercase tracking-wider font-semibold block leading-none">
-              HRMS HYDERABAD
-            </span>
-            <h1 className="font-display font-bold text-ink text-base leading-tight truncate mt-0.5">
-              {pageTitle}
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <HeaderSearch currentUser={activeUser} onNavigate={onNavigate} isMobile={true} />
-
-            <button
-              type="button"
-              onClick={() => onNavigate("notifications")}
-              className="w-10 h-10 rounded-xl bg-surface2 border border-line text-muted hover:text-ink relative transition flex items-center justify-center cursor-pointer shrink-0"
-              title={`Notifications (${unreadCount} unread)`}
-            >
-              <Icon name="bell" className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 bg-accent text-on-accent text-[10px] font-bold font-data rounded-full flex items-center justify-center border-2 border-surface">
-                  {unreadCount > 99 ? "99+" : unreadCount}
-                </span>
-              )}
-            </button>
-
-            <ProfileAvatar
-              profile={activeUser}
-              onClick={() => setProfilePanelOpen(prev => !prev)}
-              isOpen={profilePanelOpen}
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end w-full min-w-0 gap-2 pt-2 border-t border-line/40">
-          {renderAttendanceControls()}
         </div>
       </div>
 

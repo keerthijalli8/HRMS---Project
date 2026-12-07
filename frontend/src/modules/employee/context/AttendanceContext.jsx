@@ -3,6 +3,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { attendanceService } from '../services/attendanceService.js';
 import { evaluateDay, timeToMinutes } from '../utils/attendanceEngine.js';
 import { ATTENDANCE_RULES } from '../config/attendanceRules.js';
@@ -62,7 +63,7 @@ export function AttendanceProvider({ children }) {
     };
   }, [authEmployeeId]);
 
-  // Sync across browser tabs only for the currently authenticated employee's key
+  // Sync across browser tabs and server updates for the authenticated employee
   useEffect(() => {
     const handleStorage = (e) => {
       const activeKey = attendanceService.getTodayStorageKey?.();
@@ -78,8 +79,12 @@ export function AttendanceProvider({ children }) {
         }
       }
     };
+    const unsubLive = subscribeLiveSync(['attendance', 'shifts', 'holidays', 'state'], refreshToday);
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    return () => {
+      unsubLive();
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [refreshToday]);
 
   // Live evaluation of today's attendance

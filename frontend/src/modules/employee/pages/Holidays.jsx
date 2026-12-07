@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Calendar as CalendarIcon,
   Download,
@@ -38,30 +39,38 @@ export function Holidays() {
   const [typeFilter, setTypeFilter] = useState('ALL');
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
     let active = true;
-    Promise.all([
-      apiClient.get('/v1/holidays').catch(() => null),
-      leaveService.getRequests().catch(() => null),
-    ]).then(([res, reqs]) => {
-      if (!active) return;
-      if (Array.isArray(res?.data)) {
-        const mapped = res.data.map((h) => ({
-          id: h.id,
-          name: h.title || h.name,
-          festivalName: h.title || h.festivalName || h.name,
-          date: h.holidayDate || h.date,
-          type: h.category || h.type || 'Public',
-          location: h.location || 'All Locations'
-        }));
-        setHolidays(mapped);
-      }
-      if (Array.isArray(reqs)) {
-        setLeaveEntries(reqs);
-      }
-    });
-    return () => { active = false; };
+    const syncHolidaysAndLeaves = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      return Promise.all([
+        apiClient.get('/v1/holidays').catch(() => null),
+        leaveService.getRequests().catch(() => null),
+      ]).then(([res, reqs]) => {
+        if (!active) return;
+        if (Array.isArray(res?.data)) {
+          const mapped = res.data.map((h) => ({
+            id: h.id,
+            name: h.title || h.name,
+            festivalName: h.title || h.festivalName || h.name,
+            date: h.holidayDate || h.date,
+            type: h.category || h.type || 'Public',
+            location: h.location || 'All Locations'
+          }));
+          setHolidays(mapped);
+        }
+        if (Array.isArray(reqs)) {
+          setLeaveEntries(reqs);
+        }
+      });
+    };
+
+    syncHolidaysAndLeaves();
+    const unsub = subscribeLiveSync(['holidays', 'leaves', 'state'], syncHolidaysAndLeaves);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const maxOptionalPicks = 2;
@@ -234,7 +243,7 @@ export function Holidays() {
               header: 'Festival / Holiday Name',
               key: 'name',
               render: (name, row) => (
-                <div className="space-y-1 min-w-[220px]">
+                <div className="space-y-1 sm:min-w-[220px]">
                   <div className="flex items-center gap-1.5">
                     <span className="text-base shrink-0">🎉</span>
                     <span className="font-bold text-ink text-[13px]">

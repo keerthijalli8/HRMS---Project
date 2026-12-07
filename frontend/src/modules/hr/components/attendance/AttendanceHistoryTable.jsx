@@ -170,7 +170,7 @@ export const AttendanceHistoryTable = ({
         </div>
 
         {/* Filter Controls */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
           {/* Date Range */}
           <Select
             size="sm"
@@ -179,7 +179,7 @@ export const AttendanceHistoryTable = ({
               setDateRangeFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-32"
+            className="w-full min-[420px]:w-32"
             ariaLabel="Filter by date range"
           >
             <option value="this_month">This Month</option>
@@ -196,7 +196,7 @@ export const AttendanceHistoryTable = ({
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-32"
+            className="w-full min-[420px]:w-32"
             ariaLabel="Filter by attendance status"
           >
             <option value="all">All Statuses</option>
@@ -215,7 +215,7 @@ export const AttendanceHistoryTable = ({
               setModeFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-28"
+            className="w-full min-[420px]:w-28"
             ariaLabel="Filter by work mode"
           >
             <option value="all">All Modes</option>
@@ -246,8 +246,114 @@ export const AttendanceHistoryTable = ({
         </div>
       </div>
 
-      {/* Responsive Table */}
-      <div className="overflow-x-auto rounded-2xl border border-line bg-surface/30">
+      {/* Mobile Card Stack (< 768px) */}
+      <div className="flex flex-col gap-2.5 md:hidden">
+        {paginatedData.length === 0 ? (
+          <div className="rounded-2xl border border-line bg-surface/30 py-10 text-center text-xs text-muted">
+            No attendance records found matching filters
+          </div>
+        ) : (
+          paginatedData.map((row) => {
+            const isEarlyOut = row.earlyOut || (row.status && row.status.toLowerCase().includes("early"));
+            const isMissed = row.isMissedCheckOut || row.status === "Missed Check Out";
+            const isPresent = row.status === "Present";
+            const isWfh = row.mode === "WFH" || row.status === "WFH";
+            const isHalfDay = row.status === "Half Day";
+            const inLocObj = row.inLoc || row.checkInLocation;
+            const outLocObj = row.outLoc || row.checkOutLocation;
+
+            return (
+              <div
+                key={`mob-${row.dateKey}`}
+                className={`rounded-2xl border border-line p-3.5 flex flex-col gap-2.5 text-xs ${
+                  isEarlyOut
+                    ? "bg-amber-500/5"
+                    : isMissed
+                    ? "bg-amber-400/5"
+                    : "bg-surface/40"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2 pb-2 border-b border-line/50">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-ink font-num">{row.formattedDate || row.dateKey}</div>
+                    <div className="text-[11px] text-muted">{row.weekdayShort || row.weekday} · {row.mode}</div>
+                  </div>
+                  <div className="shrink-0">
+                    {isEarlyOut ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 inline-block">
+                        Early Out
+                      </span>
+                    ) : isMissed ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/40 inline-block animate-pulse">
+                        Missed Out
+                      </span>
+                    ) : isHalfDay ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-500/15 text-orange-400 border border-orange-500/40 inline-block">
+                        Half Day
+                      </span>
+                    ) : isPresent || isWfh ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-good/15 text-good border border-good/40 inline-block">
+                        Present
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-bad/15 text-bad border border-bad/40 inline-block">
+                        {row.status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">Check In</div>
+                    <div className={row.checkIn !== "--" ? "text-good font-semibold font-num" : "text-muted"}>
+                      {row.checkIn}
+                    </div>
+                    {row.isLate && <div className="text-[10px] text-warn font-semibold">Late ({row.lateMinutes}m)</div>}
+                    {row.checkIn !== "--" && renderLocationDetails(inLocObj)}
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">Check Out</div>
+                    <div className={row.checkOut !== "--" ? (isEarlyOut ? "text-amber-400 font-semibold font-num" : "text-ink font-semibold font-num") : "text-muted"}>
+                      {row.checkOut}
+                    </div>
+                    {row.checkOut !== "--" && renderLocationDetails(outLocObj)}
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">Break</div>
+                    <div className="text-muted font-num">{row.breakDuration}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">Total Hours</div>
+                    <div className="text-ink font-semibold font-num">{row.totalHours}</div>
+                  </div>
+                </div>
+
+                {(isMissed || (isEarlyOut && row.earlyReason) || row.isEdited) && (
+                  <div className="pt-2 border-t border-line/40 flex items-center justify-between gap-2">
+                    {isMissed ? (
+                      <button
+                        type="button"
+                        onClick={() => onRequestRegularization?.(row.dateKey)}
+                        className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-warn text-bg font-bold text-xs hover:opacity-90 active:scale-95 transition shadow-sm cursor-pointer"
+                      >
+                        Regularize
+                      </button>
+                    ) : isEarlyOut && row.earlyReason ? (
+                      <span className="text-[11px] text-muted italic">{row.earlyReason}</span>
+                    ) : (
+                      <span className="text-[10.5px] text-accent font-semibold">Edited</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop / Tablet Table (>= 768px) */}
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-line bg-surface/30">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="border-b border-line text-muted uppercase text-[10.5px] tracking-wider font-semibold bg-surface2/50">
@@ -403,7 +509,7 @@ export const AttendanceHistoryTable = ({
 
       {/* Pagination Controls */}
       {sortedData.length > pageSize && (
-        <div className="flex items-center justify-between px-2 pt-2 text-xs text-muted">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-2 pt-2 text-xs text-muted">
           <div>
             Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, sortedData.length)} of {sortedData.length} records
           </div>

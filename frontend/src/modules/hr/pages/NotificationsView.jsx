@@ -522,6 +522,15 @@ export const NotificationsView = ({
 
                 )}
 
+                {notif.type === "announcement" && (
+
+                  <span className="hn-action">
+                    View Announcement
+                    <span>&rarr;</span>
+                  </span>
+
+                )}
+
               </div>
 
             </button>

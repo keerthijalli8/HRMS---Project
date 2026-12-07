@@ -27,6 +27,7 @@ import { Avatar } from '../components/Avatar.jsx';
 import { Drawer } from '../components/Drawer.jsx';
 import { Table } from '../components/Table.jsx';
 import { taskService } from '../services/taskService.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { formatDate } from '../utils/format.js';
 
 const STATUS_COLUMNS = ['To do', 'In progress', 'In review', 'Done'];
@@ -61,6 +62,7 @@ export function Tasks() {
 
   useEffect(() => {
     loadTasks();
+    return subscribeLiveSync(['tasks', 'state'], loadTasks);
   }, []);
 
   const openTaskDetail = (task) => {
@@ -159,7 +161,7 @@ export function Tasks() {
   return (
     <div className="space-y-6">
       {/* 1. TASKSUM TILES (Section 14) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-[var(--gap)]">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-[var(--gap)]">
         <KpiTile label="Assigned Tasks" value="12" delta="Total" subtext="active queue" icon={CheckSquare} />
         <KpiTile label="In Progress" value="4" delta="Active now" isPositive={true} subtext="sprint focus" icon={Clock} />
         <KpiTile label="In Review" value="2" delta="Manager review" subtext="awaiting check" icon={User} />
@@ -168,17 +170,17 @@ export function Tasks() {
       </div>
 
       {/* 2. FILTER & VIEW BAR */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[280px]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap flex-1 min-w-0 w-full">
           {/* Search */}
-          <div className="relative">
+          <div className="relative w-full sm:w-44">
             <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.8} />
             <input
               type="text"
               placeholder="Search tasks..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-full bg-surface2/60 border border-line text-xs text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent w-44"
+              className="pl-8 pr-3 py-1.5 rounded-full bg-surface2/60 border border-line text-xs text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent w-full"
             />
           </div>
 
@@ -186,7 +188,7 @@ export function Tasks() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-surface2/60 border border-line rounded-full px-3 py-1.5 text-xs text-ink focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto bg-surface2/60 border border-line rounded-full px-3 py-1.5 text-xs text-ink focus:outline-none cursor-pointer"
           >
             <option value="All" className="bg-[#0b1f2b] text-ink">All Statuses</option>
             <option value="To do" className="bg-[#0b1f2b] text-ink">To do</option>
@@ -199,7 +201,7 @@ export function Tasks() {
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="bg-surface2/60 border border-line rounded-full px-3 py-1.5 text-xs text-ink focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto bg-surface2/60 border border-line rounded-full px-3 py-1.5 text-xs text-ink focus:outline-none cursor-pointer"
           >
             <option value="All" className="bg-[#0b1f2b] text-ink">All Priorities</option>
             <option value="Urgent" className="bg-[#0b1f2b] text-ink">Urgent</option>
@@ -211,11 +213,10 @@ export function Tasks() {
           {/* Due this week pill */}
           <button
             onClick={() => setDueThisWeekOnly(!dueThisWeekOnly)}
-            className={`px-3 py-1.5 rounded-full text-xs border transition-all ${
-              dueThisWeekOnly
-                ? 'bg-accent text-on-accent border-accent font-semibold'
-                : 'bg-surface2/60 border-line text-muted hover:text-ink'
-            }`}
+            className={`px-3 py-1.5 rounded-full text-xs border transition-all ${dueThisWeekOnly
+              ? 'bg-accent text-on-accent border-accent font-semibold'
+              : 'bg-surface2/60 border-line text-muted hover:text-ink'
+              }`}
           >
             Due this week only
           </button>
@@ -225,17 +226,15 @@ export function Tasks() {
         <div className="flex items-center rounded-full border border-line bg-surface2/60 p-0.5 text-xs">
           <button
             onClick={() => setViewMode('board')}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-medium ${
-              viewMode === 'board' ? 'bg-accent text-on-accent' : 'text-muted'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-medium ${viewMode === 'board' ? 'bg-accent text-on-accent' : 'text-muted'
+              }`}
           >
             <Columns className="w-3.5 h-3.5" strokeWidth={1.8} /> Board
           </button>
           <button
             onClick={() => setViewMode('list')}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-medium ${
-              viewMode === 'list' ? 'bg-accent text-on-accent' : 'text-muted'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-medium ${viewMode === 'list' ? 'bg-accent text-on-accent' : 'text-muted'
+              }`}
           >
             <List className="w-3.5 h-3.5" strokeWidth={1.8} /> List
           </button>
@@ -276,8 +275,8 @@ export function Tasks() {
                             task.priority === 'Urgent'
                               ? 'bad'
                               : task.priority === 'High'
-                              ? 'warn'
-                              : 'default'
+                                ? 'warn'
+                                : 'default'
                           }
                         >
                           {task.priority}
@@ -547,7 +546,7 @@ export function Tasks() {
                 ))}
               </div>
 
-              <form onSubmit={handleAddComment} className="flex gap-2">
+              <form onSubmit={handleAddComment} className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   placeholder="Add a comment..."
@@ -555,7 +554,7 @@ export function Tasks() {
                   onChange={(e) => setCommentText(e.target.value)}
                   className="flex-1 bg-surface2 border border-line rounded-tpl px-3 py-1.5 text-xs text-ink focus:outline-none"
                 />
-                <SecondaryButton type="submit" size="sm">
+                <SecondaryButton type="submit" size="sm" className="w-full sm:w-auto">
                   Send
                 </SecondaryButton>
               </form>

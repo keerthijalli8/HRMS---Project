@@ -10,7 +10,7 @@
   padding: 55px;
   box-sizing: border-box;
   color: #eaf5f3;
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-primary);
 }
 
 /* HEADER */
@@ -33,8 +33,8 @@
 .mod-admin .leaves-header h1 {
   margin: 12px 0 7px;
   color: #f0f8f7;
-  font-family: "Syne", sans-serif;
-  font-size: 30px;
+  font-family: var(--font-primary);
+  font-size: clamp(18px, 2.2vw, 24px);
 }
 
 .mod-admin .leaves-header p {
@@ -94,45 +94,69 @@
 }
 
 .mod-admin .leaves-stat-icon.mint {
-  color: #6ee1c1;
-  background: #214d4b;
+  color: #5eead4;
+  background: rgba(20, 184, 166, 0.16);
 }
 
 .mod-admin .leaves-stat-icon.orange {
-  color: #ffb675;
-  background: #493f36;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
 }
 
 .mod-admin .leaves-stat-icon.blue {
-  color: #80bfff;
-  background: #24485b;
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.16);
 }
 
 .mod-admin .leaves-stat-icon.purple {
-  color: #c5a4ff;
-  background: #3b3659;
+  color: #a78bfa;
+  background: rgba(139, 92, 246, 0.16);
+}
+
+:root[data-theme="light"] .mod-admin .leaves-stat-icon.mint,
+html.light .mod-admin .leaves-stat-icon.mint {
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.12);
+}
+
+:root[data-theme="light"] .mod-admin .leaves-stat-icon.orange,
+html.light .mod-admin .leaves-stat-icon.orange {
+  color: #b45309;
+  background: rgba(217, 119, 6, 0.12);
+}
+
+:root[data-theme="light"] .mod-admin .leaves-stat-icon.blue,
+html.light .mod-admin .leaves-stat-icon.blue {
+  color: #1d4ed8;
+  background: rgba(37, 99, 235, 0.12);
+}
+
+:root[data-theme="light"] .mod-admin .leaves-stat-icon.purple,
+html.light .mod-admin .leaves-stat-icon.purple {
+  color: #6d28d9;
+  background: rgba(124, 58, 237, 0.12);
 }
 
 .mod-admin .leaves-stat-card p {
   margin: 16px 0 7px;
-  color: #94aeac;
+  color: var(--muted);
   font-size: 12px;
+  font-weight: 600;
 }
 .mod-admin .leaves-header-actions { display: flex; align-items: center; gap: 10px; }
-.mod-admin .leaves-back-button { display: flex; align-items: center; gap: 7px; border: 1px solid rgba(114, 230, 193, 0.28); border-radius: 9px; background: rgba(114, 230, 193, 0.08); color: #b9f8e5; padding: 9px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
-.mod-admin .leaves-back-button:hover { background: rgba(114, 230, 193, 0.17); }
 
 .mod-admin .leaves-stat-card h2 {
   margin: 0;
-  color: #f0f8f7;
-  font-family: "Syne", sans-serif;
-  font-size: 30px;
+  color: var(--ink);
+  font-family: var(--font-primary);
+  font-size: clamp(22px, 2.3vw, 30px);
+  font-variant-numeric: tabular-nums;
 }
 
 .mod-admin .leaves-stat-card > span {
   display: block;
   margin-top: 8px;
-  color: #789795;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -153,7 +177,7 @@
 .mod-admin .leaves-table-heading h2 {
   margin: 0;
   color: #eaf5f3;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 18px;
 }
 

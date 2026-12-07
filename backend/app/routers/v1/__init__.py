@@ -23,6 +23,7 @@ from app.routers.v1.recruitment import router as recruitment_router
 from app.routers.v1.settings import router as settings_router
 from app.routers.v1.shifts import router as shifts_router
 from app.routers.v1.support_audit import router as support_audit_router
+from app.routers.v1.sync import router as sync_router
 from app.routers.v1.tasks import router as tasks_router
 from app.routers.v1.workspace import router as workspace_router
 
@@ -50,3 +51,4 @@ router.include_router(billing_router)
 router.include_router(platform_router)
 router.include_router(admin_ops_router)
 router.include_router(workspace_router)
+router.include_router(sync_router)

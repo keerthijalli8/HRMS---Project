@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { downloadPdf } from "../../utils/pdfDownload";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import {
@@ -352,49 +353,57 @@ export default function OrganizationDetails() {
   const [selectedOrganization, setSelectedOrganization] = useState(null); const [editingOrganization, setEditingOrganization] = useState(null); const [organizationFormState, setOrganizationFormState] = useState({}); const [relatedOrganizationId, setRelatedOrganizationId] = useState(null); const [toast, setToast] = useState("");
   useEffect(() => localStorage.setItem("hrms-branches", JSON.stringify(branches)), [branches]); useEffect(() => localStorage.setItem("hrms-departments", JSON.stringify(departments)), [departments]);
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    Promise.all([
-      apiClient.get("/v1/organization").catch(() => null),
-      apiClient.get("/v1/tenants").catch(() => null),
-      apiClient.get("/v1/departments").catch(() => null),
-    ]).then(([orgRes, tenRes, deptRes]) => {
-      if (!active) return;
-      const orgData = orgRes?.data;
-      const tenantsList = Array.isArray(tenRes?.data) ? tenRes.data : [];
-      if (tenantsList.length) {
-        setTenantRecords(tenantsList.map((t) => ({
-          id: t.id,
-          name: t.name,
-          industry: "Technology / HRMS",
-          contact: orgData?.config?.legalName || "Administrator",
-          contactPerson: orgData?.config?.legalName || "Administrator",
-          email: orgData?.config?.email || `admin@${t.domain || "technomold.com"}`,
-          phone: orgData?.config?.phone || "+91 80 4000 0000",
-          website: t.domain || orgData?.domain || "",
-          location: orgData?.config?.locations?.[0] || "Hyderabad, India",
-          address: orgData?.config?.locations?.[0] || "Hyderabad, India",
-          plan: t.planName || "Enterprise",
-          status: t.status || "Active",
-        })));
-      }
-      const dbDepts = Array.isArray(deptRes?.data) ? deptRes.data : [];
-      if (dbDepts.length) {
-        setDepartments(dbDepts.map((d) => ({
-          id: d.id,
-          tenantId: tenantsList[0]?.id || orgData?.id || "TEN-001",
-          orgId: tenantsList[0]?.id || orgData?.id || "TEN-001",
-          name: d.name,
-          code: d.code,
-          head: d.headName || "Unassigned",
-          employees: 0,
-          status: d.status || "Active",
-          description: d.description || "",
-        })));
-      }
-    });
-    return () => { active = false; };
+    const syncOrgDetails = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      return Promise.all([
+        apiClient.get("/v1/organization").catch(() => null),
+        apiClient.get("/v1/tenants").catch(() => null),
+        apiClient.get("/v1/departments").catch(() => null),
+      ]).then(([orgRes, tenRes, deptRes]) => {
+        if (!active) return;
+        const orgData = orgRes?.data;
+        const tenantsList = Array.isArray(tenRes?.data) ? tenRes.data : [];
+        if (tenantsList.length) {
+          setTenantRecords(tenantsList.map((t) => ({
+            id: t.id,
+            name: t.name,
+            industry: "Technology / HRMS",
+            contact: orgData?.config?.legalName || "Administrator",
+            contactPerson: orgData?.config?.legalName || "Administrator",
+            email: orgData?.config?.email || `admin@${t.domain || "technomold.com"}`,
+            phone: orgData?.config?.phone || "+91 80 4000 0000",
+            website: t.domain || orgData?.domain || "",
+            location: orgData?.config?.locations?.[0] || "Hyderabad, India",
+            address: orgData?.config?.locations?.[0] || "Hyderabad, India",
+            plan: t.planName || "Enterprise",
+            status: t.status || "Active",
+          })));
+        }
+        const dbDepts = Array.isArray(deptRes?.data) ? deptRes.data : [];
+        if (dbDepts.length) {
+          setDepartments(dbDepts.map((d) => ({
+            id: d.id,
+            tenantId: tenantsList[0]?.id || orgData?.id || "TEN-001",
+            orgId: tenantsList[0]?.id || orgData?.id || "TEN-001",
+            name: d.name,
+            code: d.code,
+            head: d.headName || "Unassigned",
+            employees: 0,
+            status: d.status || "Active",
+            description: d.description || "",
+          })));
+        }
+      });
+    };
+
+    syncOrgDetails();
+    const unsub = subscribeLiveSync(["tenants", "organization", "departments", "state"], syncOrgDetails);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
   useEffect(() => {
     const refreshTenants = () => {

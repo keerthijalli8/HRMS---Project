@@ -1,4 +1,5 @@
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { notifyLeaveUpdated } from '../../employee/services/leaveService.js';
 import {
   prepareAttendanceCorrection,
   commitAttendanceCorrection
@@ -58,7 +59,10 @@ const STORAGE_KEYS = {
   MY_LEAVES: 'technomold_teamlead_my_leave_requests',
   LEAVE_MIGRATION: 'technomold_teamlead_leave_migration_v3',
   NOTIFICATION_READS: 'technomold_teamlead_notification_reads',
-  NOTIFICATION_EVENTS: 'technomold_teamlead_notification_events'
+  NOTIFICATION_EVENTS: 'technomold_teamlead_notification_events',
+  ANNOUNCEMENTS: 'technomold_teamlead_announcements',
+  SERVER_NOTIFICATIONS: 'technomold_teamlead_server_notifications',
+  HOLIDAYS: 'technomold_teamlead_holidays'
 };
 
 const APPROVAL_SYNC_EVENT =
@@ -1154,7 +1158,7 @@ export const syncTeamLeadFromApi = async (user = null) => {
   const token = getStoredToken();
   if (!token || token.startsWith('hrms-test-only:')) return false;
   try {
-    const [empRes, taskRes, leaveRes, regRes, attRes, projRes, tsRes] = await Promise.all([
+    const [empRes, taskRes, leaveRes, regRes, attRes, projRes, tsRes, annRes, notifRes, holRes] = await Promise.all([
       apiClient.get('/v1/employees'),
       apiClient.get('/v1/tasks'),
       apiClient.get('/v1/leaves'),
@@ -1162,7 +1166,70 @@ export const syncTeamLeadFromApi = async (user = null) => {
       apiClient.get('/v1/attendance').catch(() => null),
       apiClient.get('/v1/projects').catch(() => null),
       apiClient.get('/v1/timesheets').catch(() => null),
+      apiClient.get('/v1/announcements').catch(() => null),
+      apiClient.get('/v1/notifications').catch(() => null),
+      apiClient.get('/v1/holidays').catch(() => null),
     ]);
+
+    const dbAnnouncements = Array.isArray(annRes?.data) ? annRes.data : [];
+    const nowMs = Date.now();
+    const publishedAnnouncements = dbAnnouncements
+      .filter((a) => {
+        const st = String(a.status || 'Published').toLowerCase();
+        if (st === 'draft' || st === 'drafts' || st === 'archived') return false;
+        if (st === 'scheduled' && a.publishAt) {
+          const ts = Date.parse(a.publishAt);
+          return !Number.isNaN(ts) && ts <= nowMs;
+        }
+        return true;
+      })
+      .map((a) => ({
+        id: String(a.id),
+        type: 'announcement',
+        title: a.title,
+        body: a.message || a.content || '',
+        priority: a.priority || 'Normal',
+        category: a.category || 'Announcement',
+        postedAt: a.publishAt || a.createdAt || new Date().toISOString(),
+        author: a.createdBy || 'Manager / HR',
+        department: a.category || 'Company Broadcast',
+        audience: 'company',
+      }));
+    writeStorage(STORAGE_KEYS.ANNOUNCEMENTS, publishedAnnouncements);
+
+    const dbServerNotifications = Array.isArray(notifRes?.data) ? notifRes.data : [];
+    const mappedServerNotifs = dbServerNotifications.map((n) => ({
+      id: String(n.id),
+      type:
+        String(n.category || '').toLowerCase() === 'announcement'
+          ? 'announcement'
+          : String(n.category || '').toLowerCase() === 'leave'
+          ? 'leave'
+          : 'work',
+      title: n.title,
+      body: n.message || n.desc || '',
+      priority: n.meta?.priority || 'Normal',
+      postedAt: n.createdAt || new Date().toISOString(),
+      author: n.meta?.reviewedByName || 'HR & Manager',
+      department: n.category || 'System',
+      audience: 'company',
+      announcementId: n.meta?.announcementId ? String(n.meta.announcementId) : undefined,
+      meta: n.meta || {},
+    }));
+    writeStorage(STORAGE_KEYS.SERVER_NOTIFICATIONS, mappedServerNotifs);
+
+    const dbHolidays = Array.isArray(holRes?.data) ? holRes.data : [];
+    if (dbHolidays.length) {
+      writeStorage(
+        STORAGE_KEYS.HOLIDAYS,
+        dbHolidays.map((h) => ({
+          id: h.id,
+          name: h.title || h.name || h.festivalName,
+          type: h.category || h.type || 'Public Holiday',
+          date: h.holidayDate || h.date,
+        }))
+      );
+    }
     const dbEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
     const empNameMap = new Map(dbEmployees.map((e) => [e.id, e.name]));
     const empDeptMap = new Map(dbEmployees.map((e) => [e.id, e.department || 'Engineering']));
@@ -1211,16 +1278,31 @@ export const syncTeamLeadFromApi = async (user = null) => {
       const checkInTime = toIso(a.workDate, a.checkIn);
       const checkOutTime = a.checkOut ? toIso(a.workDate, a.checkOut) : null;
       const modeRaw = String(a.workMode || 'office').toLowerCase();
+      const existingRec = readStorage(`technomold_teamlead_attendance_${a.employeeId}_${a.workDate}`, null);
+      const serverBreaks = Array.isArray(a.breaks)
+        ? a.breaks.map((b) => ({
+            ...b,
+            start: toIso(a.workDate, b.startIso || b.start) || b.startIso || b.start,
+            end: b.end ? (toIso(a.workDate, b.endIso || b.end) || b.endIso || b.end) : null,
+          }))
+        : [];
+      const resolvedBreaks = serverBreaks.length > 0 ? serverBreaks : safeArray(existingRec?.breaks);
+      const openServerBreak = a.activeBreak || serverBreaks.find((b) => b && !b.end) || null;
+      const breakStartTime = openServerBreak
+        ? Date.parse(toIso(a.workDate, openServerBreak.startIso || openServerBreak.start) || '') || existingRec?.breakStartTime || Date.now()
+        : (serverBreaks.length > 0 ? null : (existingRec?.breakStartTime || null));
       const recObj = {
+        ...(existingRec || {}),
         dateKey: a.workDate,
         employeeId: a.employeeId,
         employeeName: empNameMap.get(a.employeeId) || a.employeeId,
         checkInTime,
         checkOutTime,
         workMode: modeRaw === 'wfh' || modeRaw === 'remote' ? 'WFH' : 'Office',
-        status: a.status || (checkOutTime ? 'Checked Out' : 'Checked In'),
+        status: checkOutTime ? 'Checked Out' : breakStartTime ? 'On Break' : (a.status || 'Checked In'),
         locationLabel: a.location?.address || (modeRaw === 'wfh' ? 'Remote' : 'Office'),
-        breaks: [],
+        breaks: resolvedBreaks,
+        breakStartTime,
         updatedAt: Date.now(),
       };
       writeStorage(`technomold_teamlead_attendance_${a.employeeId}_${a.workDate}`, recObj);
@@ -2051,11 +2133,15 @@ export const approvalService = {
       const token = getStoredToken();
       if (token && !token.startsWith('hrms-test-only:')) {
         const mappedStatus = decision === 'approved' ? 'Approved' : 'Rejected';
-        if (String(id).startsWith('LV_')) {
+        if (String(id).toUpperCase().startsWith('LV_')) {
           apiClient.patch(`/v1/leaves/${encodeURIComponent(id)}/review`, {
             status: mappedStatus,
             comment: comment || mappedStatus,
-          }).catch(() => {});
+          })
+            .then(() => {
+              notifyLeaveUpdated({ id, status: mappedStatus });
+            })
+            .catch(() => {});
         } else if (String(id).startsWith('REG_')) {
           apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(id)}`, {
             status: mappedStatus,
@@ -6125,18 +6211,22 @@ export const notificationService = {
         members
       );
 
-    const announcements =
-      initialAnnouncements.filter(item =>
+    const serverAnnouncements = getStoredList(STORAGE_KEYS.ANNOUNCEMENTS, []);
+    const serverNotificationItems = getStoredList(STORAGE_KEYS.SERVER_NOTIFICATIONS, []);
+    const announcements = [
+      ...serverAnnouncements,
+      ...initialAnnouncements.filter(item =>
         item.audience === 'company' ||
         isSuperAdminUser(user) ||
         sameId(
           item.teamLeadId,
           teamLeadId
         )
-      ).map(item => ({
-        ...item,
-        read: false
-      }));
+      )
+    ].map(item => ({
+      ...item,
+      read: false
+    }));
 
     const activities =
       recentTeamActivities.filter(item =>
@@ -6348,6 +6438,7 @@ export const notificationService = {
     const readIds = getNotificationReadIds(user);
 
     const notifications = [
+      ...serverNotificationItems,
       ...announcements,
       ...activities,
       ...taskNotifications,
@@ -6357,14 +6448,28 @@ export const notificationService = {
       ...events
     ];
 
-    const uniqueNotifications = Array.from(
-      new Map(
-        notifications.map(item => [
-          String(item.id),
-          item
-        ])
-      ).values()
-    );
+    const seenAnnIds = new Set();
+    const seenAnnSigs = new Set();
+    const uniqueById = new Map();
+    notifications.forEach((item) => {
+      if (!item) return;
+      const idKey = String(item.id);
+      const annId =
+        item.announcementId ||
+        item.meta?.announcementId ||
+        (item.type === 'announcement' ? idKey : '');
+      const sig =
+        item.type === 'announcement'
+          ? `${String(item.title || '').trim().toLowerCase()}::${String(item.body || item.message || '').trim().toLowerCase()}`
+          : '';
+      if (annId && seenAnnIds.has(String(annId))) return;
+      if (sig && seenAnnSigs.has(sig)) return;
+      if (uniqueById.has(idKey)) return;
+      uniqueById.set(idKey, item);
+      if (annId) seenAnnIds.add(String(annId));
+      if (sig) seenAnnSigs.add(sig);
+    });
+    const uniqueNotifications = Array.from(uniqueById.values());
 
     return uniqueNotifications
       .map(item => ({

@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { BrandLogo } from '../../../../components/BrandLogo.jsx';
+import { DashboardSwitcher } from '../../../../components/DashboardSwitcher.jsx';
+import { X } from 'lucide-react';
 
 import {
   Clock,
@@ -109,25 +111,17 @@ const teamLeadNavItems = [
 // ============================================================
 
 const BODY_FONT =
-  "var(--font-body, 'Manrope', sans-serif)";
+  "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
 
 const DATA_FONT =
-  "var(--font-data, 'Manrope', monospace)";
+  "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
 
 const menuTextStyle = {
   fontFamily: BODY_FONT,
-  fontSize: '13px',
+  fontSize: '14px',
   fontWeight: 500,
   lineHeight: '19px',
   letterSpacing: '0'
-};
-
-const portalLabelStyle = {
-  fontFamily: DATA_FONT,
-  fontSize: '10px',
-  fontWeight: 600,
-  lineHeight: '18px',
-  letterSpacing: '0.7px'
 };
 
 const sectionLabelStyle = {
@@ -147,18 +141,19 @@ const menuItemClass = `
   flex
   w-full
   min-h-[44px]
+  lg:min-h-0
   items-center
-  gap-3
-  rounded-xl
+  gap-2.5
+  rounded-full
   border
-  px-3
-  py-2.5
+  px-[14px]
+  py-[11px]
   text-left
   font-body
   text-navigation
-  font-normal
+  font-medium
   transition-all
-  duration-200
+  duration-150
   focus-visible:outline-none
   focus-visible:ring-2
   focus-visible:ring-[#6ee7d080]
@@ -168,7 +163,7 @@ const menuItemClass = `
 // ATTENDANCE SUBMENU
 // ============================================================
 
-const AttendanceNavGroup = ({ item }) => {
+const AttendanceNavGroup = ({ item, onNavigate, isTabletCompact = false }) => {
 
   const location = useLocation();
 
@@ -202,54 +197,31 @@ const AttendanceNavGroup = ({ item }) => {
         type="button"
         aria-expanded={expanded}
         aria-controls={`submenu-${item.path.replace(/\W/g, "-")}`}
+        title={item.label}
+        aria-label={item.label}
         onClick={() =>
           setExpanded(previous => !previous)
         }
         className={`
           ${menuItemClass}
+          ${isTabletCompact ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''}
           ${
             isActive
-              ? 'backdrop-blur-md'
-              : 'hover:bg-surface2/60'
+              ? 'bg-surface2 text-ink border-line shadow-sm'
+              : 'bg-transparent text-muted hover:text-ink hover:bg-surface2/60 border-transparent'
           }
         `}
-        style={{
-          ...menuTextStyle,
-
-          fontWeight:
-            isActive ? 500 : 400,
-
-          color:
-            isActive
-              ? 'var(--ink, #ecfbf8)'
-              : 'var(--muted, #9db9bb)',
-
-          backgroundColor:
-            isActive
-              ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
-              : 'transparent',
-
-          borderColor:
-            isActive
-              ? 'color-mix(in srgb, var(--accent) 24%, transparent)'
-              : 'transparent'
-        }}
+        style={menuTextStyle}
       >
 
         <Icon
-          size={19}
-          strokeWidth={1.7}
+          size={16}
+          strokeWidth={1.8}
           className="shrink-0"
-          style={{
-            color:
-              isActive
-                ? 'var(--accent, #6ee7d0)'
-                : 'var(--muted, #9db9bb)'
-          }}
           aria-hidden="true"
         />
 
-        <span className="min-w-0 flex-1">
+        <span className={`min-w-0 flex-1 ${isTabletCompact ? 'md:hidden lg:inline' : ''}`}>
           {item.label}
         </span>
 
@@ -265,6 +237,7 @@ const AttendanceNavGroup = ({ item }) => {
           aria-hidden="true"
           className={`
             shrink-0 transition-transform
+            ${isTabletCompact ? 'md:hidden lg:inline-block' : ''}
             ${expanded ? 'rotate-180' : ''}
           `}
         >
@@ -279,10 +252,11 @@ const AttendanceNavGroup = ({ item }) => {
 
         <div
           id={`submenu-${item.path.replace(/\W/g, "-")}`}
-          className="
+          className={`
             ml-6 space-y-1 border-l
             border-line/50 pl-3
-          "
+            ${isTabletCompact ? 'md:ml-1 md:pl-1.5 lg:ml-6 lg:pl-3' : ''}
+          `}
         >
 
           {item.children.map(child => (
@@ -291,20 +265,25 @@ const AttendanceNavGroup = ({ item }) => {
               key={child.path}
               to={child.path}
               end
+              title={child.label}
+              aria-label={child.label}
+              onClick={() => onNavigate?.()}
               className={({ isActive }) => `
                 flex min-h-[38px]
                 items-center gap-2
-                rounded-lg border px-3 py-2
-                transition
+                rounded-full border px-3.5 py-2
+                transition-all duration-150
+                ${isTabletCompact ? 'md:justify-center md:px-1.5 lg:justify-start lg:px-3.5' : ''}
                 ${
                   isActive
-                    ? 'border-accent/20 bg-accent/10 text-accent'
-                    : 'border-transparent text-muted hover:bg-surface2/60 hover:text-ink'
+                    ? 'border-line bg-surface2 text-ink shadow-sm'
+                    : 'bg-transparent border-transparent text-muted hover:bg-surface2/60 hover:text-ink'
                 }
               `}
               style={{
                 ...menuTextStyle,
-                fontSize: '14px'
+                fontSize: '13px',
+                fontWeight: 400
               }}
             >
 
@@ -316,7 +295,9 @@ const AttendanceNavGroup = ({ item }) => {
                 "
               />
 
-              {child.label}
+              <span className={isTabletCompact ? 'md:hidden lg:inline' : ''}>
+                {child.label}
+              </span>
 
             </NavLink>
 
@@ -339,8 +320,17 @@ const AttendanceNavGroup = ({ item }) => {
 
 export const Sidebar = ({
   onOpenHelpModal,
-  allowedRoles = []
+  allowedRoles = [],
+  mobileOpen = false,
+  onClose
 }) => {
+  const closeBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      closeBtnRef.current?.focus();
+    }
+  }, [mobileOpen]);
 
   const authorizedRoles =
     Array.isArray(allowedRoles)
@@ -359,320 +349,240 @@ export const Sidebar = ({
   // SIDEBAR UI
   // ==========================================================
 
-  return (
-
-    <aside
-      className="
-        w-full
-        md:w-[var(--rail,236px)]
-        md:shrink-0
-        flex
-        flex-col
-        h-auto
-        md:h-screen
-        md:sticky
-        md:top-0
-        border-r
-        z-40
-        select-none
-        font-body
-      "
-      style={{
-        fontFamily: BODY_FONT,
-        backgroundColor: 'transparent',
-        borderColor: 'var(--line)'
-      }}
-    >
-
+  const renderSidebarBody = (isMobileDrawer = false) => (
+    <>
       {/* COMPANY LOGO */}
-
-      <div className="shrink-0 px-4 pt-3 pb-2">
-
-        <BrandLogo
-          className="block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none"
-        />
-
-        {/* TEAM LEAD PORTAL LABEL */}
-
-        <div className="mt-2">
-
-          <span
-            className="
-              font-data
-              text-[11px]
-              font-bold
-              uppercase
-              tracking-wider
-            "
-            style={{
-              ...portalLabelStyle,
-              color: 'var(--accent, #6ee7d0)'
-            }}
-          >
-
-            {isAuthorizedRole
-              ? 'TEAM LEAD PORTAL'
-              : 'ACCESS RESTRICTED'}
-
-          </span>
-
+      <div className={`shrink-0 px-3 lg:px-4 pt-3 pb-2 ${isMobileDrawer ? 'flex items-center justify-between gap-2 border-b border-line/40' : ''}`}>
+        <div className="min-w-0 flex flex-col items-center lg:items-start">
+          <BrandLogo
+            className={`${isMobileDrawer ? 'block w-[165px] h-[38px]' : 'hidden lg:block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)]'} max-w-full object-contain select-none`}
+          />
+          {!isMobileDrawer && (
+            <div
+              className="flex lg:hidden w-10 h-10 rounded-xl bg-accent/15 border border-accent/40 items-center justify-center font-display font-bold text-accent text-sm"
+              title="Technomold Team Lead Portal"
+            >
+              TM
+            </div>
+          )}
         </div>
 
+        {isMobileDrawer && (
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={() => onClose?.()}
+            aria-label="Close navigation menu"
+            className="w-11 h-11 rounded-xl bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* SIDEBAR SEPARATOR */}
-
-      <div
-        className="mx-4 shrink-0"
-        style={{
-          borderTop:
-            '1px solid var(--line)'
-        }}
-      />
+      {!isMobileDrawer && (
+        <div
+          className="mx-3 lg:mx-4 shrink-0"
+          style={{ borderTop: '1px solid var(--line)' }}
+        />
+      )}
 
       {/* MAIN NAVIGATION */}
-
       <nav
-        aria-label="Team Lead navigation"
+        aria-label={isMobileDrawer ? 'Team Lead mobile navigation' : 'Team Lead navigation'}
         className="
           flex-1
           min-h-0
-          max-h-[420px]
-          md:max-h-none
           overflow-y-auto
-          px-3
-          pt-4
+          overscroll-contain
+          px-2 lg:px-3
+          pt-3 lg:pt-4
           pb-4
           font-body
         "
       >
-
-        
-
         {/* TEAM LEAD NAVIGATION ITEMS */}
-
         <div className="space-y-1">
-
           {navItems.map(item => {
-
             if (Array.isArray(item.children)) {
-
               return (
-
                 <AttendanceNavGroup
                   key={item.path}
                   item={item}
+                  isTabletCompact={!isMobileDrawer}
+                  onNavigate={() => onClose?.()}
                 />
-
               );
-
             }
 
             const Icon = item.icon;
 
             return (
-
               <NavLink
                 key={item.path}
                 to={item.path}
                 end
+                title={item.label}
+                aria-label={item.label}
+                onClick={() => onClose?.()}
                 className={({ isActive }) => `
                   ${menuItemClass}
-
+                  ${!isMobileDrawer ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''}
                   ${
                     isActive
-                      ? 'backdrop-blur-md'
-                      : 'hover:bg-surface2/60'}
+                      ? 'bg-surface2 text-ink border-line shadow-sm'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-surface2/60 border-transparent'}
                 `}
-                style={({ isActive }) => ({
-                  ...menuTextStyle,
-
-                  fontWeight:
-                    isActive ? 500 : 400,
-
-                  color:
-                    isActive
-                      ? 'var(--ink, #ecfbf8)'
-                      : 'var(--muted, #9db9bb)',
-
-                  backgroundColor:
-                    isActive
-                      ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
-                      : undefined,
-
-                  borderColor:
-                    isActive
-                      ? 'color-mix(in srgb, var(--accent) 24%, transparent)'
-                      : 'transparent'
-                })}
+                style={menuTextStyle}
               >
-
-                {({ isActive }) => (
-
+                {() => (
                   <>
-
                     <Icon
-                      size={19}
-                      strokeWidth={1.7}
+                      size={16}
+                      strokeWidth={1.8}
                       className="shrink-0"
-                      style={{
-                        color:
-                          isActive
-                            ? 'var(--accent, #6ee7d0)'
-                            : 'var(--muted, #9db9bb)'
-                      }}
                       aria-hidden="true"
                     />
-
                     <span
-                      className="
-                        min-w-0
-                        font-body
-                        text-navigation
-                        leading-snug
-                      "
-                      style={{
-                        ...menuTextStyle,
-                        fontWeight:
-                          isActive ? 500 : 400
-                      }}
+                      className={`min-w-0 font-body text-navigation leading-snug ${!isMobileDrawer ? 'md:hidden lg:inline' : ''}`}
+                      style={menuTextStyle}
                     >
-
                       {item.label}
-
                     </span>
-
                   </>
-
                 )}
-
               </NavLink>
-
             );
-
           })}
-
         </div>
 
         {/* HELP AND SUPPORT */}
-
         {isAuthorizedRole && (
-
           <div className="mt-2">
-
             <div
               className="mx-2 mb-3"
-              style={{
-                borderTop:
-                  '1px solid var(--line)'
-              }}
+              style={{ borderTop: '1px solid var(--line)' }}
             />
-
-            <div className="px-3 pb-2">
-
+            <div className={`px-3 pb-2 ${!isMobileDrawer ? 'hidden lg:block' : ''}`}>
               <span
-                className="
-                  font-body
-                  text-[11px]
-                  font-semibold
-                  uppercase
-                  tracking-wider
-                  text-muted
-                "
+                className="font-body text-[11px] font-semibold uppercase tracking-wider text-muted"
                 style={sectionLabelStyle}
               >
-
                 Support
-
               </span>
-
             </div>
 
             <button
               type="button"
-              onClick={onOpenHelpModal}
+              title="Help & Support"
+              aria-label="Help & Support"
+              onClick={() => {
+                onClose?.();
+                onOpenHelpModal?.();
+              }}
               className={`
                 ${menuItemClass}
-                hover:bg-surface2/60
+                ${!isMobileDrawer ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''}
+                bg-transparent text-muted hover:text-ink hover:bg-surface2/60 border-transparent
               `}
-              style={{
-                ...menuTextStyle,
-                color:
-                  'var(--muted, #9db9bb)',
-                borderColor:
-                  'transparent'
-              }}
+              style={menuTextStyle}
             >
-
               <HelpCircle
-                size={19}
-                strokeWidth={1.7}
+                size={16}
+                strokeWidth={1.8}
                 className="shrink-0"
-                style={{
-                  color:
-                    'var(--accent, #6ee7d0)'
-                }}
                 aria-hidden="true"
               />
-
               <span
-                className="
-                  font-body
-                  text-navigation
-                  font-normal
-                "
+                className={`font-body text-navigation font-normal ${!isMobileDrawer ? 'md:hidden lg:inline' : ''}`}
                 style={menuTextStyle}
               >
-
-                Help & Support
-
+                Help &amp; Support
               </span>
-
             </button>
-
           </div>
-
         )}
 
         {/* UNAUTHORIZED ACCESS */}
-
         {!isAuthorizedRole && (
-
           <div
-            className="
-              rounded-xl
-              border
-              p-4
-              font-body
-              text-bad
-            "
+            className="rounded-xl border p-4 font-body text-bad"
             style={{
               fontFamily: BODY_FONT,
               fontSize: '14px',
               fontWeight: 400,
               lineHeight: '22px',
-
-              backgroundColor:
-                'rgba(253,164,175,0.10)',
-
-              borderColor:
-                'rgba(253,164,175,0.20)'
+              backgroundColor: 'rgba(253,164,175,0.10)',
+              borderColor: 'rgba(253,164,175,0.20)'
             }}
           >
-
-            You do not have permission to access
-            the Team Lead portal.
-
+            You do not have permission to access the Team Lead portal.
           </div>
-
         )}
-
       </nav>
 
-    </aside>
-
+      {isMobileDrawer && (
+        <div className="sm:hidden px-3 py-3 border-t border-line/40 shrink-0">
+          <DashboardSwitcher />
+        </div>
+      )}
+    </>
   );
 
+  return (
+    <>
+      <aside
+        className="
+          hidden
+          md:flex
+          md:w-[72px]
+          lg:w-[var(--rail,236px)]
+          md:shrink-0
+          flex-col
+          h-[100dvh]
+          sticky
+          top-0
+          border-r
+          z-40
+          select-none
+          font-body
+        "
+        style={{
+          fontFamily: BODY_FONT,
+          backgroundColor: 'transparent',
+          borderColor: 'var(--line)'
+        }}
+      >
+        {renderSidebarBody(false)}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex" role="presentation">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            onClick={() => onClose?.()}
+            aria-hidden="true"
+          />
+
+          <aside
+            id="tl-mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile Navigation"
+            style={{
+              fontFamily: BODY_FONT,
+              backgroundColor: 'var(--drawer-bg, #071b26)',
+              borderColor: 'var(--line)'
+            }}
+            className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col border-r shadow-2xl overflow-hidden text-ink select-none"
+          >
+            {renderSidebarBody(true)}
+          </aside>
+        </div>
+      )}
+    </>
+  );
 };
 
 export default Sidebar;

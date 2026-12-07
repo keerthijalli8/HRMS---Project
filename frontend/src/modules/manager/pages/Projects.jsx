@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Tag from '../components/Tag';
 import Avatar from '../components/Avatar';
@@ -151,37 +152,45 @@ export default function Projects({ employees = [], onTriggerToast }) {
   });
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return undefined;
     let active = true;
-    apiClient
-      .get('/v1/projects')
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        setProjects(
-          res.data.map((p) => ({
-            ...(p.meta || {}),
-            id: p.id,
-            code: p.code,
-            title: p.title || p.name,
-            pod: p.department || 'Engineering',
-            lead: p.leadName || 'Manager',
-            leadRole: 'Lead Engineer',
-            priority: p.priority || 'Medium',
-            status: p.status || 'On Track',
-            health: p.health || 'on-track',
-            progress: Number(p.progress ?? 0),
-            startDate: p.startDate || '',
-            targetDate: p.targetDate || '',
-            description: p.description || '',
-            teamMembers: Array.isArray(p.teamMembers) ? p.teamMembers : [],
-            milestones: Array.isArray(p.milestones) ? p.milestones : [],
-            blockers: Array.isArray(p.blockers) ? p.blockers : [],
-          }))
-        );
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncProjects = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      return apiClient
+        .get('/v1/projects')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          setProjects(
+            res.data.map((p) => ({
+              ...(p.meta || {}),
+              id: p.id,
+              code: p.code,
+              title: p.title || p.name,
+              pod: p.department || 'Engineering',
+              lead: p.leadName || 'Manager',
+              leadRole: 'Lead Engineer',
+              priority: p.priority || 'Medium',
+              status: p.status || 'On Track',
+              health: p.health || 'on-track',
+              progress: Number(p.progress ?? 0),
+              startDate: p.startDate || '',
+              targetDate: p.targetDate || '',
+              description: p.description || '',
+              teamMembers: Array.isArray(p.teamMembers) ? p.teamMembers : [],
+              milestones: Array.isArray(p.milestones) ? p.milestones : [],
+              blockers: Array.isArray(p.blockers) ? p.blockers : [],
+            }))
+          );
+        })
+        .catch(() => {});
+    };
+
+    syncProjects();
+    const unsub = subscribeLiveSync(['all', 'state'], syncProjects);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const notify = (msg, undoFn) => {

@@ -18,6 +18,7 @@ import {
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTheme } from "../../../context/ThemeContext.jsx";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { useKpiFilter, useKpiScopedState } from "../hooks/useKpiNavigation";
 import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
 import { readAttendanceRecords, syncAttendanceRecordsFromApi } from "../services/attendanceRecords";
@@ -570,11 +571,21 @@ function Attendance({ view = "home" }) {
       setPunchHistory(readPunchHistory());
     };
     const refreshSettings = () => setAttendanceSettings(readAttendanceSettings());
+    const syncRemote = () =>
+      Promise.all([
+        syncEmployeeRecordsFromApi().catch(() => {}),
+        syncAttendanceRecordsFromApi().catch(() => {}),
+      ]).then(() => {
+        refreshAttendance();
+        refreshSettings();
+      });
+
     window.addEventListener("hrms-attendance-updated", refreshAttendance);
     window.addEventListener("hrms-attendance-settings-updated", refreshSettings);
-    syncEmployeeRecordsFromApi().catch(() => {});
-    syncAttendanceRecordsFromApi().catch(() => {});
+    syncRemote();
+    const unsub = subscribeLiveSync(["attendance", "employees", "shifts", "settings", "state"], syncRemote);
     return () => {
+      unsub();
       window.removeEventListener("hrms-attendance-updated", refreshAttendance);
       window.removeEventListener("hrms-attendance-settings-updated", refreshSettings);
     };
@@ -1161,14 +1172,16 @@ function Attendance({ view = "home" }) {
           </div>
         )}
 
-        <button
-          type="button"
-          className="attendance-download-btn"
-          onClick={() => navigate(isHome ? "/admin/hr-configuration" : "/admin/attendance")}
-        >
-          <ChevronLeft size={17} />
-          {isHome ? "Back to HR Configuration" : "Back to Attendance"}
-        </button>
+        {!isHome && (
+          <button
+            type="button"
+            className="attendance-download-btn"
+            onClick={() => navigate("/admin/attendance")}
+          >
+            <ChevronLeft size={17} />
+            Back to Attendance
+          </button>
+        )}
 
         {(isDailyReport || isDailyAttendance) && (
           <button
@@ -2251,11 +2264,21 @@ export function AttendanceRecords() {
   useEffect(() => {
     const refreshAttendance = () => setLiveAttendanceRecords(readAttendanceRecords());
     const refreshSettings = () => setAttendanceSettings(readAttendanceSettings());
+    const syncRemote = () =>
+      Promise.all([
+        syncEmployeeRecordsFromApi().catch(() => {}),
+        syncAttendanceRecordsFromApi().catch(() => {}),
+      ]).then(() => {
+        refreshAttendance();
+        refreshSettings();
+      });
+
     window.addEventListener("hrms-attendance-updated", refreshAttendance);
     window.addEventListener("hrms-attendance-settings-updated", refreshSettings);
-    syncEmployeeRecordsFromApi().catch(() => {});
-    syncAttendanceRecordsFromApi().catch(() => {});
+    syncRemote();
+    const unsub = subscribeLiveSync(["attendance", "employees", "shifts", "settings", "state"], syncRemote);
     return () => {
+      unsub();
       window.removeEventListener("hrms-attendance-updated", refreshAttendance);
       window.removeEventListener("hrms-attendance-settings-updated", refreshSettings);
     };

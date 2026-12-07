@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import { employeeAccessApi, getStoredToken } from "../../../../api/client.js";
 import { apiClient } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
 import {
   readTenantRecords,
@@ -3461,38 +3462,49 @@ export default function PlatformUsers() {
   }, [history]);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    Promise.all([
-      apiClient.get("/v1/employees").catch(() => null),
-      apiClient.get("/v1/audit-logs").catch(() => null),
-    ]).then(([empRes, auditRes]) => {
-      if (!active) return;
-      if (Array.isArray(empRes?.data) && empRes.data.length) {
-        setUsers(empRes.data.map((e) => normalizeUser({
-          id: e.id,
-          name: e.name,
-          email: e.work_email,
-          role: e.role || e.designation || "EMPLOYEE",
-          organization: "Technomold IT Solutions",
-          department: e.department,
-          status: e.is_active ? "Active" : "Suspended",
-          lastLogin: (e.created_at || "").slice(0, 10) || "Active",
-        })));
+    const syncUsers = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) {
+        if (active) setUsers(readPlatformUserRecords());
+        return Promise.resolve();
       }
-      if (Array.isArray(auditRes?.data) && auditRes.data.length) {
-        setHistory(auditRes.data.slice(0, 100).map((ev) => ({
-          id: ev.id,
-          action: ev.action,
-          userName: ev.actor || ev.actorId,
-          details: ev.summary,
-          timestamp: ev.createdAt,
-          performedBy: ev.actor || "System",
-        })));
-      }
-    });
-    return () => { active = false; };
+      return Promise.all([
+        apiClient.get("/v1/employees").catch(() => null),
+        apiClient.get("/v1/audit-logs").catch(() => null),
+      ]).then(([empRes, auditRes]) => {
+        if (!active) return;
+        if (Array.isArray(empRes?.data) && empRes.data.length) {
+          setUsers(empRes.data.map((e) => normalizeUser({
+            id: e.id,
+            name: e.name,
+            email: e.work_email,
+            role: e.role || e.designation || "EMPLOYEE",
+            organization: "Technomold IT Solutions",
+            department: e.department,
+            status: e.is_active ? "Active" : "Suspended",
+            lastLogin: (e.created_at || "").slice(0, 10) || "Active",
+          })));
+        }
+        if (Array.isArray(auditRes?.data) && auditRes.data.length) {
+          setHistory(auditRes.data.slice(0, 100).map((ev) => ({
+            id: ev.id,
+            action: ev.action,
+            userName: ev.actor || ev.actorId,
+            details: ev.summary,
+            timestamp: ev.createdAt,
+            performedBy: ev.actor || "System",
+          })));
+        }
+      });
+    };
+
+    syncUsers();
+    const unsub = subscribeLiveSync(["employees", "users", "audit", "platform", "state"], syncUsers);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // ==========================================================

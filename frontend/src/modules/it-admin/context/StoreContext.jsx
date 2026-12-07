@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { getItAdminPageId, resolveItAdminPath } from '../routes.js';
 
@@ -354,6 +355,38 @@ function useStoredState(key, initialValue) {
   });
 
   const valueRef = useRef(value);
+  const initialRef = useRef(initialValue);
+
+  useEffect(() => {
+    const reload = () => {
+      const fallback =
+        typeof initialRef.current === 'function'
+          ? initialRef.current()
+          : initialRef.current;
+      const fresh = readJSON(storageKey, fallback);
+      valueRef.current = fresh;
+      setValue(fresh);
+    };
+    const handleStorage = (e) => {
+      if (!e.key || e.key === storageKey) reload();
+    };
+    const handleHydrated = (e) => {
+      const changed = e?.detail?.changedKeys;
+      if (
+        !Array.isArray(changed) ||
+        changed.length === 0 ||
+        changed.includes(storageKey)
+      ) {
+        reload();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('hrms:state-hydrated', handleHydrated);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('hrms:state-hydrated', handleHydrated);
+    };
+  }, [storageKey]);
 
   const setStoredValue = useCallback(updater => {
     const previous = valueRef.current;
@@ -1154,111 +1187,232 @@ export function StoreProvider({ children }) {
   const [toast, setToast] = useState(null);
 
   const toastTimerRef = useRef(null);
+  const seenRemoteNotifIdsRef = useRef(new Set());
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
     let active = true;
-    Promise.all([
-      apiClient.get('/v1/employees'),
-      apiClient.get('/v1/support/tickets'),
-      apiClient.get('/v1/audit-logs'),
-      apiClient.get('/v1/it/assets'),
-      apiClient.get('/v1/it/software'),
-    ])
-      .then(([empRes, ticketRes, auditRes, assetRes, swRes]) => {
-        if (!active) return;
-        const dbAssets = Array.isArray(assetRes?.data) ? assetRes.data : [];
-        if (dbAssets.length) {
-          setAssets(
-            dbAssets.map((a) =>
-              synchronizeAssetFields(
-                {
-                  id: a.id,
-                  assetTag: a.assetTag,
-                  model: a.name,
-                  category: a.category,
-                  serialNumber: a.serialNumber || a.assetTag,
-                  assignedTo: a.assignedToId || null,
-                  assignedEmployeeName: a.assignedToName || null,
-                  status: a.status || 'available',
-                  location: a.location || 'Hyderabad',
-                  ...(a.meta || {}),
-                },
-                {}
-              )
-            )
-          );
-        }
-        const dbSw = Array.isArray(swRes?.data) ? swRes.data : [];
-        if (dbSw.length) {
-          setSoftware(
-            dbSw.map((s) =>
-              synchronizeSoftwareFields({
-                id: s.id,
-                name: s.name,
-                vendor: s.vendor,
-                totalSeats: s.totalSeats,
-                usedSeats: s.usedSeats,
-                renewalDate: s.renewalDate,
-                status: s.status || 'active',
-                ...(s.meta || {}),
-              })
-            )
-          );
-        }
-        const dbEmps = Array.isArray(empRes?.data) ? empRes.data : [];
-        if (dbEmps.length) {
-          setUsers((prev) => {
-            const byId = new Map(prev.map((u) => [u.id, u]));
-            return dbEmps.map((e) => ({
-              ...(byId.get(e.id) || {}),
-              id: e.id,
-              employeeId: e.id,
-              name: e.name,
-              email: e.work_email,
-              department: e.department,
-              designation: e.designation,
-              role: e.role,
-              status: e.is_active ? 'active' : 'deactivated',
-              avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
-            }));
+    const isAnnVisible = (ann, nowMs = Date.now()) => {
+      if (!ann) return false;
+      const st = String(ann.status || 'Published').toLowerCase();
+      if (st === 'draft' || st === 'drafts' || st === 'archived') return false;
+      if (st === 'scheduled' && ann.publishAt) {
+        const ts = Date.parse(ann.publishAt);
+        return !Number.isNaN(ts) && ts <= nowMs;
+      }
+      return true;
+    };
+
+    const mergeRemoteNotifications = (serverNotifs, serverAnns) => {
+      setNotifications((previous) => {
+        const prevById = new Map((Array.isArray(previous) ? previous : []).map((p) => [String(p.id), p]));
+        const seenRemote = seenRemoteNotifIdsRef.current;
+
+        const mappedServer = (Array.isArray(serverNotifs) ? serverNotifs : []).map((n) => {
+          const id = String(n.id);
+          const rawCat = String(n.category || n.type || 'system').toLowerCase();
+          const prev = prevById.get(id);
+          return {
+            id,
+            title: n.title,
+            message: n.message || n.desc || '',
+            time: (n.createdAt || '').slice(0, 10) || 'Just now',
+            type:
+              rawCat === 'announcement' || n.meta?.announcementId
+                ? 'announcement'
+                : rawCat === 'security' || rawCat === 'audit'
+                ? 'security'
+                : rawCat === 'ticket' || rawCat === 'helpdesk'
+                ? 'ticket'
+                : 'system',
+            unread: prev ? prev.unread : !n.isRead,
+            targetPage: 'dashboard',
+            announcementId: n.meta?.announcementId ? String(n.meta.announcementId) : undefined,
+            createdAt: n.createdAt || '',
+          };
+        });
+
+        const coveredAnnIds = new Set(
+          mappedServer.map((n) => n.announcementId).filter(Boolean).map(String)
+        );
+
+        const mappedAnns = (Array.isArray(serverAnns) ? serverAnns : [])
+          .filter((a) => isAnnVisible(a))
+          .filter((a) => !coveredAnnIds.has(String(a.id)))
+          .map((a) => {
+            const id = `ANN_NOTIF_${a.id}`;
+            const prev = prevById.get(id);
+            const ts = a.publishAt || a.createdAt || '';
+            return {
+              id,
+              announcementId: String(a.id),
+              title: a.title || 'Announcement',
+              message: a.message || a.content || a.description || '',
+              time: (typeof ts === 'string' ? ts.slice(0, 10) : '') || 'Announcement',
+              type: 'announcement',
+              unread: prev ? prev.unread : true,
+              targetPage: 'dashboard',
+              createdAt: ts,
+            };
           });
+
+        const incoming = [...mappedServer, ...mappedAnns].filter((item) => {
+          if (seenRemote.has(item.id) && !prevById.has(item.id)) return false;
+          seenRemote.add(item.id);
+          return true;
+        });
+
+        const incomingIds = new Set(incoming.map((item) => String(item.id)));
+        const localOnly = (Array.isArray(previous) ? previous : []).filter(
+          (item) =>
+            !String(item.id).startsWith('NOTIF_') &&
+            !String(item.id).startsWith('ANN_NOTIF_') &&
+            !incomingIds.has(String(item.id))
+        );
+
+        return [...incoming, ...localOnly];
+      });
+    };
+
+    const hydrateItAdminFromApi = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) {
+        try {
+          const demoAnns = [
+            ...(JSON.parse(localStorage.getItem('hrms_mgr_announcements_v1') || '[]') || []),
+            ...(JSON.parse(localStorage.getItem('hrms_announcements_v1') || '[]') || []),
+            ...(JSON.parse(localStorage.getItem('hrms_emp_announcements') || '[]') || []),
+          ];
+          const byId = new Map();
+          demoAnns.forEach((a) => {
+            if (a && a.id && !byId.has(String(a.id))) byId.set(String(a.id), a);
+          });
+          if (byId.size) {
+            mergeRemoteNotifications([], Array.from(byId.values()));
+          }
+        } catch {
+          // ignore localStorage parse error
         }
-        const dbTickets = Array.isArray(ticketRes?.data) ? ticketRes.data : [];
-        if (dbTickets.length) {
-          setTickets(
-            dbTickets.map((t) => ({
-              id: t.id,
-              title: t.subject,
-              category: t.category || 'IT',
-              requesterId: t.employeeId,
-              requesterName: t.employeeName || t.employeeId,
-              priority: String(t.priority || 'medium').toLowerCase(),
-              status: String(t.status || 'open').toLowerCase(),
-              assignedTo: t.assignedTo || 'IT Support',
-              description: t.description,
-              createdAt: t.createdAt,
-            }))
-          );
-        }
-        const dbEvents = Array.isArray(auditRes?.data) ? auditRes.data : [];
-        if (dbEvents.length) {
-          setEvents(
-            dbEvents.slice(0, 100).map((ev) => ({
-              id: ev.id,
-              action: ev.action,
-              actor: ev.actor || ev.actorId,
-              module: ev.module,
-              summary: ev.summary,
-              timestamp: ev.createdAt,
-              severity: 'info',
-            }))
-          );
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
+        return Promise.resolve();
+      }
+      return Promise.all([
+        apiClient.get('/v1/employees'),
+        apiClient.get('/v1/support/tickets'),
+        apiClient.get('/v1/audit-logs'),
+        apiClient.get('/v1/it/assets'),
+        apiClient.get('/v1/it/software'),
+        apiClient.get('/v1/notifications').catch(() => null),
+        apiClient.get('/v1/announcements').catch(() => null),
+      ])
+        .then(([empRes, ticketRes, auditRes, assetRes, swRes, notifRes, annRes]) => {
+          if (!active) return;
+          const dbAssets = Array.isArray(assetRes?.data) ? assetRes.data : [];
+          if (dbAssets.length) {
+            setAssets(
+              dbAssets.map((a) =>
+                synchronizeAssetFields(
+                  {
+                    id: a.id,
+                    assetTag: a.assetTag,
+                    model: a.name,
+                    category: a.category,
+                    serialNumber: a.serialNumber || a.assetTag,
+                    assignedTo: a.assignedToId || null,
+                    assignedEmployeeName: a.assignedToName || null,
+                    status: a.status || 'available',
+                    location: a.location || 'Hyderabad',
+                    ...(a.meta || {}),
+                  },
+                  {}
+                )
+              )
+            );
+          }
+          const dbSw = Array.isArray(swRes?.data) ? swRes.data : [];
+          if (dbSw.length) {
+            setSoftware(
+              dbSw.map((s) =>
+                synchronizeSoftwareFields({
+                  id: s.id,
+                  name: s.name,
+                  vendor: s.vendor,
+                  totalSeats: s.totalSeats,
+                  usedSeats: s.usedSeats,
+                  renewalDate: s.renewalDate,
+                  status: s.status || 'active',
+                  ...(s.meta || {}),
+                })
+              )
+            );
+          }
+          const dbEmps = Array.isArray(empRes?.data) ? empRes.data : [];
+          if (dbEmps.length) {
+            setUsers((prev) => {
+              const byId = new Map(prev.map((u) => [u.id, u]));
+              return dbEmps.map((e) => ({
+                ...(byId.get(e.id) || {}),
+                id: e.id,
+                employeeId: e.id,
+                name: e.name,
+                email: e.work_email,
+                department: e.department,
+                designation: e.designation,
+                role: e.role,
+                status: e.is_active ? 'active' : 'deactivated',
+                avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
+              }));
+            });
+          }
+          const dbTickets = Array.isArray(ticketRes?.data) ? ticketRes.data : [];
+          if (dbTickets.length) {
+            setTickets(
+              dbTickets.map((t) => ({
+                id: t.id,
+                title: t.subject,
+                category: t.category || 'IT',
+                requesterId: t.employeeId,
+                requesterName: t.employeeName || t.employeeId,
+                priority: String(t.priority || 'medium').toLowerCase(),
+                status: String(t.status || 'open').toLowerCase(),
+                assignedTo: t.assignedTo || 'IT Support',
+                description: t.description,
+                createdAt: t.createdAt,
+              }))
+            );
+          }
+          const dbEvents = Array.isArray(auditRes?.data) ? auditRes.data : [];
+          if (dbEvents.length) {
+            setEvents(
+              dbEvents.slice(0, 100).map((ev) => ({
+                id: ev.id,
+                action: ev.action,
+                actor: ev.actor || ev.actorId,
+                module: ev.module,
+                summary: ev.summary,
+                timestamp: ev.createdAt,
+                severity: 'info',
+              }))
+            );
+          }
+          const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
+          const dbAnns = Array.isArray(annRes?.data) ? annRes.data : [];
+          if (dbNotifs.length || dbAnns.length) {
+            mergeRemoteNotifications(dbNotifs, dbAnns);
+          }
+        })
+        .catch(() => {});
+    };
+
+    hydrateItAdminFromApi();
+    const unsub = subscribeLiveSync(
+      ['employees', 'users', 'tickets', 'it_assets', 'audit', 'notifications', 'announcements', 'holidays', 'state'],
+      hydrateItAdminFromApi
+    );
+    window.addEventListener('storage', hydrateItAdminFromApi);
+    return () => {
+      active = false;
+      unsub();
+      window.removeEventListener('storage', hydrateItAdminFromApi);
+    };
   }, []);
 
   useEffect(() => {
@@ -1574,6 +1728,11 @@ export function StoreProvider({ children }) {
       )
     );
 
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:') && String(id).startsWith('NOTIF_')) {
+      apiClient.patch(`/v1/notifications/${encodeURIComponent(id)}/read`, { isRead: true }).catch(() => {});
+    }
+
     return true;
   }
 
@@ -1590,6 +1749,11 @@ export function StoreProvider({ children }) {
           : item
       )
     );
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      apiClient.post('/v1/notifications/read-all', {}).catch(() => {});
+    }
 
     showToast('All visible notifications marked as read.');
 

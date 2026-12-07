@@ -11,7 +11,7 @@ export const DEFAULT_BRANDING = {
   loginLogoUrl: "",
   preset: "Monsoon Glass Default",
   mode: "dark",
-  fontFamily: "Manrope",
+  fontFamily: "Inter",
   fontSize: "14px",
   borderRadius: "22px",
   cardStyle: "Glass",

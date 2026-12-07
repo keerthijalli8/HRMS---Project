@@ -1,3 +1,4 @@
+import { apiClient, getStoredToken } from "../../../api/index.js";
 import { initialDocuments } from "../data/documentData";
 import { initialLeaveData } from "../data/leaveData";
 import { attendanceRecords } from "../pages/Attendance";
@@ -7,7 +8,22 @@ import { readEmployeeRecords } from "./employeeRecords";
 import { applyAttendanceOverrides, readAttendanceOverrides } from "./attendanceOverrides";
 
 const STATE_KEY = "hrms-admin-notification-state";
+const SERVER_NOTIFS_KEY = "hrms-admin-server-notifications";
 const CHANGE_EVENT = "hrms-admin-notifications-updated";
+
+export async function syncAdminNotificationsFromApi() {
+  const token = getStoredToken();
+  if (!token || token.startsWith("hrms-test-only:")) return [];
+  try {
+    const res = await apiClient.get("/v1/notifications");
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    localStorage.setItem(SERVER_NOTIFS_KEY, JSON.stringify(rows));
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+    return rows;
+  } catch {
+    return readStoredArray(SERVER_NOTIFS_KEY, []);
+  }
+}
 
 function readStoredArray(key, fallback) {
   try {
@@ -100,12 +116,31 @@ export function getAdminNotifications() {
       });
     });
 
-  announcements.filter((announcement) => {
+  const extraAnnouncements = [];
+  if (!announcements.length || announcements.every((a) => String(a.id || "").startsWith("ANN-DEMO-"))) {
+    [
+      ...readStoredArray("hrms_mgr_announcements_v1", []),
+      ...readStoredArray("hrms_announcements_v1", []),
+    ].forEach((entry) => {
+      if (entry && entry.id && !announcements.some((a) => String(a.id) === String(entry.id))) {
+        extraAnnouncements.push({
+          ...entry,
+          publishAt: entry.publishAt || entry.createdAt || entry.publishDate,
+          createdAt: entry.createdAt || entry.publishAt || new Date().toISOString(),
+          priority: entry.priority || "Normal",
+          category: entry.category || "Announcement",
+          fromExternalDemo: true,
+        });
+      }
+    });
+  }
+
+  [...announcements, ...extraAnnouncements].filter((announcement) => {
     const status = getAnnouncementStatus(announcement);
     return status === "Published" || status === "Scheduled";
   })
     .sort((left, right) => String(right.publishAt || right.createdAt).localeCompare(String(left.publishAt || left.createdAt)))
-    .slice(0, 4)
+    .slice(0, 8)
     .forEach((announcement) => {
       const status = getAnnouncementStatus(announcement);
       notifications.push({
@@ -116,7 +151,9 @@ export function getAdminNotifications() {
           : status === "Scheduled" ? "Scheduled announcement reminder" : "New announcement",
         description: `${announcement.title} · ${announcement.category} · ${announcement.priority}.`,
         timestamp: toTimestamp(announcement.publishAt || announcement.createdAt),
-        path: `/admin/announcements/${encodeURIComponent(announcement.id)}`,
+        path: announcement.fromExternalDemo
+          ? "/admin/announcements"
+          : `/admin/announcements/${encodeURIComponent(announcement.id)}`,
         sample: false,
       });
     });
@@ -133,14 +170,36 @@ export function getAdminNotifications() {
       sample: false,
     }));
 
+  const serverNotifs = readStoredArray(SERVER_NOTIFS_KEY, []);
+  const annIdsCovered = new Set(
+    announcements.map((a) => String(a.id || ""))
+  );
+  serverNotifs.forEach((n) => {
+    if (!n || !n.id) return;
+    const annId = n.meta?.announcementId ? String(n.meta.announcementId) : "";
+    if (annId && annIdsCovered.has(annId)) return;
+    const cat = String(n.category || "").toLowerCase();
+    notifications.push({
+      id: `server:${n.id}`,
+      serverId: String(n.id),
+      category: cat.includes("leave") ? "Leave" : cat.includes("ann") || cat.includes("holiday") ? "Announcement" : "System",
+      title: n.title || "Notification",
+      description: n.message || n.desc || "",
+      timestamp: toTimestamp(n.createdAt),
+      path: cat.includes("leave") ? "/admin/leaves" : cat.includes("ann") ? "/admin/announcements" : "/admin/notifications",
+      sample: false,
+      serverRead: Boolean(n.isRead),
+    });
+  });
+
   const state = readNotificationState();
   return notifications
     .filter((notification, index, list) => list.findIndex((entry) => entry.id === notification.id) === index)
     .filter((notification) => !state[notification.id]?.dismissedAt)
     .map((notification) => ({
       ...notification,
-      readAt: state[notification.id]?.readAt || "",
-      isRead: Boolean(state[notification.id]?.readAt),
+      readAt: state[notification.id]?.readAt || (notification.serverRead ? notification.timestamp : ""),
+      isRead: Boolean(state[notification.id]?.readAt || notification.serverRead),
     }))
     .sort((left, right) => right.timestamp.localeCompare(left.timestamp));
 }

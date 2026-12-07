@@ -84,7 +84,7 @@ export const KPICard = ({
         overflow-hidden
         rounded-[14px]
         border
-        border-white/[0.09]
+        border-line
         bg-surface
         px-3.5
         py-2.5
@@ -191,8 +191,8 @@ export const KPICard = ({
           "
           style={{
             fontFamily:
-              "var(--font-display, 'Syne', sans-serif)",
-            fontSize: 'clamp(16px, 1.35vw, 19px)'
+              "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)",
+            fontSize: 'clamp(22px, 2.3vw, 31px)'
           }}
         >
           {value ?? '—'}

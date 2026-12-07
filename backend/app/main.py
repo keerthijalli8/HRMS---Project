@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.database import init_db
+from app.core.live_sync import infer_topics_from_path, live_sync_broker
 from app.core.security import AppError
 from app.db.seed import seed_database
 from app.routers.compat_hrms import router as compat_hrms_router
@@ -42,6 +43,24 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @application.middleware("http")
+    async def live_sync_mutation_middleware(request: Request, call_next):
+        response = await call_next(request)
+        path = request.url.path or ""
+        if (
+            request.method in {"POST", "PUT", "PATCH", "DELETE"}
+            and response.status_code < 400
+            and not path.startswith("/api/v1/auth/login")
+            and not path.startswith("/api/v1/auth/verify")
+            and not path.startswith("/api/v1/sync")
+        ):
+            live_sync_broker.bump(
+                infer_topics_from_path(path),
+                path=path,
+                method=request.method,
+            )
+        return response
 
     @application.exception_handler(AppError)
     async def app_error_handler(_request: Request, exc: AppError):

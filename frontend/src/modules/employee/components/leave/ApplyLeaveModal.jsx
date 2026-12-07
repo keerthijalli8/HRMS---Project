@@ -151,10 +151,10 @@ export function ApplyLeaveModal({
       />
 
       {/* Modal Card: full screen on mobile, centered card on sm+ */}
-      <div className="relative z-10 w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-lg bg-[var(--drawer-bg,#0a222b)] border-0 sm:border border-line rounded-none sm:rounded-tpl shadow-2xl flex flex-col overflow-hidden text-ink">
+      <div className="relative z-10 w-full h-[100dvh] sm:h-auto sm:max-h-[92dvh] sm:max-w-lg bg-[var(--drawer-bg,#0a222b)] border-0 sm:border border-line rounded-none sm:rounded-tpl shadow-2xl flex flex-col overflow-hidden text-ink">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0">
-          <div>
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-line flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
             <span className="text-[11px] uppercase tracking-wider font-mono text-accent font-semibold block">
               NEW REQUEST
             </span>
@@ -168,14 +168,14 @@ export function ApplyLeaveModal({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close Apply Leave modal"
-            className="w-8 h-8 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors"
+            className="w-11 h-11 sm:w-8 sm:h-8 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} noValidate className="flex-1 overflow-y-auto p-5 space-y-4 text-[13px]">
+        <form onSubmit={handleSubmit} noValidate className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 text-[13px]">
           {submitError && (
             <div
               role="alert"
@@ -329,7 +329,7 @@ export function ApplyLeaveModal({
           </div>
 
           {/* Footer Buttons */}
-          <div className="pt-3 border-t border-line/50 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-line/50 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 [&>*]:w-full sm:[&>*]:w-auto">
             <SecondaryButton type="button" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </SecondaryButton>

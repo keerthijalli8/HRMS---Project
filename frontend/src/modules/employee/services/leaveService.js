@@ -10,6 +10,122 @@ import { getFinalStatus } from '../utils/leaveStatus.js';
 
 const STORAGE_BALANCES_KEY = 'hrms_emp_leave_balances_v2';
 const STORAGE_REQUESTS_KEY = 'hrms_emp_leave_requests_v2';
+export const LEAVE_SYNC_STORAGE_KEY = 'hrms_leave_sync_ts';
+
+export function notifyLeaveUpdated(detail = {}) {
+  const ts = String(Date.now());
+  try {
+    localStorage.setItem(LEAVE_SYNC_STORAGE_KEY, ts);
+    localStorage.setItem('hrms_leave_updated', JSON.stringify({ ...detail, ts }));
+  } catch {
+    // Ignore storage quota or private mode issues
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('hrms:leaves-updated', { detail: { ...detail, ts } }));
+    window.dispatchEvent(new CustomEvent('hrms_leave_updated', { detail: { ...detail, ts } }));
+  }
+}
+
+export function syncLocalLeaveDecision(leaveId, nextStatus, remark = '', reviewerName = 'Manager') {
+  try {
+    const raw = localStorage.getItem(STORAGE_REQUESTS_KEY);
+    if (!raw) {
+      notifyLeaveUpdated({ id: leaveId, status: nextStatus });
+      return false;
+    }
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) {
+      notifyLeaveUpdated({ id: leaveId, status: nextStatus });
+      return false;
+    }
+
+    let matchedReq = null;
+    const updatedList = list.map((item) => {
+      if (String(item.id) !== String(leaveId)) return item;
+      matchedReq = item;
+      const existingApprovals = Array.isArray(item.approvals) ? item.approvals : [];
+      const hasManagerStep = existingApprovals.some((a) => String(a.role).toUpperCase() === 'MANAGER');
+      const updatedApprovals = existingApprovals.length > 0
+        ? existingApprovals.map((a, idx) =>
+            (hasManagerStep ? String(a.role).toUpperCase() === 'MANAGER' : idx === 0)
+              ? {
+                  ...a,
+                  name: reviewerName || a.name,
+                  decision: nextStatus,
+                  remark: remark || nextStatus,
+                  decidedAt: new Date().toISOString()
+                }
+              : a
+          )
+        : [
+            {
+              role: 'MANAGER',
+              name: reviewerName || 'Manager',
+              decision: nextStatus,
+              remark: remark || nextStatus,
+              decidedAt: new Date().toISOString()
+            }
+          ];
+      return {
+        ...item,
+        status: nextStatus,
+        approvals: updatedApprovals
+      };
+    });
+
+    if (matchedReq && String(matchedReq.status).toLowerCase() === 'pending') {
+      localStorage.setItem(STORAGE_REQUESTS_KEY, JSON.stringify(updatedList));
+
+      const rawBalances = localStorage.getItem(STORAGE_BALANCES_KEY);
+      if (rawBalances) {
+        const balances = JSON.parse(rawBalances);
+        const balKey = resolveBalanceKey(matchedReq.leaveType);
+        const days = Number(matchedReq.days || 1);
+        if (balKey && balances && typeof balances === 'object' && balances[balKey]) {
+          const cur = balances[balKey];
+          const nextPending = Math.max(0, Number(cur.pending || 0) - days);
+          const nextUsed = nextStatus === 'Approved' ? Number(cur.used || 0) + days : Number(cur.used || 0);
+          const total = Number(cur.total || 0);
+          balances[balKey] = {
+            ...cur,
+            pending: nextPending,
+            used: nextUsed,
+            available: Math.max(0, total - nextUsed - nextPending)
+          };
+          localStorage.setItem(STORAGE_BALANCES_KEY, JSON.stringify(balances));
+        }
+      }
+
+      if (!hasBackendSession()) {
+        try {
+          const rawNotifs = localStorage.getItem('hrms_emp_notifications');
+          const notifs = rawNotifs ? JSON.parse(rawNotifs) : [];
+          if (Array.isArray(notifs)) {
+            const newNotif = {
+              id: `NOTIF_LOCAL_${Date.now()}`,
+              category: 'leave',
+              icon: nextStatus === 'Approved' ? 'check-circle' : 'x-circle',
+              title: `Leave Request ${nextStatus}`,
+              message: `Your ${matchedReq.leaveType || 'leave'} (${matchedReq.fromDate || ''} to ${matchedReq.toDate || ''}) was ${nextStatus.toLowerCase()} by ${reviewerName || 'Manager'}.`,
+              isRead: false,
+              createdAt: new Date().toISOString()
+            };
+            localStorage.setItem('hrms_emp_notifications', JSON.stringify([newNotif, ...notifs]));
+          }
+        } catch {
+          // Ignore notification storage failure in demo mode
+        }
+      }
+
+      notifyLeaveUpdated({ id: leaveId, status: nextStatus });
+      return true;
+    }
+  } catch {
+    // Fallback to firing notification event only
+  }
+  notifyLeaveUpdated({ id: leaveId, status: nextStatus });
+  return false;
+}
 
 function hasBackendSession() {
   const token = getStoredToken();
@@ -29,8 +145,8 @@ function mapServerLeaveToUi(row) {
     appliedOn: row.createdAt || new Date().toISOString(),
     approvals: [
       {
-        role: 'HR',
-        name: row.reviewedBy || 'HR & Manager',
+        role: 'MANAGER',
+        name: row.reviewedByName || row.reviewedBy || 'Manager',
         decision: decisionStatus,
         remark: row.reviewComment || (decisionStatus === 'Pending' ? 'Awaiting approval.' : decisionStatus),
         decidedAt: decisionStatus === 'Pending' ? null : (row.createdAt || null)
@@ -271,6 +387,7 @@ export const leaveService = {
       const balances = res.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
       save(STORAGE_REQUESTS_KEY, updatedRequests);
       save(STORAGE_BALANCES_KEY, balances);
+      notifyLeaveUpdated({ action: 'applied', id: newRequest.id });
       return { newRequest, requests: updatedRequests, balances };
     }
 
@@ -331,6 +448,8 @@ export const leaveService = {
       save(STORAGE_BALANCES_KEY, balances);
     }
 
+    notifyLeaveUpdated({ action: 'applied', id: newRequest.id });
+
     return {
       newRequest,
       requests: updatedRequests,
@@ -350,6 +469,7 @@ export const leaveService = {
       const balances = res?.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
       save(STORAGE_REQUESTS_KEY, requests);
       save(STORAGE_BALANCES_KEY, balances);
+      notifyLeaveUpdated({ action: 'cancelled', id });
       return { requests, balances };
     }
     await new Promise((r) => setTimeout(r, 300));
@@ -390,6 +510,8 @@ export const leaveService = {
       balances[balKey] = updatedBal;
       save(STORAGE_BALANCES_KEY, balances);
     }
+
+    notifyLeaveUpdated({ action: 'cancelled', id });
 
     return {
       requests: updatedRequests,

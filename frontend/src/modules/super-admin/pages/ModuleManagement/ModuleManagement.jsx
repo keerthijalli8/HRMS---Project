@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import "./ModuleManagement.css";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import {
   readTenantRecords,
@@ -141,28 +142,36 @@ export default function ModuleManagement() {
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return undefined;
     let active = true;
-    Promise.all([
-      apiClient.get("/v1/platform/modules").catch(() => null),
-      apiClient.get("/v1/tenants").catch(() => null),
-    ]).then(([modRes, tenRes]) => {
-      if (!active) return;
-      if (Array.isArray(modRes?.data) && modRes.data.length) {
-        setModules(modRes.data);
-      }
-      if (Array.isArray(tenRes?.data) && tenRes.data.length) {
-        const mapped = tenRes.data.map((t) => ({ id: t.id, name: t.name, plan: t.planName, status: t.status }));
-        setTenants(mapped);
-        const accessMap = {};
-        tenRes.data.forEach((t) => {
-          if (Array.isArray(t.modules?.enabledIds)) accessMap[t.id] = t.modules.enabledIds;
-        });
-        if (Object.keys(accessMap).length) setTenantAccess((prev) => ({ ...prev, ...accessMap }));
-      }
-    });
-    return () => { active = false; };
+    const syncModules = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      return Promise.all([
+        apiClient.get("/v1/platform/modules").catch(() => null),
+        apiClient.get("/v1/tenants").catch(() => null),
+      ]).then(([modRes, tenRes]) => {
+        if (!active) return;
+        if (Array.isArray(modRes?.data) && modRes.data.length) {
+          setModules(modRes.data);
+        }
+        if (Array.isArray(tenRes?.data) && tenRes.data.length) {
+          const mapped = tenRes.data.map((t) => ({ id: t.id, name: t.name, plan: t.planName, status: t.status }));
+          setTenants(mapped);
+          const accessMap = {};
+          tenRes.data.forEach((t) => {
+            if (Array.isArray(t.modules?.enabledIds)) accessMap[t.id] = t.modules.enabledIds;
+          });
+          if (Object.keys(accessMap).length) setTenantAccess((prev) => ({ ...prev, ...accessMap }));
+        }
+      });
+    };
+
+    syncModules();
+    const unsub = subscribeLiveSync(["platform", "tenants", "state"], syncModules);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
   const [selectedTenant, setSelectedTenant] = useState("");
   const [tenantSearch, setTenantSearch] = useState("");
@@ -433,7 +442,7 @@ export default function ModuleManagement() {
           description,
           category: form.category || "Core HR",
           status: Boolean(form.status),
-        }).catch(() => {});
+        }).catch(() => { });
       }
       setModules(prev => prev.map(m =>
         m.id === editing
@@ -480,7 +489,7 @@ export default function ModuleManagement() {
         description: module.description || "",
         category: module.category || "Core HR",
         status: nextStatus,
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     setModules(prev => prev.map(m =>
@@ -505,7 +514,7 @@ export default function ModuleManagement() {
 
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:") && String(module.id).startsWith("MOD")) {
-      apiClient.delete(`/v1/platform/modules/${encodeURIComponent(module.id)}`).catch(() => {});
+      apiClient.delete(`/v1/platform/modules/${encodeURIComponent(module.id)}`).catch(() => { });
     }
 
     setModules(prev => prev.filter(m => m.id !== module.id));
@@ -548,7 +557,7 @@ export default function ModuleManagement() {
     if (token && !token.startsWith("hrms-test-only:") && String(selectedTenant).startsWith("TEN")) {
       apiClient.patch(`/v1/tenants/${encodeURIComponent(selectedTenant)}`, {
         modules: { enabledIds: next },
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     addHistory(
@@ -591,11 +600,11 @@ export default function ModuleManagement() {
     setPlans(prev => prev.map(p =>
       p.id === selectedPlan
         ? {
-            ...p,
-            moduleIds: included
-              ? p.moduleIds.filter(id => id !== module.id)
-              : [...p.moduleIds, module.id]
-          }
+          ...p,
+          moduleIds: included
+            ? p.moduleIds.filter(id => id !== module.id)
+            : [...p.moduleIds, module.id]
+        }
         : p
     ));
 

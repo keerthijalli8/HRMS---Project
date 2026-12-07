@@ -25,9 +25,10 @@ export default {
         info: 'var(--info)',
       },
       fontFamily: {
-        display: ['var(--font-display)', 'Syne', 'sans-serif'],
-        body: ['var(--font-body)', 'Manrope', 'sans-serif'],
-        data: ['var(--font-data)', 'Manrope', 'monospace'],
+        sans: ['var(--font-primary)', 'Inter', 'Arial', 'Helvetica', 'sans-serif'],
+        display: ['var(--font-primary)', 'Inter', 'Arial', 'Helvetica', 'sans-serif'],
+        body: ['var(--font-primary)', 'Inter', 'Arial', 'Helvetica', 'sans-serif'],
+        data: ['var(--font-primary)', 'Inter', 'Arial', 'Helvetica', 'sans-serif'],
       },
       borderRadius: {
         tpl: 'var(--radius)',

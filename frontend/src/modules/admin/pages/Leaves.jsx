@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Leaves.css";
 import {
   CalendarDays,
@@ -11,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { useKpiFilter, useKpiNavigation } from "../hooks/useKpiNavigation";
 import { initialLeaveData } from "../data/leaveData";
 
@@ -40,7 +40,6 @@ const getDateKey = (date) => {
 };
 
 function Leaves() {
-  const navigate = useNavigate();
   const navigateToKpi = useKpiNavigation();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useKpiFilter("All");
@@ -60,34 +59,51 @@ function Leaves() {
   });
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    apiClient
-      .get("/v1/leaves")
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        const mapped = res.data.map((r) => ({
-          id: r.id,
-          employeeId: r.employeeId,
-          name: r.employeeName || r.employeeId,
-          department: r.department || "Engineering",
-          leaveType: r.leaveType,
-          from: r.startDate,
-          to: r.endDate,
-          days: Number(r.days || 1),
-          reason: r.reason || "",
-          status: r.status || "Pending",
-          approvedBy: r.status === "Approved" ? (r.reviewedBy || "HR Admin") : null,
-          rejectedBy: r.status === "Rejected" ? (r.reviewedBy || "HR Admin") : null,
-          rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : "",
-          approvalDate: r.createdAt || "",
-          rejectionDate: r.createdAt || "",
-        }));
-        setLeaveData(mapped);
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const reloadLeaves = () => {
+      const token = getStoredToken();
+      if (token && !token.startsWith("hrms-test-only:")) {
+        return apiClient
+          .get("/v1/leaves")
+          .then((res) => {
+            if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+            const mapped = res.data.map((r) => ({
+              id: r.id,
+              employeeId: r.employeeId,
+              name: r.employeeName || r.employeeId,
+              department: r.department || "Engineering",
+              leaveType: r.leaveType,
+              from: r.startDate,
+              to: r.endDate,
+              days: Number(r.days || 1),
+              reason: r.reason || "",
+              status: r.status || "Pending",
+              approvedBy: r.status === "Approved" ? (r.reviewedBy || "HR Admin") : null,
+              rejectedBy: r.status === "Rejected" ? (r.reviewedBy || "HR Admin") : null,
+              rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : "",
+              approvalDate: r.createdAt || "",
+              rejectionDate: r.createdAt || "",
+            }));
+            setLeaveData(mapped);
+          })
+          .catch(() => {});
+      }
+      try {
+        const saved = localStorage.getItem("hrms-leave-requests");
+        const parsed = saved ? JSON.parse(saved) : initialLeaveData;
+        if (active && Array.isArray(parsed)) setLeaveData(parsed);
+      } catch {
+        // Ignore parse error
+      }
+      return Promise.resolve();
+    };
+
+    reloadLeaves();
+    const unsub = subscribeLiveSync(["leaves", "employees", "state"], reloadLeaves);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {
@@ -217,10 +233,6 @@ function Leaves() {
         </div>
 
         <div className="leaves-header-actions">
-          <button type="button" className="leaves-back-button" onClick={() => navigate("/admin/hr-configuration")}>
-            <ChevronLeft size={17} />
-            Back to HR Configuration
-          </button>
           <div className="leaves-date">
           <CalendarDays size={17} />
           {new Date().toLocaleDateString("en-IN", {

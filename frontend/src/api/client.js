@@ -16,13 +16,39 @@ export const TOKEN_STORAGE_KEY = 'hrms_face_jwt';
 // ============================================================
 
 export function getStoredToken() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const tabToken = window.sessionStorage?.getItem(TOKEN_STORAGE_KEY);
+    if (tabToken) return tabToken;
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
   return localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function pinStoredTokenToTab(token) {
+  if (typeof window === 'undefined' || !token) return;
+  try {
+    window.sessionStorage?.setItem(TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
 }
 
 export function setStoredToken(token) {
   if (token) {
+    try {
+      window.sessionStorage?.setItem(TOKEN_STORAGE_KEY, token);
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
   } else {
+    try {
+      window.sessionStorage?.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
     localStorage.removeItem(TOKEN_STORAGE_KEY);
   }
 }
@@ -60,6 +86,30 @@ export async function handleResponse(res) {
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
+    if (typeof window !== 'undefined') {
+      const code = String(data?.code || '').toUpperCase();
+      const authCodes = [
+        'EMPLOYEE_NOT_FOUND',
+        'ACCOUNT_TERMINATED',
+        'ACCOUNT_INACTIVE',
+        'ROLE_CHANGED',
+        'ACCOUNT_RESTRICTED',
+      ];
+      if (res.status === 401 || (res.status === 403 && authCodes.includes(code))) {
+        window.dispatchEvent(
+          new CustomEvent('hrms:auth-error', {
+            detail: { status: res.status, code, message: data?.error || '' },
+          })
+        );
+      } else if (res.status === 403) {
+        window.dispatchEvent(
+          new CustomEvent('hrms:permission-denied', {
+            detail: { status: 403, code, message: data?.error || '' },
+          })
+        );
+      }
+    }
+
     const isProxyUnreachable =
       res.status === 502 ||
       res.status === 503 ||

@@ -14,7 +14,8 @@ const LOCAL_ONLY_KEYS = new Set([
   'hrms_emp_attendance_history',
   'hrms_emp_regularisations',
   'hrms_employee_profile_overrides',
-  'hrms_employee_avatar_url'
+  'hrms_employee_avatar_url',
+  'hrms_live_sync_ping'
 ]);
 
 const LOCAL_ONLY_PREFIXES = [
@@ -28,8 +29,26 @@ const LOCAL_ONLY_PREFIXES = [
 let installed = false;
 let isHydrating = false;
 let flushTimer = null;
+let authInvalidated = false;
 const pendingUpserts = new Map();
 const pendingDeletes = new Set();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('hrms:auth-error', () => {
+    authInvalidated = true;
+    pendingUpserts.clear();
+    pendingDeletes.clear();
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+  });
+  window.addEventListener('hrms:auth-changed', (evt) => {
+    if (evt?.detail?.employeeId) {
+      authInvalidated = false;
+    }
+  });
+}
 
 function isSyncableKey(key) {
   if (!key || typeof key !== 'string') return false;
@@ -38,6 +57,7 @@ function isSyncableKey(key) {
 }
 
 function hasRealBackendSession() {
+  if (authInvalidated) return false;
   const token = getStoredToken();
   return Boolean(token && !token.startsWith('hrms-test-only:'));
 }
@@ -120,17 +140,28 @@ export async function hydrateDashboardStateFromServer() {
     }
 
     isHydrating = true;
+    const changedKeys = [];
     try {
       for (const [key, value] of Object.entries(entries)) {
         if (isSyncableKey(key) && typeof value === 'string') {
-          window.localStorage.setItem(key, value);
+          const prev = window.localStorage.getItem(key);
+          if (prev !== value) {
+            window.localStorage.setItem(key, value);
+            changedKeys.push(key);
+          }
         }
       }
     } finally {
       isHydrating = false;
     }
 
-    window.dispatchEvent(new CustomEvent('hrms:state-hydrated', { detail: { count: Object.keys(entries).length } }));
+    if (changedKeys.length > 0) {
+      window.dispatchEvent(
+        new CustomEvent('hrms:state-hydrated', {
+          detail: { count: Object.keys(entries).length, changedKeys }
+        })
+      );
+    }
     return true;
   } catch (err) {
     console.warn('Unable to hydrate dashboard state from PostgreSQL:', err);
@@ -183,26 +214,47 @@ export function installPgStateSync() {
   installed = true;
 
   const origSetItem = Storage.prototype.setItem;
+  const origGetItem = Storage.prototype.getItem;
   const origRemoveItem = Storage.prototype.removeItem;
 
   Storage.prototype.setItem = function patchedSetItem(key, value) {
     const strValue = String(value);
+    const prevValue = this === window.localStorage ? origGetItem.call(this, key) : null;
     origSetItem.call(this, key, strValue);
 
-    if (this === window.localStorage && !isHydrating && isSyncableKey(key) && hasRealBackendSession()) {
-      pendingDeletes.delete(key);
-      pendingUpserts.set(key, strValue);
-      scheduleFlush();
+    if (this === window.localStorage && !isHydrating && key !== 'hrms_live_sync_ping') {
+      if (isSyncableKey(key) && hasRealBackendSession()) {
+        pendingDeletes.delete(key);
+        pendingUpserts.set(key, strValue);
+        scheduleFlush();
+      }
+      if (prevValue !== strValue) {
+        window.dispatchEvent(
+          new CustomEvent('hrms:local-storage-mutated', {
+            detail: { key, action: 'set' }
+          })
+        );
+      }
     }
   };
 
   Storage.prototype.removeItem = function patchedRemoveItem(key) {
+    const hadKey = this === window.localStorage ? origGetItem.call(this, key) !== null : false;
     origRemoveItem.call(this, key);
 
-    if (this === window.localStorage && !isHydrating && isSyncableKey(key) && hasRealBackendSession()) {
-      pendingUpserts.delete(key);
-      pendingDeletes.add(key);
-      scheduleFlush();
+    if (this === window.localStorage && !isHydrating && key !== 'hrms_live_sync_ping') {
+      if (isSyncableKey(key) && hasRealBackendSession()) {
+        pendingUpserts.delete(key);
+        pendingDeletes.add(key);
+        scheduleFlush();
+      }
+      if (hadKey) {
+        window.dispatchEvent(
+          new CustomEvent('hrms:local-storage-mutated', {
+            detail: { key, action: 'remove' }
+          })
+        );
+      }
     }
   };
 

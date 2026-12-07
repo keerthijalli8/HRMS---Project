@@ -8,6 +8,7 @@ import {
   FileText,
   Users,
   Bell,
+  Megaphone,
   Check,
   X,
   Eye,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 
 const CATEGORY_ICONS = {
+  Announcements: Megaphone,
   Approvals: Calendar,
   Attendance: Clock,
   Performance: CheckCircle2,
@@ -83,7 +85,13 @@ export default function NotificationRow({
             >
               {notification.title}
             </h4>
-            <Tag variant={notification.category === 'Approvals' ? 'accent' : 'default'}>
+            <Tag
+              variant={
+                notification.category === 'Approvals' || notification.category === 'Announcements'
+                  ? 'accent'
+                  : 'default'
+              }
+            >
               {notification.category}
             </Tag>
           </div>

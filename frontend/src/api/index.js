@@ -1,5 +1,5 @@
 // src/api/index.js
-import { apiClient, apiRequest } from './client.js';
+import { apiClient, apiRequest, getStoredToken } from './client.js';
 
 export { apiClient, apiRequest, API_BASE, TOKEN_STORAGE_KEY, getStoredToken, setStoredToken } from './client.js';
 
@@ -197,7 +197,7 @@ export const authApi = {
   },
 
   async getMe() {
-    const email = getLocalTestEmailFromToken(localStorage.getItem('hrms_face_jwt'));
+    const email = getLocalTestEmailFromToken(getStoredToken());
     if (email) {
       return {
         status: 'AUTHENTICATED',
@@ -266,7 +266,7 @@ export const faceApi = {
 
   async getStatus(employeeId) {
     if (isLocalTestRequest()) {
-      const email = getLocalTestEmailFromToken(localStorage.getItem('hrms_face_jwt'));
+      const email = getLocalTestEmailFromToken(getStoredToken());
       const user = localTestUser(email);
       if (employeeId !== user.employee_id) {
         throw localTestError('TEST ONLY: local users may view only their own enrollment state.', 403);
@@ -288,7 +288,7 @@ export const faceApi = {
 
   async requestEnrollOtp(employeeId) {
     if (isLocalTestRequest()) {
-      const email = getLocalTestEmailFromToken(localStorage.getItem('hrms_face_jwt'));
+      const email = getLocalTestEmailFromToken(getStoredToken());
       const user = localTestUser(email);
       if (employeeId !== user.employee_id) {
         throw localTestError('TEST ONLY: local users may enroll only themselves.', 403);
@@ -306,7 +306,7 @@ export const faceApi = {
 
   async enroll({ employeeId, photos, consent, otpSessionId, otpCode, requestHrApproval }) {
     if (isLocalTestRequest()) {
-      const email = getLocalTestEmailFromToken(localStorage.getItem('hrms_face_jwt'));
+      const email = getLocalTestEmailFromToken(getStoredToken());
       const user = localTestUser(email);
       const requiredPoses = ['straight', 'left', 'right', 'up', 'down'];
       if (employeeId !== user.employee_id) {
@@ -359,7 +359,7 @@ export const faceApi = {
 
   async deleteFace(employeeId) {
     if (isLocalTestRequest()) {
-      const email = getLocalTestEmailFromToken(localStorage.getItem('hrms_face_jwt'));
+      const email = getLocalTestEmailFromToken(getStoredToken());
       const user = localTestUser(email);
       if (employeeId !== user.employee_id) {
         throw localTestError('TEST ONLY: local users may reset only themselves.', 403);

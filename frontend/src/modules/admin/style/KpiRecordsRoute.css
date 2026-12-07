@@ -5,14 +5,15 @@
   gap: 16px;
   margin: 0 0 20px;
   padding: 18px 20px;
-  color: #f3f7f7;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 14px;
+  color: var(--ink);
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
 }
 
 .mod-admin .kpi-records-header span {
-  color: #72e6c1;
+  color: var(--accent);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -21,12 +22,13 @@
 
 .mod-admin .kpi-records-header h1 {
   margin: 6px 0;
+  color: var(--ink);
   font-size: 22px;
 }
 
 .mod-admin .kpi-records-header p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.62);
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -35,10 +37,10 @@
   align-items: center;
   gap: 8px;
   padding: 10px 13px;
-  color: #72e6c1;
-  background: rgba(114, 230, 193, 0.12);
-  border: 1px solid rgba(114, 230, 193, 0.3);
-  border-radius: 9px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 10px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -47,7 +49,7 @@
 }
 
 .mod-admin .kpi-records-header button:hover {
-  background: rgba(114, 230, 193, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .mod-admin .kpi-records-route[data-module="employees"] .employees-header,

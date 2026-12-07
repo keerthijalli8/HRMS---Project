@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import {
   Activity,
   AlertTriangle,
@@ -224,31 +225,39 @@ export default function SecurityAuditLogs() {
   const [logs, setLogs] = useState(initialLogs);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    apiClient
-      .get("/v1/audit-logs")
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        const mapped = res.data.map((r, idx) => ({
-          id: r.id || idx + 1,
-          activity: r.action || "System Activity",
-          user: r.actor || r.actorId || "System",
-          module: r.module || "General",
-          category: r.category === "Security" ? "Security Alerts" : "Administrative Activities",
-          action: r.action,
-          date: new Date(r.createdAt || Date.now()).toLocaleString("en-IN"),
-          timestamp: r.createdAt || new Date().toISOString(),
-          ip: r.details?.ip || "127.0.0.1",
-          result: r.status || "Success",
-          severity: "Low",
-          details: r.summary || r.description || "",
-        }));
-        setLogs((prev) => [...mapped, ...prev.filter((p) => typeof p.id === "number")]);
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncAuditLogs = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      return apiClient
+        .get("/v1/audit-logs")
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          const mapped = res.data.map((r, idx) => ({
+            id: r.id || idx + 1,
+            activity: r.action || "System Activity",
+            user: r.actor || r.actorId || "System",
+            module: r.module || "General",
+            category: r.category === "Security" ? "Security Alerts" : "Administrative Activities",
+            action: r.action,
+            date: new Date(r.createdAt || Date.now()).toLocaleString("en-IN"),
+            timestamp: r.createdAt || new Date().toISOString(),
+            ip: r.details?.ip || "127.0.0.1",
+            result: r.status || "Success",
+            severity: "Low",
+            details: r.summary || r.description || "",
+          }));
+          setLogs((prev) => [...mapped, ...prev.filter((p) => typeof p.id === "number")]);
+        })
+        .catch(() => {});
+    };
+
+    syncAuditLogs();
+    const unsub = subscribeLiveSync(["audit", "employees", "tickets", "it_assets", "state"], syncAuditLogs);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
   const requestedTab = searchParams.get("tab");
   const validTabs = TABS.map((tab) => tab.id);

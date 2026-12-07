@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, Check, X, CheckCheck, ExternalLink } from 'lucide-react';
 import NotificationRow from './NotificationRow';
 
@@ -30,12 +31,12 @@ export default function NotificationsModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const recent8 = notifications.slice(0, 8);
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-notif-title">
+  return createPortal(
+    <div className="mod-manager fixed inset-0 z-[9999] overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-notif-title">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
@@ -139,6 +140,7 @@ export default function NotificationsModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

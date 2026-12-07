@@ -10,7 +10,6 @@ import {
   RefreshCw,
   AlertCircle,
   AlertTriangle,
-  Globe,
   HelpCircle,
   Mail,
   CheckCircle2
@@ -170,9 +169,7 @@ export function Login() {
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
 
-  // Localization state
-  const [lang, setLang] = useState('en');
-  const t = i18n[lang] || i18n.en;
+  const t = i18n.en;
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -571,44 +568,21 @@ export function Login() {
       className="login-page min-h-[100dvh] lg:h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden overflow-y-auto lg:overflow-hidden relative select-none"
     >
       {/* ======================================================================
-          TOP BAR: HIGH-CONTRAST LANGUAGE SELECTOR
+          TOP BAR: MOBILE BRAND MARK
           ====================================================================== */}
-      <header className="w-full max-w-6xl mx-auto px-4 sm:px-5 py-[clamp(6px,1vh,12px)] flex items-center justify-end gap-2.5 z-20 flex-shrink-0">
-        {/* Language Selector */}
-        <div className="relative inline-flex items-center">
-          <Globe
-            className="w-3.5 h-3.5 absolute left-2.5 pointer-events-none"
-            style={{ color: 'var(--brand-red)' }}
-            aria-hidden="true"
-          />
-          <label htmlFor="loginLanguageSelect" className="sr-only">
-            Select language
-          </label>
-          <select
-            id="loginLanguageSelect"
-            value={lang}
-            onChange={(e) => setLang(e.target.value)}
-            aria-label="Language selector"
-            className="login-control text-[clamp(11.5px,1.25vh,12.5px)] font-bold pl-7 pr-6 py-[clamp(4px,0.7vh,6px)] rounded-full appearance-none cursor-pointer transition-colors"
-          >
-            <option value="en" className="bg-white text-slate-900">
-              English
-            </option>
-            <option value="hi" className="bg-white text-slate-900">
-              हिन्दी (Hindi)
-            </option>
-            <option value="te" className="bg-white text-slate-900">
-              తెలుగు (Telugu)
-            </option>
-          </select>
-        </div>
+      <header className="w-full max-w-6xl mx-auto px-4 sm:px-5 py-2.5 flex items-center justify-start gap-2.5 z-20 flex-shrink-0 lg:hidden">
+        <img
+          src="/technomold-logo-light.png"
+          alt="Technomold IT Solutions Pvt Ltd"
+          className="h-8 w-auto max-w-[155px] object-contain select-none"
+        />
       </header>
 
       {/* ======================================================================
           MAIN 2-COLUMN SECTION (MOBILE: CARD FIRST, FEATURES BELOW)
           ====================================================================== */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-5 py-2 lg:py-0 flex items-start lg:items-center justify-center lg:min-h-0 lg:overflow-hidden">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-[clamp(20px,3.5vw,48px)] items-center max-h-full">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-5 py-3 sm:py-4 lg:py-0 flex items-start lg:items-center justify-center lg:min-h-0 lg:overflow-hidden">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-[clamp(20px,3.5vw,48px)] items-center lg:max-h-full">
           {/* ==================================================================
               OVERVIEW & FEATURE CARDS (MOBILE ORDER 2, DESKTOP ORDER 1)
               ================================================================== */}
@@ -616,10 +590,10 @@ export function Login() {
             className="order-2 lg:order-1 flex flex-col self-center justify-center gap-[clamp(10px,1.8vh,18px)] py-1 min-w-0"
             aria-label="Technomold Overview"
           >
-            {/* Technomold Animated Slide-Reveal Brand Logo */}
+            {/* Technomold Animated Slide-Reveal Brand Logo (Desktop) */}
             <TechnomoldRevealLogo
               theme="light"
-              className="h-[clamp(66px,9.5vh,104px)] w-auto max-w-full"
+              className="hidden lg:inline-flex h-[clamp(66px,9.5vh,104px)] w-auto max-w-full"
             />
 
             {/* Headline & Subtitle */}
@@ -664,12 +638,12 @@ export function Login() {
           {/* ==================================================================
               SIGN-IN CARD (MOBILE ORDER 1, DESKTOP ORDER 2)
               ================================================================== */}
-          <section className="order-1 lg:order-2 w-full max-w-[440px] mx-auto" aria-label="Sign-in card">
+          <section className="order-1 lg:order-2 w-full max-w-[440px] mx-auto min-w-0" aria-label="Sign-in card">
             <div
               className={`login-card rounded-2xl relative overflow-hidden flex flex-col ${
                 pending2FA
-                  ? 'p-3 sm:p-4 gap-2 lg:max-h-[calc(100dvh-75px)] justify-between'
-                  : 'p-[clamp(14px,2.1vh,22px)_clamp(16px,2.2vw,24px)] gap-[clamp(8px,1.35vh,13px)]'
+                  ? 'p-3.5 sm:p-4 gap-2.5 lg:max-h-[calc(100dvh-75px)] justify-between'
+                  : 'p-4 sm:p-5 lg:p-[clamp(14px,2.1vh,22px)_clamp(16px,2.2vw,24px)] gap-3 lg:gap-[clamp(8px,1.35vh,13px)]'
               }`}
             >
               <div className="login-card-top-bar absolute top-0 left-0 right-0 h-[3px]" />
@@ -757,10 +731,10 @@ export function Login() {
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div
-                      className="login-step-pill inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[clamp(10px,1.2vh,11px)] font-semibold"
+                      className="login-step-pill inline-flex items-center flex-wrap gap-1.5 px-2.5 py-1 lg:py-0.5 rounded-full text-[clamp(10px,1.2vh,11px)] font-semibold max-w-full"
                       aria-label="Login step progress"
                     >
                       <span className="inline-flex items-center gap-1">
@@ -1238,7 +1212,7 @@ export function Login() {
                           aria-describedby={
                             fieldErrors.identifier ? 'identifier-error identifier-hint' : 'identifier-hint'
                           }
-                          className="login-input w-full rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-3 py-[clamp(7px,0.95vh,9px)] transition-colors"
+                          className="login-input w-full min-h-[44px] lg:min-h-0 rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-3 py-[clamp(7px,0.95vh,9px)] transition-colors"
                         />
                       </div>
                       <p id="identifier-hint" className="text-[10.5px] login-desc leading-tight">
@@ -1311,12 +1285,12 @@ export function Login() {
                               .filter(Boolean)
                               .join(' ') || undefined
                           }
-                          className="login-input w-full rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-9 py-[clamp(7px,0.95vh,9px)] transition-colors"
+                          className="login-input w-full min-h-[44px] lg:min-h-0 rounded-md text-[clamp(12px,1.35vh,13px)] pl-8 pr-11 lg:pr-9 py-[clamp(7px,0.95vh,9px)] transition-colors"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((prev) => !prev)}
-                          className="absolute right-2 login-desc p-1 rounded cursor-pointer"
+                          className="absolute right-0 lg:right-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 inline-flex items-center justify-center login-desc p-1 rounded cursor-pointer"
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
                           aria-pressed={showPassword}
                         >
@@ -1366,10 +1340,10 @@ export function Login() {
                     </div>
 
                     {/* Remember Device & Forgot Password */}
-                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <div className="flex items-center justify-between flex-wrap gap-2 mt-0.5">
                       <label
                         htmlFor="rememberDevice"
-                        className="inline-flex items-start gap-2 cursor-pointer text-[clamp(11px,1.2vh,12px)] select-none"
+                        className="inline-flex items-start gap-2 cursor-pointer text-[clamp(11px,1.2vh,12px)] min-h-[44px] lg:min-h-0 py-1 lg:py-0 select-none"
                       >
                         <input
                           id="rememberDevice"
@@ -1407,7 +1381,7 @@ export function Login() {
                             timer: 0
                           });
                         }}
-                        className="login-link text-[clamp(11.5px,1.25vh,12.5px)] font-semibold hover:underline whitespace-nowrap cursor-pointer rounded px-0.5"
+                        className="login-link min-h-[44px] lg:min-h-0 inline-flex items-center text-[clamp(11.5px,1.25vh,12.5px)] font-semibold hover:underline whitespace-nowrap cursor-pointer rounded px-0.5"
                       >
                         {t.forgotPassword}
                       </a>
@@ -1418,7 +1392,7 @@ export function Login() {
                       type="submit"
                       disabled={loading}
                       aria-busy={loading}
-                      className="login-submit-btn w-full font-semibold text-[clamp(13px,1.45vh,14px)] py-[clamp(8px,1.15vh,11px)] px-4 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                      className="login-submit-btn w-full min-h-[44px] lg:min-h-0 font-semibold text-[clamp(13px,1.45vh,14px)] py-[clamp(8px,1.15vh,11px)] px-4 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {loading && (
                         <RefreshCw className="w-4 h-4 login-spinner shrink-0" aria-hidden="true" />

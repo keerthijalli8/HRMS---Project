@@ -6,6 +6,7 @@ import { apiClient, getStoredToken } from "../../../api/index.js";
 import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
 import { calculateSalary, SALARY_COMPONENT_KEYS, serializeSalaryStructure, validateSalaryStructure } from "../services/payrollCalculations";
 import { downloadCsv } from "../utils/downloadCsv";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Payroll.css";
 
 const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -22,7 +23,7 @@ const experienceSlabDefaults = [
 ];
 const readPayroll = () => {
   const empty = { structures: {}, roleStructures: {}, experienceSlabs: experienceSlabDefaults, revisionHistory: [], runs: [], details: [], payments: {}, payslips: [] };
-  try { return { ...empty, ...JSON.parse(localStorage.getItem(PAYROLL_STORAGE_KEY) || "{}")} ; }
+  try { return { ...empty, ...JSON.parse(localStorage.getItem(PAYROLL_STORAGE_KEY) || "{}") }; }
   catch { return empty; }
 };
 const savePayroll = (data) => localStorage.setItem(PAYROLL_STORAGE_KEY, JSON.stringify(data));
@@ -97,19 +98,22 @@ export default function Payroll() {
   const [draft, setDraft] = useState({});
   const [sort, setSort] = useState({ key: "employee_name", direction: "asc" });
 
-  const refresh = useCallback(async () => {
-    setLoading(true); setError("");
+  const refresh = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setError("");
+    }
     const saved = readPayroll();
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:")) {
-      await syncEmployeeRecordsFromApi().catch(() => {});
+      await syncEmployeeRecordsFromApi().catch(() => { });
       try {
         const runsRes = await apiClient.get("/v1/payroll/runs");
         if (Array.isArray(runsRes?.data) && runsRes.data.length) {
           saved.runs = runsRes.data;
           savePayroll(saved);
         }
-      } catch {}
+      } catch { }
     }
     setEmployees(readEmployeeRecords().filter((employee) => String(employee.status || "active").toLowerCase() === "active"));
     setStructures(saved.structures || {});
@@ -117,7 +121,9 @@ export default function Payroll() {
     setExperienceSlabs(saved.experienceSlabs || experienceSlabDefaults);
     setRevisionHistory(saved.revisionHistory || []);
     setRuns(saved.runs || []);
-    setLoading(false);
+    if (!silent) {
+      setLoading(false);
+    }
   }, []);
 
   const loadDetails = useCallback(async () => {
@@ -127,7 +133,10 @@ export default function Payroll() {
   }, [period, runs]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    refresh();
+    return subscribeLiveSync(["payroll", "employees", "state"], () => refresh({ silent: true }));
+  }, [refresh]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadDetails(); }, [loadDetails]);
 
@@ -209,10 +218,10 @@ export default function Payroll() {
               netSalary: d.net_salary,
               status: "Pending",
               breakdown: { earnings: d.earnings_breakdown, deductions: d.deductions_breakdown },
-            }).catch(() => {});
+            }).catch(() => { });
           });
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     setNotice("Payroll preview created. Review the employee amounts, then approve the run."); await refresh(); setBusy(false); setTab("Processing");
   };
@@ -245,12 +254,12 @@ export default function Payroll() {
     const updated = { ...previous, experience_years: Number(draft.experience_years) || 0, experience_months: Math.min(11, Number(draft.experience_months) || 0), salary_structure_name: draft.salary_structure_name || previous.salary_structure_name || "", effective_date: draft.effective_date || new Date().toISOString().slice(0, 10), status: draft.status || "Active" };
     const saved = readPayroll();
     savePayroll(recordRevision({ ...saved, structures: { ...saved.structures, [employeeId]: updated } }, previous, updated, "Experience updated"));
-   
+
     setStructures((current) => ({ ...current, [employeeId]: updated })); setNotice("Experience updated and revision history recorded."); setEditing(null); setExperienceOnly(false); await refresh();
     setNotice("Experience updated and revision history recorded.");
     setEditing(null);
     setExperienceOnly(false);
-await refresh();
+    await refresh();
   };
 
   const saveStructure = async (event) => {

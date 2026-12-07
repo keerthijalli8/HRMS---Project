@@ -1,6 +1,7 @@
 // src/auth/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiClient, authApi, getStoredToken, setStoredToken } from '../api/index.js';
+import { pinStoredTokenToTab } from '../api/client.js';
 import {
   hydrateDashboardStateFromServer,
   flushPendingStateWrites,
@@ -114,6 +115,7 @@ export function AuthProvider({ children }) {
       }
       try {
         const res = await authApi.getMe();
+        pinStoredTokenToTab(token);
         await hydrateDashboardStateFromServer();
         if (active) setUser(normalizeUser(res.user));
       } catch (err) {
@@ -134,6 +136,21 @@ export function AuthProvider({ children }) {
       clearTimeout(safetyTimer);
     };
   }, [token, user]);
+
+  useEffect(() => {
+    const handleAuthError = () => {
+      setStoredToken(null);
+      setToken(null);
+      setUser(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('hrms:auth-changed', { detail: { employeeId: null } })
+        );
+      }
+    };
+    window.addEventListener('hrms:auth-error', handleAuthError);
+    return () => window.removeEventListener('hrms:auth-error', handleAuthError);
+  }, []);
 
   const applyAuthenticatedSession = async (res) => {
     const normalized = normalizeUser(res.user);

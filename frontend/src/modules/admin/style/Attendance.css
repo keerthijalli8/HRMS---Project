@@ -196,12 +196,14 @@
   flex: 1 1 145px;
   flex-direction: column;
   gap: 5px;
-  padding: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  color: #e8f4f1;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
   text-align: left;
+  transition: border-color 160ms ease, transform 160ms ease;
 }
 
 .mod-admin button.attendance-overview-kpi {
@@ -211,22 +213,25 @@
 
 .mod-admin button.attendance-overview-kpi:hover,
 .mod-admin button.attendance-overview-kpi.active {
-  border-color: rgba(114, 230, 193, 0.55);
-  background: rgba(114, 230, 193, 0.1);
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
 }
 
 .mod-admin .attendance-overview-kpi span {
-  color: rgba(255, 255, 255, 0.68);
+  color: var(--muted);
   font-size: 11px;
+  font-weight: 600;
 }
 
 .mod-admin .attendance-overview-kpi strong {
-  color: #72e6c1;
-  font-size: 22px;
+  color: var(--accent);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
 }
 
 .mod-admin .attendance-overview-kpi small {
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--muted);
   font-size: 10px;
 }
 

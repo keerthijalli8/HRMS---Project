@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import {
   Building2,
   Users,
@@ -98,9 +99,9 @@ const getTenantSelectedDashboardNames = (tenant) => {
   return PLAN_DASHBOARDS
     .filter((dashboard) => selectedIds
       ? selectedIds.has(normalizeModuleKey(dashboard.id)) ||
-        selectedIds.has(normalizeModuleKey(dashboard.label))
+      selectedIds.has(normalizeModuleKey(dashboard.label))
       : Array.isArray(tenant?.dashboardModules?.[dashboard.id]) &&
-        tenant.dashboardModules[dashboard.id].length > 0
+      tenant.dashboardModules[dashboard.id].length > 0
     )
     .map((dashboard) => dashboard.label);
 };
@@ -285,34 +286,50 @@ export default function TenantManagement() {
   const [tenants, setTenants] = useState(readTenants);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    apiClient
-      .get("/v1/tenants")
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        const mapped = res.data.map((t) => ({
-          id: t.id,
-          name: t.name,
-          domain: t.domain || "",
-          contact: t.theme?.contact || "Tenant Admin",
-          email: t.theme?.email || (t.domain ? `admin@${t.domain}` : "admin@company.in"),
-          phone: t.theme?.phone || "+91 9876543210",
-          location: t.theme?.location || "Hyderabad",
-          plan: t.planName || "Enterprise",
-          users: Number(t.employeesCount || 0),
-          status: t.status || "Active",
-          date: (t.createdAt || "").slice(0, 10) || todayISO(),
-        }));
-        setTenants((prev) => {
-          const byId = new Map(prev.map((p) => [p.id, p]));
-          mapped.forEach((m) => byId.set(m.id, { ...(byId.get(m.id) || {}), ...m }));
-          return [...byId.values()];
-        });
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncTenants = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) {
+        if (active) {
+          const fresh = readTenants();
+          setTenants(fresh);
+          setLicenses(readManagedLicenses(fresh));
+          setPlans(readPlanRecords());
+        }
+        return Promise.resolve();
+      }
+      return apiClient
+        .get("/v1/tenants")
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          const mapped = res.data.map((t) => ({
+            id: t.id,
+            name: t.name,
+            domain: t.domain || "",
+            contact: t.theme?.contact || "Tenant Admin",
+            email: t.theme?.email || (t.domain ? `admin@${t.domain}` : "admin@company.in"),
+            phone: t.theme?.phone || "+91 9876543210",
+            location: t.theme?.location || "Hyderabad",
+            plan: t.planName || "Enterprise",
+            users: Number(t.employeesCount || 0),
+            status: t.status || "Active",
+            date: (t.createdAt || "").slice(0, 10) || todayISO(),
+          }));
+          setTenants((prev) => {
+            const byId = new Map(prev.map((p) => [p.id, p]));
+            mapped.forEach((m) => byId.set(m.id, { ...(byId.get(m.id) || {}), ...m }));
+            return [...byId.values()];
+          });
+        })
+        .catch(() => { });
+    };
+
+    syncTenants();
+    const unsub = subscribeLiveSync(["tenants", "organization", "billing", "state"], syncTenants);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
   const [licenses, setLicenses] = useState(() => readManagedLicenses(readTenants()));
   const [plans, setPlans] = useState(readPlanRecords);
@@ -426,7 +443,7 @@ export default function TenantManagement() {
     if (!openLicenseMenu) return undefined;
     const closeMenu = (event) => {
       if (!event.target.closest(".tenant-license-menu") &&
-          !event.target.closest(".tenant-license-menu-trigger")) {
+        !event.target.closest(".tenant-license-menu-trigger")) {
         setOpenLicenseMenu(null);
       }
     };
@@ -620,7 +637,7 @@ export default function TenantManagement() {
         tenantView === "Overview" ||
         (tenantView === "Recent" &&
           new Date(tenant.date + "T00:00:00") >=
-            new Date(new Date().setDate(new Date().getDate() - 30))) ||
+          new Date(new Date().setDate(new Date().getDate() - 30))) ||
         (tenantView === "Pending" && tenant.status === "Pending");
 
       let matchesKpi = true;
@@ -858,7 +875,7 @@ export default function TenantManagement() {
           employeesCount: Number(newTenant.users || 0),
           theme: { contact: newTenant.contact, email: newTenant.email, phone: newTenant.phone, location: newTenant.location },
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     setLicenses((previous) => [newLicense, ...previous]);
     setForm(createEmptyForm());
@@ -923,12 +940,12 @@ export default function TenantManagement() {
       previous.map((item) =>
         item.id === tenant.id
           ? {
-              ...item,
-              status: nextStatus,
-              ...(nextStatus === "Suspended"
-                ? { suspensionReason: suspensionReason.trim() }
-                : {}),
-            }
+            ...item,
+            status: nextStatus,
+            ...(nextStatus === "Suspended"
+              ? { suspensionReason: suspensionReason.trim() }
+              : {}),
+          }
           : item
       )
     );
@@ -936,7 +953,7 @@ export default function TenantManagement() {
     if (token && !token.startsWith("hrms-test-only:")) {
       apiClient
         .patch(`/v1/tenants/${encodeURIComponent(tenant.id)}`, { status: nextStatus })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     setOpenMenu(null);
@@ -1257,16 +1274,16 @@ export default function TenantManagement() {
     const nextTenants = tenants.map((tenant) =>
       tenant.id === activationReview.tenantId
         ? {
-            ...tenant,
-            status: "Active",
-            activatedAt,
-            enabledModules: activationReview.modules || tenant.enabledModules || [],
-            permissions: Array.isArray(tenant.permissions)
-              ? tenant.permissions.filter((module) =>
-                  (activationReview.modules || tenant.enabledModules || []).includes(module)
-                )
-              : activationReview.modules || tenant.enabledModules || [],
-          }
+          ...tenant,
+          status: "Active",
+          activatedAt,
+          enabledModules: activationReview.modules || tenant.enabledModules || [],
+          permissions: Array.isArray(tenant.permissions)
+            ? tenant.permissions.filter((module) =>
+              (activationReview.modules || tenant.enabledModules || []).includes(module)
+            )
+            : activationReview.modules || tenant.enabledModules || [],
+        }
         : tenant
     );
 
@@ -1388,7 +1405,7 @@ export default function TenantManagement() {
     if ((!validation.valid && !validation.alreadyActivated) || missingFields.length) {
       setLicenseMessage(
         validation.message ||
-          `Complete required information first: ${missingFields.map(([, label]) => label).join(", ")}.`
+        `Complete required information first: ${missingFields.map(([, label]) => label).join(", ")}.`
       );
       return;
     }
@@ -1449,7 +1466,7 @@ export default function TenantManagement() {
     } else if (action === "copy") {
       copyLicenseKey(license);
     } else if (action === "review-activation" || action === "review-suspension" ||
-               action === "review-expiry" || action === "review-attention") {
+      action === "review-expiry" || action === "review-attention") {
       if (tenant) openTenantDetails(tenant, "Company Activation");
     } else if (action === "review-application" || action === "approve") {
       openActivationReview(license);
@@ -1560,11 +1577,11 @@ export default function TenantManagement() {
     : null;
   const extensionMinimumDate = extendLicenseTarget
     ? addDaysISO(
-        extendLicenseTarget.expiresAt > todayISO()
-          ? extendLicenseTarget.expiresAt
-          : todayISO(),
-        1
-      )
+      extendLicenseTarget.expiresAt > todayISO()
+        ? extendLicenseTarget.expiresAt
+        : todayISO(),
+      1
+    )
     : "";
 
   return (
@@ -1618,440 +1635,439 @@ export default function TenantManagement() {
 
       {viewMode === "tenants" && (
         <>
-      <div className="tenant-stats-grid sa-main-kpi-grid">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          const isSelected = kpiFilter === stat.filter;
+          <div className="tenant-stats-grid sa-main-kpi-grid">
+            {stats.map((stat) => {
+              const Icon = stat.icon;
+              const isSelected = kpiFilter === stat.filter;
 
-          return (
-            <button
-              type="button"
-              key={stat.label}
-              className={`tenant-stat-card sa-main-kpi-card ${
-                isSelected ? "selected" : ""
-              }`}
-              onClick={() => handleKpiClick(stat.filter)}
-              aria-pressed={isSelected}
-            >
-              <div className="tenant-stat-content">
-                <div className="sa-kpi-heading">
-                  <span>{stat.label}</span>
-                  <div className={`tenant-stat-icon ${stat.color}`}>
-                    <Icon size={18} />
+              return (
+                <button
+                  type="button"
+                  key={stat.label}
+                  className={`tenant-stat-card sa-main-kpi-card ${isSelected ? "selected" : ""
+                    }`}
+                  onClick={() => handleKpiClick(stat.filter)}
+                  aria-pressed={isSelected}
+                >
+                  <div className="tenant-stat-content">
+                    <div className="sa-kpi-heading">
+                      <span>{stat.label}</span>
+                      <div className={`tenant-stat-icon ${stat.color}`}>
+                        <Icon size={18} />
+                      </div>
+                    </div>
+                    <h2>{stat.value.toLocaleString("en-IN")}</h2>
                   </div>
-                </div>
-                <h2>{stat.value.toLocaleString("en-IN")}</h2>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      <section className="tenant-table-section">
-        <div className="tenant-table-header">
-          <div>
-            <h2>Registered Organizations</h2>
-            <p>{getTableDescription()}</p>
+                </button>
+              );
+            })}
           </div>
 
-          <span className="tenant-count">
-            {filteredTenants.length} Organizations
-          </span>
-        </div>
+          <section className="tenant-table-section">
+            <div className="tenant-table-header">
+              <div>
+                <h2>Registered Organizations</h2>
+                <p>{getTableDescription()}</p>
+              </div>
 
-        <div className="tenant-toolbar">
-          <div className="tenant-search">
-            <Search size={18} />
-            <input
-              type="text"
-              placeholder="Search by name, ID, contact..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+              <span className="tenant-count">
+                {filteredTenants.length} Organizations
+              </span>
+            </div>
 
-            {search && (
+            <div className="tenant-toolbar">
+              <div className="tenant-search">
+                <Search size={18} />
+                <input
+                  type="text"
+                  placeholder="Search by name, ID, contact..."
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+
+                {search && (
+                  <button
+                    type="button"
+                    className="tenant-search-clear"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+
+              <div className="tenant-filter">
+                <Filter size={17} />
+                <select
+                  value={statusFilter}
+                  onChange={(event) =>
+                    handleStatusChange(event.target.value)
+                  }
+                  aria-label="Filter by status"
+                >
+                  <option value="All">All Status</option>
+                  <option value="Active">Active</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Suspended">Suspended</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
+
               <button
                 type="button"
-                className="tenant-search-clear"
-                onClick={() => setSearch("")}
-                aria-label="Clear search"
+                className="tenant-reset-btn"
+                onClick={clearFilters}
               >
-                <X size={15} />
+                Reset
               </button>
-            )}
-          </div>
+            </div>
 
-          <div className="tenant-filter">
-            <Filter size={17} />
-            <select
-              value={statusFilter}
-              onChange={(event) =>
-                handleStatusChange(event.target.value)
-              }
-              aria-label="Filter by status"
-            >
-              <option value="All">All Status</option>
-              <option value="Active">Active</option>
-              <option value="Pending">Pending</option>
-              <option value="Suspended">Suspended</option>
-              <option value="Rejected">Rejected</option>
-            </select>
-          </div>
+            <div className="tenant-table-wrapper">
+              <table className="tenant-table">
+                <thead>
+                  <tr>
+                    <th>Organization</th>
+                    <th>Contact Person</th>
+                    <th>License Status</th>
+                    <th>Subscription Status</th>
+                    <th>Selected Plan</th>
+                    <th>Selected Dashboards</th>
+                    <th>License Expiry Date</th>
+                    <th>Company Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
 
-          <button
-            type="button"
-            className="tenant-reset-btn"
-            onClick={clearFilters}
-          >
-            Reset
-          </button>
-        </div>
+                <tbody>
+                  {filteredTenants.map((tenant) => {
+                    const tenantLicense = licenses.find((license) => license.tenantId === tenant.id);
+                    const subscriptionStatus = getTenantSubscriptionStatus(tenant);
+                    const selectedDashboards = getTenantSelectedDashboardNames(tenant);
+                    const licenseStatus = getLicenseStatus(tenantLicense);
+                    return (
+                      <tr key={tenant.id}>
+                        <td>
+                          <div className="tenant-org">
+                            <div className="tenant-org-icon">
+                              <Building2 size={19} />
+                            </div>
+                            <div>
+                              <strong>{tenant.name}</strong>
+                              <span>{tenant.id}</span>
+                            </div>
+                          </div>
+                        </td>
 
-        <div className="tenant-table-wrapper">
-          <table className="tenant-table">
-            <thead>
-              <tr>
-                <th>Organization</th>
-                <th>Contact Person</th>
-                <th>License Status</th>
-                <th>Subscription Status</th>
-                <th>Selected Plan</th>
-                <th>Selected Dashboards</th>
-                <th>License Expiry Date</th>
-                <th>Company Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+                        <td>
+                          <div className="tenant-contact">
+                            <strong>{tenant.contact}</strong>
+                            <span>{tenant.email}</span>
+                          </div>
+                        </td>
 
-            <tbody>
-              {filteredTenants.map((tenant) => {
-                const tenantLicense = licenses.find((license) => license.tenantId === tenant.id);
-                const subscriptionStatus = getTenantSubscriptionStatus(tenant);
-                const selectedDashboards = getTenantSelectedDashboardNames(tenant);
-                const licenseStatus = getLicenseStatus(tenantLicense);
-                return (
-                <tr key={tenant.id}>
-                  <td>
-                    <div className="tenant-org">
-                      <div className="tenant-org-icon">
-                        <Building2 size={19} />
-                      </div>
-                      <div>
-                        <strong>{tenant.name}</strong>
-                        <span>{tenant.id}</span>
-                      </div>
-                    </div>
-                  </td>
+                        <td>
+                          <span className={`tenant-license-status ${licenseStatus.toLowerCase().replaceAll(" ", "-")}`}>
+                            {licenseStatus}
+                          </span>
+                        </td>
 
-                  <td>
-                    <div className="tenant-contact">
-                      <strong>{tenant.contact}</strong>
-                      <span>{tenant.email}</span>
-                    </div>
-                  </td>
+                        <td>
+                          <span className={`tenant-status ${subscriptionStatus.toLowerCase().replaceAll(" ", "-")}`}>
+                            <span />
+                            {subscriptionStatus}
+                          </span>
+                        </td>
 
-                  <td>
-                    <span className={`tenant-license-status ${licenseStatus.toLowerCase().replaceAll(" ", "-")}`}>
-                      {licenseStatus}
-                    </span>
-                  </td>
+                        <td>
+                          <span className={`tenant-plan ${tenant.plan ? tenant.plan.toLowerCase() : "not-subscribed"}`}>
+                            {tenant.plan || "Not Subscribed"}
+                          </span>
+                        </td>
 
-                  <td>
-                    <span className={`tenant-status ${subscriptionStatus.toLowerCase().replaceAll(" ", "-")}`}>
-                      <span />
-                      {subscriptionStatus}
-                    </span>
-                  </td>
+                        <td className="tenant-dashboard-summary">
+                          {selectedDashboards.length ? selectedDashboards.join(", ") : "None"}
+                        </td>
 
-                  <td>
-                    <span className={`tenant-plan ${tenant.plan ? tenant.plan.toLowerCase() : "not-subscribed"}`}>
-                      {tenant.plan || "Not Subscribed"}
-                    </span>
-                  </td>
+                        <td>
+                          {tenantLicense?.expiresAt || tenant.licenseExpiryDate || "Not set"}
+                        </td>
 
-                  <td className="tenant-dashboard-summary">
-                    {selectedDashboards.length ? selectedDashboards.join(", ") : "None"}
-                  </td>
-
-                  <td>
-                    {tenantLicense?.expiresAt || tenant.licenseExpiryDate || "Not set"}
-                  </td>
-
-                  <td>
-                    <span
-                      className={`tenant-status ${tenant.status.toLowerCase()}`}
-                    >
-                      <span />
-                      {tenant.status}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="tenant-action-wrap">
-                      {tenant.status === "Pending" ? (
-                        <>
-                          <button
-                            type="button"
-                            className="tenant-action-btn"
-                            onClick={() => openTenantDetails(tenant)}
-                            title="View details"
-                            aria-label={`View ${tenant.name}`}
+                        <td>
+                          <span
+                            className={`tenant-status ${tenant.status.toLowerCase()}`}
                           >
-                            <Eye size={17} />
-                          </button>
+                            <span />
+                            {tenant.status}
+                          </span>
+                        </td>
 
-                          <button
-                            type="button"
-                            className="tenant-approve-btn"
-                            onClick={() => approveTenant(tenant)}
-                            title="Approve tenant"
-                          >
-                            <CheckCircle2 size={15} />
-                            Approve
-                          </button>
-
-                          <button
-                            type="button"
-                            className="tenant-reject-btn"
-                            onClick={() => rejectTenant(tenant)}
-                            title="Reject tenant"
-                          >
-                            <CircleX size={15} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="tenant-action-btn"
-                            onClick={() => openTenantDetails(tenant)}
-                            title="View details"
-                            aria-label={`View ${tenant.name}`}
-                          >
-                            <Eye size={17} />
-                          </button>
-
-                          <button
-                            type="button"
-                            className="tenant-action-btn"
-                            onClick={() =>
-                              setOpenMenu(
-                                openMenu === tenant.id ? null : tenant.id
-                              )
-                            }
-                            title="More actions"
-                            aria-label={`More actions for ${tenant.name}`}
-                          >
-                            <MoreVertical size={18} />
-                          </button>
-
-                          {openMenu === tenant.id && (
-                            <div className="tenant-action-menu">
-                              <button
-                                type="button"
-                                onClick={() => openTenantDetails(tenant)}
-                              >
-                                <Eye size={15} />
-                                View Details
-                              </button>
-
-                              {tenant.status !== "Rejected" && (
+                        <td>
+                          <div className="tenant-action-wrap">
+                            {tenant.status === "Pending" ? (
+                              <>
                                 <button
                                   type="button"
-                                  onClick={() => toggleTenantStatus(tenant)}
+                                  className="tenant-action-btn"
+                                  onClick={() => openTenantDetails(tenant)}
+                                  title="View details"
+                                  aria-label={`View ${tenant.name}`}
                                 >
-                                  {tenant.status === "Suspended" ? (
-                                    <>
-                                      <PlayCircle size={15} />
-                                      Reactivate Tenant
-                                    </>
-                                  ) : (
-                                    <>
-                                      <PauseCircle size={15} />
-                                      Suspend Tenant
-                                    </>
-                                  )}
+                                  <Eye size={17} />
                                 </button>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-                );
-              })}
 
-              {filteredTenants.length === 0 && (
-                <tr>
-                  <td colSpan="7" className="tenant-empty">
-                    <Building2 size={25} />
-                    <strong>No organizations found</strong>
-                    <span>
-                      Try changing your search or filter selections.
-                    </span>
-                    <button type="button" onClick={clearFilters}>
-                      Clear all filters
-                    </button>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                                <button
+                                  type="button"
+                                  className="tenant-approve-btn"
+                                  onClick={() => approveTenant(tenant)}
+                                  title="Approve tenant"
+                                >
+                                  <CheckCircle2 size={15} />
+                                  Approve
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="tenant-reject-btn"
+                                  onClick={() => rejectTenant(tenant)}
+                                  title="Reject tenant"
+                                >
+                                  <CircleX size={15} />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="tenant-action-btn"
+                                  onClick={() => openTenantDetails(tenant)}
+                                  title="View details"
+                                  aria-label={`View ${tenant.name}`}
+                                >
+                                  <Eye size={17} />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="tenant-action-btn"
+                                  onClick={() =>
+                                    setOpenMenu(
+                                      openMenu === tenant.id ? null : tenant.id
+                                    )
+                                  }
+                                  title="More actions"
+                                  aria-label={`More actions for ${tenant.name}`}
+                                >
+                                  <MoreVertical size={18} />
+                                </button>
+
+                                {openMenu === tenant.id && (
+                                  <div className="tenant-action-menu">
+                                    <button
+                                      type="button"
+                                      onClick={() => openTenantDetails(tenant)}
+                                    >
+                                      <Eye size={15} />
+                                      View Details
+                                    </button>
+
+                                    {tenant.status !== "Rejected" && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleTenantStatus(tenant)}
+                                      >
+                                        {tenant.status === "Suspended" ? (
+                                          <>
+                                            <PlayCircle size={15} />
+                                            Reactivate Tenant
+                                          </>
+                                        ) : (
+                                          <>
+                                            <PauseCircle size={15} />
+                                            Suspend Tenant
+                                          </>
+                                        )}
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+
+                  {filteredTenants.length === 0 && (
+                    <tr>
+                      <td colSpan="7" className="tenant-empty">
+                        <Building2 size={25} />
+                        <strong>No organizations found</strong>
+                        <span>
+                          Try changing your search or filter selections.
+                        </span>
+                        <button type="button" onClick={clearFilters}>
+                          Clear all filters
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </>
       )}
 
       {viewMode === "licenses" && (
         <>
-        <div className="tenant-stats-grid sa-main-kpi-grid">
-          {licenseStats.map((stat) => {
-            const Icon = stat.icon;
-            const isSelected = licenseStatusFilter === stat.filter;
-            return (
-              <button
-                type="button"
-                key={stat.label}
-                className={`tenant-stat-card sa-main-kpi-card ${isSelected ? "selected" : ""}`}
-                onClick={() => {
-                  setLicenseStatusFilter(stat.filter);
-                  setLicenseSearch("");
-                }}
-                aria-pressed={isSelected}
-              >
-                <div className="tenant-stat-content">
-                  <div className="sa-kpi-heading">
-                    <span>{stat.label}</span>
-                    <div className={`tenant-stat-icon ${stat.color}`}>
-                      <Icon size={18} />
+          <div className="tenant-stats-grid sa-main-kpi-grid">
+            {licenseStats.map((stat) => {
+              const Icon = stat.icon;
+              const isSelected = licenseStatusFilter === stat.filter;
+              return (
+                <button
+                  type="button"
+                  key={stat.label}
+                  className={`tenant-stat-card sa-main-kpi-card ${isSelected ? "selected" : ""}`}
+                  onClick={() => {
+                    setLicenseStatusFilter(stat.filter);
+                    setLicenseSearch("");
+                  }}
+                  aria-pressed={isSelected}
+                >
+                  <div className="tenant-stat-content">
+                    <div className="sa-kpi-heading">
+                      <span>{stat.label}</span>
+                      <div className={`tenant-stat-icon ${stat.color}`}>
+                        <Icon size={18} />
+                      </div>
                     </div>
+                    <h2>{stat.value.toLocaleString("en-IN")}</h2>
                   </div>
-                  <h2>{stat.value.toLocaleString("en-IN")}</h2>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        <section className="tenant-table-section tenant-license-management">
-          <div className="tenant-table-header">
-            <div>
-              <h2>Tenant Licenses</h2>
-              <p>Issue, activate, extend, suspend, or revoke company licenses.</p>
-            </div>
-            <span className="tenant-count">{filteredLicenses.length} Licenses</span>
+                </button>
+              );
+            })}
           </div>
-          <div className="tenant-toolbar">
-            <div className="tenant-search">
-              <Search size={18} />
-              <input
-                type="search"
-                value={licenseSearch}
-                onChange={(event) => setLicenseSearch(event.target.value)}
-                placeholder="Search tenant, company, or key..."
-              />
+          <section className="tenant-table-section tenant-license-management">
+            <div className="tenant-table-header">
+              <div>
+                <h2>Tenant Licenses</h2>
+                <p>Issue, activate, extend, suspend, or revoke company licenses.</p>
+              </div>
+              <span className="tenant-count">{filteredLicenses.length} Licenses</span>
             </div>
-            <div className="tenant-filter">
-              <Filter size={17} />
-              <select
-                value={licenseStatusFilter}
-                onChange={(event) => setLicenseStatusFilter(event.target.value)}
-                aria-label="Filter licenses by status"
-              >
-                <option>All</option>
-                {["Awaiting Activation", "Active", "Expired", "Suspended", "Revoked"].map((status) => (
-                  <option key={status}>{status}</option>
-                ))}
-              </select>
+            <div className="tenant-toolbar">
+              <div className="tenant-search">
+                <Search size={18} />
+                <input
+                  type="search"
+                  value={licenseSearch}
+                  onChange={(event) => setLicenseSearch(event.target.value)}
+                  placeholder="Search tenant, company, or key..."
+                />
+              </div>
+              <div className="tenant-filter">
+                <Filter size={17} />
+                <select
+                  value={licenseStatusFilter}
+                  onChange={(event) => setLicenseStatusFilter(event.target.value)}
+                  aria-label="Filter licenses by status"
+                >
+                  <option>All</option>
+                  {["Awaiting Activation", "Active", "Expired", "Suspended", "Revoked"].map((status) => (
+                    <option key={status}>{status}</option>
+                  ))}
+                </select>
+              </div>
+              <button type="button" className="tenant-reset-btn" onClick={resetLicenseFilters}>Reset</button>
             </div>
-            <button type="button" className="tenant-reset-btn" onClick={resetLicenseFilters}>Reset</button>
-          </div>
-          {licenseMessage && <p className="tenant-license-message tenant-license-global-message" role="status">{licenseMessage}</p>}
-          <div className="tenant-table-wrapper">
-            <table className="tenant-table tenant-license-table">
-              <thead>
-                <tr>
-                  <th>Tenant ID</th>
-                  <th>Company</th>
-                  <th>License Key</th>
-                  <th>Plan</th>
-                  <th>Issue Date</th>
-                  <th>Expiry Date</th>
-                  <th>Activation</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredLicenses.map((license) => {
-                  const status = getLicenseStatus(license);
-                  return (
-                    <tr key={license.tenantId}>
-                      <td><strong>{license.tenantId}</strong></td>
-                      <td>{license.company}</td>
-                      <td><code>{license.key}</code></td>
-                      <td>{license.plan || "Not Subscribed"}</td>
-                      <td>{license.issueDate}</td>
-                      <td>{license.expiresAt}</td>
-                      <td>{license.activatedAt ? "Activated" : "Not activated"}</td>
-                      <td><span className={`tenant-license-status ${status.toLowerCase().replaceAll(" ", "-")}`}>{status}</span></td>
-                      <td>
-                        <div className="tenant-license-row-actions">
-                          <button
-                            type="button"
-                            className="tenant-license-menu-trigger"
-                            onClick={(event) => toggleLicenseMenu(event, license)}
-                            aria-label={`License actions for ${license.company}`}
-                            aria-expanded={openLicenseMenu?.licenseId === license.tenantId}
-                            title="License actions"
-                          >
-                            <MoreVertical size={18} />
-                          </button>
-                        </div>
-                        {openLicenseMenu?.licenseId === license.tenantId &&
-                          createPortal(
-                            <div
-                              className="tenant-license-menu"
-                              role="menu"
-                              aria-label={`${license.company} license actions`}
-                              style={{
-                                position: "fixed",
-                                top: openLicenseMenu.top,
-                                left: openLicenseMenu.left,
-                              }}
+            {licenseMessage && <p className="tenant-license-message tenant-license-global-message" role="status">{licenseMessage}</p>}
+            <div className="tenant-table-wrapper">
+              <table className="tenant-table tenant-license-table">
+                <thead>
+                  <tr>
+                    <th>Tenant ID</th>
+                    <th>Company</th>
+                    <th>License Key</th>
+                    <th>Plan</th>
+                    <th>Issue Date</th>
+                    <th>Expiry Date</th>
+                    <th>Activation</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredLicenses.map((license) => {
+                    const status = getLicenseStatus(license);
+                    return (
+                      <tr key={license.tenantId}>
+                        <td><strong>{license.tenantId}</strong></td>
+                        <td>{license.company}</td>
+                        <td><code>{license.key}</code></td>
+                        <td>{license.plan || "Not Subscribed"}</td>
+                        <td>{license.issueDate}</td>
+                        <td>{license.expiresAt}</td>
+                        <td>{license.activatedAt ? "Activated" : "Not activated"}</td>
+                        <td><span className={`tenant-license-status ${status.toLowerCase().replaceAll(" ", "-")}`}>{status}</span></td>
+                        <td>
+                          <div className="tenant-license-row-actions">
+                            <button
+                              type="button"
+                              className="tenant-license-menu-trigger"
+                              onClick={(event) => toggleLicenseMenu(event, license)}
+                              aria-label={`License actions for ${license.company}`}
+                              aria-expanded={openLicenseMenu?.licenseId === license.tenantId}
+                              title="License actions"
                             >
-                              <button type="button" role="menuitem" onClick={() => runLicenseAction("view", license)}>
-                                <Eye size={15} /> View License Details
-                              </button>
-                              <div className="tenant-license-menu-separator" />
-                              <button type="button" role="menuitem" onClick={() => runLicenseAction("regenerate", license)}>
-                                <RefreshCw size={15} /> Regenerate License
-                              </button>
-                              <button type="button" role="menuitem" onClick={() => runLicenseAction("extend", license)}>
-                                <CalendarDays size={15} /> Extend License
-                              </button>
-                              <div className="tenant-license-menu-separator" />
-                              <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("suspend", license)}>
-                                <PauseCircle size={15} /> Suspend License
-                              </button>
-                              <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("revoke", license)}>
-                                <Ban size={15} /> Revoke License
-                              </button>
-                            </div>,
-                            document.querySelector(".mod-superadmin") || document.body
-                          )}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {filteredLicenses.length === 0 && (
-                  <tr><td colSpan="9" className="tenant-empty">No licenses match the selected filters.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                              <MoreVertical size={18} />
+                            </button>
+                          </div>
+                          {openLicenseMenu?.licenseId === license.tenantId &&
+                            createPortal(
+                              <div
+                                className="tenant-license-menu"
+                                role="menu"
+                                aria-label={`${license.company} license actions`}
+                                style={{
+                                  position: "fixed",
+                                  top: openLicenseMenu.top,
+                                  left: openLicenseMenu.left,
+                                }}
+                              >
+                                <button type="button" role="menuitem" onClick={() => runLicenseAction("view", license)}>
+                                  <Eye size={15} /> View License Details
+                                </button>
+                                <div className="tenant-license-menu-separator" />
+                                <button type="button" role="menuitem" onClick={() => runLicenseAction("regenerate", license)}>
+                                  <RefreshCw size={15} /> Regenerate License
+                                </button>
+                                <button type="button" role="menuitem" onClick={() => runLicenseAction("extend", license)}>
+                                  <CalendarDays size={15} /> Extend License
+                                </button>
+                                <div className="tenant-license-menu-separator" />
+                                <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("suspend", license)}>
+                                  <PauseCircle size={15} /> Suspend License
+                                </button>
+                                <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("revoke", license)}>
+                                  <Ban size={15} /> Revoke License
+                                </button>
+                              </div>,
+                              document.querySelector(".mod-superadmin") || document.body
+                            )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredLicenses.length === 0 && (
+                    <tr><td colSpan="9" className="tenant-empty">No licenses match the selected filters.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </>
       )}
 
@@ -2733,19 +2749,19 @@ export default function TenantManagement() {
                     </button>
                     {selectedLicense.status === "Suspended" ? (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Active")}>
-                      <PlayCircle size={14} />
-                      Reactivate
+                        <PlayCircle size={14} />
+                        Reactivate
                       </button>
                     ) : selectedLicense.status !== "Revoked" && (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Suspended")}>
-                      <PauseCircle size={14} />
-                      Suspend
+                        <PauseCircle size={14} />
+                        Suspend
                       </button>
                     )}
                     {selectedLicense.status !== "Revoked" && (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Revoked")}>
-                      <ShieldCheck size={14} />
-                      Revoke
+                        <ShieldCheck size={14} />
+                        Revoke
                       </button>
                     )}
                   </div>

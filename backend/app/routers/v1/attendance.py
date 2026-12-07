@@ -31,6 +31,19 @@ class PunchPayload(BaseModel):
     breakMinutes: int = 0
 
 
+class BreakStartPayload(BaseModel):
+    workDate: str | None = None
+    type: str = "Break"
+    reason: str | None = None
+    start: str | None = None
+
+
+class BreakEndPayload(BaseModel):
+    workDate: str | None = None
+    end: str | None = None
+    breakMinutes: int | None = None
+
+
 class RegularizationCreate(BaseModel):
     workDate: str = Field(..., min_length=8)
     issueType: str = Field(..., min_length=1)
@@ -44,7 +57,83 @@ class RegularizationReview(BaseModel):
     comment: str | None = None
 
 
+def _now_ist_iso() -> str:
+    return datetime.now(IST).isoformat()
+
+
+def _parse_breaks_list(raw_json: str | None) -> list[dict[str, Any]]:
+    try:
+        parsed = json.loads(raw_json or "[]")
+        return [b for b in parsed if isinstance(b, dict)] if isinstance(parsed, list) else []
+    except Exception:
+        return []
+
+
+def _find_active_break(breaks: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for item in reversed(breaks):
+        if not item.get("end"):
+            return item
+    return None
+
+
+def _calc_duration_seconds(start_val: Any, end_val: Any, fallback_dt: datetime | None = None) -> int:
+    def _to_sec(val: Any) -> int | None:
+        if val is None:
+            return None
+        s = str(val).strip()
+        try:
+            if "T" in s:
+                return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+        except Exception:
+            pass
+        parts = s.split(":")
+        if len(parts) >= 2:
+            try:
+                hh = int(parts[0])
+                mm = int(parts[1][:2])
+                ss = int(parts[2][:2]) if len(parts) > 2 else 0
+                if "PM" in s.upper() and hh < 12:
+                    hh += 12
+                elif "AM" in s.upper() and hh == 12:
+                    hh = 0
+                base = datetime.now(IST).replace(hour=hh, minute=mm, second=ss, microsecond=0)
+                return int(base.timestamp())
+            except Exception:
+                return None
+        return None
+
+    s_sec = _to_sec(start_val)
+    e_sec = _to_sec(end_val)
+    if s_sec is not None and e_sec is not None:
+        return max(1, e_sec - s_sec)
+    if fallback_dt is not None and s_sec is not None:
+        return max(1, int(fallback_dt.timestamp()) - s_sec)
+    return 60
+
+
+def _close_open_breaks(breaks: list[dict[str, Any]], end_iso: str) -> tuple[list[dict[str, Any]], int]:
+    now_ist = datetime.now(IST)
+    updated: list[dict[str, Any]] = []
+    total_seconds = 0
+    for item in breaks:
+        entry = dict(item)
+        if not entry.get("end"):
+            entry["end"] = end_iso
+            entry["endIso"] = end_iso
+            dur_sec = _calc_duration_seconds(entry.get("startIso") or entry.get("start"), end_iso, now_ist)
+            entry["durationSeconds"] = dur_sec
+            entry["duration"] = max(1, dur_sec // 60)
+            entry["durationMin"] = max(1, dur_sec // 60)
+        else:
+            dur_sec = int(entry.get("durationSeconds") or (int(entry.get("durationMin") or entry.get("duration") or 0) * 60))
+        total_seconds += max(0, dur_sec)
+        updated.append(entry)
+    return updated, max(0, total_seconds // 60)
+
+
 def _serialize_attendance(r: AttendanceRecord) -> dict[str, Any]:
+    breaks = _parse_breaks_list(getattr(r, "breaks_json", "[]"))
+    active_break = _find_active_break(breaks)
     return {
         "id": r.id,
         "employeeId": r.employee_id,
@@ -55,6 +144,8 @@ def _serialize_attendance(r: AttendanceRecord) -> dict[str, Any]:
         "status": r.status,
         "notes": r.notes,
         "breakMinutes": r.break_minutes,
+        "breaks": breaks,
+        "activeBreak": active_break,
         "location": json.loads(r.location_json or "{}"),
         "createdAt": r.created_at,
     }
@@ -198,9 +289,90 @@ def punch_out(
         raise AppError(status.HTTP_400_BAD_REQUEST, "No active check-in record found for this date.")
 
     rec.check_out = _now_time_str()
-    rec.break_minutes = payload.breakMinutes or rec.break_minutes
+    breaks = _parse_breaks_list(getattr(rec, "breaks_json", "[]"))
+    if _find_active_break(breaks):
+        closed_breaks, total_mins = _close_open_breaks(breaks, _now_ist_iso())
+        rec.breaks_json = json.dumps(closed_breaks)
+        rec.break_minutes = max(payload.breakMinutes or 0, total_mins, rec.break_minutes or 0)
+    else:
+        rec.break_minutes = payload.breakMinutes or rec.break_minutes
     if payload.notes is not None:
         rec.notes = payload.notes
+    db.commit()
+    return {"success": True, "data": _serialize_attendance(rec)}
+
+
+@router.post("/break-start")
+def start_break(
+    payload: BreakStartPayload,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    work_date = payload.workDate or today_ist()
+    if not is_valid_iso_date(work_date):
+        raise AppError(status.HTTP_400_BAD_REQUEST, "workDate must be YYYY-MM-DD.")
+
+    rec = db.scalars(
+        select(AttendanceRecord).where(
+            AttendanceRecord.employee_id == user.employee_id,
+            AttendanceRecord.work_date == work_date,
+        )
+    ).first()
+    if not rec or not rec.check_in:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Please check in before starting a break.")
+    if rec.check_out:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Cannot start a break after checking out.")
+
+    breaks = _parse_breaks_list(getattr(rec, "breaks_json", "[]"))
+    if _find_active_break(breaks):
+        return {"success": True, "data": _serialize_attendance(rec)}
+
+    now_iso = _now_ist_iso()
+    start_val = (payload.start or "").strip() or now_iso
+    breaks.append(
+        {
+            "id": f"brk-{secrets.token_hex(4)}",
+            "type": (payload.type or "Break").strip() or "Break",
+            "reason": (payload.reason or "").strip(),
+            "start": start_val,
+            "startIso": now_iso,
+            "end": None,
+            "duration": None,
+            "durationSeconds": None,
+        }
+    )
+    rec.breaks_json = json.dumps(breaks)
+    db.commit()
+    return {"success": True, "data": _serialize_attendance(rec)}
+
+
+@router.post("/break-end")
+def end_break(
+    payload: BreakEndPayload,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    work_date = payload.workDate or today_ist()
+    if not is_valid_iso_date(work_date):
+        raise AppError(status.HTTP_400_BAD_REQUEST, "workDate must be YYYY-MM-DD.")
+
+    rec = db.scalars(
+        select(AttendanceRecord).where(
+            AttendanceRecord.employee_id == user.employee_id,
+            AttendanceRecord.work_date == work_date,
+        )
+    ).first()
+    if not rec or not rec.check_in:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "No active attendance record found for this date.")
+
+    breaks = _parse_breaks_list(getattr(rec, "breaks_json", "[]"))
+    if not _find_active_break(breaks):
+        return {"success": True, "data": _serialize_attendance(rec)}
+
+    end_val = (payload.end or "").strip() or _now_ist_iso()
+    closed_breaks, total_mins = _close_open_breaks(breaks, end_val)
+    rec.breaks_json = json.dumps(closed_breaks)
+    rec.break_minutes = max(payload.breakMinutes or 0, total_mins, rec.break_minutes or 0)
     db.commit()
     return {"success": True, "data": _serialize_attendance(rec)}
 

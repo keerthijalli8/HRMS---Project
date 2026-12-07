@@ -1,12 +1,11 @@
 
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@500;600;700;800&display=swap");
-
 .mod-admin .departments-page {
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   padding: 26px;
   color: #ecfbf8;
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-primary);
   background:
     radial-gradient(ellipse at 15% 5%, rgba(110, 231, 208, 0.08), transparent 35%),
     transparent;
@@ -38,8 +37,8 @@
 
 .mod-admin .departments-header h1 {
   color: #ecfbf8;
-  font-family: "Syne", sans-serif;
-  font-size: 28px;
+  font-family: var(--font-primary);
+  font-size: clamp(18px, 2.2vw, 24px);
   font-weight: 700;
   margin: 0 0 7px;
 }
@@ -60,8 +59,8 @@
   background: #6ee7d0;
   border: none;
   border-radius: 12px;
-  font-family: "Manrope", sans-serif;
-  font-weight: 800;
+  font-family: var(--font-primary);
+  font-weight: 700;
   cursor: pointer;
   transition: 0.2s ease;
 }
@@ -121,8 +120,8 @@
 
 .mod-admin .department-stat-card h2 {
   color: #ecfbf8;
-  font-family: "Syne", sans-serif;
-  font-size: 25px;
+  font-family: var(--font-primary);
+  font-size: 24px;
   margin: 0;
 }
 
@@ -146,7 +145,7 @@
 
 .mod-admin .department-toolbar h3 {
   color: #ecfbf8;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 18px;
   margin: 0;
 }
@@ -307,7 +306,7 @@
 
 .mod-admin .department-modal-header h2 {
   color: #ecfbf8;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 20px;
   margin: 0;
 }
@@ -845,7 +844,7 @@
 }
 
 .mod-admin .org-person-summary-copy strong {
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 16px;
 }
 
@@ -932,7 +931,7 @@
 
 .mod-admin .org-subheading {
   margin: 23px 0 8px;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 16px;
 }
 
@@ -1231,7 +1230,7 @@
 
 .mod-admin .department-form-panel-heading h2 {
   margin: 0;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 18px;
 }
 

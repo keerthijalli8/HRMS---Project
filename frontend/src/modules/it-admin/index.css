@@ -36,9 +36,9 @@
   --info: #7dc8e9;
 
   /* FONT FAMILIES */
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Manrope', sans-serif;
-  --font-data: 'Manrope', sans-serif;
+  --font-display: var(--font-primary);
+  --font-body: var(--font-primary);
+  --font-data: var(--font-primary);
 
   /* TYPOGRAPHY SIZES */
   --base-font-size: 14px;
@@ -47,7 +47,7 @@
   /* LAYOUT CONFIGURATION */
   --radius: 22px;
   --pad: 20px;
-  --gap: 14px;
+  --gap: 20px;
   --rail: 236px;
   --h-weight: 700;
 
@@ -65,6 +65,7 @@
 
   color-scheme: dark;
   min-height: 100vh;
+  min-height: 100dvh;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: var(--base-font-size);
@@ -335,16 +336,15 @@
 
 .mod-it [class~="dashboard-metric-label"] {
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 .mod-it [class~="dashboard-metric-value"] {
   color: var(--ink);
-  font-family: var(--font-display);
-  font-size: clamp(18px, 1.6vw, 22px);
+  font-family: var(--font-primary);
+  font-size: clamp(22px, 2.3vw, 31px);
   font-weight: 700;
 }
 
@@ -715,6 +715,11 @@ html.light .mod-it[data-tpl="glass"] {
   --card-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.14);
   --panel-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
   color-scheme: light;
+  background:
+    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
+    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
+    #f8fafc;
+  background-attachment: fixed;
 }
 
 :root[data-theme="light"] .mod-it aside[aria-label="IT Administration Navigation Sidebar"],
@@ -801,4 +806,48 @@ html.light .mod-it select optgroup {
 :root[data-theme="light"] .mod-it :is(input[type="date"], input[type="datetime-local"], input[type="time"]),
 html.light .mod-it :is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
   color-scheme: light;
+}
+
+@media (min-width: 768px) {
+  .mod-manager aside[role="dialog"][style*="--mgr-drawer-max"] {
+    max-width: var(--mgr-drawer-max);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mod-it {
+    --pad: 18px;
+    --gap: 14px;
+  }
+}
+
+@media (max-width: 767px) {
+  .mod-it {
+    --pad: 16px;
+    --gap: 12px;
+  }
+
+  .mod-it h1 {
+    font-size: clamp(1.25rem, 4.8vw, 1.75rem);
+  }
+
+  .mod-it h2 {
+    font-size: clamp(1rem, 3.8vw, 1.25rem);
+  }
+
+  .mod-it table {
+    max-width: 100%;
+  }
+
+  .mod-it .it-drawer-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .mod-it .it-drawer-panel[style*="--it-drawer-w"] {
+    width: var(--it-drawer-w);
+    max-width: var(--it-drawer-max);
+  }
 }

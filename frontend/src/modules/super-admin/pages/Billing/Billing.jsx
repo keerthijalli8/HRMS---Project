@@ -11,6 +11,7 @@ import { downloadPdf } from "../../utils/pdfDownload";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import "./Billing.css";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import {
   readTenantRecords,
@@ -184,35 +185,43 @@ export default function Billing() {
   const [historySearch, setHistorySearch] = useState(""); const [historyCompany, setHistoryCompany] = useState("All"); const [historyType, setHistoryType] = useState("All"); const [historyFrom, setHistoryFrom] = useState(""); const [historyTo, setHistoryTo] = useState("");
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return undefined;
     let active = true;
-    Promise.all([
-      apiClient.get("/v1/billing/invoices").catch(() => null),
-      apiClient.get("/v1/billing/credits").catch(() => null),
-      apiClient.get("/v1/tenants").catch(() => null),
-    ]).then(([invRes, crRes, tenRes]) => {
-      if (!active) return;
-      const tenants = Array.isArray(tenRes?.data) && tenRes.data.length
-        ? tenRes.data.map((t) => ({ id: t.id, name: t.name, plan: t.planName, status: t.status }))
-        : readTenantRecords();
-      if (Array.isArray(tenRes?.data) && tenRes.data.length) {
-        setTenantRecords((prev) => (prev.length ? prev : tenants));
-      }
-      if (Array.isArray(invRes?.data)) {
-        setInvoices(invRes.data.map((inv) => ({
-          ...normalizedInvoice(inv),
-          tenantId: inv.tenantId || resolveTenantId(inv.company, tenants) || "",
-        })));
-      }
-      if (Array.isArray(crRes?.data)) {
-        setCredits(crRes.data.map((cr) => ({
-          ...cr,
-          tenantId: cr.tenantId || resolveTenantId(cr.company, tenants) || "",
-        })));
-      }
-    });
-    return () => { active = false; };
+    const syncBilling = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      return Promise.all([
+        apiClient.get("/v1/billing/invoices").catch(() => null),
+        apiClient.get("/v1/billing/credits").catch(() => null),
+        apiClient.get("/v1/tenants").catch(() => null),
+      ]).then(([invRes, crRes, tenRes]) => {
+        if (!active) return;
+        const tenants = Array.isArray(tenRes?.data) && tenRes.data.length
+          ? tenRes.data.map((t) => ({ id: t.id, name: t.name, plan: t.planName, status: t.status }))
+          : readTenantRecords();
+        if (Array.isArray(tenRes?.data) && tenRes.data.length) {
+          setTenantRecords((prev) => (prev.length ? prev : tenants));
+        }
+        if (Array.isArray(invRes?.data)) {
+          setInvoices(invRes.data.map((inv) => ({
+            ...normalizedInvoice(inv),
+            tenantId: inv.tenantId || resolveTenantId(inv.company, tenants) || "",
+          })));
+        }
+        if (Array.isArray(crRes?.data)) {
+          setCredits(crRes.data.map((cr) => ({
+            ...cr,
+            tenantId: cr.tenantId || resolveTenantId(cr.company, tenants) || "",
+          })));
+        }
+      });
+    };
+
+    syncBilling();
+    const unsub = subscribeLiveSync(["billing", "tenants", "payroll", "state"], syncBilling);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => { localStorage.setItem(INVOICE_KEY, JSON.stringify(invoices)); }, [invoices]);

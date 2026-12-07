@@ -27,6 +27,7 @@ import {
 } from "../services/employeeRecords";
 import { useKpiFilter, useKpiNavigation, useKpiScopedState } from "../hooks/useKpiNavigation";
 import { downloadCsv } from "../utils/downloadCsv";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { useSearchParams } from "react-router-dom";
 
 // --------------------------------------------------
@@ -133,12 +134,20 @@ function Employees() {
 
   useEffect(() => {
     let active = true;
-    syncEmployeeRecordsFromApi().then((list) => {
-      if (active && Array.isArray(list) && list.length) {
-        setEmployeeData(list);
-      }
-    });
-    return () => { active = false; };
+    const syncEmployees = () =>
+      syncEmployeeRecordsFromApi().then((list) => {
+        if (active && Array.isArray(list) && list.length) {
+          setEmployeeData(list);
+        } else if (active) {
+          setEmployeeData(readEmployeeRecords());
+        }
+      });
+    syncEmployees();
+    const unsub = subscribeLiveSync(["employees", "departments", "state"], syncEmployees);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {

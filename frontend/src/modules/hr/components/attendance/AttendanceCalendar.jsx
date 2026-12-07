@@ -54,16 +54,16 @@ export const AttendanceCalendar = ({
       </div>
 
       {/* 7 Column Grid: SUN to SAT */}
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2">
         {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((dayName) => (
-          <div key={dayName} className="text-center text-[10.5px] font-bold text-muted uppercase tracking-wider py-1">
+          <div key={dayName} className="text-center text-[10px] sm:text-[10.5px] font-bold text-muted uppercase tracking-wider py-1">
             {dayName}
           </div>
         ))}
 
         {/* Empty slots before day 1 */}
         {Array.from({ length: monthDays[0]?.dayOfWeek || 0 }).map((_, i) => (
-          <div key={`empty-${i}`} className="h-14 sm:h-20 rounded-2xl border border-transparent" />
+          <div key={`empty-${i}`} className="min-h-[44px] sm:h-20 rounded-xl sm:rounded-2xl border border-transparent" />
         ))}
 
         {/* Month Day Tiles */}
@@ -102,9 +102,10 @@ export const AttendanceCalendar = ({
           return (
             <button
               type="button"
+              data-touch="compact"
               key={item.dateKey}
               onClick={() => setSelectedDay(item)}
-              className={`h-14 sm:h-20 rounded-2xl p-2 flex flex-col justify-between border text-left transition-all duration-150 hover:scale-[1.02] cursor-pointer ${tileClass}`}
+              className={`min-h-[44px] sm:h-20 rounded-xl sm:rounded-2xl p-1 sm:p-2 min-w-0 flex flex-col justify-between border text-left transition-all duration-150 hover:scale-[1.02] cursor-pointer ${tileClass}`}
             >
               <div className="flex items-center justify-between w-full">
                 <span className="text-xs sm:text-sm font-num font-bold">{item.day}</span>

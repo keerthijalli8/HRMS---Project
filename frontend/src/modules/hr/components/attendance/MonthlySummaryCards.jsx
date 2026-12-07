@@ -26,7 +26,7 @@ export const MonthlySummaryCards = ({
         </h3>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 auto-rows-fr">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 auto-rows-fr">
         <KPITile
           metric={String(presentDays)}
           label="Present Days"

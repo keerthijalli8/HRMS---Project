@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, UserCheck, LayoutDashboard, Sun, Moon } from 'lucide-react';
+import { LogOut, UserCheck, LayoutDashboard, Sun, Moon, Menu } from 'lucide-react';
 import { useAuth } from '../../../../auth/AuthContext.jsx';
 import { useTheme } from '../../../../context/ThemeContext.jsx';
 import { getHomeRouteForRoles } from '../../../../auth/roles.js';
@@ -11,7 +11,7 @@ import { DashboardSwitcher } from '../../../../components/DashboardSwitcher.jsx'
 import { Avatar } from '../common/Avatar.jsx';
 import { StatusPill } from '../common/StatusPill.jsx';
 
-export function Header({ title = 'Security Overview', className = '' }) {
+export function Header({ title = 'Security Overview', className = '', navOpen = false, onOpenNav, hamburgerRef }) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -42,19 +42,37 @@ export function Header({ title = 'Security Overview', className = '' }) {
   };
 
   return (
-    <header className={`flex flex-col gap-3 py-3 border-b border-line/30 mb-4 ${className}`}>
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        {/* Page h1 */}
-        <h1 className="font-display font-bold text-[clamp(24px,3.4vw,34px)] text-ink leading-[1.05] tracking-tight">
-          {title}
-        </h1>
+    <header
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}
+      className={`sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-2 py-1.5 backdrop-blur-xl border-b border-line/30 mb-2 ${className}`}
+    >
+      <div className="flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
+          <button
+            ref={hamburgerRef}
+            type="button"
+            data-touch="compact"
+            onClick={() => onOpenNav?.()}
+            aria-label="Open navigation menu"
+            aria-expanded={navOpen}
+            aria-controls="auth-mobile-nav-drawer"
+            className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition shrink-0"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          {/* Page h1 */}
+          <h1 className="font-display font-bold text-[clamp(15px,1.55vw,22px)] text-ink leading-tight tracking-tight min-w-0 flex-1 truncate whitespace-nowrap">
+            {title}
+          </h1>
+        </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <DashboardSwitcher />
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <DashboardSwitcher className="hidden sm:block" />
 
           {/* Live Server Clock Pill */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-line text-[12px] font-mono text-muted select-none">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-line text-[12px] font-mono text-muted select-none">
             <span className="w-2 h-2 rounded-full bg-good animate-pulse" />
             <span className="text-ink font-semibold tabular-nums">{timeStr || '09:30:00 AM'}</span>
             <span className="text-[10px] text-muted uppercase">IST</span>
@@ -63,9 +81,10 @@ export function Header({ title = 'Security Overview', className = '' }) {
           {/* Theme Toggle Button */}
           <button
             type="button"
+            data-touch="compact"
             onClick={toggleTheme}
             aria-label="Toggle theme"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-line text-[12px] font-semibold text-ink hover:border-accent hover:bg-surface2 transition-all cursor-pointer select-none"
+            className="flex items-center gap-1.5 h-8 sm:h-auto px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-surface border border-line text-[11px] sm:text-[12px] font-semibold text-ink hover:border-accent hover:bg-surface2 transition-all cursor-pointer select-none"
           >
             {theme === 'dark' ? (
               <>
@@ -92,10 +111,11 @@ export function Header({ title = 'Security Overview', className = '' }) {
           <div className="relative">
             <button
               type="button"
+              data-touch="compact"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label="User Account Menu"
               aria-expanded={menuOpen}
-              className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-surface2/60 hover:bg-surface2 transition-all border border-line/60 hover:border-accent"
+              className="flex items-center gap-2 h-8 sm:h-auto px-1 sm:px-3 py-0.5 sm:py-1.5 rounded-full bg-surface2/60 hover:bg-surface2 transition-all border border-line/60 hover:border-accent"
             >
               <Avatar name={user?.name || 'Employee'} size={28} />
               <div className="text-left hidden sm:block min-w-0 max-w-[170px]">

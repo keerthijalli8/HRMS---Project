@@ -723,7 +723,7 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
     <div className="hr-admin-page hr-benefits-v2 flex flex-col gap-3 w-full min-w-0">
       <style>{`
         .mod-hr .hr-benefits-v2 {
-          font-family:Manrope,sans-serif;
+          font-family: var(--font-primary);
           --radius:10px;
           --pad:12px;
         }

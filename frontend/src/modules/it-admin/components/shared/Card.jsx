@@ -43,7 +43,7 @@ export function Card({
         <header className="flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-col min-w-0">
             {title && (
-              <h2 className="font-display font-bold text-[17px] text-ink leading-tight truncate">
+              <h2 className="font-display font-semibold text-[18px] text-ink leading-tight truncate">
                 {title}
               </h2>
             )}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import Drawer from '../components/Drawer';
@@ -44,35 +45,43 @@ export default function Tasks({ employees = [], onTriggerToast }) {
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
     let active = true;
-    apiClient
-      .get('/v1/tasks')
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        const dbTasks = res.data.map((t) => ({
-          ...(t.meta || {}),
-          id: t.id,
-          title: t.title,
-          description: t.description || '',
-          status: t.status || 'To do',
-          assigneeId: t.assigneeId,
-          assigneeName: t.assigneeName || t.assigneeId,
-          assigneeAvatar: (t.assigneeName || 'TM').slice(0, 2).toUpperCase(),
-          priority: t.priority || 'Medium',
-          dueDate: t.dueDate || '',
-          subtasks: t.checklist || [],
-          comments: t.comments || [],
-          activity: t.meta?.activity || [{ action: 'Loaded from database', time: (t.createdAt || '').slice(0, 10) }],
-        }));
-        setTasks((prev) => {
-          const ids = new Set(dbTasks.map((d) => d.id));
-          return [...dbTasks, ...prev.filter((p) => !ids.has(p.id))];
-        });
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncTasks = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      return apiClient
+        .get('/v1/tasks')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          const dbTasks = res.data.map((t) => ({
+            ...(t.meta || {}),
+            id: t.id,
+            title: t.title,
+            description: t.description || '',
+            status: t.status || 'To do',
+            assigneeId: t.assigneeId,
+            assigneeName: t.assigneeName || t.assigneeId,
+            assigneeAvatar: (t.assigneeName || 'TM').slice(0, 2).toUpperCase(),
+            priority: t.priority || 'Medium',
+            dueDate: t.dueDate || '',
+            subtasks: t.checklist || [],
+            comments: t.comments || [],
+            activity: t.meta?.activity || [{ action: 'Loaded from database', time: (t.createdAt || '').slice(0, 10) }],
+          }));
+          setTasks((prev) => {
+            const ids = new Set(dbTasks.map((d) => d.id));
+            return [...dbTasks, ...prev.filter((p) => !ids.has(p.id))];
+          });
+        })
+        .catch(() => {});
+    };
+
+    syncTasks();
+    const unsub = subscribeLiveSync(['tasks', 'employees', 'state'], syncTasks);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
   const [selectedPerson, setSelectedPerson] = useState('all');
   const [filterPriority, setFilterPriority] = useState('all');

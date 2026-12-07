@@ -154,7 +154,7 @@ export default function Calendar({
         </div>
 
         {/* Category Filter Controls */}
-        <div className="flex items-center bg-surface2/80 rounded-xl p-0.5 border border-line text-[11px] font-semibold flex-wrap">
+        <div className="flex items-center bg-surface2/80 rounded-xl p-0.5 border border-line text-[11px] font-semibold flex-wrap max-w-full">
           <button
             type="button"
             onClick={() => setFilterMode('all')}
@@ -236,21 +236,21 @@ export default function Calendar({
       </div>
 
       {/* 3. Weekday Columns */}
-      <div className="grid grid-cols-7 gap-1 text-center text-[11.5px] font-mono font-bold uppercase tracking-wider text-muted py-0.5">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1 text-center text-[10px] sm:text-[11.5px] font-mono font-bold uppercase tracking-wider text-muted py-0.5">
         {WEEKDAYS.map((wd) => (
-          <div key={wd} className="py-0.5">
+          <div key={wd} className="py-0.5 truncate">
             {wd}
           </div>
         ))}
       </div>
 
       {/* 4. Days Grid */}
-      <div className="grid grid-cols-7 gap-1 select-none">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1 select-none">
         {/* Leading empty cells for Nov 2026 */}
         {Array.from({ length: emptyPaddingDays }).map((_, idx) => (
           <div
             key={`empty-${idx}`}
-            className="min-h-[66px] rounded-xl bg-transparent border border-transparent opacity-10"
+            className="cal-day-cell min-h-[46px] sm:min-h-[66px] rounded-lg sm:rounded-xl bg-transparent border border-transparent opacity-10"
           />
         ))}
 
@@ -276,8 +276,9 @@ export default function Calendar({
             <button
               key={dayItem.day}
               type="button"
+              data-touch="compact"
               onClick={() => handleDayClick(dayItem.day)}
-              className={`min-h-[66px] p-1.5 rounded-xl text-left relative flex flex-col justify-between transition-all duration-150 group focus-visible:outline-none cursor-pointer ${
+              className={`cal-day-cell min-h-[46px] sm:min-h-[66px] p-1 sm:p-1.5 rounded-lg sm:rounded-xl text-left relative flex flex-col justify-between transition-all duration-150 group focus-visible:outline-none cursor-pointer min-w-0 ${
                 isWeekend ? 'opacity-50' : 'opacity-100'
               } ${!hasMatchingCategory ? '!opacity-25' : ''} ${
                 isSelected
@@ -292,7 +293,7 @@ export default function Calendar({
               {/* Day Number and Holiday indicator */}
               <div className="flex items-center justify-between w-full">
                 <span
-                  className={`text-[12.5px] font-mono tabular-nums leading-none font-bold ${
+                  className={`text-[11px] sm:text-[12.5px] font-mono tabular-nums leading-none font-bold ${
                     isToday ? 'text-accent' : isSelected ? 'text-ink' : 'text-muted'
                   }`}
                 >
@@ -310,7 +311,7 @@ export default function Calendar({
 
               {/* Holiday Name Label if present */}
               {hasHoliday && (
-                <div className="mt-1 truncate w-full">
+                <div className="hidden sm:block mt-1 truncate w-full">
                   <span
                     className="text-[8.5px] font-bold text-warn font-mono truncate block bg-warn/15 px-1 py-0.5 rounded border border-warn/30 leading-tight"
                     title={`${dayItem.holiday} — ${getHolidayDetails(dayItem.holiday)?.reason || ''}`}
@@ -370,7 +371,7 @@ export default function Calendar({
       {activeDayData && (
         <div className="p-4 rounded-xl border border-dashed border-line bg-surface/90 flex flex-col gap-3.5 mt-1 animate-in fade-in">
           {/* Day Title Bar */}
-          <div className="flex items-center justify-between pb-2 border-b border-line/40">
+          <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-line/40">
             <span className="text-[13.5px] font-bold text-ink flex items-center gap-2">
               <span>{activeDayData.day} November 2026 ({activeDayData.weekday})</span>
               {activeDayData.isToday && (

@@ -42,7 +42,7 @@ const STORAGE_UPDATE_EVENT =
 const INPUT_CLASS =
   'min-w-0 rounded-md border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:outline-none focus:border-accent';
 
-const TOOLBAR_BUTTON = 'inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+const TOOLBAR_BUTTON = 'inline-flex h-7 sm:h-8 shrink-0 items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 text-[11px] sm:text-[12px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 // ============================================================
 // LOCAL ATTENDANCE ICONS
@@ -2862,6 +2862,14 @@ function AttendanceTrackerContent({
             const checkOutIso = toIsoTimestamp(workDate, r.checkOut);
             if (!checkInIso) return;
             const existing = getTodayRecord(next, workDate);
+            const serverBreaks = Array.isArray(r.breaks)
+              ? r.breaks.map(b => ({
+                  start: toIsoTimestamp(workDate, b.startIso || b.start) || b.startIso || b.start,
+                  end: b.end ? (toIsoTimestamp(workDate, b.endIso || b.end) || b.endIso || b.end) : null
+                }))
+              : [];
+            const resolvedBreaks =
+              serverBreaks.length > 0 ? serverBreaks : existing.breaks || [];
             next = replaceRecord(next, {
               ...existing,
               date: workDate,
@@ -2869,7 +2877,9 @@ function AttendanceTrackerContent({
               source: 'backend-db',
               checkIn: existing.source === 'local-check-in' && existing.checkIn ? existing.checkIn : checkInIso,
               checkOut: existing.checkOut || checkOutIso,
-              breaks: existing.breaks || [],
+              breaks: resolvedBreaks,
+              breakStart: resolvedBreaks[0]?.start || null,
+              breakEnd: resolvedBreaks[resolvedBreaks.length - 1]?.end || null,
               leaveType: null
             });
           });
@@ -3127,6 +3137,17 @@ function AttendanceTrackerContent({
 
     if (saved) {
       setNow(Date.now());
+      if (hasBackendSession()) {
+        const currentDateKey = getDateKey(new Date());
+        apiClient
+          .post(
+            action === 'ended' ? '/v1/attendance/break-end' : '/v1/attendance/break-start',
+            action === 'ended'
+              ? { workDate: currentDateKey, end: timestamp }
+              : { workDate: currentDateKey, type: 'Break', start: timestamp }
+          )
+          .catch(() => {});
+      }
 
       toast(
         action === 'ended'
@@ -3907,7 +3928,7 @@ function AttendanceTrackerContent({
           }
           title={timerTitle}
           aria-label={`${attendanceStatus}. Open attendance history`}
-          className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 transition-colors ${timerClass}`}
+          className={`hidden sm:inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 transition-colors ${timerClass}`}
         >
 
           <AttendanceIcon
@@ -3946,6 +3967,7 @@ function AttendanceTrackerContent({
 
           <button
             type="button"
+            data-touch="compact"
             onClick={registerCheckIn}
             disabled={
               isLocating ||
@@ -3982,6 +4004,7 @@ function AttendanceTrackerContent({
 
           <button
             type="button"
+            data-touch="compact"
             onClick={toggleBreak}
             disabled={!attendance.ready}
             title={
@@ -3991,8 +4014,8 @@ function AttendanceTrackerContent({
             }
             className={`${TOOLBAR_BUTTON} ${
               isOnBreak
-                ? 'border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15'
-                : 'border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15'
+                ? 'border border-warn/40 bg-warn/15 text-warn hover:bg-warn/25'
+                : 'hidden sm:inline-flex border border-line bg-surface2/80 text-ink hover:border-accent/40'
             }`}
           >
 
@@ -4019,6 +4042,7 @@ function AttendanceTrackerContent({
 
           <button
             type="button"
+            data-touch="compact"
             onClick={registerCheckOut}
             disabled={!attendance.ready}
             title="Complete the current attendance session"

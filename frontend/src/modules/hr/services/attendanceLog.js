@@ -63,7 +63,19 @@ export async function syncAttendanceFromApi(dateKey = null) {
       const outIso = r.checkOut ? toIsoWithKolkataOffset(dKey, r.checkOut) : null;
       const modeRaw = String(r.workMode || "office").toLowerCase();
       const mode = modeRaw === "wfh" || modeRaw === "remote" ? "wfh" : "office";
+      const existingRec = store[dKey]?.[empId];
+      const serverBreaks = Array.isArray(r.breaks)
+        ? r.breaks.map((b) => ({
+            ...b,
+            start: toIsoWithKolkataOffset(dKey, b.startIso || b.start) || b.startIso || b.start,
+            end: b.end ? (toIsoWithKolkataOffset(dKey, b.endIso || b.end) || b.endIso || b.end) : null,
+          }))
+        : [];
+      const preservedBreaks = serverBreaks.length > 0
+        ? serverBreaks
+        : (Array.isArray(existingRec?.breaks) ? existingRec.breaks : []);
       store[dKey][empId] = {
+        ...(existingRec || {}),
         id: r.id,
         name: emp?.name || r.employeeName || empId,
         dept: emp?.dept || r.department || "General",
@@ -76,7 +88,7 @@ export async function syncAttendanceFromApi(dateKey = null) {
         sessions: inIso
           ? [{ in: inIso, out: outIso, src: "punch", mode, workMode: mode === "wfh" ? "WFH" : "WFO" }]
           : [],
-        breaks: [],
+        breaks: preservedBreaks,
         notes: r.notes || "",
       };
     }
@@ -1274,6 +1286,16 @@ export function startBreak(user) {
     saveAttendanceStore(store);
     notifyAttendanceUpdated(todayKey);
 
+    if (hasBackendSession()) {
+      apiClient
+        .post("/v1/attendance/break-start", {
+          workDate: todayKey,
+          type: "Break",
+          start: nowIso,
+        })
+        .catch(() => {});
+    }
+
     return { ok: true, time: formatTime(nowIso) };
   } catch (err) {
     console.error("startBreak error:", err);
@@ -1312,6 +1334,15 @@ export function endBreak(user) {
 
     saveAttendanceStore(store);
     notifyAttendanceUpdated(todayKey);
+
+    if (hasBackendSession()) {
+      apiClient
+        .post("/v1/attendance/break-end", {
+          workDate: todayKey,
+          end: nowIso,
+        })
+        .catch(() => {});
+    }
 
     return { ok: true, time: formatTime(nowIso) };
   } catch (err) {

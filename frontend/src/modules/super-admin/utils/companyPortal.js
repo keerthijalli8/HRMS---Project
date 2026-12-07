@@ -81,7 +81,7 @@ export const DEFAULT_COMPANY_THEME = {
     button: "#6ee7d0",
     text: "#ecfbf8",
   },
-  font: { family: "Manrope", size: 14, weight: 500 },
+  font: { family: "Inter", size: 14, weight: 500 },
   layout: {
     sidebarPosition: "Left",
     sidebarWidth: 236,

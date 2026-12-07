@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Drawer from '../components/Drawer';
 import FormField from '../components/FormField';
@@ -65,34 +66,42 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
   const [rescheduleConflict, setRescheduleConflict] = useState(null);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return undefined;
     let active = true;
-    apiClient
-      .get('/v1/meetings')
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        setMeetings(
-          res.data.map((m) => ({
-            ...(m.meta || {}),
-            id: m.id,
-            title: m.title,
-            type: m.type || 'Team sync',
-            date: m.date,
-            dateFormatted: m.date,
-            startTime: m.startTime || '10:00 AM',
-            endTime: m.endTime || '11:00 AM',
-            location: m.location || '',
-            link: m.link || '',
-            agenda: m.agenda || '',
-            notes: m.notes || '',
-            status: m.status || 'Upcoming',
-            attendees: Array.isArray(m.attendees) ? m.attendees : [],
-          }))
-        );
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncMeetings = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      return apiClient
+        .get('/v1/meetings')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          setMeetings(
+            res.data.map((m) => ({
+              ...(m.meta || {}),
+              id: m.id,
+              title: m.title,
+              type: m.type || 'Team sync',
+              date: m.date,
+              dateFormatted: m.date,
+              startTime: m.startTime || '10:00 AM',
+              endTime: m.endTime || '11:00 AM',
+              location: m.location || '',
+              link: m.link || '',
+              agenda: m.agenda || '',
+              notes: m.notes || '',
+              status: m.status || 'Upcoming',
+              attendees: Array.isArray(m.attendees) ? m.attendees : [],
+            }))
+          );
+        })
+        .catch(() => {});
+    };
+
+    syncMeetings();
+    const unsub = subscribeLiveSync(['all', 'state'], syncMeetings);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const notify = (msg, undoFn) => {

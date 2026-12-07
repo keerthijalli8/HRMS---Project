@@ -312,61 +312,24 @@ function ProfileAvatar({
 function ProfileMenuItem({
   icon,
   label,
-  description,
   onClick,
   danger = false,
-  chevron = true,
 }) {
   const Icon = icon;
 
   return (
     <button
       type="button"
+      role="menuitem"
       onClick={onClick}
-      className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
+      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
         danger
           ? 'text-bad hover:bg-bad/10'
-          : 'text-ink hover:bg-surface2/80'
+          : 'text-muted hover:bg-surface2 hover:text-ink'
       }`}
     >
-
-      <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-          danger
-            ? 'bg-bad/10 text-bad'
-            : 'bg-surface2 text-accent group-hover:bg-accent/10'
-        }`}
-      >
-
-        <Icon className="w-4 h-4" />
-
-      </span>
-
-      <span className="min-w-0 flex-1">
-
-        <span className="block text-[12.5px] font-semibold">
-          {label}
-        </span>
-
-        {description && (
-
-          <span className="mt-0.5 block text-[10.5px] text-muted truncate">
-            {description}
-          </span>
-
-        )}
-
-      </span>
-
-      {chevron && (
-
-        <ProfileIcon
-          name="chevron"
-          className="w-3.5 h-3.5 shrink-0 text-muted group-hover:translate-x-0.5 transition-transform"
-        />
-
-      )}
-
+      <Icon className="w-4 h-4 shrink-0 text-muted/80" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </button>
   );
 }
@@ -2434,6 +2397,7 @@ function ProfileDropdownContent({
         type="button"
         id="profile-menu-button"
         data-testid="profile-menu-button"
+        data-touch="compact"
         onClick={() =>
           setIsOpen(previous => !previous)
         }
@@ -2454,10 +2418,10 @@ function ProfileDropdownContent({
             ? `${profileName} · ${profileRole}`
             : 'Sign In'
         }
-        className={`group flex shrink-0 items-center justify-center w-9 h-9 rounded-full border p-0 transition-all cursor-pointer focus-visible:outline-accent ${
+        className={`group flex shrink-0 items-center justify-center w-8 h-8 sm:w-9 sm:h-9 p-0 rounded-full border transition-all cursor-pointer focus-visible:outline-accent ${
           isOpen
             ? 'border-accent ring-2 ring-accent/30'
-            : 'border-transparent hover:border-line'
+            : 'border-transparent hover:border-line hover:bg-surface2'
         }`}
       >
 
@@ -2485,127 +2449,60 @@ function ProfileDropdownContent({
         <div
           id="profile-dropdown-menu"
           data-testid="profile-dropdown-menu"
-          role="dialog"
+          role="menu"
           aria-labelledby="profile-menu-button"
           style={{
-            backgroundColor:
-              'rgba(6, 20, 28, 0.96)',
-
-            backdropFilter:
-              'blur(24px) saturate(140%)',
-
-            WebkitBackdropFilter:
-              'blur(24px) saturate(140%)',
-
-            border:
-              '1px solid rgba(255, 255, 255, 0.16)',
-
-            boxShadow:
-              '0 20px 60px rgba(0, 0, 0, 0.75)',
+            borderRadius: 'var(--radius, 22px)',
+            boxShadow: 'var(--card-shadow)',
+            backdropFilter: 'var(--blur)',
+            WebkitBackdropFilter: 'var(--blur)',
           }}
-          className="absolute right-0 top-full z-50 mt-2 flex max-h-[calc(100vh-90px)] w-[300px] max-w-[calc(100vw-24px)] flex-col gap-2.5 overflow-y-auto rounded-2xl p-3.5 text-left shadow-2xl animate-in zoom-in-95 duration-150 sm:w-[320px]"
+          className="absolute right-0 top-12 z-50 w-[256px] max-w-[calc(100vw-24px)] p-2.5 bg-card-bg border border-line shadow-2xl flex flex-col gap-1 text-ink text-left animate-in fade-in zoom-in-95 duration-150"
         >
 
           {hasActiveSession ? (
 
             <>
 
-              {/* PROFILE SUMMARY */}
+              {/* Top User Pill Card */}
 
-              <div className="flex items-center gap-3 border-b border-line/60 pb-3">
+              <div className="flex items-center gap-3 px-3 py-2 rounded-full bg-surface2/50 border border-line/70 select-none">
 
-                <div className="group relative shrink-0">
+                <div className="relative shrink-0">
 
                   <ProfileAvatar
                     name={profileName}
                     src={profileAvatar}
-                    size={48}
+                    size={36}
                   />
-
-                  {canUpdateProfile && (
-
-                    <button
-                      type="button"
-                      onClick={handleUploadPicture}
-                      aria-label="Change profile picture"
-                      title="Change profile picture"
-                      className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-accent text-on-accent shadow-md"
-                    >
-
-                      <IconCamera className="w-3 h-3" />
-
-                    </button>
-
-                  )}
 
                 </div>
 
-                <div className="min-w-0 flex-1">
+                <div className="flex flex-col min-w-0 leading-tight">
 
-                  <h3 className="truncate font-display text-[14px] font-bold text-ink">
+                  <span className="font-display font-bold text-[13.5px] text-ink truncate">
 
                     {displayName}
 
-                  </h3>
+                  </span>
 
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-muted">
+                  <span className="text-[11.5px] text-muted truncate mt-0.5 font-normal">
 
                     {profileRole}
 
-                  </p>
-
-                  <p
-                    title={profileEmail}
-                    className="mt-0.5 truncate text-[10.5px] text-muted"
-                  >
-
-                    {profileEmail}
-
-                  </p>
-
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-good">
-
-                      <span className="h-1.5 w-1.5 rounded-full bg-good" />
-
-                      Active Session
-
-                    </span>
-
-                    {authProvider === 'google' && (
-
-                      <span className="inline-flex items-center gap-1 rounded border border-line bg-surface2 px-1.5 py-0.5 text-[9px] text-muted">
-
-                        <IconGoogle className="h-2.5 w-2.5" />
-
-                        Local SSO
-
-                      </span>
-
-                    )}
-
-                  </div>
+                  </span>
 
                 </div>
 
               </div>
 
-              {/* =============================================
-                  PROFILE INFORMATION MENU
-              ============================================== */}
+              {/* Menu Options */}
 
-              <div>
-
-                <span className="mb-1 block px-2 text-[10px] font-bold uppercase tracking-wider text-muted">
-
-                  My Account
-
-                </span>
+              <div className="flex flex-col gap-0.5 pt-1">
 
                 <ProfileMenuItem
                   icon={UserIcon}
-                  label="My Profile"
+                  label="My profile"
                   onClick={() =>
                     openProfileModal('overview')
                   }
@@ -2615,7 +2512,7 @@ function ProfileDropdownContent({
 
                   <ProfileMenuItem
                     icon={EditIcon}
-                    label="Edit Profile"
+                    label="Edit profile"
                     onClick={() =>
                       openProfileModal(
                         'personal',
@@ -2627,90 +2524,20 @@ function ProfileDropdownContent({
                 )}
 
                 <ProfileMenuItem
-                  icon={ContactIcon}
-                  label="Personal Information"
-                  onClick={() =>
-                    openProfileModal('personal')
-                  }
-                />
-
-                <ProfileMenuItem
-                  icon={ContactIcon}
-                  label="Contact Information"
-                  onClick={() =>
-                    openProfileModal('contact')
-                  }
-                />
-
-                <ProfileMenuItem
-                  icon={EmploymentIcon}
-                  label="Employment Details"
-                  onClick={() =>
-                    openProfileModal('employment')
-                  }
-                />
-
-                {canUpdateProfile && (
-
-                  <ProfileMenuItem
-                    icon={IconCamera}
-                    label={
-                      profileAvatar
-                        ? 'Change Profile Picture'
-                        : 'Upload Profile Picture'
-                    }
-                    onClick={() =>
-                      openProfileModal('settings')
-                    }
-                  />
-
-                )}
-
-              </div>
-
-              {/* =============================================
-                  ATTENDANCE & LEAVE
-
-                  Opens existing common attendance popup.
-              ============================================== */}
-
-              <div className="border-t border-line/50 pt-2">
-
-                <span className="mb-1 block px-2 text-[10px] font-bold uppercase tracking-wider text-muted">
-
-                  Attendance
-
-                </span>
-
-                <ProfileMenuItem
                   icon={CalendarIcon}
-                  label="Attendance History"
+                  label="Attendance history"
                   onClick={handleAttendanceHistory}
                 />
 
                 <ProfileMenuItem
                   icon={LeaveIcon}
-                  label="Leave Management"
+                  label="Leave management"
                   onClick={handleAttendanceHistory}
                 />
 
-              </div>
-
-              {/* =============================================
-                  SETTINGS & SECURITY
-              ============================================== */}
-
-              <div className="border-t border-line/50 pt-2">
-
-                <span className="mb-1 block px-2 text-[10px] font-bold uppercase tracking-wider text-muted">
-
-                  Settings & Security
-
-                </span>
-
                 <ProfileMenuItem
                   icon={SettingsIcon}
-                  label="Account Settings"
+                  label="Settings"
                   onClick={() =>
                     openProfileModal('settings')
                   }
@@ -2718,7 +2545,7 @@ function ProfileDropdownContent({
 
                 <ProfileMenuItem
                   icon={PasswordIcon}
-                  label="Change Password"
+                  label="Change password"
                   onClick={() =>
                     openProfileModal('security')
                   }
@@ -2728,7 +2555,7 @@ function ProfileDropdownContent({
 
                   <ProfileMenuItem
                     icon={IconKey}
-                    label="Access Management"
+                    label="Access management"
                     onClick={handleAccessManagement}
                   />
 
@@ -2736,61 +2563,25 @@ function ProfileDropdownContent({
 
               </div>
 
-              {/* ACTIVE SESSION LOCATION */}
+              {/* Dashed Divider */}
 
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-line/50 bg-surface2/30 px-3 py-2">
+              <div className="my-1 border-t border-dashed border-line/60" />
 
-                <span className="flex items-center gap-1.5 text-[10.5px] text-muted">
+              {/* Sign Out Pill */}
 
-                  <ProfileIcon
-                    name="location"
-                    className="w-3.5 h-3.5"
-                  />
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="sign-out-button"
+                onClick={handleSignOut}
+                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full border border-line/70 text-[13px] font-medium text-bad hover:bg-bad/10 hover:border-bad/60 transition-all text-center mt-0.5 cursor-pointer"
+              >
 
-                  Office Location
+                <IconLogOut className="w-4 h-4 shrink-0" />
 
-                </span>
+                <span>Sign out</span>
 
-                <span
-                  title={profileLocation}
-                  className="max-w-[135px] truncate text-[11px] font-semibold text-ink"
-                >
-
-                  {profileLocation}
-
-                </span>
-
-              </div>
-
-              {/* =============================================
-                  SIGN OUT
-              ============================================== */}
-
-              <div className="border-t border-line/60 pt-2">
-
-                <button
-                  type="button"
-                  data-testid="sign-out-button"
-                  onClick={handleSignOut}
-                  className="group flex w-full items-center justify-between gap-2 rounded-lg border border-bad/25 bg-bad/5 px-3 py-2.5 text-[12px] font-semibold text-bad transition-colors hover:border-bad/45 hover:bg-bad/15"
-                >
-
-                  <span className="flex items-center gap-2">
-
-                    <IconLogOut className="w-4 h-4" />
-
-                    Sign Out
-
-                  </span>
-
-                  <ProfileIcon
-                    name="chevron"
-                    className="w-3.5 h-3.5"
-                  />
-
-                </button>
-
-              </div>
+              </button>
 
             </>
 

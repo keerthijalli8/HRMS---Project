@@ -1,9 +1,11 @@
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { resolveItAdminPath } from '../../routes';
 import { BrandLogo } from '../../../../components/BrandLogo.jsx';
+import { DashboardSwitcher } from '../../../../components/DashboardSwitcher.jsx';
 
 import {
   IconDashboard,
@@ -15,7 +17,6 @@ import {
   IconPackage,
   IconShield,
   IconChart,
-  IconChevronRight,
   IconFileText,
   IconSettings,
 } from '../shared/Icons';
@@ -99,9 +100,16 @@ export const NAV_ITEMS = NAV_STRUCTURE.map(item => ({
 // ============================================================
 
 export function LeftRail({
-  collapsed = false,
-  onToggleCollapsed = () => {},
+  mobileOpen = false,
+  onClose,
 }) {
+  const closeBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      closeBtnRef.current?.focus();
+    }
+  }, [mobileOpen]);
   const {
     appLogo,
     uploadLogo,
@@ -169,29 +177,14 @@ export function LeftRail({
   // SIDEBAR RENDER
   // ==========================================================
 
-  return (
-    <aside
-      aria-label="IT Administration Navigation Sidebar"
-      style={{
-        backgroundColor: 'transparent',
-        borderRight: '1px solid var(--line)',
-        padding: '6px 10px 20px',
-      }}
-      className={`shrink-0 flex flex-col w-full md:w-[var(--rail,236px)] sticky top-0 z-40 h-auto md:h-screen md:max-h-screen min-w-0 max-w-full overflow-hidden md:overflow-y-auto scrollbar-none ${
-        collapsed
-          ? 'md:min-w-[76px]'
-          : 'md:min-w-[236px]'
-      }`}
-    >
-      <div className="flex flex-col gap-4 min-w-0 max-w-full w-full">
+  const renderSidebarInner = (isMobileDrawer = false) => {
+    const isIconCompact = !isMobileDrawer;
+    return (
+      <div className="flex flex-col gap-4 min-w-0 max-w-full w-full flex-1 overflow-hidden">
 
         {/* COMPANY LOGO */}
 
-        <div
-          className={`px-2 pt-1 pb-2 border-b border-line/40 ${
-            collapsed ? 'md:px-1' : ''
-          }`}
-        >
+        <div className="px-2 pt-1 pb-2 border-b border-line/40 shrink-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -210,77 +203,95 @@ export function LeftRail({
             }}
           />
 
-          <div
-            role={canUpdateBrand ? 'button' : undefined}
-            tabIndex={canUpdateBrand ? 0 : undefined}
-            onClick={
-              canUpdateBrand
-                ? () => fileInputRef.current?.click()
-                : undefined
-            }
-            onKeyDown={event => {
-              if (!canUpdateBrand) return;
-
-              if (
-                event.key === 'Enter' ||
-                event.key === ' '
-              ) {
-                event.preventDefault();
-                fileInputRef.current?.click();
+          <div className="flex items-center justify-between gap-2">
+            <div
+              role={canUpdateBrand ? 'button' : undefined}
+              tabIndex={canUpdateBrand ? 0 : undefined}
+              onClick={
+                canUpdateBrand
+                  ? () => fileInputRef.current?.click()
+                  : undefined
               }
-            }}
-            className={`brand-logo-header flex w-full items-center justify-center ${
-              canUpdateBrand ? 'cursor-pointer' : ''
-            } group relative py-1 ${
-              collapsed
-                ? 'md:min-h-[52px]'
-                : 'min-h-[58px]'
-            }`}
-            title={
-              canUpdateBrand
-                ? 'Click to upload custom logo (PNG, JPG, SVG, WebP)'
-                : undefined
-            }
-            aria-label={
-              canUpdateBrand
-                ? 'Upload custom company logo'
-                : undefined
-            }
-          >
-            <div className="flex items-center min-w-0 w-full flex-1 justify-center">
-              <BrandLogo
-                customSrc={appLogo}
-                alt="Technomold IT Solutions Pvt Ltd"
-                className={`select-none object-contain transition-all block ${
-                  collapsed
-                    ? 'w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] md:w-12 md:h-10 md:max-w-[48px]'
-                    : 'w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full'
-                }`}
-              />
+              onKeyDown={event => {
+                if (!canUpdateBrand) return;
+
+                if (
+                  event.key === 'Enter' ||
+                  event.key === ' '
+                ) {
+                  event.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              className={`brand-logo-header flex w-full items-center justify-center ${
+                canUpdateBrand ? 'cursor-pointer' : ''
+              } group relative py-1 min-h-[58px]`}
+              title={
+                canUpdateBrand
+                  ? 'Click to upload custom logo (PNG, JPG, SVG, WebP)'
+                  : undefined
+              }
+              aria-label={
+                canUpdateBrand
+                  ? 'Upload custom company logo'
+                  : undefined
+              }
+            >
+              <div className="flex items-center min-w-0 w-full flex-1 justify-center">
+                <BrandLogo
+                  customSrc={appLogo}
+                  alt="Technomold IT Solutions Pvt Ltd"
+                  className={`select-none object-contain transition-all block ${
+                    isMobileDrawer
+                      ? 'w-[165px] h-[38px] max-w-full'
+                      : 'hidden lg:block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full'
+                  }`}
+                />
+                {!isMobileDrawer && (
+                  <div
+                    className="flex lg:hidden w-10 h-10 rounded-xl bg-accent/15 border border-accent/40 items-center justify-center font-display font-bold text-accent text-sm"
+                    title="Technomold IT Admin"
+                  >
+                    TM
+                  </div>
+                )}
+              </div>
+
+              {canUpdateBrand && (
+                <button
+                  type="button"
+                  onClick={event => {
+                    event.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                  aria-label="Upload brand logo"
+                  className="hidden lg:inline-block absolute right-0 bottom-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 transition-all text-[9.5px] font-bold text-accent bg-card-bg border border-accent/40 rounded-md px-1.5 py-0.5 uppercase select-none cursor-pointer shadow"
+                >
+                  UPLOAD
+                </button>
+              )}
             </div>
 
-            {canUpdateBrand && (
+            {isMobileDrawer && (
               <button
+                ref={closeBtnRef}
                 type="button"
-                onClick={event => {
-                  event.stopPropagation();
-                  fileInputRef.current?.click();
-                }}
-                aria-label="Upload brand logo"
-                className="absolute right-0 bottom-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 transition-all text-[9.5px] font-bold text-accent bg-card-bg border border-accent/40 rounded-md px-1.5 py-0.5 uppercase select-none cursor-pointer shadow"
+                onClick={() => onClose?.()}
+                aria-label="Close navigation menu"
+                className="w-11 h-11 rounded-xl bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
               >
-                UPLOAD
+                <X className="w-5 h-5" />
               </button>
             )}
           </div>
 
           {/* RESET LOGO */}
 
-          {canUpdateBrand &&
+          {!isMobileDrawer && canUpdateBrand &&
             appLogo &&
             appLogo !==
               '/technomold-logo-transparent.png' && (
-              <div className="pt-1 flex items-center justify-between text-[10px]">
+              <div className="hidden lg:flex pt-1 items-center justify-between text-[10px]">
                 <span className="text-muted">
                   Custom logo
                 </span>
@@ -297,56 +308,13 @@ export function LeftRail({
                 </button>
               </div>
             )}
-
-          {/* COLLAPSE AND EXPAND */}
-
-          <div
-            className={`flex mt-1 ${
-              collapsed
-                ? 'justify-center'
-                : 'justify-end'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={onToggleCollapsed}
-              aria-label={
-                collapsed
-                  ? 'Expand navigation'
-                  : 'Collapse navigation'
-              }
-              aria-expanded={!collapsed}
-              title={
-                collapsed
-                  ? 'Expand navigation'
-                  : 'Collapse navigation'
-              }
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:text-ink hover:bg-surface2 transition-colors"
-            >
-              <IconChevronRight
-                className={`w-4 h-4 transition-transform ${
-                  collapsed ? '' : 'rotate-180'
-                }`}
-              />
-
-              <span
-                className={
-                  collapsed
-                    ? 'hidden'
-                    : 'hidden md:inline'
-                }
-              >
-                {collapsed ? 'Expand' : 'Collapse'}
-              </span>
-            </button>
-          </div>
         </div>
 
         {/* MAIN NAVIGATION */}
 
         <nav
-          aria-label="Main menu"
-          className="flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible py-1 w-full max-w-full min-w-0 scrollbar-none"
+          aria-label={isMobileDrawer ? 'Mobile main menu' : 'Main menu'}
+          className="flex flex-col gap-1 overflow-y-auto overscroll-contain py-1 w-full max-w-full min-w-0 flex-1 scrollbar-none"
         >
           {visibleNavItems.map(item => {
             const Icon = item.icon;
@@ -373,7 +341,7 @@ export function LeftRail({
                 {item.id === 'help' && (
                   <div
                     aria-hidden="true"
-                    className="hidden md:block border-t border-line/40 my-2"
+                    className="border-t border-line/40 my-2"
                   />
                 )}
 
@@ -384,77 +352,43 @@ export function LeftRail({
                     setActiveDrawer(null);
                     setDrawerPayload(null);
                     setSelectedTicketId(null);
+                    onClose?.();
                   }}
                   aria-label={
                     showBadge
                       ? `${item.label}, ${badgeValue} ${badgeLabel}`
                       : item.label
                   }
-                  title={
-                    collapsed
-                      ? `${item.label}${
-                          showBadge
-                            ? ` (${badgeValue})`
-                            : ''
-                        }`
-                      : undefined
-                  }
-                  style={({ isActive }) => ({
-                    backgroundColor: isActive
-                      ? 'rgba(14, 165, 233, 0.18)'
-                      : 'transparent',
-
-                    backdropFilter: isActive
-                      ? 'blur(12px)'
-                      : undefined,
-
-                    WebkitBackdropFilter: isActive
-                      ? 'blur(12px)'
-                      : undefined,
-
-                    border: isActive
-                      ? '1px solid rgba(56, 189, 248, 0.45)'
-                      : '1px solid transparent',
-
-                    boxShadow: isActive
-                      ? '0 4px 18px rgba(14, 165, 233, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12)'
-                      : undefined,
-
-                    borderRadius: 'var(--radius)',
-                  })}
+                  title={`${item.label}${showBadge ? ` (${badgeValue})` : ''}`}
                   className={({ isActive }) =>
-                    `group w-full flex items-center px-3 py-2 text-[13px] ${isActive ? 'font-semibold' : 'font-medium'} transition-all text-left select-none cursor-pointer min-h-[40px] no-underline ${
-                      collapsed
-                        ? 'md:justify-center md:px-2'
+                    `relative group w-full flex items-center px-[14px] py-[11px] rounded-full text-[14px] font-medium transition-all duration-150 text-left select-none cursor-pointer min-h-[44px] lg:min-h-0 no-underline ${
+                      isIconCompact
+                        ? 'md:justify-center md:px-2 lg:justify-between lg:px-[14px]'
                         : 'justify-between'
                     } ${
                       isActive
-                        ? 'text-ink font-bold'
-                        : 'text-muted hover:text-ink hover:bg-surface2'
+                        ? 'bg-surface2 text-ink border border-line shadow-sm'
+                        : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
                     }`
                   }
                 >
-                  {({ isActive }) => (
+                  {() => (
                     <>
                       <div
-                        className={`flex items-center gap-3 min-w-0 flex-1 ${
-                          collapsed
-                            ? 'md:justify-center md:flex-none'
+                        className={`flex items-center gap-2.5 min-w-0 flex-1 ${
+                          isIconCompact
+                            ? 'md:justify-center md:flex-none lg:justify-start lg:flex-1'
                             : ''
                         }`}
                       >
                         <Icon
-                          className={`w-4 h-4 shrink-0 transition-colors ${
-                            isActive
-                              ? 'text-accent'
-                              : 'text-muted group-hover:text-ink'
-                          }`}
+                          className="w-4 h-4 shrink-0 transition-colors"
                         />
 
                         <span
                           className={
-                            collapsed
-                              ? 'md:hidden'
+                            isIconCompact
+                              ? 'md:hidden lg:inline break-words leading-tight'
                               : 'break-words leading-tight'
                           }
                         >
@@ -465,10 +399,10 @@ export function LeftRail({
                       {showBadge && (
                         <span
                           title={`${badgeValue} ${badgeLabel}`}
-                          className={`ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${
-                            collapsed
-                              ? 'md:hidden'
-                              : ''
+                          className={`rounded-full font-bold border shrink-0 ${
+                            isIconCompact
+                              ? 'md:absolute md:top-1 md:right-1 md:px-1 md:min-w-[16px] md:h-4 md:flex md:items-center md:justify-center md:text-[9px] lg:static lg:ml-1.5 lg:px-2 lg:py-0.5 lg:h-auto lg:text-[11px]'
+                              : 'ml-1.5 px-2 py-0.5 text-[11px]'
                           } ${
                             item.badgeColor ||
                             'bg-surface2 text-muted border-line'
@@ -488,7 +422,53 @@ export function LeftRail({
           })}
         </nav>
 
+        {isMobileDrawer && (
+          <div className="sm:hidden pt-3 border-t border-line/40 shrink-0">
+            <DashboardSwitcher />
+          </div>
+        )}
       </div>
-    </aside>
+    );
+  };
+
+  return (
+    <>
+      <aside
+        aria-label="IT Administration Navigation Sidebar"
+        style={{
+          backgroundColor: 'transparent',
+          borderRight: '1px solid var(--line)',
+          padding: '6px 10px 20px',
+        }}
+        className="hidden md:flex shrink-0 flex-col md:w-[72px] lg:w-[var(--rail,236px)] sticky top-0 z-40 h-[100dvh] max-h-[100dvh] min-w-0 max-w-full overflow-hidden scrollbar-none lg:min-w-[236px]"
+      >
+        {renderSidebarInner(false)}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex" role="presentation">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            onClick={() => onClose?.()}
+            aria-hidden="true"
+          />
+
+          <aside
+            id="it-mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile IT Administration Navigation"
+            style={{
+              backgroundColor: 'var(--drawer-bg, var(--glass-panel, #0a202a))',
+              borderRight: '1px solid var(--line)',
+              padding: '10px 12px 20px',
+            }}
+            className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col border-r shadow-2xl overflow-hidden text-ink select-none"
+          >
+            {renderSidebarInner(true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

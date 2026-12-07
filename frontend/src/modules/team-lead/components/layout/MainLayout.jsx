@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useRef,
   useState
 } from 'react';
 
@@ -266,6 +267,39 @@ const AccountWorkspace = ({
   const [isTemplatesOpen, setIsTemplatesOpen] =
     useState(false);
 
+  const [mobileNavOpen, setMobileNavOpen] =
+    useState(false);
+
+  const hamburgerRef = useRef(null);
+  const wasMobileNavOpenRef = useRef(false);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileNavOpen) {
+      wasMobileNavOpenRef.current = true;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setMobileNavOpen(false);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
+    }
+    if (wasMobileNavOpenRef.current) {
+      wasMobileNavOpenRef.current = false;
+      hamburgerRef.current?.focus();
+    }
+    return undefined;
+  }, [mobileNavOpen]);
+
   // ==========================================================
   // KEEP TEAM LEAD PORTAL ACTIVE
   // ==========================================================
@@ -315,7 +349,7 @@ const AccountWorkspace = ({
 
     <div className="
       team-lead-module
-      min-h-screen
+      min-h-[100dvh]
       w-full
       text-ink
       font-sans
@@ -324,7 +358,7 @@ const AccountWorkspace = ({
 
       <div className="
         flex
-        min-h-screen
+        min-h-[100dvh]
         w-full
         flex-col
         md:flex-row
@@ -337,6 +371,10 @@ const AccountWorkspace = ({
         <Sidebar
           activeRole={activeRole}
           allowedRoles={allowedRoles}
+          mobileOpen={mobileNavOpen}
+          onClose={() =>
+            setMobileNavOpen(false)
+          }
           onOpenHelpModal={() =>
             setIsHelpOpen(true)
           }
@@ -374,18 +412,37 @@ const AccountWorkspace = ({
                 HEADER
             ============================================== */}
 
-            <div className="
-              relative
-              z-30
-              w-full
-              min-w-0
-              pt-1.5
-              pb-1.5
-            ">
+            <div
+              className="
+                sticky
+                top-0
+                z-30
+                -mx-3
+                px-3
+                sm:-mx-4
+                sm:px-4
+                md:mx-0
+                md:px-0
+                w-auto
+                min-w-0
+                pt-1.5
+                pb-1.5
+              "
+            >
+              <div
+                aria-hidden="true"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}
+                className="pointer-events-none absolute inset-0 -z-10 backdrop-blur-xl"
+              />
 
               <Header
                 activeRole={activeRole}
                 onSignOut={onSignOut}
+                navOpen={mobileNavOpen}
+                onOpenNav={() =>
+                  setMobileNavOpen(true)
+                }
+                hamburgerRef={hamburgerRef}
                 onOpenHelpModal={() =>
                   setIsHelpOpen(true)
                 }

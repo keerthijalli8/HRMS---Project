@@ -22,13 +22,13 @@
   --bad: #fda4af;
   --info: #93c5fd;
 
-  --font-display: "Syne", sans-serif;
-  --font-body: "Manrope", sans-serif;
-  --font-data: "Manrope", sans-serif;
+  --font-display: var(--font-primary);
+  --font-body: var(--font-primary);
+  --font-data: var(--font-primary);
 
   --radius: 22px;
   --pad: 20px;
-  --gap: 14px;
+  --gap: 20px;
 
   --rail: 236px;
   --rail-collapsed: 64px;
@@ -63,9 +63,10 @@
 .mod-superadmin {
   min-width: 320px;
   min-height: 100vh;
+  min-height: 100dvh;
   color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 14px;
+  font-family: var(--font-primary);
+  font-size: var(--font-base, 14px);
   line-height: 1.45;
 
   background:
@@ -76,6 +77,14 @@
   background-attachment: fixed;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+.mod-superadmin .sidebar-brand-compact,
+.mod-superadmin .mobile-sidebar-close,
+.mod-superadmin .sidebar-mobile-switcher,
+.mod-superadmin .topbar-mobile-search-btn,
+.mod-superadmin .topbar-mobile-search-close {
+  display: none;
 }
 
 .mod-superadmin button,
@@ -273,23 +282,23 @@
 
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
 
-  padding: 10px 12px;
+  padding: 11px 14px;
 
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 9999px;
 
   color: var(--muted);
 
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
 
   transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    border-color 0.2s ease;
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .mod-superadmin .sidebar-link svg {
@@ -299,18 +308,19 @@
 
 .mod-superadmin .sidebar-link:hover {
   color: var(--ink);
-  background: var(--surface2);
+  background: color-mix(in srgb, var(--surface2) 60%, transparent);
 }
 
 .mod-superadmin .sidebar-link.active {
   color: var(--ink);
   background: var(--surface2);
   border-color: var(--line);
-  font-weight: 600;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .mod-superadmin .sidebar-link.active svg {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 /* =========================================
@@ -332,20 +342,24 @@
 .mod-superadmin .topbar {
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
 
-  position: relative;
-  z-index: 20;
+  position: sticky;
+  top: 0;
+  z-index: 30;
 
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 
-  padding: 6px 0 8px;
+  padding: 6px 0;
+  margin-bottom: 8px;
 
-  background: transparent;
-  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 30%, transparent);
 }
 
 .mod-superadmin .topbar-left,
@@ -360,7 +374,7 @@
   margin: 0;
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: clamp(18px, 1.55vw, 22px);
+  font-size: clamp(17px, 1.55vw, 22px);
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -368,30 +382,17 @@
 }
 
 .mod-superadmin .topbar-search-kbd {
-  position: relative;
   flex-shrink: 0;
-  padding: 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 5px;
   background: var(--surface2);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--ink);
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
   font-family: var(--font-data);
   font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
-}
-
-.mod-superadmin .topbar-search-kbd::before {
-  position: absolute;
-  top: 50%;
-  left: -9px;
-  height: 24px;
-  border-left: 1px solid var(--line);
-  content: "";
-  transform: translateY(-50%);
 }
 
 .mod-superadmin .breadcrumb {
@@ -430,52 +431,46 @@
 }
 
 .mod-superadmin .topbar-search {
-  width: 240px;
+  width: 192px;
   max-width: 100%;
-  height: 38px;
+  height: 34px;
 
   display: flex;
   align-items: center;
   gap: 8px;
 
-  padding: 0 8px 0 13px;
+  padding: 0 8px 0 12px;
 
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 999px;
 
   color: var(--ink);
-  background: var(--input-bg);
-  box-shadow:
-    0 6px 18px rgba(1, 12, 18, 0.1),
-    inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+  background: color-mix(in srgb, var(--surface2) 60%, transparent);
+  box-shadow: none;
   transition:
     width 180ms ease,
     border-color 180ms ease,
-    background-color 180ms ease,
-    box-shadow 180ms ease;
+    background-color 180ms ease;
 }
 
 .mod-superadmin .topbar-search:focus-within {
   border-color: var(--accent);
-  background: var(--input-bg);
-  box-shadow:
-    0 8px 22px rgba(1, 12, 18, 0.14),
-    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  background: color-mix(in srgb, var(--surface2) 85%, transparent);
+  box-shadow: none;
 }
 
 .mod-superadmin .topbar-search > svg {
   flex: 0 0 auto;
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .mod-superadmin .topbar-search input {
   width: 100%;
   min-width: 0;
 
-  padding: 0 0 0 10px;
+  padding: 0;
   outline: none;
   border: none;
-  border-left: 1px solid #b8c6ce;
 
   color: var(--ink) !important;
   color-scheme: inherit;
@@ -513,18 +508,19 @@
   flex-shrink: 0;
 }
 
-.mod-superadmin .topbar-search-wrap { order: 1; }
-.mod-superadmin .topbar-switcher-wrap { order: 2; flex-shrink: 0; }
+.mod-superadmin .topbar-switcher-wrap { order: 1; flex-shrink: 0; }
+.mod-superadmin .topbar-search-wrap { order: 2; }
+.mod-superadmin .topbar-mobile-search-btn { order: 2; }
 .mod-superadmin .topbar-notification-wrap { order: 3; }
-.mod-superadmin .profile-menu { order: 4; }
+.mod-superadmin .topbar-profile-anchor { order: 4; flex-shrink: 0; }
 
 /* =========================================
    TOPBAR ICONS
 ========================================= */
 
 .mod-superadmin .topbar-icon-button {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
 
   position: relative;
@@ -574,6 +570,12 @@
   font-size: 9px;
   font-weight: 800;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-superadmin .notification-count.is-zero {
+  color: var(--muted);
+  background: var(--surface2, #e2e8f0);
 }
 
 .mod-superadmin .topbar-divider {
@@ -592,6 +594,7 @@
   align-items: center;
   gap: 9px;
   flex-shrink: 0;
+  padding: 0;
 
   border: none;
 
@@ -602,8 +605,8 @@
 }
 
 .mod-superadmin .profile-avatar {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
 
   display: grid;
@@ -730,54 +733,123 @@
   text-transform: uppercase;
 }
 
+.mod-superadmin .topbar-profile-anchor {
+  position: relative;
+}
+
 .mod-superadmin .topbar-profile-menu {
-  top: calc(100% + 9px);
-  width: 220px;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 252px;
+  max-width: calc(100vw - 24px);
+  padding: 10px;
+  border-radius: var(--radius, 22px) !important;
+  background: var(--card-bg) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--card-shadow) !important;
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .mod-superadmin .topbar-profile-header {
   display: flex;
-  flex-direction: column;
-  padding: 6px 10px 9px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--line);
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  background: color-mix(in srgb, var(--surface2) 50%, transparent);
+}
+
+.mod-superadmin .topbar-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #548a28;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mod-superadmin .topbar-profile-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
 }
 
 .mod-superadmin .topbar-profile-header strong {
   color: var(--ink);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mod-superadmin .topbar-profile-header small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 11.5px;
   margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mod-superadmin .topbar-profile-divider {
-  border-top: 1px solid var(--line);
+  border-top: 1px dashed color-mix(in srgb, var(--line) 65%, transparent);
   margin: 4px 0;
 }
 
 .mod-superadmin .topbar-profile-menu button {
   justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mod-superadmin .topbar-profile-menu button:hover {
+  color: var(--ink);
+  background: var(--surface2);
 }
 
 .mod-superadmin .topbar-profile-menu button svg {
   color: var(--muted);
+  flex-shrink: 0;
 }
 
-.mod-superadmin .topbar-profile-menu button.topbar-profile-signout,
+.mod-superadmin .topbar-profile-menu button.topbar-profile-signout {
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  min-height: 38px;
+  margin-top: 2px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  color: var(--bad, #fda4af);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .mod-superadmin .topbar-profile-menu button.topbar-profile-signout svg {
   color: var(--bad, #fda4af);
 }
 
 .mod-superadmin .topbar-profile-menu button.topbar-profile-signout:hover {
-  background: rgba(239, 68, 68, 0.1);
+  background: color-mix(in srgb, var(--bad, #ef4444) 10%, transparent);
+  border-color: color-mix(in srgb, var(--bad, #ef4444) 60%, transparent);
 }
 
 .mod-superadmin .topbar-notifications {
@@ -952,7 +1024,7 @@
 }
 
 .mod-superadmin[data-theme="light"] .sidebar-link.active {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .mod-superadmin[data-theme="light"] :is(.sa-main-kpi-card, .dash-kpi-card, .tenant-stat-card, .org-kpi, .subscription-stat-card, .plan-v3-kpi, .bill-stat-card, .mm-overview-stat, .mm-stat-card, .pu-stat-card, .ua-stat-card, .mon-metric, .sal-stat, .sup-stat-card) {
@@ -1049,9 +1121,9 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 76px !important;
+  min-height: 84px !important;
   height: 100%;
-  padding: 11px 14px !important;
+  padding: 16px 20px !important;
   border-radius: 14px !important;
   display: flex;
   flex-direction: column;
@@ -1217,8 +1289,8 @@
 .mod-superadmin .page-content .mon-stats > .mon-metric > strong,
 .mod-superadmin .page-content .sal-stats > .sal-stat > strong,
 .mod-superadmin .page-content .sup-stats > .sup-stat-card > strong {
-  font-family: var(--font-display);
-  font-size: clamp(16px, 1.35vw, 20px);
+  font-family: var(--font-primary);
+  font-size: clamp(22px, 2.3vw, 31px);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -1238,10 +1310,9 @@
 .mod-superadmin .page-content .mon-stats > .mon-metric > span,
 .mod-superadmin .page-content .sal-stats > .sal-stat > span,
 .mod-superadmin .page-content .sup-stats > .sup-stat-card > span {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 .mod-superadmin .page-content .sa-main-kpi-card > small,
@@ -1264,21 +1335,21 @@
 }
 
 .mod-superadmin .page-content h1 {
-  font-family: var(--font-display);
-  font-size: clamp(18px, 1.8vw, 24px);
+  font-family: var(--font-primary);
+  font-size: clamp(18px, 2.2vw, 24px);
   font-weight: 700;
 }
 
 .mod-superadmin .page-content h2 {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--font-primary);
+  font-size: clamp(17px, 1.8vw, 20px);
+  font-weight: 600;
 }
 
 .mod-superadmin .page-content h3 {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
+  font-family: var(--font-primary);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .mod-superadmin .page-content :is(
@@ -1293,19 +1364,20 @@
   .bill-mark,
   .subscription-csv-btn
 ) {
-  font-family: var(--font-body);
-  font-size: 12px;
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .mod-superadmin .page-content table th {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .mod-superadmin .page-content table td {
   font-size: 13px;
+  font-weight: 400;
 }
 
 .mod-superadmin .page-content .sa-main-kpi-card:focus-visible,
@@ -1327,7 +1399,7 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1023px) {
   .mod-superadmin .page-content .sa-main-kpi-grid,
 .mod-superadmin .page-content .dash-kpi-grid,
 .mod-superadmin .page-content .tenant-stats-grid,
@@ -1453,7 +1525,72 @@
    TABLET AND MOBILE
 ========================================= */
 
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
+  .mod-superadmin .topbar-search-kbd {
+    display: none;
+  }
+
+  .mod-superadmin .topbar-icon-button,
+  .mod-superadmin .profile-menu {
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .mod-superadmin .topbar-icon-button {
+    width: 34px;
+    height: 34px;
+  }
+
+  .mod-superadmin .profile-menu {
+    justify-content: center;
+  }
+
+  .mod-superadmin .profile-avatar {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mod-superadmin {
+    --rail: 72px;
+  }
+
+  .mod-superadmin .brand-logo {
+    display: none;
+  }
+
+  .mod-superadmin .sidebar-brand-compact {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  }
+
+  .mod-superadmin .sidebar-section-label {
+    display: none;
+  }
+
+  .mod-superadmin .sidebar-link {
+    justify-content: center;
+    padding: 10px 8px;
+    min-height: 44px;
+  }
+
+  .mod-superadmin .sidebar-link span {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
   .mod-superadmin .app-shell,
 .mod-superadmin .app-shell:has(.sidebar-collapsed) {
     display: block;
@@ -1462,9 +1599,9 @@
   }
 
   .mod-superadmin .sidebar-wrapper {
-    width: 236px;
-    max-width: 85vw;
-    height: 100vh;
+    width: 80%;
+    max-width: 320px;
+    height: 100dvh;
     min-height: 0;
 
     position: fixed;
@@ -1474,14 +1611,16 @@
 
     padding: 12px;
 
-    background: transparent;
-    border-right: none;
+    background: var(--drawer-bg, #071b26) !important;
+    border-right: 1px solid var(--line);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
 
     transform: translateX(-110%);
     transition: transform 0.25s ease;
 
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior: contain;
 
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -1498,53 +1637,52 @@
   .mod-superadmin .sidebar {
     width: 100%;
     height: auto;
-    min-height: calc(100vh - 24px);
+    min-height: calc(100dvh - 24px);
 
     position: relative;
-    padding: 8px 0;
+    padding: 4px 0 12px;
     overflow: visible;
   }
 
   .mod-superadmin .sidebar-brand {
-    min-height: 60px;
+    min-height: 52px;
     height: auto;
+    justify-content: space-between;
+    padding: 4px 2px 10px;
   }
 
   .mod-superadmin .brand-logo {
-    width: var(--brand-logo-w, 198px);
-    height: var(--brand-logo-h, 44px);
+    width: 160px;
+    height: 38px;
     max-width: 100%;
   }
 
-  .mod-superadmin .sidebar-collapsed .sidebar-brand {
+  .mod-superadmin .mobile-sidebar-close {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface2);
+    color: var(--ink);
+    align-items: center;
     justify-content: center;
-  }
-
-  .mod-superadmin .sidebar-collapsed .brand-logo {
-    width: 56px;
-    max-width: 56px;
-    height: auto;
-  }
-
-  .mod-superadmin .sidebar-collapsed .sidebar-section-label {
-    justify-content: flex-end;
-  }
-
-  .mod-superadmin .sidebar-collapsed .sidebar-section-label > span {
-    display: block;
-  }
-
-  .mod-superadmin .sidebar-collapsed .sidebar-link {
-    justify-content: flex-start;
-    padding: 10px 12px;
-  }
-
-  .mod-superadmin .sidebar-collapsed .sidebar-link span {
-    display: inline;
+    flex-shrink: 0;
   }
 
   .mod-superadmin .sidebar-navigation {
     padding: 6px 0 10px;
+  }
+
+  .mod-superadmin .sidebar-link {
+    min-height: 44px;
+  }
+
+  .mod-superadmin .sidebar-mobile-switcher {
+    display: block;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
   }
 
   .mod-superadmin .mobile-sidebar-overlay.show {
@@ -1554,7 +1692,7 @@
     inset: 0;
     z-index: 100;
 
-    background: rgba(0, 0, 0, 0.58);
+    background: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
   }
@@ -1565,15 +1703,109 @@
 
   .mod-superadmin .mobile-menu-button {
     display: grid;
-    margin-right: 10px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    margin-right: 4px;
   }
 
   .mod-superadmin .topbar {
+    min-height: 42px;
+    gap: 6px;
+  }
+
+  .mod-superadmin .topbar-left {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mod-superadmin .topbar-page-title {
+    font-size: clamp(15px, 3.8vw, 20px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mod-superadmin .topbar-mobile-search-btn {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    background: var(--surface2);
+    color: var(--ink);
+  }
+
+  .mod-superadmin .topbar-search-wrap {
+    display: none;
+  }
+
+  .mod-superadmin .topbar-search-wrap.is-mobile-open {
+    display: flex;
+    position: fixed;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    z-index: 120;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .mod-superadmin .topbar-search-wrap.is-mobile-open .topbar-search {
+    width: 100%;
+    flex: 1;
     min-height: 44px;
+    background: var(--drawer-bg, #071b26);
+  }
+
+  .mod-superadmin .topbar-mobile-search-close {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    background: var(--surface2);
+    color: var(--ink);
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .mod-superadmin .topbar-switcher-wrap {
+    display: none;
   }
 
   .mod-superadmin .page-content {
-    min-height: calc(100vh - 58px);
+    min-height: calc(100dvh - 58px);
+  }
+
+  .mod-superadmin[data-theme="dark"],
+  .mod-superadmin[data-theme="light"] {
+    background-attachment: scroll;
+  }
+
+  .mod-superadmin .page-content h1 {
+    font-size: clamp(1.25rem, 4.8vw, 1.75rem);
+  }
+
+  .mod-superadmin .page-content h2 {
+    font-size: clamp(1.0625rem, 3.8vw, 1.375rem);
+  }
+
+  .mod-superadmin .page-content :is(.sa-main-kpi-card, .dash-kpi-card, .tenant-stat-card, .org-kpi, .subscription-stat-card, .plan-v3-kpi, .bill-stat-card, .mm-overview-stat, .mm-stat-card, .pu-stat-card, .ua-stat-card, .mon-metric, .sal-stat, .sup-stat-card) strong {
+    font-size: clamp(1.0625rem, 3.6vw, 1.375rem);
+  }
+
+  .mod-superadmin .page-content table {
+    max-width: 100%;
+  }
+
+  .mod-superadmin .page-content [class*="modal"] {
+    max-width: calc(100vw - 20px);
+    max-height: 92dvh;
   }
 }
 

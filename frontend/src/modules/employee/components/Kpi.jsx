@@ -49,24 +49,24 @@ export function KpiTile({
       title={defaultTitle}
       aria-label={ariaLabel || (isInteractive ? `${label}: ${typeof value === 'string' ? value : ''}` : undefined)}
       data-clickable={isInteractive ? 'true' : undefined}
-      className={`kpi-tile overflow-hidden ${
+      className={`kpi-tile h-full overflow-hidden ${
         isInteractive
           ? 'cursor-pointer select-none transition-[border-color] duration-200 hover:border-[var(--brand-logo,#e7173d)] focus-visible:outline-2 focus-visible:outline-accent group'
           : ''
       } ${className}`}
     >
-      <div className="flex items-start justify-between gap-1.5 text-muted text-[10px] font-semibold uppercase tracking-[0.08em] min-w-0">
+      <div className="flex items-start justify-between gap-1.5 text-muted text-[13px] font-medium min-w-0">
         <span className="leading-tight min-w-0 group-hover:text-ink transition-colors">{label}</span>
         {Icon && (
           <Icon
-            className="w-3.5 h-3.5 text-muted/70 group-hover:text-accent transition-colors shrink-0 mt-0.5"
+            className="w-5 h-5 text-muted/70 group-hover:text-accent transition-colors shrink-0 mt-0.5"
             strokeWidth={1.8}
           />
         )}
       </div>
       <div
         className={`font-display font-bold text-ink leading-none tracking-tight tabular-nums min-w-0 max-w-full break-words ${
-          valueClassName || 'text-[clamp(18px,1.6vw,22px)]'
+          valueClassName || 'text-[clamp(22px,2.3vw,31px)]'
         }`}
       >
         {value}

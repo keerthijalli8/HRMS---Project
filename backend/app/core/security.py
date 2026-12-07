@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import jwt
 from fastapi import Depends, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -294,12 +294,17 @@ def authenticate(
 
     employee_id = employee_id.strip()
     emp = db.get(Employee, employee_id)
+    if not emp and isinstance(decoded.get("email"), str) and decoded["email"].strip():
+        emp = db.scalars(
+            select(Employee).where(func.lower(Employee.work_email) == decoded["email"].strip().lower())
+        ).first()
     if not emp:
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Employee account could not be verified.",
             {"code": "EMPLOYEE_NOT_FOUND"},
         )
+    employee_id = emp.id
 
     access = get_employee_access_status(db, employee_id)
     if access["status"] == "TERMINATED":

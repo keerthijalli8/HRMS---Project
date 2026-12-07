@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import secrets
+import uuid
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
@@ -11,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, authenticate, is_valid_iso_date, require_hr
-from app.models.core import Holiday
+from app.models.core import Holiday, NotificationItem
 
 router = APIRouter(prefix="/holidays", tags=["Holidays"])
 
@@ -61,6 +63,22 @@ def create_holiday(
         location=payload.location.strip() or "All Locations",
     )
     db.add(holiday)
+    db.add(
+        NotificationItem(
+            id=f"NOTIF_{uuid.uuid4().hex[:8]}",
+            employee_id="all",
+            category="announcement",
+            icon="calendar",
+            title=f"Holiday Announced: {holiday.title}",
+            message=f"{holiday.title} ({holiday.holiday_date}) has been added to the Holiday Calendar.",
+            is_read=False,
+            meta_json=json.dumps({
+                "holidayId": holiday.id,
+                "holidayDate": holiday.holiday_date,
+                "category": holiday.category,
+            }),
+        )
+    )
     db.commit()
     return {"success": True, "id": holiday.id, "data": _serialize_holiday(holiday)}
 

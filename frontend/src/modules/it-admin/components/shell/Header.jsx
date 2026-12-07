@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Menu, Search, X } from 'lucide-react';
 
 import { useStore } from '../../context/StoreContext';
 import { NAV_STRUCTURE } from './LeftRail';
@@ -24,7 +25,12 @@ const PAGE_TITLES = Object.fromEntries(
 // IT ADMINISTRATION - COMPACT PROFESSIONAL HEADER
 // ============================================================
 
-export function Header() {
+export function Header({
+  navOpen = false,
+  onOpenNav,
+  hamburgerRef,
+}) {
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const {
     activePage,
     currentUser,
@@ -44,72 +50,115 @@ export function Header() {
 
   return (
     <header
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}
       className="
-        relative z-30
-        w-full min-w-0
-        border-b border-line/40
-        py-2
+        sticky top-0 z-30
+        -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0
+        w-auto min-w-0
+        border-b border-line/30
+        py-1.5 mb-2 backdrop-blur-xl
       "
     >
       <div
         className="
           flex w-full min-w-0
-          flex-wrap xl:flex-nowrap
           items-center justify-between
-          gap-x-4 gap-y-2
+          gap-1.5 sm:gap-2.5
         "
       >
 
         {/* ================================================
-            PAGE TITLE
+            MOBILE HAMBURGER (<768px) + PAGE TITLE
         ================================================= */}
 
-        <div className="flex min-w-0 shrink-0 items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+          <button
+            ref={hamburgerRef}
+            type="button"
+            data-touch="compact"
+            onClick={() => onOpenNav?.()}
+            aria-label="Open navigation menu"
+            aria-expanded={navOpen}
+            aria-controls="it-mobile-nav-drawer"
+            className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition-colors shrink-0"
+          >
+            <Menu size={20} strokeWidth={2} />
+          </button>
 
           <h1
             style={{
-              fontSize: 'clamp(18px, 1.4vw, 21px)',
+              fontSize: 'clamp(15px, 1.55vw, 22px)',
               lineHeight: 1.2,
             }}
             className="
               font-display font-bold
-              text-ink tracking-tight
-              whitespace-nowrap
+              text-ink tracking-tight min-w-0 flex-1
+              truncate whitespace-nowrap
             "
           >
             {pageTitle}
           </h1>
-
         </div>
 
         {/* ================================================
-            HEADER ACTIONS
+            HEADER ACTIONS (Matching Employee Dashboard Header)
         ================================================= */}
 
         <div
           className="
             ml-auto
             flex min-w-0 max-w-full
-            flex-wrap xl:flex-nowrap
+            flex-nowrap
             items-center justify-end
-            gap-x-2 gap-y-2
+            gap-1 sm:gap-2
+            shrink-0
           "
         >
+          {/* ROLE DASHBOARD SWITCHER */}
+
+          <div className="hidden sm:flex shrink-0 items-center">
+            <DashboardSwitcher />
+          </div>
 
           {/* GLOBAL SEARCH */}
 
           <div
-            className="
-              flex items-center
-              w-[180px]
-              lg:w-[200px]
-              max-w-full
-              min-w-0
-              shrink
-            "
+            style={
+              mobileSearchOpen
+                ? { backgroundColor: 'color-mix(in srgb, var(--bg) 96%, transparent)' }
+                : undefined
+            }
+            className={
+              mobileSearchOpen
+                ? 'fixed inset-x-0 top-0 z-50 border-b border-line p-2.5 shadow-2xl flex items-center gap-2 backdrop-blur-xl md:hidden'
+                : 'hidden md:flex items-center w-36 lg:w-44 xl:w-48 max-w-full min-w-0 shrink-0'
+            }
           >
-            <GlobalSearch />
+            <div className="flex-1 min-w-0">
+              <GlobalSearch />
+            </div>
+            {mobileSearchOpen && (
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(false)}
+                aria-label="Close search"
+                className="w-11 h-11 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink shrink-0"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
+
+          {/* MOBILE SEARCH ICON */}
+          <button
+            type="button"
+            data-touch="compact"
+            onClick={() => setMobileSearchOpen(true)}
+            aria-label="Open search"
+            className="md:hidden w-8 h-8 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors shrink-0"
+          >
+            <Search size={14} />
+          </button>
 
           {/* ATTENDANCE TRACKER */}
 
@@ -128,25 +177,6 @@ export function Header() {
               />
             </div>
           )}
-
-          {/* VERTICAL SEPARATOR */}
-
-          <div
-            className="
-              hidden xl:block
-              w-px h-6
-              bg-line/60
-              shrink-0
-              mx-0.5
-            "
-            aria-hidden="true"
-          />
-
-          {/* ROLE DASHBOARD SWITCHER */}
-
-          <div className="flex shrink-0 items-center">
-            <DashboardSwitcher />
-          </div>
 
           {/* NOTIFICATIONS */}
 

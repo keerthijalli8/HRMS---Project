@@ -33,13 +33,13 @@ export default function Kpi({
         gap: '4px',
       }}
     >
-      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted truncate">
+      <div className="text-[13px] font-medium text-muted truncate">
         {label}
       </div>
 
       <div
         className="font-display font-bold text-ink tabular-nums leading-none tracking-tight"
-        style={{ fontSize: 'clamp(18px, 1.6vw, 22px)' }}
+        style={{ fontSize: 'clamp(22px, 2.3vw, 31px)' }}
       >
         {value}
       </div>

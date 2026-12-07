@@ -6,11 +6,17 @@
   font-family: var(--font-body);
   color-scheme: dark;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 :root[data-theme="light"] .mod-manager,
 html.light .mod-manager {
   color-scheme: light;
+  background:
+    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
+    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
+    #f8fafc;
+  background-attachment: fixed;
 }
 
 .mod-manager * {
@@ -69,8 +75,39 @@ html.light .mod-manager {
   background: rgba(255, 255, 255, 0.2);
 }
 
+@media (max-width: 767px) {
+  .mod-manager {
+    --pad: 16px;
+  }
+
+  .mod-manager .overview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mod-manager {
+    --rail: 72px;
+  }
+
+  .mod-manager .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+
+  .mod-manager .overview-grid > [data-w="hello"],
+  .mod-manager .overview-grid > [data-w="kpis"],
+  .mod-manager .overview-grid > [data-w="roles"],
+  .mod-manager .overview-grid > [data-w="trend"] {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Page Overview Grid Specification */
-@media (min-width: 1100px) {
+@media (min-width: 1024px) {
   .mod-manager .overview-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -91,23 +128,8 @@ html.light .mod-manager {
   .mod-manager [data-w="comp"] { grid-area: comp; }
 }
 
-@media (max-width: 1099px) {
-  .mod-manager .overview-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-    gap: var(--gap);
-  }
-
-  .mod-manager .overview-grid > [data-w="hello"],
-  .mod-manager .overview-grid > [data-w="kpis"],
-  .mod-manager .overview-grid > [data-w="roles"],
-  .mod-manager .overview-grid > [data-w="trend"] {
-    grid-column: 1 / -1;
-  }
-}
-
 /* Standard 2-column Grid for other pages */
-@media (min-width: 1100px) {
+@media (min-width: 1024px) {
   .mod-manager .standard-grid-2col {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -123,7 +145,7 @@ html.light .mod-manager {
   }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1023px) {
   .mod-manager .standard-grid-2col {
     display: grid;
     grid-template-columns: 1fr;

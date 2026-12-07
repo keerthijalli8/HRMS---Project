@@ -7,7 +7,6 @@ import {
   RotateCcw,
   Save,
   Search,
-  ShieldCheck,
   UserRound,
   Users,
 } from "lucide-react";
@@ -413,9 +412,6 @@ export default function Permissions() {
             Configure module access, action permissions and organizational
             data scope.
           </p>
-        </div>
-        <div className="module-stat-icon">
-          <ShieldCheck size={22} />
         </div>
       </header>
 

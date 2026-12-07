@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Building2, Check, ChevronRight, CircleAlert, Clock3, CreditCard, Download, KeyRound, Link2, Mail, Plus, Save, ShieldCheck, Trash2, Users, Workflow } from "lucide-react";
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
 import { downloadCsv } from "../utils/downloadCsv";
@@ -36,68 +37,79 @@ export function getOrganizationAdminTenant(tenants = readTenantRecords(), profil
   ) || null;
 }
 export default function OrganizationAdmin({ section = "profile" }) {
-  const [eyebrow, title, description, Icon] = configs[section] || configs.profile;
+  const [, , description] = configs[section] || configs.profile;
   const [store, setStore] = useState(getStore);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return;
     let active = true;
-    Promise.all([
-      apiClient.get("/v1/organization").catch(() => null),
-      apiClient.get("/v1/employees").catch(() => null),
-      apiClient.get("/v1/permissions").catch(() => null),
-    ]).then(([orgRes, empRes, permRes]) => {
-      if (!active) return;
-      setStore((prev) => {
-        const next = { ...prev };
-        if (orgRes?.data) {
-          const d = orgRes.data;
-          const cfg = d.config || {};
-          next.profile = {
-            ...prev.profile,
-            companyName: d.name || prev.profile.companyName,
-            legalName: cfg.legalName || d.name || prev.profile.legalName,
-            email: cfg.email || prev.profile.email,
-            phone: cfg.phone || prev.profile.phone,
-            timezone: cfg.timezone || prev.profile.timezone,
-            locations: Array.isArray(cfg.locations) ? cfg.locations : prev.profile.locations,
-            branding: d.tagline || prev.profile.branding,
-          };
-          if (cfg.hrConfig) {
-            next.hrConfig = { ...prev.hrConfig, ...cfg.hrConfig };
+    const syncOrgAdmin = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) {
+        if (active) setStore(getStore());
+        return Promise.resolve();
+      }
+      return Promise.all([
+        apiClient.get("/v1/organization").catch(() => null),
+        apiClient.get("/v1/employees").catch(() => null),
+        apiClient.get("/v1/permissions").catch(() => null),
+      ]).then(([orgRes, empRes, permRes]) => {
+        if (!active) return;
+        setStore((prev) => {
+          const next = { ...prev };
+          if (orgRes?.data) {
+            const d = orgRes.data;
+            const cfg = d.config || {};
+            next.profile = {
+              ...prev.profile,
+              companyName: d.name || prev.profile.companyName,
+              legalName: cfg.legalName || d.name || prev.profile.legalName,
+              email: cfg.email || prev.profile.email,
+              phone: cfg.phone || prev.profile.phone,
+              timezone: cfg.timezone || prev.profile.timezone,
+              locations: Array.isArray(cfg.locations) ? cfg.locations : prev.profile.locations,
+              branding: d.tagline || prev.profile.branding,
+            };
+            if (cfg.hrConfig) {
+              next.hrConfig = { ...prev.hrConfig, ...cfg.hrConfig };
+            }
           }
-        }
-        if (Array.isArray(empRes?.data) && empRes.data.length) {
-          next.users = empRes.data.map((e) => ({
-            id: e.id,
-            name: e.name,
-            email: e.work_email,
-            role: e.role || e.designation,
-            status: e.is_active ? "Active" : "Inactive",
-            lastLogin: (e.created_at || "").slice(0, 10) || "Active",
-          }));
-        }
-        if (permRes?.data && typeof permRes.data === "object") {
-          const entries = Object.entries(permRes.data);
-          if (entries.length) {
-            next.permissions = entries.map(([roleKey, perms], idx) => ({
-              id: roleKey || idx + 1,
-              role: roleKey,
-              module: perms.module || "All modules",
-              actions: Array.isArray(perms.actions) ? perms.actions.join(" · ") : (perms.actions || "View"),
-              scope: perms.scope || "Organization-wide",
+          if (Array.isArray(empRes?.data) && empRes.data.length) {
+            next.users = empRes.data.map((e) => ({
+              id: e.id,
+              name: e.name,
+              email: e.work_email,
+              role: e.role || e.designation,
+              status: e.is_active ? "Active" : "Inactive",
+              lastLogin: (e.created_at || "").slice(0, 10) || "Active",
             }));
           }
-        }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
+          if (permRes?.data && typeof permRes.data === "object") {
+            const entries = Object.entries(permRes.data);
+            if (entries.length) {
+              next.permissions = entries.map(([roleKey, perms], idx) => ({
+                id: roleKey || idx + 1,
+                role: roleKey,
+                module: perms.module || "All modules",
+                actions: Array.isArray(perms.actions) ? perms.actions.join(" · ") : (perms.actions || "View"),
+                scope: perms.scope || "Organization-wide",
+              }));
+            }
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
       });
-    });
-    return () => { active = false; };
+    };
+
+    syncOrgAdmin();
+    const unsub = subscribeLiveSync(["organization", "employees", "settings", "admin", "state"], syncOrgAdmin);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const persist = async (next) => {
@@ -138,7 +150,7 @@ export default function OrganizationAdmin({ section = "profile" }) {
     window.setTimeout(() => setNotice(""), 3500);
   };
   const rows = useMemo(() => Array.isArray(store[section]) ? store[section].filter((row) => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase())) : [], [store, section, query]);
-  return <div className="module-page"><header className="module-page-header"><div><p>{description}</p></div><div className="module-stat-icon"><Icon size={22} /></div></header>{notice && <div className="module-notice"><Check size={16} />{notice}</div>}{section === "profile" && <Profile store={store} persist={persist} />}{section === "hrConfig" && <HrConfig store={store} persist={persist} />}{section === "integrations" && <Integrations rows={rows} store={store} persist={persist} />}{["users", "permissions"].includes(section) && <Collection section={section} rows={rows} query={query} setQuery={setQuery} store={store} persist={persist} showForm={showForm} setShowForm={setShowForm} />}</div>;
+  return <div className="module-page"><header className="module-page-header"><div><p>{description}</p></div></header>{notice && <div className="module-notice"><Check size={16} />{notice}</div>}{section === "profile" && <Profile store={store} persist={persist} />}{section === "hrConfig" && <HrConfig store={store} persist={persist} />}{section === "integrations" && <Integrations rows={rows} store={store} persist={persist} />}{["users", "permissions"].includes(section) && <Collection section={section} rows={rows} query={query} setQuery={setQuery} store={store} persist={persist} showForm={showForm} setShowForm={setShowForm} />}</div>;
 }
 function Profile({ store, persist }) {
   const navigate = useNavigate();

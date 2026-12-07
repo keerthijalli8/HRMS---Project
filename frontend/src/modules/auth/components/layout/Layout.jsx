@@ -2,27 +2,61 @@
 // Desktop >=768px/900px grid [236px | minmax(0,1fr)], max-width 1640px, centered.
 // Below breakpoint rail becomes horizontal scrollable bar.
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Rail } from './Rail.jsx';
 import { Header } from './Header.jsx';
 
 export function Layout({ children, title }) {
   const { pathname } = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const hamburgerRef = useRef(null);
+  const wasMobileNavOpenRef = useRef(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setMobileNavOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (mobileNavOpen) {
+      wasMobileNavOpenRef.current = true;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setMobileNavOpen(false);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
+    }
+    if (wasMobileNavOpenRef.current) {
+      wasMobileNavOpenRef.current = false;
+      hamburgerRef.current?.focus();
+    }
+    return undefined;
+  }, [mobileNavOpen]);
+
   return (
-    <div className="min-h-screen max-w-[1640px] ml-0 mr-auto pl-0 pr-4 sm:pr-6">
-      {/* Shell Grid: [236px | minmax(0,1fr)] */}
-      <div className="flex flex-col md:grid md:grid-cols-[var(--rail)_minmax(0,1fr)] md:gap-6">
-        <Rail />
+    <div className="min-h-[100dvh] max-w-[1640px] ml-0 mr-auto px-3 sm:px-4 md:pl-0 md:pr-6">
+      <div className="flex flex-col md:grid md:grid-cols-[72px_minmax(0,1fr)] lg:grid-cols-[var(--rail,236px)_minmax(0,1fr)] md:gap-4 lg:gap-6">
+        <Rail
+          isOpen={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
+        />
 
         <main className="flex-1 min-w-0 py-2 pb-12 flex flex-col justify-between">
           <div>
-            <Header title={title} />
+            <Header
+              title={title}
+              navOpen={mobileNavOpen}
+              onOpenNav={() => setMobileNavOpen(true)}
+              hamburgerRef={hamburgerRef}
+            />
             <div className="mt-2">{children}</div>
           </div>
 

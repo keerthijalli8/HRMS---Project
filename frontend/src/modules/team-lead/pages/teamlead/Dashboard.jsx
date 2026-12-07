@@ -23,6 +23,8 @@ import {
 } from '../../utils/helpers.js';
 
 import { readStorage } from '../../utils/storage.js';
+import { syncTeamLeadFromApi } from '../../services/api.js';
+import { subscribeLiveSync } from '../../../../services/liveSync.js';
 
 import {
   canManageApprovals,
@@ -105,13 +107,13 @@ const DUMMY_ACTIVITIES = [
 // DASHBOARD TYPOGRAPHY AND COMPACT STYLES
 // ============================================================
 
-const DISPLAY_FONT = "'Syne', sans-serif";
-const BODY_FONT = "'Manrope', sans-serif";
-const DATA_FONT = "'Manrope', monospace";
+const DISPLAY_FONT = "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
+const BODY_FONT = "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
+const DATA_FONT = "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
 
 const PANEL_CLASS = `
   glass-card !p-3.5 sm:!p-4
-  flex min-w-0 min-h-[220px]
+  flex min-w-0 min-h-[190px] sm:min-h-[220px]
   flex-col !rounded-xl
   font-body
 `;
@@ -146,12 +148,12 @@ const SMALL_ACTION = `
 
 const SECTION_HEADING = `
   section-heading
-  font-display text-[15px] sm:text-[16px]
+  font-display text-[18px] sm:text-[20px]
   font-semibold text-ink
 `;
 
 const METRIC_NUMBER = `
-  font-display text-[clamp(16px,1.4vw,20px)]
+  font-display text-[clamp(20px,2.2vw,28px)]
   font-bold leading-none
   tracking-tight tabular-nums
 `;
@@ -463,13 +465,13 @@ const CardHeader = ({
   <div className="
     flex flex-wrap items-start
     justify-between gap-x-2 gap-y-1
-    border-b border-white/[0.06] pb-2.5
+    border-b border-line/60 pb-2.5
   ">
     <div className="min-w-0 flex-1">
       <h3
         className="
           card-heading
-          font-body text-[14px]
+          font-body text-[18px]
           font-semibold leading-snug text-ink
         "
         style={{
@@ -565,6 +567,7 @@ const TeamLeadDashboard = () => {
     recentActivities = DUMMY_ACTIVITIES,
     isLoading = false,
     loadError = null,
+    notifications = [],
     decideApproval = async () => true,
     triggerToast = () => {}
   } = contextData;
@@ -994,13 +997,49 @@ const TeamLeadDashboard = () => {
       .slice(0, 2);
   }, [activeTeamMembers]);
 
-  const upcomingHolidays = useMemo(() => {
-    const holidays =
-      upcomingBirthdaysAndHolidays.holidays || [
-        { name: 'Christmas', type: 'Public Holiday', date: '2026-12-25' }
-      ];
+  const [holidaySyncTick, setHolidaySyncTick] = useState(0);
 
-    return holidays
+  useEffect(() => {
+    const refreshHolidays = () => {
+      syncTeamLeadFromApi(currentUser)
+        .catch(() => {})
+        .finally(() => setHolidaySyncTick((v) => v + 1));
+    };
+    const unsub = subscribeLiveSync(['holidays', 'announcements', 'state'], refreshHolidays);
+    return () => unsub();
+  }, [currentUser]);
+
+  const upcomingHolidays = useMemo(() => {
+    const serverHolidays = readStorage('technomold_teamlead_holidays', []);
+    const storedAnnouncements = readStorage('technomold_teamlead_announcements', []);
+    const announcementHolidays = Array.isArray(storedAnnouncements)
+      ? storedAnnouncements
+          .filter((a) => /holiday/i.test(`${a.title || ''} ${a.category || ''}`))
+          .map((a) => ({
+            id: a.id,
+            name: a.title,
+            type: 'Announcement Holiday',
+            date: String(a.postedAt || '').slice(0, 10) || today,
+          }))
+      : [];
+    const fallbackHolidays = upcomingBirthdaysAndHolidays.holidays || [
+      { name: 'Christmas', type: 'Public Holiday', date: '2026-12-25' }
+    ];
+    const combined = [
+      ...(Array.isArray(serverHolidays) ? serverHolidays : []),
+      ...announcementHolidays,
+      ...fallbackHolidays,
+    ];
+    const deduped = Array.from(
+      new Map(
+        combined.map((h) => [
+          `${String(h.date || '').slice(0, 10)}::${String(h.name || '').trim().toLowerCase()}`,
+          h,
+        ])
+      ).values()
+    );
+
+    return deduped
       .filter(holiday => {
         const date = String(
           holiday.date || ''
@@ -1017,8 +1056,8 @@ const TeamLeadDashboard = () => {
           String(second.date)
         )
       )
-      .slice(0, 1);
-  }, [today]);
+      .slice(0, 3);
+  }, [today, holidaySyncTick, notifications]);
 
   // ==========================================================
   // RECENT ACTIVITIES
@@ -1293,7 +1332,7 @@ const TeamLeadDashboard = () => {
         <div className="
           relative z-10 grid items-center
           grid-cols-1 gap-4
-          xl:grid-cols-[minmax(0,1fr)_235px]
+          lg:grid-cols-[minmax(0,1fr)_235px]
         ">
 
           {/* WELCOME SECTION */}
@@ -1335,7 +1374,7 @@ const TeamLeadDashboard = () => {
             <h2
               className="
                 welcome-heading
-                font-display text-[clamp(22px,2vw,28px)]
+                font-display text-[clamp(20px,4.2vw,28px)]
                 font-extrabold
                 leading-tight tracking-tight
                 text-ink break-words
@@ -1358,7 +1397,7 @@ const TeamLeadDashboard = () => {
             </p>
 
             <div className="
-              flex flex-wrap items-center
+              grid grid-cols-1 min-[480px]:flex min-[480px]:flex-wrap min-[480px]:items-center
               gap-2 pt-0.5
             ">
               <button
@@ -1518,7 +1557,7 @@ const TeamLeadDashboard = () => {
               aria-label="Previous KPI slide"
               className="
                 flex h-7 w-7 items-center justify-center
-                rounded-lg border border-white/10
+                rounded-lg border border-line
                 text-muted transition
                 hover:border-[#6ee7d04d]
                 hover:text-accent
@@ -1540,7 +1579,7 @@ const TeamLeadDashboard = () => {
               aria-label="Next KPI slide"
               className="
                 flex h-7 w-7 items-center justify-center
-                rounded-lg border border-white/10
+                rounded-lg border border-line
                 text-muted transition
                 hover:border-[#6ee7d04d]
                 hover:text-accent
@@ -1553,8 +1592,8 @@ const TeamLeadDashboard = () => {
 
         <div className="
           grid grid-cols-1
-          sm:grid-cols-2
-          xl:grid-cols-4
+          min-[360px]:grid-cols-2
+          lg:grid-cols-4
           gap-3 items-stretch
         ">
           {visibleKpiCards.map(card => (
@@ -1588,7 +1627,7 @@ const TeamLeadDashboard = () => {
                   transition-all
                   ${currentKpiSlide === slide
                     ? 'w-5 bg-accent'
-                    : 'w-1.5 bg-white/20'}
+                    : 'w-1.5 bg-line'}
                 `}
               />
             </button>
@@ -1622,8 +1661,8 @@ const TeamLeadDashboard = () => {
 
         <div className="
           grid grid-cols-1
-          lg:grid-cols-2
-          2xl:grid-cols-3
+          md:grid-cols-2
+          xl:grid-cols-3
           gap-3.5 items-stretch
         ">
 
@@ -1664,7 +1703,7 @@ const TeamLeadDashboard = () => {
               <div className="
                 flex h-2.5 overflow-hidden
                 rounded-full bg-surface2
-                border border-white/[0.07]
+                border border-line
               ">
                 {attendanceBreakdown.map(item => (
                   <div
@@ -1727,7 +1766,7 @@ const TeamLeadDashboard = () => {
             />
 
             <div className="mt-1.5 flex flex-1 flex-col">
-              <div className="divide-y divide-white/[0.06]">
+              <div className="divide-y divide-line/50">
                 {(pendingApprovals.length ? pendingApprovals : activeApprovals).slice(0, 3).map(approval => (
                   <div
                     key={approval.id}
@@ -1844,7 +1883,7 @@ const TeamLeadDashboard = () => {
             />
 
             <div className="mt-1 flex flex-1 flex-col">
-              <div className="divide-y divide-white/[0.06]">
+              <div className="divide-y divide-line/50">
                 {activeTeamMembers.slice(0, 3).map(member => (
                   <button
                     type="button"
@@ -1919,7 +1958,7 @@ const TeamLeadDashboard = () => {
             </CardHeader>
 
             <div className="mt-1 flex flex-1 flex-col">
-              <div className="divide-y divide-white/[0.06]">
+              <div className="divide-y divide-line/50">
                 {upcomingBirthdays.map((birthday, index) => (
                   <div
                     key={`${birthday.name}-${index}`}
@@ -2037,7 +2076,7 @@ const TeamLeadDashboard = () => {
             </CardHeader>
 
             <div className="mt-1 flex flex-1 flex-col">
-              <div className="divide-y divide-white/[0.06]">
+              <div className="divide-y divide-line/50">
                 {activeActivities.map(activity => (
                   <div
                     key={activity.id}

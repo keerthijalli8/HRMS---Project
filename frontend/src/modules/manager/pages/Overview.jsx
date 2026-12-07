@@ -172,7 +172,7 @@ export default function Overview({
 
             <SegBar segments={compSegments} height={10} showLegend={false} />
 
-            <div className="flex items-center gap-2 pt-0.5">
+            <div className="flex flex-col min-[480px]:flex-row items-stretch min-[480px]:items-center gap-2 pt-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -205,10 +205,7 @@ export default function Overview({
 
       {/* 2. KPI Tiles Widget (data-w="kpis") */}
       <div data-w="kpis" className="w-full">
-        <div
-          className="grid gap-2.5"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}
-        >
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
           <Kpi
             label="Total employees"
             value={kpis.totalEmployees.value}
@@ -315,7 +312,7 @@ export default function Overview({
                   <span className="text-[12px] text-muted font-body">
                     {req.dates} · <strong className="text-ink font-semibold">{req.days}</strong>
                   </span>
-                  <p className="text-[12px] text-muted/90 italic truncate max-w-[480px]">
+                  <p className="text-[12px] text-muted/90 italic line-clamp-2 max-w-[480px]">
                     "{req.reason}"
                   </p>
                 </div>
@@ -473,7 +470,7 @@ export default function Overview({
               {notPunchedEmployees.map((emp) => (
                 <div
                   key={emp.id}
-                  className="flex items-center justify-between p-2 rounded-lg bg-surface2/60 border border-bad/30 hover:border-bad/60 transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-surface2/60 border border-bad/30 hover:border-bad/60 transition-colors"
                 >
                   <div
                     onClick={() => onSelectEmployee(emp)}
@@ -508,7 +505,7 @@ export default function Overview({
               {probationAlerts.map((emp) => (
                 <div
                   key={emp.id}
-                  className="flex items-center justify-between p-2 rounded-lg bg-surface2/60 border border-warn/30 hover:border-warn/60 transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-surface2/60 border border-warn/30 hover:border-warn/60 transition-colors"
                 >
                   <div
                     onClick={() => onSelectEmployee(emp)}

@@ -1358,6 +1358,17 @@ export const AttendanceProvider = ({ children }) => {
           nextAttendance
         );
 
+        const activeToken = getStoredToken();
+        if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+          apiClient
+            .post('/v1/attendance/break-start', {
+              workDate: recordDateKey,
+              type: 'Break',
+              start: new Date(timestamp).toISOString(),
+            })
+            .catch(() => {});
+        }
+
         return true;
       }
 
@@ -1396,6 +1407,17 @@ export const AttendanceProvider = ({ children }) => {
           recordDateKey,
           nextAttendance
         );
+
+        const activeToken = getStoredToken();
+        if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+          apiClient
+            .post('/v1/attendance/break-end', {
+              workDate: recordDateKey,
+              end: new Date(timestamp).toISOString(),
+              breakMinutes: Math.round(totalBreakMilliseconds / 60000),
+            })
+            .catch(() => {});
+        }
 
         return true;
       }

@@ -10,7 +10,7 @@
   padding: 55px;
   box-sizing: border-box;
   color: #eaf5f3;
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-primary);
 }
 
 .mod-admin .settings-header {
@@ -27,8 +27,8 @@
 .mod-admin .settings-header h1 {
   margin: 12px 0 7px;
   color: #f0f8f7;
-  font-family: "Syne", sans-serif;
-  font-size: 30px;
+  font-family: var(--font-primary);
+  font-size: clamp(18px, 2.2vw, 24px);
 }
 
 .mod-admin .settings-header p {
@@ -107,8 +107,8 @@
 .mod-admin .settings-section-title h2 {
   margin: 0;
   color: #eaf5f3;
-  font-family: "Syne", sans-serif;
-  font-size: 19px;
+  font-family: var(--font-primary);
+  font-size: 18px;
 }
 
 .mod-admin .settings-section-title p {
@@ -191,8 +191,8 @@
   color: #082c2a;
   background: linear-gradient(135deg, #6ee1c1, #83a6ff);
   border-radius: 16px;
-  font-family: "Syne", sans-serif;
-  font-size: 23px;
+  font-family: var(--font-primary);
+  font-size: 22px;
   font-weight: 800;
 }
 
@@ -211,7 +211,7 @@
 .mod-admin .settings-profile-subheading h3 {
   margin: 0 0 12px;
   color: #6ee2c6;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 14px;
 }
 

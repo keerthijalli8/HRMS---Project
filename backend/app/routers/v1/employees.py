@@ -14,7 +14,28 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import HR_ROLES, AppError, CurrentUser, authenticate, require_hr, require_roles
-from app.models.core import Employee
+from app.models.core import Employee, UserAccount
+
+VALID_SYSTEM_ROLES = {
+    "EMPLOYEE",
+    "TEAM_LEAD",
+    "MANAGER",
+    "HR",
+    "HR_ADMIN",
+    "IT_ADMIN",
+    "ADMIN",
+    "SUPER_ADMIN",
+}
+
+
+def _normalize_system_role(raw_role: str | None) -> str:
+    normalized = (raw_role or "").strip().upper()
+    if normalized not in VALID_SYSTEM_ROLES:
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            f"Invalid system role '{raw_role}'. Must be one of: {', '.join(sorted(VALID_SYSTEM_ROLES))}.",
+        )
+    return normalized
 
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
@@ -94,7 +115,7 @@ def create_employee(
         work_email=payload.workEmail.strip().lower(),
         department=payload.department.strip(),
         designation=payload.designation.strip(),
-        role=payload.role.strip(),
+        role=_normalize_system_role(payload.role),
         phone=payload.phone,
         work_mode=payload.workMode.strip().lower(),
         joining_date=payload.joiningDate,
@@ -130,7 +151,13 @@ def update_employee(
     if payload.designation is not None:
         emp.designation = payload.designation.strip()
     if payload.role is not None:
-        emp.role = payload.role.strip()
+        normalized_role = _normalize_system_role(payload.role)
+        emp.role = normalized_role
+        user_account = db.scalars(
+            select(UserAccount).where(UserAccount.employee_id == emp.id)
+        ).first()
+        if user_account:
+            user_account.role = normalized_role
     if payload.isActive is not None:
         emp.is_active = 1 if payload.isActive else 0
     if payload.phone is not None:

@@ -95,39 +95,40 @@ export const ProfilePanel = ({
     onNavigate?.(route);
   };
 
+  const roleSubtitle =
+    profile?.designation ||
+    profile?.role ||
+    profile?.dept ||
+    "Human Resources";
+
   const menuItems = [
     {
       id: "my-profile",
-      label: "My Profile",
-      description: "Personal and employment information",
+      label: "My profile",
       icon: "user",
       action: () => navigateTo("my-profile")
     },
     {
       id: "payroll",
-      label: "My Payslips",
-      description: "Salary and payroll information",
+      label: "My payslips",
       icon: "briefcase",
       action: () => navigateTo("payroll")
     },
     {
       id: "settings",
       label: "Settings",
-      description: "Manage preferences and settings",
       icon: "settings",
       action: () => navigateTo("settings")
     },
     {
       id: "notifications",
       label: "Notifications",
-      description: "View your latest updates",
       icon: "bell",
       action: () => navigateTo("notifications")
     },
     {
       id: "reports",
-      label: "Export Reports",
-      description: "Access reports and downloads",
+      label: "Export reports",
       icon: "download",
       action: () => navigateTo("reports")
     }
@@ -136,169 +137,84 @@ export const ProfilePanel = ({
   return (
     <div
       ref={panelRef}
-      role="dialog"
+      role="menu"
       aria-label="User profile menu"
+      style={{
+        borderRadius: "var(--radius, 22px)",
+        boxShadow: "var(--card-shadow)",
+        backdropFilter: "var(--blur)",
+        WebkitBackdropFilter: "var(--blur)"
+      }}
       className="
-        absolute top-full right-0 mt-3
-        w-[calc(100vw-2rem)] sm:w-[320px]
-        max-h-[75vh] overflow-y-auto
-        z-[100] rounded-2xl isolate
-        bg-[var(--surface-dropdown)] border border-line
-        text-ink shadow-2xl
-        font-sans
+        absolute top-full right-0 mt-2
+        w-[252px] max-w-[calc(100vw-24px)]
+        z-[100] p-2.5
+        bg-card-bg border border-line
+        flex flex-col gap-1
+        text-ink font-sans
+        animate-in fade-in zoom-in-95 duration-150
       "
     >
-      {/* Profile Header */}
-
-      <div className="p-4 border-b border-line bg-[var(--surface-dropdown)] rounded-t-2xl">
-
-        <div className="flex items-start justify-between gap-3">
-
-          <div className="flex items-center gap-3 min-w-0">
-
-            <div className="
-              w-12 h-12 shrink-0
-              rounded-full overflow-hidden
-              bg-accent text-on-accent
-              flex items-center justify-center
-              font-bold text-sm
-            ">
-              {profile?.avatarUrl ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt={fullName}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                initials
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <h3 className="font-display font-bold text-sm text-ink truncate">
-                {fullName}
-              </h3>
-
-              <p className="text-xs text-muted mt-1 truncate">
-                {profile?.designation || profile?.role || profile?.dept || "Human Resources"}
-              </p>
-
-              <p className="text-[11px] text-muted mt-1 truncate">
-                {profile?.email || ""}
-              </p>
-            </div>
-
-          </div>
-
-          <button
-            ref={closeButtonRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close profile menu"
-            className="
-              p-2 rounded-lg text-muted
-              hover:text-ink hover:bg-surface
-              transition cursor-pointer
-            "
-          >
-            <Icon name="x" className="w-4 h-4" />
-          </button>
-
+      {/* Top User Pill Card */}
+      <div className="flex items-center gap-3 px-3 py-2 rounded-full bg-surface2/50 border border-line/70 select-none">
+        <div
+          className="w-9 h-9 shrink-0 rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-white text-[13px] shadow-sm select-none"
+          style={{ backgroundColor: "#548a28" }}
+        >
+          {profile?.avatarUrl ? (
+            <img
+              src={profile.avatarUrl}
+              alt={fullName}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            initials
+          )}
         </div>
 
+        <div className="flex flex-col min-w-0 leading-tight">
+          <span className="font-display font-bold text-[13.5px] text-ink truncate">
+            {fullName}
+          </span>
+          <span className="text-[11.5px] text-muted truncate mt-0.5 font-normal">
+            {roleSubtitle}
+          </span>
+        </div>
       </div>
 
-      {/* Account Navigation */}
-
-      <div className="p-2">
-
-        <p className="
-          px-3 pt-2 pb-2 text-[10px]
-          font-semibold uppercase tracking-wider
-          text-muted
-        ">
-          My Account
-        </p>
-
+      {/* Menu Options */}
+      <div className="flex flex-col gap-0.5 pt-1">
         {menuItems.map((item) => (
           <button
             key={item.id}
             type="button"
+            role="menuitem"
             onClick={item.action}
-            className="
-              w-full flex items-center gap-3
-              px-3 py-2 rounded-lg
-              text-left text-ink
-              hover:bg-surface2
-              transition group cursor-pointer
-            "
+            className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-muted hover:text-ink hover:bg-surface2 transition-colors text-left outline-none focus-visible:bg-surface2 focus-visible:text-ink cursor-pointer"
           >
-
-            <div className="
-              w-9 h-9 shrink-0 rounded-lg
-              border border-line bg-surface2
-              flex items-center justify-center
-              text-accent
-            ">
-              <Icon
-                name={item.icon}
-                className="w-4 h-4"
-              />
-            </div>
-
-            <div className="flex-1 min-w-0">
-
-              <p className="text-sm font-semibold text-ink">
-                {item.label}
-              </p>
-
-              <p className="text-[11px] text-muted mt-0.5">
-                {item.description}
-              </p>
-
-            </div>
-
-            <Icon
-              name="chevron-right"
-              className="
-                w-3.5 h-3.5 text-muted
-                group-hover:text-accent
-              "
-            />
-
+            <Icon name={item.icon} className="w-4 h-4 text-muted/80 shrink-0" />
+            <span className="flex-1 truncate">{item.label}</span>
           </button>
         ))}
       </div>
 
-      {/* Sign Out */}
+      {/* Dashed Divider */}
+      <div className="my-1 border-t border-dashed border-line/60" />
 
-      <div className="p-3 border-t border-line">
-
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onLogout?.();
-          }}
-          className="
-            flex items-center justify-center
-            gap-2.5 w-full py-3 rounded-xl
-            bg-bad/10 hover:bg-bad/20
-            text-bad border border-bad/20
-            font-semibold text-sm
-            transition cursor-pointer
-          "
-        >
-          <Icon
-            name="log-out"
-            className="w-4 h-4"
-          />
-
-          Sign Out
-
-        </button>
-
-      </div>
+      {/* Sign Out Pill */}
+      <button
+        ref={closeButtonRef}
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          onClose();
+          onLogout?.();
+        }}
+        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full border border-line/70 text-[13px] font-medium text-bad hover:bg-bad/10 hover:border-bad/60 transition-all text-center outline-none focus-visible:bg-bad/20 mt-0.5 cursor-pointer"
+      >
+        <Icon name="log-out" className="w-4 h-4 shrink-0" />
+        <span>Sign out</span>
+      </button>
     </div>
   );
 };

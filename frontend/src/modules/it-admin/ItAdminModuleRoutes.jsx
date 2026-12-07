@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import './index.css';
 
 import { StoreProvider } from './context/StoreContext';
@@ -24,31 +24,61 @@ import { SystemSettingsPage } from './components/pages/SystemSettingsPage';
 function ItAdminShell() {
   useUniversalScrollLock();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const location = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const hamburgerRef = useRef(null);
+  const wasMobileNavOpenRef = useRef(false);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileNavOpen) {
+      wasMobileNavOpenRef.current = true;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setMobileNavOpen(false);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
+    }
+    if (wasMobileNavOpenRef.current) {
+      wasMobileNavOpenRef.current = false;
+      hamburgerRef.current?.focus();
+    }
+    return undefined;
+  }, [mobileNavOpen]);
 
   return (
     <div
       style={{
         maxWidth: '1760px',
-        paddingLeft: 'max(24px, env(safe-area-inset-left))',
-        paddingRight: 'max(24px, env(safe-area-inset-right))',
-        '--rail': sidebarCollapsed ? '76px' : '236px',
+        '--rail': '236px',
       }}
-      className="mod-it ml-0 mr-auto min-h-screen grid grid-cols-1 md:grid-cols-[var(--rail,236px)_minmax(0,1fr)] md:gap-8 w-full max-w-full items-start overflow-hidden md:overflow-visible"
+      className="mod-it ml-0 mr-auto px-3 sm:px-4 md:px-6 min-h-[100dvh] grid grid-cols-1 md:grid-cols-[72px_minmax(0,1fr)] lg:grid-cols-[var(--rail,236px)_minmax(0,1fr)] md:gap-5 lg:gap-8 w-full max-w-full items-start"
     >
       <LeftRail
-        collapsed={sidebarCollapsed}
-        onToggleCollapsed={() =>
-          setSidebarCollapsed(value => !value)
-        }
+        mobileOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
       />
 
       <main
         id="main-content"
-        className="flex flex-col gap-3 min-w-0 pb-12 pt-2"
+        className="flex flex-col gap-3 min-w-0 w-full pb-12 pt-1.5"
         tabIndex={-1}
       >
-        <Header />
+        <Header
+          navOpen={mobileNavOpen}
+          onOpenNav={() => setMobileNavOpen(true)}
+          hamburgerRef={hamburgerRef}
+        />
 
         <div className="flex-1 min-w-0">
           <Routes>

@@ -1,15 +1,15 @@
-/* Central HRMS sizing tokens aligned with Manager Dashboard (Syne + Manrope). */
+/* Central HRMS typography and sizing tokens (Inter scale). */
 .mod-admin,
 .mod-admin[data-tpl="glass"] {
-  --ds-font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
-  --ds-base-size: 14px;
-  --ds-page-title: clamp(20px, 2.6vw, 32px);
-  --ds-section-title: 17px;
-  --ds-card-title: 17px;
-  --ds-table-text: 13px;
-  --ds-button-text: 12px;
-  --ds-label-text: 12px;
-  --ds-supporting-text: 12px;
+  --ds-font-family: var(--font-primary);
+  --ds-base-size: var(--font-base, 14px);
+  --ds-page-title: clamp(18px, 2.2vw, 24px);
+  --ds-section-title: var(--font-xl, 20px);
+  --ds-card-title: var(--font-card, 18px);
+  --ds-table-text: var(--font-md, 13px);
+  --ds-button-text: var(--font-base, 14px);
+  --ds-label-text: var(--font-md, 13px);
+  --ds-supporting-text: var(--font-sm, 12px);
   --ds-button-height: 36px;
   --ds-input-height: 38px;
   --ds-card-padding: 18px;
@@ -23,13 +23,13 @@
   --radius: var(--ds-radius);
   --gap: var(--ds-section-gap);
   --pad: var(--ds-card-padding);
-  --font-body: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Syne", sans-serif;
-  --font-data: "Manrope", monospace;
+  --font-body: var(--font-primary);
+  --font-display: var(--font-primary);
+  --font-data: var(--font-primary);
   --bs-body-font-family: var(--font-body);
   --bs-body-font-size: var(--ds-base-size);
   --bs-body-color: var(--ink);
-  --bs-body-bg: var(--bg);
+  --bs-body-bg: transparent;
   --bs-border-radius: var(--ds-radius);
   --bs-border-radius-sm: 8px;
   --bs-border-radius-lg: 12px;
@@ -84,7 +84,7 @@
 .mod-admin .admin-main-content :is(.module-card, .ann-panel, .payroll-panel, .settings-card) { border-radius: var(--ds-radius); }
 
 .mod-admin .admin-main-content :is(table, .module-table, .ann-table, .payroll-table) { font-size: var(--ds-table-text); }
-.mod-admin .admin-main-content :is(table th, .module-table th, .ann-table th, .payroll-table th) { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.mod-admin .admin-main-content :is(table th, .module-table th, .ann-table th, .payroll-table th) { font-size: var(--ds-table-text, 13px); font-weight: 600; letter-spacing: 0.04em; }
 .mod-admin .admin-main-content :is(table td, .module-table td, .ann-table td, .payroll-table td) { font-size: 13px; }
 
 .mod-admin .admin-main-content :is(.module-table-wrap, .ann-table-wrap, .table-responsive) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -93,14 +93,23 @@
 .mod-admin .admin-main-content svg,
 .mod-admin .admin-main-content canvas { max-width: 100%; }
 
-@media (min-width: 1200px) { .mod-admin .admin-main-content { padding-inline: var(--ds-content-padding); } }
-@media (max-width: 900px) { .mod-admin .admin-main-content { padding-inline: 10px; } }
+@media (min-width: 1200px) { .mod-admin .admin-main-content { padding-inline: 8px; } }
+@media (max-width: 900px) { .mod-admin .admin-main-content { padding-inline: 6px; } }
 @media (max-width: 576px) {
   .mod-admin .admin-main-content :is(.module-page-header, .ann-page-header, .ann-list-heading) { align-items: flex-start; flex-direction: column; }
   .mod-admin .admin-main-content :is(.module-header-actions, .ann-header-actions, .ann-form-actions) { width: 100%; flex-wrap: wrap; }
 }
 
 /* Light theme overrides across Admin dashboard & sub-pages */
+:root[data-theme="light"] .mod-admin,
+html.light .mod-admin {
+  background:
+    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
+    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
+    #f8fafc;
+  background-attachment: fixed;
+}
+
 :root[data-theme="light"] .mod-admin .admin-sidebar,
 html.light .mod-admin .admin-sidebar {
   background: transparent;
@@ -112,9 +121,9 @@ html.light .mod-admin .admin-sidebar {
 :root[data-theme="light"] .mod-admin .sidebar-footer a.active,
 html.light .mod-admin .sidebar-menu a.active,
 html.light .mod-admin .sidebar-footer a.active {
-  background: rgba(15, 118, 110, 0.12);
-  border-color: rgba(15, 118, 110, 0.28);
-  color: #000000;
+  background: var(--surface2);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 :root[data-theme="light"] .mod-admin .admin-main-content [class*="card"],
@@ -124,18 +133,26 @@ html.light .mod-admin .sidebar-footer a.active {
 :root[data-theme="light"] .mod-admin .admin-main-content [class*="punch-counts"] > div,
 :root[data-theme="light"] .mod-admin .admin-main-content [class*="history-item"],
 :root[data-theme="light"] .mod-admin .admin-main-content [class*="role-card"],
+:root[data-theme="light"] .mod-admin .admin-main-content .dashboard-module-detail,
+:root[data-theme="light"] .mod-admin .admin-main-content .dashboard-recent-activity,
+:root[data-theme="light"] .mod-admin .admin-main-content .attendance-overview-kpi,
+:root[data-theme="light"] .mod-admin .admin-main-content .kpi-records-header,
 html.light .mod-admin .admin-main-content [class*="card"],
 html.light .mod-admin .admin-main-content [class*="panel"],
 html.light .mod-admin .admin-main-content [class*="summary-box"],
 html.light .mod-admin .admin-main-content [class*="punch-details"],
 html.light .mod-admin .admin-main-content [class*="punch-counts"] > div,
 html.light .mod-admin .admin-main-content [class*="history-item"],
-html.light .mod-admin .admin-main-content [class*="role-card"] {
-  background: rgba(255, 255, 255, 0.94);
-  background-color: rgba(255, 255, 255, 0.94);
+html.light .mod-admin .admin-main-content [class*="role-card"],
+html.light .mod-admin .admin-main-content .dashboard-module-detail,
+html.light .mod-admin .admin-main-content .dashboard-recent-activity,
+html.light .mod-admin .admin-main-content .attendance-overview-kpi,
+html.light .mod-admin .admin-main-content .kpi-records-header {
+  background: rgba(255, 255, 255, 0.96);
+  background-color: rgba(255, 255, 255, 0.96);
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow: 0 14px 32px -18px rgba(15, 23, 42, 0.14);
-  color: #000000;
+  color: #0f172a;
 }
 
 :root[data-theme="light"] .mod-admin .admin-main-content :is(input, select, textarea),
@@ -156,16 +173,16 @@ html.light .mod-admin .admin-main-content select option {
   color: #000000;
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(h1, h2, h3, h4, strong, td, label),
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) span:not(button span):not(.topnav-avatar):not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="status"]),
-html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) :is(h1, h2, h3, h4, strong, td, label),
-html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page) span:not(button span):not(.topnav-avatar):not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="status"]) {
-  color: #000000;
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page, .reports-page) :is(h1, h2, h3, h4, strong, td, label),
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page, .reports-page) span:not(button span):not(.topnav-avatar):not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="status"]):not([class*="icon"]),
+html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page, .reports-page) :is(h1, h2, h3, h4, strong, td, label),
+html.light .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page, .reports-page) span:not(button span):not(.topnav-avatar):not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="status"]):not([class*="icon"]) {
+  color: #0f172a;
 }
 
 :root[data-theme="light"] .mod-admin .admin-main-content :is(p, th, small),
 html.light .mod-admin .admin-main-content :is(p, th, small) {
-  color: #1e293b;
+  color: #334155;
 }
 
 :root[data-theme="light"] .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .payroll-reference-checkin),
@@ -250,7 +267,7 @@ html.light .mod-admin .admin-main-content :is(
 }
 
 .mod-admin .admin-main-content :is(
-  button:not(.dashboard-stat-card):not(.attendance-summary-card):not(.department-stat-card):not(.leaves-stat-card):not(.document-stat-card):not(.payroll-stat-card):not(.payroll-metric-card):not(.ann-kpi-card):not(.module-metric-card):not(.kpi-card):not(.checkin-btn):not(.checkout-btn):not(.settings-save-btn):not(.department-add-btn):not(.department-save-btn):not(.leave-approve-btn):not(.payroll-reference-checkin):not(.leave-reject-btn):not(.logout-confirm):not([class*="danger"]):not([class*="reject"]):not([class*="delete"]):not(.topnav-avatar):not(.topnav-profile-button):not(.modal-close-btn):not([class*="row"]):not([class*="item"]),
+  button:not(.dashboard-stat-card):not(.dashboard-kpi-data-block):not(.reports-metric-button):not(.attendance-summary-card):not(.department-stat-card):not(.leaves-stat-card):not(.document-stat-card):not(.payroll-stat-card):not(.payroll-metric-card):not(.ann-kpi-card):not(.module-metric-card):not(.kpi-card):not(.checkin-btn):not(.checkout-btn):not(.settings-save-btn):not(.department-add-btn):not(.department-save-btn):not(.leave-approve-btn):not(.payroll-reference-checkin):not(.leave-reject-btn):not(.logout-confirm):not([class*="danger"]):not([class*="reject"]):not([class*="delete"]):not(.topnav-avatar):not(.topnav-profile-button):not(.modal-close-btn):not([class*="row"]):not([class*="item"]),
   .department-add-btn.secondary,
   .module-button.secondary,
   .ann-button.secondary

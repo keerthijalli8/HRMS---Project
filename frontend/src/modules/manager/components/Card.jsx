@@ -19,7 +19,7 @@ export default function Card({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-line/40">
           <div className="flex flex-col gap-0.5 min-w-0">
             {title && (
-              <h2 className="text-[17px] font-display font-bold text-ink tracking-tight flex items-center gap-2">
+              <h2 className="text-[18px] font-display font-semibold text-ink tracking-tight flex items-center gap-2">
                 {title}
               </h2>
             )}

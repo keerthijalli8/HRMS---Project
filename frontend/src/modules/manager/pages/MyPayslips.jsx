@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import {
@@ -198,30 +199,38 @@ export default function MyPayslips({ onTriggerToast }) {
   const [selectedMonth, setSelectedMonth] = useState('November 2026');
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
     let active = true;
-    apiClient
-      .get('/v1/payroll/payslips')
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        const dbSlips = res.data.map((s) => ({
-          ...PAYSLIP_HISTORY[0],
-          id: s.id,
-          month: s.payPeriod,
-          shortMonth: s.payPeriod,
-          status: s.status || 'Disbursed',
-          gross: `₹${Number(s.grossSalary || 0).toLocaleString('en-IN')}`,
-          deductionsTotal: `₹${Number(s.totalDeductions || 0).toLocaleString('en-IN')}`,
-          net: `₹${Number(s.netSalary || 0).toLocaleString('en-IN')}`,
-        }));
-        setPayslipHistory((prev) => {
-          const seen = new Set(dbSlips.map((d) => d.month));
-          return [...dbSlips, ...prev.filter((p) => !seen.has(p.month))];
-        });
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncPayslips = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      return apiClient
+        .get('/v1/payroll/payslips')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          const dbSlips = res.data.map((s) => ({
+            ...PAYSLIP_HISTORY[0],
+            id: s.id,
+            month: s.payPeriod,
+            shortMonth: s.payPeriod,
+            status: s.status || 'Disbursed',
+            gross: `₹${Number(s.grossSalary || 0).toLocaleString('en-IN')}`,
+            deductionsTotal: `₹${Number(s.totalDeductions || 0).toLocaleString('en-IN')}`,
+            net: `₹${Number(s.netSalary || 0).toLocaleString('en-IN')}`,
+          }));
+          setPayslipHistory((prev) => {
+            const seen = new Set(dbSlips.map((d) => d.month));
+            return [...dbSlips, ...prev.filter((p) => !seen.has(p.month))];
+          });
+        })
+        .catch(() => { });
+    };
+
+    syncPayslips();
+    const unsub = subscribeLiveSync(['payroll', 'state'], syncPayslips);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const notify = (msg, undoFn) => {
@@ -360,11 +369,10 @@ export default function MyPayslips({ onTriggerToast }) {
             <div
               key={ps.month}
               onClick={() => setSelectedMonth(ps.month)}
-              className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
-                isSelected
-                  ? 'bg-surface2 border-accent ring-2 ring-accent/30 shadow-md'
-                  : 'bg-surface2/50 border-line hover:border-line/80 hover:bg-surface2'
-              }`}
+              className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${isSelected
+                ? 'bg-surface2 border-accent ring-2 ring-accent/30 shadow-md'
+                : 'bg-surface2/50 border-line hover:border-line/80 hover:bg-surface2'
+                }`}
             >
               <div className="flex items-center justify-between">
                 <span className="text-[12px] font-bold font-mono text-ink">{ps.shortMonth}</span>

@@ -2,7 +2,7 @@
 // Overview dashboard page with the exact 3-column Monsoon Glass grid areas:
 // "hello hello hello" / "kpis kpis kpis" / "punch mytasks leavebal" / "ann ann hol".
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
@@ -30,9 +30,11 @@ import { PunchControl } from '../components/PunchControl.jsx';
 import { Drawer } from '../components/Drawer.jsx';
 import { LocationMap } from '../components/LocationMap.jsx';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { attendanceService } from '../services/attendanceService.js';
 import { taskService } from '../services/taskService.js';
-import { leaveService } from '../services/leaveService.js';
+import { leaveService, LEAVE_SYNC_STORAGE_KEY } from '../services/leaveService.js';
+import { getFinalStatus } from '../utils/leaveStatus.js';
 import {
   INITIAL_TASKS,
   INITIAL_LEAVE_BALANCES,
@@ -60,19 +62,41 @@ export function Overview() {
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [holidaysList, setHolidaysList] = useState(() => (hasSession ? [] : INITIAL_HOLIDAYS));
   const [attendanceHistory, setAttendanceHistory] = useState([]);
+  const prevLeaveStatusRef = useRef(new Map());
+  const hasSeededLeavesRef = useRef(false);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      taskService.getTasks().catch(() => null),
-      leaveService.getLeaveDashboardData({ delayMs: 0 }).catch(() => null),
-      attendanceService.getHistory().catch(() => null),
-      hasSession ? apiClient.get('/v1/holidays').catch(() => null) : Promise.resolve(null),
-    ]).then(([tasksRes, leaveRes, histRes, holRes]) => {
-      if (!active) return;
+  const refreshOverviewData = useCallback(
+    async ({ notifyTransitions = false } = {}) => {
+      const [tasksRes, leaveRes, histRes, holRes] = await Promise.all([
+        taskService.getTasks().catch(() => null),
+        leaveService.getLeaveDashboardData({ delayMs: 0 }).catch(() => null),
+        attendanceService.getHistory().catch(() => null),
+        hasSession ? apiClient.get('/v1/holidays').catch(() => null) : Promise.resolve(null),
+      ]);
       if (Array.isArray(tasksRes)) setTasksList(tasksRes);
       if (leaveRes?.balances) setLeaveBalances(leaveRes.balances);
-      if (Array.isArray(leaveRes?.requests)) setLeaveRequests(leaveRes.requests);
+      if (Array.isArray(leaveRes?.requests)) {
+        const nextStatuses = new Map();
+        leaveRes.requests.forEach((req) => {
+          const nextStatus = getFinalStatus(req);
+          const prevStatus = prevLeaveStatusRef.current.get(String(req.id));
+          if (
+            hasSeededLeavesRef.current &&
+            notifyTransitions &&
+            (prevStatus === 'Pending' || prevStatus === 'Escalated') &&
+            (nextStatus === 'Approved' || nextStatus === 'Rejected')
+          ) {
+            showToast(
+              `Your ${req.leaveType || 'leave'} request (${req.fromDate || req.startDate} to ${req.toDate || req.endDate}) was ${nextStatus.toLowerCase()}.`,
+              { variant: nextStatus === 'Approved' ? 'good' : 'bad' }
+            );
+          }
+          nextStatuses.set(String(req.id), nextStatus);
+        });
+        prevLeaveStatusRef.current = nextStatuses;
+        hasSeededLeavesRef.current = true;
+        setLeaveRequests(leaveRes.requests);
+      }
       if (Array.isArray(histRes)) setAttendanceHistory(histRes);
       if (Array.isArray(holRes?.data)) {
         const todayIso = new Date().toISOString().slice(0, 10);
@@ -92,9 +116,49 @@ export function Overview() {
         }).filter((h) => !h.date || h.date >= todayIso);
         setHolidaysList(mappedHols);
       }
-    });
-    return () => { active = false; };
-  }, [hasSession, user?.employeeId]);
+    },
+    [hasSession, showToast]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const runRefresh = (notifyTransitions) => {
+      if (!active) return;
+      refreshOverviewData({ notifyTransitions });
+    };
+
+    runRefresh(false);
+
+    const handleSync = () => runRefresh(true);
+    const handleStorage = (e) => {
+      if (
+        !e.key ||
+        e.key === LEAVE_SYNC_STORAGE_KEY ||
+        e.key === 'hrms_leave_updated' ||
+        e.key === 'hrms_emp_leave_requests_v2' ||
+        e.key === 'hrms_emp_leave_balances_v2'
+      ) {
+        runRefresh(true);
+      }
+    };
+
+    const unsubLive = subscribeLiveSync(
+      ['tasks', 'leaves', 'attendance', 'holidays', 'notifications', 'announcements', 'state'],
+      handleSync
+    );
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('hrms:leaves-updated', handleSync);
+    window.addEventListener('hrms_leave_updated', handleSync);
+
+    return () => {
+      active = false;
+      unsubLive();
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('hrms:leaves-updated', handleSync);
+      window.removeEventListener('hrms_leave_updated', handleSync);
+    };
+  }, [refreshOverviewData, user?.employeeId]);
 
   const nowMonthKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
   const monthLabel = nowDate.toLocaleDateString('en-US', { month: 'long' });
@@ -102,9 +166,12 @@ export function Overview() {
   const presentDaysCount = monthRecords.filter((h) => Boolean(h.checkIn)).length || (todayData?.checkIn ? 1 : 0);
   const lateDaysCount = monthRecords.filter((h) => h.evaluation?.flags?.includes('LATE') || h.evaluation?.isLate).length;
   const approvedLeavesDays = leaveRequests
-    .filter((l) => l.status === 'Approved' && String(l.startDate || '').startsWith(nowMonthKey))
+    .filter((l) => getFinalStatus(l) === 'Approved' && String(l.fromDate || l.startDate || '').startsWith(nowMonthKey))
     .reduce((sum, l) => sum + Number(l.days || 1), 0);
-  const pendingLeavesCount = leaveRequests.filter((l) => l.status === 'Pending').length;
+  const pendingLeavesCount = leaveRequests.filter((l) => {
+    const s = getFinalStatus(l);
+    return s === 'Pending' || s === 'Escalated';
+  }).length;
   const totalNetMin = monthRecords.reduce((sum, h) => sum + Number(h.evaluation?.netMinutes || 0), 0);
   const avgNetMin = monthRecords.length ? Math.round(totalNetMin / monthRecords.length) : 0;
   const avgWorkHoursDisplay = monthRecords.length ? formatDuration(avgNetMin) : '0h 00m';
@@ -137,12 +204,12 @@ export function Overview() {
       {/* 1. HERO WIDGET (data-w="hello") */}
       <section
         data-w="hello"
-        className="glass-card p-4 sm:p-5 relative overflow-hidden"
+        className="glass-card p-4 md:p-5 relative overflow-hidden"
       >
         <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4 sm:gap-5 items-center">
           {/* Left Hero Details */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
+          <div className="space-y-2 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-accent font-mono">
                 {formatDate(nowDate, { includeWeekday: true }).toUpperCase()}
               </span>
@@ -168,39 +235,39 @@ export function Overview() {
           </div>
 
           {/* Right Hero Breakdown & Quick Actions */}
-          <div className="p-3 sm:p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2.5">
-            <div className="flex items-center justify-between text-[11.5px]">
+          <div className="p-3 sm:p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-[11.5px] flex-wrap">
               <span className="font-semibold text-ink">{monthLabel} Attendance Progress</span>
               <span className="text-muted font-mono">{presentDaysCount} Recorded {presentDaysCount === 1 ? 'Day' : 'Days'}</span>
             </div>
 
             <SegBar segments={monthSegments} height={8} label="Monthly attendance breakdown" />
 
-            <div className="flex items-center justify-between text-[10.5px] text-muted flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 md:flex md:items-center md:justify-between md:flex-wrap text-[10.5px] text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-good" /> {presentDaysCount} Present
+                <span className="w-1.5 h-1.5 rounded-full bg-good shrink-0" /> {presentDaysCount} Present
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent2" /> {approvedLeavesDays} Leave
+                <span className="w-1.5 h-1.5 rounded-full bg-accent2 shrink-0" /> {approvedLeavesDays} Leave
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-bad" /> 0 Absent
+                <span className="w-1.5 h-1.5 rounded-full bg-bad shrink-0" /> 0 Absent
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-muted" /> {holidayOffCount} Holidays
+                <span className="w-1.5 h-1.5 rounded-full bg-muted shrink-0" /> {holidayOffCount} Holidays
               </span>
             </div>
 
-            <div className="flex items-center gap-2 pt-0.5">
+            <div className="flex flex-col min-[480px]:flex-row items-stretch min-[480px]:items-center gap-2 pt-0.5">
               <SecondaryButton
                 onClick={() => navigate('/employee/attendance')}
-                className="flex-1 py-1.5 px-3 text-[12px] h-8 font-medium"
+                className="w-full min-[480px]:w-auto min-[480px]:flex-1 py-2 lg:py-1.5 px-3 text-[12px] min-h-[44px] lg:min-h-0 lg:h-8 font-medium"
               >
                 {todayData?.checkOut ? 'Checked Out · View' : 'View Attendance'}
               </SecondaryButton>
               <SecondaryButton
                 onClick={() => navigate('/employee/leave')}
-                className="flex-1 py-1.5 px-3 text-[12px] h-8 font-medium"
+                className="w-full min-[480px]:w-auto min-[480px]:flex-1 py-2 lg:py-1.5 px-3 text-[12px] min-h-[44px] lg:min-h-0 lg:h-8 font-medium"
               >
                 Apply Leave
               </SecondaryButton>
@@ -243,7 +310,7 @@ export function Overview() {
       {/* 2. KPIS TILES (data-w="kpis") */}
       <div
         data-w="kpis"
-        className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-[var(--gap)]"
+        className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-[var(--gap)]"
       >
         <KpiTile
           label="Present Days"
@@ -345,11 +412,13 @@ export function Overview() {
               onClick={() => navigate('/employee/tasks')}
               className="p-3 rounded-tpl border border-line bg-surface2/40 hover:bg-surface2 transition-colors cursor-pointer space-y-2"
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold text-[13px] text-ink leading-snug line-clamp-1">
+              <div className="flex items-start justify-between gap-2 min-w-0">
+                <span className="font-semibold text-[13px] text-ink leading-snug line-clamp-2 min-w-0 flex-1 break-words">
                   {task.title}
                 </span>
-                <StatusPill status={task.status} label={task.status} />
+                <div className="shrink-0">
+                  <StatusPill status={task.status} label={task.status} />
+                </div>
               </div>
 
               <div className="flex items-center justify-between text-[11px] text-muted">
@@ -378,9 +447,9 @@ export function Overview() {
       >
         <div className="space-y-3.5">
           <div>
-            <div className="flex justify-between text-[12px] mb-1">
-              <span className="text-ink font-medium">Casual Leave (CL)</span>
-              <span className="text-muted font-mono">
+            <div className="flex items-center justify-between gap-2 text-[12px] mb-1">
+              <span className="text-ink font-medium truncate min-w-0">Casual Leave (CL)</span>
+              <span className="text-muted font-mono shrink-0 whitespace-nowrap">
                 {leaveBalances.casual?.available ?? 0} of {leaveBalances.casual?.total ?? 12} left
               </span>
             </div>
@@ -392,9 +461,9 @@ export function Overview() {
           </div>
 
           <div>
-            <div className="flex justify-between text-[12px] mb-1">
-              <span className="text-ink font-medium">Sick Leave (SL)</span>
-              <span className="text-muted font-mono">
+            <div className="flex items-center justify-between gap-2 text-[12px] mb-1">
+              <span className="text-ink font-medium truncate min-w-0">Sick Leave (SL)</span>
+              <span className="text-muted font-mono shrink-0 whitespace-nowrap">
                 {leaveBalances.sick?.available ?? 0} of {leaveBalances.sick?.total ?? 8} left
               </span>
             </div>
@@ -406,9 +475,9 @@ export function Overview() {
           </div>
 
           <div>
-            <div className="flex justify-between text-[12px] mb-1">
-              <span className="text-ink font-medium">Earned Leave (EL)</span>
-              <span className="text-muted font-mono">
+            <div className="flex items-center justify-between gap-2 text-[12px] mb-1">
+              <span className="text-ink font-medium truncate min-w-0">Earned Leave (EL)</span>
+              <span className="text-muted font-mono shrink-0 whitespace-nowrap">
                 {leaveBalances.earned?.available ?? 0} of {leaveBalances.earned?.total ?? 15} left
               </span>
             </div>
@@ -420,9 +489,9 @@ export function Overview() {
           </div>
 
           <div>
-            <div className="flex justify-between text-[12px] mb-1">
-              <span className="text-ink font-medium">Comp-off (CO)</span>
-              <span className="text-muted font-mono">
+            <div className="flex items-center justify-between gap-2 text-[12px] mb-1">
+              <span className="text-ink font-medium truncate min-w-0">Comp-off (CO)</span>
+              <span className="text-muted font-mono shrink-0 whitespace-nowrap">
                 {leaveBalances.compoff?.available ?? 0} days
               </span>
             </div>
@@ -433,11 +502,11 @@ export function Overview() {
             />
           </div>
 
-          <div className="pt-2 border-t border-line/40 flex justify-between items-center text-[11px] text-muted">
+          <div className="pt-2 border-t border-line/40 flex flex-wrap justify-between items-center gap-2 text-[11px] text-muted">
             <span>Next accrual: 1 Dec 2026 (+1.5 EL)</span>
             <button
               onClick={() => navigate('/employee/leave')}
-              className="text-accent hover:underline font-semibold"
+              className="text-accent hover:underline font-semibold whitespace-nowrap"
             >
               Manage Leave
             </button>
@@ -469,10 +538,10 @@ export function Overview() {
                   : 'bg-surface2/60 border-line text-ink'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
                   {ann.isImportant && <Tag color="warn">Important</Tag>}
-                  <span className="font-semibold text-[13px] leading-snug">
+                  <span className="font-semibold text-[13px] leading-snug break-words">
                     {ann.title}
                   </span>
                 </div>
@@ -524,11 +593,11 @@ export function Overview() {
               key={hol.id}
               className="p-3 rounded-tpl border border-line bg-surface2/40 flex items-center justify-between gap-3"
             >
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-[13px] text-ink flex items-center gap-1.5">
-                    <span>🎉</span>
-                    <span>{hol.festivalName || hol.name}</span>
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-[13px] text-ink flex items-center gap-1.5 min-w-0">
+                    <span className="shrink-0">🎉</span>
+                    <span className="break-words">{hol.festivalName || hol.name}</span>
                   </span>
                   <Tag color={hol.type === 'Company' ? 'accent2' : hol.type === 'Optional' ? 'warn' : 'accent'}>
                     {hol.type}

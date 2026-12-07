@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { BrandLogo } from '../../../components/BrandLogo.jsx';
+import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
 import {
   Home,
   Bell,
@@ -71,81 +73,157 @@ const NAV_GROUPS = [
 ];
 
 export default function Rail({
-  pendingCounts = { leavePending: 3, unreadNotifs: 7 },
+  pendingCounts = { leavePending: 0, unreadNotifs: 0 },
+  mobileOpen = false,
+  onClose,
 }) {
-  return (
-    <aside
-      className="w-full md:w-[236px] md:sticky md:top-0 md:h-screen flex flex-col justify-between py-2 md:py-4 px-3 md:px-0 z-30 shrink-0"
-      aria-label="Sidebar Navigation"
-    >
-      {/* Top Section: Brand + Scrollable Nav */}
-      <div className="flex flex-col gap-3 min-h-0 flex-1 overflow-hidden">
-        {/* Brand Header: Technomold Corporate Logo (Top Left Corner) */}
-        <div className="flex items-center px-4 py-2 shrink-0 select-none">
-          <BrandLogo
-            className="block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none"
-          />
-        </div>
+  const closeBtnRef = useRef(null);
 
-        {/* Scrollable Navigation List */}
-        <nav
-          className="flex md:flex-col gap-4 overflow-x-auto md:overflow-y-auto px-1 pb-2 md:pb-3 flex-1 pr-1 custom-scrollbar"
-          aria-label="Main Menu"
-        >
-          {NAV_GROUPS.map((grp) => (
-            <div key={grp.group} className="flex flex-col gap-1 shrink-0 md:shrink">
-              <span className="px-3 text-[11px] font-bold tracking-wider uppercase text-muted/70 select-none">
-                {grp.group}
-              </span>
+  useEffect(() => {
+    if (mobileOpen) {
+      closeBtnRef.current?.focus();
+    }
+  }, [mobileOpen]);
 
-              <div className="flex md:flex-col gap-1">
-                {grp.items.map((item) => {
-                  const Icon = item.icon;
-                  const badgeCount = item.badgeKey ? pendingCounts[item.badgeKey] : null;
-
-                  return (
-                    <NavLink
-                      key={item.id}
-                      to={item.route}
-                      end={item.route === '/manager/dashboard'}
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 select-none text-left shrink-0 ${
-                          isActive
-                            ? 'text-ink bg-surface2 border border-line shadow-sm'
-                            : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
-                        }`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <Icon
-                            size={16}
-                            strokeWidth={1.8}
-                            strokeLinecap="round"
-                            className={`shrink-0 ${isActive ? 'text-accent' : 'text-muted'}`}
-                          />
-                          <span className="truncate flex-1">{item.label}</span>
-
-                          {/* Violet Count Badge */}
-                          {badgeCount !== null && badgeCount > 0 && (
-                            <span
-                              className="ml-auto px-2 py-0.5 text-[10.5px] font-bold rounded-full text-white shrink-0 tabular-nums shadow-sm"
-                              style={{ backgroundColor: 'var(--accent2)' }}
-                              title={`${badgeCount} unread / pending`}
-                            >
-                              {badgeCount}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+  const renderNavBody = (isMobileDrawer = false) => (
+    <div className="flex flex-col gap-3 min-h-0 flex-1 overflow-hidden">
+      {/* Brand Header */}
+      <div className={`flex items-center shrink-0 select-none ${isMobileDrawer ? 'justify-between px-4 py-3 border-b border-line/40' : 'justify-center lg:justify-start px-2 lg:px-4 py-2'}`}>
+        <BrandLogo
+          className={`${isMobileDrawer ? 'block w-[165px] h-[38px]' : 'hidden lg:block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)]'} max-w-full object-contain select-none`}
+        />
+        {!isMobileDrawer && (
+          <div
+            className="flex lg:hidden w-10 h-10 rounded-xl bg-accent/15 border border-accent/40 items-center justify-center font-display font-bold text-accent text-sm"
+            title="Technomold Manager Portal"
+          >
+            TM
+          </div>
+        )}
+        {isMobileDrawer && (
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={() => onClose?.()}
+            aria-label="Close navigation menu"
+            className="w-11 h-11 rounded-xl bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
-    </aside>
+
+      {/* Scrollable Navigation List */}
+      <nav
+        className="flex flex-col gap-3 lg:gap-4 overflow-y-auto overscroll-contain px-2 lg:px-3 pb-3 flex-1 custom-scrollbar"
+        aria-label={isMobileDrawer ? 'Mobile Main Menu' : 'Main Menu'}
+      >
+        {NAV_GROUPS.map((grp, grpIdx) => (
+          <div key={grp.group} className="flex flex-col gap-1 shrink-0">
+            {!isMobileDrawer && grpIdx > 0 && (
+              <div className="hidden md:block lg:hidden border-t border-line/30 mx-2 my-1" />
+            )}
+            <span className={`px-3 text-[11px] font-bold tracking-wider uppercase text-muted/70 select-none ${!isMobileDrawer ? 'hidden lg:block' : ''}`}>
+              {grp.group}
+            </span>
+
+            <div className="flex flex-col gap-1">
+              {grp.items.map((item) => {
+                const Icon = item.icon;
+                const badgeCount = item.badgeKey ? pendingCounts[item.badgeKey] : null;
+
+                return (
+                  <NavLink
+                    key={item.id}
+                    to={item.route}
+                    end={item.route === '/manager/dashboard'}
+                    title={badgeCount ? `${item.label} (${badgeCount})` : item.label}
+                    aria-label={badgeCount ? `${item.label} (${badgeCount})` : item.label}
+                    onClick={() => onClose?.()}
+                    className={({ isActive }) =>
+                      `relative flex items-center gap-2.5 px-[14px] py-[11px] rounded-full text-[14px] font-medium transition-all duration-150 select-none text-left min-h-[44px] lg:min-h-0 ${
+                        !isMobileDrawer ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''
+                      } ${
+                        isActive
+                          ? 'text-ink bg-surface2 border border-line shadow-sm'
+                          : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
+                      }`
+                    }
+                  >
+                    {() => (
+                      <>
+                        <Icon
+                          size={16}
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          className="shrink-0"
+                        />
+                        <span className={`truncate flex-1 ${!isMobileDrawer ? 'md:hidden lg:inline' : ''}`}>{item.label}</span>
+
+                        {badgeCount !== null && (item.badgeKey === 'unreadNotifs' || badgeCount > 0) && (
+                          <span
+                            className={`rounded-full font-bold shrink-0 tabular-nums shadow-sm ${
+                              !isMobileDrawer
+                                ? 'md:absolute md:top-1 md:right-1 md:px-1 md:min-w-[16px] md:h-4 md:flex md:items-center md:justify-center md:text-[9px] lg:static lg:ml-auto lg:px-2 lg:py-0.5 lg:h-auto lg:text-[10.5px]'
+                                : 'ml-auto px-2 py-0.5 text-[10.5px]'
+                            } ${
+                              badgeCount > 0
+                                ? 'text-white'
+                                : 'bg-surface2 text-muted border border-line'
+                            }`}
+                            style={badgeCount > 0 ? { backgroundColor: 'var(--accent2)' } : undefined}
+                            title={`${badgeCount} unread / pending`}
+                          >
+                            {badgeCount > 99 ? '99+' : badgeCount}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {isMobileDrawer && (
+        <div className="sm:hidden px-3 py-3 border-t border-line/40 shrink-0">
+          <DashboardSwitcher />
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <aside
+        className="hidden md:flex md:w-[72px] lg:w-[236px] md:sticky md:top-0 md:h-[100dvh] flex-col justify-between py-4 px-0 border-r border-line/30 z-30 shrink-0"
+        aria-label="Sidebar Navigation"
+      >
+        {renderNavBody(false)}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex" role="presentation">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            onClick={() => onClose?.()}
+            aria-hidden="true"
+          />
+
+          <aside
+            id="mgr-mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile Navigation"
+            style={{ backgroundColor: 'var(--drawer-bg, #071b26)' }}
+            className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col justify-between py-2 border-r border-line shadow-2xl overflow-hidden text-ink select-none"
+          >
+            {renderNavBody(true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

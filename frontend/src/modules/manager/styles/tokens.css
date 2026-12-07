@@ -17,13 +17,13 @@
 
   color-scheme: dark;
 
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-data: 'Manrope', monospace;
+  --font-display: var(--font-primary);
+  --font-body: var(--font-primary);
+  --font-data: var(--font-primary);
 
   --radius: 22px;
   --pad: 20px;
-  --gap: 14px;
+  --gap: 20px;
   --rail: 236px;
   --h-weight: 700;
   --card-border: 1px solid var(--line);

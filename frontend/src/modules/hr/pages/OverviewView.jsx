@@ -335,7 +335,7 @@ export const OverviewView = ({
           {/* MY TASKS & UPCOMING DEADLINES */}
 
           <div className="
-            glass-card !p-4
+            glass-card !p-4 sm:!p-5
             border border-line
             rounded-[18px]
             flex flex-col gap-3 h-fit
@@ -363,8 +363,8 @@ export const OverviewView = ({
 
                 <div>
                   <h3 className="
-                    font-display font-bold
-                    text-ink text-base leading-tight
+                    font-display font-semibold
+                    text-ink text-[18px] leading-tight
                   ">
                     My Tasks & Upcoming Deadlines
                   </h3>
@@ -398,7 +398,7 @@ export const OverviewView = ({
 
             {/* TASK STATUS */}
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-5 gap-2">
 
               {taskPills.map(pill => (
 
@@ -422,7 +422,7 @@ export const OverviewView = ({
                   </span>
 
                   <span className="
-                    font-data font-extrabold
+                    font-data font-bold
                     text-sm ml-1.5
                   ">
                     {pill.count}
@@ -576,7 +576,7 @@ export const OverviewView = ({
           {/* WORKFORCE DISTRIBUTION */}
 
           <div className="
-            glass-card !p-4
+            glass-card !p-4 sm:!p-5
             border border-line
             rounded-[18px]
             flex flex-col
@@ -591,8 +591,8 @@ export const OverviewView = ({
               <div>
 
                 <h3 className="
-                  font-display font-bold
-                  text-ink text-base leading-tight
+                  font-display font-semibold
+                  text-ink text-[18px] leading-tight
                 ">
                   Workforce Distribution & Trend
                 </h3>
@@ -657,7 +657,7 @@ export const OverviewView = ({
       ================================================== */}
 
       <section className="
-        glass-card !p-4
+        glass-card !p-4 sm:!p-5
         border border-line
         rounded-[18px] w-full
       ">
@@ -668,8 +668,8 @@ export const OverviewView = ({
         ">
 
           <h3 className="
-            font-display font-bold
-            text-ink text-base leading-tight
+            font-display font-semibold
+            text-ink text-[18px] leading-tight
           ">
             Quick Actions
           </h3>

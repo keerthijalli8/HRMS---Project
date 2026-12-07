@@ -75,6 +75,7 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "departments", "status", "TEXT NOT NULL DEFAULT 'Active'")
         _ensure_column(conn, "departments", "manager_id", "TEXT")
         _ensure_column(conn, "attendance_records", "break_minutes", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "attendance_records", "breaks_json", "TEXT NOT NULL DEFAULT '[]'")
         _ensure_column(conn, "attendance_records", "location_json", "TEXT NOT NULL DEFAULT '{}'")
         _ensure_column(conn, "leave_requests", "review_comment", "TEXT")
         _ensure_column(conn, "job_applicants", "role_title", "TEXT")

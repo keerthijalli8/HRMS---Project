@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Target,
   MessageSquare,
@@ -62,22 +63,30 @@ export function Performance() {
   const [reviewLocked, setReviewLocked] = useState(false);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
     let active = true;
-    apiClient
-      .get('/v1/performance')
-      .then((res) => {
-        const latest = res?.data?.[0];
-        if (!active || !latest) return;
-        setPerfData((prev) => ({
-          ...prev,
-          goals: latest.goals?.length ? latest.goals : prev.goals,
-          feedback: latest.feedback?.length ? latest.feedback : prev.feedback,
-        }));
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncPerformance = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      return apiClient
+        .get('/v1/performance')
+        .then((res) => {
+          const latest = res?.data?.[0];
+          if (!active || !latest) return;
+          setPerfData((prev) => ({
+            ...prev,
+            goals: latest.goals?.length ? latest.goals : prev.goals,
+            feedback: latest.feedback?.length ? latest.feedback : prev.feedback,
+          }));
+        })
+        .catch(() => {});
+    };
+
+    syncPerformance();
+    const unsub = subscribeLiveSync(['performance', 'state'], syncPerformance);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const persistPerformance = (nextGoals, nextFeedback, nextSelfReview) => {
@@ -179,7 +188,7 @@ export function Performance() {
   return (
     <div className="space-y-6">
       {/* 1. SUMMARY TILES (Section 19) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--gap)]">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-[var(--gap)]">
         <KpiTile label="Goal Completion" value={`${perfData.summary.completionRate}%`} delta="On track" isPositive={true} subtext="Q3 targets" icon={Target} />
         <KpiTile label="Open OKR Goals" value={perfData.summary.openGoals} delta="4 assigned" subtext="2 due soon" icon={CheckCircle2} />
         <KpiTile label="Feedback Received" value={perfData.summary.feedbackCount} delta="3 peers, 3 manager" isPositive={true} subtext="positive trend" icon={MessageSquare} />
@@ -188,7 +197,7 @@ export function Performance() {
 
       {/* 2. TAB NAVIGATION */}
       <div className="flex items-center justify-between border-b border-line/40 pb-2 flex-wrap gap-2">
-        <div className="flex items-center gap-1.5 p-1 rounded-full bg-surface2/60 border border-line">
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl sm:rounded-full bg-surface2/60 border border-line flex-wrap max-w-full">
           {[
             { id: 'goals', label: 'My Goals & OKRs' },
             { id: 'feedback', label: '360° Feedback' },

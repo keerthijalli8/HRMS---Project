@@ -5,13 +5,13 @@
 
 .team-lead-module,
 .team-lead-module-portal {
-  --hrms-font: 'Manrope', sans-serif;
-  --hrms-display: 'Syne', sans-serif;
-  --hrms-data: 'Manrope', monospace;
-  --hrms-calibri: 'Manrope', sans-serif;
-  --font-body: 'Manrope', sans-serif;
-  --font-display: 'Syne', sans-serif;
-  --font-data: 'Manrope', monospace;
+  --hrms-font: var(--font-primary);
+  --hrms-display: var(--font-primary);
+  --hrms-data: var(--font-primary);
+  --hrms-calibri: var(--font-primary);
+  --font-body: var(--font-primary);
+  --font-display: var(--font-primary);
+  --font-data: var(--font-primary);
 
   --font-regular: 400;
   --font-medium: 500;
@@ -20,11 +20,11 @@
   --font-caption: 11px;
   --font-small: 12px;
   --font-body-size: 14px;
-  --font-navigation: 13px;
-  --font-card-heading: 17px;
-  --font-section-heading: 17px;
-  --font-page-heading: clamp(20px, 2.6vw, 32px);
-  --font-welcome-heading: clamp(18px, 1.8vw, 24px);
+  --font-navigation: 14px;
+  --font-card-heading: 18px;
+  --font-section-heading: 20px;
+  --font-page-heading: clamp(18px, 2.2vw, 24px);
+  --font-welcome-heading: clamp(18px, 2vw, 24px);
 
   --bg: #06141c;
 
@@ -82,37 +82,40 @@
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-page-title {
-  font-size: clamp(20px, 2.6vw, 32px);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+  font-size: clamp(18px, 2.2vw, 24px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-welcome {
-  font-size: clamp(18px, 1.8vw, 24px);
+  font-size: clamp(18px, 2vw, 24px);
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-section-title {
-  font-size: 17px;
+  font-size: clamp(17px, 1.8vw, 20px);
+  font-weight: 600;
   line-height: 1.3;
-  letter-spacing: -0.02em;
-}
-
-:is(.team-lead-module, .team-lead-module-portal) .text-card-title {
-  font-size: 17px;
-  line-height: 1.35;
   letter-spacing: -0.015em;
 }
 
+:is(.team-lead-module, .team-lead-module-portal) .text-card-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
 :is(.team-lead-module, .team-lead-module-portal) .text-kpi {
-  font-size: clamp(16px, 1.35vw, 19px);
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
 
 :is(.team-lead-module, .team-lead-module-portal) .text-navigation {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   letter-spacing: 0;
 }
@@ -129,6 +132,7 @@
 
 .team-lead-module {
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
 
   background:
@@ -322,11 +326,11 @@ header h1 {
 
 :is(.team-lead-module, .team-lead-module-portal)
 .card-heading {
-  font-family: var(--hrms-display) !important;
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--font-primary) !important;
+  font-size: 18px;
+  font-weight: 600;
   line-height: 1.35;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 
 /* ============================================================
@@ -342,9 +346,9 @@ header h1 {
 
 .team-lead-module aside nav a,
 .team-lead-module aside nav button {
-  font-family: var(--hrms-font) !important;
+  font-family: var(--font-primary) !important;
 
-  font-size: 13px !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
 
   line-height: 19px !important;
@@ -362,9 +366,9 @@ header h1 {
 
 .team-lead-module aside nav a span,
 .team-lead-module aside nav button span {
-  font-family: var(--hrms-font) !important;
+  font-family: var(--font-primary) !important;
 
-  font-size: 13px !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
 
   line-height: 19px !important;
@@ -375,15 +379,15 @@ header h1 {
 
 .team-lead-module aside nav a[aria-current="page"],
 .team-lead-module aside nav a[aria-current="page"] span {
-  font-weight: 600 !important;
+  font-weight: 500 !important;
 }
 
 /* Sidebar icons */
 
 .team-lead-module aside nav a > svg,
 .team-lead-module aside nav button > svg {
-  width: 17px !important;
-  height: 17px !important;
+  width: 16px !important;
+  height: 16px !important;
 
   flex-shrink: 0;
   stroke-width: 1.8;
@@ -471,9 +475,9 @@ header .tabular-nums {
 
 :is(.team-lead-module, .team-lead-module-portal)
 :is(.kpi-value, .stat-value, .metric-value) {
-  font-family: var(--font-display) !important;
+  font-family: var(--font-primary) !important;
 
-  font-size: clamp(16px, 1.35vw, 19px) !important;
+  font-size: clamp(22px, 2.3vw, 31px) !important;
   font-weight: 700 !important;
 
   line-height: 1.05;
@@ -486,13 +490,12 @@ header .tabular-nums {
 
 :is(.team-lead-module, .team-lead-module-portal)
 :is(.kpi-label, .stat-label, .metric-label) {
-  font-family: var(--hrms-font) !important;
+  font-family: var(--font-primary) !important;
 
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
 }
 
 /* KPI descriptions */
@@ -559,21 +562,23 @@ textarea::placeholder {
 
 :is(.team-lead-module, .team-lead-module-portal)
 table {
-  font-family: var(--hrms-font);
-  font-size: 14px;
-  line-height: 1.55;
+  font-family: var(--font-primary);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 :is(.team-lead-module, .team-lead-module-portal)
 th {
-  font-family: var(--hrms-font);
-  font-weight: 500;
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0;
 }
 
 :is(.team-lead-module, .team-lead-module-portal)
 td {
-  font-family: var(--hrms-font);
+  font-family: var(--font-primary);
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -940,7 +945,7 @@ td {
 
   :is(.team-lead-module, .team-lead-module-portal)
   :is(.kpi-value, .stat-value, .metric-value) {
-    font-size: 18px !important;
+    font-size: 22px !important;
   }
 
   .team-lead-module aside nav a,
@@ -1054,8 +1059,10 @@ html.light :is(.team-lead-module, .team-lead-module-portal) [class*="border-line
   border-color: rgba(15, 23, 42, 0.12);
 }
 
-:root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) [class*="bg-surface2/"],
-html.light :is(.team-lead-module, .team-lead-module-portal) [class*="bg-surface2/"] {
+:root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) :is([class~="bg-surface2/40"], [class~="bg-surface2/50"], [class~="bg-surface2/60"], [class~="bg-surface2/70"]),
+html.light :is(.team-lead-module, .team-lead-module-portal) :is([class~="bg-surface2/40"], [class~="bg-surface2/50"], [class~="bg-surface2/60"], [class~="bg-surface2/70"]),
+:root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal) [class~="hover:bg-surface2/60"]:hover,
+html.light :is(.team-lead-module, .team-lead-module-portal) [class~="hover:bg-surface2/60"]:hover {
   background-color: rgba(241, 245, 249, 0.85);
 }
 
@@ -1101,4 +1108,41 @@ html.light :is(.team-lead-module, .team-lead-module-portal) select option {
 :is(.team-lead-module, .team-lead-module-portal) .kpi-card:hover {
   transform: none;
   border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  :is(.team-lead-module, .team-lead-module-portal) {
+    --pad: 18px;
+    --gap: 14px;
+  }
+}
+
+@media (max-width: 767px) {
+  :is(.team-lead-module, .team-lead-module-portal) {
+    --pad: 16px;
+    --gap: 12px;
+  }
+
+  .team-lead-module {
+    background-attachment: scroll;
+  }
+
+  :is(.team-lead-module, .team-lead-module-portal) .glass-card:not([class*="p-"]) {
+    padding: 16px;
+  }
+
+  :is(.team-lead-module, .team-lead-module-portal) h1 {
+    font-size: clamp(1.25rem, 4.8vw, 1.75rem);
+  }
+
+  :is(.team-lead-module, .team-lead-module-portal) h2 {
+    font-size: clamp(1rem, 3.8vw, 1.25rem);
+  }
+
+  :is(.team-lead-module, .team-lead-module-portal) .glass-card > table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
 }

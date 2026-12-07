@@ -101,36 +101,36 @@
 .mod-admin .ann-kpi-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .mod-admin .ann-kpi-card {
   display: grid;
   min-width: 0;
-  min-height: 136px;
-  grid-template-columns: 38px 1fr;
-  grid-template-rows: 28px 1fr 18px;
+  min-height: 86px;
+  grid-template-columns: 34px 1fr;
+  grid-template-rows: 22px 1fr 16px;
   align-items: center;
-  column-gap: 10px;
-  padding: 15px;
+  column-gap: 9px;
+  padding: 11px 13px;
   border: 1px solid var(--line);
-  border-radius: 17px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+  border-radius: 13px;
+  background: var(--card-bg);
   box-shadow: var(--card-shadow);
   color: var(--ink);
   cursor: pointer;
   text-align: left;
-  transition: border-color 150ms ease, transform 150ms ease, background 150ms ease;
+  transition: border-color 150ms ease, transform 150ms ease, background-color 150ms ease;
 }
 
 .mod-admin .ann-kpi-card:hover {
-  transform: none;
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--kpi-color, var(--accent)) 56%, var(--line));
 }
 
 .mod-admin .ann-kpi-card.is-active {
-  border-color: color-mix(in srgb, var(--accent) 56%, var(--line));
-  background: rgba(255, 255, 255, 0.105);
+  border-color: color-mix(in srgb, var(--kpi-color, var(--accent)) 68%, var(--line));
+  background: color-mix(in srgb, var(--kpi-color, var(--accent)) 8%, var(--card-bg));
 }
 
 .mod-admin .ann-kpi-icon {
@@ -139,9 +139,9 @@
   height: 36px;
   grid-row: span 2;
   place-items: center;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--kpi-color, var(--accent)) 30%, var(--line));
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.075);
+  background: color-mix(in srgb, var(--kpi-color, var(--accent)) 14%, transparent);
   color: var(--kpi-color);
 }
 
@@ -156,13 +156,15 @@
   align-self: end;
   font-family: var(--font-display);
   font-size: 26px;
+  font-variant-numeric: tabular-nums;
   line-height: 1.05;
+  color: var(--ink);
 }
 
 .mod-admin .ann-kpi-card small {
   grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .mod-admin .ann-kpi-blue { --kpi-color: #93c5fd; }
@@ -171,6 +173,19 @@
 .mod-admin .ann-kpi-amber { --kpi-color: #fcd34d; }
 .mod-admin .ann-kpi-rose { --kpi-color: #fda4af; }
 .mod-admin .ann-kpi-slate { --kpi-color: #cbd5e1; }
+
+:root[data-theme="light"] .mod-admin .ann-kpi-blue,
+html.light .mod-admin .ann-kpi-blue { --kpi-color: #1d4ed8; }
+:root[data-theme="light"] .mod-admin .ann-kpi-green,
+html.light .mod-admin .ann-kpi-green { --kpi-color: #047857; }
+:root[data-theme="light"] .mod-admin .ann-kpi-purple,
+html.light .mod-admin .ann-kpi-purple { --kpi-color: #6d28d9; }
+:root[data-theme="light"] .mod-admin .ann-kpi-amber,
+html.light .mod-admin .ann-kpi-amber { --kpi-color: #b45309; }
+:root[data-theme="light"] .mod-admin .ann-kpi-rose,
+html.light .mod-admin .ann-kpi-rose { --kpi-color: #be123c; }
+:root[data-theme="light"] .mod-admin .ann-kpi-slate,
+html.light .mod-admin .ann-kpi-slate { --kpi-color: #475569; }
 
 .mod-admin .ann-panel {
   min-width: 0;

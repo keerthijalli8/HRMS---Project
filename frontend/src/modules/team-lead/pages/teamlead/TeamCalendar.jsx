@@ -1853,7 +1853,7 @@ export const TeamCalendar = ({
 
           <div className="overflow-x-auto">
 
-            <div className="min-w-[560px]">
+            <div className="w-full sm:min-w-[560px]">
 
               {/* WEEKDAY LABELS */}
 
@@ -1901,6 +1901,7 @@ export const TeamCalendar = ({
                     <button
                       key={day.key}
                       type="button"
+                      data-touch="compact"
                       aria-pressed={isSelected}
                       aria-label={
                         `${displayDate(day.key)}, ${events.length} events`
@@ -1909,10 +1910,10 @@ export const TeamCalendar = ({
                         openDate(day.key)
                       }
                       className={`
-                        flex min-h-[112px]
+                        flex min-h-[52px] sm:min-h-[112px]
                         min-w-0 flex-col gap-1
                         border-b border-r border-line
-                        p-2 text-left transition
+                        p-1 sm:p-2 text-left transition overflow-hidden
                         hover:bg-surface2
 
                         ${

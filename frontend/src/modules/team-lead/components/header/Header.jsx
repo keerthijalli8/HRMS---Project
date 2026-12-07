@@ -33,7 +33,8 @@ import {
   LogOut,
   Settings as SettingsIcon,
   Download,
-  Command
+  Command,
+  Menu
 } from 'lucide-react';
 
 // ============================================================
@@ -76,22 +77,22 @@ const EMPLOYEE_PAGE_TITLES = {
 // REFERENCE TYPOGRAPHY
 // ============================================================
 
-const BODY_FONT = "var(--font-body, 'Manrope', sans-serif)";
+const BODY_FONT = "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
 
-const DISPLAY_FONT = "var(--font-display, 'Syne', sans-serif)";
+const DISPLAY_FONT = "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
 
-const DATA_FONT = "var(--font-data, 'Manrope', monospace)";
+const DATA_FONT = "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)";
 
 // ============================================================
 // COMMON UI STYLES
 // ============================================================
 
 const ICON_BUTTON = `
-  relative flex h-8 w-8 shrink-0
+  relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0
   items-center justify-center rounded-full
   border border-line bg-surface2 text-muted
-  transition-all duration-200
-  hover:text-ink
+  transition-colors
+  hover:text-ink hover:border-accent/60
   focus-visible:outline-none
   focus-visible:ring-2 focus-visible:ring-[#6ee7d080]
 `;
@@ -99,7 +100,7 @@ const ICON_BUTTON = `
 const ATTENDANCE_BUTTON = `
   inline-flex h-8 items-center
   justify-center gap-1.5 rounded-full
-  px-3 py-1 text-[12px]
+  px-2.5 sm:px-3 py-1 text-[11px] sm:text-[12px]
   font-body font-semibold
   whitespace-nowrap transition-all duration-200
   disabled:cursor-not-allowed disabled:opacity-60
@@ -175,6 +176,16 @@ const formatCompletedHours = value => {
   return `${Number(hours)}h ${minutes}m`;
 };
 
+const formatCompactTimer = value => {
+  const validTime = getValidWorkingTime(value);
+  if (!validTime) return '0m 00s';
+  const [hoursStr, minutesStr, secondsStr] = validTime.split(':');
+  const h = Number(hoursStr);
+  const m = Number(minutesStr);
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  return `${m}m ${secondsStr}s`;
+};
+
 // ============================================================
 // ATTENDANCE STATUS COMPONENT
 // ============================================================
@@ -184,7 +195,8 @@ const AttendanceStatus = ({
   workingTime,
   breakTime,
   checkInTimestamp,
-  checkOutTimestamp
+  checkOutTimestamp,
+  onNavigateMine
 }) => {
   const checkInTime = formatAttendanceTime(checkInTimestamp);
   const checkOutTime = formatAttendanceTime(checkOutTimestamp);
@@ -192,163 +204,63 @@ const AttendanceStatus = ({
   const validWorkingTime = getValidWorkingTime(workingTime);
   const validBreakTime = getValidWorkingTime(breakTime);
 
-  // BEFORE CHECK-IN
-
   if (status === 'Not Checked In') {
-    return (
-      <div className="flex shrink-0 items-center gap-2">
-        <div className="
-          flex h-8 w-8 shrink-0 items-center
-          justify-center rounded-lg bg-white/[0.04]
-        ">
-          <Clock
-            size={16}
-            strokeWidth={1.7}
-            className="text-muted"
-          />
-        </div>
-
-        <div className="flex flex-col leading-tight">
-          <span className="font-body text-[12.5px] font-medium text-ink whitespace-nowrap">
-            Not Checked In
-          </span>
-
-          <span className="font-body text-[11px] font-normal text-muted whitespace-nowrap">
-            Ready to start
-          </span>
-        </div>
-      </div>
-    );
+    return null;
   }
-
-  // CURRENTLY WORKING
 
   if (status === 'Checked In') {
     return (
-      <div
-        className="flex shrink-0 items-center gap-3"
+      <button
+        type="button"
+        onClick={onNavigateMine}
+        aria-live="polite"
         title={
           checkInTime
-            ? `Checked in at ${checkInTime}`
-            : 'Active attendance session'
+            ? `Checked in at ${checkInTime} — View My Attendance`
+            : 'Click to view My Attendance details'
         }
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full text-[12px] font-mono tabular-nums font-semibold transition-all select-none cursor-pointer border bg-surface2/60 hover:bg-surface2 text-ink border-line whitespace-nowrap"
       >
-        <span className="
-          h-2.5 w-2.5 shrink-0 rounded-full
-          bg-good motion-safe:animate-pulse
-        " />
-
-        <div className="flex flex-col leading-snug">
-          <span className="font-body text-[12px] font-medium text-good">
-            Working Now
-          </span>
-
-          <span className={TIMER_CLASS} style={TIMER_STYLE}>
-            {validWorkingTime || 'Time unavailable'}
-          </span>
-
-          {checkInTime && (
-            <span className="font-body text-[11px] font-normal text-muted">
-              Since{' '}
-              <span className="font-data">{checkInTime}</span>
-            </span>
-          )}
-        </div>
-      </div>
+        <span className="w-2 h-2 rounded-full bg-good shrink-0 animate-pulse" />
+        <span className="tabular-nums font-mono font-bold text-ink">
+          {formatCompactTimer(validWorkingTime)}
+        </span>
+      </button>
     );
   }
-
-  // CURRENTLY ON BREAK
 
   if (status === 'On Break') {
+    const breakShort = validBreakTime ? validBreakTime.slice(3) : '00:00';
     return (
-      <div className="flex shrink-0 items-center gap-3">
-        <Coffee
-          size={22}
-          strokeWidth={1.7}
-          className="text-warn"
-        />
-
-        <div className="flex flex-col leading-snug">
-          <span className="font-body text-[12px] font-medium text-warn">
-            On Break
-          </span>
-
-          <span className={TIMER_CLASS} style={TIMER_STYLE}>
-            {validBreakTime || 'Time unavailable'}
-          </span>
-
-          <span className="font-body text-[11px] font-normal text-muted">
-            {validWorkingTime ? (
-              <>
-                Worked{' '}
-                <span className="font-data">{validWorkingTime}</span>
-              </>
-            ) : 'Break in progress'}
-          </span>
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={onNavigateMine}
+        aria-live="polite"
+        title="Click to view My Attendance details"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full text-[12px] font-mono tabular-nums font-semibold transition-all select-none cursor-pointer border bg-warn/15 text-warn border-warn/40 hover:bg-warn/25 whitespace-nowrap"
+      >
+        <Coffee size={13} className="animate-pulse text-warn shrink-0" />
+        <span>On break {breakShort}</span>
+      </button>
     );
   }
-
-  // AFTER CHECKOUT
 
   if (status === 'Checked Out') {
     return (
-      <div className="flex shrink-0 items-center gap-2.5">
-        <div
-          className="
-            flex h-10 w-10 shrink-0
-            items-center justify-center rounded-xl
-          "
-          style={{
-            backgroundColor: 'rgba(94,234,212,0.10)'
-          }}
-        >
-          <CheckCircle
-            size={22}
-            strokeWidth={1.7}
-            className="text-good"
-          />
-        </div>
-
-        <div className="flex flex-col leading-snug">
-          <span className="font-body text-[12px] font-medium text-good">
-            Workday Completed
-          </span>
-
-          <span
-            className="
-              mt-0.5 font-data text-[18px]
-              font-bold tabular-nums text-ink
-            "
-            style={TIMER_STYLE}
-          >
-            {formatCompletedHours(workingTime)}
-          </span>
-
-          <span className="font-body text-[11px] font-normal text-muted">
-            {checkOutTime ? (
-              <>
-                Checked out at{' '}
-                <span className="font-data">{checkOutTime}</span>
-              </>
-            ) : 'Total working hours'}
-          </span>
-        </div>
+      <div
+        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-surface2/80 border border-line text-[11.5px] font-semibold text-muted select-none shrink-0 whitespace-nowrap"
+        title="Shift completed for today. Only 1 check-in per day is permitted."
+      >
+        <span className="w-2 h-2 rounded-full bg-good shrink-0" />
+        <span className="sm:hidden">Out {checkOutTime || ''}</span>
+        <span className="hidden sm:inline">
+          Checked out{checkOutTime ? ` (${checkOutTime})` : ''}
+        </span>
       </div>
     );
   }
 
-  return (
-    <div className="flex items-center gap-2 text-muted">
-      <Clock size={18} />
-
-      <span className="font-body text-[13px]">
-        Attendance unavailable
-      </span>
-    </div>
-  );
+  return null;
 };
 
 // ============================================================
@@ -419,13 +331,13 @@ const PROFILE_SECTIONS = [
 ];
 
 const PROFILE_MENU_ITEM = `
-  flex min-h-[48px] w-full items-center
-  gap-3 rounded-xl px-4 py-3
-  text-left text-sm font-medium
-  text-ink transition
+  flex w-full items-center
+  gap-2.5 rounded-xl px-3 py-2
+  text-left text-[13px] font-medium
+  text-muted transition-colors
   hover:bg-surface2 hover:text-ink
-  focus-visible:outline-none
-  focus-visible:ring-2 focus-visible:ring-accent/40
+  focus-visible:outline-none focus-visible:bg-surface2 focus-visible:text-ink
+  cursor-pointer
 `;
 
 const ProfileMenuItem = ({
@@ -436,25 +348,20 @@ const ProfileMenuItem = ({
 
   <button
     type="button"
+    role="menuitem"
     onClick={onClick}
     className={PROFILE_MENU_ITEM}
   >
 
     <Icon
-      size={20}
-      strokeWidth={1.7}
-      className="shrink-0"
+      size={15}
+      strokeWidth={1.8}
+      className="shrink-0 text-muted/80"
     />
 
-    <span className="min-w-0 flex-1">
+    <span className="min-w-0 flex-1 truncate">
       {label}
     </span>
-
-    <ChevronRight
-      size={15}
-      strokeWidth={1.5}
-      className="shrink-0 opacity-50"
-    />
 
   </button>
 
@@ -663,10 +570,14 @@ const MyProfileWorkspace = ({
 
 export const Header = ({
   onSignOut,
-  activeRole = 'team-lead'
+  activeRole = 'team-lead',
+  navOpen = false,
+  onOpenNav,
+  hamburgerRef
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const teamLeadContext = useTeamLead() || {};
   const attendance = useAttendance() || {};
@@ -1000,10 +911,18 @@ export const Header = ({
       setSelectedAnnouncement(null);
     };
 
+    const handleEscape = event => {
+      if (event.key === 'Escape' && activePopup === 'profile') {
+        setActivePopup(null);
+      }
+    };
+
     document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleEscape);
 
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleEscape);
     };
   }, [activePopup]);
 
@@ -1488,96 +1407,139 @@ export const Header = ({
       />
 
       <header
-        className="
-          relative z-30 flex min-h-[44px]
-          flex-wrap lg:flex-nowrap items-center justify-between
-          gap-x-3 gap-y-2 py-1
-          font-body
-        "
         style={{ fontFamily: BODY_FONT }}
+        className="
+          relative z-30 min-h-[44px]
+          flex flex-col gap-2 py-0.5 font-body
+        "
       >
-        {/* PAGE TITLE */}
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
+          {/* LEFT: HAMBURGER (<768px) + PAGE TITLE */}
 
-        <div className="min-w-0 shrink-0">
-          <h1
-            className="
-              font-display font-bold text-[clamp(18px,1.55vw,22px)]
-              leading-tight tracking-tight
-              whitespace-nowrap text-ink
-            "
-            style={{
-              fontFamily: DISPLAY_FONT,
-              fontWeight: 700
-            }}
-          >
-            {currentTitle}
-          </h1>
-        </div>
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+            <button
+              ref={hamburgerRef}
+              type="button"
+              data-touch="compact"
+              onClick={() => onOpenNav?.()}
+              aria-label="Open navigation menu"
+              aria-expanded={navOpen}
+              aria-controls="tl-mobile-nav-drawer"
+              className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition-colors shrink-0"
+            >
+              <Menu size={20} strokeWidth={2} />
+            </button>
 
-        {/* RIGHT HEADER ACTIONS */}
+            <h1
+              className="
+                font-display font-bold text-[clamp(15px,1.55vw,22px)]
+                leading-tight tracking-tight min-w-0 flex-1
+                truncate whitespace-nowrap text-ink
+              "
+              style={{
+                fontFamily: DISPLAY_FONT,
+                fontWeight: 700
+              }}
+            >
+              {currentTitle}
+            </h1>
+          </div>
 
-        <div className="
-          flex min-w-0 flex-wrap lg:flex-nowrap
-          items-center justify-end gap-2 flex-1
-        ">
-          <DashboardSwitcher />
+          {/* RIGHT HEADER ACTIONS (Matching Employee Dashboard Header) */}
 
-          {/* ==================================================
-              GLOBAL SEARCH (Visible Pill Input)
-          ================================================== */}
+          <div className="
+            flex min-w-0 flex-nowrap
+            items-center justify-end gap-1 sm:gap-2 shrink-0
+          ">
+            <DashboardSwitcher className="hidden sm:block" />
 
-          <div
-            ref={searchContainerRef}
-            className="relative flex items-center"
-          >
-            <div className="relative flex items-center">
-              <Search
-                size={14}
-                strokeWidth={1.8}
-                className="pointer-events-none absolute left-3 text-muted"
-              />
-              <input
-                ref={searchRef}
-                value={headerSearchQuery}
-                onChange={event =>
-                  setHeaderSearchQuery(event.target.value)
-                }
-                onFocus={() => setIsSearchOpen(true)}
-                onKeyDown={event => {
-                  if (event.key === 'Escape') {
-                    setIsSearchOpen(false);
-                  } else if (
-                    event.key === 'Enter' &&
-                    matchedPages.length > 0
-                  ) {
-                    handleSearchNavigate(matchedPages[0].path);
+            {/* ==================================================
+                GLOBAL SEARCH (Overlay on <768px, Pill on md+)
+            ================================================== */}
+
+            <button
+              type="button"
+              data-touch="compact"
+              onClick={() => {
+                setMobileSearchOpen(true);
+                setTimeout(() => searchRef.current?.focus(), 40);
+              }}
+              aria-label="Open search"
+              className="md:hidden w-8 h-8 rounded-full border border-line bg-surface2 flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors shrink-0"
+            >
+              <Search size={14} />
+            </button>
+
+            <div
+              ref={searchContainerRef}
+              style={
+                mobileSearchOpen
+                  ? { backgroundColor: 'color-mix(in srgb, var(--bg) 96%, transparent)' }
+                  : undefined
+              }
+              className={
+                mobileSearchOpen
+                  ? 'fixed inset-x-0 top-0 z-50 border-b border-line p-2.5 shadow-2xl flex items-center gap-2 backdrop-blur-xl md:hidden'
+                  : 'hidden md:block relative w-40 lg:w-52 xl:w-56 shrink-0'
+              }
+            >
+              <div className="relative flex items-center flex-1 min-w-0">
+                <Search
+                  size={14}
+                  strokeWidth={1.8}
+                  className="pointer-events-none absolute left-3 text-muted"
+                />
+                <input
+                  ref={searchRef}
+                  value={headerSearchQuery}
+                  onChange={event =>
+                    setHeaderSearchQuery(event.target.value)
                   }
-                }}
-                placeholder={
-                  isEmployee
-                    ? 'Search modules...'
-                    : 'Search modules...'
-                }
-                className="
-                  h-8 w-36 sm:w-40 xl:w-48
-                  rounded-full border border-line
-                  bg-surface2 pl-8 pr-7
-                  font-body text-[12px] font-normal text-ink
-                  outline-none placeholder:text-muted/70
-                  focus:border-accent transition-colors
-                "
-              />
+                  onFocus={() => setIsSearchOpen(true)}
+                  onKeyDown={event => {
+                    if (event.key === 'Escape') {
+                      setIsSearchOpen(false);
+                      setMobileSearchOpen(false);
+                    } else if (
+                      event.key === 'Enter' &&
+                      matchedPages.length > 0
+                    ) {
+                      setMobileSearchOpen(false);
+                      handleSearchNavigate(matchedPages[0].path);
+                    }
+                  }}
+                  placeholder={
+                    isEmployee
+                      ? 'Search modules...'
+                      : 'Search modules...'
+                  }
+                  className={`
+                    w-full rounded-full border border-line
+                    bg-surface2/60 pl-8 pr-10 lg:pr-14
+                    font-body text-[12px] font-normal text-ink
+                    outline-none placeholder:text-muted/60
+                    focus:border-accent transition-colors
+                    ${mobileSearchOpen ? 'min-h-[44px] py-2' : 'py-1.5'}
+                  `}
+                />
 
-              {headerSearchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setHeaderSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 text-muted hover:text-ink"
-                >
-                  <X size={14} />
-                </button>
-              )}
+                {headerSearchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setHeaderSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 text-muted hover:text-ink"
+                  >
+                    <X size={14} />
+                  </button>
+                ) : (
+                  <kbd
+                    aria-hidden="true"
+                    className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-surface2 border border-line/70 text-[10px] font-mono text-muted/80 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  >
+                    Ctrl K
+                  </kbd>
+                )}
 
               {normalizedQuery && (
                 <div className="
@@ -1672,47 +1634,63 @@ export const Header = ({
                 </div>
               )}
             </div>
+
+            {mobileSearchOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSearchOpen(false);
+                  setMobileSearchOpen(false);
+                }}
+                aria-label="Close search"
+                className="w-11 h-11 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink shrink-0"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
 
           {/* PERSONAL ATTENDANCE - BOTH PORTALS */}
 
           {canUseAttendance && (
             <div className="
-              flex flex-wrap sm:flex-nowrap items-center
-              gap-1.5 rounded-full shrink-0
+              flex flex-nowrap items-center
+              gap-2 shrink-0
             ">
-              <AttendanceStatus
-                status={status}
-                workingTime={liveWorkingFormatted}
-                breakTime={currentBreakFormatted}
-                checkInTimestamp={attendance.checkInTimestamp}
-                checkOutTimestamp={attendance.checkOutTimestamp}
-              />
+              <div className="hidden sm:flex">
+                <AttendanceStatus
+                  status={status}
+                  workingTime={liveWorkingFormatted}
+                  breakTime={currentBreakFormatted}
+                  checkInTimestamp={attendance.checkInTimestamp}
+                  checkOutTimestamp={attendance.checkOutTimestamp}
+                  onNavigateMine={() => navigate('/team-lead/my-attendance')}
+                />
+              </div>
 
               {/* CHECK IN */}
 
               {isNotCheckedIn && (
                 <button
                   type="button"
+                  data-touch="compact"
                   disabled={attendanceBusy}
                   onClick={contextCheckIn}
                   aria-busy={attendanceBusy}
-                  className={`
-                    ${ATTENDANCE_BUTTON}
-                    bg-accent text-on-accent
-                    hover:brightness-105
-                  `}
+                  className="flex items-center gap-1 sm:gap-1.5 h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full font-display font-bold text-[11px] sm:text-[12px] bg-accent text-on-accent shadow-sm hover:brightness-110 active:scale-95 transition-all select-none cursor-pointer shrink-0 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {attendanceBusy
                     ? <LoadingSpinner />
-                    : <LogIn size={15} strokeWidth={1.8} />
+                    : <LogIn size={13} strokeWidth={2.4} />
                   }
 
-                  {locationLoading
-                    ? 'Getting Location'
-                    : pendingAttendanceAction === 'check-in'
-                      ? 'Checking In'
-                      : 'Check In'}
+                  <span>
+                    {locationLoading
+                      ? 'Getting Location'
+                      : pendingAttendanceAction === 'check-in'
+                        ? 'Checking In'
+                        : 'Check in'}
+                  </span>
                 </button>
               )}
 
@@ -1721,26 +1699,25 @@ export const Header = ({
               {(isCheckedIn || isOnBreak) && (
                 <button
                   type="button"
+                  data-touch="compact"
                   disabled={attendanceBusy}
                   onClick={contextToggleBreak}
                   aria-busy={pendingAttendanceAction === 'break'}
-                  className={`
-                    ${ATTENDANCE_BUTTON}
-                    border border-line
-                    ${isOnBreak
-                      ? 'bg-accent text-on-accent'
-                      : 'bg-surface2 text-ink'}
-                  `}
+                  className={`${isOnBreak ? 'flex' : 'hidden sm:flex'} items-center gap-1 sm:gap-1.5 h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full font-semibold text-[11px] sm:text-[12px] transition-all select-none cursor-pointer active:scale-95 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isOnBreak
+                      ? 'bg-warn text-black hover:brightness-110 border border-warn font-bold shadow-sm'
+                      : 'bg-surface2/80 hover:bg-surface border border-line text-ink'
+                  }`}
                 >
                   {pendingAttendanceAction === 'break' ? (
                     <LoadingSpinner />
                   ) : isOnBreak ? (
-                    <Play size={14} strokeWidth={1.7} />
+                    <Play size={12} strokeWidth={2} className="shrink-0" />
                   ) : (
-                    <Coffee size={14} strokeWidth={1.7} />
+                    <Coffee size={12} className="text-muted shrink-0" />
                   )}
 
-                  {isOnBreak ? 'Resume Work' : 'Break'}
+                  <span>{isOnBreak ? 'End break' : 'Break'}</span>
                 </button>
               )}
 
@@ -1749,76 +1726,22 @@ export const Header = ({
               {(isCheckedIn || isOnBreak) && (
                 <button
                   type="button"
+                  data-touch="compact"
                   disabled={attendanceBusy}
                   onClick={contextCheckOut}
                   aria-busy={pendingAttendanceAction === 'check-out'}
-                  className={`
-                    ${ATTENDANCE_BUTTON}
-                    bg-accent text-on-accent hover:brightness-110
-                  `}
+                  className="flex items-center gap-1 sm:gap-1.5 h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full font-semibold text-[11px] sm:text-[12px] bg-accent text-on-accent shadow-sm hover:brightness-110 active:scale-95 transition-all select-none cursor-pointer shrink-0 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {pendingAttendanceAction === 'check-out'
-                    ? <LoadingSpinner />
-                    : <LogOut size={14} strokeWidth={1.7} />
-                  }
-
-                  {pendingAttendanceAction === 'check-out'
-                    ? locationLoading
-                      ? 'Getting Location'
-                      : 'Checking Out'
-                    : 'Check out'}
+                  {pendingAttendanceAction === 'check-out' && <LoadingSpinner />}
+                  <span>
+                    {pendingAttendanceAction === 'check-out'
+                      ? locationLoading
+                        ? 'Getting Location'
+                        : 'Checking Out'
+                      : 'Check out'}
+                  </span>
                 </button>
               )}
-
-              {/* PERSONAL ATTENDANCE HISTORY */}
-
-              {isCheckedOut && isEmployee && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigate('/team-lead/employee/attendance')
-                  }
-                  className={`
-                    ${ATTENDANCE_BUTTON}
-                    border border-line bg-surface2 text-muted
-                    hover:text-ink
-                  `}
-                >
-                  <CalendarDays size={14} strokeWidth={1.7} />
-                  View Attendance
-                </button>
-              )}
-
-              {/* LOCATION */}
-
-              <button
-                type="button"
-                onClick={openAttendanceLocation}
-                title={
-                  hasAttendanceLocation
-                    ? 'View recorded attendance locations'
-                    : 'No attendance location recorded yet'
-                }
-                aria-label="View attendance locations"
-                className={ICON_BUTTON}
-              >
-                <MapPin
-                  size={16}
-                  strokeWidth={1.7}
-                  className={
-                    hasAttendanceLocation
-                      ? 'text-accent'
-                      : 'text-muted'
-                  }
-                />
-
-                {hasAttendanceLocation && (
-                  <span className="
-                    absolute right-0.5 top-0.5
-                    h-2 w-2 rounded-full bg-good
-                  " />
-                )}
-              </button>
             </div>
           )}
 
@@ -1829,6 +1752,7 @@ export const Header = ({
           <button
             ref={notificationButtonRef}
             type="button"
+            data-touch="compact"
             onClick={() => {
               setSelectedAnnouncement(null);
               setNotificationFilter('all');
@@ -1846,61 +1770,189 @@ export const Header = ({
           >
             <Bell size={16} strokeWidth={1.8} />
 
-            {unreadNotificationCount > 0 && (
-              <span className="
-                absolute -right-1 -top-1
-                flex h-4 w-4
-                items-center justify-center
-                rounded-full bg-accent2
-                font-data text-[9px]
-                font-bold text-white shadow-md
-              ">
-                {unreadNotificationCount > 99
-                  ? '99+'
-                  : unreadNotificationCount}
-              </span>
-            )}
-          </button>
-
-          {/* PROFILE AVATAR */}
-
-          <button
-            ref={profileButtonRef}
-            type="button"
-            onClick={() =>
-              setActivePopup(current =>
-                current === 'profile' ? null : 'profile'
-              )
-            }
-            className="
-              flex h-8 w-8 shrink-0
+            <span className={`
+              absolute -right-1 -top-1
+              flex min-w-[18px] h-[18px] px-1
               items-center justify-center
-              overflow-hidden rounded-full
-              font-display text-[12px] font-bold text-white
-              transition-all hover:brightness-110
-              focus-visible:outline-none
-              focus-visible:ring-2
-              focus-visible:ring-[#6ee7d080]
-            "
-            style={{
-              backgroundColor: '#1e8e7e',
-              fontFamily: DISPLAY_FONT
-            }}
-            aria-label="Open profile panel"
-            aria-haspopup="dialog"
-            aria-expanded={activePopup === 'profile'}
-            title={displayName}
-          >
-            {synchronizedAvatar ? (
-              <img
-                src={synchronizedAvatar}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span>{initialLetter}</span>
-            )}
+              rounded-full font-data text-[9px]
+              font-bold shadow-md tabular-nums
+              ${unreadNotificationCount > 0
+                ? 'bg-accent2 text-white'
+                : 'bg-surface2 text-muted border border-line'}
+            `}>
+              {unreadNotificationCount > 99
+                ? '99+'
+                : unreadNotificationCount}
+            </span>
           </button>
+
+          {/* PROFILE AVATAR & ACCOUNT DROPDOWN */}
+
+          <div className="relative shrink-0">
+            <button
+              ref={profileButtonRef}
+              type="button"
+              data-touch="compact"
+              onClick={() =>
+                setActivePopup(current =>
+                  current === 'profile' ? null : 'profile'
+                )
+              }
+              className="
+                flex items-center justify-center shrink-0
+                w-8 h-8 sm:w-9 sm:h-9 p-0 rounded-full
+                hover:bg-surface2 transition-colors border border-transparent hover:border-line
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6ee7d080]
+              "
+              aria-label="Open profile panel"
+              aria-haspopup="menu"
+              aria-expanded={activePopup === 'profile'}
+              title={displayName}
+            >
+              <span
+                className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full font-display text-[12px] font-bold text-white"
+                style={{
+                  backgroundColor: '#548a28',
+                  fontFamily: DISPLAY_FONT
+                }}
+              >
+                {synchronizedAvatar ? (
+                  <img
+                    src={synchronizedAvatar}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span>{initialLetter}</span>
+                )}
+              </span>
+            </button>
+
+            {activePopup === 'profile' && (
+              <div
+                ref={popupRef}
+                role="menu"
+                aria-label="Team Lead account menu"
+                style={{
+                  fontFamily: BODY_FONT,
+                  borderRadius: 'var(--radius, 22px)',
+                  boxShadow: 'var(--card-shadow)',
+                  backdropFilter: 'var(--blur)',
+                  WebkitBackdropFilter: 'var(--blur)'
+                }}
+                className="
+                  absolute right-0 top-12 z-50
+                  w-[252px] max-w-[calc(100vw-24px)]
+                  p-2.5 bg-card-bg border border-line shadow-2xl
+                  flex flex-col gap-1 text-ink
+                  animate-in fade-in zoom-in-95 duration-150
+                "
+              >
+                {/* Top User Pill Card */}
+                <div className="flex items-center gap-3 px-3 py-2 rounded-full bg-surface2/50 border border-line/70 select-none">
+                  <div
+                    className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-display text-[13px] font-bold text-white shadow-sm select-none"
+                    style={{ backgroundColor: '#548a28' }}
+                  >
+                    {synchronizedAvatar ? (
+                      <img
+                        src={synchronizedAvatar}
+                        alt={displayName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span>{initialLetter}</span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col min-w-0 leading-tight">
+                    <span className="font-display font-bold text-[13.5px] text-ink truncate">
+                      {displayName}
+                    </span>
+                    <span className="text-[11.5px] text-muted truncate mt-0.5 font-normal">
+                      {displayDesignation}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Menu Options */}
+                <div className="flex flex-col gap-0.5 pt-1">
+                  <ProfileMenuItem
+                    icon={User}
+                    label="My profile"
+                    onClick={() => setActivePopup('my-profile')}
+                  />
+
+                  <ProfileMenuItem
+                    icon={BriefcaseBusiness}
+                    label="My payslips"
+                    onClick={() => {
+                      closePopup();
+                      navigate('/team-lead/my-payslip');
+                    }}
+                  />
+
+                  <ProfileMenuItem
+                    icon={SettingsIcon}
+                    label="Settings"
+                    onClick={() => {
+                      closePopup();
+                      navigate('/team-lead/settings');
+                    }}
+                  />
+
+                  <ProfileMenuItem
+                    icon={Bell}
+                    label="Notifications"
+                    onClick={() => {
+                      setSelectedAnnouncement(null);
+                      setNotificationFilter('all');
+                      setNotificationSearch('');
+                      setNotificationReadFilter('all');
+                      setActivePopup('notif');
+                    }}
+                  />
+
+                  {isTeamLead && (
+                    <ProfileMenuItem
+                      icon={Download}
+                      label="Export reports"
+                      onClick={() => {
+                        closePopup();
+                        navigate('/team-lead/team-reports');
+                      }}
+                    />
+                  )}
+
+                  <ProfileMenuItem
+                    icon={Command}
+                    label="Keyboard shortcuts"
+                    onClick={() => setActivePopup('shortcuts')}
+                  />
+                </div>
+
+                {/* Dashed Divider */}
+                <div className="my-1 border-t border-dashed border-line/60" />
+
+                {/* Sign Out Pill */}
+                <button
+                  role="menuitem"
+                  type="button"
+                  disabled={!signOutAvailable || signOutBusy}
+                  onClick={handleSignOut}
+                  className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full border border-line/70 text-[13px] font-medium text-bad hover:bg-bad/10 hover:border-bad/60 transition-all text-center mt-0.5 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  {signOutBusy ? (
+                    <LoadingSpinner />
+                  ) : (
+                    <LogOut size={15} strokeWidth={1.8} className="shrink-0" />
+                  )}
+                  <span>{signOutBusy ? 'Signing out...' : 'Sign out'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
         </div>
       </header>
 
@@ -1908,56 +1960,39 @@ export const Header = ({
           NOTIFICATION AND PROFILE MODALS
       ====================================================== */}
 
-      {activePopup && (
+      {activePopup && activePopup !== 'profile' && (
         <ModalPortal
           onClose={closePopup}
           ariaLabel={
-            activePopup === 'profile'
-              ? 'Profile Menu'
-              : activePopup === 'my-profile'
-                ? 'My Profile'
-                : activePopup === 'shortcuts'
-                  ? 'Keyboard Shortcuts'
-                  : selectedAnnouncement?.title || 'Notifications'
+            activePopup === 'my-profile'
+              ? 'My Profile'
+              : activePopup === 'shortcuts'
+                ? 'Keyboard Shortcuts'
+                : selectedAnnouncement?.title || 'Notifications'
           }
           closeOnBackdrop
-          className={
-            activePopup === 'profile'
-              ? '!items-start !justify-end !p-4 sm:!pt-20'
-              : ''
-          }
         >
           <div
             ref={popupRef}
             style={{ fontFamily: BODY_FONT }}
             className={
-              activePopup === 'profile'
+              activePopup === 'my-profile'
 
                 ? `
-                  relative w-[min(22rem,100%)]
-                  max-h-[85vh] overflow-y-auto
+                  relative my-auto w-full max-w-4xl
+                  max-h-[92vh] overflow-y-auto
                   rounded-2xl border border-line
-                  bg-card-bg p-4
+                  bg-card-bg p-5 sm:p-6
                   font-body text-ink shadow-2xl
                 `
 
-                : activePopup === 'my-profile'
-
-                  ? `
-                    relative my-auto w-full max-w-4xl
-                    max-h-[92vh] overflow-y-auto
-                    rounded-2xl border border-line
-                    bg-card-bg p-5 sm:p-6
-                    font-body text-ink shadow-2xl
-                  `
-
-                  : `
-                    relative my-auto max-h-[94vh]
-                    w-full max-w-lg overflow-y-auto
-                    rounded-2xl border border-line
-                    bg-card-bg p-4 sm:p-5
-                    font-body text-ink shadow-2xl
-                  `
+                : `
+                  relative my-auto max-h-[94vh]
+                  w-full max-w-lg overflow-y-auto
+                  rounded-2xl border border-line
+                  bg-card-bg p-4 sm:p-5
+                  font-body text-ink shadow-2xl
+                `
             }
 
           >
@@ -1966,11 +2001,7 @@ export const Header = ({
             <button
               type="button"
               onClick={closePopup}
-              aria-label={
-                activePopup === 'profile'
-                  ? 'Close profile panel'
-                  : 'Close popup'
-              }
+              aria-label="Close popup"
               className="
                 absolute right-4 top-4
                 rounded-lg p-2 text-muted
@@ -2391,10 +2422,11 @@ export const Header = ({
                             <button
                               type="button"
                               onClick={() => {
+                                if (!item.read) {
+                                  handleMarkNotificationRead(item.id);
+                                }
                                 if (item.type === 'announcement') {
                                   setSelectedAnnouncement(item);
-                                } else {
-                                  handleMarkNotificationRead(item.id);
                                 }
                               }}
                               className="
@@ -2544,220 +2576,6 @@ export const Header = ({
                   </>
                 )}
               </div>
-            )}
-
-            {/* ==================================================
-                PROFILE DRAWER
-            ================================================== */}
-
-            {activePopup === 'profile' && (
-
-              <div className="space-y-4">
-
-                {/* LOGGED-IN USER */}
-
-                <div className="
-                  flex items-center gap-3
-                  rounded-full border border-line
-                  bg-surface2 p-3 pr-10
-                ">
-
-                  <div className="
-                    flex h-12 w-12 shrink-0
-                    items-center justify-center
-                    overflow-hidden rounded-full
-                    bg-[#568f32] text-lg
-                    font-bold text-white
-                  ">
-
-                    {synchronizedAvatar ? (
-
-                      <img
-                        src={synchronizedAvatar}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-
-                    ) : (
-
-                      <span>
-                        {initialLetter}
-                      </span>
-
-                    )}
-
-                  </div>
-
-                  <div className="min-w-0">
-
-                    <h2 className="
-                      break-words text-base
-                      font-bold text-ink
-                    ">
-
-                      {displayName}
-
-                    </h2>
-
-                    <p className="
-                      mt-0.5 break-words
-                      text-sm text-muted
-                    ">
-
-                      {displayDesignation}
-
-                    </p>
-
-                  </div>
-
-                </div>
-
-                {/* PROFILE MENU */}
-
-                <div className="space-y-1">
-
-                  <ProfileMenuItem
-                    icon={User}
-                    label="My profile"
-                    onClick={() =>
-                      setActivePopup('my-profile')
-                    }
-                  />
-
-                  {/* PROFILE_PAYSLIP_LINK_V1 */}
-
-                  <ProfileMenuItem
-                    icon={BriefcaseBusiness}
-                    label="My Payslips"
-                    onClick={() => {
-
-                      closePopup();
-
-                      navigate('/team-lead/my-payslip');
-
-                    }}
-                  />
-
-                  <ProfileMenuItem
-                    icon={SettingsIcon}
-                    label="Settings"
-                    onClick={() => {
-
-                      closePopup();
-
-                      navigate('/team-lead/settings');
-
-                    }}
-                  />
-
-                  <ProfileMenuItem
-                    icon={Bell}
-                    label="Notifications"
-                    onClick={() => {
-
-                      setSelectedAnnouncement(null);
-
-                      setNotificationFilter('all');
-
-                      setNotificationSearch('');
-
-                      setNotificationReadFilter('all');
-
-                      setActivePopup('notif');
-
-                    }}
-                  />
-
-                  {isTeamLead && (
-
-                    <ProfileMenuItem
-                      icon={Download}
-                      label="Export reports"
-                      onClick={() => {
-
-                        closePopup();
-
-                        navigate('/team-lead/team-reports');
-
-                      }}
-                    />
-
-                  )}
-
-                  <ProfileMenuItem
-                    icon={Command}
-                    label="Keyboard shortcuts"
-                    onClick={() =>
-                      setActivePopup('shortcuts')
-                    }
-                  />
-
-                </div>
-
-                {/* SIGN OUT */}
-
-                <div className="
-                  border-t border-dashed
-                  border-line pt-4
-                ">
-
-                  {!signOutAvailable && (
-
-                    <p className="
-                      mb-2 text-center
-                      text-[11px] text-muted
-                    ">
-
-                      Sign out is currently unavailable.
-
-                    </p>
-
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={
-                      !signOutAvailable ||
-                      signOutBusy
-                    }
-                    onClick={handleSignOut}
-                    className="
-                      flex min-h-[46px] w-full
-                      items-center justify-center
-                      gap-3 rounded-full
-                      border border-bad/30
-                      bg-bad/10
-                      px-4 py-3 text-sm
-                      font-semibold text-bad
-                      transition
-                      hover:border-bad/50
-                      hover:bg-bad/20
-                      disabled:cursor-not-allowed
-                      disabled:opacity-60
-                    "
-                  >
-
-                    {signOutBusy
-
-                      ? <LoadingSpinner />
-
-                      : <LogOut
-                          size={19}
-                          strokeWidth={1.7}
-                        />
-
-                    }
-
-                    {signOutBusy
-                      ? 'Signing out...'
-                      : 'Sign out'}
-
-                  </button>
-
-                </div>
-
-              </div>
-
             )}
 
             {/* MY PROFILE */}

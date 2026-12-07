@@ -82,6 +82,7 @@ class AttendanceRecord(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, default="Present")
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     break_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    breaks_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     location_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 

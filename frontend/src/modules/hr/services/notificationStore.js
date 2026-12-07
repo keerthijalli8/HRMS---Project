@@ -137,19 +137,118 @@ export function saveAllNotifications(notifications) {
   }
 }
 
+const READ_ANN_NOTIFS_KEY = "hrms_hr_read_ann_notifs_v1";
+
+function readStorageJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function isHrAnnouncementVisible(a, nowMs = Date.now()) {
+  if (!a) return false;
+  const st = String(a.status || "Published").toLowerCase();
+  if (st === "draft" || st === "drafts" || st === "archived") return false;
+  if (st === "scheduled") {
+    const rawTs = a.publishAt || (a.publishDate ? `${a.publishDate}T${a.publishTime || "00:00"}` : "");
+    if (rawTs) {
+      const ts = Date.parse(rawTs);
+      return !Number.isNaN(ts) && ts <= nowMs;
+    }
+  }
+  return true;
+}
+
+function loadMergedAnnouncementList() {
+  const hrAnns = readStorageJson("hrms_announcements_v1", []);
+  const byId = new Map();
+  if (Array.isArray(hrAnns)) {
+    hrAnns.forEach((a) => {
+      if (a && a.id) byId.set(String(a.id), a);
+    });
+  }
+  if (!hasBackendSession()) {
+    const mgrAnns = readStorageJson("hrms_mgr_announcements_v1", []);
+    const empAnns = readStorageJson("hrms_emp_announcements", []);
+    [...(Array.isArray(mgrAnns) ? mgrAnns : []), ...(Array.isArray(empAnns) ? empAnns : [])].forEach((a) => {
+      if (a && a.id && !byId.has(String(a.id))) {
+        byId.set(String(a.id), a);
+      }
+    });
+  }
+  return Array.from(byId.values());
+}
+
 export function loadNotificationsForUser(user) {
   const all = loadAllNotifications();
-  if (!user) return all;
-  const userEmpId = user.employeeId || "";
-  const userRole = (user.systemRole || user.role || "").toLowerCase();
+  const userEmpId = user?.employeeId || "";
+  const userRole = (user?.systemRole || user?.role || "").toLowerCase();
   const isSuper = userRole.includes("hr") || userRole.includes("admin") || userRole.includes("manager");
 
-  return all.filter(n => {
-    if (!n.targetEmployeeId || n.targetEmployeeId === "all") return true;
-    if (n.targetEmployeeId === userEmpId) return true;
-    if (isSuper && n.targetRole === "supervisor") return true;
-    return false;
-  }).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  const filteredBase = !user
+    ? all
+    : all.filter(n => {
+        if (!n.targetEmployeeId || n.targetEmployeeId === "all") return true;
+        if (n.targetEmployeeId === userEmpId) return true;
+        if (isSuper && n.targetRole === "supervisor") return true;
+        return false;
+      });
+
+  const coveredAnnIds = new Set(
+    filteredBase
+      .map((n) => n.announcementId || n?.meta?.announcementId)
+      .filter(Boolean)
+      .map(String)
+  );
+  const coveredSignatures = new Set(
+    filteredBase
+      .filter((n) => ["announcement", "announcements", "holiday"].includes(String(n.type || "").toLowerCase()))
+      .map((n) => `${String(n.title || "").trim().toLowerCase()}::${String(n.desc || n.message || "").trim().toLowerCase()}`)
+  );
+
+  const readAnnSet = new Set(
+    (Array.isArray(readStorageJson(READ_ANN_NOTIFS_KEY, [])) ? readStorageJson(READ_ANN_NOTIFS_KEY, []) : []).map(String)
+  );
+
+  const syntheticAnns = loadMergedAnnouncementList()
+    .filter((a) => isHrAnnouncementVisible(a))
+    .filter((a) => {
+      const idStr = String(a.id);
+      if (coveredAnnIds.has(idStr)) return false;
+      const body = String(a.description || a.message || a.content || "").trim().toLowerCase();
+      const sig = `${String(a.title || "").trim().toLowerCase()}::${body}`;
+      return !coveredSignatures.has(sig);
+    })
+    .map((a) => {
+      const notifId = `ANN_NOTIF_${a.id}`;
+      const desc = a.description || a.message || a.content || "";
+      const ts =
+        typeof a.createdAt === "number"
+          ? a.createdAt
+          : Date.parse(a.publishAt || a.createdAt || "") || 0;
+      const timeLabel =
+        a.publishDate ||
+        a.date ||
+        (typeof a.createdAt === "string" ? a.createdAt.slice(0, 10) : "") ||
+        "Announcement";
+      return {
+        id: notifId,
+        announcementId: String(a.id),
+        icon: "megaphone",
+        title: a.title || "Announcement",
+        desc,
+        time: timeLabel,
+        timestamp: ts,
+        unread: !readAnnSet.has(notifId),
+        targetEmployeeId: "all",
+        type: "announcement",
+      };
+    });
+
+  return [...filteredBase, ...syntheticAnns].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 }
 
 export function addNotification({ title, desc, icon = "bell", type = "task", targetEmployeeId = "all", targetRole, taskId }) {
@@ -185,6 +284,17 @@ export function addNotification({ title, desc, icon = "bell", type = "task", tar
 }
 
 export function markAsRead(notificationId) {
+  if (String(notificationId).startsWith("ANN_NOTIF_")) {
+    const existing = readStorageJson(READ_ANN_NOTIFS_KEY, []);
+    const next = Array.from(new Set([...(Array.isArray(existing) ? existing.map(String) : []), String(notificationId)]));
+    try {
+      localStorage.setItem(READ_ANN_NOTIFS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    saveAllNotifications(loadAllNotifications());
+    return;
+  }
   const all = loadAllNotifications();
   const updated = all.map(n => n.id === notificationId ? { ...n, unread: false } : n);
   saveAllNotifications(updated);
@@ -194,6 +304,19 @@ export function markAsRead(notificationId) {
 }
 
 export function markAllAsReadForUser(user) {
+  const userNotifs = loadNotificationsForUser(user);
+  const annIds = userNotifs
+    .filter((n) => String(n.id).startsWith("ANN_NOTIF_"))
+    .map((n) => String(n.id));
+  if (annIds.length) {
+    const existing = readStorageJson(READ_ANN_NOTIFS_KEY, []);
+    const next = Array.from(new Set([...(Array.isArray(existing) ? existing.map(String) : []), ...annIds]));
+    try {
+      localStorage.setItem(READ_ANN_NOTIFS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }
   const all = loadAllNotifications();
   const userEmpId = user?.employeeId || "";
   const updated = all.map(n => {
@@ -218,9 +341,11 @@ export function subscribeNotifications(callback) {
     callback();
   };
   window.addEventListener(EVENT_NAME, handler);
+  window.addEventListener("hrms_announcements_updated", handler);
   window.addEventListener("storage", handler);
   return () => {
     window.removeEventListener(EVENT_NAME, handler);
+    window.removeEventListener("hrms_announcements_updated", handler);
     window.removeEventListener("storage", handler);
   };
 }

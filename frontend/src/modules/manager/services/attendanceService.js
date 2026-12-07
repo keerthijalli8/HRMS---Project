@@ -69,12 +69,53 @@ function formatServerTime24(val) {
   return s;
 }
 
-function mapServerAttendanceRecord(rec) {
+function parseBreakStartMs(val, dateKey) {
+  if (!val) return Date.now();
+  const s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const parsed = Date.parse(s);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  const hhmm = formatServerTime24(s);
+  if (hhmm && dateKey) {
+    const parsed = Date.parse(`${dateKey}T${hhmm}:00+05:30`);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return Date.now();
+}
+
+function mapServerAttendanceRecord(rec, existingLocal = null) {
   if (!rec) return null;
   const dateKey = rec.workDate || rec.work_date;
   if (!dateKey) return null;
   const { date, dayOfWeek } = getTodayDisplayDate(dateKey);
   const rawMode = String(rec.workMode || rec.work_mode || 'office').toLowerCase();
+  const serverRawBreaks = Array.isArray(rec.breaks) ? rec.breaks : [];
+  const serverCompletedBreaks = serverRawBreaks
+    .filter((b) => b && b.end)
+    .map((b) => {
+      const start = formatServerTime24(b.startIso || b.start);
+      const end = formatServerTime24(b.endIso || b.end);
+      const durationMin = Number(b.durationMin || b.duration || Math.max(1, Math.round(Number(b.durationSeconds || 60) / 60)));
+      return {
+        id: b.id || `brk-${start}`,
+        start,
+        end,
+        durationMin,
+        type: b.type || 'Break',
+      };
+    });
+  const serverOpen = rec.activeBreak || serverRawBreaks.find((b) => b && !b.end) || null;
+  const serverActiveBreak = serverOpen
+    ? {
+        id: serverOpen.id || `brk-${Date.now()}`,
+        start: formatServerTime24(serverOpen.startIso || serverOpen.start),
+        type: serverOpen.type || 'Break',
+        startMs: parseBreakStartMs(serverOpen.startIso || serverOpen.start, dateKey),
+      }
+    : null;
+  const preserveLocalBreaks =
+    serverRawBreaks.length === 0 && existingLocal && existingLocal.dateKey === dateKey;
   return {
     id: rec.id,
     date,
@@ -83,12 +124,12 @@ function mapServerAttendanceRecord(rec) {
     shift: { name: 'General', startTime: '09:30', endTime: '18:30' },
     checkIn: formatServerTime24(rec.checkIn || rec.check_in),
     checkOut: formatServerTime24(rec.checkOut || rec.check_out),
-    breaks: [],
-    activeBreak: null,
+    breaks: preserveLocalBreaks ? (existingLocal.breaks || []) : serverCompletedBreaks,
+    activeBreak: preserveLocalBreaks ? (existingLocal.activeBreak || null) : serverActiveBreak,
     workMode: rawMode === 'wfh' || rawMode === 'remote' ? 'WFH' : 'Office',
     locationMismatch: false,
-    punchInGps: rec.location && Object.keys(rec.location).length ? rec.location : null,
-    punchOutGps: null,
+    punchInGps: rec.location && Object.keys(rec.location).length ? rec.location : (existingLocal?.punchInGps || null),
+    punchOutGps: existingLocal?.punchOutGps || null,
     notes: rec.notes || '',
   };
 }
@@ -154,8 +195,9 @@ export const attendanceService = {
           : `/v1/attendance?fromDate=${todayKey}&toDate=${todayKey}`;
         const res = await apiClient.get(query);
         const rows = Array.isArray(res?.data) ? res.data : [];
-        const mapped = rows.length ? mapServerAttendanceRecord(rows[0]) : null;
         const data = getStoredData();
+        const existingToday = (data.history || []).find((d) => d.dateKey === todayKey) || null;
+        const mapped = rows.length ? mapServerAttendanceRecord(rows[0], existingToday) : null;
         const others = (data.history || []).filter((d) => d.dateKey !== todayKey);
         data.history = mapped ? [mapped, ...others] : others;
         data.hasUserCheckedIn = Boolean(mapped?.checkIn);
@@ -305,6 +347,13 @@ export const attendanceService = {
 
     today.activeBreak = newBreak;
     saveStoredData(data);
+    if (hasBackendSession()) {
+      await apiClient.post('/v1/attendance/break-start', {
+        workDate: todayKey,
+        type,
+        start: new Date().toISOString(),
+      }).catch(() => {});
+    }
     return today;
   },
 
@@ -332,6 +381,14 @@ export const attendanceService = {
     today.breaks = [...(today.breaks || []), completedBreak];
     today.activeBreak = null;
     saveStoredData(data);
+    if (hasBackendSession()) {
+      const totalBreakMin = today.breaks.reduce((sum, b) => sum + Number(b.durationMin || 0), 0);
+      await apiClient.post('/v1/attendance/break-end', {
+        workDate: todayKey,
+        end: new Date().toISOString(),
+        breakMinutes: totalBreakMin,
+      }).catch(() => {});
+    }
     return today;
   },
 
@@ -413,8 +470,9 @@ export const attendanceService = {
           : `/v1/attendance?fromDate=${fromDate}&toDate=${toDate}`;
         const res = await apiClient.get(query);
         const rows = Array.isArray(res?.data) ? res.data : [];
-        const mapped = rows.map(mapServerAttendanceRecord).filter(Boolean);
         const data = getStoredData();
+        const existingByDate = new Map((data.history || []).map((d) => [d.dateKey, d]));
+        const mapped = rows.map((r) => mapServerAttendanceRecord(r, existingByDate.get(r.workDate || r.work_date))).filter(Boolean);
         const others = (data.history || []).filter((d) => !String(d.dateKey || '').startsWith(monthPrefix));
         data.history = [...mapped, ...others];
         saveStoredData(data);

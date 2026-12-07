@@ -3,27 +3,25 @@
 // Features 3-step TL/MANAGER(FINAL)/HR business logic, 48h SLA escalation, SummaryCards,
 // LeaveTabs (All | Pending | Approved | Rejected), responsive LeaveTable, LeaveDetailPanel, and ApplyLeaveModal.
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Plus,
-  RefreshCw,
   ShieldCheck,
   AlertTriangle,
-  WifiOff,
-  RotateCcw,
   Table,
   Calendar as CalendarIcon
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext.jsx';
 import { Card } from '../components/Card.jsx';
-import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
+import { PrimaryButton } from '../components/Buttons.jsx';
 import { SummaryCards } from '../components/leave/SummaryCards.jsx';
 import { LeaveTabs } from '../components/leave/LeaveTabs.jsx';
 import { LeaveTable } from '../components/leave/LeaveTable.jsx';
 import { LeaveDetailPanel } from '../components/leave/LeaveDetailPanel.jsx';
 import { ApplyLeaveModal } from '../components/leave/ApplyLeaveModal.jsx';
 import { Calendar } from '../components/Calendar.jsx';
-import { leaveService } from '../services/leaveService.js';
+import { leaveService, LEAVE_SYNC_STORAGE_KEY } from '../services/leaveService.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { getFinalStatus } from '../utils/leaveStatus.js';
 
 export function Leave() {
@@ -44,23 +42,84 @@ export function Leave() {
   const [selectedRequestId, setSelectedRequestId] = useState(null);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const prevStatusesRef = useRef(new Map());
+  const hasLoadedRef = useRef(false);
 
-  const loadDashboardData = useCallback(async ({ simulateError = false } = {}) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await leaveService.getLeaveDashboardData({ simulateError, delayMs: 400 });
-      setBalances(data.balances);
-      setRequests(data.requests);
-    } catch (err) {
-      setError(err.message || 'Unable to load leave records.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadDashboardData = useCallback(
+    async ({ simulateError = false, silent = false, notifyTransitions = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const data = await leaveService.getLeaveDashboardData({
+          simulateError,
+          delayMs: silent ? 0 : 400
+        });
+        const nextRequests = Array.isArray(data?.requests) ? data.requests : [];
+        const nextStatuses = new Map();
+        nextRequests.forEach((req) => {
+          const nextStatus = getFinalStatus(req);
+          const prevStatus = prevStatusesRef.current.get(String(req.id));
+          if (
+            hasLoadedRef.current &&
+            notifyTransitions &&
+            (prevStatus === 'Pending' || prevStatus === 'Escalated') &&
+            (nextStatus === 'Approved' || nextStatus === 'Rejected')
+          ) {
+            showToast(
+              `Your ${req.leaveType || 'leave'} request (${req.fromDate || req.startDate} to ${req.toDate || req.endDate}) was ${nextStatus.toLowerCase()}.`,
+              { variant: nextStatus === 'Approved' ? 'good' : 'bad' }
+            );
+          }
+          nextStatuses.set(String(req.id), nextStatus);
+        });
+        prevStatusesRef.current = nextStatuses;
+        hasLoadedRef.current = true;
+        setBalances(data.balances);
+        setRequests(nextRequests);
+        setError(null);
+      } catch (err) {
+        if (!silent) {
+          setError(err.message || 'Unable to load leave records.');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [showToast]
+  );
 
   useEffect(() => {
     loadDashboardData();
+
+    const refreshSilently = () => loadDashboardData({ silent: true, notifyTransitions: true });
+    const handleStorage = (e) => {
+      if (
+        !e.key ||
+        e.key === LEAVE_SYNC_STORAGE_KEY ||
+        e.key === 'hrms_leave_updated' ||
+        e.key === 'hrms_emp_leave_requests_v2' ||
+        e.key === 'hrms_emp_leave_balances_v2'
+      ) {
+        refreshSilently();
+      }
+    };
+
+    const unsubLive = subscribeLiveSync(['leaves', 'notifications', 'state'], refreshSilently);
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('hrms:leaves-updated', refreshSilently);
+    window.addEventListener('hrms_leave_updated', refreshSilently);
+
+    return () => {
+      unsubLive();
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('hrms:leaves-updated', refreshSilently);
+      window.removeEventListener('hrms_leave_updated', refreshSilently);
+    };
   }, [loadDashboardData]);
 
   // Compute dynamic counts using getFinalStatus() business rules
@@ -99,6 +158,10 @@ export function Leave() {
   }, [requests, selectedRequestId]);
 
   const handleApplySuccess = ({ newRequest, requests: updatedRequests, balances: updatedBalances }) => {
+    if (newRequest?.id) {
+      prevStatusesRef.current.set(String(newRequest.id), getFinalStatus(newRequest));
+      hasLoadedRef.current = true;
+    }
     setRequests(updatedRequests);
     setBalances(updatedBalances);
     setActiveTab('Pending');
@@ -110,6 +173,7 @@ export function Leave() {
     setIsCancelling(true);
     try {
       const result = await leaveService.cancelLeave(id);
+      prevStatusesRef.current.set(String(id), 'Cancelled');
       setRequests(result.requests);
       setBalances(result.balances);
       showToast(`Leave request ${id} cancelled and balance restored.`, { variant: 'warn' });
@@ -118,17 +182,6 @@ export function Leave() {
     } finally {
       setIsCancelling(false);
     }
-  };
-
-  const handleResetDemo = async () => {
-    setLoading(true);
-    const reset = await leaveService.resetMockData();
-    setBalances(reset.balances);
-    setRequests(reset.requests);
-    setSelectedRequestId(null);
-    setActiveTab('All');
-    setLoading(false);
-    showToast('Leave sample data reset to defaults.');
   };
 
   return (
@@ -143,36 +196,6 @@ export function Leave() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <SecondaryButton
-            size="sm"
-            onClick={() => loadDashboardData({ simulateError: false })}
-            disabled={loading}
-            title="Reload leave data"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </SecondaryButton>
-
-          <SecondaryButton
-            size="sm"
-            onClick={() => loadDashboardData({ simulateError: true })}
-            disabled={loading}
-            title="Simulate network error to test Retry button"
-          >
-            <WifiOff className="w-3.5 h-3.5 text-bad" />
-            Test Error
-          </SecondaryButton>
-
-          <SecondaryButton
-            size="sm"
-            onClick={handleResetDemo}
-            disabled={loading}
-            title="Restore original mock dataset"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset Data
-          </SecondaryButton>
-
           <PrimaryButton size="sm" onClick={() => setApplyModalOpen(true)}>
             <Plus className="w-4 h-4" />
             Apply Leave

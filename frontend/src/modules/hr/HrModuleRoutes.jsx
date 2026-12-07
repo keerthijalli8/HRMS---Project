@@ -11,6 +11,19 @@ import { Toast } from './components/Toast.jsx';
 import { ProfileProvider, useProfile } from './context/ProfileContext.jsx';
 import { AttendanceProvider } from './context/AttendanceContext.jsx';
 import { logEvent } from './services/auditService.js';
+import { subscribeLiveSync } from '../../services/liveSync.js';
+import { syncEmployeesFromApi } from './services/employeeStore.js';
+import { syncTeamFromApi } from './services/teamService.js';
+import { syncLeavesFromApi } from './services/leaveService.js';
+import { syncAttendanceServiceFromApi } from './services/attendanceService.js';
+import { syncShiftsFromApi } from './services/shiftService.js';
+import { syncTasksFromApi } from './services/taskStore.js';
+import { syncAnnouncementsFromApi } from './services/announcementService.js';
+import { syncHolidaysFromApi } from './services/holidayStore.js';
+import { syncNotificationsFromApi } from './services/notificationStore.js';
+import { syncBenefitsFromApi } from './services/benefitsService.js';
+import { syncLopFromApi } from './services/lopService.js';
+import { syncAuditEventsFromApi } from './services/auditService.js';
 import { resolveHrPath, getHrRouteKey, HR_ROUTE_LABELS } from './routes.js';
 
 // Pages & Module Views
@@ -71,6 +84,9 @@ function HrShell() {
   const [selectedCalDay, setSelectedCalDay] = useState(5);
   const [salaryUnlocked, setSalaryUnlocked] = useState(false);
   const [payslipModal, setPayslipModal] = useState(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const hamburgerRef = useRef(null);
+  const wasMobileNavOpenRef = useRef(false);
 
   const triggerToast = useCallback((msg) => {
     setToast({ message: msg, time: Date.now() });
@@ -114,7 +130,31 @@ function HrShell() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    setMobileNavOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileNavOpen) {
+      wasMobileNavOpenRef.current = true;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setMobileNavOpen(false);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
+    }
+    if (wasMobileNavOpenRef.current) {
+      wasMobileNavOpenRef.current = false;
+      hamburgerRef.current?.focus();
+    }
+    return undefined;
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     const handleNav = (e) => {
@@ -125,6 +165,58 @@ function HrShell() {
     window.addEventListener("hrms_navigate", handleNav);
     return () => window.removeEventListener("hrms_navigate", handleNav);
   }, [navigateTo]);
+
+  useEffect(() => {
+    const HR_TOPICS = [
+      "employees",
+      "departments",
+      "leaves",
+      "attendance",
+      "shifts",
+      "tasks",
+      "announcements",
+      "holidays",
+      "notifications",
+      "payroll",
+      "audit",
+      "state",
+    ];
+    syncAnnouncementsFromApi().catch(() => {});
+    syncNotificationsFromApi().catch(() => {});
+    return subscribeLiveSync(HR_TOPICS, ({ topics, reason }) => {
+      const incoming = new Set(Array.isArray(topics) ? topics : HR_TOPICS);
+      const syncAll = reason === "focus" || reason === "poll" || incoming.has("all") || incoming.has("state");
+      const ops = [];
+      if (syncAll || incoming.has("employees") || incoming.has("departments")) {
+        ops.push(syncEmployeesFromApi().catch(() => {}), syncTeamFromApi().catch(() => {}));
+      }
+      if (syncAll || incoming.has("leaves")) {
+        ops.push(syncLeavesFromApi().catch(() => {}));
+      }
+      if (syncAll || incoming.has("attendance") || incoming.has("shifts")) {
+        ops.push(syncAttendanceServiceFromApi().catch(() => {}), syncShiftsFromApi(currentUser).catch(() => {}));
+      }
+      if (syncAll || incoming.has("tasks")) {
+        ops.push(syncTasksFromApi().catch(() => {}));
+      }
+      if (syncAll || incoming.has("announcements")) {
+        ops.push(syncAnnouncementsFromApi().catch(() => {}));
+      }
+      if (syncAll || incoming.has("holidays")) {
+        ops.push(syncHolidaysFromApi().catch(() => {}));
+      }
+      if (syncAll || incoming.has("notifications")) {
+        ops.push(syncNotificationsFromApi().catch(() => {}));
+      }
+      if (syncAll || incoming.has("payroll")) {
+        ops.push(syncLopFromApi().catch(() => {}), syncBenefitsFromApi().catch(() => {}));
+      }
+      if (syncAll || incoming.has("audit")) {
+        ops.push(syncAuditEventsFromApi().catch(() => {}));
+      }
+      return Promise.allSettled(ops);
+    }, { pollIntervalMs: 25000 });
+  }, [currentUser]);
 
   const formatRouteName = (route) => {
     return HR_ROUTE_LABELS[route] || (route ? route.charAt(0).toUpperCase() + route.slice(1) : "Dashboard");
@@ -155,14 +247,16 @@ function HrShell() {
   }, [currentRoute, currentUser]);
 
   return (
-    <div className="mod-hr w-full min-h-screen text-ink flex flex-col items-start">
-      <div className="w-full max-w-[1440px] pl-0 pr-4 md:pr-6 py-2.5 flex flex-col md:flex-row gap-6">
+    <div className="mod-hr w-full min-h-[100dvh] text-ink flex flex-col items-start">
+      <div className="w-full max-w-[1440px] px-3 sm:px-4 md:pl-0 md:pr-6 py-2.5 flex flex-col md:flex-row md:gap-4 lg:gap-6">
         <Sidebar
           currentRoute={currentRoute}
           setCurrentRoute={navigateTo}
           currentUser={currentUser}
           onNavigate={navigateTo}
           onTriggerToast={triggerToast}
+          mobileOpen={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
         />
 
         <main className="flex-1 flex flex-col gap-3 min-w-0">
@@ -172,6 +266,9 @@ function HrShell() {
             onNavigate={navigateTo}
             onLogout={handleLogout}
             onTriggerToast={triggerToast}
+            navOpen={mobileNavOpen}
+            onOpenNav={() => setMobileNavOpen(true)}
+            hamburgerRef={hamburgerRef}
           />
 
           <ErrorBoundary>

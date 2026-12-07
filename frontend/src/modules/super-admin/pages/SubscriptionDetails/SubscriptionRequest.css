@@ -9,7 +9,7 @@
     radial-gradient(circle at 85% 15%, rgba(58, 42, 122, .45), transparent 35%),
     #06141c;
   color: var(--ink);
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-primary);
 }
 
 .mod-superadmin .subscription-request-card {
@@ -59,8 +59,8 @@
 
 .mod-superadmin .request-heading h1 {
   margin: 9px 0;
-  font-family: "Syne", sans-serif;
-  font-size: 28px;
+  font-family: var(--font-primary);
+  font-size: clamp(18px, 2.2vw, 24px);
 }
 
 .mod-superadmin .request-heading p,
@@ -204,7 +204,7 @@
 }
 
 .mod-superadmin .success-card h1 {
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
 }
 
 .mod-superadmin .success-card > p {

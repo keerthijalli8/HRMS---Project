@@ -5,6 +5,21 @@
 @tailwind utilities;
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-primary);
+    font-size: var(--font-base);
+  }
+
   body {
     background:
       radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
@@ -12,11 +27,25 @@
       #06141c;
     background-attachment: fixed;
     color: var(--ink);
-    font-family: var(--font-body);
+    font-weight: var(--font-weight-regular);
     min-height: 100vh;
+    min-height: 100dvh;
     margin: 0;
     padding: 0;
+    overflow-wrap: break-word;
     transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  img,
+  picture,
+  video,
+  canvas {
+    max-width: 100%;
+    height: auto;
+  }
+
+  svg {
+    max-width: 100%;
   }
 
   [data-theme="light"] body,
@@ -66,8 +95,13 @@
   }
 
   h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
+    font-family: var(--font-primary);
     text-wrap: balance;
+  }
+
+  .font-extrabold,
+  .font-black {
+    font-weight: var(--font-weight-bold) !important;
   }
 
   .tabular-nums {
@@ -288,7 +322,61 @@
   color: #ffffff;
 }
 
+@media (min-width: 1024px) {
+  :where(.mod-employee, .mod-hr, .team-lead-module, .team-lead-module-portal, .mod-manager, .mod-it, .mod-admin, .mod-superadmin) :where(table) :where(th) {
+    font-size: var(--font-md, 13px);
+    font-weight: var(--font-weight-semibold, 600);
+    padding: 12px;
+  }
+
+  :where(.mod-employee, .mod-hr, .team-lead-module, .team-lead-module-portal, .mod-manager, .mod-it, .mod-admin, .mod-superadmin) :where(table) :where(td) {
+    font-size: var(--font-md, 13px);
+    font-weight: var(--font-weight-regular, 400);
+    padding: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea,
+  :is(.mod-employee, .mod-hr, .team-lead-module, .team-lead-module-portal, .mod-manager, .mod-it, .mod-admin, .mod-superadmin) :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea
+  ) {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  :is(.mod-employee, .mod-hr, .team-lead-module, .team-lead-module-portal, .mod-manager, .mod-it, .mod-admin, .mod-superadmin) :is(
+    button:not([data-touch="compact"]),
+    [role="button"]:not([data-touch="compact"]),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select
+  ) {
+    min-height: 44px;
+  }
+
+  .mod-employee .cal-day-cell,
+  .mod-hr .cal-day-cell,
+  .mod-manager .cal-day-cell,
+  .team-lead-module .cal-day-cell {
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .kpi-tile:hover,
   .kpi-card:hover,
   button:hover {

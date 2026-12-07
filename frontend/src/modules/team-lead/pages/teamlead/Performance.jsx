@@ -410,7 +410,7 @@ const PerformanceTrendChart = ({ points }) => {
               dominantBaseline="middle"
               fill="var(--muted)"
               fontSize="11"
-              style={{ fontFamily: "'Manrope', sans-serif" }}
+              style={{ fontFamily: "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)" }}
             >
               {value}%
             </text>
@@ -438,7 +438,7 @@ const PerformanceTrendChart = ({ points }) => {
               textAnchor="middle"
               fill="var(--muted)"
               fontSize="11"
-              style={{ fontFamily: "'Manrope', sans-serif" }}
+              style={{ fontFamily: "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)" }}
             >
               {point.label.split(' ').slice(0, 2).join(' ')}
             </text>
@@ -453,7 +453,7 @@ const PerformanceTrendChart = ({ points }) => {
           fill="var(--ink)"
           fontSize="13"
           fontWeight="700"
-          style={{ fontFamily: "'Manrope', sans-serif" }}
+          style={{ fontFamily: "var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)" }}
         >
           {last.score}%
         </text>

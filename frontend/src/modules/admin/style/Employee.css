@@ -10,7 +10,7 @@
   box-sizing: border-box;
   color: var(--ink);
   background: transparent;
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-primary);
 }
 
 .mod-admin .employees-header {
@@ -59,8 +59,8 @@
 .mod-admin .employees-header h1 {
   margin: 0 0 8px;
   color: #effffb;
-  font-family: "Syne", sans-serif;
-  font-size: 28px;
+  font-family: var(--font-primary);
+  font-size: 24px;
 }
 
 .mod-admin .employees-header p {
@@ -94,7 +94,7 @@
 .mod-admin .employee-overview-heading h2 {
   margin: 0 0 7px;
   color: #effffb;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 20px;
 }
 
@@ -173,14 +173,14 @@
 
 .mod-admin .employee-role-card-content h3 {
   margin: 0 0 7px;
-  color: #effffb;
+  color: var(--ink);
   font-size: 17px;
 }
 
 .mod-admin .employee-role-card-content p {
   max-width: 360px;
   margin: 0;
-  color: #8da9a3;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -193,12 +193,13 @@
 }
 
 .mod-admin .employee-role-card-footer strong {
-  color: #effffb;
+  color: var(--ink);
   font-size: 25px;
+  font-variant-numeric: tabular-nums;
 }
 
 .mod-admin .employee-role-card-footer span {
-  color: #8da9a3;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -206,7 +207,7 @@
   position: absolute;
   right: 22px;
   bottom: 24px;
-  color: #65dcb1;
+  color: var(--accent);
   font-size: 11px;
   font-weight: 700;
 }
@@ -221,9 +222,10 @@
   gap: 17px;
   margin-top: 24px;
   padding: 22px;
-  border: 1px solid rgba(91, 220, 180, 0.18);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: rgba(48, 192, 143, 0.055);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
 }
 
 .mod-admin .employee-summary-icon {
@@ -234,24 +236,25 @@
   height: 48px;
   flex-shrink: 0;
   border-radius: 13px;
-  background: rgba(57, 213, 154, 0.14);
-  color: #65dcb1;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .mod-admin .employee-summary-card span {
-  color: #9bb5ad;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-admin .employee-summary-card h2 {
   margin: 5px 0;
-  color: #effffb;
+  color: var(--ink);
   font-size: 25px;
+  font-variant-numeric: tabular-nums;
 }
 
 .mod-admin .employee-summary-card p {
   margin: 0;
-  color: #829e95;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -293,7 +296,7 @@
 .mod-admin .employee-details-top h2 {
   margin: 0 0 8px;
   color: #effffb;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 23px;
 }
 
@@ -628,7 +631,7 @@
 .mod-admin .employee-modal-header h2 {
   margin: 8px 0 0;
   color: #effffb;
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 21px;
 }
 

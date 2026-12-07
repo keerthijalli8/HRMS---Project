@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Icon } from './Icon.jsx';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { syncEmployeesFromApi } from '../services/employeeStore.js';
 
 const INITIAL_EMPLOYEES = [
@@ -74,30 +75,44 @@ export function EmployeeManagement({ onTriggerToast }) {
   }, [employees]);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return undefined;
     let active = true;
-    apiClient
-      .get('/v1/employees')
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        setEmployees(
-          res.data.map((e) => ({
-            id: e.id,
-            name: e.name,
-            email: e.work_email || e.email || '',
-            phone: e.phone || e.profile?.mobile || '',
-            role: e.designation || e.role || 'Employee',
-            department: e.department || 'Engineering',
-            employmentType: e.profile?.type || 'Full-Time',
-            joinDate: e.joining_date || '',
-            status: e.is_active === 0 ? 'Inactive' : (e.profile?.status || 'Active'),
-            manager: e.profile?.mgr || '',
-          }))
-        );
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncEmployees = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith('hrms-test-only:')) {
+        try {
+          const saved = localStorage.getItem('nexora_employees');
+          if (active && saved) setEmployees(JSON.parse(saved));
+        } catch {}
+        return Promise.resolve();
+      }
+      return apiClient
+        .get('/v1/employees')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          setEmployees(
+            res.data.map((e) => ({
+              id: e.id,
+              name: e.name,
+              email: e.work_email || e.email || '',
+              phone: e.phone || e.profile?.mobile || '',
+              role: e.designation || e.role || 'Employee',
+              department: e.department || 'Engineering',
+              employmentType: e.profile?.type || 'Full-Time',
+              joinDate: e.joining_date || '',
+              status: e.is_active === 0 ? 'Inactive' : (e.profile?.status || 'Active'),
+              manager: e.profile?.mgr || '',
+            }))
+          );
+        })
+        .catch(() => {});
+    };
+
+    syncEmployees();
+    const unsub = subscribeLiveSync(['employees', 'departments', 'state'], syncEmployees);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const handleOpenAdd = () => {
@@ -160,7 +175,7 @@ export function EmployeeManagement({ onTriggerToast }) {
             },
           });
         }
-        syncEmployeesFromApi().catch(() => {});
+        syncEmployeesFromApi().catch(() => { });
         onTriggerToast?.(editingId ? `Updated ${formData.name} in PostgreSQL.` : `Created ${formData.name} in PostgreSQL.`);
       } catch (err) {
         onTriggerToast?.(err?.message || 'Unable to save employee to PostgreSQL.');
@@ -233,9 +248,8 @@ export function EmployeeManagement({ onTriggerToast }) {
                     {emp.manager || <span className="text-muted/50 italic">Not Assigned</span>}
                   </td>
                   <td className="p-4">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${
-                      emp.status === 'Active' ? 'bg-emerald-500/10 text-good border border-emerald-500/20' : 'bg-amber-500/10 text-warn border border-amber-500/20'
-                    }`}>
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${emp.status === 'Active' ? 'bg-emerald-500/10 text-good border border-emerald-500/20' : 'bg-amber-500/10 text-warn border border-amber-500/20'
+                      }`}>
                       {emp.status}
                     </span>
                   </td>

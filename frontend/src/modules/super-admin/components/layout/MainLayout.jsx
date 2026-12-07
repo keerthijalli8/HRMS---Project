@@ -1,6 +1,6 @@
 
-import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useNavigation } from "../../context/NavigationContext";
@@ -9,10 +9,40 @@ import { SAVE_SUCCESS_EVENT } from "../../utils/saveNavigation";
 import { SUPERADMIN_PAGE_NAMES } from "../../routes";
 
 export default function MainLayout() {
+  const location = useLocation();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const hamburgerRef = useRef(null);
+  const wasOpenRef = useRef(false);
   const { setActivePage } = useNavigation();
   const [saveToast, setSaveToast] = useState("");
   const pageNames = SUPERADMIN_PAGE_NAMES;
+
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileSidebarOpen) {
+      wasOpenRef.current = true;
+      document.body.style.overflow = "hidden";
+      const handleKeyDown = (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setMobileSidebarOpen(false);
+        }
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+        document.body.style.overflow = "";
+      };
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      hamburgerRef.current?.focus();
+    }
+    return undefined;
+  }, [mobileSidebarOpen]);
 
   useEffect(() => {
     const handleSaveSuccess = (event) => {
@@ -24,10 +54,10 @@ export default function MainLayout() {
     return () => window.removeEventListener(SAVE_SUCCESS_EVENT, handleSaveSuccess);
   }, []);
 
-  // Close the mobile drawer whenever the viewport enters desktop mode.
+  // Close the mobile drawer whenever the viewport enters tablet/desktop mode.
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth > 900) {
+      if (window.innerWidth >= 768) {
         setMobileSidebarOpen(false);
       }
     };
@@ -68,11 +98,18 @@ export default function MainLayout() {
           mobileSidebarOpen ? "mobile-sidebar-open" : ""
         }`}
       >
-        <Sidebar />
+        <Sidebar
+          mobileOpen={mobileSidebarOpen}
+          onClose={() => setMobileSidebarOpen(false)}
+        />
       </div>
 
       <main className="main-area">
-        <Topbar onMenuClick={() => setMobileSidebarOpen(true)} />
+        <Topbar
+          onMenuClick={() => setMobileSidebarOpen(true)}
+          mobileOpen={mobileSidebarOpen}
+          hamburgerRef={hamburgerRef}
+        />
 
         <div className="page-content" onClick={handlePageClick}>
           {saveToast && <div className="global-save-toast" role="status">{saveToast}</div>}

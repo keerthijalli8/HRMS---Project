@@ -21,6 +21,7 @@ import { Table } from '../components/Table.jsx';
 import { Drawer } from '../components/Drawer.jsx';
 import { FileUploader } from '../components/FileUploader.jsx';
 import { documentService } from '../services/documentService.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { formatDate } from '../utils/format.js';
 
 const CATEGORIES = ['All', 'Identity', 'Employment', 'Education', 'Policies', 'Payroll tax'];
@@ -39,6 +40,7 @@ export function Documents() {
 
   useEffect(() => {
     loadDocs();
+    return subscribeLiveSync(['documents', 'employees', 'state'], loadDocs);
   }, []);
 
   const handleUpload = async (fileData) => {

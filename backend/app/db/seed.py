@@ -133,6 +133,53 @@ def seed_database(db: Session | None = None) -> None:
                 ]
             )
 
+        session.flush()
+        canonical_accounts = [
+            ("EMP-1187", "usr-1", "Lokesh Kumar Duba", "lokeshkumarduba123@gmail.com", "Engineering", "Frontend Developer", "EMPLOYEE", "Duba@2003"),
+            ("MGR-1042", "usr-2", "Priya Nair", "priya.nair@company.in", "Engineering", "Engineering Manager", "MANAGER", "Employee@123"),
+            ("HR-1001", "usr-3", "Rohit Verma", "hr.admin@company.in", "Human Resources", "HR Operations Lead", "HR_ADMIN", "Admin@123"),
+            ("SA-1001", "usr-sa-1", "Super Admin", "sa@company.in", "Platform Operations", "Platform Super Administrator", "SUPER_ADMIN", "Super@123"),
+            ("ADM-1001", "usr-adm-1", "Organization Admin", "admin@company.in", "Administration", "Organization Administrator", "ADMIN", "Admin@123"),
+            ("IT-1001", "usr-it-1", "IT Administrator", "itadmin@company.in", "IT Infrastructure", "IT Systems Lead", "IT_ADMIN", "ITAdmin@123"),
+            ("HR-1002", "usr-hr-2", "HR Manager", "hr@company.in", "Human Resources", "HR Lead", "HR", "HR@123"),
+            ("MGR-1043", "usr-mgr-2", "Department Manager", "manager@company.in", "Engineering", "Engineering Manager", "MANAGER", "Manager@123"),
+            ("TL-1001", "usr-tl-1", "Team Lead", "tl@company.in", "Engineering", "Tech Lead", "TEAM_LEAD", "TL@123"),
+            ("EMP-1002", "usr-emp-2", "Employee User", "employee@company.in", "Engineering", "Software Engineer", "EMPLOYEE", "Employee@123"),
+        ]
+        for emp_id, usr_id, emp_name, emp_email, emp_dept, emp_desig, emp_role, emp_pwd in canonical_accounts:
+            existing_emp = session.get(Employee, emp_id) or session.scalars(
+                select(Employee).where(func.lower(Employee.work_email) == emp_email.lower())
+            ).first()
+            if not existing_emp:
+                session.add(
+                    Employee(
+                        id=emp_id,
+                        name=emp_name,
+                        work_email=emp_email,
+                        department=emp_dept,
+                        designation=emp_desig,
+                        role=emp_role,
+                        work_mode="office",
+                        joining_date="2024-01-15",
+                        is_active=1,
+                    )
+                )
+            existing_usr = session.get(UserAccount, usr_id) or session.scalars(
+                select(UserAccount).where(func.lower(UserAccount.email) == emp_email.lower())
+            ).first()
+            if not existing_usr:
+                target_emp_id = existing_emp.id if existing_emp else emp_id
+                session.add(
+                    UserAccount(
+                        id=usr_id,
+                        employee_id=target_emp_id,
+                        email=emp_email,
+                        password_hash=_hash_password(emp_pwd),
+                        role=emp_role,
+                        is_locked=0,
+                    )
+                )
+
         dept_count = session.scalar(select(func.count()).select_from(Department)) or 0
         if dept_count == 0:
             session.add_all(

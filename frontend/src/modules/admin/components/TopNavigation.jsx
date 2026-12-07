@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell, BriefcaseBusiness, Building2, CalendarDays, ChevronDown, Clock3,
-  FileText, HelpCircle, KeyRound, Megaphone, Search, Settings, User, Users, X,
+  FileText, HelpCircle, KeyRound, Megaphone, Menu, Search, Settings, User, Users, X,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
@@ -98,7 +98,7 @@ function getAdminPageTitle(pathname) {
   return match ? match[1] : "Overview";
 }
 
-export default function TopNavigation() {
+export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user: authUser } = useAuth();
@@ -238,66 +238,93 @@ export default function TopNavigation() {
 
   return (
     <header className="overview-topnav" ref={rootRef}>
-      {!isAttendancePage && <h1 className="topnav-page-title">{pageTitle}</h1>}
-      <div className={`topnav-search${mobileSearchOpen ? " is-mobile-open" : ""}`}>
-        {isSearching ? <span className="global-search-spinner" aria-label="Searching" /> : <Search size={15} aria-hidden="true" />}
-        <input
-          ref={searchInputRef}
-          type="text"
-          value={query}
-          onChange={(event) => updateQuery(event.target.value)}
-          onFocus={() => query.trim() && setIsSearchOpen(true)}
-          onKeyDown={handleSearchKeyDown}
-          placeholder="Search modules..."
-          aria-label="Search all admin records"
-          aria-expanded={isSearchOpen}
-          aria-controls="global-search-results"
-        />
-        {query ? (
-          <button type="button" className="topnav-search-clear" aria-label="Clear search" onClick={() => {
-            updateQuery("");
-            searchInputRef.current?.focus();
-          }}><X size={15} /></button>
-        ) : (
-          <kbd className="topnav-search-kbd">Ctrl + K</kbd>
-        )}
-        {isSearchOpen && <div className="global-search-dropdown" id="global-search-results">
-          {searchError ? <p className="global-search-empty" role="alert">{searchError}</p>
-            : !results.length ? <p className="global-search-empty">No matching records found.</p>
-              : groups.map((group) => {
-                const Icon = CATEGORY_ICONS[group.category] || Search;
-                return <section className="global-search-group" key={group.category}>
-                  <h3><Icon size={14} />{group.category}</h3>
-                  {group.items.map((result) => {
-                    const index = results.findIndex((item) => item.id === result.id);
-                    return <button type="button" className={`global-search-result${activeResult === index ? " is-active" : ""}`} key={result.id} onMouseEnter={() => setActiveResult(index)} onClick={() => openResult(result)}>
-                      <span className="global-search-result-copy">
-                        <strong><Highlight text={result.label} query={query.trim()} /></strong>
-                        <small><Highlight text={result.description} query={query.trim()} /></small>
-                      </span>
-                      <span className="global-search-result-meta">{result.status ? <em>{result.status}</em> : null}<span>{result.category === "Employees" ? "View Employee" : "View"}</span></span>
-                    </button>;
-                  })}
-                </section>;
-              })}
-        </div>}
-      </div>
-      <button type="button" className="topnav-mobile-search-button" aria-label="Open search" onClick={() => {
-        setMobileSearchOpen((open) => !open);
-        window.setTimeout(() => searchInputRef.current?.focus(), 0);
-      }}><Search size={19} /></button>
+      <button
+        ref={hamburgerRef}
+        type="button"
+        data-touch="compact"
+        className="topnav-mobile-menu-btn"
+        aria-label="Open navigation menu"
+        aria-expanded={navOpen}
+        aria-controls="admin-nav-sidebar"
+        onClick={() => onOpenNav?.()}
+      >
+        <Menu size={20} />
+      </button>
+      <h1 className="topnav-page-title">{pageTitle}</h1>
       <div className="topnav-actions">
         <div className="topnav-switcher-wrap">
           <DashboardSwitcher />
         </div>
+        <div className={`topnav-search${mobileSearchOpen ? " is-mobile-open" : ""}`}>
+          {isSearching ? <span className="global-search-spinner" aria-label="Searching" /> : <Search size={14} aria-hidden="true" />}
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={query}
+            onChange={(event) => updateQuery(event.target.value)}
+            onFocus={() => query.trim() && setIsSearchOpen(true)}
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Search modules..."
+            aria-label="Search all admin records"
+            aria-expanded={isSearchOpen}
+            aria-controls="global-search-results"
+          />
+          {query ? (
+            <button type="button" className="topnav-search-clear" aria-label="Clear search" onClick={() => {
+              updateQuery("");
+              searchInputRef.current?.focus();
+            }}><X size={14} /></button>
+          ) : (
+            <kbd className="topnav-search-kbd">Ctrl K</kbd>
+          )}
+          {mobileSearchOpen && (
+            <button
+              type="button"
+              className="topnav-mobile-search-close"
+              aria-label="Close search"
+              onClick={() => {
+                setIsSearchOpen(false);
+                setMobileSearchOpen(false);
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+          {isSearchOpen && <div className="global-search-dropdown" id="global-search-results">
+            {searchError ? <p className="global-search-empty" role="alert">{searchError}</p>
+              : !results.length ? <p className="global-search-empty">No matching records found.</p>
+                : groups.map((group) => {
+                  const Icon = CATEGORY_ICONS[group.category] || Search;
+                  return <section className="global-search-group" key={group.category}>
+                    <h3><Icon size={14} />{group.category}</h3>
+                    {group.items.map((result) => {
+                      const index = results.findIndex((item) => item.id === result.id);
+                      return <button type="button" className={`global-search-result${activeResult === index ? " is-active" : ""}`} key={result.id} onMouseEnter={() => setActiveResult(index)} onClick={() => openResult(result)}>
+                        <span className="global-search-result-copy">
+                          <strong><Highlight text={result.label} query={query.trim()} /></strong>
+                          <small><Highlight text={result.description} query={query.trim()} /></small>
+                        </span>
+                        <span className="global-search-result-meta">{result.status ? <em>{result.status}</em> : null}<span>{result.category === "Employees" ? "View Employee" : "View"}</span></span>
+                      </button>;
+                    })}
+                  </section>;
+                })}
+          </div>}
+        </div>
+        <button type="button" data-touch="compact" className="topnav-mobile-search-button" aria-label="Open search" onClick={() => {
+          setMobileSearchOpen((open) => !open);
+          window.setTimeout(() => searchInputRef.current?.focus(), 0);
+        }}><Search size={16} /></button>
         <div className="topnav-popover-anchor">
-          <button type="button" className={`topnav-icon-button${isNotificationOpen ? " is-open" : ""}`} aria-label={`Notifications, ${notifications.unreadCount} unread`} aria-expanded={isNotificationOpen} onClick={() => {
+          <button type="button" data-touch="compact" className={`topnav-icon-button${isNotificationOpen ? " is-open" : ""}`} aria-label={`Notifications, ${notifications.unreadCount} unread`} aria-expanded={isNotificationOpen} onClick={() => {
             setIsNotificationOpen((open) => !open);
             setIsProfileOpen(false);
             setIsSearchOpen(false);
           }}>
             <Bell size={19} />
-            {notifications.unreadCount > 0 && <span className="topnav-notification-count">{notifications.unreadCount > 99 ? "99+" : notifications.unreadCount}</span>}
+            <span className={`topnav-notification-count${notifications.unreadCount === 0 ? " is-zero" : ""}`}>
+              {notifications.unreadCount > 99 ? "99+" : notifications.unreadCount}
+            </span>
           </button>
           {isNotificationOpen && <section className="topnav-popover topnav-notification-popover" aria-label="Notifications">
             <div className="topnav-popover-heading">
@@ -319,7 +346,7 @@ export default function TopNavigation() {
           </section>}
         </div>
         <div className="topnav-popover-anchor">
-          <button type="button" className="topnav-profile-button" aria-label={`Profile menu for ${profileName}`} title={profileName} aria-expanded={isProfileOpen} onClick={() => {
+          <button type="button" data-touch="compact" className="topnav-profile-button" aria-label={`Profile menu for ${profileName}`} title={profileName} aria-expanded={isProfileOpen} onClick={() => {
             setIsProfileOpen((open) => !open);
             setIsNotificationOpen(false);
             setIsSearchOpen(false);
@@ -328,13 +355,16 @@ export default function TopNavigation() {
           </button>
           {isProfileOpen && <nav className="topnav-popover topnav-profile-menu" aria-label="Admin profile menu">
             <div className="topnav-profile-header">
-              <strong>{profileName}</strong>
-              <small>{authUser?.email || profile.email || "admin@company.in"}</small>
+              <span className="topnav-profile-avatar">{profile.photo ? <img src={profile.photo} alt="" /> : initials}</span>
+              <div className="topnav-profile-meta">
+                <strong>{profileName}</strong>
+                <small>{profile.role || profile.designation || authUser?.email || "Administrator"}</small>
+              </div>
             </div>
-            <Link to="/admin/settings?tab=Profile" onClick={() => setIsProfileOpen(false)}><User size={14} /><span>My Profile</span></Link>
-            <Link to="/admin/settings" onClick={() => setIsProfileOpen(false)}><Settings size={14} /><span>Account Settings</span></Link>
-            <Link to="/admin/settings?tab=Security" onClick={() => setIsProfileOpen(false)}><KeyRound size={14} /><span>Change Password</span></Link>
-            <Link to="/admin/support" onClick={() => setIsProfileOpen(false)}><HelpCircle size={14} /><span>Help &amp; Support</span></Link>
+            <Link to="/admin/settings?tab=Profile" onClick={() => setIsProfileOpen(false)}><User size={15} /><span>My profile</span></Link>
+            <Link to="/admin/settings" onClick={() => setIsProfileOpen(false)}><Settings size={15} /><span>Settings</span></Link>
+            <Link to="/admin/settings?tab=Security" onClick={() => setIsProfileOpen(false)}><KeyRound size={15} /><span>Change password</span></Link>
+            <Link to="/admin/support" onClick={() => setIsProfileOpen(false)}><HelpCircle size={15} /><span>Help &amp; support</span></Link>
             <div className="topnav-profile-divider" />
             <LogoutButton className="topnav-profile-logout" />
           </nav>}

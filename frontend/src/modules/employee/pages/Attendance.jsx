@@ -39,6 +39,7 @@ import { LocationMap } from '../components/LocationMap.jsx';
 import { CheckOutDrawer } from '../components/CheckOutDrawer.jsx';
 import { ATTENDANCE_RULES } from '../config/attendanceRules.js';
 import { attendanceService } from '../services/attendanceService.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { timeToMinutes, timeToSeconds } from '../utils/attendanceEngine.js';
 import { formatDuration, formatDurationWithSeconds, formatTime12, formatDate } from '../utils/format.js';
 import { formatCoordinates, formatDistance, getDeviceGPSLocation, openPunchInGoogleMaps } from '../utils/geo.js';
@@ -109,27 +110,37 @@ export function Attendance() {
     if (!user?.employeeId) {
       setHistoryData([]);
       setRegularisations([]);
-      return;
+      return undefined;
     }
-    attendanceService.getHistory().then(setHistoryData);
-    attendanceService.getRegularisations().then(setRegularisations);
-    const token = getStoredToken();
-    if (token && !token.startsWith('hrms-test-only:')) {
-      apiClient.get('/v1/holidays').then((res) => {
-        if (Array.isArray(res?.data)) {
-          setHolidaysData(res.data.map((h) => ({
-            id: h.id,
-            name: h.title || h.name,
-            festivalName: h.title || h.festivalName || h.name,
-            date: h.holidayDate || h.date,
-            type: h.category || h.type || 'Public',
-          })));
-        }
-      }).catch(() => {});
-      leaveService.getRequests().then((reqs) => {
-        if (Array.isArray(reqs)) setLeaveEntries(reqs);
-      }).catch(() => {});
-    }
+    let active = true;
+    const syncAttendanceView = () => {
+      attendanceService.getHistory().then((res) => { if (active) setHistoryData(res); });
+      attendanceService.getRegularisations().then((res) => { if (active) setRegularisations(res); });
+      const token = getStoredToken();
+      if (token && !token.startsWith('hrms-test-only:')) {
+        apiClient.get('/v1/holidays').then((res) => {
+          if (active && Array.isArray(res?.data)) {
+            setHolidaysData(res.data.map((h) => ({
+              id: h.id,
+              name: h.title || h.name,
+              festivalName: h.title || h.festivalName || h.name,
+              date: h.holidayDate || h.date,
+              type: h.category || h.type || 'Public',
+            })));
+          }
+        }).catch(() => {});
+        leaveService.getRequests().then((reqs) => {
+          if (active && Array.isArray(reqs)) setLeaveEntries(reqs);
+        }).catch(() => {});
+      }
+    };
+
+    syncAttendanceView();
+    const unsub = subscribeLiveSync(['attendance', 'leaves', 'holidays', 'shifts', 'state'], syncAttendanceView);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [todayData, user?.employeeId]);
 
   const handleWorkModeChange = async (mode) => {
@@ -267,7 +278,7 @@ export function Attendance() {
     <div className="space-y-6">
       {/* Sub-Navigation Tabs */}
       <div className="flex items-center justify-between gap-3 border-b border-line/40 pb-2 flex-wrap">
-        <div className="flex items-center gap-1.5 p-1 rounded-full bg-surface2/60 border border-line">
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl sm:rounded-full bg-surface2/60 border border-line flex-wrap max-w-full">
           {[
             { id: 'today', label: "Today's Punch" },
             { id: 'breaks', label: `Breaks (${todayBreaks.length})` },
@@ -304,19 +315,19 @@ export function Attendance() {
       {activeTab === 'today' && (
         <div className="module-grid">
           {/* Main Today Punch Card (col-span-full) */}
-          <div className="col-span-full glass-card p-6 md:p-8 space-y-6">
-            <div className="flex items-center justify-between flex-wrap gap-4 border-b border-line/40 pb-4">
-              <div>
+          <div className="col-span-full glass-card p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
+            <div className="flex items-center justify-between flex-wrap gap-3 sm:gap-4 border-b border-line/40 pb-4">
+              <div className="min-w-0">
                 <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted block font-mono">
                   ACTIVE SHIFT · GENERAL (9:30 AM – 6:30 PM IST)
                 </span>
-                <h2 className="font-display font-bold text-2xl text-ink mt-0.5">
+                <h2 className="font-display font-bold text-[clamp(18px,2vw,24px)] text-ink mt-0.5">
                   {formatDate(nowDate, { includeWeekday: true })}
                 </h2>
               </div>
 
               {/* Work Mode Selector */}
-              <div className="flex items-center gap-2 bg-surface2/70 p-1.5 rounded-tpl border border-line">
+              <div className="flex items-center gap-1.5 sm:gap-2 bg-surface2/70 p-1.5 rounded-2xl sm:rounded-tpl border border-line flex-wrap max-w-full">
                 <span className="text-[12px] text-muted px-2 font-medium">Mode:</span>
                 {ATTENDANCE_RULES.workModes.map(m => (
                   <button
@@ -335,10 +346,10 @@ export function Attendance() {
             </div>
 
             {/* Live Clock & Working Hours Hero */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center p-6 rounded-tpl bg-surface2/40 border border-line">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center p-4 sm:p-6 rounded-tpl bg-surface2/40 border border-line">
               <div className="space-y-1">
                 <span className="text-[12px] text-muted block">Live System Time</span>
-                <div className="font-display font-bold text-3xl text-ink tabular-nums tracking-tight">
+                <div className="font-display font-bold text-[clamp(22px,3vw,30px)] text-ink tabular-nums tracking-tight">
                   {formatTime12(nowDate)}
                 </div>
                 <span className="text-[11px] text-muted/80 font-mono">
@@ -346,11 +357,11 @@ export function Attendance() {
                 </span>
               </div>
 
-              <div className="space-y-1 text-center md:border-x md:border-line/40 px-4">
+              <div className="space-y-1 text-center md:border-x md:border-line/40 px-2 sm:px-4">
                 <span className="text-[12px] text-muted block">
                   {activeBreak ? 'Net Working Hours Today (Paused)' : 'Net Working Hours Today'}
                 </span>
-                <div className={`font-display font-bold text-3xl lg:text-4xl font-mono tabular-nums tracking-tight ${activeBreak ? 'text-warn' : 'text-accent'}`}>
+                <div className={`font-display font-bold text-[clamp(22px,3.2vw,36px)] font-mono tabular-nums tracking-tight ${activeBreak ? 'text-warn' : 'text-accent'}`}>
                   {formatDurationWithSeconds(evaluation.netSeconds)}
                 </div>
                 <StatusPill status={evaluation.statusColor} label={evaluation.label} />
@@ -377,7 +388,7 @@ export function Attendance() {
             </div>
 
             {/* Detailed Hours Breakdown Strip: Check-in, Gross, Break Duration, Net */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-0.5">
                 <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">Check-In</span>
                 <span className="font-mono text-ink text-[15px] font-bold tabular-nums">
@@ -546,7 +557,7 @@ export function Attendance() {
           </div>
 
           {/* PUNCH GPS LOCATION & GEOFENCE MAPPING CARD */}
-          <div className="col-span-full glass-card p-6 space-y-4">
+          <div className="col-span-full glass-card p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2 border-b border-line/40 pb-3">
               <div>
                 <h3 className="font-display font-bold text-lg text-ink flex items-center gap-2">
@@ -558,7 +569,7 @@ export function Attendance() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <SecondaryButton
                   size="sm"
                   onClick={handleRecalibrateGPS}
@@ -674,7 +685,7 @@ export function Attendance() {
                   End {activeBreak.type} Break ({formatDurationWithSeconds(activeBreakElapsedSeconds)})
                 </SecondaryButton>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <SecondaryButton
                     size="sm"
                     onClick={() => startBreak('Tea')}
@@ -894,8 +905,8 @@ export function Attendance() {
       {activeTab === 'history' && (
         <div className="space-y-4">
           {/* Filter Bar & View Toggle */}
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] scrollbar-none">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] scrollbar-none max-w-full">
               {[
                 { id: 'all', label: 'All Days' },
                 { id: 'late', label: 'Late' },
@@ -919,7 +930,7 @@ export function Attendance() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center rounded-full border border-line bg-surface2/60 p-0.5 text-[11px]">
                 <button
                   onClick={() => setHistoryView('table')}
@@ -1055,7 +1066,7 @@ export function Attendance() {
                               : 'Outside Zone';
                       return (
                         <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <Tag color={tagColor}>{tagLabel}</Tag>
                             <button
                               type="button"
@@ -1266,7 +1277,7 @@ export function Attendance() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-muted text-xs mb-1 font-medium">Corrected In (HH:MM:SS)</label>
               <input

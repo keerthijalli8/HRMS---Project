@@ -36,8 +36,8 @@
 
 .mod-superadmin .tenant-heading h1 {
   margin: 8px 0 6px;
-  font-family: "Syne", sans-serif;
-  font-size: 27px;
+  font-family: var(--font-primary);
+  font-size: clamp(18px, 2.2vw, 24px);
   font-weight: 700;
 }
 
@@ -237,7 +237,7 @@
 .mod-superadmin .tenant-stat-card h2 {
   margin: 0;
   color: var(--ink);
-  font-family: "Syne", sans-serif;
+  font-family: var(--font-primary);
   font-size: 24px;
   font-weight: 700;
 }
@@ -263,8 +263,8 @@
 
 .mod-superadmin .tenant-table-header h2 {
   margin: 0 0 6px;
-  font-family: "Syne", sans-serif;
-  font-size: 17px;
+  font-family: var(--font-primary);
+  font-size: 18px;
 }
 
 .mod-superadmin .tenant-table-header p {
@@ -722,8 +722,8 @@
 
 .mod-superadmin .tenant-modal-header h2 {
   margin: 8px 0 5px;
-  font-family: "Syne", sans-serif;
-  font-size: 22px;
+  font-family: var(--font-primary);
+  font-size: clamp(22px, 2.2vw, 30px);
 }
 
 .mod-superadmin .tenant-modal-header p {

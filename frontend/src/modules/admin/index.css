@@ -13,9 +13,9 @@
   --warn: #fcd34d;
   --bad: #fda4af;
   --info: #93c5fd;
-  --font-display: "Syne", sans-serif;
-  --font-body: "Manrope", sans-serif;
-  --font-data: "Manrope", sans-serif;
+  --font-display: var(--font-primary);
+  --font-body: var(--font-primary);
+  --font-data: var(--font-primary);
   --radius: 22px;
   --pad: 20px;
   --gap: 14px;

@@ -22,10 +22,11 @@ import {
 
 import "../style/Dashboard.css";
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { readAdminProfile } from "../services/adminProfile";
 import { readAuditLog, recordAuditEvent, syncAuditLogFromApi } from "../services/auditLog";
 import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
-import { punchInToApi, punchOutToApi, readAttendanceRecord, readAttendanceRecords, saveAttendanceRecord, syncAttendanceRecordsFromApi } from "../services/attendanceRecords";
+import { punchInToApi, punchOutToApi, startBreakToApi, endBreakToApi, readAttendanceRecord, readAttendanceRecords, saveAttendanceRecord, syncAttendanceRecordsFromApi } from "../services/attendanceRecords";
 import { captureAttendanceLocation } from "../services/attendanceLocation";
 import {
   formatAttendanceTime,
@@ -224,23 +225,39 @@ function Dashboard() {
   const [isCapturingLocation, setIsCapturingLocation] = useState(false);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:")) {
-      Promise.all([
-        syncEmployeeRecordsFromApi().then((list) => { if (Array.isArray(list)) setEmployeeRoleRecords(list); }),
-        syncAttendanceRecordsFromApi().then((list) => { if (Array.isArray(list)) setAttendanceHistory(list); }),
-        syncAuditLogFromApi().then((list) => { if (Array.isArray(list)) setAuditLogs(list); }),
-        apiClient.get("/v1/leaves").then((res) => { if (Array.isArray(res?.data)) setDbLeaveRequests(res.data); }).catch(() => {}),
-        apiClient.get("/v1/performance").then((res) => { if (Array.isArray(res?.data)) setDbPerfReviews(res.data); }).catch(() => {}),
-      ]).catch(() => {});
-    }
+    let active = true;
     const loadSettings = () => setAttendanceSettings(readAttendanceSettings());
     const loadRecords = () => setAttendanceHistory(readAttendanceRecords());
     const loadEmployees = () => setEmployeeRoleRecords(readEmployeeRecords());
+    const syncDashboardFromServer = () => {
+      const token = getStoredToken();
+      if (token && !token.startsWith("hrms-test-only:")) {
+        return Promise.all([
+          syncEmployeeRecordsFromApi().then((list) => { if (active && Array.isArray(list)) setEmployeeRoleRecords(list); }),
+          syncAttendanceRecordsFromApi().then((list) => { if (active && Array.isArray(list)) setAttendanceHistory(list); }),
+          syncAuditLogFromApi().then((list) => { if (active && Array.isArray(list)) setAuditLogs(list); }),
+          apiClient.get("/v1/leaves").then((res) => { if (active && Array.isArray(res?.data)) setDbLeaveRequests(res.data); }).catch(() => {}),
+          apiClient.get("/v1/performance").then((res) => { if (active && Array.isArray(res?.data)) setDbPerfReviews(res.data); }).catch(() => {}),
+        ]).catch(() => {});
+      }
+      loadSettings();
+      loadRecords();
+      loadEmployees();
+      setAuditLogs(readAuditLog());
+      return Promise.resolve();
+    };
+
+    syncDashboardFromServer();
+    const unsubSync = subscribeLiveSync(
+      ["employees", "attendance", "leaves", "performance", "audit", "settings", "state"],
+      syncDashboardFromServer
+    );
     window.addEventListener("hrms-attendance-settings-updated", loadSettings);
     window.addEventListener("hrms-attendance-updated", loadRecords);
     window.addEventListener("hrms-employees-updated", loadEmployees);
     return () => {
+      active = false;
+      unsubSync();
       window.removeEventListener("hrms-attendance-settings-updated", loadSettings);
       window.removeEventListener("hrms-attendance-updated", loadRecords);
       window.removeEventListener("hrms-employees-updated", loadEmployees);
@@ -497,6 +514,12 @@ function Dashboard() {
       activeBreakReason: reason,
     };
     try {
+      await startBreakToApi({
+        workDate: attendanceDate,
+        type: "Break",
+        reason,
+        start: timestamp,
+      }).catch(() => {});
       saveAttendanceRecord(next);
       setSession(next);
       setShowBreakReasonModal(false);
@@ -521,7 +544,7 @@ function Dashboard() {
     await completeCheckOut(reason);
   };
 
-  const handleEndBreak = () => {
+  const handleEndBreak = async () => {
     if (!isOnBreak || attendanceMutationInProgress.current) return;
     attendanceMutationInProgress.current = true;
     setIsSubmittingAttendance(true);
@@ -541,6 +564,14 @@ function Dashboard() {
       activeBreakReason: "",
     };
     try {
+      const totalBreakMinutes = Math.round(
+        next.breaks.reduce((sum, item) => sum + Number(item.durationMs || 0), 0) / 60000
+      );
+      await endBreakToApi({
+        workDate: attendanceDate,
+        end,
+        breakMinutes: totalBreakMinutes,
+      }).catch(() => {});
       saveAttendanceRecord(next);
       setSession(next);
       setAttendanceFeedback("Your break has ended. Work resumed.");
@@ -790,7 +821,7 @@ function Dashboard() {
   const renderBlockContent = (block) => {
     if (block.kind === "usage") {
       const max = Math.max(...departmentUsageRows.map((row) => row.value), 1);
-      return <><div className="dashboard-detail-stat-row"><span>Employees</span><strong>{totalEmployees}</strong><span>Present today</span><strong>{presentEmployees.length}</strong><span>Attendance rate</span><strong>{totalEmployees ? `${Math.round((presentEmployees.length / totalEmployees) * 100)}%` : "0%"}</strong></div><div className="dashboard-detail-bars">{departmentUsageRows.slice(0, 5).map((row) => <span key={row.label}><small>{row.label}</small><i><b style={{ width: `${(row.value / max) * 100}%` }} /></i><strong>{row.value}</strong></span>)}</div></>;
+      return <><div className="dashboard-detail-stat-row"><div><span>Employees</span><strong>{totalEmployees}</strong></div><div><span>Present today</span><strong>{presentEmployees.length}</strong></div><div><span>Attendance rate</span><strong>{totalEmployees ? `${Math.round((presentEmployees.length / totalEmployees) * 100)}%` : "0%"}</strong></div></div><div className="dashboard-detail-bars">{departmentUsageRows.slice(0, 5).map((row) => <span key={row.label}><small title={row.label}>{row.label}</small><i><b style={{ width: `${(row.value / max) * 100}%` }} /></i><strong>{row.value}</strong></span>)}</div></>;
     }
     if (block.kind === "users") {
       return <div className="dashboard-detail-list">{block.records.slice(0, 5).map((record, index) => <span key={record.id || record.employeeId || index}><strong>{record.name || record.email || "User"}</strong><small>{record.role || record.designation || "Active user"}</small><em>{presentEmployees.some((item) => item.id === record.id) ? "Present" : "Active"}</em></span>)}{!block.records.length && <span className="dashboard-empty-message">No active user records available.</span>}</div>;
@@ -864,14 +895,24 @@ function Dashboard() {
         {moduleKpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <button type="button" className={`dashboard-stat-card ${selectedModule === kpi.target ? "is-selected" : ""}`} key={kpi.key} onClick={() => selectModule(kpi.target)} aria-pressed={selectedModule === kpi.target}>
-              <span className={`dashboard-stat-icon ${kpi.tone}`}><Icon size={22} /></span>
-              <span className="dashboard-stat-info">
-                <p>{kpi.title}</p>
-                <h2>{kpi.value}</h2>
-                <span>{kpi.detail}</span>
+            <button
+              type="button"
+              className={`dashboard-stat-card tone-${kpi.tone} ${selectedModule === kpi.target ? "is-selected" : ""}`}
+              key={kpi.key}
+              onClick={() => selectModule(kpi.target)}
+              aria-pressed={selectedModule === kpi.target}
+            >
+              <span className={`dashboard-stat-icon ${kpi.tone}`} aria-hidden="true">
+                <Icon size={18} />
               </span>
-              <ArrowRight className="stat-arrow" size={17} />
+              <span className="dashboard-stat-info">
+                <span className="dashboard-stat-label">{kpi.title}</span>
+                <span className="dashboard-stat-metric-row">
+                  <strong className="dashboard-stat-value">{kpi.value}</strong>
+                  <span className="dashboard-stat-detail">{kpi.detail}</span>
+                </span>
+              </span>
+              <ArrowRight className="stat-arrow" size={15} aria-hidden="true" />
             </button>
           );
         })}

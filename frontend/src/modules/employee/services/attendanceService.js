@@ -211,13 +211,27 @@ export const attendanceService = {
         if (row && row.check_in) {
           const checkInNorm = toHMS24(row.check_in);
           const checkOutNorm = row.check_out ? toHMS24(row.check_out) : null;
+          const serverRawBreaks = Array.isArray(row.breaks) ? row.breaks : [];
+          const serverBreaks = serverRawBreaks.map((b) => ({
+            id: b.id || `brk-${Date.now()}`,
+            type: b.type || 'Break',
+            start: toHMS24(b.startIso || b.start),
+            end: b.end ? toHMS24(b.endIso || b.end) : null,
+            duration: b.duration ?? b.durationMin ?? null,
+            durationSeconds: b.durationSeconds ?? null,
+          }));
+          const mergedBreaks =
+            serverBreaks.length > 0
+              ? serverBreaks
+              : (local.date === (row.work_date || todayKey) && Array.isArray(local.breaks) ? local.breaks : []);
           const synced = {
             ...local,
             date: row.work_date || todayKey,
             checkIn: checkInNorm,
             checkOut: checkOutNorm,
             workMode: row.work_mode || local.workMode || 'Office',
-            inProgress: Boolean(checkInNorm && !checkOutNorm)
+            inProgress: Boolean(checkInNorm && !checkOutNorm),
+            breaks: mergedBreaks,
           };
           save(todayKeyScoped, synced);
           upsertHistoryFromToday(synced);
@@ -336,7 +350,6 @@ export const attendanceService = {
   async startBreak(type = 'Lunch') {
     const startNow = new Date();
     const timeStr = formatNowHMS(startNow);
-    await new Promise(r => setTimeout(r, 200));
     const current = loadToday();
     // Avoid creating a second open break if one is already active
     if (Array.isArray(current.breaks) && current.breaks.some(b => !b.end)) {
@@ -359,12 +372,20 @@ export const attendanceService = {
     };
     save(scopedKey(STORAGE_TODAY_KEY), updated);
     upsertHistoryFromToday(updated);
+    if (hasBackendSession()) {
+      await apiClient
+        .post('/v1/attendance/break-start', {
+          workDate: current.date || getTodayDateKey(),
+          type,
+          start: timeStr,
+        })
+        .catch(() => {});
+    }
     return updated;
   },
 
   async endBreak() {
     const endNow = new Date();
-    await new Promise(r => setTimeout(r, 200));
     const current = loadToday();
     const breaks = closeOpenBreaksAt(current.breaks, endNow);
 
@@ -374,6 +395,18 @@ export const attendanceService = {
     };
     save(scopedKey(STORAGE_TODAY_KEY), updated);
     upsertHistoryFromToday(updated);
+    if (hasBackendSession()) {
+      const totalBreakMin = Math.round(
+        breaks.reduce((sum, b) => sum + Number(b.durationSeconds || (Number(b.duration || 0) * 60)), 0) / 60
+      );
+      await apiClient
+        .post('/v1/attendance/break-end', {
+          workDate: current.date || getTodayDateKey(),
+          end: formatNowHMS(endNow),
+          breakMinutes: totalBreakMin,
+        })
+        .catch(() => {});
+    }
     return updated;
   },
 

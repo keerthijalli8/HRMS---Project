@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useRef, useId, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Bell, Search, User, Sliders, HelpCircle, LogOut, X, ArrowUpRight } from 'lucide-react';
+import { Bell, Search, User, Settings, HelpCircle, LogOut, X, ArrowUpRight, Menu } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
@@ -13,7 +13,7 @@ import { Drawer } from './Drawer.jsx';
 import { INITIAL_EMPLOYEE } from '../data/employee.js';
 import { filterDashboardModules } from '../config/navigation.js';
 
-function ModuleSearchBar() {
+function ModuleSearchBar({ mobileOpen = false, onMobileClose }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -47,9 +47,17 @@ function ModuleSearchBar() {
     optionRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, showDropdown]);
 
+  // Auto-focus when mobile overlay opens
+  useEffect(() => {
+    if (mobileOpen) {
+      setTimeout(() => inputRef.current?.focus(), 40);
+    }
+  }, [mobileOpen]);
+
   // Close dropdown automatically after navigation
   useEffect(() => {
     setIsOpen(false);
+    onMobileClose?.();
   }, [pathname]);
 
   // Close on outside click
@@ -140,6 +148,8 @@ function ModuleSearchBar() {
         setIsOpen(false);
       } else if (searchQuery) {
         setSearchQuery('');
+      } else if (mobileOpen) {
+        onMobileClose?.();
       } else {
         inputRef.current?.blur();
       }
@@ -152,66 +162,96 @@ function ModuleSearchBar() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full sm:w-40 lg:w-44 xl:w-48 order-last sm:order-none shrink-0"
+      className={
+        mobileOpen
+          ? 'fixed inset-x-0 top-0 z-50 backdrop-blur-xl border-b border-line p-2.5 shadow-2xl md:hidden'
+          : 'hidden md:block relative w-36 lg:w-44 xl:w-48 shrink-0'
+      }
+      style={
+        mobileOpen
+          ? { backgroundColor: 'color-mix(in srgb, var(--bg) 96%, transparent)' }
+          : undefined
+      }
     >
       <label htmlFor={inputId} className="sr-only">
         Search dashboard modules
       </label>
 
-      <Search
-        aria-hidden="true"
-        className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        strokeWidth={1.8}
-      />
+      <div className="relative flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search
+            aria-hidden="true"
+            className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.8}
+          />
 
-      <input
-        ref={inputRef}
-        id={inputId}
-        type="text"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={showDropdown}
-        aria-controls={listboxId}
-        aria-activedescendant={activeOptionId}
-        placeholder="Search modules..."
-        autoComplete="off"
-        value={searchQuery}
-        onFocus={() => {
-          if (searchQuery.trim()) setIsOpen(true);
-        }}
-        onClick={() => {
-          if (searchQuery.trim()) setIsOpen(true);
-        }}
-        onChange={(e) => {
-          const val = e.target.value;
-          setSearchQuery(val);
-          setIsOpen(val.trim().length > 0);
-        }}
-        onKeyDown={handleKeyDown}
-        className="w-full pl-8 pr-12 py-1.5 rounded-full bg-surface2/60 border border-line text-[12px] text-ink placeholder:text-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent focus:border-accent transition-all"
-      />
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showDropdown}
+            aria-controls={listboxId}
+            aria-activedescendant={activeOptionId}
+            placeholder="Search modules..."
+            autoComplete="off"
+            value={searchQuery}
+            onFocus={() => {
+              if (searchQuery.trim()) setIsOpen(true);
+            }}
+            onClick={() => {
+              if (searchQuery.trim()) setIsOpen(true);
+            }}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSearchQuery(val);
+              setIsOpen(val.trim().length > 0);
+            }}
+            onKeyDown={handleKeyDown}
+            className={`w-full pl-8 pr-10 md:pr-12 rounded-full bg-surface2/60 border border-line text-[12px] text-ink placeholder:text-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent focus:border-accent transition-all ${
+              mobileOpen ? 'min-h-[44px] py-2' : 'py-1.5'
+            }`}
+          />
 
-      {searchQuery ? (
-        <button
-          type="button"
-          onClick={() => {
-            setSearchQuery('');
-            setIsOpen(false);
-            inputRef.current?.focus();
-          }}
-          aria-label="Clear search query"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[24px] min-w-[24px] flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <X aria-hidden="true" className="w-3.5 h-3.5" />
-        </button>
-      ) : (
-        <kbd
-          aria-hidden="true"
-          className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-surface2 border border-line/70 text-[10px] font-mono text-muted/80 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-        >
-          Ctrl K
-        </kbd>
-      )}
+          {searchQuery ? (
+            <button
+              type="button"
+              data-touch={mobileOpen ? undefined : 'compact'}
+              onClick={() => {
+                setSearchQuery('');
+                setIsOpen(false);
+                inputRef.current?.focus();
+              }}
+              aria-label="Clear search query"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <X aria-hidden="true" className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <kbd
+              aria-hidden="true"
+              className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-surface2 border border-line/70 text-[10px] font-mono text-muted/80 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            >
+              Ctrl K
+            </kbd>
+          )}
+        </div>
+
+        {mobileOpen && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsOpen(false);
+              onMobileClose?.();
+            }}
+            aria-label="Close search"
+            className="w-11 h-11 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
 
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -312,12 +352,32 @@ function ModuleSearchBar() {
   );
 }
 
-export function Header({ title = 'Overview', className = '' }) {
+export function Header({ title = 'Overview', className = '', navOpen = false, onOpenNav, hamburgerRef }) {
   const { user, logout } = useAuth();
   const { notifications, unreadCount, markAsRead } = useNotifications();
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const menuContainerRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [menuOpen]);
 
   const handleSignOut = () => {
     logout();
@@ -327,20 +387,61 @@ export function Header({ title = 'Overview', className = '' }) {
   const latestNotifications = notifications.slice(0, 8);
 
   return (
-    <header className={`flex flex-col gap-2 py-1.5 border-b border-line/30 mb-2 ${className}`}>
+    <header
+      className={`sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-2 py-1.5 border-b border-line/30 mb-2 ${className}`}
+    >
+      <div
+        aria-hidden="true"
+        style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}
+        className="pointer-events-none absolute inset-0 -z-10 backdrop-blur-xl"
+      />
+      {/* Mobile Full-Width Search Overlay */}
+      {mobileSearchOpen && (
+        <ModuleSearchBar
+          mobileOpen={true}
+          onMobileClose={() => setMobileSearchOpen(false)}
+        />
+      )}
+
       {/* Top Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
-        {/* Page h1 */}
-        <h1 className="font-display font-bold text-[clamp(18px,1.55vw,22px)] text-ink leading-tight tracking-tight min-w-0 truncate whitespace-nowrap">
-          {title}
-        </h1>
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
+        {/* Left: Mobile Hamburger + Page h1 */}
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+          <button
+            ref={hamburgerRef}
+            type="button"
+            data-touch="compact"
+            onClick={() => onOpenNav?.()}
+            aria-label="Open navigation menu"
+            aria-expanded={navOpen}
+            aria-controls="mobile-nav-drawer"
+            className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition-colors shrink-0"
+          >
+            <Menu className="w-5 h-5" strokeWidth={2} />
+          </button>
+
+          <h1 className="font-display font-bold text-[clamp(15px,1.55vw,22px)] text-ink leading-tight tracking-tight min-w-0 flex-1 truncate whitespace-nowrap">
+            {title}
+          </h1>
+        </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap justify-between sm:justify-end shrink-0">
-          <DashboardSwitcher />
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <DashboardSwitcher className="hidden sm:block" />
 
-          {/* Global Dashboard Module Search */}
+          {/* Desktop/Tablet Inline Search */}
           <ModuleSearchBar />
+
+          {/* Mobile Search Trigger Button */}
+          <button
+            type="button"
+            data-touch="compact"
+            onClick={() => setMobileSearchOpen(true)}
+            aria-label="Open search"
+            className="md:hidden w-8 h-8 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors shrink-0"
+          >
+            <Search className="w-3.5 h-3.5" strokeWidth={1.8} />
+          </button>
 
           {/* Punch Control (Section 8) */}
           <PunchControl compact />
@@ -348,71 +449,107 @@ export function Header({ title = 'Overview', className = '' }) {
           {/* Notification Bell */}
           <button
             type="button"
+            data-touch="compact"
             onClick={() => setNotifDrawerOpen(true)}
             aria-label={`Open notifications (${unreadCount} unread)`}
-            className="relative w-9 h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors shrink-0"
           >
-            <Bell className="w-4 h-4" strokeWidth={1.8} />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent2 text-white font-bold text-[9px] flex items-center justify-center shadow-md animate-pulse">
-                {unreadCount}
-              </span>
-            )}
+            <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.8} />
+            <span
+              className={`absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full font-bold text-[9px] flex items-center justify-center shadow-md tabular-nums ${
+                unreadCount > 0
+                  ? 'bg-accent2 text-white animate-pulse'
+                  : 'bg-surface2 text-muted border border-line'
+              }`}
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
           </button>
 
           {/* User Account Menu */}
-          <div className="relative">
+          <div ref={menuContainerRef} className="relative shrink-0">
             <button
               type="button"
+              data-touch="compact"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label="User Account Menu"
+              aria-haspopup="menu"
               aria-expanded={menuOpen}
-              className="flex items-center gap-2 p-1 rounded-full hover:bg-surface2 transition-colors border border-transparent hover:border-line"
+              className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 p-0 rounded-full hover:bg-surface2 transition-colors border border-transparent hover:border-line"
             >
               <Avatar name={user?.name || INITIAL_EMPLOYEE.name} src={user?.avatarUrl} size={32} />
             </button>
 
             {menuOpen && (
               <div
-                className="absolute right-0 mt-2 w-52 rounded-tpl bg-card-bg backdrop-blur-xl border border-line shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150"
+                role="menu"
+                aria-label="Employee account menu"
+                style={{
+                  borderRadius: 'var(--radius, 22px)',
+                  boxShadow: 'var(--card-shadow)',
+                  backdropFilter: 'var(--blur)',
+                  WebkitBackdropFilter: 'var(--blur)',
+                }}
+                className="absolute right-0 top-12 z-50 w-[252px] max-w-[calc(100vw-24px)] p-2.5 bg-card-bg border border-line shadow-2xl flex flex-col gap-1 text-ink animate-in fade-in zoom-in-95 duration-150"
                 onClick={() => setMenuOpen(false)}
               >
-                <div className="px-3 py-2 border-b border-line/50">
-                  <p className="text-[13px] font-bold text-ink truncate">{user?.name || INITIAL_EMPLOYEE.name}</p>
-                  <p className="text-[11px] text-muted truncate">{user?.email || INITIAL_EMPLOYEE.workEmail}</p>
+                {/* Top User Pill Card */}
+                <div className="flex items-center gap-3 px-3 py-2 rounded-full bg-surface2/50 border border-line/70 select-none">
+                  <Avatar name={user?.name || INITIAL_EMPLOYEE.name} src={user?.avatarUrl} size={36} />
+                  <div className="flex flex-col min-w-0 leading-tight">
+                    <span className="font-display font-bold text-[13.5px] text-ink truncate">
+                      {user?.name || INITIAL_EMPLOYEE.name}
+                    </span>
+                    <span className="text-[11.5px] text-muted truncate mt-0.5 font-normal">
+                      {user?.designation || user?.role || INITIAL_EMPLOYEE.designation || 'Employee'}
+                    </span>
+                  </div>
                 </div>
-                <div className="py-1">
+
+                {/* Menu Options */}
+                <div className="flex flex-col gap-0.5 pt-1">
                   <button
+                    role="menuitem"
+                    type="button"
                     onClick={() => navigate('/employee/profile')}
-                    className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink hover:bg-surface2 rounded-lg transition-colors text-left"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-muted hover:text-ink hover:bg-surface2 transition-colors text-left cursor-pointer"
                   >
-                    <User className="w-3.5 h-3.5" strokeWidth={1.8} />
-                    <span>My Profile</span>
+                    <User className="w-4 h-4 text-muted/80 shrink-0" strokeWidth={1.8} />
+                    <span className="flex-1 truncate">My profile</span>
                   </button>
                   <button
+                    role="menuitem"
+                    type="button"
                     onClick={() => navigate('/employee/settings')}
-                    className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink hover:bg-surface2 rounded-lg transition-colors text-left"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-muted hover:text-ink hover:bg-surface2 transition-colors text-left cursor-pointer"
                   >
-                    <Sliders className="w-3.5 h-3.5" strokeWidth={1.8} />
-                    <span>Settings</span>
+                    <Settings className="w-4 h-4 text-muted/80 shrink-0" strokeWidth={1.8} />
+                    <span className="flex-1 truncate">Settings</span>
                   </button>
                   <button
+                    role="menuitem"
+                    type="button"
                     onClick={() => navigate('/employee/support')}
-                    className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink hover:bg-surface2 rounded-lg transition-colors text-left"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-muted hover:text-ink hover:bg-surface2 transition-colors text-left cursor-pointer"
                   >
-                    <HelpCircle className="w-3.5 h-3.5" strokeWidth={1.8} />
-                    <span>Help & Support</span>
+                    <HelpCircle className="w-4 h-4 text-muted/80 shrink-0" strokeWidth={1.8} />
+                    <span className="flex-1 truncate">Help &amp; support</span>
                   </button>
                 </div>
-                <div className="border-t border-line/50 pt-1">
-                  <button
-                    onClick={handleSignOut}
-                    className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] text-bad hover:bg-bad/10 rounded-lg transition-colors text-left"
-                  >
-                    <LogOut className="w-3.5 h-3.5" strokeWidth={1.8} />
-                    <span>Sign out</span>
-                  </button>
-                </div>
+
+                {/* Dashed Divider */}
+                <div className="my-1 border-t border-dashed border-line/60" />
+
+                {/* Sign Out Pill */}
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={handleSignOut}
+                  className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full border border-line/70 text-[13px] font-medium text-bad hover:bg-bad/10 hover:border-bad/60 transition-all text-center mt-0.5 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+                  <span>Sign out</span>
+                </button>
               </div>
             )}
           </div>

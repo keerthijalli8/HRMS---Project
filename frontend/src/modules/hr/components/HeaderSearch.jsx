@@ -463,12 +463,13 @@ export const HeaderSearch = ({ currentUser, onNavigate, isMobile = false, classN
       <div className={`flex shrink-0 ${className}`}>
         <button
           type="button"
+          data-touch="compact"
           onClick={() => setIsMobileSearchOpen(true)}
-          className="w-[44px] h-[44px] rounded-full bg-surface2 border border-line text-muted hover:text-ink hover:border-accent flex items-center justify-center transition cursor-pointer shrink-0"
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface2 border border-line text-muted hover:text-ink hover:border-accent flex items-center justify-center transition cursor-pointer shrink-0"
           aria-label="Open search dialog"
           title="Search employees, tasks, leave..."
         >
-          <Icon name="search" className="w-4 h-4 text-muted" />
+          <Icon name="search" className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted" />
         </button>
         {isMobileSearchOpen && renderOverlay()}
       </div>
@@ -477,10 +478,10 @@ export const HeaderSearch = ({ currentUser, onNavigate, isMobile = false, classN
 
   return (
     <>
-      {/* ================= DESKTOP SEARCH BAR (>= 1024px) ================= */}
+      {/* ================= DESKTOP / TABLET SEARCH BAR (>= 768px) ================= */}
       <div
         ref={containerRef}
-        className={`relative hidden lg:flex w-full min-w-0 items-center h-9 ${className}`}
+        className={`relative hidden md:flex w-full min-w-0 items-center h-9 ${className}`}
       >
         <div className="relative w-full h-9 flex items-center bg-surface2 border border-line focus-within:border-accent rounded-full px-3 transition-all">
           <Icon name="search" className="w-4 h-4 text-muted group-focus-within:text-accent transition-colors shrink-0 mr-2" />
@@ -515,7 +516,7 @@ export const HeaderSearch = ({ currentUser, onNavigate, isMobile = false, classN
               <Icon name="x" className="w-3 h-3 text-muted" />
             </button>
           ) : (
-            <kbd className="inline-flex items-center text-[10px] text-muted bg-surface/80 border border-line/60 rounded px-1.5 py-0.5 font-mono ml-1.5 shrink-0 select-none">
+            <kbd className="hidden lg:inline-flex items-center text-[10px] text-muted bg-surface/80 border border-line/60 rounded px-1.5 py-0.5 font-mono ml-1.5 shrink-0 select-none">
               {shortcutLabel}
             </kbd>
           )}

@@ -3,6 +3,7 @@ import { Building2, ChevronRight, Download, Search, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { fetchDepartmentHierarchy, getFallbackDepartmentHierarchy } from "../services/departmentHierarchy";
 import { downloadCsv } from "../utils/downloadCsv";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Department.css";
 
 const PAGE_SIZE = 8;
@@ -17,13 +18,19 @@ export default function Departments() {
 
   useEffect(() => {
     let active = true;
-    fetchDepartmentHierarchy()
-      .then((data) => active && setDataset(data))
-      .catch((requestError) => {
-        if (!active) return;
-        console.error("Unable to load departments from Supabase.", requestError);
-      });
-    return () => { active = false; };
+    const syncDepts = () =>
+      fetchDepartmentHierarchy()
+        .then((data) => active && setDataset(data))
+        .catch((requestError) => {
+          if (!active) return;
+          console.error("Unable to load departments from Supabase.", requestError);
+        });
+    syncDepts();
+    const unsub = subscribeLiveSync(["departments", "employees", "state"], syncDepts);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const filteredDepartments = useMemo(() => dataset.departments.filter((department) => {

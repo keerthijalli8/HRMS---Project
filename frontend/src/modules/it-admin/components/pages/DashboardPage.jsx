@@ -830,7 +830,7 @@ export function DashboardPage() {
         />
 
         {overviewKPIs.length ? (
-          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
+          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
             {overviewKPIs.map(item => (
               <KpiTile
                 key={item.id}
@@ -955,7 +955,7 @@ export function DashboardPage() {
             description="Calculated from stored records"
           />
 
-          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 md:grid-cols-2 gap-3">
 
             {canReadAssets && (
               <Card

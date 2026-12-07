@@ -1125,3 +1125,36 @@ def test_pending_superadmin_admin_workspace_modules(client: TestClient):
     assert len(client.get("/api/v1/timesheets", headers=emp21_h).json()["data"]) == 0
     assert any(t["id"] == ts["id"] for t in client.get("/api/v1/timesheets", headers=tl_h).json()["data"])
     assert client.patch(f"/api/v1/timesheets/{ts['id']}/review", headers=tl_h, json={"status": "Approved", "comment": "Good work"}).json()["data"]["status"] == "Approved"
+
+
+def test_employee_role_validation_and_user_sync(client: TestClient):
+    hr_h = {"Authorization": f"Bearer {_make_token('HR-1002', 'hr@company.in', 'HR', 'usr-hr-2')}"}
+    sa_h = {"Authorization": f"Bearer {_make_token('SA-9001', 'sa@company.in', 'SUPER_ADMIN', 'usr-sa-1')}"}
+
+    # HR profile endpoint works cleanly
+    me = client.get("/api/v1/auth/me", headers=hr_h)
+    assert me.status_code == 200
+    assert me.json()["user"]["employeeId"] == "HR-1002"
+    assert me.json()["user"]["role"] == "HR"
+
+    # Reject placeholder / invalid role values (e.g. Swagger default "string")
+    bad_patch = client.patch(
+        "/api/v1/employees/HR-1002",
+        headers=sa_h,
+        json={"role": "string"},
+    )
+    assert bad_patch.status_code == 400
+
+    # Valid role update keeps employee and user roles synchronized
+    ok_patch = client.patch(
+        "/api/v1/employees/HR-1002",
+        headers=sa_h,
+        json={"role": "hr_admin"},
+    )
+    assert ok_patch.status_code == 200
+    assert ok_patch.json()["data"]["role"] == "HR_ADMIN"
+
+    # New token with synced HR_ADMIN role authenticates cleanly
+    hr_admin_h = {"Authorization": f"Bearer {_make_token('HR-1002', 'hr@company.in', 'HR_ADMIN', 'usr-hr-2')}"}
+    assert client.get("/api/v1/employees", headers=hr_admin_h).status_code == 200
+    assert client.get("/api/v1/announcements", headers=hr_admin_h).status_code == 200

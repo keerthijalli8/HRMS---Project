@@ -53,6 +53,10 @@ const TYPE_TARGETS = {
   helpdesk: 'desk',
   access: 'access',
   report: 'reports',
+  announcement: 'dashboard',
+  holiday: 'dashboard',
+  leave: 'dashboard',
+  system: 'dashboard',
 };
 
 // ============================================================
@@ -158,6 +162,9 @@ function getNotificationIcon(type) {
 
     case 'report':
       return <IconChart className="w-4 h-4 text-accent" />;
+
+    case 'announcement':
+      return <IconBell className="w-4 h-4 text-accent" />;
 
     default:
       return <IconBell className="w-4 h-4 text-muted" />;
@@ -360,6 +367,7 @@ export function NotificationsMenu() {
         type="button"
         id="notifications-button"
         data-testid="notifications-button"
+        data-touch="compact"
         onClick={() =>
           setIsOpen(previous => !previous)
         }
@@ -371,22 +379,24 @@ export function NotificationsMenu() {
             : undefined
         }
         title={`Notifications (${unreadCount} unread)`}
-        className="relative w-9 h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink transition-colors focus-visible:outline-accent cursor-pointer"
+        className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors focus-visible:outline-accent cursor-pointer shrink-0"
       >
-        <IconBell className="w-4 h-4" />
+        <IconBell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
 
         {/* DYNAMIC UNREAD COUNT */}
 
-        {unreadCount > 0 && (
-          <span
-            data-testid="notification-unread-count"
-            className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent2 text-white text-[9px] font-bold flex items-center justify-center shadow-md"
-          >
-            {unreadCount > 99
-              ? '99+'
-              : unreadCount}
-          </span>
-        )}
+        <span
+          data-testid="notification-unread-count"
+          className={`absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center shadow-md tabular-nums ${
+            unreadCount > 0
+              ? 'bg-accent2 text-white'
+              : 'bg-surface2 text-muted border border-line'
+          }`}
+        >
+          {unreadCount > 99
+            ? '99+'
+            : unreadCount}
+        </span>
 
       </button>
 

@@ -71,7 +71,7 @@ export const LopView = ({ currentUser, onTriggerToast, setCurrentRoute }) => {
           gap: 12px;
           width: 100%;
           min-width: 0;
-          font-family: Manrope, sans-serif;
+          font-family: var(--font-primary);
           color: var(--lop-text);
           font-size: 12px;
           line-height: 1.5;

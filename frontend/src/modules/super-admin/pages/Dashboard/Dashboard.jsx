@@ -65,6 +65,7 @@ import {
 
 import "./Dashboard.css";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 
 const kpiData = [
   {
@@ -338,36 +339,47 @@ export default function Dashboard() {
   const [activationHistoryError, setActivationHistoryError] = useState(initialActivationHistory.error);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith("hrms-test-only:")) return undefined;
     let active = true;
-    Promise.all([
-      apiClient.get("/v1/tenants").catch(() => null),
-      apiClient.get("/v1/employees").catch(() => null),
-    ]).then(([tenRes, empRes]) => {
-      if (!active) return;
-      if (Array.isArray(tenRes?.data) && tenRes.data.length) {
-        setTenantRecords(tenRes.data.map((t) => ({
-          id: t.id,
-          name: t.name,
-          plan: t.planName,
-          status: t.status,
-          employeesCount: t.employeesCount,
-          domain: t.domain,
-        })));
-      }
-      if (Array.isArray(empRes?.data) && empRes.data.length) {
-        setPlatformUsers(empRes.data.map((e) => ({
-          id: e.id,
-          name: e.name,
-          email: e.work_email,
-          role: e.role || e.designation || "EMPLOYEE",
-          status: e.is_active ? "Active" : "Suspended",
-          createdAt: e.created_at || new Date().toISOString(),
-        })));
-      }
-    });
-    return () => { active = false; };
+    const syncRemote = () => {
+      const token = getStoredToken();
+      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      return Promise.all([
+        apiClient.get("/v1/tenants").catch(() => null),
+        apiClient.get("/v1/employees").catch(() => null),
+      ]).then(([tenRes, empRes]) => {
+        if (!active) return;
+        if (Array.isArray(tenRes?.data) && tenRes.data.length) {
+          setTenantRecords(tenRes.data.map((t) => ({
+            id: t.id,
+            name: t.name,
+            plan: t.planName,
+            status: t.status,
+            employeesCount: t.employeesCount,
+            domain: t.domain,
+          })));
+        }
+        if (Array.isArray(empRes?.data) && empRes.data.length) {
+          setPlatformUsers(empRes.data.map((e) => ({
+            id: e.id,
+            name: e.name,
+            email: e.work_email,
+            role: e.role || e.designation || "EMPLOYEE",
+            status: e.is_active ? "Active" : "Suspended",
+            createdAt: e.created_at || new Date().toISOString(),
+          })));
+        }
+      });
+    };
+
+    syncRemote();
+    const unsub = subscribeLiveSync(
+      ["tenants", "organization", "platform", "billing", "employees", "users", "audit", "state"],
+      syncRemote
+    );
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {
@@ -405,7 +417,14 @@ export default function Dashboard() {
         refreshActivationHistory();
       }
     };
+    const refreshLocalOnHydration = () => {
+      refreshSubscriptions();
+      refreshTenants();
+      refreshPlatformUsers();
+      refreshActivationHistory();
+    };
 
+    window.addEventListener("hrms:state-hydrated", refreshLocalOnHydration);
     window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
     window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
     window.addEventListener("storage", refreshSubscriptionStorage);
@@ -414,6 +433,7 @@ export default function Dashboard() {
     window.addEventListener("storage", refreshPlatformUserStorage);
     window.addEventListener("storage", refreshActivationStorage);
     return () => {
+      window.removeEventListener("hrms:state-hydrated", refreshLocalOnHydration);
       window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
       window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
       window.removeEventListener("storage", refreshSubscriptionStorage);

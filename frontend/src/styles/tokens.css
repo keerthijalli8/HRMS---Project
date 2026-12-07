@@ -3,6 +3,23 @@
 
 :root {
   color-scheme: light dark;
+  --font-primary: 'Inter', Arial, Helvetica, sans-serif;
+
+  --font-xs: 11px;
+  --font-sm: 12px;
+  --font-md: 13px;
+  --font-base: 14px;
+  --font-lg: 16px;
+  --font-sub: 16px;
+  --font-card: 18px;
+  --font-xl: 20px;
+  --font-2xl: 24px;
+  --font-kpi: 30px;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -41,7 +58,7 @@ html.dark {
 
   --radius: 22px;
   --pad: 20px;
-  --gap: 14px;
+  --gap: 20px;
   --rail: 236px;
   --brand-logo-w: 198px;
   --brand-logo-h: 44px;
@@ -50,9 +67,9 @@ html.dark {
   --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
   --blur: blur(18px) saturate(140%);
 
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Manrope', sans-serif;
-  --font-data: 'Manrope', monospace;
+  --font-display: var(--font-primary);
+  --font-body: var(--font-primary);
+  --font-data: var(--font-primary);
 
   color-scheme: dark;
 }
@@ -84,7 +101,7 @@ html.light,
 
   --radius: 22px;
   --pad: 20px;
-  --gap: 14px;
+  --gap: 20px;
   --rail: 236px;
   --brand-logo-w: 198px;
   --brand-logo-h: 44px;
@@ -93,9 +110,9 @@ html.light,
   --card-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.10);
   --blur: blur(18px) saturate(140%);
 
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Manrope', sans-serif;
-  --font-data: 'Manrope', monospace;
+  --font-display: var(--font-primary);
+  --font-body: var(--font-primary);
+  --font-data: var(--font-primary);
 
   color-scheme: light;
 }

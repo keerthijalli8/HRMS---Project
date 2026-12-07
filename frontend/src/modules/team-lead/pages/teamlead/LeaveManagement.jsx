@@ -1605,8 +1605,8 @@ export const LeaveManagement = () => {
             </div>
 
             <div className="
-              grid grid-cols-7 gap-1
-              text-center text-[10px]
+              grid grid-cols-7 gap-0.5 sm:gap-1
+              text-center text-[9.5px] sm:text-[10px]
               font-medium uppercase
               tracking-wider text-muted
             ">
@@ -1617,9 +1617,9 @@ export const LeaveManagement = () => {
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {Array.from({ length: firstDayOffset }).map((_, index) => (
-                <div key={`blank-${index}`} className="min-h-[54px]" />
+                <div key={`blank-${index}`} className="min-h-[42px] sm:min-h-[54px]" />
               ))}
 
               {Array.from({ length: daysInMonth }).map((_, index) => {
@@ -1639,10 +1639,11 @@ export const LeaveManagement = () => {
                   <button
                     key={dateKey}
                     type="button"
+                    data-touch="compact"
                     onClick={() => setSelectedCalendarDate(dateKey)}
                     className={`
-                      min-h-[58px] min-w-0 p-1.5
-                      rounded-lg border text-left
+                      min-h-[42px] sm:min-h-[58px] min-w-0 p-1 sm:p-1.5
+                      rounded-lg border text-left overflow-hidden
                       flex flex-col justify-between
                       transition
                       ${isSelected
@@ -1654,15 +1655,15 @@ export const LeaveManagement = () => {
                             : 'bg-surface2/50 border-line/50 hover:border-accent/40'}
                     `}
                   >
-                    <span className={`text-[11px] font-data font-semibold ${isToday ? 'text-accent' : 'text-ink'}`}>
+                    <span className={`text-[10.5px] sm:text-[11px] font-data font-semibold ${isToday ? 'text-accent' : 'text-ink'}`}>
                       {day}
                     </span>
 
-                    <div className="space-y-0.5 text-[8.5px] leading-tight">
-                      {approvedCount > 0 && <div className="text-good">{approvedCount} Approved</div>}
-                      {pendingCount > 0 && <div className="text-warn">{pendingCount} Pending</div>}
+                    <div className="space-y-0.5 text-[8.5px] leading-tight w-full overflow-hidden">
+                      {approvedCount > 0 && <div className="text-good truncate">{approvedCount} Approved</div>}
+                      {pendingCount > 0 && <div className="text-warn truncate">{pendingCount} Pending</div>}
                       {dayLeaves.length === 0 && (
-                        <span className="text-muted">{isWeekend ? 'Weekend' : '—'}</span>
+                        <span className="text-muted truncate block">{isWeekend ? 'Wknd' : '—'}</span>
                       )}
                     </div>
                   </button>

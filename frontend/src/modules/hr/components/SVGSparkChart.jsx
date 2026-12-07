@@ -38,7 +38,7 @@ export const SVGSparkChart = ({
 
         {/* Final Point */}
         <circle cx={lastX} cy={lastY} r="4" fill="var(--accent)" stroke="#06141c" strokeWidth="2" />
-        <text x={lastX - 28} y={lastY - 8} fill="var(--ink)" fontSize="11" fontWeight="700" fontFamily="Manrope">
+        <text x={lastX - 28} y={lastY - 8} fill="var(--ink)" fontSize="11" fontWeight="700" fontFamily="var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)">
           {points[points.length - 1]}
         </text>
 
@@ -51,7 +51,7 @@ export const SVGSparkChart = ({
             fill="var(--muted)"
             fontSize="10"
             textAnchor={idx === 0 ? "start" : idx === labels.length - 1 ? "end" : "middle"}
-            fontFamily="Manrope"
+            fontFamily="var(--font-primary, 'Inter', Arial, Helvetica, sans-serif)"
           >
             {l}
           </text>

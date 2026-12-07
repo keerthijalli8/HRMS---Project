@@ -1113,7 +1113,7 @@ export function GlobalSearch() {
   return (
     <div
       ref={searchRef}
-      className="relative w-full min-w-0 max-w-[180px]"
+      className="relative w-full min-w-0"
     >
 
       {/* ================================================
@@ -1172,7 +1172,7 @@ export function GlobalSearch() {
             setIsOpen(true)
           }
           onKeyDown={handleInputKeyDown}
-          placeholder="Search..."
+          placeholder="Search modules..."
           aria-label="Search IT administration records"
           aria-expanded={isOpen}
           aria-controls={
@@ -1182,7 +1182,7 @@ export function GlobalSearch() {
           }
           autoComplete="off"
           spellCheck={false}
-          className={`w-full min-w-0 h-8 pl-8 text-[11px] rounded-lg bg-surface2/40 border border-line/70 focus:border-accent text-ink placeholder:text-muted focus:outline-none transition-colors ${
+          className={`w-full min-w-0 py-1.5 pl-8 text-[12px] rounded-full bg-surface2/60 border border-line focus:border-accent text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
             query
               ? 'pr-[56px]'
               : 'pr-3'

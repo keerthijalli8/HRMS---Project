@@ -14,6 +14,7 @@ import {
   syncAnnouncementsFromApi,
 } from "../services/announcements";
 import "../style/Announcements.css";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 
 const EMPTY_FORM = {
   title: "",
@@ -318,13 +319,18 @@ function AnnouncementManagement() {
       }
     };
     const listener = () => refreshFromStorage();
-    const interval = window.setInterval(refreshFromStorage, 30000);
+    const syncRemoteAndLocal = () =>
+      syncAnnouncementsFromApi()
+        .catch(() => {})
+        .finally(refreshFromStorage);
+
+    const unsubSync = subscribeLiveSync(["announcements", "employees", "state"], syncRemoteAndLocal);
     window.addEventListener("hrms-announcements-updated", listener);
     window.addEventListener("hrms-employees-updated", listener);
     window.addEventListener("storage", listener);
     syncAnnouncementsFromApi().catch(() => {});
     return () => {
-      window.clearInterval(interval);
+      unsubSync();
       window.removeEventListener("hrms-announcements-updated", listener);
       window.removeEventListener("hrms-employees-updated", listener);
       window.removeEventListener("storage", listener);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, LifeBuoy, MessageSquare, Plus, Search, Send, X } from "lucide-react";
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import { useToast } from "../../../context/ToastContext.jsx";
 import { useCompanyTheme } from "../context/CompanyThemeContext";
@@ -236,11 +237,15 @@ export default function HelpSupport() {
 
   useEffect(() => {
     load();
+    const unsub = subscribeLiveSync(["tickets", "state"], () => load());
     const handleStorage = (event) => {
       if (event.key === STORAGE_KEY) load();
     };
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    return () => {
+      unsub();
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
   const myTickets = useMemo(() => tickets.filter((ticket) => (

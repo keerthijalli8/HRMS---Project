@@ -10,9 +10,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+import json
+import uuid
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, HR_ROLES, LEADERSHIP_ROLES, authenticate, is_valid_iso_date, require_hr, require_leadership
-from app.models.core import Employee, LeaveRequest
+from app.models.core import Employee, LeaveRequest, NotificationItem
 
 router = APIRouter(prefix="/leaves", tags=["Leaves"])
 
@@ -188,12 +190,35 @@ def review_leave(
     leave.status = next_status
     leave.reviewed_by = user.employee_id
     leave.review_comment = payload.comment
+
+    reviewer = db.get(Employee, user.employee_id)
+    reviewer_name = reviewer.name if reviewer else (user.employee_id or "Manager")
+    notif = NotificationItem(
+        id=f"NOTIF_{uuid.uuid4().hex[:8]}",
+        employee_id=leave.employee_id,
+        category="leave",
+        icon="check-circle" if next_status == "Approved" else "x-circle",
+        title=f"Leave Request {next_status}",
+        message=f"Your {leave.leave_type} ({leave.start_date} to {leave.end_date}) was {next_status.lower()} by {reviewer_name}.",
+        is_read=False,
+        meta_json=json.dumps({
+            "leaveId": leave.id,
+            "leaveType": leave.leave_type,
+            "status": next_status,
+            "reviewedBy": user.employee_id,
+            "reviewedByName": reviewer_name,
+        }),
+    )
+    db.add(notif)
     db.commit()
     emp = db.get(Employee, leave.employee_id)
+    serialized = _serialize_leave(leave, emp.name if emp else None, emp.department if emp else None)
+    serialized["reviewedByName"] = reviewer_name
     return {
         "success": True,
         "id": leave.id,
-        "data": _serialize_leave(leave, emp.name if emp else None, emp.department if emp else None),
+        "data": serialized,
+        "balances": _calculate_balances(db, leave.employee_id),
     }
 
 
