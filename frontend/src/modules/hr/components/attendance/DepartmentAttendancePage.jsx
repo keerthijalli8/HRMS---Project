@@ -18,9 +18,57 @@ import {
   bulkMarkAttendance,
   sendAttendanceReminder,
   subscribeAttendanceService,
-  isHRorAdmin,
-  getKolkataDateKey
+  isHRorAdmin
 } from '../../services/attendanceService.js';
+
+const LOC_STORAGE_PREFIX = 'hrms_attendance_area_city_v1';
+
+function buildGoogleMapUrl(loc) {
+  if (!loc) return '';
+  if (typeof loc.lat === 'number' && typeof loc.lng === 'number') {
+    return `https://www.google.com/maps?q=${loc.lat},${loc.lng}`;
+  }
+  if (loc.areaCity) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.areaCity)}`;
+  }
+  return '';
+}
+
+function getEmployeeStoredLocations(emp, dateKey) {
+  const keys = [
+    emp?.employeeId,
+    emp?.id,
+    'default'
+  ].filter(Boolean);
+
+  for (const id of keys) {
+    try {
+      const raw = localStorage.getItem(`${LOC_STORAGE_PREFIX}_${id}_${dateKey}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.checkIn || parsed.checkOut)) {
+          return parsed;
+        }
+      }
+    } catch {}
+  }
+
+  const checkInLoc =
+    emp?.checkInLocation && typeof emp.checkInLocation === 'object'
+      ? emp.checkInLocation
+      : emp?.checkInLocation
+      ? { areaCity: String(emp.checkInLocation) }
+      : null;
+
+  const checkOutLoc =
+    emp?.checkOutLocation && typeof emp.checkOutLocation === 'object'
+      ? emp.checkOutLocation
+      : emp?.checkOutLocation
+      ? { areaCity: String(emp.checkOutLocation) }
+      : null;
+
+  return { checkIn: checkInLoc, checkOut: checkOutLoc };
+}
 
 export const DepartmentAttendancePage = ({
   departmentId,
@@ -32,11 +80,8 @@ export const DepartmentAttendancePage = ({
   onTriggerToast
 }) => {
   const [dataVersion, setDataVersion] = useState(0);
-
-  // Sub-tab: "daily" | "monthly" | "requests" | "insights"
   const [activeSubTab, setActiveSubTab] = useState("daily");
 
-  // Filters state initialized from URL or defaults
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(() => {
     try {
@@ -50,21 +95,15 @@ export const DepartmentAttendancePage = ({
   const [shift, setShift] = useState("All");
   const [page, setPage] = useState(1);
 
-  // Selection & Modals
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
   const [selectedEmployeeForDrawer, setSelectedEmployeeForDrawer] = useState(null);
   const [editingEmployeeRecord, setEditingEmployeeRecord] = useState(null);
-
-  // Loading & Error states
-  const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
 
-  // Reset page to 1 when filters change
   useEffect(() => {
     setPage(1);
   }, [search, status, mode, shift]);
 
-  // Sync date & status to URL search params
   useEffect(() => {
     try {
       if (typeof window !== "undefined") {
@@ -80,18 +119,21 @@ export const DepartmentAttendancePage = ({
     } catch (e) {}
   }, [selectedDate, status]);
 
-  // Subscribe to reactive service changes
   useEffect(() => {
     const unsub = subscribeAttendanceService(() => {
       setDataVersion(v => v + 1);
     });
-    return unsub;
+    const onStorage = () => setDataVersion(v => v + 1);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      unsub();
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
-  // Fetch Department Attendance Data
   const deptData = useMemo(() => {
     try {
-      return getDepartmentAttendance(
+      const raw = getDepartmentAttendance(
         departmentId,
         selectedDate,
         { search, status, mode, shift },
@@ -99,6 +141,28 @@ export const DepartmentAttendancePage = ({
         10,
         currentUser
       );
+      if (!raw || raw.notFound || raw.accessDenied) return raw;
+
+      const enrichEmployee = (emp) => {
+        const locs = getEmployeeStoredLocations(emp, selectedDate);
+        return {
+          ...emp,
+          checkInLocationData: locs.checkIn,
+          checkOutLocationData: locs.checkOut,
+          checkInLocation: locs.checkIn?.areaCity || emp.checkInLocation || "",
+          checkOutLocation: locs.checkOut?.areaCity || emp.checkOutLocation || "",
+          checkInMapUrl: buildGoogleMapUrl(locs.checkIn),
+          checkOutMapUrl: buildGoogleMapUrl(locs.checkOut)
+        };
+      };
+
+      return {
+        ...raw,
+        employees: (raw.employees || []).map(enrichEmployee),
+        allFilteredEmployees: raw.allFilteredEmployees
+          ? raw.allFilteredEmployees.map(enrichEmployee)
+          : undefined
+      };
     } catch (err) {
       console.error("Failed to load department attendance:", err);
       setHasError(true);
@@ -106,7 +170,6 @@ export const DepartmentAttendancePage = ({
     }
   }, [departmentId, selectedDate, search, status, mode, shift, page, currentUser, dataVersion]);
 
-  // Fetch Department Requests
   const deptRequests = useMemo(() => {
     try {
       return getDepartmentRequests(departmentId);
@@ -115,7 +178,6 @@ export const DepartmentAttendancePage = ({
     }
   }, [departmentId, dataVersion]);
 
-  // Fetch Department Insights
   const insightsData = useMemo(() => {
     try {
       const d = new Date(selectedDate);
@@ -131,7 +193,6 @@ export const DepartmentAttendancePage = ({
 
   const canEdit = useMemo(() => isHRorAdmin(currentUser), [currentUser]);
 
-  // Reset all filters
   const handleResetFilters = useCallback(() => {
     setSearch("");
     setStatus("All");
@@ -145,7 +206,6 @@ export const DepartmentAttendancePage = ({
     } catch (e) {}
   }, []);
 
-  // Bulk actions
   const handleSelectEmployee = (id) => {
     setSelectedEmployeeIds(prev =>
       prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
@@ -202,14 +262,29 @@ export const DepartmentAttendancePage = ({
     const emps = (deptData?.allFilteredEmployees || deptData?.employees || []).filter(e =>
       selectedEmployeeIds.length > 0 ? selectedEmployeeIds.includes(e.employeeId) : true
     );
-    const headers = ["Employee ID", "Name", "Department", "Role", "Check In", "Check Out", "Total Hours", "Break", "Mode", "Status"];
+    const headers = [
+      "Employee ID",
+      "Name",
+      "Department",
+      "Role",
+      "Check In",
+      "Check-In Location",
+      "Check Out",
+      "Check-Out Location",
+      "Total Hours",
+      "Break",
+      "Mode",
+      "Status"
+    ];
     const csvRows = emps.map(e => [
       `"${e.employeeId}"`,
       `"${e.name}"`,
       `"${e.dept}"`,
       `"${e.role}"`,
       `"${e.checkIn}"`,
+      `"${e.checkInLocation || '—'}"`,
       `"${e.checkOut}"`,
+      `"${e.checkOutLocation || '—'}"`,
       `"${e.totalHours}"`,
       `"${e.breakDuration}"`,
       `"${e.mode}"`,
@@ -228,7 +303,6 @@ export const DepartmentAttendancePage = ({
     onTriggerToast?.(`Exported attendance for ${emps.length} employees.`);
   };
 
-  // 1. INVALID DEPARTMENT NOT FOUND STATE
   if (deptData?.notFound) {
     return (
       <div className="glass-card !p-12 border border-line rounded-2xl flex flex-col items-center justify-center text-center gap-4 shadow-xl">
@@ -255,7 +329,6 @@ export const DepartmentAttendancePage = ({
     );
   }
 
-  // 2. ACCESS DENIED (ROLE GUARD)
   if (deptData?.accessDenied) {
     return (
       <div className="glass-card !p-12 border border-line rounded-2xl flex flex-col items-center justify-center text-center gap-4 shadow-xl">
@@ -282,7 +355,6 @@ export const DepartmentAttendancePage = ({
     );
   }
 
-  // 3. ERROR STATE
   if (hasError || !deptData) {
     return (
       <div className="glass-card !p-12 border border-line rounded-2xl flex flex-col items-center justify-center text-center gap-4 shadow-xl">
@@ -318,10 +390,12 @@ export const DepartmentAttendancePage = ({
   }
 
   const { department, summaryCards, employees, totalFiltered, page: curPage, totalPages } = deptData;
+  const employeesWithLocations = employees.filter(
+    (e) => e.checkInLocation || e.checkOutLocation
+  );
 
   return (
     <div className="flex flex-col gap-4 w-full animate-fadeIn">
-      {/* ================= 1. HEADER ================= */}
       <DepartmentHeader
         department={department}
         selectedDate={selectedDate}
@@ -330,26 +404,77 @@ export const DepartmentAttendancePage = ({
         onNavigateAttendance={onNavigateAttendance}
       />
 
-      {/* ================= 2. SECONDARY SUBTABS ================= */}
       <DepartmentTabs
         activeTab={activeSubTab}
         onTabChange={setActiveSubTab}
         pendingRequestsCount={deptRequests.totalPending}
       />
 
-      {/* ================= 3. ACTIVE SUBTAB CONTENT ================= */}
-
-      {/* TAB A: DAILY VIEW */}
       {activeSubTab === "daily" && (
         <div className="flex flex-col gap-4 animate-fadeIn">
-          {/* Summary Cards */}
           <DepartmentSummaryCards
             summary={summaryCards}
             selectedStatus={status}
             onSelectStatus={setStatus}
           />
 
-          {/* Filters Bar */}
+          {employeesWithLocations.length > 0 && (
+            <div className="glass-card !p-3.5 border border-line rounded-xl flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Check-In & Check-Out Locations ({selectedDate})
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {employeesWithLocations.map((emp) => (
+                  <div
+                    key={emp.employeeId}
+                    className="px-3 py-2 rounded-lg bg-surface2/70 border border-line/70 flex flex-col gap-1 text-xs"
+                  >
+                    <div className="font-semibold text-ink truncate">{emp.name}</div>
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-muted block">In: {emp.checkIn || '—'}</span>
+                        <span className="text-ink font-medium truncate block">
+                          {emp.checkInLocation || '—'}
+                        </span>
+                        {emp.checkInMapUrl && (
+                          <a
+                            href={emp.checkInMapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1f7a6e] hover:underline mt-0.5"
+                          >
+                            <Icon name="map-pin" className="w-3.5 h-3.5 text-[#1f7a6e] shrink-0" />
+                            <span>View on Maps</span>
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-muted block">Out: {emp.checkOut || '—'}</span>
+                        <span className="text-ink font-medium truncate block">
+                          {emp.checkOutLocation || '—'}
+                        </span>
+                        {emp.checkOutMapUrl && (
+                          <a
+                            href={emp.checkOutMapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1f7a6e] hover:underline mt-0.5"
+                          >
+                            <Icon name="map-pin" className="w-3.5 h-3.5 text-[#1f7a6e] shrink-0" />
+                            <span>View on Maps</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <DepartmentFilters
             search={search}
             onSearchChange={setSearch}
@@ -362,7 +487,6 @@ export const DepartmentAttendancePage = ({
             onReset={handleResetFilters}
           />
 
-          {/* Bulk Actions Bar */}
           {canEdit && (
             <BulkActionsBar
               selectedCount={selectedEmployeeIds.length}
@@ -374,7 +498,6 @@ export const DepartmentAttendancePage = ({
             />
           )}
 
-          {/* Employees Table */}
           <DepartmentEmployeeTable
             employees={employees}
             totalFiltered={totalFiltered}
@@ -392,7 +515,6 @@ export const DepartmentAttendancePage = ({
         </div>
       )}
 
-      {/* TAB B: MONTHLY MATRIX */}
       {activeSubTab === "monthly" && (
         <div className="animate-fadeIn">
           <MonthlyMatrix
@@ -402,7 +524,6 @@ export const DepartmentAttendancePage = ({
         </div>
       )}
 
-      {/* TAB C: REQUESTS */}
       {activeSubTab === "requests" && (
         <div className="animate-fadeIn">
           <ApprovalsPanel
@@ -415,16 +536,12 @@ export const DepartmentAttendancePage = ({
         </div>
       )}
 
-      {/* TAB D: INSIGHTS */}
       {activeSubTab === "insights" && (
         <div className="animate-fadeIn">
           <AttendanceInsights insights={insightsData} />
         </div>
       )}
 
-      {/* ================= MODALS & DRAWERS ================= */}
-
-      {/* Employee Attendance Drawer */}
       <EmployeeAttendanceDrawer
         isOpen={Boolean(selectedEmployeeForDrawer)}
         onClose={() => setSelectedEmployeeForDrawer(null)}
@@ -436,7 +553,6 @@ export const DepartmentAttendancePage = ({
         }}
       />
 
-      {/* Manual Attendance Correction Modal */}
       <ManualCorrectionModal
         isOpen={Boolean(editingEmployeeRecord)}
         onClose={() => setEditingEmployeeRecord(null)}

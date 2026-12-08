@@ -76,17 +76,17 @@ export const ApproveLeaveModal = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="approve-leave-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px] animate-in fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose();
       }}
     >
       <div
         ref={modalRef}
-        className="w-full max-w-lg rounded-2xl border border-line bg-[#0d222e] text-ink shadow-2xl p-5 sm:p-6 flex flex-col gap-4 animate-in zoom-in-95 duration-150"
+        className="w-full max-w-lg rounded-2xl border border-line bg-surface text-ink shadow-2xl p-5 sm:p-6 flex flex-col gap-4 animate-in zoom-in-95 duration-150"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line/60 pb-3">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div>
             <h2 id="approve-leave-title" className="font-display font-bold text-base sm:text-lg text-ink">
               Approve leave
@@ -99,7 +99,7 @@ export const ApproveLeaveModal = ({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="text-muted hover:text-ink text-sm px-2 py-1 rounded-lg hover:bg-surface2 transition cursor-pointer"
+            className="text-muted hover:text-ink text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-surface2 border border-line hover:border-accent/60 transition cursor-pointer"
             aria-label="Close modal"
           >
             Cancel
@@ -107,21 +107,25 @@ export const ApproveLeaveModal = ({
         </div>
 
         {/* Summary Card */}
-        <div className="p-3.5 rounded-xl bg-surface2/50 border border-line text-xs flex flex-col gap-2">
+        <div className="p-3.5 rounded-xl bg-surface2/70 border border-line text-xs flex flex-col gap-2">
           <div className="flex justify-between items-start gap-2">
             <div>
               <span className="font-bold text-ink text-sm block">{request.employeeName}</span>
-              <span className="text-[11px] text-muted">{request.employeeId} · {request.department} ({request.designation || 'Staff'})</span>
+              <span className="text-[11px] text-muted">
+                {request.employeeId} · {request.department} ({request.designation || 'Staff'})
+              </span>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent/20 text-accent border border-accent/40 uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-accent/15 text-accent border border-accent/30 uppercase tracking-wider">
               {request.leaveType}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/40 text-[11px]">
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/60 text-[11px]">
             <div>
               <span className="text-muted block">Duration & Dates</span>
-              <strong className="text-ink font-semibold">{request.dates} ({daysCount} {daysCount === 1 ? 'Day' : 'Days'})</strong>
+              <strong className="text-ink font-semibold">
+                {request.dates} ({daysCount} {daysCount === 1 ? 'Day' : 'Days'})
+              </strong>
             </div>
             <div>
               <span className="text-muted block">Current Leave Balance</span>
@@ -130,17 +134,20 @@ export const ApproveLeaveModal = ({
           </div>
 
           {request.appliedReason && (
-            <div className="pt-2 border-t border-line/40 text-[11px]">
+            <div className="pt-2 border-t border-line/60 text-[11px]">
               <span className="text-muted block">Applied Reason</span>
               <span className="text-ink italic">"{request.appliedReason}"</span>
             </div>
           )}
 
           {/* Balance projection */}
-          <div className="pt-2 border-t border-line/40 flex items-center justify-between text-[11px] bg-surface2/80 p-2 rounded-lg">
+          <div className="pt-2 border-t border-line/60 flex items-center justify-between text-[11px] bg-surface border border-line/70 p-2.5 rounded-lg">
             <span className="text-muted">Balance after approval:</span>
             <span className="font-num font-bold text-ink">
-              {currentBalance} Days → <strong className={isLop ? "text-warn" : "text-good"}>{projectedBalance} Days</strong>
+              {currentBalance} Days →{' '}
+              <strong className={isLop ? "text-warn" : "text-good"}>
+                {projectedBalance} Days
+              </strong>
               {isLop && <span className="text-warn text-[10px] ml-1">(LOP Mode)</span>}
             </span>
           </div>
@@ -148,9 +155,11 @@ export const ApproveLeaveModal = ({
 
         {/* Insufficient balance warning + LOP checkbox */}
         {isBalanceInsufficient && (
-          <div className="p-3 rounded-xl bg-warn/15 border border-warn/40 text-xs flex flex-col gap-2">
+          <div className="p-3 rounded-xl bg-warn/10 border border-warn/30 text-xs flex flex-col gap-2">
             <div className="flex items-start gap-2 text-warn font-semibold">
-              <span>Warning: Balance is {currentBalance} {currentBalance === 1 ? 'day' : 'days'}, but request is {daysCount} days.</span>
+              <span>
+                Warning: Balance is {currentBalance} {currentBalance === 1 ? 'day' : 'days'}, but request is {daysCount} days.
+              </span>
             </div>
             <label className="flex items-center gap-2 text-ink text-xs font-medium cursor-pointer select-none">
               <input
@@ -182,7 +191,7 @@ export const ApproveLeaveModal = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Enter reason for approval or hand-over instructions..."
-            className="w-full p-2.5 rounded-xl bg-surface2 border border-line text-xs text-ink placeholder-muted focus:border-accent focus:outline-none transition resize-none"
+            className="w-full p-2.5 rounded-xl bg-surface2 border border-line text-xs text-ink placeholder:text-muted focus:border-accent focus:outline-none transition resize-none"
             disabled={isSubmitting}
           />
 
@@ -194,7 +203,7 @@ export const ApproveLeaveModal = ({
                 key={chip}
                 type="button"
                 onClick={() => handleChipClick(chip)}
-                className="px-2.5 py-1 rounded-lg bg-surface2/80 hover:bg-surface2 border border-line hover:border-accent text-[11px] text-ink transition cursor-pointer select-none"
+                className="px-2.5 py-1 rounded-lg bg-surface2 hover:bg-surface2/80 border border-line hover:border-accent text-[11px] font-medium text-ink transition cursor-pointer select-none"
               >
                 {chip}
               </button>
@@ -206,12 +215,12 @@ export const ApproveLeaveModal = ({
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line/50">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl bg-surface2 border border-line hover:bg-surface2/80 text-xs font-semibold text-muted hover:text-ink transition cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-surface2 border border-line hover:border-accent/60 text-xs font-semibold text-ink transition cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>

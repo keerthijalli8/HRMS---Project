@@ -1,94 +1,209 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { KPITile } from '../components/KPITile.jsx';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 import { Avatar } from '../components/Avatar.jsx';
 import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
 import { Icon } from '../components/Icon.jsx';
-import { StatusPill } from '../components/StatusPill.jsx';
 import { CANONICAL_CANDIDATES_8 } from '../data/mockDb.js';
-import { fetchCandidates } from '../services/documentService.js';
+
+const LOGO_MARK_SRC = '/technomold-emblem.png';
+
+const DEFAULT_CANDIDATE_ADDRESS = 'Flat 302, Sri Sai Residency, Madhapur, Hyderabad, Telangana - 500081';
+const DEFAULT_PHONE = '+91 9876543210';
+const DEFAULT_EMAIL = 'candidate@technomold.in';
+const DEFAULT_LETTER_ADDRESS =
+  'H-05, G-Floor, Modern Profound Tech Park, White Field Rd, Kondapur, Gachibowli, Hyderabad, Telangana 500084';
+
+const isDocApprovedStatus = (status) => {
+  const st = String(status || '').trim().toLowerCase();
+  return st === 'approved' || st === 'verified';
+};
+
+const evaluateDocsState = (docs = []) => {
+  const total = Array.isArray(docs) ? docs.length : 0;
+  const approvedCount = total > 0 ? docs.filter((d) => isDocApprovedStatus(d?.status)).length : 0;
+  const isAllApproved = total > 0 && approvedCount === total;
+  const progress = total > 0 ? Math.round((approvedCount / total) * 100) : 0;
+  return { isAllApproved, progress, approvedCount, total };
+};
+
+const createCandidateDocuments = (candName = 'Candidate') => {
+  const cleanName = candName || 'Candidate';
+  return [
+    {
+      key: 'govt_id',
+      label: 'Aadhaar / Government ID',
+      status: 'Pending',
+      fileName: 'aadhaar_card.pdf',
+      docType: 'Government Identity Proof',
+      docNumber: 'XXXX-XXXX-4821',
+      issuedBy: 'UIDAI, Government of India',
+      holderName: cleanName,
+      summary: 'Submitted Aadhaar copy containing candidate name, residential address, and date of birth.',
+    },
+    {
+      key: 'pan_card',
+      label: 'PAN Card',
+      status: 'Pending',
+      fileName: 'pan_card.pdf',
+      docType: 'Income Tax Permanent Account Number',
+      docNumber: 'ABCDE1234F',
+      issuedBy: 'Income Tax Department, India',
+      holderName: cleanName,
+      summary: 'Submitted PAN card copy for tax and onboarding KYC records.',
+    },
+    {
+      key: 'education',
+      label: 'Educational Certificates',
+      status: 'Pending',
+      fileName: 'btech_degree_certificate.pdf',
+      docType: 'Degree / Provisional Certificate',
+      docNumber: 'REG-2026-88412',
+      issuedBy: 'Recognized Technological University',
+      holderName: cleanName,
+      summary: 'Submitted graduation / provisional certificate and consolidated marks memo.',
+    },
+    {
+      key: 'bank_proof',
+      label: 'Bank Account & Cancelled Cheque',
+      status: 'Pending',
+      fileName: 'cancelled_cheque.pdf',
+      docType: 'Bank Passbook / Cancelled Cheque',
+      docNumber: 'A/C XXXX789012',
+      issuedBy: 'HDFC Bank (IFSC: HDFC0001234)',
+      holderName: cleanName,
+      summary: 'Submitted cancelled cheque / bank account proof for salary disbursement.',
+    },
+  ];
+};
+
+const CompanyLogoHeader = () => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+    <img
+      src={LOGO_MARK_SRC}
+      alt="TechnoMold Emblem"
+      crossOrigin="anonymous"
+      style={{
+        height: '42px',
+        width: '42px',
+        objectFit: 'contain',
+        display: 'block',
+        flexShrink: 0,
+      }}
+      onError={(e) => {
+        if (!e.currentTarget.dataset.fallback) {
+          e.currentTarget.dataset.fallback = '1';
+          e.currentTarget.src = '/technomold-mark.png';
+        } else {
+          e.currentTarget.style.display = 'none';
+        }
+      }}
+    />
+    <div style={{ lineHeight: 1.15 }}>
+      <div
+        style={{
+          fontSize: '20px',
+          fontWeight: '800',
+          letterSpacing: '0.2px',
+          fontFamily: 'Arial, sans-serif',
+        }}
+      >
+        <span style={{ color: '#111827' }}>Techno</span>
+        <span style={{ color: '#dc2626' }}>mold</span>
+      </div>
+      <div
+        style={{
+          fontSize: '9.5px',
+          fontWeight: '700',
+          letterSpacing: '1.7px',
+          color: '#334155',
+          textTransform: 'uppercase',
+          marginTop: '2px',
+          fontFamily: 'Arial, sans-serif',
+        }}
+      >
+        IT SOLUTIONS PVT LTD
+      </div>
+    </div>
+  </div>
+);
+
+const PageTopStrip = ({ pageText, candidateName, employeeId }) => (
+  <div
+    style={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderBottom: '1px solid #cbd5e1',
+      paddingBottom: '7px',
+      marginBottom: '16px',
+      fontSize: '10.5px',
+      color: '#4b5563',
+    }}
+  >
+    <div>
+      <strong>Appointment Letter</strong> — {candidateName} ({employeeId})
+    </div>
+    <div style={{ fontWeight: '700', color: '#111827' }}>{pageText}</div>
+  </div>
+);
 
 export const OnboardingView = ({ onTriggerToast }) => {
   const [candidates, setCandidates] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedCandidate, setSelectedCandidate] = useState(null);
+  const [viewingDoc, setViewingDoc] = useState(null);
+  const [appointmentCandidate, setAppointmentCandidate] = useState(null);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const letterRef = useRef();
 
-  // Synchronize candidates from backend API and merge with checklist
   const loadCandidatesData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const apiCandidates = await fetchCandidates();
-      let list = Array.isArray(apiCandidates) && apiCandidates.length > 0 ? apiCandidates : [];
-
-      if (list.length === 0) {
-        // Fallback to localStorage or mockDb
+      let list = [];
+      const stored = localStorage.getItem('hrms_registered_users');
+      if (stored) {
         try {
-          const stored = localStorage.getItem("hrms_registered_users");
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed) && parsed.length >= 8) list = parsed;
-          }
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
         } catch (e) {}
       }
 
       if (list.length === 0) list = CANONICAL_CANDIDATES_8;
 
-      // Merge each candidate with checklist and compute document verification milestones
       const merged = list.map((cand, idx) => {
-        const seedMatch = CANONICAL_CANDIDATES_8.find(c => c.id === cand.id) || CANONICAL_CANDIDATES_8[idx] || CANONICAL_CANDIDATES_8[0];
-        const docs = cand.onboarding?.documents || cand.documents || seedMatch.documents || [];
-        
-        const aadhaarDoc = docs.find(d => d.key === 'govt_id');
-        const panDoc = docs.find(d => d.key === 'pan_card');
-        const eduDoc = docs.find(d => d.key === 'education');
-        const expDoc = docs.find(d => d.key === 'experience');
-        const bankDoc = docs.find(d => d.key === 'bank_proof');
+        const defaultDocs = createCandidateDocuments(cand.name);
+        const docs =
+          Array.isArray(cand.documents) && cand.documents.length > 0
+            ? cand.documents.map((d, dIdx) => ({
+                ...defaultDocs[dIdx],
+                ...d,
+                status: d.status || 'Pending',
+                fileName: (d.fileName || defaultDocs[dIdx]?.fileName || 'document.pdf').replace(/^sample_/i, ''),
+              }))
+            : defaultDocs;
 
-        const isIdApproved = (aadhaarDoc?.status || '').toLowerCase() === 'approved' && (panDoc?.status || '').toLowerCase() === 'approved';
-        const isEduApproved = (eduDoc?.status || '').toLowerCase() === 'approved';
-        const isAnyRejected = docs.some(d => (d.status || '').toLowerCase() === 'rejected');
-        const isAllApproved = docs.length > 0 && docs.every(d => (d.status || '').toLowerCase() === 'approved');
-
-        const baseChecklist = cand.checklist || seedMatch.checklist || [
-          { id: "c1", title: "Identity & PAN Verification", completed: false },
-          { id: "c2", title: "Educational Credentials Check", completed: false },
-          { id: "c3", title: "Bank Details & PF Nomination", completed: false },
-          { id: "c4", title: "Background Verification (BGV)", completed: false },
-          { id: "c5", title: "IT Asset & Laptop Allocation", completed: false },
-          { id: "c6", title: "Corporate Email & Slack Setup", completed: false }
-        ];
-
-        // Synchronize checklist items with document verification results
-        const synchronizedChecklist = baseChecklist.map(item => {
-          if (item.id === "c1") {
-            return { ...item, completed: isIdApproved, error: (aadhaarDoc?.status === 'Rejected' || panDoc?.status === 'Rejected') };
-          }
-          if (item.id === "c2") {
-            return { ...item, completed: isEduApproved, error: eduDoc?.status === 'Rejected' };
-          }
-          if (item.id === "c3") {
-            return { ...item, completed: (bankDoc?.status || '').toLowerCase() === 'approved', error: bankDoc?.status === 'Rejected' };
-          }
-          return item;
-        });
-
-        const completedCount = synchronizedChecklist.filter(c => c.completed).length;
-        const progress = Math.round((completedCount / (synchronizedChecklist.length || 1)) * 100);
+        const { isAllApproved, progress } = evaluateDocsState(docs);
 
         return {
-          ...seedMatch,
           ...cand,
+          email: cand.email || DEFAULT_EMAIL,
+          phone: cand.phone || DEFAULT_PHONE,
+          address: cand.address || DEFAULT_CANDIDATE_ADDRESS,
           documents: docs,
-          checklist: synchronizedChecklist,
-          progress: progress,
-          isAnyRejected,
+          progress,
           isAllApproved,
-          rejectedCount: docs.filter(d => (d.status || '').toLowerCase() === 'rejected').length
+          employeeId: cand.employeeId || cand.id || `EMP2026${101 + idx}`,
+          annualCTC: cand.annualCTC || '4,50,000',
+          role: cand.role || 'Associate Software Engineer',
+          dept: cand.dept || 'Engineering',
+          isAppointmentReleased: isAllApproved ? (cand.isAppointmentReleased ?? false) : false,
         };
       });
 
       setCandidates(merged);
     } catch (err) {
-      console.error("OnboardingView load error:", err);
+      console.error('Error loading onboarding data:', err);
     } finally {
       setIsLoading(false);
     }
@@ -96,449 +211,672 @@ export const OnboardingView = ({ onTriggerToast }) => {
 
   useEffect(() => {
     loadCandidatesData();
-
-    // Listen for live document verification events from CandidateVerificationModal or backend
-    const handleUpdate = () => {
-      loadCandidatesData();
-    };
-
-    window.addEventListener("hrms-users-updated", handleUpdate);
-    window.addEventListener("storage", handleUpdate);
+    const handleUpdate = () => loadCandidatesData();
+    window.addEventListener('hrms-users-updated', handleUpdate);
+    window.addEventListener('storage', handleUpdate);
     return () => {
-      window.removeEventListener("hrms-users-updated", handleUpdate);
-      window.removeEventListener("storage", handleUpdate);
+      window.removeEventListener('hrms-users-updated', handleUpdate);
+      window.removeEventListener('storage', handleUpdate);
     };
   }, [loadCandidatesData]);
 
-  // Keep selected candidate fresh
-  useEffect(() => {
-    if (selectedCandidate) {
-      const fresh = candidates.find(c => c.id === selectedCandidate.id);
-      if (fresh) setSelectedCandidate(fresh);
-    }
-  }, [candidates, selectedCandidate?.id]);
-
-  // Toggle checklist item
-  const handleToggleChecklistItem = (itemIndex) => {
+  const handleVerifyDocument = (docIndex, newStatus) => {
     if (!selectedCandidate) return;
-    const updatedChecklist = [...(selectedCandidate.checklist || [])];
-    updatedChecklist[itemIndex] = {
-      ...updatedChecklist[itemIndex],
-      completed: !updatedChecklist[itemIndex].completed
-    };
 
-    const completedCount = updatedChecklist.filter(c => c.completed).length;
-    const newProgress = Math.round((completedCount / (updatedChecklist.length || 1)) * 100);
+    const updatedDocs = [...selectedCandidate.documents];
+    updatedDocs[docIndex] = { ...updatedDocs[docIndex], status: newStatus };
+
+    const { isAllApproved, progress } = evaluateDocsState(updatedDocs);
 
     const updatedCand = {
       ...selectedCandidate,
-      checklist: updatedChecklist,
-      progress: newProgress
+      documents: updatedDocs,
+      isAllApproved,
+      progress,
+      isAppointmentReleased: isAllApproved ? selectedCandidate.isAppointmentReleased : false,
     };
 
+    const updatedList = candidates.map((c) => (c.id === updatedCand.id ? updatedCand : c));
     setSelectedCandidate(updatedCand);
-    setCandidates(prev => prev.map(c => c.id === updatedCand.id ? updatedCand : c));
-    onTriggerToast?.(`Updated checklist item for ${selectedCandidate.name}`);
-  };
-
-  const handleSaveChecklist = () => {
-    if (!selectedCandidate) return;
-    try {
-      localStorage.setItem("hrms_registered_users", JSON.stringify(candidates));
-    } catch (e) {}
-    onTriggerToast?.(`Onboarding checklist saved for ${selectedCandidate.name} (${selectedCandidate.progress}% completed)`);
-    setSelectedCandidate(null);
-  };
-
-  const [onboardingFilter, setOnboardingFilter] = useState("active");
-
-  const avgProgress = candidates.length > 0
-    ? Math.round(candidates.reduce((sum, c) => sum + (c.progress || 0), 0) / candidates.length)
-    : 0;
-
-  const approvedCandidates = candidates.filter(
-    c => c.isAllApproved
-  );
-
-  const correctionCandidates = candidates.filter(
-    c => c.isAnyRejected
-  );
-
-  const visibleCandidates =
-    onboardingFilter === "approved"
-      ? approvedCandidates
-      : onboardingFilter === "correction"
-      ? correctionCandidates
-      : onboardingFilter === "progress"
-      ? [...candidates].sort(
-          (a, b) => Number(a.progress || 0) - Number(b.progress || 0)
-        )
-      : candidates;
-
-  const onboardingKPIs = [
-    {
-      id: "active",
-      label: "Active Onboardings",
-      value: candidates.length,
-      icon: "user-check"
-    },
-    {
-      id: "progress",
-      label: "Overall Progress",
-      value: avgProgress + "%",
-      icon: "trending-up"
-    },
-    {
-      id: "approved",
-      label: "Documents Fully Approved",
-      value: approvedCandidates.length + " / " + candidates.length,
-      icon: "check-circle"
-    },
-    {
-      id: "correction",
-      label: "Correction Required",
-      value: correctionCandidates.length,
-      icon: "alert-triangle"
+    if (viewingDoc && viewingDoc.docIndex === docIndex) {
+      setViewingDoc({ ...updatedDocs[docIndex], docIndex });
     }
-  ];
+    setCandidates(updatedList);
+    localStorage.setItem('hrms_registered_users', JSON.stringify(updatedList));
 
-  const onboardingTitles = {
-    active: "New Joiners",
-    progress: "Candidate-wise Onboarding Progress",
-    approved: "Approved Candidates",
-    correction: "Candidates Requiring Correction"
+    onTriggerToast?.(`Document marked as ${newStatus}`);
   };
+
+  const handleReleaseAppointment = (cand) => {
+    const { isAllApproved } = evaluateDocsState(cand?.documents);
+    if (!isAllApproved) {
+      onTriggerToast?.('All documents must be verified and approved before releasing the appointment letter!');
+      return;
+    }
+
+    const updated = candidates.map((c) =>
+      c.id === cand.id ? { ...c, isAllApproved: true, isAppointmentReleased: true } : c
+    );
+    setCandidates(updated);
+    localStorage.setItem('hrms_registered_users', JSON.stringify(updated));
+
+    setAppointmentCandidate({ ...cand, isAllApproved: true, isAppointmentReleased: true });
+    onTriggerToast?.(`Appointment Letter successfully released for ${cand.name}!`);
+  };
+
+  const handleDownloadLetter = async () => {
+    if (!letterRef.current || !appointmentCandidate || isDownloading) return;
+
+    try {
+      setIsDownloading(true);
+      onTriggerToast?.('Generating PDF...');
+
+      const pages = Array.from(letterRef.current.querySelectorAll('.letter-page'));
+      const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' });
+      const pdfW = pdf.internal.pageSize.getWidth();
+      const margin = 18;
+      const usableW = pdfW - margin * 2;
+
+      for (let i = 0; i < pages.length; i++) {
+        const pageEl = pages[i];
+        const canvas = await html2canvas(pageEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const drawW = usableW;
+        const drawH = (canvas.height * drawW) / canvas.width;
+
+        if (i > 0) pdf.addPage();
+        pdf.addImage(imgData, 'PNG', margin, margin, drawW, drawH);
+      }
+
+      const safeName = String(appointmentCandidate.name || 'Candidate')
+        .trim()
+        .replace(/[^a-z0-9]+/gi, '_');
+
+      pdf.save(`Appointment_Letter_${safeName}.pdf`);
+      onTriggerToast?.(`Downloaded Appointment_Letter_${safeName}.pdf`);
+    } catch (err) {
+      console.error('PDF download error:', err);
+      onTriggerToast?.('Failed to generate PDF. Please try again.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  const cand = appointmentCandidate;
 
   return (
     <div className="hr-admin-page flex flex-col gap-3 text-left w-full min-w-0">
-      
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
-        {onboardingKPIs.map(item => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={onboardingFilter === item.id}
-            onClick={() => setOnboardingFilter(item.id)}
-            className="glass-card hr-admin-kpi text-left cursor-pointer"
-            style={{
-              minHeight: 94,
-              width: "100%",
-              borderColor: onboardingFilter === item.id
-                ? "var(--accent)"
-                : undefined
-            }}
-          >
-            <div className="flex items-start justify-between gap-2 w-full">
-              <span className="text-xs font-semibold text-ink leading-relaxed">
-                {item.label}
-              </span>
-
-              <Icon
-                name={item.icon}
-                className="w-4 h-4 shrink-0 text-accent"
-              />
-            </div>
-
-            <span className="text-2xl font-bold font-num text-ink">
-              {item.value}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* 2. ONBOARDING MATRIX TABLE / CARD */}
       <div className="glass-card !p-3 border border-line">
-        <div className="hr-admin-toolbar border-b border-line pb-3">
-          <h3 className="text-sm font-bold text-ink">
-            {onboardingTitles[onboardingFilter]}
-          </h3>
-
-          <span className="text-xs text-muted">
-            {visibleCandidates.length} candidates
-          </span>
+        <div className="hr-admin-toolbar border-b border-line pb-3 flex justify-between items-center">
+          <h3 className="text-sm font-bold text-ink">Onboarding & Candidate Document Verification</h3>
+          <span className="text-xs text-muted">{candidates.length} candidates in pipeline</span>
         </div>
 
         {isLoading ? (
-          <div className="p-12 text-center text-muted flex flex-col items-center justify-center gap-2">
-            <Icon name="loader" className="w-6 h-6 animate-spin text-accent" />
-            <span>Loading synchronized onboarding candidates...</span>
-          </div>
+          <div className="p-12 text-center text-muted">Loading onboarding candidates...</div>
         ) : (
           <div className="flex flex-col gap-3 mt-3">
+            {candidates.map((item, i) => {
+              const { isAllApproved, progress, approvedCount, total } = evaluateDocsState(item.documents);
+              const canRelease = isAllApproved;
 
-            {visibleCandidates.length === 0 && (
-              <div className="py-10 px-4 text-center text-muted">
-                <Icon
-                  name="users"
-                  className="w-6 h-6 mx-auto mb-2 text-accent"
-                />
-
-                <div className="font-semibold text-ink">
-                  No candidates in this category
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setOnboardingFilter("active")}
-                  className="mt-3 text-xs font-semibold text-accent"
+              return (
+                <div
+                  key={item.id || i}
+                  className="p-3 rounded-xl border bg-surface2/40 border-line grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_170px_220px] xl:items-center gap-3 text-xs"
                 >
-                  View All Candidates
-                </button>
-              </div>
-            )}
-
-            {visibleCandidates.map((cand, i) => (
-              <div
-                key={cand.id || i}
-                className={`p-3 rounded-xl border grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_180px_130px] xl:items-center gap-3 text-xs transition ${
-                  cand.isAnyRejected
-                    ? 'bg-bad/5 border-bad/40 hover:border-bad'
-                    : 'bg-surface2/40 border-line hover:border-accent/40'
-                }`}
-              >
-                <div className="flex items-start sm:items-center gap-3 min-w-0">
-                  <Avatar name={cand.name} className="w-10 h-10 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-ink text-sm truncate">{cand.name}</span>
-                      <span className="font-data text-accent font-semibold text-[11px]">({cand.id})</span>
-                      
-                      {/* Document Verification Sync Status Badge */}
-                      {cand.isAnyRejected ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-bad/15 text-bad border border-bad/30">
-                          <Icon name="alert-triangle" className="w-3 h-3" />
-                          <span>Correction Required ({cand.rejectedCount} doc rejected)</span>
-                        </span>
-                      ) : cand.isAllApproved ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-good/15 text-good border border-good/30">
-                          <Icon name="check-circle" className="w-3 h-3" />
-                          <span>All Documents Approved</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-warn/15 text-warn border border-warn/30">
-                          <Icon name="clock" className="w-3 h-3" />
-                          <span>Documents in Review</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="text-muted text-xs mt-0.5">
-                      {cand.role} · <span className="text-ink font-medium">{cand.dept}</span> · Joining: <span className="font-num text-ink font-semibold">{cand.joiningDate}</span>
-                    </div>
-
-                    <div className="text-accent text-xs mt-1 font-medium flex items-center gap-1.5">
-                      <Icon name="check-circle" className="w-3.5 h-3.5 text-accent shrink-0" />
-                      <span>{cand.tasks || "Onboarding pipeline initialized"}</span>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={item.name} className="w-10 h-10 shrink-0" />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-ink text-sm">{item.name}</span>
+                        <span className="text-accent font-semibold text-[11px]">({item.employeeId || item.id})</span>
+                        {canRelease ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-good/15 text-good font-semibold">
+                            All Docs Approved ✓
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-warn/15 text-warn font-semibold">
+                            Approval Pending ({approvedCount}/{total})
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-muted text-xs mt-0.5">
+                        Role: <span className="text-ink font-semibold">{item.role}</span> · CTC:{' '}
+                        <span className="font-num text-ink">₹{item.annualCTC}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Ultra-lean Progress Bar (h-0.5) */}
-                <div className="w-full min-w-0 flex flex-col gap-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted">Onboarding Progress</span>
-                    <span className="text-ink font-bold font-num">{cand.progress}%</span>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted">Verification Progress</span>
+                      <span className="font-bold font-num">{progress}%</span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-surface overflow-hidden">
+                      <div className="h-full bg-accent transition-all" style={{ width: `${progress}%` }} />
+                    </div>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-surface2 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${cand.isAnyRejected ? 'bg-warn' : 'bg-accent'}`}
-                      style={{ width: `${cand.progress}%` }}
-                    />
-                  </div>
-                </div>
 
-                <div className="shrink-0 flex items-center xl:justify-end gap-2">
-                  <PrimaryButton
-                    onClick={() => setSelectedCandidate(cand)}
-                    className="whitespace-nowrap text-xs"
-                  >
-                    View Details
-                  </PrimaryButton>
+                  <div className="flex items-center xl:justify-end gap-2">
+                    <SecondaryButton onClick={() => setSelectedCandidate(item)} className="text-xs">
+                      Verify Docs ({total})
+                    </SecondaryButton>
+
+                    {canRelease && item.isAppointmentReleased ? (
+                      <PrimaryButton onClick={() => setAppointmentCandidate(item)} className="text-xs bg-good">
+                        View Letter
+                      </PrimaryButton>
+                    ) : (
+                      <PrimaryButton
+                        type="button"
+                        onClick={() => handleReleaseAppointment(item)}
+                        disabled={!canRelease}
+                        className="text-xs"
+                        style={{
+                          opacity: canRelease ? 1 : 0.45,
+                          cursor: canRelease ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        {canRelease ? 'Release Appointment' : 'Approve Docs First'}
+                      </PrimaryButton>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* 3. WORKING CHECKLIST & DOCUMENT VERIFICATION DETAILS MODAL */}
+      {/* DOCUMENT VERIFICATION MODAL */}
       {selectedCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+          onClick={() => setSelectedCandidate(null)}
+        >
           <div
-            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface border border-line shadow-2xl p-6 flex flex-col gap-5 text-ink text-xs text-left"
+            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface border border-line p-6 flex flex-col gap-5 text-ink text-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between pb-4 border-b border-line gap-3">
+            <div className="flex justify-between pb-3 border-b border-line">
               <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="font-display font-bold text-ink text-lg">{selectedCandidate.name}</h2>
-                  <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
-                    {selectedCandidate.id}
-                  </span>
-                  {selectedCandidate.isAnyRejected && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-bad/15 text-bad border border-bad/30">
-                      Action Required: Document Rejected
-                    </span>
-                  )}
+                <h2 className="font-bold text-base">Verify Submitted Documents — {selectedCandidate.name}</h2>
+                <div className="text-[11px] text-muted mt-0.5">
+                  {selectedCandidate.email || DEFAULT_EMAIL} · {selectedCandidate.phone || DEFAULT_PHONE}
                 </div>
-                <p className="text-xs text-muted mt-1">
-                  {selectedCandidate.role} · {selectedCandidate.dept} · Joining Date: <span className="font-num text-ink">{selectedCandidate.joiningDate}</span>
-                </p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedCandidate(null)}
-                className="p-1 rounded-lg text-muted hover:text-ink hover:bg-surface2 transition"
-              >
+              <button onClick={() => setSelectedCandidate(null)}>
                 <Icon name="x" className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Overall Progress (Ultra-lean Bar) */}
-            <div className="p-3.5 rounded-xl bg-surface2/50 border border-line flex flex-col gap-2">
-              <div className="flex justify-between items-center text-xs">
-                <span className="font-semibold text-ink">Onboarding Completion</span>
-                <span className="font-bold text-accent font-num text-sm">{selectedCandidate.progress}%</span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-surface overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-accent transition-all duration-300"
-                  style={{ width: `${selectedCandidate.progress}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Interactive Checklist Items */}
             <div className="flex flex-col gap-2.5">
-              <div className="font-display font-bold text-ink text-sm">
-                Candidate Onboarding Milestones
-              </div>
-              <div className="flex flex-col gap-2">
-                {(selectedCandidate.checklist || []).map((item, idx) => (
-                  <label
-                    key={item.id || idx}
-                    className={`flex items-center gap-3 p-3 rounded-xl border transition cursor-pointer select-none ${
-                      item.completed
-                        ? "bg-accent/10 border-accent/30 text-ink"
-                        : item.error
-                        ? "bg-bad/10 border-bad/30 text-bad"
-                        : "bg-surface2/30 border-line text-muted hover:border-line/80 hover:text-ink"
+              {(selectedCandidate.documents || []).map((doc, idx) => {
+                const isApproved = isDocApprovedStatus(doc.status);
+                return (
+                  <div
+                    key={idx}
+                    className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
+                      isApproved ? 'bg-good/5 border-good/30' : 'bg-surface2'
                     }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={Boolean(item.completed)}
-                      onChange={() => handleToggleChecklistItem(idx)}
-                      className="w-4 h-4 rounded border-line text-accent focus:ring-accent bg-surface2/80 cursor-pointer"
-                    />
-                    <div className="flex-1 text-xs">
-                      <span className={`font-medium ${item.completed ? "line-through text-muted" : "text-ink"}`}>
-                        {item.title}
-                      </span>
-                      {item.error && (
-                        <span className="block text-[10.5px] text-bad font-semibold mt-0.5">
-                          Verification Rejected – Document correction required
-                        </span>
-                      )}
-                    </div>
-                    {item.completed ? (
-                      <span className="text-accent text-[11px] font-semibold flex items-center gap-1">
-                        <Icon name="check" className="w-3.5 h-3.5 text-accent" />
-                        Verified
-                      </span>
-                    ) : item.error ? (
-                      <span className="text-bad text-[11px] font-semibold flex items-center gap-1">
-                        <Icon name="alert-triangle" className="w-3.5 h-3.5 text-bad" />
-                        Rejected
-                      </span>
-                    ) : null}
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Document Attachments Status (Synchronized with Verification) */}
-            <div className="flex flex-col gap-2.5 pt-3 border-t border-line">
-              <div className="font-display font-bold text-ink text-xs flex items-center justify-between">
-                <span>Submitted Verification Documents ({selectedCandidate.documents?.length || 0})</span>
-                <span className="text-muted text-[11px]">Synced with Document Verification</span>
-              </div>
-              <div className="flex flex-col gap-2">
-                {(selectedCandidate.documents || []).map((doc, dIdx) => {
-                  const s = (doc.status || '').toLowerCase();
-                  const isApp = s === 'approved' || s === 'verified';
-                  const isRej = s === 'rejected';
-
-                  return (
-                    <div
-                      key={dIdx}
-                      className={`p-3 rounded-xl border flex flex-col gap-2 text-xs transition ${
-                        isRej
-                          ? 'bg-bad/10 border-bad/40'
-                          : isApp
-                          ? 'bg-good/5 border-good/25'
-                          : 'bg-surface2/30 border-line'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-semibold text-ink flex items-center gap-2">
-                            <span>{doc.label}</span>
-                            {doc.version && (
-                              <span className="font-mono text-[9px] px-1.5 py-0.2 rounded bg-surface2 border border-line text-accent font-bold">
-                                v{doc.version}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-muted font-data truncate mt-0.5">{doc.fileName}</div>
-                        </div>
-
-                        <div>
-                          {isApp ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-good/15 text-good border border-good/30">
-                              <Icon name="check" className="w-3 h-3" />
-                              <span>Approved</span>
-                            </span>
-                          ) : isRej ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-bad/15 text-bad border border-bad/30">
-                              <Icon name="x" className="w-3 h-3" />
-                              <span>Correction Required</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-warn/15 text-warn border border-warn/30">
-                              <Icon name="clock" className="w-3 h-3" />
-                              <span>Pending Review</span>
-                            </span>
-                          )}
-                        </div>
+                    <div>
+                      <div className="font-semibold text-ink">{doc.label}</div>
+                      <div className="text-[11px] text-muted">
+                        Uploaded File: {doc.fileName || 'document.pdf'}
                       </div>
-
-                      {/* Display Rejection Reason if Rejected */}
-                      {isRej && doc.rejectReason && (
-                        <div className="p-2 rounded-lg bg-bad/20 border border-bad/30 text-[11px] text-bad flex items-start gap-1.5">
-                          <Icon name="alert-circle" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-bad" />
-                          <div>
-                            <span className="font-bold">Rejection Reason:</span>{' '}
-                            <span className="text-ink">{doc.rejectReason}</span>
-                          </div>
-                        </div>
-                      )}
                     </div>
-                  );
-                })}
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10.5px] font-semibold ${
+                          isApproved ? 'bg-good/15 text-good' : 'bg-warn/15 text-warn'
+                        }`}
+                      >
+                        {doc.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setViewingDoc({ ...doc, docIndex: idx })}
+                        className="px-2.5 py-1 rounded bg-surface border border-line text-ink hover:bg-surface2 font-medium"
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleVerifyDocument(idx, 'Approved')}
+                        className="px-2.5 py-1 rounded bg-good text-white font-medium"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleVerifyDocument(idx, 'Rejected')}
+                        className="px-2.5 py-1 rounded bg-bad text-white font-medium"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-line">
+              <SecondaryButton onClick={() => setSelectedCandidate(null)}>Close</SecondaryButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DOCUMENT VIEWER MODAL */}
+      {viewingDoc && selectedCandidate && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          onClick={() => setViewingDoc(null)}
+        >
+          <div
+            className="w-full max-w-xl rounded-2xl bg-surface border border-line p-6 flex flex-col gap-4 text-ink text-xs shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center pb-3 border-b border-line">
+              <div>
+                <h3 className="font-bold text-sm text-ink">{viewingDoc.label}</h3>
+                <div className="text-[11px] text-muted">{viewingDoc.fileName}</div>
+              </div>
+              <button onClick={() => setViewingDoc(null)}>
+                <Icon name="x" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-line bg-white text-gray-900 p-5 flex flex-col gap-3">
+              <div className="flex justify-between items-center border-b border-gray-200 pb-2.5">
+                <span className="font-bold text-xs uppercase tracking-wider text-gray-700">
+                  {viewingDoc.docType || 'Onboarding Document'}
+                </span>
+                <span className="text-[11px] px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold">
+                  {viewingDoc.status}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div>
+                  <span className="text-gray-500">Candidate Name:</span>{' '}
+                  <strong className="text-gray-900">{viewingDoc.holderName || selectedCandidate.name}</strong>
+                </div>
+                <div>
+                  <span className="text-gray-500">Document No:</span>{' '}
+                  <strong className="text-gray-900">{viewingDoc.docNumber || 'DOC-001'}</strong>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-gray-500">Issued By:</span>{' '}
+                  <strong className="text-gray-900">{viewingDoc.issuedBy || 'Issuing Authority'}</strong>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-gray-500">Address:</span>{' '}
+                  <span className="text-gray-800">
+                    {selectedCandidate.address || DEFAULT_CANDIDATE_ADDRESS}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-1 p-3 rounded-lg bg-gray-50 border border-dashed border-gray-300 text-gray-700 text-xs">
+                {viewingDoc.summary || 'Submitted document details for candidate verification.'}
               </div>
             </div>
 
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line">
-              <SecondaryButton onClick={() => setSelectedCandidate(null)}>
-                Close
-              </SecondaryButton>
-              <PrimaryButton onClick={handleSaveChecklist} icon="check">
-                Save & Update Candidate
-              </PrimaryButton>
+            <div className="flex justify-between items-center pt-2 border-t border-line">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleVerifyDocument(viewingDoc.docIndex, 'Approved')}
+                  className="px-3 py-1.5 rounded bg-good text-white font-medium"
+                >
+                  Approve Document
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleVerifyDocument(viewingDoc.docIndex, 'Rejected')}
+                  className="px-3 py-1.5 rounded bg-bad text-white font-medium"
+                >
+                  Reject Document
+                </button>
+              </div>
+              <SecondaryButton onClick={() => setViewingDoc(null)}>Close</SecondaryButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* APPOINTMENT LETTER MODAL (3 PAGES) */}
+      {cand && evaluateDocsState(cand.documents).isAllApproved && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+          <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface border border-line p-5 flex flex-col gap-4 text-ink text-xs">
+            <div className="flex justify-between items-center pb-2.5 border-b border-line">
+              <h3 className="font-bold text-sm">Official Appointment Letter Preview (3 Pages)</h3>
+              <div className="flex gap-2">
+                <PrimaryButton onClick={handleDownloadLetter} icon="download" disabled={isDownloading}>
+                  {isDownloading ? 'Downloading PDF...' : 'Download PDF'}
+                </PrimaryButton>
+                <button onClick={() => setAppointmentCandidate(null)}>
+                  <Icon name="x" className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              ref={letterRef}
+              style={{
+                backgroundColor: '#f1f5f9',
+                padding: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+                fontFamily: 'Arial, sans-serif',
+                fontSize: '12px',
+                lineHeight: '1.5',
+                color: '#111827',
+              }}
+            >
+              {/* PAGE 1 OF 3 */}
+              <div
+                className="letter-page"
+                style={{
+                  backgroundColor: '#ffffff',
+                  padding: '28px 34px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    borderBottom: '1.5px solid #111827',
+                    paddingBottom: '10px',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <CompanyLogoHeader />
+                  <div style={{ textAlign: 'right', fontSize: '10.5px', color: '#4b5563', lineHeight: 1.4 }}>
+                    <div style={{ fontWeight: '700', color: '#111827' }}>Page 1 of 3</div>
+                    <div>H-05, G-Floor, Modern Profound Tech Park, White Field Rd</div>
+                    <div>Kondapur, Gachibowli, Hyderabad, Telangana - 500084</div>
+                    <div>+91 9493945440 | hr@technomold-careers.com</div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '11.5px' }}>
+                  <div>
+                    <strong>Ref No:</strong> TM/HR/APPT/2026/{cand.employeeId}
+                  </div>
+                  <div>
+                    <strong>Date:</strong> {new Date().toLocaleDateString('en-GB')}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '12px', fontSize: '11.5px', lineHeight: 1.45 }}>
+                  <strong>To,</strong>
+                  <br />
+                  <strong>{cand.name}</strong> (Employee ID: {cand.employeeId})
+                  <br />
+                  {cand.address || DEFAULT_CANDIDATE_ADDRESS}
+                  <br />
+                  {cand.phone || DEFAULT_PHONE} | {cand.email || DEFAULT_EMAIL}
+                </div>
+
+                <div style={{ fontWeight: 'bold', fontSize: '13px', marginBottom: '10px', color: '#111827' }}>
+                  Subject: Letter of Appointment for the position of {cand.role}
+                </div>
+
+                <p style={{ margin: '0 0 8px 0' }}>
+                  Dear <strong>{cand.name?.split(' ')[0]}</strong>,
+                </p>
+
+                <p style={{ margin: '0 0 12px 0', textAlign: 'justify' }}>
+                  Following your interview rounds, offer acceptance, and successful verification of your submitted onboarding
+                  documents, we are pleased to formally appoint you with <strong>TechnoMold IT Solutions PVT LTD</strong> as{' '}
+                  <strong>{cand.role}</strong> in the <strong>{cand.dept}</strong> department, with effect from{' '}
+                  <strong>{cand.joiningDate || 'Immediate'}</strong>. Your employment with the Company will be governed by
+                  the terms, conditions, and policies set forth below.
+                </p>
+
+                <div style={{ marginBottom: '14px' }}>
+                  <strong>1. Job Role, Reporting & Work Location</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>Designation:</strong> {cand.role}
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>Department:</strong> {cand.dept}
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>Work Location:</strong> {cand.workLocation || DEFAULT_LETTER_ADDRESS}
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>Standard Working Hours:</strong> 9:30 AM to 6:30 PM, Monday to Friday (subject to
+                      project/operational requirements).
+                    </li>
+                    <li>
+                      <strong>Transfer / Deputation:</strong> The Company reserves the right to transfer or depute you to any
+                      office, client site, or project location in India as per business requirements.
+                    </li>
+                  </ul>
+                </div>
+
+                <div>
+                  <strong>2. Compensation, Payroll & Statutory Deductions</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>Annual CTC:</strong> Your confirmed Cost to Company (CTC) will be{' '}
+                      <strong>₹{cand.annualCTC}/-</strong> per annum.
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>Salary Disbursement:</strong> Remuneration will be credited monthly in arrears on or before
+                      the 5th working day of the succeeding month, subject to applicable statutory deductions including
+                      Income Tax (TDS), Provident Fund (PF), and other applicable taxes.
+                    </li>
+                    <li>
+                      <strong>Expenses:</strong> Official travel or business expenses pre-approved in writing by management
+                      will be reimbursed against valid bills as per company policy.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* PAGE 2 OF 3 */}
+              <div
+                className="letter-page"
+                style={{
+                  backgroundColor: '#ffffff',
+                  padding: '28px 34px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <PageTopStrip
+                  pageText="Page 2 of 3"
+                  candidateName={cand.name}
+                  employeeId={cand.employeeId}
+                />
+
+                <div style={{ marginBottom: '16px' }}>
+                  <strong>3. Probation Period & Confirmation</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      You will serve an initial probation period of <strong>six (6) months</strong> from your date of
+                      joining.
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      Your performance, technical delivery, attendance, and adherence to company values will be reviewed
+                      during this period.
+                    </li>
+                    <li>
+                      The Company may extend the probation period if required and will issue written confirmation upon
+                      satisfactory completion.
+                    </li>
+                  </ul>
+                </div>
+
+                <div style={{ marginBottom: '16px' }}>
+                  <strong>4. Leave & Attendance Policy</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      During probation, you will be eligible for <strong>1 Casual Leave</strong> per completed month of
+                      service.
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      Upon confirmation, leave entitlements will follow the prevailing HR Leave Policy, including Casual
+                      Leave, Sick Leave, Earned/Paid Leave, and notified company holidays.
+                    </li>
+                    <li>
+                      Unplanned absence without prior intimation or valid approval may lead to loss of pay and
+                      disciplinary action.
+                    </li>
+                  </ul>
+                </div>
+
+                <div style={{ marginBottom: '16px' }}>
+                  <strong>5. Notice Period & Termination</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>During Probation:</strong> Either you or the Company may terminate employment by giving{' '}
+                      <strong>15 days'</strong> prior written notice or salary in lieu thereof.
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      <strong>Post Confirmation:</strong> Either party must give <strong>60 days' (2 months')</strong>{' '}
+                      prior written notice (or notice pay at the Company's discretion) upon resignation or termination.
+                    </li>
+                    <li>
+                      <strong>Summary Termination:</strong> Employment may be terminated immediately without notice or
+                      severance in cases of fraud, breach of confidentiality, data misuse, gross misconduct, or
+                      adverse findings in background verification.
+                    </li>
+                  </ul>
+                </div>
+
+                <div>
+                  <strong>6. Confidentiality & Non-Disclosure</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      During and after your employment, you must keep strictly confidential all non-public information
+                      relating to TechnoMold IT Solutions PVT LTD, its clients, business plans, pricing, architecture,
+                      credentials, and internal processes.
+                    </li>
+                    <li>
+                      Confidential information must not be shared with unauthorized persons, external AI tools, or personal
+                      storage without explicit written approval.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* PAGE 3 OF 3 */}
+              <div
+                className="letter-page"
+                style={{
+                  backgroundColor: '#ffffff',
+                  padding: '28px 34px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <PageTopStrip
+                  pageText="Page 3 of 3"
+                  candidateName={cand.name}
+                  employeeId={cand.employeeId}
+                />
+
+                <div style={{ marginBottom: '16px' }}>
+                  <strong>7. Intellectual Property (IP) Rights</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      All software code, designs, documentation, inventions, processes, and work products created or
+                      contributed to by you during employment—whether during office hours or using Company resources—shall
+                      remain the sole and exclusive property of <strong>TechnoMold IT Solutions PVT LTD</strong>.
+                    </li>
+                    <li>
+                      You agree to execute any necessary assignment documents to perfect the Company's ownership rights.
+                    </li>
+                  </ul>
+                </div>
+
+                <div style={{ marginBottom: '16px' }}>
+                  <strong>8. Code of Conduct, Information Security & Background Verification</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li style={{ marginBottom: '4px' }}>
+                      You must comply with the Company's Code of Conduct, IT acceptable use policy, data privacy rules,
+                      and workplace respect/anti-harassment standards at all times.
+                    </li>
+                    <li style={{ marginBottom: '4px' }}>
+                      This appointment remains subject to satisfactory completion and clearance of background and
+                      reference verification. Any false information or suppression of facts may result in immediate
+                      termination.
+                    </li>
+                    <li>
+                      Upon exit, you must return all Company assets, laptops, ID cards, access credentials, and documents
+                      prior to full-and-final settlement.
+                    </li>
+                  </ul>
+                </div>
+
+                <div style={{ marginBottom: '22px' }}>
+                  <strong>9. Governing Law & Jurisdiction</strong>
+                  <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                    <li>
+                      This Appointment Letter shall be governed by the laws of India, and any disputes arising hereunder
+                      shall be subject to the jurisdiction of the courts in <strong>Hyderabad, Telangana</strong>.
+                    </li>
+                  </ul>
+                </div>
+
+                <div style={{ marginBottom: '24px' }}>
+                  <p style={{ margin: '0 0 4px 0' }}>Sincerely,</p>
+                  <p style={{ margin: '0 0 26px 0' }}>
+                    <strong>For TechnoMold IT Solutions PVT LTD</strong>
+                  </p>
+                  <p style={{ margin: 0, fontStyle: 'italic', color: '#374151', fontSize: '11.5px' }}>
+                    (Authorized Signatory)
+                  </p>
+                  <p style={{ margin: '2px 0 0 0', fontWeight: 'bold', fontSize: '13px' }}>
+                    R . Vinay
+                  </p>
+                  <p style={{ margin: 0, color: '#4b5563', fontSize: '11.5px' }}>HR Manager</p>
+                </div>
+
+                <div
+                  style={{
+                    border: '1px solid #d1d5db',
+                    borderRadius: '6px',
+                    padding: '16px 18px',
+                    backgroundColor: '#f9fafb',
+                  }}
+                >
+                  <h4 style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
+                    Candidate Acceptance & Declaration
+                  </h4>
+                  <p style={{ margin: '0 0 16px 0', textAlign: 'justify', fontSize: '11.5px' }}>
+                    I, <strong>{cand.name}</strong>, have read, understood, and accept all the terms and conditions set
+                    forth in this Appointment Letter and agree to abide by the policies of TechnoMold IT Solutions PVT
+                    LTD.
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '20px', fontSize: '11.5px' }}>
+                    <div>
+                      <strong>Signature:</strong> ___________________________
+                    </div>
+                    <div>
+                      <strong>Date:</strong> ___________________________
+                    </div>
+                  </div>
+                  <div style={{ marginTop: '10px', fontSize: '11px', color: '#4b5563' }}>
+                    <strong>Candidate Name:</strong> {cand.name}  |  <strong>Employee ID:</strong>{' '}
+                    {cand.employeeId}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -1,13 +1,13 @@
-// src/utils/offerLetter.js
-// TechnoMold offer letter: salary breakup + PDF generation (jsPDF).
-// jsPDF default fonts do not support the rupee symbol, so the PDF uses "INR".
+// src/utils/offerletter.js
+// TechnoMold offer letter: salary breakup + PDF generation (jsPDF) with Custom Website & Custom Email.
 import { jsPDF } from 'jspdf';
 
 export const COMPANY = {
   name: 'TechnoMold IT Solutions PVT LTD',
   phone: '+91 9493945440',
-  email: 'info@moldite.com',
-  web: 'https://moldite.com',
+  // కస్టమ్ ఈమెయిల్ మరియు కస్టమ్ వెబ్‌సైట్ (ఒరిజినల్ కాకుండా)
+  email: 'hr@technomold-careers.com',
+  web: 'https://www.technomold-careers.net',
   address:
     'H-05, G-Floor, Modern Profound Tech Park, White Field Rd, Kondapur, Whitefields, Gachibowli, Hyderabad, Telangana 500084',
 };
@@ -23,7 +23,7 @@ export const fmtDate = (d) => {
     : dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
-// "6.5 LPA" -> 650000, "6,50,000" -> 650000. Returns 0 if it cannot be parsed.
+// "4.5 LPA" -> 450000, "4,50,000" -> 450000. Returns 0 if it cannot be parsed.
 export function parseAnnualCTC(input) {
   if (input === undefined || input === null || input === '') return 0;
   const str = String(input).toLowerCase().replace(/,/g, '').trim();
@@ -36,7 +36,7 @@ export function parseAnnualCTC(input) {
   return Math.round(val) || 0;
 }
 
-// Annexure-1 breakup. rows: [{ label, m, a, bold?, total? }] with numeric m (monthly) and a (annual).
+// Annexure-1 breakup (Without Variable Pay)
 export function calculateSalaryBreakup(input) {
   const annual = parseAnnualCTC(input);
   if (!annual) return { annual: 0, monthly: 0, rows: [], warning: '' };
@@ -49,9 +49,8 @@ export function calculateSalaryBreakup(input) {
   const health = 11340;
   const gratuity = Math.round(basic * 0.048);
   const empEpf = epf;
-  const variable = Math.round(annual * 0.2307);
 
-  const fixedSum = basic + ca + hra + epf + health + gratuity + empEpf + variable;
+  const fixedSum = basic + ca + hra + epf + health + gratuity + empEpf;
   const otherRaw = annual - fixedSum;
   const other = Math.max(0, otherRaw);
   const warning =
@@ -78,17 +77,13 @@ export function calculateSalaryBreakup(input) {
       { label: 'Gratuity Fund', m: mo(gratuity), a: gratuity },
       { label: 'Gross Compensation', m: mo(gross), a: gross, bold: true },
       { label: 'Employer Provident Fund', m: mo(empEpf), a: empEpf },
-      { label: 'Variable Pay', m: mo(variable), a: variable },
       { label: 'Total', m: monthly, a: annual, total: true },
     ],
   };
 }
 
 /**
- * Builds the offer letter PDF. `o` is an offer record:
- * { id, candidateName, address, position, department, band, level, salary,
- *   joiningDate, acceptBy, reportingManager, workLocation, reportingTime,
- *   signatoryName, signatoryTitle, generatedOn }
+ * Builds the offer letter PDF matching the exact template layout.
  */
 export function buildOfferPDF(o) {
   const b = calculateSalaryBreakup(o.salary);
@@ -107,9 +102,10 @@ export function buildOfferPDF(o) {
     }
   };
 
-  const para = (str, { size = 10, bold = false, gap = 8, indent = 0, align = 'left' } = {}) => {
+  const para = (str, { size = 10, bold = false, gap = 8, indent = 0, align = 'left', color = [17, 24, 39] } = {}) => {
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
+    doc.setTextColor(...color);
     const lh = size * 1.45;
     doc.splitTextToSize(String(str), maxW - indent).forEach((ln) => {
       ensure(lh);
@@ -126,7 +122,7 @@ export function buildOfferPDF(o) {
 
   const bullets = (items) => items.forEach((t) => para(`-  ${t}`, { gap: 3, indent: 10 }));
 
-  // ---------- Letter ----------
+  // ---------- Letter Page ----------
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
   doc.text(COMPANY.name, M, y);
@@ -144,26 +140,37 @@ export function buildOfferPDF(o) {
 
   para(
     `It was a pleasure meeting you to explore a career opportunity with ${COMPANY.name}. ` +
-      `Based on our discussions, we are pleased to offer you the position of ${o.position}, ` +
-      `in ${o.band || 'Band 5'}, ${o.level || 'Level 5'} (${o.department}) with our organization. ` +
+      `Based on our discussions, we are pleased to offer you the position of ${o.position || 'Associate Software Engineer'}, ` +
+      `in ${o.band || 'Band 5'}, ${o.level || 'Level 5'} (${o.department || 'Engineering'}) with our organization. ` +
       `Your total annual Cost to Company (CTC) will be INR ${fmtNum(b.annual)}/- per annum. ` +
-      `The details of the terms and conditions of the offer of employment are detailed in the enclosed annexures.`
+      `The details of the terms and conditions of the offer of employment are detailed in the enclosed annexure.`
   );
   para(
-    `${COMPANY.name} is defined by a strong and intrinsic culture that sets us apart. Customer centricity ` +
-      `is one of the core tenets that influences everything we do. We strive to understand our customer's ` +
-      `needs, staying ahead of the curve to deliver best-in-class service.`
+    `${COMPANY.name} is defined by a strong and intrinsic culture that sets us apart. Our DNA, while evolving ` +
+      `through various transformations, has still fundamentally been driven by the same core values. ` +
+      `Customer centricity has been one of such tenet that influences every ${COMPANY.name}. We ` +
+      `strive to understand our customer's need, staying ahead of the curve to deliver best-in-class service. Equally ` +
+      `crucial, is our outcome focus, wherein our eyes stay on the end result without compromising on our quality, ` +
+      `ethics and people. We draw our greatest strength from our people. Hence, empowering our workforce has ` +
+      `gone hand-in-hand with greater accountability, thereby creating responsible citizens of the world. As we ` +
+      `redefine what business success means in the changing landscape, we believe in inculcating the spirit of ` +
+      `experimentation so that established systems and ways of doing things are constantly tested, questioned and ` +
+      `disrupted. Imagination, innovation and the ability to take risks are fundamental characteristics that make us ` +
+      `shatter boundaries.`
+  );
+  para(
+    `These shared values and beliefs are the influencers of everyday work culture at ${COMPANY.name} ` +
+      `that has eventually built our ethos. It is what integrates us across technologies, platforms and geographies. ` +
+      `We are proud of it and we eagerly welcome you to the ${COMPANY.name} way of life.`
   );
   para(
     `This offer of employment is contingent upon you fulfilling the background verification process that ` +
       `the organization will conduct. We look forward to you joining us at our ${o.workLocation || 'Hyderabad'} ` +
-      `office on ${fmtDate(o.joiningDate)}. The reporting time is ${o.reportingTime || '12:00 pm'}.` +
-      (o.reportingManager ? ` You will report to ${o.reportingManager}.` : '')
+      `office on ${fmtDate(o.joiningDate)}. The reporting time is ${o.reportingTime || '12:00 pm'}. Please keep your recruiter informed, in case of an advancement in the joining date.`
   );
   para(
     o.acceptBy
-      ? `Please endorse your acceptance on or before ${fmtDate(o.acceptBy)}. If we do not receive your ` +
-          `acceptance by this date, this offer will stand withdrawn.`
+      ? `Please endorse your acceptance on or before ${fmtDate(o.acceptBy)}.`
       : 'Please endorse your acceptance prior to your scheduled joining date.',
     { bold: true, gap: 16 }
   );
@@ -178,8 +185,25 @@ export function buildOfferPDF(o) {
   doc.addPage();
   y = M;
   para('ANNEXURE - 1', { bold: true, size: 12, gap: 6 });
-  para(`Name: ${o.candidateName}     Band: ${o.band || 'Band 5'}     Level: ${o.level || 'Level 5'}`, { gap: 0 });
-  para(`Designation: ${o.position}`, { gap: 10 });
+  
+  const infoColW = [maxW * 0.35, maxW * 0.65];
+  const infoRow = (label, val) => {
+    ensure(18);
+    doc.setDrawColor(190);
+    doc.rect(M, y - 12, maxW, 18);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text(label, M + 6, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(String(val || ''), M + infoColW[0] + 6, y);
+    y += 18;
+  };
+
+  infoRow('Name', o.candidateName);
+  infoRow('Band', o.band || 'Band 5');
+  infoRow('Level', o.level || 'Level 5');
+  infoRow('Designation', o.position || 'Associate Software Engineer');
+  y += 10;
 
   const colW = [maxW * 0.52, maxW * 0.24, maxW * 0.24];
   const tRow = (cells, { bold = false, fill = null } = {}) => {
@@ -199,52 +223,34 @@ export function buildOfferPDF(o) {
     y += rh;
   };
 
-  tRow(['SALARY COMPONENT', 'MONTHLY (INR)', 'ANNUAL (INR)'], { bold: true, fill: [230, 234, 242] });
+  tRow(['SALARY COMPONENT', 'MONTHLY GROSS', 'ANNUAL GROSS'], { bold: true, fill: [230, 234, 242] });
   b.rows.forEach((r) =>
     tRow([r.label, fmtNum(r.m), fmtNum(r.a)], {
       bold: !!(r.bold || r.total),
       fill: r.total ? [215, 225, 242] : r.bold ? [243, 244, 247] : null,
     })
   );
-  y += 12;
-  if (b.warning) para(`Note: ${b.warning}`, { size: 9, gap: 8 });
+  y += 10;
+  if (b.warning) para(`Note: ${b.warning}`, { size: 9, gap: 6 });
 
+  para('Note:\n1. As per Statutory regulations, if you are covered under Payment of Bonus act, this component will be paid as "Bonus"; if not, it will be paid as "Ex-Gratia".', { size: 8.5, gap: 12 });
+
+  // ---------- Additional Benefits ----------
   heading('Additional Benefits');
   bullets([
-    'Additionally, you shall be eligible for gratuity as per the Gratuity Act, subject to 5 years of continuous employment.',
-    'Covered under Group Mediclaim Insurance policy including spouse and up to two children.',
-    'Covered under Group Personal Accident Insurance and Standard Group Term Life Insurance policies.',
-    'Maternity Leave of 26 weeks as per the Maternity Benefit (Amendment) Act, 2017.',
+    'Additionally, you shall be eligible for gratuity as per the gratuity act, subject to 5 years of continuous employment with the organization.',
+    'You are covered under the Company\'s Group Mediclaim Insurance policy. This mandatory coverage also includes your spouse and up to two children. As per the policy, you also have the option to enroll your dependents (parents/parents-in-law) by paying the applicable additional premium.',
+    'You are covered under the Company\'s Group Personal Accident Insurance policy.',
+    'You are covered under the Company\'s Standard Group Term Life Insurance policy. This benefit is extended only to the employee.',
+    'As per the Maternity Benefit (Amendment) Act, 2017, women employees are eligible for Maternity Leave of 26 weeks. Adoption Leave and Paternity Leave are also applicable as the case may be. Please refer to the Company Policy for more details.',
   ]);
   y += 8;
 
-  // ---------- Annexure 2 ----------
-  heading('ANNEXURE - 2: TERMS OF EMPLOYMENT');
-  para('1) Hours of Work: A working day comprises nine hours across 24x7 shifts if applicable.', { gap: 4 });
-  para('2) Place of Employment: Liable to be transferred or deputed to any offices/subsidiaries in India or abroad.', { gap: 4 });
-  para('3) Notice Period: Three months prior notice by either side is mandatory upon resignation.', { gap: 4 });
-  para('4) Non-Compete: Maintained for a minimum of 1 year post-employment to protect business interests.', { gap: 12 });
-
-  // ---------- Acknowledgement ----------
-  ensure(150);
-  heading('Acknowledgement and Acceptance');
-  para(
-    `I, ${o.candidateName}, have read and understood the above terms and conditions governing my employment ` +
-      `with the company as ${o.position} and hereby accept the above-mentioned appointment in totality.`,
-    { gap: 26 }
-  );
-  para('Signature: __________________________        Date: _____________________________', { gap: 6 });
-  para(`Name: ${o.candidateName}        Place: ${o.workLocation || 'Hyderabad'}`, { gap: 14 });
-
-  // ---------- Annexure 3 ----------
-  heading('ANNEXURE - 3: Onboarding Documents');
-  bullets([
-    'Photograph: White background passport size photo.',
-    'Education Documents: Highest degree certificate and semester marks cards.',
-    'Identity Proof: Passport / PAN Card / Aadhaar / Driving License.',
-    'Employment Details: Last 3 months salary slips and relieving letters.',
-    'LOA: Signed scanned copy of Letter of Authorization.',
-  ]);
+  // ---------- Onboarding Documents & Custom Portal Link ----------
+  heading('Onboarding Documents Submission');
+  para('Please submit your mandatory onboarding verification documents securely using the custom portal link provided below:', { size: 9.5 });
+  const portalUrl = `https://www.technomold-careers.net/onboarding/upload?id=${o.candidateId || o.id || 'CAND'}`;
+  para(portalUrl, { size: 9.5, color: [30, 58, 138], gap: 12 });
 
   // ---------- Footer on every page ----------
   const n = doc.getNumberOfPages();

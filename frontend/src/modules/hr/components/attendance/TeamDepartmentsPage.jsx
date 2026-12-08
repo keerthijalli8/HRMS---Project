@@ -56,7 +56,7 @@ export const TeamDepartmentsPage = ({
       "Attendance Rate (%)",
       "Status"
     ];
-
+    
     const rows = departments.map(d => [
       `"${d.name}"`,
       `"${d.head?.name || 'Unassigned'}"`,

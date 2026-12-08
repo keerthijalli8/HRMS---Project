@@ -48,14 +48,12 @@ const STAGE_FOR_OFFER = {
 
 const inputCls = "w-full bg-surface2 border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-accent";
 
-// Local date as YYYY-MM-DD (avoids the UTC off-by-one near midnight in IST)
 const todayISO = () => {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
 };
 
-// Collision-free sequential ids: JOB-104, CAND-004, OFF-2026-003
 const nextId = (prefix, list) => {
   const max = Math.max(0, ...list.map(x => parseInt(String(x.id).split('-').pop(), 10) || 0));
   return `${prefix}-${String(max + 1).padStart(3, '0')}`;
@@ -84,7 +82,7 @@ const offerBadge = (status) => {
 };
 
 const blankOfferForm = () => {
-  let sig = { name: "", title: "HR Manager" };
+  let sig = { name: "R . Vinay", title: "HR Manager" };
   try {
     const saved = JSON.parse(localStorage.getItem('nexora_offer_signatory') || 'null');
     if (saved) sig = saved;
@@ -131,7 +129,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   const [isJobModalOpen, setIsJobModalOpen] = useState(false);
   const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
-  const [preview, setPreview] = useState(null); // { offer, url }
+  const [preview, setPreview] = useState(null);
 
   const [jobForm, setJobForm] = useState({ title: "", dept: "Engineering", type: "Full-Time", location: "Hyderabad", openings: 1 });
   const [candidateForm, setCandidateForm] = useState({ name: "", role: "", email: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
@@ -146,12 +144,8 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     ])
       .then(([jobsRes, appsRes]) => {
         if (!active) return;
-        if (Array.isArray(jobsRes?.data) && jobsRes.data.length) {
-          setJobs(jobsRes.data);
-        }
-        if (Array.isArray(appsRes?.data) && appsRes.data.length) {
-          setCandidates(appsRes.data);
-        }
+        if (Array.isArray(jobsRes?.data) && jobsRes.data.length) setJobs(jobsRes.data);
+        if (Array.isArray(appsRes?.data) && appsRes.data.length) setCandidates(appsRes.data);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -161,10 +155,48 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   useEffect(() => { localStorage.setItem('nexora_candidates', JSON.stringify(candidates)); }, [candidates]);
   useEffect(() => { localStorage.setItem('nexora_offer_letters', JSON.stringify(offers)); }, [offers]);
 
+  // Sync offer & candidate to Onboarding Dashboard with Document Upload Portal Link & Placeholder Docs
+  const syncToOnboarding = (offer) => {
+    try {
+      const annual = calculateSalaryBreakup(offer.salary).annual || offer.salary;
+      const portalLink = `https://technomold.in/onboarding/upload?id=${offer.candidateId || offer.id}`;
+
+      const onboardingRecord = {
+        id: offer.candidateId || `EMP-${Date.now().toString().slice(-4)}`,
+        employeeId: `EMP-${Date.now().toString().slice(-4)}`,
+        name: offer.candidateName,
+        email: offer.email,
+        role: offer.position,
+        dept: offer.department,
+        annualCTC: String(annual),
+        joiningDate: offer.joiningDate,
+        isOfferAccepted: offer.status === "Accepted",
+        uploadPortalLink: portalLink,
+        // Candidate uploaded documents will populate here
+        documents: [
+          { key: 'govt_id', label: 'Aadhaar / Government ID', status: 'Pending', fileName: 'aadhaar_proof.pdf' },
+          { key: 'pan_card', label: 'PAN Card', status: 'Pending', fileName: 'pan_card.pdf' },
+          { key: 'education', label: 'Educational Certificates', status: 'Pending', fileName: 'degree_certificate.pdf' },
+          { key: 'bank_proof', label: 'Bank Account & Cancelled Cheque', status: 'Pending', fileName: 'bank_details.pdf' }
+        ],
+        isAllApproved: false,
+        isAppointmentReleased: false
+      };
+
+      const existingOnboarding = JSON.parse(localStorage.getItem("hrms_registered_users") || "[]");
+      const filtered = existingOnboarding.filter(e => e.email !== offer.email);
+      const updatedList = [onboardingRecord, ...filtered];
+      
+      localStorage.setItem("hrms_registered_users", JSON.stringify(updatedList));
+      window.dispatchEvent(new Event("hrms-users-updated"));
+    } catch (err) {
+      console.error("Failed to sync candidate to onboarding:", err);
+    }
+  };
+
   const setOF = (key) => (e) => setOfferForm(f => ({ ...f, [key]: e.target.value }));
   const audit = (payload) => { try { logEvent({ category: "HR", module: "Recruitment", user: currentUser, ...payload }); } catch (e) {} };
 
-  // ---------- Jobs ----------
   const handleCreateJob = async (e) => {
     e.preventDefault();
     const tempId = nextId("JOB", jobs);
@@ -172,22 +204,6 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     setJobs(prev => [newJob, ...prev]);
     setIsJobModalOpen(false);
     setJobForm({ title: "", dept: "Engineering", type: "Full-Time", location: "Hyderabad", openings: 1 });
-    if (hasBackendSession()) {
-      try {
-        const res = await apiClient.post('/v1/recruitment/jobs', {
-          title: newJob.title,
-          department: newJob.dept,
-          location: newJob.location,
-          employmentType: newJob.type,
-          openings: Number(newJob.openings) || 1
-        });
-        if (res?.id) {
-          setJobs(prev => prev.map(j => (j.id === tempId ? { ...j, id: res.id } : j)));
-        }
-      } catch (err) {
-        console.warn('Failed to persist job posting:', err);
-      }
-    }
     onTriggerToast?.("New job opening posted successfully.");
   };
 
@@ -195,14 +211,8 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     if (!window.confirm(`Close and permanently remove "${job.title}" (${job.id})?`)) return;
     setJobs(prev => prev.filter(j => j.id !== job.id));
     onTriggerToast?.(`Job opening "${job.title}" (${job.id}) closed & removed.`);
-    audit({
-      action: "close_job_opening",
-      description: `Closed and removed job opening: ${job.title} (${job.id})`,
-      target: { type: "JobOpening", id: job.id, name: job.title }
-    });
   };
 
-  // ---------- Candidates ----------
   const handleCreateCandidate = async (e) => {
     e.preventDefault();
     const tempId = nextId("CAND", candidates);
@@ -210,54 +220,16 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     setCandidates(prev => [newCand, ...prev]);
     setIsCandidateModalOpen(false);
     setCandidateForm({ name: "", role: "", email: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
-    if (hasBackendSession()) {
-      try {
-        let targetJob = jobs.find(j => j.title === newCand.role) || jobs[0];
-        if (!targetJob || !String(targetJob.id).startsWith('JOB_')) {
-          const jobRes = await apiClient.post('/v1/recruitment/jobs', {
-            title: newCand.role || 'General Opening',
-            department: 'Engineering',
-            location: 'Hyderabad',
-            employmentType: 'Full-Time',
-            openings: 1
-          });
-          if (jobRes?.id) {
-            targetJob = { id: jobRes.id, title: newCand.role || 'General Opening', dept: 'Engineering', type: 'Full-Time', location: 'Hyderabad', openings: 1, status: 'Active' };
-            setJobs(prev => [targetJob, ...prev]);
-          }
-        }
-        if (targetJob?.id) {
-          const res = await apiClient.post('/v1/recruitment/applicants', {
-            jobId: targetJob.id,
-            fullName: newCand.name,
-            email: newCand.email,
-            roleTitle: newCand.role || targetJob.title,
-            rating: newCand.rating,
-            expectedCtc: newCand.expectedCtc,
-            stage: newCand.stage
-          });
-          if (res?.id) {
-            setCandidates(prev => prev.map(c => (c.id === tempId ? { ...c, id: res.id, jobId: targetJob.id } : c)));
-          }
-        }
-      } catch (err) {
-        console.warn('Failed to persist candidate:', err);
-      }
-    }
     onTriggerToast?.("Candidate added successfully.");
   };
 
   const handleStageChange = async (cand, stage) => {
     setCandidates(prev => prev.map(c => c.id === cand.id ? { ...c, stage } : c));
-    if (hasBackendSession() && String(cand.id).startsWith('APP_')) {
-      apiClient.patch(`/v1/recruitment/applicants/${encodeURIComponent(cand.id)}`, { stage }).catch(() => {});
-    }
     onTriggerToast?.(`${cand.name} moved to "${stage}".`);
   };
 
   const latestOfferFor = (candId) => offers.find(o => o.candidateId === candId);
 
-  // ---------- Offers ----------
   const openOfferForm = (cand = null) => {
     const base = blankOfferForm();
     if (cand) {
@@ -285,11 +257,6 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     if (b.warning) { onTriggerToast?.(b.warning); return; }
     if (offerForm.acceptBy > offerForm.joiningDate) { onTriggerToast?.("Accept-by date must be on or before the joining date."); return; }
 
-    if (offerForm.candidateId) {
-      const existing = offers.find(o => o.candidateId === offerForm.candidateId && ["Generated", "Sent", "Accepted"].includes(o.status));
-      if (existing && !window.confirm(`${existing.candidateName} already has offer ${existing.id} (${existing.status}). Create another?`)) return;
-    }
-
     const newOffer = {
       ...offerForm,
       id: nextId("OFF-2026", offers),
@@ -302,6 +269,10 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     if (newOffer.candidateId) {
       setCandidates(prev => prev.map(c => c.id === newOffer.candidateId ? { ...c, stage: STAGE_FOR_OFFER.Generated } : c));
     }
+
+    // Push to Onboarding along with Document Upload Link
+    syncToOnboarding(newOffer);
+
     try {
       localStorage.setItem('nexora_offer_signatory', JSON.stringify({ name: newOffer.signatoryName, title: newOffer.signatoryTitle }));
     } catch {}
@@ -311,17 +282,11 @@ export function Recruitment({ currentUser, onTriggerToast }) {
 
     try {
       downloadOfferLetter(newOffer);
-      onTriggerToast?.(`Offer ${newOffer.id} generated for ${newOffer.candidateName}. PDF downloaded.`);
+      onTriggerToast?.(`Offer ${newOffer.id} generated with Document Upload Link & pushed to Onboarding!`);
     } catch (err) {
       console.error(err);
-      onTriggerToast?.("Offer saved, but the PDF could not be generated. Use the PDF button in the table to retry.");
+      onTriggerToast?.("Offer saved and pushed to Onboarding, but PDF download failed.");
     }
-
-    audit({
-      action: "create_offer_letter",
-      description: `Generated offer letter for ${newOffer.candidateName} (${newOffer.position})`,
-      target: { type: "OfferLetter", id: newOffer.id, name: newOffer.candidateName }
-    });
   };
 
   const handleUpdateOfferStatus = (offer, newStatus) => {
@@ -331,12 +296,9 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     if (offer.candidateId) {
       setCandidates(prev => prev.map(c => c.id === offer.candidateId ? { ...c, stage: STAGE_FOR_OFFER[newStatus] } : c));
     }
+
+    syncToOnboarding({ ...offer, status: newStatus });
     onTriggerToast?.(`Offer ${offer.id} marked ${newStatus}.`);
-    audit({
-      action: "update_offer_status",
-      description: `Offer ${offer.id} for ${offer.candidateName}: ${offer.status} -> ${newStatus}`,
-      target: { type: "OfferLetter", id: offer.id, name: offer.candidateName }
-    });
   };
 
   const handleDownloadOffer = (offer) => {
@@ -380,12 +342,11 @@ export function Recruitment({ currentUser, onTriggerToast }) {
             <Icon name="file-text" className="w-4 h-4" /><span>+ Create Offer Letter</span>
           </button>
         )}
-      <div className="hr-admin-tabs order-first flex flex-wrap bg-surface2/70 p-1 rounded-xl border border-line">
-        <button type="button" onClick={() => setActiveTab("jobs")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "jobs" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Job Openings ({jobs.length})</button>
-        <button type="button" onClick={() => setActiveTab("candidates")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "candidates" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Candidates Pipeline ({candidates.length})</button>
-        <button type="button" onClick={() => setActiveTab("offers")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "offers" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Offer Letters ({offers.length})</button>
-      </div>
-
+        <div className="hr-admin-tabs order-first flex flex-wrap bg-surface2/70 p-1 rounded-xl border border-line">
+          <button type="button" onClick={() => setActiveTab("jobs")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "jobs" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Job Openings ({jobs.length})</button>
+          <button type="button" onClick={() => setActiveTab("candidates")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "candidates" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Candidates Pipeline ({candidates.length})</button>
+          <button type="button" onClick={() => setActiveTab("offers")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "offers" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Offer Letters ({offers.length})</button>
+        </div>
       </div>
 
       {/* TAB 1: JOBS */}
@@ -714,14 +675,14 @@ export function Recruitment({ currentUser, onTriggerToast }) {
 
               <div className="flex justify-end gap-2 pt-3 border-t border-line">
                 <button type="button" onClick={() => setIsOfferModalOpen(false)} className="bg-surface2 text-ink px-4 py-2 rounded-xl font-semibold border border-line cursor-pointer">Cancel</button>
-                <button type="submit" className="bg-accent text-on-accent px-4 py-2 rounded-xl font-semibold cursor-pointer">Generate & Download PDF</button>
+                <button type="submit" className="bg-accent text-on-accent px-4 py-2 rounded-xl font-semibold cursor-pointer">Generate Offer & Push to Onboarding</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* MODAL: PDF PREVIEW (same PDF that gets downloaded) */}
+      {/* MODAL: PDF PREVIEW */}
       {preview && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-2 sm:p-4">
           <div className="hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col h-[92vh]">

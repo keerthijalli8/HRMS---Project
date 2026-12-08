@@ -31,17 +31,17 @@ export const DepartmentEmployeeTable = ({
     return () => clearInterval(timer);
   }, [employees]);
 
-  // Helper to render location details with Google Maps link
+  // Helper to render location details without pin symbol + Google Maps link
   const renderLocationDetails = (locObj) => {
     if (!locObj) return null;
     const hasCoords = locObj.lat != null && locObj.lon != null;
-    if (!locObj.shared && !hasCoords) return null;
+    if (!locObj.shared && !hasCoords && !locObj.label) return null;
 
     return (
       <div className="flex flex-col gap-0.5 mt-0.5">
         {locObj.label && (
-          <span className="text-[10px] text-muted truncate max-w-[130px]" title={locObj.label}>
-            📍 {locObj.label}
+          <span className="text-[11px] text-muted truncate max-w-[150px]" title={locObj.label}>
+            {locObj.label}
           </span>
         )}
         {hasCoords && (
@@ -50,7 +50,7 @@ export const DepartmentEmployeeTable = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="text-[10px] text-accent hover:underline font-semibold inline-flex items-center gap-0.5"
+            className="text-[11px] text-teal-600 hover:underline font-semibold inline-flex items-center gap-0.5"
           >
             <span>View on Map</span>
           </a>
