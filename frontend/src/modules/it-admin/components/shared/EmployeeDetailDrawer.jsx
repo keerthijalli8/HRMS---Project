@@ -573,7 +573,7 @@ export function EmployeeDetailDrawer({
         </div>
 
         {/* 2. Navigation Tabs inside Drawer */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-surface2/60 border border-line text-[12.5px] overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-1 p-1 rounded-[var(--radius)] bg-surface2/60 border border-line text-[12px] overflow-x-auto scrollbar-none">
           {[
             { id: 'overview', label: 'Identity Overview' },
             { id: 'assets', label: `Hardware Devices (${userAssets.length})` },
@@ -594,9 +594,9 @@ export function EmployeeDetailDrawer({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-[var(--radius-sm)] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-accent text-on-accent shadow-sm'
+                  ? 'bg-accent text-on-accent'
                   : 'text-muted hover:text-ink'
               }`}
             >
@@ -763,7 +763,7 @@ export function EmployeeDetailDrawer({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300 shrink-0">
+                      <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-accent/10 border border-accent/25 flex items-center justify-center text-accent shrink-0">
                         <IconPackage className="w-5 h-5" />
                       </div>
                       <div className="flex flex-col min-w-0">
@@ -891,7 +891,7 @@ export function EmployeeDetailDrawer({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[10px] text-amber-300/90">
+                <span className="text-[11px] text-warn font-medium">
                   Session-only storage; server-side encryption and authorization are not configured.
                 </span>
                 <Button

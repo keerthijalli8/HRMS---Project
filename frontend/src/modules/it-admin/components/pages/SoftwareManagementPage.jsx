@@ -12,6 +12,9 @@ import { Drawer } from '../shared/Drawer';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import {
   IconPackage,
@@ -52,19 +55,15 @@ const SOFTWARE_CATEGORIES = [
   'Other'
 ];
 
-const PAGE_SIZES = [5, 10, 20, 50];
+const INPUT_CLASS = 'it-input';
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 text-[13px] rounded-lg bg-surface2 border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50';
-
-const FILTER_CLASS =
-  'px-3 py-1.5 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
+const FILTER_CLASS = 'it-select !w-auto min-w-[130px]';
 
 const HEADER_CLASS =
-  'px-3 py-3 text-[11px] uppercase tracking-wider font-bold text-muted whitespace-nowrap';
+  'px-3 py-2.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-muted whitespace-nowrap bg-surface2/40';
 
 const CELL_CLASS =
-  'px-3 py-3 text-[12.5px] align-middle';
+  'px-3 py-2.5 text-[12.5px] align-middle';
 
 // ============================================================
 // UTILITIES
@@ -373,11 +372,11 @@ function Field({ label, children }) {
 
 function DetailField({ label, value }) {
   return (
-    <div className="p-3 rounded-xl bg-surface2/40 border border-line min-w-0">
-      <span className="block text-[11px] uppercase tracking-wide text-muted">
+    <div className="py-2 border-b border-line/60 min-w-0">
+      <span className="block text-[11px] uppercase tracking-[0.06em] font-semibold text-muted">
         {label}
       </span>
-      <span className="block mt-1 text-[13px] font-semibold text-ink break-words">
+      <span className="block mt-0.5 text-[13px] font-semibold text-ink break-words">
         {value ?? '—'}
       </span>
     </div>
@@ -449,65 +448,6 @@ function RenewalStatus({ licence, today }) {
               : `${days} days remaining`}
         </span>
       )}
-    </div>
-  );
-}
-
-function Pagination({
-  page,
-  pageSize,
-  total,
-  onPageChange,
-  onPageSizeChange
-}) {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const current = Math.min(page, totalPages);
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-      <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-[12px] text-muted">
-          Showing {total ? (current - 1) * pageSize + 1 : 0}
-          –{Math.min(current * pageSize, total)} of {total}
-        </span>
-
-        <label className="flex items-center gap-2 text-[11px] text-muted">
-          Rows per page
-          <select
-            value={pageSize}
-            onChange={event => onPageSizeChange(Number(event.target.value))}
-            className={FILTER_CLASS}
-          >
-            {PAGE_SIZES.map(size => (
-              <option key={size} value={size}>{size}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={current === 1}
-          onClick={() => onPageChange(current - 1)}
-        >
-          Previous
-        </Button>
-
-        <span className="text-[12px] text-muted font-data">
-          {current} / {totalPages}
-        </span>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={current >= totalPages}
-          onClick={() => onPageChange(current + 1)}
-        >
-          Next
-        </Button>
-      </div>
     </div>
   );
 }
@@ -1458,47 +1398,44 @@ export function SoftwareManagementPage() {
 
       {/* HEADER */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-[13px] text-muted">
-            Track software licences, employee allocations, seat capacity and contract renewals.
-          </p>
-        </div>
+      <PageHeader
+        description="Track software licences, employee allocations, seat capacity and contract renewals."
+        actions={
+          <>
+            {activeCategory !== 'all' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={resetFilters}
+              >
+                View All
+              </Button>
+            )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {activeCategory !== 'all' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={resetFilters}
-            >
-              View All
-            </Button>
-          )}
+            {canExport && (
+              <Button
+                variant="secondary"
+                icon={IconDownload}
+                disabled={!filteredSoftware.length}
+                onClick={exportLicences}
+              >
+                Export CSV
+              </Button>
+            )}
 
-          {canExport && (
-            <Button
-              variant="secondary"
-              icon={IconDownload}
-              disabled={!filteredSoftware.length}
-              onClick={exportLicences}
-            >
-              Export CSV
-            </Button>
-          )}
-
-          {canWriteSoftware && (
-            <Button
-              variant="primary"
-              icon={IconPlus}
-              onClick={openAddLicence}
-              ariaLabel="Add software licence"
-            >
-              Add Licence
-            </Button>
-          )}
-        </div>
-      </div>
+            {canWriteSoftware && (
+              <Button
+                variant="primary"
+                icon={IconPlus}
+                onClick={openAddLicence}
+                ariaLabel="Add software licence"
+              >
+                Add Licence
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* DYNAMIC KPI CARDS */}
 
@@ -1510,63 +1447,39 @@ export function SoftwareManagementPage() {
 
       {/* SOFTWARE COST AND UTILIZATION */}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-
-        <div className="p-4 rounded-xl bg-surface2/40 border border-line flex flex-col gap-1.5">
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            Annual Licence Spend
-          </span>
-
-          <span className="font-display font-bold text-[23px] text-accent tabular-nums">
-            ₹{(summary.annualCost / 100000).toFixed(2)} L
-          </span>
-
-          <span className="text-[11px] text-muted">
-            {formatCurrency(summary.annualCost)} per year
-          </span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2">
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            Overall Seat Utilization
-          </span>
-
-          <span className="font-display font-bold text-[23px] text-ink">
-            {utilization}%
-          </span>
-
-          <ProgressBar
-            value={summary.used}
-            max={summary.capacity || 1}
-          />
-
-          <span className="text-[11px] text-muted">
-            {summary.used} of {summary.capacity} seats occupied
-          </span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-surface2/40 border border-line flex flex-col gap-1.5">
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            Employee Allocations
-          </span>
-
-          <span className="font-display font-bold text-[23px] text-good">
-            {summary.tracked}
-          </span>
-
-          <span className="text-[11px] text-muted">
-            {summary.untracked} occupied seats without individual records
-          </span>
-        </div>
-
-      </div>
+      <MetricStrip
+        columnsClass="grid-cols-1 sm:grid-cols-3"
+        items={[
+          {
+            id: 'software-spend',
+            label: 'Annual Licence Spend',
+            value: `₹${(summary.annualCost / 100000).toFixed(2)} L`,
+            detail: `${formatCurrency(summary.annualCost)} per year`,
+            tone: 'accent',
+          },
+          {
+            id: 'software-utilization',
+            label: 'Overall Seat Utilization',
+            value: `${utilization}%`,
+            detail: `${summary.used} of ${summary.capacity} seats occupied`,
+            tone: utilization >= 90 ? 'warn' : 'default',
+          },
+          {
+            id: 'software-allocations',
+            label: 'Employee Allocations',
+            value: summary.tracked,
+            detail: `${summary.untracked} occupied seats without individual records`,
+            tone: 'good',
+          },
+        ]}
+      />
 
       {summary.missingDate > 0 && (
-        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-warn/10 border border-warn/30">
-          <IconAlertTriangle className="w-5 h-5 text-warn shrink-0" />
+        <div className="flex items-start gap-2.5 px-4 py-3 rounded-[var(--radius)] border border-line border-l-[3px] border-l-warn bg-[var(--surface)]">
+          <IconAlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
 
-          <p className="text-[12px] text-warn">
-            {summary.missingDate} licence(s) have no valid renewal date.
+          <p className="text-[12.5px] text-ink">
+            <strong className="text-warn">{summary.missingDate} licence(s)</strong> have no valid renewal date.
             Update their expiry information before allocating additional seats.
           </p>
         </div>
@@ -1579,14 +1492,15 @@ export function SoftwareManagementPage() {
         data-w="licences"
         title="Software Licence Inventory"
         subText={`${filteredSoftware.length} of ${software.length} licences`}
+        noPadding
       >
 
         {/* SEARCH AND FILTER TOOLBAR */}
 
-        <div className="flex flex-wrap items-center gap-2.5 pb-3 border-b border-line/60">
+        <div className="px-4 py-3 flex flex-wrap items-center gap-2 border-b border-line">
 
           <div className="relative w-full sm:w-64">
-            <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted" />
+            <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
 
             <input
               type="text"
@@ -1594,7 +1508,7 @@ export function SoftwareManagementPage() {
               onChange={event => setSearch(event.target.value)}
               placeholder="Search software, vendor, employee..."
               aria-label="Search software licences"
-              className={`${FILTER_CLASS} w-full pl-8 pr-8`}
+              className="it-input !pl-8 !pr-8 !text-[12.5px]"
             />
 
             {search && (
@@ -1675,16 +1589,18 @@ export function SoftwareManagementPage() {
         {/* LICENCE TABLE */}
 
         {!filteredSoftware.length ? (
-          <EmptyState
-            icon={IconPackage}
-            message="No software licences match the selected filters."
-            actionLabel="Reset Filters"
-            onAction={resetFilters}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={IconPackage}
+              message="No software licences match the selected filters."
+              actionLabel="Reset Filters"
+              onAction={resetFilters}
+            />
+          </div>
         ) : (
-          <div className="overflow-x-auto -mx-1">
+          <div className="overflow-x-auto">
 
-            <table className="w-full min-w-[1500px] text-left border-collapse">
+            <table className="w-full min-w-[1120px] text-left border-collapse">
 
               <thead>
                 <tr className="border-b border-line">
@@ -1706,7 +1622,7 @@ export function SoftwareManagementPage() {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-dashed divide-line">
+              <tbody className="divide-y divide-line/70">
 
                 {paginatedSoftware.map(licence => (
                   <tr
@@ -1813,16 +1729,19 @@ export function SoftwareManagementPage() {
           </div>
         )}
 
-        <Pagination
-          page={currentPage}
-          pageSize={pageSize}
-          total={filteredSoftware.length}
-          onPageChange={setPage}
-          onPageSizeChange={value => {
-            setPageSize(value);
-            setPage(1);
-          }}
-        />
+        <div className="px-4 py-3 border-t border-line">
+          <Pagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={filteredSoftware.length}
+            label="licences"
+            onPageChange={setPage}
+            onPageSizeChange={value => {
+              setPageSize(value);
+              setPage(1);
+            }}
+          />
+        </div>
 
       </Card>
 
@@ -1832,6 +1751,7 @@ export function SoftwareManagementPage() {
         <Card
           title="Employee Licence Allocations"
           subText="Track individual software assignments and reclaim released seats."
+          noPadding
           action={
             canExport ? (
               <Button
@@ -1848,24 +1768,24 @@ export function SoftwareManagementPage() {
         >
 
           {summary.untracked > 0 && (
-            <div className="p-3 rounded-xl bg-surface2/40 border border-line text-[12px] text-muted">
+            <div className="px-4 py-2.5 bg-surface2/25 border-b border-line text-[12px] text-muted">
               {summary.untracked} occupied seats are recorded only as aggregate usage.
               Employee-wise history is available for allocations recorded individually.
               Aggregate usage can be corrected through Edit Licence.
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="px-4 py-3 border-b border-line flex flex-wrap items-center gap-2">
 
             <div className="relative w-full sm:w-64">
-              <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted" />
+              <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
 
               <input
                 value={allocationSearch}
                 onChange={event => setAllocationSearch(event.target.value)}
                 placeholder="Search employee or software..."
                 aria-label="Search licence allocations"
-                className={`${FILTER_CLASS} w-full pl-8`}
+                className="it-input !pl-8 !text-[12.5px]"
               />
             </div>
 
@@ -1894,14 +1814,16 @@ export function SoftwareManagementPage() {
           </div>
 
           {!filteredAllocations.length ? (
-            <EmptyState
-              icon={IconUsers}
-              message="No individual employee allocation records found."
-            />
+            <div className="p-4">
+              <EmptyState
+                icon={IconUsers}
+                message="No individual employee allocation records found."
+              />
+            </div>
           ) : (
             <div className="overflow-x-auto">
 
-              <table className="w-full min-w-[1080px] text-left border-collapse">
+              <table className="w-full min-w-[960px] text-left border-collapse">
 
                 <thead>
                   <tr className="border-b border-line">
@@ -1922,7 +1844,7 @@ export function SoftwareManagementPage() {
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-dashed divide-line">
+                <tbody className="divide-y divide-line/70">
 
                   {paginatedAllocations.map(item => {
                     const released =
@@ -1963,7 +1885,7 @@ export function SoftwareManagementPage() {
                         </td>
 
                         <td className={CELL_CLASS}>
-                          <span className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-semibold ${
+                          <span className={`inline-flex px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11px] font-semibold ${
                             released
                               ? 'bg-surface2 border-line text-muted'
                               : 'bg-good/10 border-good/30 text-good'
@@ -1999,16 +1921,19 @@ export function SoftwareManagementPage() {
             </div>
           )}
 
-          <Pagination
-            page={currentAllocationPage}
-            pageSize={allocationPageSize}
-            total={filteredAllocations.length}
-            onPageChange={setAllocationPage}
-            onPageSizeChange={value => {
-              setAllocationPageSize(value);
-              setAllocationPage(1);
-            }}
-          />
+          <div className="px-4 py-3 border-t border-line">
+            <Pagination
+              page={currentAllocationPage}
+              pageSize={allocationPageSize}
+              total={filteredAllocations.length}
+              label="allocations"
+              onPageChange={setAllocationPage}
+              onPageSizeChange={value => {
+                setAllocationPageSize(value);
+                setAllocationPage(1);
+              }}
+            />
+          </div>
 
         </Card>
       )}
@@ -2027,7 +1952,7 @@ export function SoftwareManagementPage() {
               message="No matching software renewals require attention."
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
 
               {displayedRenewals.map(licence => {
                 const days = getDaysRemaining(licence, today);
@@ -2036,8 +1961,8 @@ export function SoftwareManagementPage() {
                 return (
                   <div
                     key={licence.id}
-                    className={`p-4 rounded-xl border bg-surface2/40 flex flex-col gap-3 ${
-                      expired ? 'border-bad/40' : 'border-warn/30'
+                    className={`p-4 rounded-[var(--radius)] border border-line border-l-[3px] bg-[var(--surface)] flex flex-col gap-3 ${
+                      expired ? 'border-l-bad' : 'border-l-warn'
                     }`}
                   >
 

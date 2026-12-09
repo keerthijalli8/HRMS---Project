@@ -8,6 +8,9 @@ import { CategoryCardsBar } from '../shared/CategoryCardsBar';
 import { BarChart } from '../shared/SVGChart';
 import { StatusPill } from '../shared/StatusPill';
 import { EmptyState } from '../shared/EmptyState';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import {
   IconChart,
@@ -28,7 +31,6 @@ import {
 
 const TIME_ZONE = 'Asia/Kolkata';
 const DAY_MS = 86400000;
-const PAGE_SIZES = [5, 10, 20, 50];
 
 const REPORT_MODULES = {
   user_accounts: 'User Profiles',
@@ -54,8 +56,7 @@ const DATE_LABELS = {
   resolution: 'Ticket Created Date'
 };
 
-const FILTER_CLASS =
-  'px-3 py-1.5 text-[12px] rounded-lg bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
+const FILTER_CLASS = 'it-select';
 
 const STATUS_COLORS = {
   active: 'var(--good)',
@@ -909,23 +910,27 @@ function getRecordFields(type, record, today) {
 // ============================================================
 
 function SummaryCards({ items }) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-      {items.map(item => (
-        <div
-          key={item.label}
-          className="p-3.5 rounded-xl bg-surface2/40 border border-line flex flex-col gap-2"
-        >
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            {item.label}
-          </span>
+  const mapped = items.map((item, idx) => ({
+    id: `summary-${idx}-${item.label}`,
+    label: item.label,
+    value: item.value,
+    tone:
+      item.color === 'text-good'
+        ? 'good'
+        : item.color === 'text-warn'
+          ? 'warn'
+          : item.color === 'text-bad'
+            ? 'bad'
+            : item.color === 'text-accent'
+              ? 'accent'
+              : 'default',
+  }));
 
-          <span className={`font-display font-bold text-[22px] tabular-nums break-words ${item.color || 'text-ink'}`}>
-            {item.value}
-          </span>
-        </div>
-      ))}
-    </div>
+  return (
+    <MetricStrip
+      items={mapped}
+      columnsClass="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
+    />
   );
 }
 
@@ -949,7 +954,7 @@ function ReportCell({ column, record }) {
           : 'text-muted bg-surface2 border-line';
 
     return (
-      <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${color}`}>
+      <span className={`inline-flex rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-semibold ${color}`}>
         {value}
       </span>
     );
@@ -1984,38 +1989,32 @@ export function ITReportsPage() {
 
       {/* PAGE HEADER */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <PageHeader
+        description="Generate asset, warranty, software licence, employee and ticket-resolution reports."
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={IconPrinter}
+              disabled={!canExport || !filteredRecords.length}
+              onClick={handlePrint}
+            >
+              Print View
+            </Button>
 
-        <div>
-          <p className="text-[13px] text-muted">
-            Generate asset, warranty, software licence, employee and ticket-resolution reports.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={IconPrinter}
-            disabled={!canExport || !filteredRecords.length}
-            onClick={handlePrint}
-          >
-            Print View
-          </Button>
-
-          <Button
-            variant="primary"
-            size="sm"
-            icon={IconDownload}
-            disabled={!canExport || !filteredRecords.length}
-            onClick={handleExportCSV}
-          >
-            Export CSV
-          </Button>
-
-        </div>
-      </div>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={IconDownload}
+              disabled={!canExport || !filteredRecords.length}
+              onClick={handleExportCSV}
+            >
+              Export CSV
+            </Button>
+          </>
+        }
+      />
 
       {/* REPORT CATEGORY CARDS */}
 
@@ -2049,14 +2048,14 @@ export function ITReportsPage() {
             Search Records
 
             <div className="relative">
-              <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+              <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
 
               <input
                 type="text"
                 value={search}
                 onChange={event => setSearch(event.target.value)}
                 placeholder="Search report records..."
-                className={`${FILTER_CLASS} w-full pl-8`}
+                className="it-input !pl-8 !text-[12.5px]"
               />
             </div>
 
@@ -2276,25 +2275,16 @@ export function ITReportsPage() {
 
       {/* FILTERED REPORT SUMMARY */}
 
-      <div
-        className={activeReportTab === 'asset_status'
-          ? 'grid grid-cols-1 lg:grid-cols-2 items-start gap-5'
-          : 'flex flex-col gap-5'}
-      >
+      <div className="flex flex-col gap-4">
 
-      <Card
-        title={`${REPORT_NAMES[activeReportTab]} — Summary`}
-        subText="Metrics calculated from the currently filtered records"
-      >
         <SummaryCards items={summaryItems} />
-      </Card>
 
-      {/* DYNAMIC REPORT CHART */}
+        {/* DYNAMIC REPORT CHART */}
 
-      <Card
-        title={chartTitles[activeReportTab]}
-        subText="Visual distribution based on the selected report filters"
-      >
+        <Card
+          title={chartTitles[activeReportTab]}
+          subText="Visual distribution based on the selected report filters"
+        >
 
         {!filteredRecords.length ? (
           <EmptyState
@@ -2367,6 +2357,7 @@ export function ITReportsPage() {
       <Card
         title={`${REPORT_NAMES[activeReportTab]} (${filteredRecords.length})`}
         subText="Select a record to view its complete details"
+        noPadding
         action={
           <Button
             variant="secondary"
@@ -2381,27 +2372,29 @@ export function ITReportsPage() {
       >
 
         {!filteredRecords.length ? (
-          <EmptyState
-            icon={IconChart}
-            message="No report records match your selected filters."
-            actionLabel="Reset Filters"
-            onAction={resetFilters}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={IconChart}
+              message="No report records match your selected filters."
+              actionLabel="Reset Filters"
+              onAction={resetFilters}
+            />
+          </div>
         ) : (
 
-          <div className="overflow-x-auto -mx-1">
+          <div className="overflow-x-auto">
 
-            <table className="w-full text-left border-collapse text-[12px] min-w-[1000px]">
+            <table className="w-full text-left border-collapse text-[12.5px] min-w-[960px]">
 
               <thead>
 
-                <tr className="border-b border-line text-muted font-bold uppercase tracking-wider text-[11px]">
+                <tr className="border-b border-line bg-surface2/40 text-muted font-semibold uppercase tracking-[0.06em] text-[11px]">
 
                   {columns.map((column, index) => (
                     <th
                       key={column.label}
                       scope="col"
-                      className="px-3 py-3 whitespace-nowrap"
+                      className="px-3 py-2.5 whitespace-nowrap"
                       aria-sort={
                         sortColumn === index
                           ? sortAsc ? 'ascending' : 'descending'
@@ -2436,7 +2429,7 @@ export function ITReportsPage() {
 
               </thead>
 
-              <tbody className="divide-y divide-dashed divide-line">
+              <tbody className="divide-y divide-line/70">
 
                 {paginatedRecords.map(record => (
                   <tr
@@ -2491,71 +2484,18 @@ export function ITReportsPage() {
 
         )}
 
-        {/* PAGINATION */}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-
-          <div className="flex flex-wrap items-center gap-3">
-
-            <span className="text-[12px] text-muted">
-              Showing {
-                filteredRecords.length
-                  ? (currentPage - 1) * pageSize + 1
-                  : 0
-              }–{
-                Math.min(currentPage * pageSize, filteredRecords.length)
-              } of {filteredRecords.length} records
-            </span>
-
-            <label className="flex items-center gap-2 text-[11px] text-muted">
-
-              Rows per page
-
-              <select
-                value={pageSize}
-                onChange={event => {
-                  setPageSize(Number(event.target.value));
-                  setPage(1);
-                }}
-                className={FILTER_CLASS}
-              >
-                {PAGE_SIZES.map(size => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-
-            </label>
-
-          </div>
-
-          <div className="flex items-center gap-2">
-
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={currentPage <= 1}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              Previous
-            </Button>
-
-            <span className="text-[12px] text-muted font-data">
-              {currentPage} / {totalPages}
-            </span>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={currentPage >= totalPages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              Next
-            </Button>
-
-          </div>
-
+        <div className="px-4 py-3 border-t border-line">
+          <Pagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={filteredRecords.length}
+            label="records"
+            onPageChange={setPage}
+            onPageSizeChange={size => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </div>
 
       </Card>

@@ -11,6 +11,9 @@ import { SegmentedBar } from '../shared/SegmentedBar';
 import { ProgressBar } from '../shared/ProgressBar';
 import { EmptyState } from '../shared/EmptyState';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import {
   IconHeadphones,
@@ -73,19 +76,15 @@ const DEFAULT_TECHNICIANS = [
   'Deepak Nair',
 ];
 
-const PAGE_SIZES = [5, 10, 20, 50];
+const FILTER_CLASS = 'it-select !w-auto min-w-[130px]';
 
-const FILTER_CLASS =
-  'px-3 py-2 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
-
-const SELECT_CLASS =
-  'w-full px-2 py-1.5 text-[11.5px] rounded-lg bg-surface2 border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed';
+const SELECT_CLASS = 'it-select !h-8 !text-[11.5px] !px-2';
 
 const HEADER_CLASS =
-  'px-3 py-3 text-[11px] uppercase tracking-wider font-bold text-muted whitespace-nowrap';
+  'px-3 py-2.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-muted whitespace-nowrap bg-surface2/40';
 
 const CELL_CLASS =
-  'px-3 py-3 text-[12.5px] align-middle';
+  'px-3 py-2.5 text-[12.5px] align-middle';
 
 // ============================================================
 // UTILITIES
@@ -367,149 +366,6 @@ function SLAIndicator({ ticket, now }) {
         {' / '}
         {sla.target}h target
       </span>
-
-    </div>
-  );
-}
-
-// ============================================================
-// PAGINATION
-// ============================================================
-
-function Pagination({
-  page,
-  pageSize,
-  total,
-  onPageChange,
-  onPageSizeChange,
-}) {
-  const totalPages = Math.max(
-    1,
-    Math.ceil(total / pageSize)
-  );
-
-  const currentPage = Math.min(
-    page,
-    totalPages
-  );
-
-  const first = total
-    ? (currentPage - 1) * pageSize + 1
-    : 0;
-
-  const last = Math.min(
-    currentPage * pageSize,
-    total
-  );
-
-  const startPage = Math.max(
-    1,
-    Math.min(currentPage - 2, totalPages - 4)
-  );
-
-  const endPage = Math.min(
-    totalPages,
-    startPage + 4
-  );
-
-  const pages = Array.from(
-    { length: endPage - startPage + 1 },
-    (_, index) => startPage + index
-  );
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-
-      <div className="flex flex-wrap items-center gap-3">
-
-        <span className="text-[12px] text-muted">
-          Showing{' '}
-          <strong className="text-ink">
-            {first}–{last}
-          </strong>
-          {' '}of{' '}
-          <strong className="text-ink">
-            {total}
-          </strong>
-          {' '}tickets
-        </span>
-
-        <label className="flex items-center gap-2 text-[11px] text-muted">
-
-          Rows per page
-
-          <select
-            value={pageSize}
-            onChange={event =>
-              onPageSizeChange(
-                Number(event.target.value)
-              )
-            }
-            className={FILTER_CLASS}
-          >
-            {PAGE_SIZES.map(size => (
-              <option
-                key={size}
-                value={size}
-              >
-                {size}
-              </option>
-            ))}
-          </select>
-
-        </label>
-
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === 1}
-          onClick={() =>
-            onPageChange(currentPage - 1)
-          }
-          className="!text-[11px] !px-2 !py-1.5"
-        >
-          Previous
-        </Button>
-
-        {pages.map(number => (
-          <button
-            key={number}
-            type="button"
-            aria-current={
-              currentPage === number
-                ? 'page'
-                : undefined
-            }
-            onClick={() =>
-              onPageChange(number)
-            }
-            className={`min-w-[32px] h-8 rounded-lg border text-[12px] font-semibold cursor-pointer ${
-              currentPage === number
-                ? 'bg-accent text-on-accent border-accent'
-                : 'bg-surface2 text-muted border-line hover:border-accent'
-            }`}
-          >
-            {number}
-          </button>
-        ))}
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === totalPages}
-          onClick={() =>
-            onPageChange(currentPage + 1)
-          }
-          className="!text-[11px] !px-2 !py-1.5"
-        >
-          Next
-        </Button>
-
-      </div>
 
     </div>
   );
@@ -1504,53 +1360,44 @@ export function HelpdeskPage() {
 
       {/* PAGE HEADER */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <PageHeader
+        description="Create, assign, prioritize and resolve IT support tickets with SLA tracking."
+        actions={
+          <>
+            {activeCategory !== 'all' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={resetFilters}
+              >
+                View All Tickets
+              </Button>
+            )}
 
-        <div>
+            {canExport && (
+              <Button
+                variant="secondary"
+                icon={IconDownload}
+                disabled={!filteredTickets.length}
+                onClick={exportTickets}
+              >
+                Export CSV
+              </Button>
+            )}
 
-          <p className="text-[13px] text-muted">
-            Create, assign, prioritize and resolve IT support tickets.
-          </p>
-
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-
-          {activeCategory !== 'all' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={resetFilters}
-            >
-              View All Tickets
-            </Button>
-          )}
-
-          {canExport && (
-            <Button
-              variant="secondary"
-              icon={IconDownload}
-              disabled={!filteredTickets.length}
-              onClick={exportTickets}
-            >
-              Export CSV
-            </Button>
-          )}
-
-          {canCreateTickets && (
-            <Button
-              variant="primary"
-              icon={IconPlus}
-              onClick={openCreateTicket}
-              ariaLabel="Create support ticket"
-            >
-              Create Ticket
-            </Button>
-          )}
-
-        </div>
-
-      </div>
+            {canCreateTickets && (
+              <Button
+                variant="primary"
+                icon={IconPlus}
+                onClick={openCreateTicket}
+                ariaLabel="Create support ticket"
+              >
+                Create Ticket
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* DYNAMIC KPI CARDS */}
 
@@ -1563,93 +1410,39 @@ export function HelpdeskPage() {
 
       {/* ADDITIONAL SLA AND ASSIGNMENT METRICS */}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-
-        <button
-          type="button"
-          onClick={() =>
-            selectCategory('unassigned')
-          }
-          aria-pressed={
-            activeCategory === 'unassigned'
-          }
-          className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border bg-surface2/40 hover:bg-surface2 text-left cursor-pointer ${
-            activeCategory === 'unassigned'
-              ? 'border-accent ring-1 ring-accent/30'
-              : 'border-line'
-          }`}
-        >
-
-          <div>
-
-            <span className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-              Unassigned Tickets
-            </span>
-
-            <div className="font-display font-bold text-[24px] text-accent">
-              {summary.unassigned}
-            </div>
-
-          </div>
-
-          <IconUsers className="w-6 h-6 text-accent" />
-
-        </button>
-
-        <button
-          type="button"
-          onClick={() =>
-            selectCategory('critical')
-          }
-          aria-pressed={
-            activeCategory === 'critical'
-          }
-          className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border bg-surface2/40 hover:bg-surface2 text-left cursor-pointer ${
-            activeCategory === 'critical'
-              ? 'border-bad ring-1 ring-bad/30'
-              : 'border-line'
-          }`}
-        >
-
-          <div>
-
-            <span className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-              Active Critical Tickets
-            </span>
-
-            <div className="font-display font-bold text-[24px] text-bad">
-              {summary.critical}
-            </div>
-
-          </div>
-
-          <IconAlertTriangle className="w-6 h-6 text-bad" />
-
-        </button>
-
-        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-line bg-surface2/40">
-
-          <div>
-
-            <span className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-              Approaching SLA Deadline
-            </span>
-
-            <div className="font-display font-bold text-[24px] text-warn">
-              {summary.approachingSLA}
-            </div>
-
-            <p className="text-[10.5px] text-muted">
-              At least 75% of SLA time consumed
-            </p>
-
-          </div>
-
-          <IconClock className="w-6 h-6 text-warn" />
-
-        </div>
-
-      </div>
+      <MetricStrip
+        columnsClass="grid-cols-1 sm:grid-cols-3"
+        items={[
+          {
+            id: 'tickets-unassigned',
+            label: 'Unassigned Tickets',
+            value: summary.unassigned,
+            detail: 'Click to filter unassigned',
+            icon: IconUsers,
+            tone: 'accent',
+            selected: activeCategory === 'unassigned',
+            onClick: () => selectCategory('unassigned'),
+          },
+          {
+            id: 'tickets-critical',
+            label: 'Active Critical Tickets',
+            value: summary.critical,
+            detail: 'P1 active incidents',
+            icon: IconAlertTriangle,
+            tone: 'bad',
+            selected: activeCategory === 'critical',
+            onClick: () => selectCategory('critical'),
+          },
+          {
+            id: 'tickets-sla-warning',
+            label: 'Approaching SLA Deadline',
+            value: summary.approachingSLA,
+            detail: '≥ 75% SLA time consumed',
+            icon: IconClock,
+            tone: 'warn',
+          },
+        ]}
+      />
 
       {/* MAIN HELPDESK CARD */}
 
@@ -1658,8 +1451,9 @@ export function HelpdeskPage() {
         data-w="desk"
         title="IT Support Tickets"
         subText={`${filteredTickets.length} of ${tickets.length} tickets`}
+        noPadding
         action={
-          <div className="inline-flex items-center gap-0.5 rounded-full bg-surface2 border border-line p-0.5">
+          <div className="inline-flex items-center gap-0.5 rounded-[var(--radius-sm)] bg-surface2 border border-line p-0.5">
 
             <button
               type="button"
@@ -1667,7 +1461,7 @@ export function HelpdeskPage() {
               onClick={() =>
                 setViewMode('list')
               }
-              className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold cursor-pointer ${
+              className={`px-3 py-1 rounded-[4px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                 viewMode === 'list'
                   ? 'bg-accent text-on-accent'
                   : 'text-muted hover:text-ink'
@@ -1682,7 +1476,7 @@ export function HelpdeskPage() {
               onClick={() =>
                 setViewMode('board')
               }
-              className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold cursor-pointer ${
+              className={`px-3 py-1 rounded-[4px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                 viewMode === 'board'
                   ? 'bg-accent text-on-accent'
                   : 'text-muted hover:text-ink'
@@ -1697,9 +1491,9 @@ export function HelpdeskPage() {
 
         {/* PRIORITY BREAKDOWN */}
 
-        <div className="p-3.5 rounded-xl bg-surface2/30 border border-line flex flex-col gap-2">
+        <div className="px-4 py-3 border-b border-line bg-surface2/20 flex flex-col gap-2">
 
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
+          <span className="text-[11px] uppercase tracking-[0.06em] text-muted font-semibold">
             Active Ticket Priority Distribution
           </span>
 
@@ -1712,7 +1506,7 @@ export function HelpdeskPage() {
 
         {/* SEARCH AND FILTERS */}
 
-        <div className="flex flex-wrap items-center gap-2.5 py-2 border-b border-line/60">
+        <div className="px-4 py-3 flex flex-wrap items-center gap-2 border-b border-line">
 
           <div className="relative w-full sm:w-64">
 
@@ -1726,7 +1520,7 @@ export function HelpdeskPage() {
               }
               aria-label="Search support tickets"
               placeholder="Search ticket ID, subject, employee..."
-              className={`${FILTER_CLASS} w-full pl-8 pr-8`}
+              className="it-input !pl-8 !pr-8 !text-[12.5px]"
             />
 
             {search && (
@@ -1860,21 +1654,23 @@ export function HelpdeskPage() {
         {/* EMPTY STATE */}
 
         {!filteredTickets.length ? (
-          <EmptyState
-            icon={IconHeadphones}
-            message="No support tickets match the selected search or filters."
-            actionLabel="Reset Filters"
-            onAction={resetFilters}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={IconHeadphones}
+              message="No support tickets match the selected search or filters."
+              actionLabel="Reset Filters"
+              onAction={resetFilters}
+            />
+          </div>
         ) : viewMode === 'list' ? (
 
           /* =================================================
              LIST VIEW
           ================================================== */
 
-          <div className="overflow-x-auto -mx-1">
+          <div className="overflow-x-auto">
 
-            <table className="w-full min-w-[1450px] text-left border-collapse">
+            <table className="w-full min-w-[1100px] text-left border-collapse">
 
               <thead>
 
@@ -1931,7 +1727,7 @@ export function HelpdeskPage() {
 
               </thead>
 
-              <tbody className="divide-y divide-dashed divide-line">
+              <tbody className="divide-y divide-line/70">
 
                 {paginatedTickets.map(ticket => {
                   const requester = canReadUsers
@@ -2089,7 +1885,7 @@ export function HelpdeskPage() {
              KANBAN BOARD VIEW
           ================================================== */
 
-          <div className="overflow-x-auto pb-3">
+          <div className="p-4 overflow-x-auto">
 
             <div
               className="grid gap-3"
@@ -2105,18 +1901,18 @@ export function HelpdeskPage() {
               {boardColumns.map(column => (
                 <section
                   key={column.value}
-                  className="flex flex-col gap-3 p-3 rounded-xl border border-line bg-surface2/20 min-h-[300px]"
+                  className="flex flex-col gap-2.5 p-3 rounded-[var(--radius)] border border-line bg-surface2/25 min-h-[300px]"
                 >
 
                   {/* COLUMN HEADER */}
 
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
 
-                    <h3 className="text-[13px] font-bold text-ink">
+                    <h3 className="text-[12.5px] font-bold text-ink">
                       {column.label}
                     </h3>
 
-                    <span className="px-2 py-0.5 rounded-full bg-surface2 border border-line text-[11px] font-bold text-accent">
+                    <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-line text-[11px] font-bold text-accent tabular-nums">
                       {column.tickets.length}
                     </span>
 
@@ -2130,7 +1926,7 @@ export function HelpdeskPage() {
                     column.tickets.map(ticket => (
                       <article
                         key={ticket.id}
-                        className="flex flex-col gap-3 p-3 rounded-xl border border-line bg-surface2/50 hover:border-accent/40 transition-colors"
+                        className="flex flex-col gap-2.5 p-3 rounded-[var(--radius)] border border-line bg-[var(--surface)] hover:border-accent/40 transition-colors"
                       >
 
                         <button
@@ -2248,17 +2044,23 @@ export function HelpdeskPage() {
         {/* LIST VIEW PAGINATION */}
 
         {viewMode === 'list' && (
-          <Pagination
-            page={currentPage}
-            pageSize={pageSize}
-            total={filteredTickets.length}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
+          <div className="px-4 py-3 border-t border-line">
+            <Pagination
+              page={currentPage}
+              pageSize={pageSize}
+              total={filteredTickets.length}
+              label="tickets"
+              onPageChange={setPage}
+              onPageSizeChange={size => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
+          </div>
         )}
 
         {viewMode === 'board' && (
-          <div className="pt-2 border-t border-line/60 text-[12px] text-muted">
+          <div className="px-4 py-2.5 border-t border-line text-[12px] text-muted">
             Showing all {filteredTickets.length} matching tickets across workflow columns.
           </div>
         )}

@@ -1,10 +1,12 @@
 
 import React, { useState, useMemo } from 'react';
 import { useStore } from '../../context/StoreContext';
-import { Card, KpiTile } from '../shared/Card';
+import { Card } from '../shared/Card';
 import { Button } from '../shared/Button';
 import { StatusPill } from '../shared/StatusPill';
 import { EmptyState } from '../shared/EmptyState';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
 
 import {
   IconHeadphones,
@@ -29,8 +31,7 @@ import {
 // HELP CENTER CONFIGURATION
 // ============================================================
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-surface2 border border-line text-ink text-[13px] focus:outline-none focus:border-accent';
+const INPUT_CLASS = 'it-input';
 
 const normalize = value =>
   String(value ?? '').trim().toLowerCase();
@@ -654,48 +655,46 @@ export function HelpSupportPage() {
 
       {/* PAGE HEADER */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-
-        <div>
-
-          <p className="text-[13px] text-muted">
-            Access help resources, operational guides
-            and technical support.
-          </p>
-
-        </div>
-
-        {canCreateTicket && (
-          <Button
-            variant="primary"
-            icon={IconPlus}
-            onClick={openSupportTicket}
-          >
-            Raise Support Ticket
-          </Button>
-        )}
-
-      </div>
+      <PageHeader
+        description="Access operational guides, troubleshooting references and IT support workflows."
+        actions={
+          canCreateTicket ? (
+            <Button
+              variant="primary"
+              icon={IconPlus}
+              onClick={openSupportTicket}
+            >
+              Raise Support Ticket
+            </Button>
+          ) : null
+        }
+      />
 
       {/* NAVIGATION TABS */}
 
-      <div className="flex flex-wrap gap-2 p-2 rounded-xl bg-surface border border-line">
+      <div className="flex flex-wrap gap-1 border-b border-line">
 
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            type="button"
-            aria-pressed={currentTab === tab.id}
-            onClick={() => changeTab(tab.id)}
-            className={`px-4 py-2 rounded-lg text-[12px] font-semibold transition-all ${
-              currentTab === tab.id
-                ? 'bg-accent text-on-accent'
-                : 'text-muted hover:text-ink hover:bg-surface2'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {tabs.map(tab => {
+          const active = currentTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => changeTab(tab.id)}
+              className={`relative px-4 py-2.5 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'text-accent'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              {tab.label}
+              {active && (
+                <span className="absolute inset-x-2 bottom-0 h-[2px] bg-accent" />
+              )}
+            </button>
+          );
+        })}
 
       </div>
 
@@ -706,34 +705,33 @@ export function HelpSupportPage() {
 
           <Card>
 
-            <div className="flex flex-col gap-4 py-4 sm:px-3">
+            <div className="flex flex-col gap-3 py-1">
 
               <div className="flex items-center gap-3">
 
-                <div className="w-12 h-12 rounded-xl bg-accent/10 border border-accent/30 text-accent flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-accent/10 border border-accent/25 text-accent flex items-center justify-center shrink-0">
 
-                  <IconHeadphones className="w-6 h-6" />
+                  <IconHeadphones className="w-4 h-4" />
 
                 </div>
 
                 <div>
 
-                  <h3 className="font-display font-bold text-[24px] text-ink">
+                  <h3 className="font-display font-bold text-[17px] text-ink">
                     How can we help you?
                   </h3>
 
-                  <p className="text-[13px] text-muted mt-1">
-                    Search help articles, user guides
-                    and troubleshooting solutions.
+                  <p className="text-[12.5px] text-muted">
+                    Search help articles, user guides and troubleshooting solutions.
                   </p>
 
                 </div>
 
               </div>
 
-              <div className="relative max-w-[750px]">
+              <div className="relative max-w-[680px]">
 
-                <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+                <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
 
                 <input
                   type="search"
@@ -743,7 +741,7 @@ export function HelpSupportPage() {
                   }
                   placeholder="Search help topics..."
                   aria-label="Search help topics"
-                  className={`${INPUT_CLASS} pl-10 py-3`}
+                  className="it-input !h-10 !pl-9"
                 />
 
               </div>
@@ -754,7 +752,7 @@ export function HelpSupportPage() {
 
           {/* OVERVIEW QUICK LINKS */}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border border-line rounded-[var(--radius)] bg-[var(--surface)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-line">
 
             {[
               {
@@ -789,45 +787,42 @@ export function HelpSupportPage() {
               const Icon = item.icon;
 
               return (
-                <Card key={item.action}>
+                <button
+                  key={item.action}
+                  type="button"
+                  onClick={() =>
+                    changeTab(item.action)
+                  }
+                  className="w-full p-4 flex flex-col items-start gap-2 text-left hover:bg-surface2/40 transition-colors group cursor-pointer"
+                >
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      changeTab(item.action)
-                    }
-                    className="w-full flex flex-col items-start gap-3 text-left group"
-                  >
+                  <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-surface2 border border-line text-accent flex items-center justify-center">
 
-                    <div className="w-10 h-10 rounded-xl bg-surface2 border border-line text-accent flex items-center justify-center">
+                    <Icon className="w-4 h-4" />
 
-                      <Icon className="w-5 h-5" />
+                  </div>
 
-                    </div>
+                  <h3 className="font-semibold text-[13.5px] text-ink group-hover:text-accent">
 
-                    <h3 className="font-bold text-[14px] text-ink group-hover:text-accent">
+                    {item.title}
 
-                      {item.title}
+                  </h3>
 
-                    </h3>
+                  <p className="text-[12px] text-muted leading-snug">
 
-                    <p className="text-[12px] text-muted">
+                    {item.description}
 
-                      {item.description}
+                  </p>
 
-                    </p>
+                  <span className="mt-auto pt-1 text-[12px] font-semibold text-accent flex items-center gap-1">
 
-                    <span className="text-[12px] font-semibold text-accent flex items-center gap-1">
+                    Explore
 
-                      Explore
+                    <IconArrowRight className="w-3.5 h-3.5" />
 
-                      <IconArrowRight className="w-3.5 h-3.5" />
+                  </span>
 
-                    </span>
-
-                  </button>
-
-                </Card>
+                </button>
               );
             })}
 
@@ -940,7 +935,7 @@ export function HelpSupportPage() {
 
                     {expanded && (
 
-                      <div className="p-3 rounded-lg border border-line bg-surface2/40 flex flex-col gap-3">
+                      <div className="p-3 rounded-[var(--radius-sm)] border border-line bg-surface2/30 flex flex-col gap-2.5">
 
                         <p className="text-[13px] text-muted leading-relaxed">
 
@@ -1035,14 +1030,14 @@ export function HelpSupportPage() {
                 return (
                   <div
                     key={guide.id}
-                    className="rounded-xl border border-line bg-surface2/30 p-4 flex flex-col gap-3"
+                    className="rounded-[var(--radius)] border border-line bg-surface2/20 p-4 flex flex-col gap-3"
                   >
 
                     <div className="flex items-start gap-3">
 
-                      <div className="w-10 h-10 rounded-lg bg-surface border border-line text-accent flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-line text-accent flex items-center justify-center shrink-0">
 
-                        <Icon className="w-5 h-5" />
+                        <Icon className="w-4 h-4" />
 
                       </div>
 
@@ -1191,12 +1186,12 @@ export function HelpSupportPage() {
                 return (
                   <div
                     key={item.title}
-                    className="rounded-xl border border-line bg-surface2/30 p-4 flex items-start gap-3"
+                    className="rounded-[var(--radius)] border border-line bg-surface2/20 p-4 flex items-start gap-3"
                   >
 
-                    <div className="w-10 h-10 rounded-lg bg-surface border border-line text-accent flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-line text-accent flex items-center justify-center shrink-0">
 
-                      <Icon className="w-5 h-5" />
+                      <Icon className="w-4 h-4" />
 
                     </div>
 
@@ -1231,7 +1226,7 @@ export function HelpSupportPage() {
 
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface2/30 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-line bg-surface2/25 p-3.5">
 
             <div>
 
@@ -1279,41 +1274,44 @@ export function HelpSupportPage() {
 
         <>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-
-            <KpiTile
-              label="My Total Tickets"
-              value={myTickets.length}
-              delta="Submitted requests"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Open Tickets"
-              value={openTickets}
-              delta="Pending resolution"
-              deltaType="warn"
-            />
-
-            <KpiTile
-              label="In Progress"
-              value={inProgressTickets}
-              delta="Under review"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Resolved Tickets"
-              value={resolvedTickets}
-              delta="Completed requests"
-              deltaType="good"
-            />
-
-          </div>
+          <MetricStrip
+            columnsClass="grid-cols-2 lg:grid-cols-4"
+            items={[
+              {
+                id: 'help-total-tickets',
+                label: 'My Total Tickets',
+                value: myTickets.length,
+                detail: 'Submitted requests',
+                tone: 'accent',
+              },
+              {
+                id: 'help-open-tickets',
+                label: 'Open Tickets',
+                value: openTickets,
+                detail: 'Pending resolution',
+                tone: 'warn',
+              },
+              {
+                id: 'help-progress-tickets',
+                label: 'In Progress',
+                value: inProgressTickets,
+                detail: 'Under review',
+                tone: 'info',
+              },
+              {
+                id: 'help-resolved-tickets',
+                label: 'Resolved Tickets',
+                value: resolvedTickets,
+                detail: 'Completed requests',
+                tone: 'good',
+              },
+            ]}
+          />
 
           <Card
             title={`My Support Tickets (${filteredTickets.length})`}
             subText="Support requests associated with your signed-in account"
+            noPadding
             action={canCreateTicket ? (
 
               <Button
@@ -1329,7 +1327,7 @@ export function HelpSupportPage() {
             ) : null}
           >
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="px-4 py-3 border-b border-line grid grid-cols-1 sm:grid-cols-2 gap-3">
 
               <input
                 type="search"
@@ -1348,7 +1346,7 @@ export function HelpSupportPage() {
                   setTicketStatus(event.target.value)
                 }
                 aria-label="Ticket status"
-                className={INPUT_CLASS}
+                className="it-select"
               >
 
                 <option value="All">
@@ -1376,37 +1374,37 @@ export function HelpSupportPage() {
 
               <div className="overflow-x-auto">
 
-                <table className="w-full min-w-[800px] text-left border-collapse text-[12px]">
+                <table className="w-full min-w-[780px] text-left border-collapse text-[12.5px]">
 
                   <thead>
 
-                    <tr className="border-b border-line text-muted font-bold uppercase tracking-wider text-[11px]">
+                    <tr className="border-b border-line bg-surface2/40 text-muted font-semibold uppercase tracking-[0.06em] text-[11px]">
 
-                      <th className="px-3 py-3">
+                      <th className="px-3 py-2.5">
                         Ticket ID
                       </th>
 
-                      <th className="px-3 py-3">
+                      <th className="px-3 py-2.5">
                         Subject
                       </th>
 
-                      <th className="px-3 py-3">
+                      <th className="px-3 py-2.5">
                         Category
                       </th>
 
-                      <th className="px-3 py-3">
+                      <th className="px-3 py-2.5">
                         Priority
                       </th>
 
-                      <th className="px-3 py-3">
+                      <th className="px-3 py-2.5">
                         Technician
                       </th>
 
-                      <th className="px-3 py-3">
+                      <th className="px-3 py-2.5">
                         Status
                       </th>
 
-                      <th className="px-3 py-3 text-right">
+                      <th className="px-3 py-2.5 text-right">
                         Action
                       </th>
 
@@ -1414,7 +1412,7 @@ export function HelpSupportPage() {
 
                   </thead>
 
-                  <tbody className="divide-y divide-dashed divide-line">
+                  <tbody className="divide-y divide-line/70">
 
                     {filteredTickets.map(ticket => (
 
@@ -1423,25 +1421,25 @@ export function HelpSupportPage() {
                         className="hover:bg-surface2/40 transition-colors"
                       >
 
-                        <td className="px-3 py-3 font-data font-bold text-accent">
+                        <td className="px-3 py-2.5 font-data font-bold text-accent">
 
                           {ticket.id}
 
                         </td>
 
-                        <td className="px-3 py-3 font-semibold text-ink">
+                        <td className="px-3 py-2.5 font-semibold text-ink">
 
                           {ticket.title}
 
                         </td>
 
-                        <td className="px-3 py-3 text-muted">
+                        <td className="px-3 py-2.5 text-muted">
 
                           {ticket.category || '—'}
 
                         </td>
 
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-2.5">
 
                           <StatusPill
                             status={ticket.priority}
@@ -1449,14 +1447,14 @@ export function HelpSupportPage() {
 
                         </td>
 
-                        <td className="px-3 py-3 text-ink">
+                        <td className="px-3 py-2.5 text-ink">
 
                           {ticket.assignedTo ||
                             'Unassigned'}
 
                         </td>
 
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-2.5">
 
                           <StatusPill
                             status={ticket.status}
@@ -1464,7 +1462,7 @@ export function HelpSupportPage() {
 
                         </td>
 
-                        <td className="px-3 py-3 text-right">
+                        <td className="px-3 py-2.5 text-right">
 
                           <Button
                             variant="secondary"
@@ -1492,31 +1490,33 @@ export function HelpSupportPage() {
 
             ) : (
 
-              <EmptyState
-                icon={IconHeadphones}
-                message={
-                  myTickets.length
-                    ? 'No support tickets match your filters.'
-                    : 'No support tickets are associated with your account.'
-                }
-                actionLabel={
-                  myTickets.length
-                    ? 'Reset Filters'
-                    : canCreateTicket
-                      ? 'Raise Support Ticket'
-                      : undefined
-                }
-                onAction={
-                  myTickets.length
-                    ? () => {
-                        setTicketSearch('');
-                        setTicketStatus('All');
-                      }
-                    : canCreateTicket
-                      ? openSupportTicket
-                      : undefined
-                }
-              />
+              <div className="p-4">
+                <EmptyState
+                  icon={IconHeadphones}
+                  message={
+                    myTickets.length
+                      ? 'No support tickets match your filters.'
+                      : 'No support tickets are associated with your account.'
+                  }
+                  actionLabel={
+                    myTickets.length
+                      ? 'Reset Filters'
+                      : canCreateTicket
+                        ? 'Raise Support Ticket'
+                        : undefined
+                  }
+                  onAction={
+                    myTickets.length
+                      ? () => {
+                          setTicketSearch('');
+                          setTicketStatus('All');
+                        }
+                      : canCreateTicket
+                        ? openSupportTicket
+                        : undefined
+                  }
+                />
+              </div>
 
             )}
 
@@ -1535,11 +1535,11 @@ export function HelpSupportPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
 
-          <div className="rounded-xl border border-line bg-surface2/30 p-4 flex flex-col gap-3">
+          <div className="rounded-[var(--radius)] border border-line bg-surface2/20 p-4 flex flex-col gap-3">
 
-            <div className="w-11 h-11 rounded-xl border border-accent/30 bg-accent/10 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[var(--radius-sm)] border border-accent/25 bg-accent/10 flex items-center justify-center">
 
-              <IconHeadphones className="w-6 h-6 text-accent" />
+              <IconHeadphones className="w-4 h-4 text-accent" />
 
             </div>
 
@@ -1598,11 +1598,11 @@ export function HelpSupportPage() {
 
           </div>
 
-          <div className="rounded-xl border border-line bg-surface2/30 p-4 flex flex-col gap-3">
+          <div className="rounded-[var(--radius)] border border-line bg-surface2/20 p-4 flex flex-col gap-3">
 
-            <div className="w-11 h-11 rounded-xl border border-warn/30 bg-warn/10 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[var(--radius-sm)] border border-warn/30 bg-warn/10 flex items-center justify-center">
 
-              <IconShield className="w-6 h-6 text-warn" />
+              <IconShield className="w-4 h-4 text-warn" />
 
             </div>
 
@@ -1667,7 +1667,7 @@ export function HelpSupportPage() {
 
       {/* SECURITY INFORMATION */}
 
-      <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-line bg-surface2/30">
+      <div className="flex items-start gap-2.5 px-4 py-3 rounded-[var(--radius)] border border-line bg-[var(--surface)]">
 
         <IconShield className="w-4 h-4 text-muted shrink-0 mt-0.5" />
 

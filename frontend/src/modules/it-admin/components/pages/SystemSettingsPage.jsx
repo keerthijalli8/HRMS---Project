@@ -1,12 +1,14 @@
 
 import React, { useState } from 'react';
 import { useStore } from '../../context/StoreContext';
-import { Card, KpiTile } from '../shared/Card';
+import { Card } from '../shared/Card';
 import { Button } from '../shared/Button';
 import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
 import { ThemeToggleButton } from '../../../../components/ThemeToggleButton.jsx';
 import { useTheme } from '../../../../context/ThemeContext.jsx';
 
@@ -38,8 +40,7 @@ const SETTINGS_TABS = [
   'backup'
 ];
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-surface2 border border-line text-ink text-[13px] focus:outline-none focus:border-accent';
+const INPUT_CLASS = 'it-input';
 
 const normalize = value =>
   String(value ?? '').trim().toLowerCase();
@@ -151,9 +152,9 @@ function ConfigurationStatus({ status, label }) {
   const enabled = isEnabled({ status });
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold border ${
+    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] font-semibold border ${
       enabled
-        ? 'bg-good/15 text-good border-good/30'
+        ? 'bg-good/10 text-good border-good/28'
         : 'bg-surface2 text-muted border-line'
     }`}>
       <span className={`w-1.5 h-1.5 rounded-full ${
@@ -167,8 +168,8 @@ function ConfigurationStatus({ status, label }) {
 
 function DetailField({ label, value }) {
   return (
-    <div className="p-3 rounded-xl border border-line bg-surface2/30 flex flex-col gap-1.5">
-      <span className="text-[11px] uppercase tracking-wider text-muted">
+    <div className="py-2 border-b border-line/60 flex flex-col gap-0.5 min-w-0">
+      <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-muted">
         {label}
       </span>
 
@@ -592,48 +593,46 @@ export function SystemSettingsPage() {
 
       {/* PAGE HEADER */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <PageHeader
+        description="Manage IT administration configuration, business units, office locations, integrations and operational policies."
+        actions={
+          canExportSettings ? (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={IconDownload}
+                onClick={() => exportConfiguration(false)}
+              >
+                Export Section
+              </Button>
 
-        <div>
-          <p className="text-[13px] text-muted">
-            Manage IT administration configuration, business units,
-            office locations, integrations and operational policies.
-          </p>
-        </div>
-
-        {canExportSettings && (
-          <div className="flex flex-wrap items-center gap-2">
-
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={IconDownload}
-              onClick={() => exportConfiguration(false)}
-            >
-              Export Section
-            </Button>
-
-            <Button
-              variant="primary"
-              size="sm"
-              icon={IconDownload}
-              onClick={() => exportConfiguration(true)}
-            >
-              Export Configuration
-            </Button>
-
-          </div>
-        )}
-
-      </div>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={IconDownload}
+                onClick={() => exportConfiguration(true)}
+              >
+                Export Configuration
+              </Button>
+            </>
+          ) : null
+        }
+      />
 
       {/* APPEARANCE & THEME */}
 
-      <Card
-        title={`Appearance & Theme (${theme === 'light' ? 'Light' : 'Dark'})`}
-        subText="Switch between Dark and Light modes across all HRMS dashboards."
-        action={<ThemeToggleButton />}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[var(--radius)] border border-line bg-[var(--surface)]">
+        <div>
+          <h3 className="text-[13.5px] font-semibold text-ink">
+            Appearance &amp; Theme ({theme === 'light' ? 'Light' : 'Dark'})
+          </h3>
+          <p className="text-[12px] text-muted mt-0.5">
+            Switch between Dark and Light modes across all HRMS dashboards.
+          </p>
+        </div>
+        <ThemeToggleButton />
+      </div>
 
       {/* CATEGORY CARDS */}
 
@@ -678,7 +677,7 @@ export function SystemSettingsPage() {
                 }
                 placeholder="Search configuration records..."
                 aria-label="Search configuration records"
-                className={`${INPUT_CLASS} pl-9`}
+                className="it-input !pl-9"
               />
 
             </div>
@@ -689,7 +688,7 @@ export function SystemSettingsPage() {
                 setStatusFilter(event.target.value)
               }
               aria-label="Filter configuration status"
-              className={INPUT_CLASS}
+              className="it-select"
             >
 
               <option value="All">
@@ -714,37 +713,39 @@ export function SystemSettingsPage() {
       {currentTab === 'business_units' && (
         <>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
-            <KpiTile
-              label="Total Business Units"
-              value={businessUnits.length}
-              delta="Configured operating units"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Active Business Units"
-              value={activeBusinessUnits}
-              delta="Active configuration records"
-              deltaType="good"
-            />
-
-          </div>
+          <MetricStrip
+            columnsClass="grid-cols-1 sm:grid-cols-2"
+            items={[
+              {
+                id: 'bu-total',
+                label: 'Total Business Units',
+                value: businessUnits.length,
+                detail: 'Configured operating units',
+                tone: 'accent',
+              },
+              {
+                id: 'bu-active',
+                label: 'Active Business Units',
+                value: activeBusinessUnits,
+                detail: 'Active configuration records',
+                tone: 'good',
+              },
+            ]}
+          />
 
           {filteredRecords.length ? (
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
 
               {filteredRecords.map(unit => (
                 <div
                   key={unit.id}
-                  className="p-4 rounded-xl bg-surface border border-line hover:border-accent transition-all flex flex-col gap-4"
+                  className="p-4 rounded-[var(--radius)] bg-[var(--surface)] border border-line hover:border-accent/50 transition-colors flex flex-col gap-3.5"
                 >
 
                   <div className="flex items-center justify-between gap-2">
 
-                    <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[11px] font-data font-bold">
+                    <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-info/10 text-info border border-info/30 text-[11px] font-data font-bold">
                       {unit.code || '—'}
                     </span>
 
@@ -825,37 +826,39 @@ export function SystemSettingsPage() {
       {currentTab === 'locations' && (
         <>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
-            <KpiTile
-              label="Total Locations"
-              value={locations.length}
-              delta="Registered office locations"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Operational Locations"
-              value={operationalLocations}
-              delta="Configured operational status"
-              deltaType="good"
-            />
-
-          </div>
+          <MetricStrip
+            columnsClass="grid-cols-1 sm:grid-cols-2"
+            items={[
+              {
+                id: 'loc-total',
+                label: 'Total Locations',
+                value: locations.length,
+                detail: 'Registered office locations',
+                tone: 'accent',
+              },
+              {
+                id: 'loc-operational',
+                label: 'Operational Locations',
+                value: operationalLocations,
+                detail: 'Configured operational status',
+                tone: 'good',
+              },
+            ]}
+          />
 
           {filteredRecords.length ? (
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
 
               {filteredRecords.map(location => (
                 <div
                   key={location.id}
-                  className="p-4 rounded-xl bg-surface border border-line hover:border-accent transition-all flex flex-col gap-4"
+                  className="p-4 rounded-[var(--radius)] bg-[var(--surface)] border border-line hover:border-accent/50 transition-colors flex flex-col gap-3.5"
                 >
 
                   <div className="flex items-center justify-between gap-2">
 
-                    <span className="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[11px] font-data font-bold">
+                    <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-accent/10 text-accent border border-accent/28 text-[11px] font-data font-bold">
                       {location.code || '—'}
                     </span>
 
@@ -950,34 +953,36 @@ export function SystemSettingsPage() {
       {currentTab === 'integrations' && (
         <>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <MetricStrip
+            columnsClass="grid-cols-1 sm:grid-cols-3"
+            items={[
+              {
+                id: 'int-total',
+                label: 'Total Integrations',
+                value: integrations.length,
+                detail: 'Configured service connectors',
+                tone: 'accent',
+              },
+              {
+                id: 'int-enabled',
+                label: 'Enabled Locally',
+                value: enabledIntegrations,
+                detail: 'Local configuration status',
+                tone: 'good',
+              },
+              {
+                id: 'int-disabled',
+                label: 'Disabled Locally',
+                value: integrations.length - enabledIntegrations,
+                detail: 'Remaining connectors',
+                tone: 'muted',
+              },
+            ]}
+          />
 
-            <KpiTile
-              label="Total Integrations"
-              value={integrations.length}
-              delta="Configured service connectors"
-              deltaType="neutral"
-            />
+          <div className="flex items-start gap-2.5 px-4 py-3 rounded-[var(--radius)] bg-[var(--surface)] border border-line border-l-[3px] border-l-warn">
 
-            <KpiTile
-              label="Enabled Locally"
-              value={enabledIntegrations}
-              delta="Local configuration status"
-              deltaType="good"
-            />
-
-            <KpiTile
-              label="Disabled Locally"
-              value={integrations.length - enabledIntegrations}
-              delta="Remaining connectors"
-              deltaType="neutral"
-            />
-
-          </div>
-
-          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-surface2/40 border border-line">
-
-            <IconAlertTriangle className="w-5 h-5 text-warn shrink-0" />
+            <IconAlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
 
             <p className="text-[12px] text-muted leading-relaxed">
               Integration switches manage local configuration only.
@@ -989,7 +994,7 @@ export function SystemSettingsPage() {
 
           {filteredRecords.length ? (
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
 
               {filteredRecords.map(integration => {
                 const enabled =
@@ -998,20 +1003,20 @@ export function SystemSettingsPage() {
                 return (
                   <div
                     key={integration.id}
-                    className="p-4 rounded-xl bg-surface border border-line flex flex-col justify-between gap-4"
+                    className="p-4 rounded-[var(--radius)] bg-[var(--surface)] border border-line flex flex-col justify-between gap-3.5"
                   >
 
                     <div className="flex items-start justify-between gap-3">
 
                       <div className="flex items-center gap-3 min-w-0">
 
-                        <div className="w-10 h-10 rounded-xl bg-surface2 border border-line flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-surface2 border border-line flex items-center justify-center shrink-0">
                           {getIntegrationIcon(integration.icon)}
                         </div>
 
                         <div className="min-w-0">
 
-                          <h3 className="font-bold text-[14px] text-ink">
+                          <h3 className="font-semibold text-[13.5px] text-ink">
                             {integration.name}
                           </h3>
 
@@ -1032,10 +1037,10 @@ export function SystemSettingsPage() {
                         onClick={() =>
                           requestIntegrationToggle(integration)
                         }
-                        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
+                        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors ${
                           enabled
-                            ? 'bg-accent'
-                            : 'bg-slate-700'
+                            ? 'bg-accent border-accent'
+                            : 'bg-surface2 border-line'
                         } ${
                           !canUpdateSettings
                             ? 'opacity-50 cursor-not-allowed'
@@ -1043,10 +1048,10 @@ export function SystemSettingsPage() {
                         }`}
                       >
 
-                        <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                        <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transition-transform mt-[1px] ${
                           enabled
                             ? 'translate-x-4'
-                            : 'translate-x-0'
+                            : 'translate-x-0.5'
                         }`} />
 
                       </button>
@@ -1121,70 +1126,73 @@ export function SystemSettingsPage() {
       {currentTab === 'notifications' && (
         <>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-
-            <KpiTile
-              label="Total Notification Rules"
-              value={notificationRules.length}
-              delta="Configured event triggers"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Enabled Rules"
-              value={enabledRules}
-              delta="Configured as enabled"
-              deltaType="good"
-            />
-
-            <KpiTile
-              label="Other Rules"
-              value={notificationRules.length - enabledRules}
-              delta="Not currently enabled"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Critical Rules"
-              value={criticalNotificationRules}
-              delta="Enabled critical-priority rules"
-              deltaType="warn"
-            />
-
-          </div>
+          <MetricStrip
+            columnsClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+            items={[
+              {
+                id: 'notif-total',
+                label: 'Total Notification Rules',
+                value: notificationRules.length,
+                detail: 'Configured event triggers',
+                tone: 'accent',
+              },
+              {
+                id: 'notif-enabled',
+                label: 'Enabled Rules',
+                value: enabledRules,
+                detail: 'Configured as enabled',
+                tone: 'good',
+              },
+              {
+                id: 'notif-other',
+                label: 'Other Rules',
+                value: notificationRules.length - enabledRules,
+                detail: 'Not currently enabled',
+                tone: 'muted',
+              },
+              {
+                id: 'notif-critical',
+                label: 'Critical Rules',
+                value: criticalNotificationRules,
+                detail: 'Enabled critical-priority rules',
+                tone: 'warn',
+              },
+            ]}
+          />
 
           <Card
             title="Notification Configuration"
             subText="Configured event triggers, delivery channels and severity levels"
+            noPadding
           >
 
             {filteredRecords.length ? (
 
               <div className="overflow-x-auto">
 
-                <table className="w-full min-w-[750px] text-left border-collapse text-[13px]">
+                <table className="w-full min-w-[750px] text-left border-collapse text-[12.5px]">
 
                   <thead>
 
-                    <tr className="border-b border-line text-muted font-bold text-[11px] uppercase tracking-wider">
+                    <tr className="border-b border-line bg-surface2/40 text-muted font-semibold text-[11px] uppercase tracking-[0.06em]">
 
-                      <th scope="col" className="py-3 px-3">
+                      <th scope="col" className="py-2.5 px-3">
                         Event Trigger
                       </th>
 
-                      <th scope="col" className="py-3 px-3">
+                      <th scope="col" className="py-2.5 px-3">
                         Dispatch Channels
                       </th>
 
-                      <th scope="col" className="py-3 px-3">
+                      <th scope="col" className="py-2.5 px-3">
                         Severity
                       </th>
 
-                      <th scope="col" className="py-3 px-3">
+                      <th scope="col" className="py-2.5 px-3">
                         Status
                       </th>
 
-                      <th scope="col" className="py-3 px-3 text-right">
+                      <th scope="col" className="py-2.5 px-3 text-right">
                         Action
                       </th>
 
@@ -1192,7 +1200,7 @@ export function SystemSettingsPage() {
 
                   </thead>
 
-                  <tbody className="divide-y divide-dashed divide-line">
+                  <tbody className="divide-y divide-line/70">
 
                     {filteredRecords.map(rule => (
                       <tr
@@ -1200,11 +1208,11 @@ export function SystemSettingsPage() {
                         className="hover:bg-surface2/40 transition-colors"
                       >
 
-                        <td className="py-3 px-3 font-semibold text-ink">
+                        <td className="py-2.5 px-3 font-semibold text-ink">
                           {rule.event}
                         </td>
 
-                        <td className="py-3 px-3">
+                        <td className="py-2.5 px-3">
 
                           <div className="flex flex-wrap gap-1.5">
 
@@ -1214,7 +1222,7 @@ export function SystemSettingsPage() {
                               rule.channels.map((channel, index) => (
                                 <span
                                   key={`${channel}-${index}`}
-                                  className="px-2 py-1 rounded-lg bg-surface2 border border-line text-[11px] text-muted"
+                                  className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-surface2 border border-line text-[11px] text-muted"
                                 >
                                   {channel}
                                 </span>
@@ -1232,21 +1240,21 @@ export function SystemSettingsPage() {
 
                         </td>
 
-                        <td className="py-3 px-3">
+                        <td className="py-2.5 px-3">
 
                           <span className={`font-bold uppercase text-[11px] ${
                             normalize(rule.severity) === 'critical'
                               ? 'text-bad'
                               : normalize(rule.severity) === 'high'
                                 ? 'text-warn'
-                                : 'text-sky-400'
+                                : 'text-info'
                           }`}>
                             {rule.severity || 'Unspecified'}
                           </span>
 
                         </td>
 
-                        <td className="py-3 px-3">
+                        <td className="py-2.5 px-3">
 
                           <ConfigurationStatus
                             status={rule.status}
@@ -1254,7 +1262,7 @@ export function SystemSettingsPage() {
 
                         </td>
 
-                        <td className="py-3 px-3 text-right">
+                        <td className="py-2.5 px-3 text-right">
 
                           <Button
                             variant="secondary"
@@ -1279,16 +1287,18 @@ export function SystemSettingsPage() {
 
             ) : (
 
-              <EmptyState
-                icon={IconHeadphones}
-                message="No notification rules match the selected filters."
-                actionLabel="Reset Filters"
-                onAction={resetFilters}
-              />
+              <div className="p-4">
+                <EmptyState
+                  icon={IconHeadphones}
+                  message="No notification rules match the selected filters."
+                  actionLabel="Reset Filters"
+                  onAction={resetFilters}
+                />
+              </div>
 
             )}
 
-            <div className="p-3 rounded-lg border border-line bg-surface2/30">
+            <div className="px-4 py-3 border-t border-line bg-surface2/20">
 
               <p className="text-[11.5px] text-muted">
                 Notification channels are configuration records.
@@ -1308,38 +1318,36 @@ export function SystemSettingsPage() {
       {currentTab === 'backup' && (
         <div className="flex flex-col gap-4">
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-
-            <KpiTile
-              label="Recovery Point Objective"
-              value={
-                backupPolicies.rpo
+          <MetricStrip
+            columnsClass="grid-cols-1 md:grid-cols-3"
+            items={[
+              {
+                id: 'backup-rpo',
+                label: 'Recovery Point Objective',
+                value: backupPolicies.rpo
                   ? String(backupPolicies.rpo).split(' (')[0]
-                  : 'Not set'
-              }
-              delta="Configured RPO target"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Recovery Time Objective"
-              value={
-                backupPolicies.rto
+                  : 'Not set',
+                detail: 'Configured RPO target',
+                tone: 'accent',
+              },
+              {
+                id: 'backup-rto',
+                label: 'Recovery Time Objective',
+                value: backupPolicies.rto
                   ? String(backupPolicies.rto).split(' (')[0]
-                  : 'Not set'
-              }
-              delta="Configured RTO target"
-              deltaType="neutral"
-            />
-
-            <KpiTile
-              label="Backup Verification"
-              value="Not verified"
-              delta="No production provider connected"
-              deltaType="warn"
-            />
-
-          </div>
+                  : 'Not set',
+                detail: 'Configured RTO target',
+                tone: 'default',
+              },
+              {
+                id: 'backup-verification',
+                label: 'Backup Verification',
+                value: 'Not verified',
+                detail: 'No production provider connected',
+                tone: 'warn',
+              },
+            ]}
+          />
 
           <Card
             title="Disaster Recovery & Backup Policy"
@@ -1356,7 +1364,7 @@ export function SystemSettingsPage() {
             ) : null}
           >
 
-            <div className="p-4 rounded-xl bg-surface2/40 border border-line">
+            <div className="p-3.5 rounded-[var(--radius)] bg-surface2/25 border border-line">
 
               <div className="flex items-center gap-2 mb-2">
 
@@ -1419,9 +1427,9 @@ export function SystemSettingsPage() {
 
             </div>
 
-            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-warn/5 border border-warn/30">
+            <div className="flex items-start gap-2.5 px-4 py-3 rounded-[var(--radius)] bg-[var(--surface)] border border-line border-l-[3px] border-l-warn">
 
-              <IconAlertTriangle className="w-5 h-5 text-warn shrink-0" />
+              <IconAlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
 
               <div>
 

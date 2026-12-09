@@ -180,11 +180,11 @@ export function LeftRail({
   const renderSidebarInner = (isMobileDrawer = false) => {
     const isIconCompact = !isMobileDrawer;
     return (
-      <div className="flex flex-col gap-4 min-w-0 max-w-full w-full flex-1 overflow-hidden">
+      <div className="flex flex-col gap-3 min-w-0 max-w-full w-full flex-1 overflow-hidden">
 
         {/* COMPANY LOGO */}
 
-        <div className="px-2 pt-1 pb-2 border-b border-line/40 shrink-0">
+        <div className="px-2 pt-2 pb-2.5 border-b border-line shrink-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -225,7 +225,7 @@ export function LeftRail({
               }}
               className={`brand-logo-header flex w-full items-center justify-center ${
                 canUpdateBrand ? 'cursor-pointer' : ''
-              } group relative py-1 min-h-[58px]`}
+              } group relative py-0.5 min-h-[46px]`}
               title={
                 canUpdateBrand
                   ? 'Click to upload custom logo (PNG, JPG, SVG, WebP)'
@@ -237,19 +237,19 @@ export function LeftRail({
                   : undefined
               }
             >
-              <div className="flex items-center min-w-0 w-full flex-1 justify-center">
+              <div className="flex items-center min-w-0 w-full flex-1 justify-center lg:justify-start">
                 <BrandLogo
                   customSrc={appLogo}
                   alt="Technomold IT Solutions Pvt Ltd"
                   className={`select-none object-contain transition-all block ${
                     isMobileDrawer
-                      ? 'w-[165px] h-[38px] max-w-full'
-                      : 'hidden lg:block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full'
+                      ? 'w-[160px] h-[36px] max-w-full'
+                      : 'hidden lg:block w-[var(--brand-logo-w,184px)] h-[var(--brand-logo-h,40px)] max-w-full'
                   }`}
                 />
                 {!isMobileDrawer && (
                   <div
-                    className="flex lg:hidden w-10 h-10 rounded-xl bg-accent/15 border border-accent/40 items-center justify-center font-display font-bold text-accent text-sm"
+                    className="flex lg:hidden w-9 h-9 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] border border-accent/30 items-center justify-center font-display font-bold text-accent text-xs"
                     title="Technomold IT Admin"
                   >
                     TM
@@ -265,9 +265,9 @@ export function LeftRail({
                     fileInputRef.current?.click();
                   }}
                   aria-label="Upload brand logo"
-                  className="hidden lg:inline-block absolute right-0 bottom-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 transition-all text-[9.5px] font-bold text-accent bg-card-bg border border-accent/40 rounded-md px-1.5 py-0.5 uppercase select-none cursor-pointer shadow"
+                  className="hidden lg:inline-block absolute right-0 bottom-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 transition-opacity text-[9px] font-semibold text-accent bg-surface border border-line rounded px-1.5 py-0.5 uppercase select-none cursor-pointer"
                 >
-                  UPLOAD
+                  Upload
                 </button>
               )}
             </div>
@@ -278,31 +278,25 @@ export function LeftRail({
                 type="button"
                 onClick={() => onClose?.()}
                 aria-label="Close navigation menu"
-                className="w-11 h-11 rounded-xl bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
+                className="w-9 h-9 rounded-[var(--radius-sm)] bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          {/* RESET LOGO */}
-
           {!isMobileDrawer && canUpdateBrand &&
             appLogo &&
-            appLogo !==
-              '/technomold-logo-transparent.png' && (
-              <div className="hidden lg:flex pt-1 items-center justify-between text-[10px]">
-                <span className="text-muted">
-                  Custom logo
-                </span>
-
+            appLogo !== '/technomold-logo-transparent.png' && (
+              <div className="hidden lg:flex pt-1.5 items-center justify-between text-[10.5px]">
+                <span className="text-muted">Custom logo</span>
                 <button
                   type="button"
                   onClick={event => {
                     event.stopPropagation();
                     resetLogo();
                   }}
-                  className="text-accent hover:underline font-semibold"
+                  className="text-accent hover:underline font-medium cursor-pointer"
                 >
                   Reset
                 </button>
@@ -310,25 +304,29 @@ export function LeftRail({
             )}
         </div>
 
+        {/* SECTION LABEL */}
+        <div className={isIconCompact ? 'hidden lg:block px-2.5 pt-0.5' : 'px-2.5 pt-0.5'}>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+            IT Administration
+          </span>
+        </div>
+
         {/* MAIN NAVIGATION */}
 
         <nav
           aria-label={isMobileDrawer ? 'Mobile main menu' : 'Main menu'}
-          className="flex flex-col gap-1 overflow-y-auto overscroll-contain py-1 w-full max-w-full min-w-0 flex-1 scrollbar-none"
+          className="flex flex-col gap-0.5 overflow-y-auto overscroll-contain pb-2 w-full max-w-full min-w-0 flex-1 scrollbar-none"
         >
           {visibleNavItems.map(item => {
             const Icon = item.icon;
             const targetPath = resolveItAdminPath(item.id);
 
             const badgeValue = item.badgeKey
-              ? Number(
-                  badgeCounts[item.badgeKey] ?? 0
-                )
+              ? Number(badgeCounts[item.badgeKey] ?? 0)
               : 0;
 
             const showBadge =
-              Number.isFinite(badgeValue) &&
-              badgeValue > 0;
+              Number.isFinite(badgeValue) && badgeValue > 0;
 
             const badgeLabel =
               item.id === 'desk'
@@ -337,11 +335,10 @@ export function LeftRail({
 
             return (
               <React.Fragment key={item.id}>
-
                 {item.id === 'help' && (
                   <div
                     aria-hidden="true"
-                    className="border-t border-line/40 my-2"
+                    className="border-t border-line my-2 mx-1"
                   />
                 )}
 
@@ -361,18 +358,18 @@ export function LeftRail({
                   }
                   title={`${item.label}${showBadge ? ` (${badgeValue})` : ''}`}
                   className={({ isActive }) =>
-                    `relative group w-full flex items-center px-[14px] py-[11px] rounded-full text-[14px] font-medium transition-all duration-150 text-left select-none cursor-pointer min-h-[44px] lg:min-h-0 no-underline ${
+                    `relative group w-full flex items-center px-2.5 py-2 rounded-[var(--radius-sm)] text-[13px] font-medium transition-colors text-left select-none cursor-pointer min-h-[38px] no-underline border ${
                       isIconCompact
-                        ? 'md:justify-center md:px-2 lg:justify-between lg:px-[14px]'
+                        ? 'md:justify-center md:px-2 lg:justify-between lg:px-2.5'
                         : 'justify-between'
                     } ${
                       isActive
-                        ? 'bg-surface2 text-ink border border-line shadow-sm'
-                        : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
+                        ? 'bg-[var(--accent-soft)] text-accent border-accent/25 font-semibold'
+                        : 'text-muted hover:text-ink hover:bg-surface2 border-transparent'
                     }`
                   }
                 >
-                  {() => (
+                  {({ isActive }) => (
                     <>
                       <div
                         className={`flex items-center gap-2.5 min-w-0 flex-1 ${
@@ -382,14 +379,16 @@ export function LeftRail({
                         }`}
                       >
                         <Icon
-                          className="w-4 h-4 shrink-0 transition-colors"
+                          className={`w-4 h-4 shrink-0 transition-colors ${
+                            isActive ? 'text-accent' : 'text-muted group-hover:text-ink'
+                          }`}
                         />
 
                         <span
                           className={
                             isIconCompact
-                              ? 'md:hidden lg:inline break-words leading-tight'
-                              : 'break-words leading-tight'
+                              ? 'md:hidden lg:inline truncate leading-tight'
+                              : 'truncate leading-tight'
                           }
                         >
                           {item.label}
@@ -399,31 +398,29 @@ export function LeftRail({
                       {showBadge && (
                         <span
                           title={`${badgeValue} ${badgeLabel}`}
-                          className={`rounded-full font-bold border shrink-0 ${
+                          className={`rounded-[4px] font-semibold tabular-nums shrink-0 ${
                             isIconCompact
-                              ? 'md:absolute md:top-1 md:right-1 md:px-1 md:min-w-[16px] md:h-4 md:flex md:items-center md:justify-center md:text-[9px] lg:static lg:ml-1.5 lg:px-2 lg:py-0.5 lg:h-auto lg:text-[11px]'
-                              : 'ml-1.5 px-2 py-0.5 text-[11px]'
+                              ? 'md:absolute md:top-1 md:right-1 md:px-1 md:min-w-[15px] md:h-4 md:flex md:items-center md:justify-center md:text-[9px] lg:static lg:ml-1.5 lg:px-1.5 lg:py-0.5 lg:h-auto lg:text-[10.5px]'
+                              : 'ml-1.5 px-1.5 py-0.5 text-[10.5px]'
                           } ${
-                            item.badgeColor ||
-                            'bg-surface2 text-muted border-line'
+                            item.id === 'events'
+                              ? 'bg-bad/15 text-bad border border-bad/25'
+                              : 'bg-surface2 text-ink border border-line'
                           }`}
                         >
-                          {badgeValue > 99
-                            ? '99+'
-                            : badgeValue}
+                          {badgeValue > 99 ? '99+' : badgeValue}
                         </span>
                       )}
                     </>
                   )}
                 </NavLink>
-
               </React.Fragment>
             );
           })}
         </nav>
 
         {isMobileDrawer && (
-          <div className="sm:hidden pt-3 border-t border-line/40 shrink-0">
+          <div className="sm:hidden pt-3 border-t border-line shrink-0">
             <DashboardSwitcher />
           </div>
         )}
@@ -436,11 +433,9 @@ export function LeftRail({
       <aside
         aria-label="IT Administration Navigation Sidebar"
         style={{
-          backgroundColor: 'transparent',
-          borderRight: '1px solid var(--line)',
-          padding: '6px 10px 20px',
+          padding: '8px 10px 16px',
         }}
-        className="hidden md:flex shrink-0 flex-col md:w-[72px] lg:w-[var(--rail,236px)] sticky top-0 z-40 h-[100dvh] max-h-[100dvh] min-w-0 max-w-full overflow-hidden scrollbar-none lg:min-w-[236px]"
+        className="hidden md:flex shrink-0 flex-col md:w-[64px] lg:w-[var(--rail,232px)] sticky top-0 z-40 h-[100dvh] max-h-[100dvh] min-w-0 max-w-full overflow-hidden scrollbar-none lg:min-w-[232px] bg-[var(--glass-sidebar)] border-r border-line"
       >
         {renderSidebarInner(false)}
       </aside>
@@ -448,7 +443,7 @@ export function LeftRail({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex" role="presentation">
           <div
-            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
             onClick={() => onClose?.()}
             aria-hidden="true"
           />
@@ -459,11 +454,10 @@ export function LeftRail({
             aria-modal="true"
             aria-label="Mobile IT Administration Navigation"
             style={{
-              backgroundColor: 'var(--drawer-bg, var(--glass-panel, #0a202a))',
-              borderRight: '1px solid var(--line)',
-              padding: '10px 12px 20px',
+              backgroundColor: 'var(--panel-bg)',
+              padding: '10px 12px 16px',
             }}
-            className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col border-r shadow-2xl overflow-hidden text-ink select-none"
+            className="relative z-10 w-[82%] max-w-[300px] h-[100dvh] flex flex-col border-r border-line shadow-2xl overflow-hidden text-ink select-none"
           >
             {renderSidebarInner(true)}
           </aside>

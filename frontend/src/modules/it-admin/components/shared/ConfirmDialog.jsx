@@ -3,12 +3,14 @@ import { Button } from './Button';
 import { IconAlertTriangle } from './Icons';
 import { useLockBodyScroll } from '../../utils/scrollLock';
 
-/**
- * Confirm dialog (same drawer style, left-aligned content) for destructive actions:
- * deactivate account, revoke access, retire asset.
- */
-export function ConfirmDialog({ isOpen, onCancel, onConfirm, title, message, confirmLabel = 'Confirm' }) {
-  // Lock body and html scroll while confirm dialog is open
+export function ConfirmDialog({
+  isOpen,
+  onCancel,
+  onConfirm,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+}) {
   useLockBodyScroll(isOpen);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export function ConfirmDialog({ isOpen, onCancel, onConfirm, title, message, con
       aria-modal="true"
       aria-labelledby="confirm-title"
       aria-describedby="confirm-desc"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
@@ -37,30 +39,32 @@ export function ConfirmDialog({ isOpen, onCancel, onConfirm, title, message, con
         style={{
           width: '100%',
           maxWidth: '420px',
-          backgroundColor: '#0a222b',
+          backgroundColor: 'var(--panel-bg)',
           border: '1px solid var(--line)',
-          borderRadius: 'var(--radius)',
-          boxShadow: 'var(--card-shadow)',
-          padding: 'var(--pad)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--panel-shadow)',
         }}
-        className="flex flex-col gap-4 text-left animate-in zoom-in-95 duration-150"
+        className="flex flex-col gap-4 p-5 text-left"
       >
-        <div className="flex items-center gap-2.5 text-bad">
-          <IconAlertTriangle className="w-5 h-5 shrink-0" />
-          <h3 id="confirm-title" className="font-display font-bold text-[17px] text-ink">
-            {title}
-          </h3>
+        <div className="flex items-start gap-3">
+          <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-bad/10 border border-bad/25 flex items-center justify-center text-bad shrink-0 mt-0.5">
+            <IconAlertTriangle className="w-4 h-4" />
+          </div>
+          <div className="flex flex-col gap-1 min-w-0">
+            <h3 id="confirm-title" className="font-display font-semibold text-[15px] text-ink">
+              {title}
+            </h3>
+            <p id="confirm-desc" className="text-[13px] text-muted leading-relaxed">
+              {message}
+            </p>
+          </div>
         </div>
 
-        <p id="confirm-desc" className="text-[13px] text-muted leading-relaxed">
-          {message}
-        </p>
-
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-line">
-          <Button variant="secondary" onClick={onCancel}>
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
+          <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={onConfirm}>
+          <Button variant="danger" size="sm" onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

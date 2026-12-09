@@ -16,6 +16,9 @@ import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { Drawer } from '../shared/Drawer';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import {
   IconSearch,
@@ -126,19 +129,15 @@ const TAG_PREFIXES = {
   Servers: 'SV',
 };
 
-const PAGE_SIZES = [5, 10, 20, 50];
+const INPUT_CLASS = 'it-input';
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 text-[13px] rounded-lg bg-surface2 border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed';
-
-const FILTER_CLASS =
-  'px-3 py-1.5 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
+const FILTER_CLASS = 'it-select !w-auto min-w-[130px]';
 
 const CELL_CLASS =
-  'px-3 py-3 text-[12.5px] align-middle';
+  'px-3 py-2.5 text-[12.5px] align-middle';
 
 const HEADER_CLASS =
-  'px-3 py-3 text-[11px] uppercase tracking-wider font-bold text-muted whitespace-nowrap';
+  'px-3 py-2.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-muted whitespace-nowrap bg-surface2/40';
 
 // ============================================================
 // UTILITIES
@@ -517,44 +516,10 @@ function WarrantyBadge({ asset }) {
   return (
     <span
       title={getWarrantyDescription(asset)}
-      className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap ${config.className}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11px] font-semibold whitespace-nowrap ${config.className}`}
     >
       {config.label}
     </span>
-  );
-}
-
-function MetricCard({
-  label,
-  value,
-  description,
-  color = 'text-accent',
-  selected = false,
-  onClick,
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`flex flex-col gap-2 min-w-0 p-3 rounded-xl border text-left bg-surface2/40 hover:bg-surface2 transition-all cursor-pointer ${
-        selected
-          ? 'border-accent ring-2 ring-accent/25'
-          : 'border-line'
-      }`}
-    >
-      <span className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-        {label}
-      </span>
-
-      <span className={`font-display font-bold text-[24px] tabular-nums ${color}`}>
-        {value}
-      </span>
-
-      <span className="text-[11px] text-muted">
-        {description}
-      </span>
-    </button>
   );
 }
 
@@ -642,188 +607,14 @@ function FormField({
 
 function DetailField({ label, value }) {
   return (
-    <div className="p-3 rounded-xl bg-surface2/40 border border-line flex flex-col gap-1 min-w-0">
-
-      <span className="text-[11px] uppercase tracking-wide text-muted">
+    <div className="py-2 border-b border-line/60 flex flex-col gap-0.5 min-w-0">
+      <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-muted">
         {label}
       </span>
 
       <div className="font-semibold text-[13px] text-ink break-words">
         {value ?? '—'}
       </div>
-
-    </div>
-  );
-}
-
-function AssetPagination({
-  page,
-  pageSize,
-  total,
-  onPageChange,
-  onPageSizeChange,
-}) {
-  const totalPages = Math.max(
-    1,
-    Math.ceil(total / pageSize)
-  );
-
-  const currentPage = Math.min(
-    page,
-    totalPages
-  );
-
-  const start = total
-    ? (currentPage - 1) * pageSize + 1
-    : 0;
-
-  const end = Math.min(
-    currentPage * pageSize,
-    total
-  );
-
-  const firstPage = Math.max(
-    1,
-    Math.min(
-      currentPage - 2,
-      totalPages - 4
-    )
-  );
-
-  const lastPage = Math.min(
-    totalPages,
-    firstPage + 4
-  );
-
-  const pages = Array.from(
-    {
-      length: lastPage - firstPage + 1,
-    },
-    (_, index) => firstPage + index
-  );
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-
-      <div className="flex flex-wrap items-center gap-3">
-
-        <span className="text-[12px] text-muted">
-
-          Showing{' '}
-
-          <strong className="text-ink">
-            {start}–{end}
-          </strong>
-
-          {' '}of{' '}
-
-          <strong className="text-ink">
-            {total}
-          </strong>
-
-          {' '}assets
-
-        </span>
-
-        <label className="flex items-center gap-2 text-[11.5px] text-muted">
-
-          Rows per page
-
-          <select
-            value={pageSize}
-            onChange={event =>
-              onPageSizeChange(
-                Number(event.target.value)
-              )
-            }
-            className={FILTER_CLASS}
-          >
-            {PAGE_SIZES.map(size => (
-              <option
-                key={size}
-                value={size}
-              >
-                {size}
-              </option>
-            ))}
-          </select>
-
-        </label>
-
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === 1}
-          onClick={() => onPageChange(1)}
-          className="!text-[12px] !px-2.5 !py-1.5"
-        >
-          First
-        </Button>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === 1}
-          onClick={() =>
-            onPageChange(currentPage - 1)
-          }
-          className="!text-[12px] !px-2.5 !py-1.5"
-        >
-          Previous
-        </Button>
-
-        {pages.map(number => (
-          <button
-            key={number}
-            type="button"
-            aria-current={
-              currentPage === number
-                ? 'page'
-                : undefined
-            }
-            onClick={() =>
-              onPageChange(number)
-            }
-            className={`min-w-[32px] h-8 px-2 rounded-lg border text-[12px] font-semibold cursor-pointer ${
-              currentPage === number
-                ? 'bg-accent text-on-accent border-accent'
-                : 'bg-surface2 text-muted border-line hover:border-accent'
-            }`}
-          >
-            {number}
-          </button>
-        ))}
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === totalPages}
-          onClick={() =>
-            onPageChange(currentPage + 1)
-          }
-          className="!text-[12px] !px-2.5 !py-1.5"
-        >
-          Next
-        </Button>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === totalPages}
-          onClick={() =>
-            onPageChange(totalPages)
-          }
-          className="!text-[12px] !px-2.5 !py-1.5"
-        >
-          Last
-        </Button>
-
-      </div>
-
     </div>
   );
 }
@@ -2142,43 +1933,34 @@ export function AssetManagementPage() {
           PAGE HEADER
       ====================================================== */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <PageHeader
+        description="Maintain laptop, monitor, phone and peripheral hardware inventory across locations."
+        actions={
+          <>
+            {canExport && (
+              <Button
+                variant="secondary"
+                icon={IconDownload}
+                disabled={!filteredAssets.length}
+                onClick={exportInventory}
+              >
+                Export Inventory
+              </Button>
+            )}
 
-        <div className="min-w-0">
-
-          <p className="text-[13px] text-muted">
-            Maintain laptop, monitor, phone and peripheral inventory.
-          </p>
-
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-
-          {canExport && (
-            <Button
-              variant="secondary"
-              icon={IconDownload}
-              disabled={!filteredAssets.length}
-              onClick={exportInventory}
-            >
-              Export Inventory
-            </Button>
-          )}
-
-          {canCreateAssets && (
-            <Button
-              variant="primary"
-              icon={IconPlus}
-              onClick={openAddAsset}
-              ariaLabel="Register hardware asset"
-            >
-              Add Asset
-            </Button>
-          )}
-
-        </div>
-
-      </div>
+            {canCreateAssets && (
+              <Button
+                variant="primary"
+                icon={IconPlus}
+                onClick={openAddAsset}
+                ariaLabel="Register hardware asset"
+              >
+                Add Asset
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* =====================================================
           ASSET CATEGORY KPIs
@@ -2192,119 +1974,90 @@ export function AssetManagementPage() {
       />
 
       {/* =====================================================
-          ASSET STATUS KPIs
+          ASSET STATUS & WARRANTY SUMMARY
       ====================================================== */}
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <MetricStrip
+        columnsClass="grid-cols-2 md:grid-cols-3 xl:grid-cols-6"
+        items={[
+          {
+            id: 'total-assets',
+            label: 'Total Assets',
+            value: summary.total,
+            detail: 'Registered inventory',
+            tone: 'accent',
+            selected: statusFilter === 'All',
+            onClick: resetFilters,
+          },
+          ...ASSET_STATUSES.map(item => ({
+            id: `status-${item.value}`,
+            label: item.label,
+            value: summary[item.value],
+            detail: 'Filter by status',
+            tone:
+              item.textColor === 'text-good'
+                ? 'good'
+                : item.textColor === 'text-warn'
+                  ? 'warn'
+                  : item.textColor === 'text-bad'
+                    ? 'bad'
+                    : item.textColor === 'text-accent'
+                      ? 'accent'
+                      : 'muted',
+            selected: statusFilter === item.value,
+            onClick: () => filterByStatus(item.value),
+          })),
+        ]}
+      />
 
-        <MetricCard
-          label="Total Assets"
-          value={summary.total}
-          description="Registered inventory"
-          selected={statusFilter === 'All'}
-          onClick={resetFilters}
-        />
-
-        {ASSET_STATUSES.map(item => (
-          <MetricCard
-            key={item.value}
-            label={item.label}
-            value={summary[item.value]}
-            description="Click to view assets"
-            color={item.textColor}
-            selected={
-              statusFilter === item.value
-            }
-            onClick={() =>
-              filterByStatus(item.value)
-            }
-          />
-        ))}
-
-      </div>
-
-      {/* =====================================================
-          WARRANTY SUMMARY
-      ====================================================== */}
-
-      <Card
-        title="Warranty & Inventory Value"
-        subText="Track equipment warranty coverage and recorded acquisition costs."
-      >
-
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-
-          <div className="p-3 rounded-xl border border-line bg-surface2/40 flex flex-col gap-2">
-
-            <span className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-              Total Purchase Value
-            </span>
-
-            <span className="font-display font-bold text-[22px] text-accent tabular-nums break-words">
-              {formatCurrency(summary.totalCost)}
-            </span>
-
-            <span className="text-[11px] text-muted">
-              All registered assets
-            </span>
-
-          </div>
-
-          <MetricCard
-            label="Active Warranty"
-            value={summary.warrantyActive}
-            description="More than 30 days remaining"
-            color="text-good"
-            selected={
-              warrantyFilter === 'active'
-            }
-            onClick={() =>
-              filterByWarranty('active')
-            }
-          />
-
-          <MetricCard
-            label="Expiring Soon"
-            value={summary.warrantyExpiring}
-            description="Within the next 30 days"
-            color="text-warn"
-            selected={
-              warrantyFilter === 'expiring'
-            }
-            onClick={() =>
-              filterByWarranty('expiring')
-            }
-          />
-
-          <MetricCard
-            label="Expired Warranty"
-            value={summary.warrantyExpired}
-            description="Warranty period ended"
-            color="text-bad"
-            selected={
-              warrantyFilter === 'expired'
-            }
-            onClick={() =>
-              filterByWarranty('expired')
-            }
-          />
-
-          <MetricCard
-            label="No Warranty"
-            value={summary.warrantyNone}
-            description="No valid expiry recorded"
-            color="text-muted"
-            selected={
-              warrantyFilter === 'none'
-            }
-            onClick={() =>
-              filterByWarranty('none')
-            }
-          />
-
-        </div>
-
-      </Card>
+      <MetricStrip
+        columnsClass="grid-cols-2 md:grid-cols-3 xl:grid-cols-5"
+        items={[
+          {
+            id: 'purchase-value',
+            label: 'Total Purchase Value',
+            value: formatCurrency(summary.totalCost),
+            detail: 'All registered assets',
+            tone: 'accent',
+          },
+          {
+            id: 'warranty-active',
+            label: 'Active Warranty',
+            value: summary.warrantyActive,
+            detail: '> 30 days remaining',
+            tone: 'good',
+            selected: warrantyFilter === 'active',
+            onClick: () => filterByWarranty('active'),
+          },
+          {
+            id: 'warranty-expiring',
+            label: 'Expiring Soon',
+            value: summary.warrantyExpiring,
+            detail: 'Within 30 days',
+            tone: 'warn',
+            selected: warrantyFilter === 'expiring',
+            onClick: () => filterByWarranty('expiring'),
+          },
+          {
+            id: 'warranty-expired',
+            label: 'Expired Warranty',
+            value: summary.warrantyExpired,
+            detail: 'Coverage ended',
+            tone: 'bad',
+            selected: warrantyFilter === 'expired',
+            onClick: () => filterByWarranty('expired'),
+          },
+          {
+            id: 'warranty-none',
+            label: 'No Warranty',
+            value: summary.warrantyNone,
+            detail: 'No expiry recorded',
+            tone: 'muted',
+            selected: warrantyFilter === 'none',
+            onClick: () => filterByWarranty('none'),
+          },
+        ]}
+      />
 
       {/* =====================================================
           MAIN INVENTORY TABLE
@@ -2315,13 +2068,14 @@ export function AssetManagementPage() {
         data-w="inventory"
         title="Hardware Asset Inventory"
         subText={`${filteredAssets.length} of ${assets.length} registered assets`}
+        noPadding
       >
 
         {/* STATUS DISTRIBUTION */}
 
-        <div className="p-3.5 rounded-xl bg-surface2/30 border border-line flex flex-col gap-2">
+        <div className="px-4 py-3 border-b border-line bg-surface2/20 flex flex-col gap-2">
 
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
+          <span className="text-[11px] uppercase tracking-[0.06em] text-muted font-semibold">
             Inventory Status Breakdown
           </span>
 
@@ -2334,11 +2088,11 @@ export function AssetManagementPage() {
 
         {/* FILTER TOOLBAR */}
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        <div className="px-4 py-3 border-b border-line flex flex-wrap items-center gap-2">
 
           <div className="relative w-full sm:w-64">
 
-            <IconSearch className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <IconSearch className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 
             <input
               type="text"
@@ -2348,7 +2102,7 @@ export function AssetManagementPage() {
               }
               placeholder="Search asset ID, serial, employee..."
               aria-label="Search hardware inventory"
-              className="w-full pl-9 pr-8 py-2 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent"
+              className="it-input !pl-8 !pr-8 !text-[12.5px]"
             />
 
             {search && (
@@ -2512,16 +2266,18 @@ export function AssetManagementPage() {
         ==================================================== */}
 
         {!filteredAssets.length ? (
-          <EmptyState
-            icon={IconLaptop}
-            message="No hardware assets match the selected search or filters."
-            actionLabel="Reset Filters"
-            onAction={resetFilters}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={IconLaptop}
+              message="No hardware assets match the selected search or filters."
+              actionLabel="Reset Filters"
+              onAction={resetFilters}
+            />
+          </div>
         ) : (
-          <div className="overflow-x-auto -mx-1 mt-2">
+          <div className="overflow-x-auto">
 
-            <table className="w-full min-w-[1800px] text-left border-collapse">
+            <table className="w-full min-w-[1180px] text-left border-collapse">
 
               <thead>
 
@@ -2621,7 +2377,7 @@ export function AssetManagementPage() {
                       onClick={() =>
                         openAssetDetails(asset)
                       }
-                      className="border-b border-dashed border-line hover:bg-surface2/40 transition-colors cursor-pointer group"
+                      className="border-b border-line/70 hover:bg-surface2/40 transition-colors cursor-pointer group"
                     >
 
                       <td className={`${CELL_CLASS} font-data font-bold text-accent whitespace-nowrap`}>
@@ -2873,13 +2629,19 @@ export function AssetManagementPage() {
 
         {/* PAGINATION */}
 
-        <AssetPagination
-          page={currentPage}
-          pageSize={pageSize}
-          total={filteredAssets.length}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-        />
+        <div className="px-4 py-3 border-t border-line">
+          <Pagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={filteredAssets.length}
+            label="assets"
+            onPageChange={setPage}
+            onPageSizeChange={size => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        </div>
 
       </Card>
 
@@ -3264,15 +3026,15 @@ export function AssetManagementPage() {
 
             {/* ASSET HEADER */}
 
-            <section className="p-4 rounded-xl bg-surface2/60 border border-line">
+            <section className="p-4 rounded-[var(--radius)] bg-surface2/40 border border-line">
 
               <div className="flex flex-wrap items-center justify-between gap-3">
 
                 <div className="flex items-center gap-3">
 
-                  <div className="w-12 h-12 rounded-xl bg-accent/10 border border-accent/30 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-[var(--radius-sm)] bg-accent/10 border border-accent/25 flex items-center justify-center">
 
-                    <IconLaptop className="w-6 h-6 text-accent" />
+                    <IconLaptop className="w-5 h-5 text-accent" />
 
                   </div>
 
@@ -3415,7 +3177,7 @@ export function AssetManagementPage() {
 
             {/* WARRANTY INFORMATION */}
 
-            <section className="p-4 rounded-xl bg-surface2/30 border border-line flex flex-col gap-3">
+            <section className="p-4 rounded-[var(--radius)] bg-surface2/25 border border-line flex flex-col gap-3">
 
               <h3 className="font-display font-bold text-[15px] text-ink flex items-center gap-2">
 
@@ -3686,7 +3448,7 @@ export function AssetManagementPage() {
 
             {/* ASSET GOVERNANCE */}
 
-            <section className="p-4 rounded-xl bg-surface2/30 border border-line flex flex-col gap-2">
+            <section className="p-4 rounded-[var(--radius)] bg-surface2/25 border border-line flex flex-col gap-2">
 
               <h4 className="font-bold text-[13px] text-ink flex items-center gap-2">
 

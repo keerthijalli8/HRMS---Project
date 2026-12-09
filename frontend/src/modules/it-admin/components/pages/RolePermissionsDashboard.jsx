@@ -3,6 +3,7 @@ import { useStore } from '../../context/StoreContext';
 import { ROLE_MODULES } from '../../data/roleProfiles';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
+import { MetricStrip } from '../shared/MetricStrip';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { IconKey, IconPlus, IconShield } from '../shared/Icons';
 
@@ -96,74 +97,96 @@ export function RolePermissionsDashboard() {
   }
 
   return (
-    <div className="flex flex-col gap-5 w-full min-w-0 animate-in fade-in-50 duration-150">
-      <header className="flex items-center gap-3">
-        <div>
-          <p className="text-[13px] text-muted">Manage administrative tiers, module-level privileges, and user role assignments.</p>
-        </div>
-      </header>
+    <div className="flex flex-col gap-5 w-full min-w-0">
+      <MetricStrip
+        items={[
+          {
+            label: 'Defined Roles',
+            value: roleProfiles.length,
+            detail: 'Active role profiles',
+            tone: 'accent',
+          },
+          {
+            label: 'Permission Modules',
+            value: ROLE_MODULES.length,
+            detail: 'Governed modules',
+            tone: 'default',
+          },
+          {
+            label: 'Users with Roles',
+            value: users.length,
+            detail: 'Assigned accounts',
+            tone: 'default',
+          },
+        ]}
+      />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="p-3.5 rounded-[var(--radius)] bg-surface border border-line">
-          <span className="text-[10px] uppercase tracking-wider text-muted font-bold">Defined Roles</span>
-          <p className="font-display font-bold text-[26px] text-ink mt-1">{roleProfiles.length}</p>
-        </div>
-        <div className="p-3.5 rounded-[var(--radius)] bg-surface border border-line">
-          <span className="text-[10px] uppercase tracking-wider text-muted font-bold">Permission Modules</span>
-          <p className="font-display font-bold text-[26px] text-ink mt-1">{ROLE_MODULES.length}</p>
-        </div>
-        <div className="p-3.5 rounded-[var(--radius)] bg-surface border border-line">
-          <span className="text-[10px] uppercase tracking-wider text-muted font-bold">Users with Roles</span>
-          <p className="font-display font-bold text-[26px] text-ink mt-1">{users.length}</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(230px,0.75fr)_minmax(0,2fr)] gap-4">
-        <Card title="Role Hierarchy" subText="Role ID, name, tier, and current assignment count">
-          <div className="flex flex-col gap-2">
-            {roleProfiles.map((role) => (
-              <button
-                type="button"
-                key={role.id}
-                onClick={() => setSelectedRoleId(role.id)}
-                aria-pressed={selectedRoleId === role.id}
-                className={`p-3 rounded-lg border text-left transition-colors ${selectedRoleId === role.id ? 'bg-accent/10 border-accent' : 'bg-surface2/40 border-line hover:border-accent/60'}`}
-              >
-                <span className="text-[11px] text-muted font-data">{role.id} · {role.tier}</span>
-                <span className="mt-0.5 flex items-center justify-between gap-2 font-semibold text-ink">
-                  {role.name}
-                  <span className="text-[10px] text-muted font-normal">{users.filter((user) => (user.adminRoleId || 'ROLE-006') === role.id).length} users</span>
-                </span>
-              </button>
-            ))}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(240px,0.75fr)_minmax(0,2fr)] gap-4">
+        <Card title="Role Hierarchy" subText="Role ID, name, tier, and assignment count">
+          <div className="flex flex-col divide-y divide-line border border-line rounded-[var(--radius)] overflow-hidden">
+            {roleProfiles.map((role) => {
+              const active = selectedRoleId === role.id;
+              return (
+                <button
+                  type="button"
+                  key={role.id}
+                  onClick={() => setSelectedRoleId(role.id)}
+                  aria-pressed={active}
+                  className={`px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent-soft)] border-l-2 border-l-accent'
+                      : 'bg-surface hover:bg-surface2'
+                  }`}
+                >
+                  <span className="text-[11px] text-muted font-data">{role.id} · {role.tier}</span>
+                  <span className="mt-0.5 flex items-center justify-between gap-2 text-[13px] font-semibold text-ink">
+                    {role.name}
+                    <span className="text-[11px] text-muted font-normal tabular-nums">
+                      {users.filter((user) => (user.adminRoleId || 'ROLE-006') === role.id).length} users
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          {canCreateRoles && <form onSubmit={createRole} className="flex flex-col gap-2 pt-3 border-t border-line">
-            <label htmlFor="create-role-name" className="text-[12px] font-semibold text-ink">Create role</label>
-            <input
-              id="create-role-name"
-              value={newRoleName}
-              onChange={(event) => setNewRoleName(event.target.value)}
-              placeholder="Custom role name"
-              className="w-full px-3 py-2 text-[13px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent"
-            />
-            <Button type="submit" icon={IconPlus}>Create Role</Button>
-          </form>}
+          {canCreateRoles && (
+            <form onSubmit={createRole} className="flex flex-col gap-2 pt-3 border-t border-line">
+              <label htmlFor="create-role-name" className="text-[12px] font-semibold text-ink">
+                Create role
+              </label>
+              <input
+                id="create-role-name"
+                value={newRoleName}
+                onChange={(event) => setNewRoleName(event.target.value)}
+                placeholder="Custom role name"
+                className="it-input"
+              />
+              <Button type="submit" size="sm" icon={IconPlus}>
+                Create Role
+              </Button>
+            </form>
+          )}
         </Card>
 
         <Card
+          noPadding
           title={selectedRole ? `${selectedRole.name} · ${selectedRole.id}` : 'Select a role'}
           subText={selectedRole ? `${permissionCount(selectedRole)} privileges enabled. Select permissions to update this role.` : ''}
         >
           {selectedRole && (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] text-left text-[12px]">
+              <table className="w-full min-w-[540px] text-left">
                 <thead>
-                  <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
-                    <th scope="col" className="py-2.5">Module</th>
-                    {ACTIONS.map((action) => <th key={action} scope="col" className="py-2.5 text-center">{action}</th>)}
+                  <tr>
+                    <th scope="col" className="px-4 py-2.5">Module</th>
+                    {ACTIONS.map((action) => (
+                      <th key={action} scope="col" className="px-3 py-2.5 text-center">
+                        {action}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-dashed divide-line">
+                <tbody>
                   {ROLE_MODULES.map((module) => (
                     <tr
                       key={module}
@@ -177,11 +200,13 @@ export function RolePermissionsDashboard() {
                           setSelectedRoleModule(module);
                         }
                       }}
-                      className="cursor-pointer hover:bg-surface2/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                      className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                     >
-                      <th scope="row" className="py-2.5 font-medium text-ink">{module}</th>
+                      <th scope="row" className="px-4 py-2.5 font-medium text-ink text-[13px] normal-case tracking-normal border-b-0">
+                        {module}
+                      </th>
                       {ACTIONS.map((action) => (
-                        <td key={action} className="py-2.5 text-center">
+                        <td key={action} className="px-3 py-2.5 text-center">
                           <input
                             type="checkbox"
                             aria-label={`${action} permission for ${module} on ${selectedRole.name}`}
@@ -189,7 +214,7 @@ export function RolePermissionsDashboard() {
                             disabled={!canUpdateRoles}
                             onClick={(event) => event.stopPropagation()}
                             onChange={() => updatePermission(module, action)}
-                            className="w-4 h-4 accent-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="w-4 h-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                           />
                         </td>
                       ))}
@@ -202,28 +227,34 @@ export function RolePermissionsDashboard() {
         </Card>
       </div>
 
-      <Card title="Assign Roles to Users" subText="Role assignments update each user's profile and are reflected in User Management.">
-        <div className="max-w-sm mb-3">
-          <input
-            type="search"
-            aria-label="Search users for role assignment"
-            placeholder="Search users by name, ID, email, or department"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="w-full px-3 py-2 text-[13px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent"
-          />
+      <Card
+        noPadding
+        title="Assign Roles to Users"
+        subText="Role assignments update each user's profile and are reflected in User Accounts."
+      >
+        <div className="px-4 py-3 border-b border-line bg-surface2/40">
+          <div className="max-w-sm">
+            <input
+              type="search"
+              aria-label="Search users for role assignment"
+              placeholder="Search users by name, ID, email, or department"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="it-input"
+            />
+          </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-[12px]">
+          <table className="w-full min-w-[680px] text-left">
             <thead>
-              <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
-                <th scope="col" className="py-2.5">Employee</th>
-                <th scope="col" className="py-2.5">Employee ID</th>
-                <th scope="col" className="py-2.5">Department</th>
-                <th scope="col" className="py-2.5">Assigned Role</th>
+              <tr>
+                <th scope="col" className="px-4 py-2.5">Employee</th>
+                <th scope="col" className="px-3 py-2.5">Employee ID</th>
+                <th scope="col" className="px-3 py-2.5">Department</th>
+                <th scope="col" className="px-4 py-2.5">Assigned Role</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-dashed divide-line">
+            <tbody>
               {filteredUsers.map((user) => (
                 <tr
                   key={user.id}
@@ -237,26 +268,41 @@ export function RolePermissionsDashboard() {
                       setSelectedAssignmentUser(user);
                     }
                   }}
-                  className="cursor-pointer hover:bg-surface2/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  <td className="py-2.5 text-ink"><span className="inline-flex items-center gap-2"><IconShield className="w-3.5 h-3.5 text-accent" />{user.name}</span></td>
-                  <td className="py-2.5 text-muted font-data">{user.employeeId || '—'}</td>
-                  <td className="py-2.5 text-muted">{user.department}</td>
-                  <td className="py-2.5">
+                  <td className="px-4 py-2.5 text-ink font-medium">
+                    <span className="inline-flex items-center gap-2">
+                      <IconShield className="w-3.5 h-3.5 text-accent" />
+                      {user.name}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-muted font-data">{user.employeeId || '—'}</td>
+                  <td className="px-3 py-2.5 text-muted">{user.department}</td>
+                  <td className="px-4 py-2.5">
                     <select
                       aria-label={`Assign role to ${user.name}`}
                       value={user.adminRoleId || 'ROLE-006'}
                       disabled={!canUpdateRoles}
                       onClick={(event) => event.stopPropagation()}
                       onChange={(event) => updateUser(user.id, { adminRoleId: event.target.value })}
-                      className="px-2.5 py-1.5 rounded bg-surface2 border border-line text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                      className="it-select !h-8 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {roleProfiles.map((role) => <option key={role.id} value={role.id}>{role.name} · {role.id}</option>)}
+                      {roleProfiles.map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.name} · {role.id}
+                        </option>
+                      ))}
                     </select>
                   </td>
                 </tr>
               ))}
-              {filteredUsers.length === 0 && <tr><td colSpan="4" className="py-6 text-center text-muted">No matching users.</td></tr>}
+              {filteredUsers.length === 0 && (
+                <tr>
+                  <td colSpan="4" className="py-6 text-center text-muted">
+                    No matching users.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

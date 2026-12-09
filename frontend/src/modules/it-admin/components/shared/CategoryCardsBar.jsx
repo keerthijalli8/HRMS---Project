@@ -1,15 +1,27 @@
 import React from 'react';
 
+const STATUS_BADGE_MAP = {
+  emerald: 'text-good bg-good/10 border-good/25',
+  good: 'text-good bg-good/10 border-good/25',
+  sky: 'text-info bg-info/10 border-info/25',
+  info: 'text-info bg-info/10 border-info/25',
+  amber: 'text-warn bg-warn/10 border-warn/25',
+  warn: 'text-warn bg-warn/10 border-warn/25',
+  purple: 'text-accent2 bg-accent2/10 border-accent2/25',
+  red: 'text-bad bg-bad/10 border-bad/25',
+  bad: 'text-bad bg-bad/10 border-bad/25',
+};
+
 /**
  * CategoryCardsBar:
- * Horizontal cards/widgets bar displayed across the main view of dashboards.
- * Replaces left-rail sub-menus with prominent, populated category widgets.
+ * Compact horizontal enterprise category selector strip.
+ * Preserves all interactive props, aria attributes, and data-category-id hooks.
  */
 export function CategoryCardsBar({
   categories = [],
   activeCategory,
   onSelectCategory,
-  columnsClass = ''
+  columnsClass = '',
 }) {
   if (!categories || categories.length === 0) return null;
 
@@ -17,37 +29,18 @@ export function CategoryCardsBar({
     categories.length === 2
       ? 'grid-cols-1 sm:grid-cols-2'
       : categories.length === 3
-      ? 'grid-cols-1 sm:grid-cols-3'
-      : categories.length === 4
-      ? 'grid-cols-2 lg:grid-cols-4'
-      : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
-
-  const getStatusBadgeClass = (statusColor) => {
-    switch (statusColor) {
-      case 'emerald':
-      case 'good':
-        return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-      case 'sky':
-      case 'info':
-        return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
-      case 'amber':
-      case 'warn':
-        return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-      case 'purple':
-        return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
-      case 'red':
-      case 'bad':
-        return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
-      default:
-        return 'bg-surface2 border-line text-muted';
-    }
-  };
+        ? 'grid-cols-1 sm:grid-cols-3'
+        : categories.length === 4
+          ? 'grid-cols-2 lg:grid-cols-4'
+          : categories.length === 6
+            ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
 
   return (
     <div
       role="tablist"
       aria-label="Category Overview Widgets"
-      className={`grid gap-3 w-full ${columnsClass || defaultCols}`}
+      className={`grid gap-2 w-full ${columnsClass || defaultCols}`}
     >
       {categories.map((cat) => {
         const Icon = cat.icon;
@@ -55,6 +48,9 @@ export function CategoryCardsBar({
         const titleText = cat.title || cat.label;
         const statusText = cat.status || cat.badge;
         const subtextContent = cat.subtext || cat.subText;
+        const badgeStyle =
+          STATUS_BADGE_MAP[cat.statusColor || cat.badgeColor] ||
+          'bg-surface2 border-line text-muted';
 
         return (
           <div
@@ -71,73 +67,57 @@ export function CategoryCardsBar({
                 onSelectCategory && onSelectCategory(cat.id);
               }
             }}
-            style={{
-              backgroundColor: isActive ? 'rgba(110, 231, 208, 0.12)' : 'var(--surface)',
-              backdropFilter: 'var(--blur)',
-              WebkitBackdropFilter: 'var(--blur)',
-              border: isActive ? '1px solid rgba(110, 231, 208, 0.45)' : 'var(--card-border)',
-              boxShadow: isActive ? '0 8px 25px -4px rgba(110, 231, 208, 0.22)' : 'var(--card-shadow)',
-              borderRadius: 'var(--radius)',
-            }}
-            className={`group p-3.5 transition-[border-color] text-left flex flex-col justify-between gap-2.5 cursor-pointer relative overflow-hidden select-none ${
+            className={`group relative flex flex-col justify-between gap-2 rounded-[var(--radius)] border px-3.5 py-2.5 text-left transition-colors cursor-pointer select-none overflow-hidden ${
               isActive
-                ? 'ring-1 ring-accent/40 text-ink'
-                : 'hover:border-[var(--brand-logo,#e7173d)]'
+                ? 'bg-[var(--accent-soft)] border-accent text-ink'
+                : 'bg-surface border-line hover:border-[var(--line-strong)] hover:bg-surface2/60'
             }`}
           >
-            {/* Active Accent Top Indicator Line */}
             {isActive && (
-              <span className="absolute top-0 left-0 right-0 h-[2.5px] bg-accent" />
+              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-accent" aria-hidden="true" />
             )}
 
-            {/* Top row: Icon + Title + Status Badge */}
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 {Icon && (
-                  <div
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                      isActive
-                        ? 'bg-sky-500 text-white'
-                        : 'bg-surface2 border border-line text-slate-300 group-hover:text-white'
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                      isActive ? 'text-accent' : 'text-muted group-hover:text-ink'
                     }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                  </div>
+                  />
                 )}
-                <span className="text-[13px] font-bold text-ink truncate leading-tight">
+                <span className="text-[12px] font-semibold text-ink truncate">
                   {titleText}
                 </span>
               </div>
 
               {statusText && (
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
-                    getStatusBadgeClass(cat.statusColor || cat.badgeColor)
-                  }`}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border shrink-0 whitespace-nowrap ${badgeStyle}`}
                 >
                   {statusText}
                 </span>
               )}
             </div>
 
-            {/* Value / Metric Row */}
-            <div className="flex flex-col">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display font-bold text-[20px] text-ink leading-tight tabular-nums">
-                  {cat.metric || cat.count || '0'}
+            <div className="flex items-baseline justify-between gap-2 min-w-0">
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="font-display font-bold text-[19px] text-ink leading-tight tabular-nums">
+                  {cat.metric ?? cat.count ?? '0'}
                 </span>
                 {cat.metricLabel && (
-                  <span className="text-[11px] text-muted font-medium truncate">
+                  <span className="text-[11px] text-muted truncate">
                     {cat.metricLabel}
                   </span>
                 )}
               </div>
-              {subtextContent && (
-                <span className="text-[11px] text-muted mt-0.5 line-clamp-1">
-                  {subtextContent}
-                </span>
-              )}
             </div>
+
+            {subtextContent && (
+              <span className="text-[11px] text-muted truncate">
+                {subtextContent}
+              </span>
+            )}
           </div>
         );
       })}

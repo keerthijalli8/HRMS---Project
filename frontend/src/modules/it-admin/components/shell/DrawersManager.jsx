@@ -25,7 +25,7 @@ import {
 // ============================================================
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 text-[13px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed';
+  'w-full px-3 py-2 text-[13px] rounded-[var(--radius-sm)] bg-[var(--input-bg)] border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed';
 
 const LABEL_CLASS =
   'flex flex-col gap-1.5 text-[12px] font-medium text-muted';
@@ -412,17 +412,17 @@ function QuickAction({
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-3 p-3.5 rounded-xl bg-surface2/60 border border-line text-left transition-colors focus-visible:outline-accent cursor-pointer ${
+      className={`flex items-center gap-3 p-3.5 rounded-[var(--radius)] bg-surface2/40 border border-line text-left transition-colors focus-visible:outline-accent cursor-pointer ${
         danger
-          ? 'hover:border-rose-400/70'
+          ? 'hover:border-bad/60'
           : 'hover:border-accent'
       }`}
     >
       <div
-        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+        className={`w-9 h-9 rounded-[var(--radius-sm)] flex items-center justify-center shrink-0 ${
           danger
-            ? 'bg-rose-400/15 text-rose-200'
-            : 'bg-accent/15 text-accent'
+            ? 'bg-bad/10 text-bad'
+            : 'bg-accent/10 text-accent'
         }`}
       >
         <Icon className="w-5 h-5" />
@@ -2583,7 +2583,7 @@ export function DrawersManager() {
           </div>
         )}
 
-        <div className="rounded-lg border border-rose-400/30 bg-rose-400/10 p-3 text-[12px] text-rose-100">
+        <div className="rounded-[var(--radius)] border border-bad/30 bg-bad/10 p-3 text-[12px] text-bad">
           This action updates the local access matrix.
           Actual access revocation and session termination
           require identity-provider integration.

@@ -12,6 +12,9 @@ import { CategoryCardsBar } from '../shared/CategoryCardsBar';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { EmptyState } from '../shared/EmptyState';
 import { Drawer } from '../shared/Drawer';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import {
   IconShare,
@@ -37,22 +40,18 @@ const CONDITIONS = [
   { value: 'damaged', label: 'Damaged - Requires Repair' },
 ];
 
-const PAGE_SIZES = [5, 10, 20, 50];
+const INPUT_CLASS = 'it-input';
 
-const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 text-[13px] font-medium rounded-xl bg-surface2 border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed';
-
-const FILTER_CLASS =
-  'px-3 py-1.5 text-[12px] rounded-lg bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
+const FILTER_CLASS = 'it-select !w-auto min-w-[130px]';
 
 const LABEL_CLASS =
   'text-[12px] font-semibold text-muted';
 
 const HEADER_CLASS =
-  'px-3 py-3 text-[11px] uppercase tracking-wider font-bold text-muted whitespace-nowrap';
+  'px-3 py-2.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-muted whitespace-nowrap bg-surface2/40';
 
 const CELL_CLASS =
-  'px-3 py-3 text-[12.5px] align-middle';
+  'px-3 py-2.5 text-[12.5px] align-middle';
 
 // ============================================================
 // UTILITIES
@@ -274,151 +273,11 @@ function safeFilename(value) {
 // REUSABLE COMPONENTS
 // ============================================================
 
-function Pagination({
-  page,
-  pageSize,
-  total,
-  onPageChange,
-  onPageSizeChange,
-}) {
-  const totalPages = Math.max(
-    1,
-    Math.ceil(total / pageSize)
-  );
-
-  const currentPage = Math.min(
-    page,
-    totalPages
-  );
-
-  const first = total
-    ? (currentPage - 1) * pageSize + 1
-    : 0;
-
-  const last = Math.min(
-    currentPage * pageSize,
-    total
-  );
-
-  const startPage = Math.max(
-    1,
-    Math.min(currentPage - 2, totalPages - 4)
-  );
-
-  const endPage = Math.min(
-    totalPages,
-    startPage + 4
-  );
-
-  const numbers = Array.from(
-    { length: endPage - startPage + 1 },
-    (_, index) => startPage + index
-  );
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-
-      <div className="flex flex-wrap items-center gap-3">
-
-        <span className="text-[12px] text-muted">
-
-          Showing{' '}
-
-          <strong className="text-ink">
-            {first}–{last}
-          </strong>
-
-          {' '}of{' '}
-
-          <strong className="text-ink">
-            {total}
-          </strong>
-
-        </span>
-
-        <label className="flex items-center gap-2 text-[11px] text-muted">
-
-          Rows per page
-
-          <select
-            value={pageSize}
-            onChange={event =>
-              onPageSizeChange(
-                Number(event.target.value)
-              )
-            }
-            className={FILTER_CLASS}
-          >
-            {PAGE_SIZES.map(size => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-
-        </label>
-
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === 1}
-          onClick={() =>
-            onPageChange(currentPage - 1)
-          }
-          className="!text-[11px] !px-2 !py-1.5"
-        >
-          Previous
-        </Button>
-
-        {numbers.map(number => (
-          <button
-            key={number}
-            type="button"
-            aria-current={
-              currentPage === number
-                ? 'page'
-                : undefined
-            }
-            onClick={() =>
-              onPageChange(number)
-            }
-            className={`min-w-[30px] h-8 rounded-lg border text-[12px] font-semibold cursor-pointer ${
-              number === currentPage
-                ? 'bg-accent text-on-accent border-accent'
-                : 'bg-surface2 text-muted border-line hover:border-accent'
-            }`}
-          >
-            {number}
-          </button>
-        ))}
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === totalPages}
-          onClick={() =>
-            onPageChange(currentPage + 1)
-          }
-          className="!text-[11px] !px-2 !py-1.5"
-        >
-          Next
-        </Button>
-
-      </div>
-
-    </div>
-  );
-}
-
 function DetailField({ label, value }) {
   return (
-    <div className="flex flex-col gap-1 p-3 rounded-xl bg-surface2/40 border border-line min-w-0">
+    <div className="flex flex-col gap-0.5 py-2 border-b border-line/60 min-w-0">
 
-      <span className="text-[11px] uppercase tracking-wider text-muted">
+      <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-muted">
         {label}
       </span>
 
@@ -449,7 +308,7 @@ function SearchField({
         }
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className={`${FILTER_CLASS} w-full pl-8 pr-8`}
+        className="it-input !pl-8 !pr-8 !text-[12.5px]"
       />
 
       {value && (
@@ -1382,43 +1241,34 @@ export function AssetAllocationPage() {
           PAGE HEADER
       ====================================================== */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <PageHeader
+        description="Assign and return assets, track employee custody, and maintain device condition records."
+        actions={
+          <>
+            {activeCategory !== 'all' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  selectCategory(activeCategory)
+                }
+              >
+                View All
+              </Button>
+            )}
 
-        <div>
-
-          <p className="text-[13px] text-muted">
-            Assign and return assets, track employee custody, and maintain device condition records.
-          </p>
-
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-
-          {activeCategory !== 'all' && (
             <Button
               variant="secondary"
-              size="sm"
+              icon={IconLaptop}
               onClick={() =>
-                selectCategory(activeCategory)
+                navigate('inventory')
               }
             >
-              View All
+              Asset Inventory
             </Button>
-          )}
-
-          <Button
-            variant="secondary"
-            icon={IconLaptop}
-            onClick={() =>
-              navigate('inventory')
-            }
-          >
-            Asset Inventory
-          </Button>
-
-        </div>
-
-      </div>
+          </>
+        }
+      />
 
       {/* =====================================================
           DYNAMIC ALLOCATION KPIs
@@ -1433,11 +1283,11 @@ export function AssetAllocationPage() {
       {/* EQUIPMENT INSPECTION NOTICE */}
 
       {inspectionRequiredAssets.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-warn/30 bg-surface2/40">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[var(--radius)] border border-line border-l-[3px] border-l-warn bg-[var(--surface)]">
 
           <div className="flex items-start gap-2.5">
 
-            <IconAlertTriangle className="w-5 h-5 text-warn shrink-0" />
+            <IconAlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
 
             <div>
 
@@ -1911,6 +1761,7 @@ export function AssetAllocationPage() {
                 : `Assigned Assets & Returns (${assignedAssets.length})`
             }
             subText="Manage current asset holders and process return inspections."
+            noPadding
             className={
               showAssign
                 ? 'col-span-1'
@@ -1924,7 +1775,6 @@ export function AssetAllocationPage() {
                   icon={IconDownload}
                   disabled={!filteredCustodyAssets.length}
                   onClick={exportActiveAllocations}
-                  className="!text-[11px]"
                 >
                   Export
                 </Button>
@@ -1934,7 +1784,7 @@ export function AssetAllocationPage() {
 
             {/* SEARCH AND FILTERS */}
 
-            <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-line/60">
+            <div className="px-4 py-3 flex flex-wrap items-center gap-2 border-b border-line">
 
               <SearchField
                 value={custodySearch}
@@ -2007,7 +1857,6 @@ export function AssetAllocationPage() {
                 size="sm"
                 icon={IconX}
                 onClick={resetCustodyFilters}
-                className="!text-[11px]"
               >
                 Reset
               </Button>
@@ -2017,14 +1866,16 @@ export function AssetAllocationPage() {
             {/* ASSIGNED ASSET LIST */}
 
             {!filteredCustodyAssets.length ? (
-              <EmptyState
-                icon={IconLaptop}
-                message="No assigned assets match the selected filters."
-                actionLabel="Reset Filters"
-                onAction={resetCustodyFilters}
-              />
+              <div className="p-4">
+                <EmptyState
+                  icon={IconLaptop}
+                  message="No assigned assets match the selected filters."
+                  actionLabel="Reset Filters"
+                  onAction={resetCustodyFilters}
+                />
+              </div>
             ) : (
-              <div className="flex flex-col divide-y divide-dashed divide-line">
+              <div className="flex flex-col divide-y divide-line/70">
 
                 {paginatedCustodyAssets.map(asset => {
                   const employee = canReadUsers
@@ -2044,12 +1895,12 @@ export function AssetAllocationPage() {
                   return (
                     <div
                       key={asset.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-surface2/30 transition-colors rounded-lg px-1"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-surface2/30 transition-colors"
                     >
 
                       <div className="flex items-start gap-2.5 flex-1 min-w-0">
 
-                        <div className="w-9 h-9 rounded-lg bg-surface2 border border-line flex items-center justify-center text-accent shrink-0">
+                        <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-surface2 border border-line flex items-center justify-center text-accent shrink-0 mt-0.5">
 
                           <IconLaptop className="w-4 h-4" />
 
@@ -2066,7 +1917,7 @@ export function AssetAllocationPage() {
                             </span>
 
                             {overdue && (
-                              <span className="px-2 py-0.5 rounded-full bg-warn/15 border border-warn/30 text-warn text-[10px] font-semibold">
+                              <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-warn/10 border border-warn/30 text-warn text-[10px] font-semibold">
 
                                 Overdue Return
 
@@ -2136,7 +1987,7 @@ export function AssetAllocationPage() {
                           onClick={() =>
                             openReturnModal(asset)
                           }
-                          className="!text-[11px] shrink-0"
+                          className="shrink-0"
                         >
                           Return
                         </Button>
@@ -2149,16 +2000,19 @@ export function AssetAllocationPage() {
               </div>
             )}
 
-            <Pagination
-              page={currentCustodyPage}
-              pageSize={custodyPageSize}
-              total={filteredCustodyAssets.length}
-              onPageChange={setCustodyPage}
-              onPageSizeChange={value => {
-                setCustodyPageSize(value);
-                setCustodyPage(1);
-              }}
-            />
+            <div className="px-4 py-3 border-t border-line">
+              <Pagination
+                page={currentCustodyPage}
+                pageSize={custodyPageSize}
+                total={filteredCustodyAssets.length}
+                label="allocations"
+                onPageChange={setCustodyPage}
+                onPageSizeChange={value => {
+                  setCustodyPageSize(value);
+                  setCustodyPage(1);
+                }}
+              />
+            </div>
 
           </Card>
         )}
@@ -2170,104 +2024,73 @@ export function AssetAllocationPage() {
       ====================================================== */}
 
       {showHistory && (
-        <Card
-          title="Asset Custody History"
-          subText="Track recorded equipment handovers, returns, employee ownership and device condition."
-          action={
-            canExport ? (
-              <Button
-                variant="secondary"
-                icon={IconDownload}
-                disabled={!filteredHistory.length}
-                onClick={exportCustodyHistory}
-              >
-                Export CSV
-              </Button>
-            ) : null
-          }
-        >
+        <div className="flex flex-col gap-3">
 
           {/* HISTORY SUMMARY */}
 
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          <MetricStrip
+            columnsClass="grid-cols-1 sm:grid-cols-3"
+            items={[
+              {
+                id: 'history-total',
+                label: 'Total Custody Records',
+                value: custodyHistory.length,
+                detail: 'All recorded handovers',
+                tone: 'accent',
+                selected: historyStatusFilter === 'All',
+                onClick: () => {
+                  setHistoryStatusFilter('All');
+                  setHistoryPage(1);
+                },
+              },
+              {
+                id: 'history-active',
+                label: 'Active Custody Records',
+                value: activeCustodyRecords.length,
+                detail: 'Currently held by employees',
+                tone: 'warn',
+                selected: historyStatusFilter === 'active',
+                onClick: () => {
+                  setHistoryStatusFilter('active');
+                  setHistoryPage(1);
+                },
+              },
+              {
+                id: 'history-returned',
+                label: 'Completed Returns',
+                value: returnedRecords.length,
+                detail: 'Returned & inspected',
+                tone: 'good',
+                selected: historyStatusFilter === 'returned',
+                onClick: () => {
+                  setHistoryStatusFilter('returned');
+                  setHistoryPage(1);
+                },
+              },
+            ]}
+          />
 
-            <button
-              type="button"
-              aria-pressed={historyStatusFilter === 'All'}
-              onClick={() => {
-                setHistoryStatusFilter('All');
-                setHistoryPage(1);
-              }}
-              className={`flex flex-col gap-1.5 p-3.5 rounded-xl border text-left bg-surface2/40 hover:bg-surface2 cursor-pointer ${
-                historyStatusFilter === 'All'
-                  ? 'border-accent'
-                  : 'border-line'
-              }`}
-            >
-
-              <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">
-                Total Records
-              </span>
-
-              <span className="font-display font-bold text-[24px] text-accent tabular-nums">
-                {custodyHistory.length}
-              </span>
-
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={historyStatusFilter === 'active'}
-              onClick={() => {
-                setHistoryStatusFilter('active');
-                setHistoryPage(1);
-              }}
-              className={`flex flex-col gap-1.5 p-3.5 rounded-xl border text-left bg-surface2/40 hover:bg-surface2 cursor-pointer ${
-                historyStatusFilter === 'active'
-                  ? 'border-warn'
-                  : 'border-line'
-              }`}
-            >
-
-              <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">
-                Active Custody Records
-              </span>
-
-              <span className="font-display font-bold text-[24px] text-warn tabular-nums">
-                {activeCustodyRecords.length}
-              </span>
-
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={historyStatusFilter === 'returned'}
-              onClick={() => {
-                setHistoryStatusFilter('returned');
-                setHistoryPage(1);
-              }}
-              className={`flex flex-col gap-1.5 p-3.5 rounded-xl border text-left bg-surface2/40 hover:bg-surface2 cursor-pointer ${
-                historyStatusFilter === 'returned'
-                  ? 'border-good'
-                  : 'border-line'
-              }`}
-            >
-
-              <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">
-                Completed Returns
-              </span>
-
-              <span className="font-display font-bold text-[24px] text-good tabular-nums">
-                {returnedRecords.length}
-              </span>
-
-            </button>
-
-          </div>
+          <Card
+            title="Asset Custody History"
+            subText="Track recorded equipment handovers, returns, employee ownership and device condition."
+            noPadding
+            action={
+              canExport ? (
+                <Button
+                  variant="secondary"
+                  icon={IconDownload}
+                  disabled={!filteredHistory.length}
+                  onClick={exportCustodyHistory}
+                >
+                  Export CSV
+                </Button>
+              ) : null
+            }
+          >
 
           {/* HISTORY FILTERS */}
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-2">
+          <div className="px-4 py-3 border-b border-line flex flex-wrap items-center gap-2">
 
             <SearchField
               value={historySearch}
@@ -2348,16 +2171,18 @@ export function AssetAllocationPage() {
           {/* HISTORY TABLE */}
 
           {!filteredHistory.length ? (
-            <EmptyState
-              icon={IconClock}
-              message="No custody history records match the selected filters."
-              actionLabel="Reset Filters"
-              onAction={resetHistoryFilters}
-            />
+            <div className="p-4">
+              <EmptyState
+                icon={IconClock}
+                message="No custody history records match the selected filters."
+                actionLabel="Reset Filters"
+                onAction={resetHistoryFilters}
+              />
+            </div>
           ) : (
-            <div className="overflow-x-auto -mx-1">
+            <div className="overflow-x-auto">
 
-              <table className="w-full min-w-[1250px] text-left border-collapse">
+              <table className="w-full min-w-[1060px] text-left border-collapse">
 
                 <thead>
 
@@ -2419,7 +2244,7 @@ export function AssetAllocationPage() {
                     return (
                       <tr
                         key={record.id}
-                        className="border-b border-dashed border-line hover:bg-surface2/40 transition-colors"
+                        className="border-b border-line/70 hover:bg-surface2/40 transition-colors"
                       >
 
                         <td className={CELL_CLASS}>
@@ -2572,18 +2397,22 @@ export function AssetAllocationPage() {
             </div>
           )}
 
-          <Pagination
-            page={currentHistoryPage}
-            pageSize={historyPageSize}
-            total={filteredHistory.length}
-            onPageChange={setHistoryPage}
-            onPageSizeChange={value => {
-              setHistoryPageSize(value);
-              setHistoryPage(1);
-            }}
-          />
+          <div className="px-4 py-3 border-t border-line">
+            <Pagination
+              page={currentHistoryPage}
+              pageSize={historyPageSize}
+              total={filteredHistory.length}
+              label="records"
+              onPageChange={setHistoryPage}
+              onPageSizeChange={value => {
+                setHistoryPageSize(value);
+                setHistoryPage(1);
+              }}
+            />
+          </div>
 
-        </Card>
+          </Card>
+        </div>
       )}
 
       {/* =====================================================

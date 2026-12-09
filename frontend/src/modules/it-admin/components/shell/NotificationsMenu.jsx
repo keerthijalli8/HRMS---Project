@@ -379,29 +379,33 @@ export function NotificationsMenu() {
             : undefined
         }
         title={`Notifications (${unreadCount} unread)`}
-        className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors focus-visible:outline-accent cursor-pointer shrink-0"
+        className="relative w-8 h-8 rounded-[var(--radius-sm)] bg-surface border border-line flex items-center justify-center text-muted hover:text-ink hover:border-[var(--line-strong)] transition-colors focus-visible:outline-accent cursor-pointer shrink-0"
       >
-        <IconBell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        <IconBell className="w-4 h-4" />
 
         {/* DYNAMIC UNREAD COUNT */}
 
-        <span
-          data-testid="notification-unread-count"
-          className={`absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center shadow-md tabular-nums ${
-            unreadCount > 0
-              ? 'bg-accent2 text-white'
-              : 'bg-surface2 text-muted border border-line'
-          }`}
-        >
-          {unreadCount > 99
-            ? '99+'
-            : unreadCount}
-        </span>
+        {unreadCount > 0 && (
+          <span
+            data-testid="notification-unread-count"
+            className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9.5px] font-bold flex items-center justify-center tabular-nums bg-bad text-white"
+          >
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+        {unreadCount === 0 && (
+          <span
+            data-testid="notification-unread-count"
+            className="sr-only"
+          >
+            0
+          </span>
+        )}
 
       </button>
 
       {/* =====================================================
-          NOTIFICATIONS DROPDOWN - MONSOON GLASS
+          NOTIFICATIONS DROPDOWN
       ====================================================== */}
 
       {isOpen && (
@@ -410,28 +414,26 @@ export function NotificationsMenu() {
           data-testid="notifications-dropdown"
           aria-label="IT Administration Notifications"
           style={{
-            backgroundColor: 'rgba(15, 23, 42, 0.92)',
-            backdropFilter: 'blur(24px)',
-            WebkitBackdropFilter: 'blur(24px)',
-            border: '1px solid rgba(255, 255, 255, 0.16)',
-            boxShadow: '0 25px 60px rgba(0, 0, 0, 0.85)',
+            backgroundColor: 'var(--panel-bg)',
+            border: '1px solid var(--line)',
+            boxShadow: 'var(--panel-shadow)',
           }}
-          className="absolute right-0 top-full mt-2 w-[320px] sm:w-[360px] max-w-[calc(100vw-32px)] rounded-2xl border border-line p-3.5 z-50 backdrop-blur-2xl flex flex-col gap-3 shadow-2xl text-left animate-in zoom-in-95 duration-150"
+          className="absolute right-0 top-full mt-2 w-[320px] sm:w-[370px] max-w-[calc(100vw-32px)] rounded-[var(--radius-lg)] z-50 flex flex-col text-left overflow-hidden"
         >
 
           {/* NOTIFICATION HEADER */}
 
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-line/60">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line bg-surface">
 
             <div className="flex items-center gap-2 min-w-0">
 
-              <span className="font-display font-bold text-[14px] text-ink">
+              <span className="font-display font-semibold text-[13.5px] text-ink">
                 Notifications
               </span>
 
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-accent2/20 text-accent2 border border-accent2/40 whitespace-nowrap">
-                  {unreadCount} New
+                <span className="px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-[var(--accent-soft)] text-accent whitespace-nowrap tabular-nums">
+                  {unreadCount} new
                 </span>
               )}
 
@@ -445,7 +447,7 @@ export function NotificationsMenu() {
                   data-testid="mark-all-notifications-read"
                   onClick={handleMarkAllRead}
                   title="Mark all notifications as read"
-                  className="text-[11px] font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-[11.5px] font-medium text-accent hover:underline cursor-pointer whitespace-nowrap"
                 >
                   Mark all read
                 </button>
@@ -459,7 +461,7 @@ export function NotificationsMenu() {
                 }}
                 aria-label="Close notifications"
                 title="Close notifications"
-                className="p-1 rounded-md text-muted hover:text-ink hover:bg-surface2 transition-colors cursor-pointer"
+                className="p-1 rounded-[var(--radius-sm)] text-muted hover:text-ink hover:bg-surface2 transition-colors cursor-pointer"
               >
                 <IconX className="w-3.5 h-3.5" />
               </button>
@@ -471,22 +473,17 @@ export function NotificationsMenu() {
           {/* NOTIFICATION SUMMARY */}
 
           {totalCount > 0 && (
-            <div className="flex items-center justify-between text-[10.5px] text-muted">
+            <div className="flex items-center justify-between px-4 py-1.5 bg-surface2/50 border-b border-line text-[11px] text-muted">
 
               <span>
                 {totalCount}{' '}
-                {totalCount === 1
-                  ? 'notification'
-                  : 'notifications'}
+                {totalCount === 1 ? 'notification' : 'notifications'}
               </span>
 
               {unreadCount === 0 && (
-                <span className="flex items-center gap-1 text-good">
-
+                <span className="flex items-center gap-1 text-good font-medium">
                   <IconCheck className="w-3 h-3" />
-
                   All caught up
-
                 </span>
               )}
 
@@ -497,34 +494,26 @@ export function NotificationsMenu() {
               NOTIFICATIONS LIST
           ================================================== */}
 
-          <div className="flex flex-col gap-2 max-h-[340px] overflow-y-auto">
+          <div className="flex flex-col divide-y divide-line max-h-[340px] overflow-y-auto">
 
             {totalCount === 0 ? (
 
-              /* EMPTY STATE */
+              <div className="flex flex-col items-center justify-center gap-2 py-8 px-4 text-center">
 
-              <div className="flex flex-col items-center justify-center gap-2 py-7 px-3 text-center">
-
-                <div className="w-12 h-12 rounded-full bg-surface2 border border-line/40 flex items-center justify-center">
-
-                  <IconBell className="w-5 h-5 text-muted" />
-
+                <div className="w-10 h-10 rounded-[var(--radius)] bg-surface2 border border-line flex items-center justify-center">
+                  <IconBell className="w-4 h-4 text-muted" />
                 </div>
 
                 <span className="text-[13px] font-semibold text-ink">
-
                   {isAuthenticated
                     ? 'No notifications'
                     : 'Sign in to view notifications'}
-
                 </span>
 
-                <p className="text-[11.5px] text-muted leading-relaxed">
-
+                <p className="text-[12px] text-muted leading-relaxed">
                   {isAuthenticated
                     ? 'New IT administration updates will appear here.'
                     : 'An active administrator session is required.'}
-
                 </p>
 
               </div>
@@ -535,14 +524,12 @@ export function NotificationsMenu() {
 
                 <div
                   key={notification.id}
-                  className={`relative flex items-start gap-1 p-2.5 rounded-xl border transition-all ${
+                  className={`relative flex items-start gap-2 px-4 py-3 transition-colors ${
                     notification.unread
-                      ? 'bg-surface2/80 border-accent/40 hover:bg-surface2'
-                      : 'bg-surface2/20 border-line/30 hover:bg-surface2/50'
+                      ? 'bg-[var(--accent-soft)] hover:bg-surface2'
+                      : 'hover:bg-surface2/60'
                   }`}
                 >
-
-                  {/* OPEN NOTIFICATION */}
 
                   <button
                     type="button"
@@ -553,64 +540,42 @@ export function NotificationsMenu() {
                     className="flex flex-1 min-w-0 items-start gap-2.5 text-left cursor-pointer group"
                   >
 
-                    {/* NOTIFICATION ICON */}
-
-                    <div className="p-1.5 rounded-lg bg-surface border border-line/40 shrink-0 mt-0.5">
-
-                      {getNotificationIcon(
-                        notification.type
-                      )}
-
+                    <div className="p-1.5 rounded-[var(--radius-sm)] bg-surface2 border border-line shrink-0 mt-0.5">
+                      {getNotificationIcon(notification.type)}
                     </div>
-
-                    {/* NOTIFICATION DETAILS */}
 
                     <div className="flex-1 min-w-0">
 
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center justify-between gap-2">
 
                         <div className="flex items-center gap-1.5 min-w-0">
 
                           {notification.unread && (
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-accent2 shrink-0"
+                              className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
                               aria-label="Unread notification"
                             />
                           )}
 
-                          <span className="text-[12.5px] font-bold text-ink group-hover:text-accent transition-colors truncate">
-
+                          <span className="text-[12.5px] font-semibold text-ink group-hover:text-accent transition-colors truncate">
                             {notification.title}
-
                           </span>
 
                         </div>
 
-                        <span className="text-[10px] text-muted shrink-0">
-
+                        <span className="text-[10.5px] text-muted shrink-0">
                           {notification.time}
-
                         </span>
 
                       </div>
 
-                      <p className="text-[11.5px] text-muted leading-snug line-clamp-2 mt-1">
-
+                      <p className="text-[11.5px] text-muted leading-snug line-clamp-2 mt-0.5">
                         {notification.message}
-
                       </p>
-
-                      <span className="inline-block mt-1 text-[10.5px] font-semibold text-accent">
-
-                        View Details →
-
-                      </span>
 
                     </div>
 
                   </button>
-
-                  {/* DISMISS INDIVIDUAL NOTIFICATION */}
 
                   <button
                     type="button"
@@ -619,11 +584,9 @@ export function NotificationsMenu() {
                     }
                     aria-label={`Dismiss ${notification.title}`}
                     title="Dismiss notification"
-                    className="p-1 rounded-md text-muted hover:text-bad hover:bg-bad/10 transition-colors cursor-pointer shrink-0"
+                    className="p-1 rounded-[var(--radius-sm)] text-muted hover:text-bad hover:bg-bad/10 transition-colors cursor-pointer shrink-0"
                   >
-
                     <IconX className="w-3.5 h-3.5" />
-
                   </button>
 
                 </div>
@@ -634,17 +597,11 @@ export function NotificationsMenu() {
 
           </div>
 
-          {/* NOTIFICATION FOOTER */}
-
           {totalCount > 0 && (
-            <div className="pt-2 border-t border-line/40 flex items-center justify-center">
-
-              <span className="text-[10.5px] text-muted">
-
+            <div className="px-4 py-2 border-t border-line bg-surface2/40 flex items-center justify-center">
+              <span className="text-[11px] text-muted">
                 IT Administration Activity Center
-
               </span>
-
             </div>
           )}
 

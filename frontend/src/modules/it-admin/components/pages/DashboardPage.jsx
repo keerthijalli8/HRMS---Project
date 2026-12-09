@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useStore } from '../../context/StoreContext';
-import { Card, KpiTile } from '../shared/Card';
+import { Card } from '../shared/Card';
 import { Button } from '../shared/Button';
 import { StatusPill } from '../shared/StatusPill';
 import { Avatar } from '../shared/Avatar';
 import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
+import { MetricStrip } from '../shared/MetricStrip';
 import { LineChart, BarChart, DonutChart } from '../shared/SVGChart';
 
 import {
@@ -244,53 +245,30 @@ function groupCounts(records, getter) {
 // REUSABLE DASHBOARD COMPONENTS
 // ============================================================
 
-function SectionHeading({ title, description }) {
+function SectionHeading({ title, description, action }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="font-display font-bold text-[17px] text-ink">
-        {title}
-      </h3>
-
-      {description && (
-        <span className="text-[12px] text-muted">
-          {description}
-        </span>
-      )}
+    <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+      <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+        <h2 className="font-display font-semibold text-[15px] text-ink">
+          {title}
+        </h2>
+        {description && (
+          <span className="text-[12px] text-muted">
+            {description}
+          </span>
+        )}
+      </div>
+      {action}
     </div>
   );
 }
 
-function ViewAllButton({ onClick, children = 'View All' }) {
+function ViewAllButton({ onClick, children = 'View all' }) {
   return (
-    <Button variant="secondary" size="sm" onClick={onClick}>
+    <Button variant="ghost" size="sm" onClick={onClick} className="!h-7 !px-2 text-[12px] text-accent hover:text-accent">
       {children}
       <IconArrowRight className="w-3.5 h-3.5" />
     </Button>
-  );
-}
-
-function QuickAction({ icon: Icon, label, description, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-center gap-3 p-3 rounded-xl border border-line bg-surface2/40 hover:border-accent hover:bg-surface2 transition-all text-left group"
-    >
-      <div className="w-9 h-9 shrink-0 rounded-lg border border-line bg-surface flex items-center justify-center text-accent">
-        <Icon className="w-4 h-4" />
-      </div>
-
-      <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-        <span className="text-[13px] font-semibold text-ink group-hover:text-accent">
-          {label}
-        </span>
-        <span className="text-[11px] text-muted">
-          {description}
-        </span>
-      </div>
-
-      <IconArrowRight className="w-4 h-4 text-muted shrink-0 group-hover:text-accent" />
-    </button>
   );
 }
 
@@ -700,116 +678,162 @@ export function DashboardPage() {
   // OVERVIEW KPI CONFIGURATION (DIRECT PAGE REDIRECTS)
   // ==========================================================
 
-  const overviewKPIs = [
+  const primaryKPIs = [
     {
       id: 'users',
       permission: 'User Profiles',
       label: 'Total User Accounts',
       value: users.length,
-      delta: `${activeUsers} Active · ${provisioningUsers} Provisioning`,
-      deltaType: 'good',
-      page: 'accounts'
+      detail: `${activeUsers} Active · ${provisioningUsers} Provisioning`,
+      tone: 'accent',
+      icon: IconUsers,
+      onClick: () => navigate('accounts'),
     },
     {
       id: 'assets',
       permission: 'Assets',
       label: 'Total IT Assets',
       value: assets.length,
-      delta: `${assignedAssets} Assigned · ${availableAssets} Available`,
-      deltaType: 'neutral',
-      page: 'inventory'
+      detail: `${assignedAssets} Assigned · ${availableAssets} Available`,
+      tone: 'default',
+      icon: IconLaptop,
+      onClick: () => navigate('inventory'),
     },
     {
       id: 'tickets',
       permission: 'Helpdesk',
       label: 'Open Support Tickets',
       value: unresolvedTickets.length,
-      delta: `${breachedTickets.length} Recorded SLA Breaches`,
-      deltaType: breachedTickets.length ? 'bad' : 'good',
-      page: 'desk'
+      detail: `${breachedTickets.length} Recorded SLA Breaches`,
+      tone: breachedTickets.length ? 'bad' : 'good',
+      icon: IconHeadphones,
+      onClick: () => navigate('desk'),
     },
     {
       id: 'alerts',
       permission: 'Security',
       label: 'Security Alerts',
       value: activeAlerts.length,
-      delta: `${criticalAlerts.length} Critical · Pending Review`,
-      deltaType: activeAlerts.length ? 'bad' : 'good',
-      page: 'events'
+      detail: `${criticalAlerts.length} Critical · Pending Review`,
+      tone: activeAlerts.length ? 'bad' : 'good',
+      icon: IconShield,
+      onClick: () => navigate('events'),
     },
+  ].filter(item => canRead(item.permission));
+
+  const secondaryMetrics = [
     {
       id: 'available',
       permission: 'Assets',
-      label: 'Available / Assigned Assets',
+      label: 'Available / Assigned',
       value: `${availableAssets} / ${assignedAssets}`,
-      delta: `${overdueAssets} Overdue Returns`,
-      deltaType: overdueAssets ? 'warn' : 'good',
-      page: 'allocate'
+      detail: `${overdueAssets} Overdue Returns`,
+      tone: overdueAssets ? 'warn' : 'default',
+      page: 'allocate',
     },
     {
       id: 'requests',
       permission: 'Security',
       label: 'Pending Access Requests',
       value: pendingAccessRequests.length,
-      delta: `${approvedAccessRequests} Approved Requests`,
-      deltaType: pendingAccessRequests.length ? 'warn' : 'good',
-      page: 'access'
+      detail: `${approvedAccessRequests} Approved`,
+      tone: pendingAccessRequests.length ? 'warn' : 'default',
+      page: 'access',
     },
     {
       id: 'licences',
       permission: 'Software',
       label: 'Software Licences',
       value: software.length,
-      delta: `${usedLicenceSeats} / ${totalLicenceSeats} Seats Used`,
-      deltaType: 'neutral',
-      page: 'licences'
+      detail: `${usedLicenceSeats} / ${totalLicenceSeats} Seats Used`,
+      tone: 'default',
+      page: 'licences',
     },
     {
       id: 'renewals',
       permission: 'Software',
-      label: 'Licence Renewals Due',
+      label: 'Renewals Due',
       value: renewalRecords.length,
-      delta: `${expiredLicences.length} Expired · ${expiringLicences.length} Upcoming`,
-      deltaType: renewalRecords.length ? 'warn' : 'good',
-      page: 'licences'
+      detail: `${expiredLicences.length} Expired · ${expiringLicences.length} Upcoming`,
+      tone: renewalRecords.length ? 'warn' : 'good',
+      page: 'licences',
     },
     {
       id: 'resolved',
       permission: 'Helpdesk',
-      label: 'Resolved Support Tickets',
+      label: 'Resolved Tickets',
       value: resolvedTickets.length,
-      delta: `${ticketResolutionRate} Resolution Rate`,
-      deltaType: 'good',
-      page: 'desk'
+      detail: `${ticketResolutionRate} Resolution Rate`,
+      tone: 'good',
+      page: 'desk',
     },
     {
       id: 'sessions',
       permission: 'Security',
       label: 'Active Sessions',
       value: activeSessions.length,
-      delta: `${failedLogins.length} Recorded Failed Logins`,
-      deltaType: failedLogins.length ? 'warn' : 'neutral',
-      page: 'events'
+      detail: `${failedLogins.length} Failed Logins`,
+      tone: failedLogins.length ? 'warn' : 'default',
+      page: 'events',
     },
     {
       id: 'warranties',
       permission: 'Assets',
-      label: 'Upcoming Warranty Expiry',
+      label: 'Warranty Expiry (30d)',
       value: upcomingWarranties.length,
-      delta: 'Due within the next 30 days',
-      deltaType: upcomingWarranties.length ? 'warn' : 'good',
-      page: 'inventory'
+      detail: 'Due within 30 days',
+      tone: upcomingWarranties.length ? 'warn' : 'default',
+      page: 'inventory',
     },
     {
       id: 'activity',
       permission: 'Security',
-      label: 'Administrative Activities',
+      label: 'Admin Activities',
       value: adminActivities.length,
-      delta: `${events.length} Total Recorded Events`,
-      deltaType: 'neutral',
-      page: 'events'
-    }
+      detail: `${events.length} Total Events`,
+      tone: 'default',
+      page: 'events',
+    },
   ].filter(item => canRead(item.permission));
+
+  const attentionItems = [
+    canReadSecurity && activeAlerts.length > 0 && {
+      id: 'att-alerts',
+      icon: IconShield,
+      tone: 'bad',
+      title: `${activeAlerts.length} Unacknowledged Security Alerts`,
+      detail: `${criticalAlerts.length} critical alerts pending review`,
+      actionLabel: 'Review Alerts',
+      page: 'events',
+    },
+    canReadAssets && overdueAssets > 0 && {
+      id: 'att-overdue',
+      icon: IconLaptop,
+      tone: 'warn',
+      title: `${overdueAssets} Overdue Asset Returns`,
+      detail: 'Assigned equipment return pending',
+      actionLabel: 'Manage Returns',
+      page: 'allocate',
+    },
+    canReadTickets && breachedTickets.length > 0 && {
+      id: 'att-sla',
+      icon: IconHeadphones,
+      tone: 'bad',
+      title: `${breachedTickets.length} Helpdesk SLA Breaches`,
+      detail: 'Unresolved tickets past SLA target',
+      actionLabel: 'Open Queue',
+      page: 'desk',
+    },
+    canReadSoftware && expiredLicences.length > 0 && {
+      id: 'att-licences',
+      icon: IconPackage,
+      tone: 'warn',
+      title: `${expiredLicences.length} Expired Software Licences`,
+      detail: 'Contract renewal review required',
+      actionLabel: 'Review Licences',
+      page: 'licences',
+    },
+  ].filter(Boolean);
 
   // ==========================================================
   // DASHBOARD INTERFACE
@@ -818,31 +842,90 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6 w-full min-w-0 max-w-full">
 
-      {/* SECTION 1: IT OPERATIONS OVERVIEW */}
+      {/* SECTION 1: IT OPERATIONS OVERVIEW + QUICK ACTIONS */}
 
       <section
         aria-label="IT operations overview"
         className="flex flex-col gap-3"
       >
-        <SectionHeading
-          title="IT Operations Overview"
-          description="Current application records"
-        />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-line">
+          <div>
+            <h2 className="font-display font-semibold text-[16px] text-ink">
+              IT Operations Overview
+            </h2>
+            <p className="text-[12.5px] text-muted mt-0.5">
+              Live operational telemetry across identity, hardware fleet, support desk and security.
+            </p>
+          </div>
 
-        {overviewKPIs.length ? (
-          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
-            {overviewKPIs.map(item => (
-              <KpiTile
-                key={item.id}
-                label={item.label}
-                value={item.value}
-                delta={item.delta}
-                deltaType={item.deltaType}
-                compact
-                wrapDetails
-                onClick={() => navigate(item.page)}
+          {quickActions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5" aria-label="Quick Actions">
+              {quickActions.map((action, idx) => {
+                const Icon = action.icon;
+                return (
+                  <Button
+                    key={action.id}
+                    variant={idx === 0 ? 'primary' : 'secondary'}
+                    size="sm"
+                    icon={Icon}
+                    title={action.description}
+                    onClick={() => openDrawer(action.id)}
+                  >
+                    {action.label}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {primaryKPIs.length || secondaryMetrics.length ? (
+          <div className="flex flex-col gap-2.5">
+            {primaryKPIs.length > 0 && (
+              <MetricStrip
+                items={primaryKPIs}
+                columnsClass={
+                  primaryKPIs.length <= 2
+                    ? 'grid-cols-1 sm:grid-cols-2'
+                    : primaryKPIs.length === 3
+                      ? 'grid-cols-1 sm:grid-cols-3'
+                      : 'grid-cols-2 lg:grid-cols-4'
+                }
               />
-            ))}
+            )}
+
+            {secondaryMetrics.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 bg-surface border border-line rounded-[var(--radius)] divide-y sm:divide-y-0 sm:divide-x divide-line overflow-hidden">
+                {secondaryMetrics.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(item.page)}
+                    className="flex flex-col justify-between gap-0.5 px-3 py-2.5 text-left hover:bg-surface2/70 transition-colors cursor-pointer min-w-0"
+                  >
+                    <span className="text-[10.5px] font-medium text-muted truncate" title={item.label}>
+                      {item.label}
+                    </span>
+                    <span
+                      className={`font-display font-bold text-[15px] tabular-nums truncate ${
+                        item.tone === 'bad'
+                          ? 'text-bad'
+                          : item.tone === 'warn'
+                            ? 'text-warn'
+                            : item.tone === 'good'
+                              ? 'text-good'
+                              : 'text-ink'
+                      }`}
+                    >
+                      {item.value}
+                    </span>
+                    <span className="text-[10.5px] text-muted truncate" title={item.detail}>
+                      {item.detail}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <Card>
@@ -854,94 +937,47 @@ export function DashboardPage() {
         )}
       </section>
 
-      {/* SECTION 2: ITEMS REQUIRING ATTENTION */}
+      {/* SECTION 2: REQUIRES ATTENTION */}
 
-      {(
-        (canReadSecurity && activeAlerts.length > 0) ||
-        (canReadAssets && overdueAssets > 0) ||
-        (canReadTickets && breachedTickets.length > 0) ||
-        (canReadSoftware && expiredLicences.length > 0)
-      ) && (
-        <Card
-          title="Requires Attention"
-          subText="Operational items pending review or follow-up"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      {attentionItems.length > 0 && (
+        <section aria-label="Requires attention" className="flex flex-col gap-2">
+          <SectionHeading
+            title="Requires Attention"
+            description="Operational items pending review or follow-up"
+          />
 
-            {canReadSecurity && activeAlerts.length > 0 && (
-              <button
-                type="button"
-                onClick={() => navigate('events')}
-                className="p-3 rounded-xl border border-bad/30 bg-bad/10 text-left flex items-center gap-3 hover:bg-bad/20 transition-colors"
-              >
-                <IconShield className="w-5 h-5 text-bad shrink-0" />
-                <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-bad">
-                    {activeAlerts.length} Security Alerts
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    {criticalAlerts.length} critical
-                  </span>
-                </div>
-              </button>
-            )}
-
-            {canReadAssets && overdueAssets > 0 && (
-              <button
-                type="button"
-                onClick={() => navigate('allocate')}
-                className="p-3 rounded-xl border border-warn/30 bg-warn/10 text-left flex items-center gap-3 hover:bg-warn/20 transition-colors"
-              >
-                <IconLaptop className="w-5 h-5 text-warn shrink-0" />
-                <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-warn">
-                    {overdueAssets} Overdue Assets
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    Equipment return pending
-                  </span>
-                </div>
-              </button>
-            )}
-
-            {canReadTickets && breachedTickets.length > 0 && (
-              <button
-                type="button"
-                onClick={() => navigate('desk')}
-                className="p-3 rounded-xl border border-bad/30 bg-bad/10 text-left flex items-center gap-3 hover:bg-bad/20 transition-colors"
-              >
-                <IconHeadphones className="w-5 h-5 text-bad shrink-0" />
-                <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-bad">
-                    {breachedTickets.length} SLA Breaches
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    Recorded unresolved breaches
-                  </span>
-                </div>
-              </button>
-            )}
-
-            {canReadSoftware && expiredLicences.length > 0 && (
-              <button
-                type="button"
-                onClick={() => navigate('licences')}
-                className="p-3 rounded-xl border border-warn/30 bg-warn/10 text-left flex items-center gap-3 hover:bg-warn/20 transition-colors"
-              >
-                <IconPackage className="w-5 h-5 text-warn shrink-0" />
-                <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[16px] text-warn">
-                    {expiredLicences.length} Expired Licences
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    Renewal review required
-                  </span>
-                </div>
-              </button>
-            )}
-
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+            {attentionItems.map(item => {
+              const Icon = item.icon;
+              const isBad = item.tone === 'bad';
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(item.page)}
+                  className={`flex items-start justify-between gap-3 px-3.5 py-3 rounded-[var(--radius)] border border-l-[3px] bg-surface hover:bg-surface2/60 transition-colors text-left cursor-pointer ${
+                    isBad
+                      ? 'border-line border-l-bad'
+                      : 'border-line border-l-warn'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${isBad ? 'text-bad' : 'text-warn'}`} />
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-[13px] font-semibold text-ink leading-snug">
+                        {item.title}
+                      </span>
+                      <span className="text-[11.5px] text-muted truncate">
+                        {item.detail}
+                      </span>
+                    </div>
+                  </div>
+                  <IconArrowRight className="w-3.5 h-3.5 text-muted shrink-0 mt-1" />
+                </button>
+              );
+            })}
           </div>
-        </Card>
+        </section>
       )}
 
       {/* SECTION 3: ANALYTICS */}
@@ -951,11 +987,11 @@ export function DashboardPage() {
         <section className="flex flex-col gap-3">
 
           <SectionHeading
-            title="IT Analytics & Workload Metrics"
-            description="Calculated from stored records"
+            title="Analytics & Workload Distribution"
+            description="Calculated from live and recorded operational records"
           />
 
-          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
             {canReadAssets && (
               <Card
@@ -971,7 +1007,7 @@ export function DashboardPage() {
                 {assetDistributionData.length ? (
                   <DonutChart
                     data={assetDistributionData}
-                    size={150}
+                    size={146}
                     ariaLabel="Hardware asset category distribution"
                   />
                 ) : (
@@ -986,21 +1022,26 @@ export function DashboardPage() {
             {canReadTickets && (
               <Card
                 title="Helpdesk Ticket Trends"
-                subText={`Tickets created and resolved over the last ${trendPeriod} calendar days`}
+                subText={`Created vs resolved over the last ${trendPeriod} days`}
                 className="dashboard-analytics-card"
                 action={
-                  <select
-                    value={trendPeriod}
-                    onChange={event =>
-                      setTrendPeriod(Number(event.target.value))
-                    }
-                    aria-label="Ticket trend period"
-                    className="px-2.5 py-1.5 text-[12px] rounded-lg border border-line bg-surface2 text-ink focus:outline-none focus:border-accent"
-                  >
-                    <option value={7}>Last 7 Days</option>
-                    <option value={14}>Last 14 Days</option>
-                    <option value={30}>Last 30 Days</option>
-                  </select>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={trendPeriod}
+                      onChange={event =>
+                        setTrendPeriod(Number(event.target.value))
+                      }
+                      aria-label="Ticket trend period"
+                      className="it-select !h-7 !text-[11.5px]"
+                    >
+                      <option value={7}>Last 7 Days</option>
+                      <option value={14}>Last 14 Days</option>
+                      <option value={30}>Last 30 Days</option>
+                    </select>
+                    <ViewAllButton onClick={() => navigate('desk')}>
+                      Helpdesk
+                    </ViewAllButton>
+                  </div>
                 }
               >
                 {hasTrendData ? (
@@ -1011,7 +1052,7 @@ export function DashboardPage() {
                     yKey2="resolved"
                     y1Label="Created Tickets"
                     y2Label="Resolved Tickets"
-                    height={180}
+                    height={175}
                   />
                 ) : (
                   <EmptyState
@@ -1020,17 +1061,9 @@ export function DashboardPage() {
                   />
                 )}
 
-                <p className="text-[10.5px] text-muted">
-                  Resolution dates are estimated from recorded elapsed hours
-                  when an explicit resolution timestamp is unavailable.
-                  Undated records are excluded.
+                <p className="text-[11px] text-muted">
+                  Resolution dates use recorded timestamps or elapsed SLA hours when timestamps are unavailable.
                 </p>
-
-                <div className="flex justify-end">
-                  <ViewAllButton onClick={() => navigate('desk')}>
-                    Open Helpdesk
-                  </ViewAllButton>
-                </div>
               </Card>
             )}
 
@@ -1048,7 +1081,7 @@ export function DashboardPage() {
                 {events.length ? (
                   <BarChart
                     data={securityEventsData}
-                    height={180}
+                    height={175}
                     ariaLabel="Login and security event results"
                   />
                 ) : (
@@ -1076,12 +1109,12 @@ export function DashboardPage() {
                     <div style={{
                       minWidth: Math.max(
                         340,
-                        userActivityData.length * 90
+                        userActivityData.length * 85
                       )
                     }}>
                       <BarChart
                         data={userActivityData}
-                        height={180}
+                        height={175}
                         ariaLabel="Active user accounts by department"
                       />
                     </div>
@@ -1099,28 +1132,7 @@ export function DashboardPage() {
         </section>
       )}
 
-      {/* SECTION 4: QUICK ACTIONS */}
-
-      {quickActions.length > 0 && (
-        <Card
-          title="Quick Actions"
-          subText="Frequently used IT administration operations"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {quickActions.map(action => (
-              <QuickAction
-                key={action.id}
-                icon={action.icon}
-                label={action.label}
-                description={action.description}
-                onClick={() => openDrawer(action.id)}
-              />
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {/* SECTION 5: OPERATIONS AND RECENT ACTIVITY */}
+      {/* SECTION 4: OPERATIONS AND RECENT ACTIVITY */}
 
       <section className="flex flex-col gap-3">
 
@@ -1128,10 +1140,75 @@ export function DashboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
+          {/* PRIORITY SUPPORT TICKETS */}
+
+          {canReadTickets && (
+            <Card
+              className="lg:col-span-2"
+              noPadding
+              title="Priority Support Tickets"
+              subText={`${criticalTickets.length} unresolved critical tickets`}
+              action={
+                <ViewAllButton
+                  onClick={() => navigate('desk')}
+                />
+              }
+            >
+              {priorityTickets.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr>
+                        <th className="px-4 py-2.5">Ticket</th>
+                        <th className="px-4 py-2.5">Subject</th>
+                        <th className="px-4 py-2.5">Technician</th>
+                        <th className="px-4 py-2.5">Priority</th>
+                        <th className="px-4 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {priorityTickets.map(ticket => (
+                        <tr
+                          key={ticket.id}
+                          onClick={() => navigate('desk', { ticketId: ticket.id })}
+                          className="cursor-pointer"
+                        >
+                          <td className="px-4 py-2.5 font-data font-semibold text-accent whitespace-nowrap">
+                            {ticket.id}
+                          </td>
+                          <td className="px-4 py-2.5 font-medium text-ink max-w-[360px] truncate">
+                            {ticket.title}
+                          </td>
+                          <td className="px-4 py-2.5 text-muted whitespace-nowrap">
+                            {ticket.assignedTo || 'Unassigned'}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <StatusPill status={ticket.priority} />
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <StatusPill status={ticket.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-4">
+                  <EmptyState
+                    icon={IconCheck}
+                    message="No unresolved support tickets."
+                  />
+                </div>
+              )}
+            </Card>
+          )}
+
           {/* RECENT ADMINISTRATIVE AND SECURITY ACTIVITY */}
 
           {canReadSecurity && (
             <Card
+              noPadding
               title="Recent Activities"
               subText="Latest recorded IT and security events"
               action={
@@ -1141,33 +1218,28 @@ export function DashboardPage() {
               }
             >
               {recentActivities.length ? (
-                <div className="flex flex-col divide-y divide-dashed divide-line">
+                <div className="flex flex-col divide-y divide-line">
 
                   {recentActivities.map(event => (
                     <button
                       key={event.id}
                       type="button"
                       onClick={() => navigate('events')}
-                      className="flex items-center justify-between gap-3 py-3 px-1 text-left hover:bg-surface2/40 transition-colors rounded-lg"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface2 transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Avatar
                           name={event.userName || 'System'}
-                          size={30}
+                          size={28}
                         />
 
-                        <div className="flex flex-col gap-1 min-w-0">
-                          <span className="text-[13px] font-semibold text-ink line-clamp-2">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="text-[13px] font-medium text-ink truncate">
                             {event.event}
                           </span>
 
                           <span className="text-[11px] text-muted truncate">
-                            {event.userName || 'System'} ·
-                            {' '}{event.category || 'Activity'}
-                          </span>
-
-                          <span className="text-[10.5px] text-muted font-data">
-                            {event.time || event.createdAt || '—'}
+                            {event.userName || 'System'} · {event.category || 'Activity'} · {event.time || event.createdAt || '—'}
                           </span>
                         </div>
                       </div>
@@ -1178,10 +1250,12 @@ export function DashboardPage() {
 
                 </div>
               ) : (
-                <EmptyState
-                  icon={IconClock}
-                  message="No recent activities recorded."
-                />
+                <div className="p-4">
+                  <EmptyState
+                    icon={IconClock}
+                    message="No recent activities recorded."
+                  />
+                </div>
               )}
             </Card>
           )}
@@ -1190,6 +1264,7 @@ export function DashboardPage() {
 
           {canReadSoftware && (
             <Card
+              noPadding
               title={`Software Licence Renewals (${renewalRecords.length})`}
               subText="Expired licences and renewals due within 30 days"
               action={
@@ -1199,49 +1274,42 @@ export function DashboardPage() {
               }
             >
               {renewalRecords.length ? (
-                <div className="flex flex-col divide-y divide-dashed divide-line">
+                <div className="flex flex-col divide-y divide-line">
 
                   {renewalRecords.slice(0, 5).map(licence => (
                     <div
                       key={licence.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-surface2/50 transition-colors"
                     >
                       <button
                         type="button"
                         onClick={() => navigate('licences')}
-                        className="flex items-center gap-2.5 min-w-0 text-left hover:text-accent"
+                        className="flex items-center gap-2.5 min-w-0 text-left hover:text-accent cursor-pointer"
                       >
-
-                        <div className="w-9 h-9 shrink-0 rounded-lg bg-surface2 border border-line flex items-center justify-center text-accent">
+                        <div className="w-8 h-8 shrink-0 rounded-[var(--radius-sm)] bg-surface2 border border-line flex items-center justify-center text-accent">
                           <IconPackage className="w-4 h-4" />
                         </div>
 
-                        <div className="flex flex-col gap-1 min-w-0">
-
-                          <span className="font-semibold text-[13px] text-ink">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="font-semibold text-[13px] text-ink truncate">
                             {licence.name}
                           </span>
 
-                          <span className="text-[11px] text-muted">
-                            {licence.expiryDate || licence.renewalDate}
-                            {' · '}
-                            {licence.seatsUsed}/{licence.totalSeats} Seats
+                          <span className="text-[11.5px] text-muted">
+                            {licence.expiryDate || licence.renewalDate} · {licence.seatsUsed}/{licence.totalSeats} seats ·{' '}
+                            <span
+                              className={`font-medium ${
+                                licence.remainingDays < 0 ? 'text-bad' : 'text-warn'
+                              }`}
+                            >
+                              {licence.remainingDays < 0
+                                ? `Expired ${Math.abs(licence.remainingDays)}d ago`
+                                : licence.remainingDays === 0
+                                  ? 'Expires today'
+                                  : `Due in ${licence.remainingDays}d`}
+                            </span>
                           </span>
-
-                          <span className={`text-[11px] font-semibold ${
-                            licence.remainingDays < 0
-                              ? 'text-bad'
-                              : 'text-warn'
-                          }`}>
-                            {licence.remainingDays < 0
-                              ? `Expired ${Math.abs(licence.remainingDays)} days ago`
-                              : licence.remainingDays === 0
-                                ? 'Expires today'
-                                : `Expires in ${licence.remainingDays} days`}
-                          </span>
-
                         </div>
-
                       </button>
 
                       {canUpdate('Software') && (
@@ -1259,74 +1327,17 @@ export function DashboardPage() {
                           Renew
                         </Button>
                       )}
-
                     </div>
                   ))}
 
                 </div>
               ) : (
-                <EmptyState
-                  icon={IconCheck}
-                  message="No expired licences or renewals due within 30 days."
-                />
-              )}
-            </Card>
-          )}
-
-          {/* PRIORITY SUPPORT TICKETS */}
-
-          {canReadTickets && (
-            <Card
-              className="lg:col-span-2"
-              title="Priority Support Tickets"
-              subText={`${criticalTickets.length} unresolved critical tickets`}
-              action={
-                <ViewAllButton
-                  onClick={() => navigate('desk')}
-                />
-              }
-            >
-              {priorityTickets.length ? (
-                <div className="flex flex-col divide-y divide-dashed divide-line">
-
-                  {priorityTickets.map(ticket => (
-                    <button
-                      key={ticket.id}
-                      type="button"
-                      onClick={() =>
-                        navigate('desk', { ticketId: ticket.id })
-                      }
-                      className="flex items-center justify-between gap-3 text-left py-3 hover:bg-surface2/40 rounded-lg"
-                    >
-                      <div className="flex flex-col min-w-0 gap-1">
-
-                        <span className="text-[11px] text-accent font-data font-semibold">
-                          {ticket.id}
-                        </span>
-
-                        <span className="text-[13px] font-semibold text-ink line-clamp-2">
-                          {ticket.title}
-                        </span>
-
-                        <span className="text-[11px] text-muted">
-                          Technician: {ticket.assignedTo || 'Unassigned'}
-                        </span>
-
-                      </div>
-
-                      <div className="flex flex-col items-end gap-1.5 shrink-0">
-                        <StatusPill status={ticket.priority} />
-                        <StatusPill status={ticket.status} />
-                      </div>
-                    </button>
-                  ))}
-
+                <div className="p-4">
+                  <EmptyState
+                    icon={IconCheck}
+                    message="No expired licences or renewals due within 30 days."
+                  />
                 </div>
-              ) : (
-                <EmptyState
-                  icon={IconCheck}
-                  message="No unresolved support tickets."
-                />
               )}
             </Card>
           )}
@@ -1334,51 +1345,56 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* SECTION 6: SECURITY SUMMARY */}
+      {/* SECTION 5: SECURITY & AUTHENTICATION OVERVIEW */}
 
       {canReadSecurity && (
-        <section className="flex flex-col gap-3">
-
+        <section className="flex flex-col gap-2.5">
           <SectionHeading
             title="Security & Authentication Overview"
-            description="Recorded security activity"
+            description="Recorded authentication and alert review metrics"
+            action={
+              <ViewAllButton onClick={() => navigate('events')}>
+                Security Logs
+              </ViewAllButton>
+            }
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-
-            <KpiTile
-              label="Successful Logins"
-              value={successfulLogins.length}
-              delta="Recorded successful authentication"
-              deltaType="good"
-              onClick={() => navigate('events')}
-            />
-
-            <KpiTile
-              label="Failed Login Attempts"
-              value={failedLogins.length}
-              delta={`${blockedEvents.length} Blocked / Suspicious Events`}
-              deltaType={failedLogins.length ? 'bad' : 'neutral'}
-              onClick={() => navigate('events')}
-            />
-
-            <KpiTile
-              label="MFA Challenges"
-              value={mfaChallenges.length}
-              delta="Recorded authentication challenges"
-              deltaType="neutral"
-              onClick={() => navigate('events')}
-            />
-
-            <KpiTile
-              label="Acknowledged Security Alerts"
-              value={reviewedAlerts}
-              delta={`${activeAlerts.length} Pending Review`}
-              deltaType={activeAlerts.length ? 'warn' : 'good'}
-              onClick={() => navigate('events')}
-            />
-
-          </div>
+          <MetricStrip
+            items={[
+              {
+                id: 'sec-success',
+                label: 'Successful Logins',
+                value: successfulLogins.length,
+                detail: 'Recorded authentications',
+                tone: 'good',
+                onClick: () => navigate('events'),
+              },
+              {
+                id: 'sec-failed',
+                label: 'Failed Login Attempts',
+                value: failedLogins.length,
+                detail: `${blockedEvents.length} Blocked / Suspicious`,
+                tone: failedLogins.length ? 'bad' : 'default',
+                onClick: () => navigate('events'),
+              },
+              {
+                id: 'sec-mfa',
+                label: 'MFA Challenges',
+                value: mfaChallenges.length,
+                detail: 'Authentication challenges',
+                tone: 'accent',
+                onClick: () => navigate('events'),
+              },
+              {
+                id: 'sec-ack',
+                label: 'Acknowledged Alerts',
+                value: reviewedAlerts,
+                detail: `${activeAlerts.length} Pending Review`,
+                tone: activeAlerts.length ? 'warn' : 'good',
+                onClick: () => navigate('events'),
+              },
+            ]}
+          />
         </section>
       )}
 

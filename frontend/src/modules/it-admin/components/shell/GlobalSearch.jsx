@@ -1172,7 +1172,7 @@ export function GlobalSearch() {
             setIsOpen(true)
           }
           onKeyDown={handleInputKeyDown}
-          placeholder="Search modules..."
+          placeholder="Search modules, records..."
           aria-label="Search IT administration records"
           aria-expanded={isOpen}
           aria-controls={
@@ -1182,7 +1182,7 @@ export function GlobalSearch() {
           }
           autoComplete="off"
           spellCheck={false}
-          className={`w-full min-w-0 py-1.5 pl-8 text-[12px] rounded-full bg-surface2/60 border border-line focus:border-accent text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
+          className={`w-full min-w-0 h-8 pl-8 text-[12.5px] rounded-[var(--radius-sm)] bg-[var(--input-bg)] border border-line focus:border-accent text-ink placeholder:text-muted focus:outline-none transition-colors ${
             query
               ? 'pr-[56px]'
               : 'pr-3'
@@ -1205,7 +1205,7 @@ export function GlobalSearch() {
               aria-label="Clear search query"
               title="Clear search query"
               onClick={clearSearch}
-              className="p-1 rounded-md text-muted hover:text-ink hover:bg-surface transition-colors cursor-pointer"
+              className="p-1 rounded text-muted hover:text-ink hover:bg-surface2 transition-colors cursor-pointer"
             >
 
               <IconX className="w-3.5 h-3.5" />
@@ -1216,7 +1216,7 @@ export function GlobalSearch() {
               type="submit"
               aria-label="Submit search"
               title="Search now"
-              className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-accent text-on-accent hover:opacity-90 transition-colors cursor-pointer select-none"
+              className="px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-accent text-on-accent hover:opacity-90 transition-colors cursor-pointer select-none"
             >
 
               Go
@@ -1230,7 +1230,7 @@ export function GlobalSearch() {
       </form>
 
       {/* =====================================================
-          SEARCH DROPDOWN - MONSOON GLASS
+          SEARCH DROPDOWN
       ====================================================== */}
 
       {isOpen && (
@@ -1239,19 +1239,11 @@ export function GlobalSearch() {
           id="global-search-dropdown-menu"
           data-testid="global-search-dropdown"
           style={{
-            backgroundColor: 'var(--surface)',
-
-            backdropFilter:
-              'blur(24px) saturate(140%)',
-
-            WebkitBackdropFilter:
-              'blur(24px) saturate(140%)',
-
+            backgroundColor: 'var(--panel-bg)',
             border: '1px solid var(--line)',
-
-            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.16)',
+            boxShadow: 'var(--panel-shadow)',
           }}
-          className="absolute left-0 right-0 top-full mt-2 rounded-xl z-50 p-3 flex flex-col gap-2.5 shadow-xl max-h-[480px] overflow-y-auto animate-in zoom-in-95 duration-150 sm:right-auto sm:w-[340px] lg:w-[390px] max-w-[calc(100vw-2rem)]"
+          className="absolute left-0 right-0 top-full mt-2 rounded-[var(--radius-lg)] z-50 p-3 flex flex-col gap-2.5 max-h-[480px] overflow-y-auto sm:right-auto sm:w-[360px] lg:w-[410px] max-w-[calc(100vw-2rem)]"
         >
 
           {/* ==============================================

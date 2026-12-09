@@ -1,20 +1,10 @@
 import React from 'react';
 
-/**
- * Status pill: 1px currentColor border, 7px dot, 12px text. Always dot + text.
- * IT status colours:
- *   Accounts: active good, provisioning info, suspended accent2, deactivated bad.
- *   Assets: in stock good, assigned info, in repair warn, retired bad, overdue return warn.
- *   Tickets: open info, in progress accent2, on hold warn, resolved good, breached SLA bad.
- *   Priority: critical bad, high warn, medium info, low muted.
- *   Alerts / login events: success good, failed login warn, blocked / suspicious bad, MFA challenge info.
- */
-
 const COLOR_MAP = {
   // Accounts
   active: 'var(--good)',
   provisioning: 'var(--info)',
-  suspended: 'var(--accent2)',
+  suspended: 'var(--warn)',
   deactivated: 'var(--bad)',
 
   // Assets
@@ -29,7 +19,8 @@ const COLOR_MAP = {
   'in progress': 'var(--accent2)',
   'on hold': 'var(--warn)',
   resolved: 'var(--good)',
-  'breached SLA': 'var(--bad)',
+  closed: 'var(--good)',
+  'breached sla': 'var(--bad)',
 
   // Priorities
   critical: 'var(--bad)',
@@ -41,32 +32,36 @@ const COLOR_MAP = {
   success: 'var(--good)',
   'failed login': 'var(--warn)',
   'blocked / suspicious': 'var(--bad)',
-  'MFA challenge': 'var(--info)',
+  'mfa challenge': 'var(--info)',
 
   // Access requests & general
   approved: 'var(--good)',
   pending: 'var(--warn)',
+  'pending renewal': 'var(--warn)',
   rejected: 'var(--bad)',
+  expired: 'var(--bad)',
   'expiring soon': 'var(--warn)',
-  renewed: 'var(--good)'
+  renewed: 'var(--good)',
+  'date not set': 'var(--muted)',
 };
 
 export function StatusPill({ status, label, className = '' }) {
-  const normKey = (status || '').toLowerCase();
+  const normKey = String(status || '').trim().toLowerCase();
   const color = COLOR_MAP[normKey] || 'var(--muted)';
-  const displayLabel = label || status;
+  const displayLabel = label || status || '—';
 
   return (
     <span
       style={{
-        borderColor: color,
-        color: color
+        color,
+        backgroundColor: `color-mix(in srgb, ${color} 10%, transparent)`,
+        borderColor: `color-mix(in srgb, ${color} 28%, transparent)`,
       }}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[12px] font-medium leading-none shrink-0 capitalize ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11.5px] font-medium leading-snug shrink-0 capitalize whitespace-nowrap ${className}`}
     >
       <span
         style={{ backgroundColor: color }}
-        className="w-[7px] h-[7px] rounded-full shrink-0"
+        className="w-1.5 h-1.5 rounded-full shrink-0"
         aria-hidden="true"
       />
       <span>{displayLabel}</span>

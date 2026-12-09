@@ -12,6 +12,9 @@ import { Avatar } from '../shared/Avatar';
 import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { EmployeeDetailDrawer } from '../shared/EmployeeDetailDrawer';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import {
   IconSearch,
@@ -34,56 +37,22 @@ const STATUS_OPTIONS = [
   { value: 'deactivated', label: 'Deactivated' },
 ];
 
-const PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
+const INPUT_CLASS = 'it-input';
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 text-[13px] rounded-lg bg-surface2 border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed';
-
-const FILTER_CLASS =
-  'px-2.5 py-1.5 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
+const FILTER_CLASS = 'it-select';
 
 const CELL_CLASS =
-  'px-3 py-2.5 align-middle text-[12.5px]';
+  'px-3 py-2.5 align-middle text-[13px]';
 
 const HEADER_CLASS =
   'px-3 py-2.5 whitespace-nowrap text-left';
 
-const KPI_STYLES = {
-  All: {
-    color: 'text-ink',
-    background: 'bg-surface2/60',
-    border: 'border-line',
-    active: 'border-accent ring-2 ring-accent/30',
-    dot: 'bg-accent',
-  },
-  active: {
-    color: 'text-good',
-    background: 'bg-good/10',
-    border: 'border-good/30',
-    active: 'border-good ring-2 ring-good/30',
-    dot: 'bg-good',
-  },
-  provisioning: {
-    color: 'text-info',
-    background: 'bg-info/10',
-    border: 'border-info/30',
-    active: 'border-info ring-2 ring-info/30',
-    dot: 'bg-info',
-  },
-  suspended: {
-    color: 'text-warn',
-    background: 'bg-warn/10',
-    border: 'border-warn/30',
-    active: 'border-warn ring-2 ring-warn/30',
-    dot: 'bg-warn',
-  },
-  deactivated: {
-    color: 'text-bad',
-    background: 'bg-bad/10',
-    border: 'border-bad/30',
-    active: 'border-bad ring-2 ring-bad/30',
-    dot: 'bg-bad',
-  },
+const KPI_TONES = {
+  All: 'accent',
+  active: 'good',
+  provisioning: 'info',
+  suspended: 'warn',
+  deactivated: 'bad',
 };
 
 // ============================================================
@@ -158,53 +127,6 @@ function compareValues(a, b, field) {
 // ============================================================
 // REUSABLE COMPONENTS
 // ============================================================
-
-function AccountKPI({
-  status,
-  label,
-  value,
-  icon: Icon,
-  selected,
-  onClick,
-}) {
-  const styles = KPI_STYLES[status];
-
-  return (
-    <button
-      type="button"
-      id={`status-filter-badge-${status.toLowerCase()}`}
-      aria-pressed={selected}
-      aria-label={`${label}: ${value}. Filter employee accounts`}
-      onClick={onClick}
-      title={`Filter ${label.toLowerCase()} accounts`}
-      className={`account-status-kpi min-w-0 flex flex-col gap-2 p-3.5 rounded-xl border text-left transition-all cursor-pointer hover:brightness-110 hover:-translate-y-0.5 hover:shadow-lg hover:border-accent hover:ring-2 hover:ring-accent/30 ${
-        styles.background
-      } ${
-        selected ? styles.active : styles.border
-      }`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-          {label}
-        </span>
-
-        <Icon className={`w-4 h-4 shrink-0 ${styles.color}`} />
-      </div>
-
-      <div className={`text-[26px] font-display font-bold tabular-nums ${styles.color}`}>
-        {value}
-      </div>
-
-      <div className="flex items-center gap-1.5 text-[11px] text-muted">
-        <span className={`w-1.5 h-1.5 rounded-full ${styles.dot}`} />
-
-        {selected
-          ? 'Filter selected'
-          : 'Click to view'}
-      </div>
-    </button>
-  );
-}
 
 function EditField({
   label,
@@ -890,59 +812,58 @@ export function UserAccountsPage() {
   return (
     <div
       id="user-management-dashboard"
-      className="flex flex-col gap-5 w-full min-w-0 animate-in fade-in-50 duration-150"
+      className="flex flex-col gap-5 w-full min-w-0"
     >
 
       {/* PAGE HEADER */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[12.5px] text-muted">
-            Provision, manage and monitor employee platform accounts.
-          </p>
-        </div>
+      <PageHeader
+        description="Provision, manage and monitor employee platform accounts and lifecycle status."
+        actions={
+          canCreateUsers && (
+            <Button
+              variant="primary"
+              icon={IconPlus}
+              onClick={openProvisionDrawer}
+              ariaLabel="Provision new user"
+            >
+              Provision User
+            </Button>
+          )
+        }
+      />
 
-        {canCreateUsers && (
-          <Button
-            variant="primary"
-            icon={IconPlus}
-            onClick={openProvisionDrawer}
-            ariaLabel="Provision new user"
-          >
-            Provision User
-          </Button>
-        )}
-      </div>
+      {/* ACCOUNT SUMMARY STRIP */}
 
-      {/* DYNAMIC CLICKABLE KPIs */}
-
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-        {kpiItems.map(item => (
-          <AccountKPI
-            key={item.status}
-            status={item.status}
-            label={item.label}
-            icon={item.icon}
-            value={summary[item.status]}
-            selected={statusFilter === item.status}
-            onClick={() => handleStatusBadgeClick(item.status)}
-          />
-        ))}
-      </div>
+      <MetricStrip
+        items={kpiItems.map(item => ({
+          id: `status-filter-badge-${item.status.toLowerCase()}`,
+          label: item.label,
+          value: summary[item.status],
+          icon: item.icon,
+          tone: KPI_TONES[item.status] || 'default',
+          selected: statusFilter === item.status,
+          detail: statusFilter === item.status ? 'Filter active' : 'Click to filter',
+          ariaLabel: `${item.label}: ${summary[item.status]}. Filter employee accounts`,
+          title: `Filter ${item.label.toLowerCase()} accounts`,
+          onClick: () => handleStatusBadgeClick(item.status),
+        }))}
+      />
 
       {/* EMPLOYEE DIRECTORY */}
 
       <Card
         id="widget-accounts"
         data-w="accounts"
-        title="Employee Directory & Account Lifecycle"
+        noPadding
+        title="Employee Directory"
         subText={`${filteredUsers.length} of ${users.length} employee accounts`}
       >
 
         {/* SEARCH AND FILTER TOOLBAR */}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 border-b border-line bg-surface2/40">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
 
             <div className="relative w-full sm:w-64">
               <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
@@ -952,7 +873,7 @@ export function UserAccountsPage() {
                 onChange={event => setSearch(event.target.value)}
                 placeholder="Search name, email, ID..."
                 aria-label="Search employee accounts"
-                className="w-full pl-8 pr-8 py-2 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink placeholder:text-muted focus:outline-none focus:border-accent"
+                className="it-input !pl-8 !pr-8"
               />
               {search && (
                 <button
@@ -1032,7 +953,7 @@ export function UserAccountsPage() {
               onClick={resetFilters}
               icon={IconX}
             >
-              Reset Filters
+              Reset
             </Button>
           )}
         </div>
@@ -1040,29 +961,31 @@ export function UserAccountsPage() {
         {/* EMPLOYEE TABLE */}
 
         {filteredUsers.length === 0 ? (
-          <EmptyState
-            icon={IconUsers}
-            message="No employee accounts match the selected search or filters."
-            actionLabel={
-              filtersApplied
-                ? 'Reset Filters'
-                : canCreateUsers
-                  ? 'Provision User'
-                  : undefined
-            }
-            onAction={
-              filtersApplied
-                ? resetFilters
-                : canCreateUsers
-                  ? openProvisionDrawer
-                  : undefined
-            }
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={IconUsers}
+              message="No employee accounts match the selected search or filters."
+              actionLabel={
+                filtersApplied
+                  ? 'Reset Filters'
+                  : canCreateUsers
+                    ? 'Provision User'
+                    : undefined
+              }
+              onAction={
+                filtersApplied
+                  ? resetFilters
+                  : canCreateUsers
+                    ? openProvisionDrawer
+                    : undefined
+              }
+            />
+          </div>
         ) : (
-          <div className="overflow-x-auto -mx-1 mt-1">
-            <table className="user-accounts-table w-full text-left border-collapse min-w-[1400px]">
+          <div className="overflow-x-auto">
+            <table className="user-accounts-table w-full text-left">
               <thead>
-                <tr className="border-b border-line text-muted font-bold text-[11px] uppercase tracking-wider">
+                <tr>
                   <th scope="col" className={HEADER_CLASS}>User ID</th>
                   {sortableHeader('Employee ID', 'employeeId')}
                   {sortableHeader('Name', 'name')}
@@ -1070,10 +993,10 @@ export function UserAccountsPage() {
                   {sortableHeader('Department', 'department')}
                   {sortableHeader('Designation', 'role')}
                   {sortableHeader('Location', 'location')}
-                  {sortableHeader('Account Status', 'status')}
-                  <th scope="col" className={HEADER_CLASS}>Assigned Role</th>
+                  {sortableHeader('Status', 'status')}
+                  <th scope="col" className={HEADER_CLASS}>Role</th>
                   {sortableHeader('Devices', 'deviceCount')}
-                  <th scope="col" className={HEADER_CLASS}>Actions</th>
+                  <th scope="col" className={`${HEADER_CLASS} text-right`}>Actions</th>
                 </tr>
               </thead>
 
@@ -1088,12 +1011,12 @@ export function UserAccountsPage() {
                     <tr
                       key={user.id}
                       onClick={() => openEmployeeProfile(user)}
-                      className="h-[58px] border-b border-dashed border-line transition-colors cursor-pointer group hover:bg-surface2/60"
+                      className="cursor-pointer group"
                     >
                       <td className={`${CELL_CLASS} text-muted font-data`}>
                         <span
                           title={user.id}
-                          className="block max-w-[115px] truncate"
+                          className="block max-w-[100px] truncate"
                         >
                           {user.id}
                         </span>
@@ -1115,15 +1038,15 @@ export function UserAccountsPage() {
                           <Avatar
                             name={user.name}
                             src={user.avatarUrl}
-                            size={30}
+                            size={28}
                           />
                           <div className="flex flex-col min-w-0">
                             <span className="font-semibold text-ink group-hover:text-accent transition-colors whitespace-nowrap">
                               {user.name}
                             </span>
                             {ownAccount && (
-                              <span className="text-[10px] text-accent">
-                                Current Administrator
+                              <span className="text-[10.5px] text-accent">
+                                Current Admin
                               </span>
                             )}
                           </div>
@@ -1132,7 +1055,7 @@ export function UserAccountsPage() {
 
                       <td className={`${CELL_CLASS} text-muted font-data`}>
                         <span
-                          className="block max-w-[220px] truncate"
+                          className="block max-w-[200px] truncate"
                           title={user.email}
                         >
                           {user.email}
@@ -1155,23 +1078,23 @@ export function UserAccountsPage() {
                         <StatusPill status={user.status} />
                       </td>
 
-                      <td className={`${CELL_CLASS} text-ink whitespace-nowrap font-medium`}>
+                      <td className={`${CELL_CLASS} text-ink whitespace-nowrap`}>
                         {assignedRoleName}
                       </td>
 
-                      <td className={`${CELL_CLASS} font-data text-accent font-semibold text-center`}>
+                      <td className={`${CELL_CLASS} font-data text-accent font-semibold text-center tabular-nums`}>
                         {Number(user.deviceCount || 0)}
                       </td>
 
                       <td
-                        className={CELL_CLASS}
+                        className={`${CELL_CLASS} text-right`}
                         onClick={event => event.stopPropagation()}
                       >
-                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                           <Button
                             variant="secondary"
                             size="sm"
-                            className="!px-2 !py-1 !text-[11px]"
+                            className="!h-7 !px-2.5 !text-[11.5px]"
                             onClick={() => openEmployeeProfile(user)}
                           >
                             View
@@ -1181,7 +1104,7 @@ export function UserAccountsPage() {
                             <Button
                               variant="secondary"
                               size="sm"
-                              className="!px-2 !py-1 !text-[11px]"
+                              className="!h-7 !px-2.5 !text-[11.5px]"
                               onClick={() => openEditUser(user)}
                             >
                               Edit
@@ -1199,97 +1122,19 @@ export function UserAccountsPage() {
 
         {/* PAGINATION */}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-          <div className="flex flex-wrap items-center gap-3">
-            <span aria-live="polite" className="text-[12px] text-muted">
-              Showing{' '}
-              <strong className="text-ink">
-                {firstVisible}–{lastVisible}
-              </strong>{' '}
-              of{' '}
-              <strong className="text-ink">
-                {filteredUsers.length}
-              </strong>{' '}
-              accounts
-            </span>
-
-            <label className="flex items-center gap-2 text-[11.5px] text-muted">
-              Rows per page
-              <select
-                value={pageSize}
-                onChange={event => {
-                  setPageSize(Number(event.target.value));
-                  setPage(1);
-                }}
-                className={FILTER_CLASS}
-              >
-                {PAGE_SIZE_OPTIONS.map(size => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!px-2.5 !py-1.5 !text-[12px]"
-              disabled={currentPage === 1}
-              onClick={() => setPage(1)}
-            >
-              First
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!px-2.5 !py-1.5 !text-[12px]"
-              disabled={currentPage === 1}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              Previous
-            </Button>
-
-            {pageNumbers.map(number => (
-              <button
-                key={number}
-                type="button"
-                aria-label={`Page ${number}`}
-                aria-current={currentPage === number ? 'page' : undefined}
-                onClick={() => setPage(number)}
-                className={`min-w-[30px] h-[30px] rounded-lg border text-[12px] font-semibold transition-colors cursor-pointer ${
-                  currentPage === number
-                    ? 'bg-accent text-on-accent border-accent'
-                    : 'bg-surface2 border-line text-muted hover:text-ink hover:border-accent'
-                }`}
-              >
-                {number}
-              </button>
-            ))}
-
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!px-2.5 !py-1.5 !text-[12px]"
-              disabled={currentPage === totalPages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              Next
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!px-2.5 !py-1.5 !text-[12px]"
-              disabled={currentPage === totalPages}
-              onClick={() => setPage(totalPages)}
-            >
-              Last
-            </Button>
-          </div>
+        <div className="px-4 pb-3">
+          <Pagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={filteredUsers.length}
+            label="accounts"
+            showFirstLast
+            onPageChange={setPage}
+            onPageSizeChange={size => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </div>
       </Card>
 
@@ -1300,7 +1145,7 @@ export function UserAccountsPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-user-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
           onClick={event => {
             if (event.target === event.currentTarget) {
               closeEditUser();
@@ -1311,25 +1156,24 @@ export function UserAccountsPage() {
             style={{
               width: '100%',
               maxWidth: '620px',
-              backgroundColor: '#0a222b',
+              backgroundColor: 'var(--panel-bg)',
               border: '1px solid var(--line)',
-              borderRadius: 'var(--radius)',
-              boxShadow: 'var(--card-shadow)',
-              padding: 'var(--pad)',
+              borderRadius: 'var(--radius-lg)',
+              boxShadow: 'var(--panel-shadow)',
             }}
-            className="flex flex-col gap-4 text-left max-h-[90vh] overflow-y-auto"
+            className="flex flex-col gap-4 p-5 text-left max-h-[90vh] overflow-y-auto"
           >
             <div className="flex justify-between items-center gap-3 border-b border-line pb-3">
               <div className="flex items-center gap-3">
                 <Avatar
                   name={editingUser.name}
                   src={editingUser.avatarUrl}
-                  size={40}
+                  size={36}
                 />
                 <div className="min-w-0">
                   <h3
                     id="edit-user-title"
-                    className="font-display font-bold text-[16px] text-ink"
+                    className="font-display font-semibold text-[15px] text-ink"
                   >
                     Update Employee Account
                   </h3>
@@ -1343,7 +1187,7 @@ export function UserAccountsPage() {
                 type="button"
                 onClick={closeEditUser}
                 aria-label="Close edit modal"
-                className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-surface2 cursor-pointer"
+                className="p-1.5 rounded-[var(--radius-sm)] text-muted hover:text-ink hover:bg-surface2 cursor-pointer"
               >
                 <IconX className="w-4 h-4" />
               </button>
@@ -1432,7 +1276,7 @@ export function UserAccountsPage() {
                   <span className="text-[11px] uppercase font-semibold text-muted">
                     Account Status
                   </span>
-                  <div className="px-3 py-2 rounded-lg bg-surface2 border border-line">
+                  <div className="h-[34px] px-3 flex items-center rounded-[var(--radius-sm)] bg-surface2 border border-line">
                     <StatusPill status={editingUser.status} />
                   </div>
                 </div>
@@ -1441,17 +1285,17 @@ export function UserAccountsPage() {
               {editError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-lg bg-bad/10 border border-bad/30 text-bad text-[12px]"
+                  className="p-3 rounded-[var(--radius-sm)] bg-bad/10 border border-bad/30 text-bad text-[12px]"
                 >
                   {editError}
                 </div>
               )}
 
               <div className="flex justify-end gap-2 pt-3 border-t border-line">
-                <Button variant="secondary" onClick={closeEditUser}>
+                <Button variant="secondary" size="sm" onClick={closeEditUser}>
                   Cancel
                 </Button>
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" size="sm">
                   Save Changes
                 </Button>
               </div>

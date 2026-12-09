@@ -42,7 +42,7 @@ const STORAGE_UPDATE_EVENT =
 const INPUT_CLASS =
   'min-w-0 rounded-md border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:outline-none focus:border-accent';
 
-const TOOLBAR_BUTTON = 'inline-flex h-7 sm:h-8 shrink-0 items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 text-[11px] sm:text-[12px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+const TOOLBAR_BUTTON = 'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] px-2.5 text-[12px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 // ============================================================
 // LOCAL ATTENDANCE ICONS

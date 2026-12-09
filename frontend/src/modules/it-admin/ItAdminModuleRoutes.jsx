@@ -59,49 +59,50 @@ function ItAdminShell() {
   return (
     <div
       style={{
-        maxWidth: '1760px',
-        '--rail': '236px',
+        '--rail': '232px',
       }}
-      className="mod-it ml-0 mr-auto px-3 sm:px-4 md:px-6 min-h-[100dvh] grid grid-cols-1 md:grid-cols-[72px_minmax(0,1fr)] lg:grid-cols-[var(--rail,236px)_minmax(0,1fr)] md:gap-5 lg:gap-8 w-full max-w-full items-start"
+      className="mod-it w-full min-h-[100dvh] bg-[var(--bg)] text-ink"
     >
-      <LeftRail
-        mobileOpen={mobileNavOpen}
-        onClose={() => setMobileNavOpen(false)}
-      />
-
-      <main
-        id="main-content"
-        className="flex flex-col gap-3 min-w-0 w-full pb-12 pt-1.5"
-        tabIndex={-1}
-      >
-        <Header
-          navOpen={mobileNavOpen}
-          onOpenNav={() => setMobileNavOpen(true)}
-          hamburgerRef={hamburgerRef}
+      <div className="max-w-[1680px] mx-auto min-h-[100dvh] grid grid-cols-1 md:grid-cols-[64px_minmax(0,1fr)] lg:grid-cols-[var(--rail,232px)_minmax(0,1fr)] w-full items-start">
+        <LeftRail
+          mobileOpen={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
         />
 
-        <div className="flex-1 min-w-0">
-          <Routes>
-            <Route index element={<Navigate to="/it-admin/dashboard" replace />} />
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="accounts" element={<UserAccountsPage />} />
-            <Route path="access" element={<AccessManagementPage />} />
-            <Route path="permissions" element={<Navigate to="/it-admin/access" replace />} />
-            <Route path="inventory" element={<AssetManagementPage />} />
-            <Route path="hardwareSoftware" element={<Navigate to="/it-admin/inventory" replace />} />
-            <Route path="hardware-software" element={<Navigate to="/it-admin/inventory" replace />} />
-            <Route path="allocate" element={<AssetAllocationPage />} />
-            <Route path="desk" element={<HelpdeskPage />} />
-            <Route path="licences" element={<SoftwareManagementPage />} />
-            <Route path="licenses" element={<Navigate to="/it-admin/licences" replace />} />
-            <Route path="events" element={<SecurityActivityPage />} />
-            <Route path="reports" element={<ITReportsPage />} />
-            <Route path="help" element={<HelpSupportPage />} />
-            <Route path="settings" element={<SystemSettingsPage />} />
-            <Route path="*" element={<Navigate to="/it-admin/dashboard" replace />} />
-          </Routes>
-        </div>
-      </main>
+        <main
+          id="main-content"
+          className="flex flex-col min-w-0 w-full pb-12"
+          tabIndex={-1}
+        >
+          <Header
+            navOpen={mobileNavOpen}
+            onOpenNav={() => setMobileNavOpen(true)}
+            hamburgerRef={hamburgerRef}
+          />
+
+          <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-5">
+            <Routes>
+              <Route index element={<Navigate to="/it-admin/dashboard" replace />} />
+              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="accounts" element={<UserAccountsPage />} />
+              <Route path="access" element={<AccessManagementPage />} />
+              <Route path="permissions" element={<Navigate to="/it-admin/access" replace />} />
+              <Route path="inventory" element={<AssetManagementPage />} />
+              <Route path="hardwareSoftware" element={<Navigate to="/it-admin/inventory" replace />} />
+              <Route path="hardware-software" element={<Navigate to="/it-admin/inventory" replace />} />
+              <Route path="allocate" element={<AssetAllocationPage />} />
+              <Route path="desk" element={<HelpdeskPage />} />
+              <Route path="licences" element={<SoftwareManagementPage />} />
+              <Route path="licenses" element={<Navigate to="/it-admin/licences" replace />} />
+              <Route path="events" element={<SecurityActivityPage />} />
+              <Route path="reports" element={<ITReportsPage />} />
+              <Route path="help" element={<HelpSupportPage />} />
+              <Route path="settings" element={<SystemSettingsPage />} />
+              <Route path="*" element={<Navigate to="/it-admin/dashboard" replace />} />
+            </Routes>
+          </div>
+        </main>
+      </div>
 
       <DrawersManager />
 

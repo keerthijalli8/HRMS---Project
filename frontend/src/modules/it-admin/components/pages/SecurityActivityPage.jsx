@@ -10,6 +10,9 @@ import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { EmptyState } from '../shared/EmptyState';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import {
   IconShield,
@@ -31,8 +34,6 @@ import {
 
 const TIME_ZONE = 'Asia/Kolkata';
 
-const PAGE_SIZES = [5, 10, 20, 50];
-
 const SEVERITIES = [
   'critical',
   'high',
@@ -51,17 +52,15 @@ const SEVERITY_ORDER = {
   info: 5
 };
 
-const FILTER_CLASS =
-  'px-3 py-1.5 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
+const FILTER_CLASS = 'it-select !w-auto min-w-[130px]';
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 text-[13px] rounded-lg bg-surface2 border border-line text-ink focus:outline-none focus:border-accent';
+const INPUT_CLASS = 'it-input';
 
 const HEADER_CLASS =
-  'px-3 py-3 text-[11px] uppercase tracking-wider font-bold text-muted whitespace-nowrap';
+  'px-3 py-2.5 text-[11px] uppercase tracking-[0.06em] font-semibold text-muted whitespace-nowrap bg-surface2/40';
 
 const CELL_CLASS =
-  'px-3 py-3 text-[12.5px] align-middle';
+  'px-3 py-2.5 text-[12.5px] align-middle';
 
 // ============================================================
 // UTILITIES
@@ -298,88 +297,6 @@ function AlertStatus({ event }) {
       <IconClock className="w-3.5 h-3.5" />
       Pending Review
     </span>
-  );
-}
-
-function Pagination({
-  page,
-  pageSize,
-  total,
-  onPageChange,
-  onPageSizeChange
-}) {
-  const totalPages = Math.max(
-    1,
-    Math.ceil(total / pageSize)
-  );
-
-  const currentPage = Math.min(page, totalPages);
-
-  const firstRecord = total
-    ? (currentPage - 1) * pageSize + 1
-    : 0;
-
-  const lastRecord = Math.min(
-    currentPage * pageSize,
-    total
-  );
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-
-      <div className="flex flex-wrap items-center gap-3">
-
-        <span className="text-[12px] text-muted">
-          Showing {firstRecord}–{lastRecord} of {total} records
-        </span>
-
-        <label className="flex items-center gap-2 text-[11px] text-muted">
-          Rows per page
-
-          <select
-            value={pageSize}
-            onChange={event =>
-              onPageSizeChange(Number(event.target.value))
-            }
-            className={FILTER_CLASS}
-          >
-            {PAGE_SIZES.map(size => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </label>
-
-      </div>
-
-      <div className="flex items-center gap-2">
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage <= 1}
-          onClick={() => onPageChange(currentPage - 1)}
-        >
-          Previous
-        </Button>
-
-        <span className="text-[12px] font-data text-muted">
-          {currentPage} / {totalPages}
-        </span>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage >= totalPages}
-          onClick={() => onPageChange(currentPage + 1)}
-        >
-          Next
-        </Button>
-
-      </div>
-
-    </div>
   );
 }
 
@@ -1226,72 +1143,63 @@ export function SecurityActivityPage() {
 
       {/* PAGE HEADER */}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <PageHeader
+        description="Review login events, security alerts, administrator activity and active user sessions."
+        actions={
+          <>
+            {activeCategory !== 'all' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={resetFilters}
+              >
+                View All Activity
+              </Button>
+            )}
 
-        <div>
-
-          <p className="text-[13px] text-muted">
-            Review login events, security alerts, administrator activity and user sessions.
-          </p>
-
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-
-          {activeCategory !== 'all' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={resetFilters}
-            >
-              View All Activity
-            </Button>
-          )}
-
-          {canExportSecurity && (
-            <Button
-              variant="secondary"
-              icon={IconDownload}
-              disabled={
-                activeCategory === 'sessions'
-                  ? !filteredSessions.length
-                  : !filteredEvents.length
-              }
-              onClick={
-                activeCategory === 'sessions'
-                  ? exportSessions
-                  : exportAuditDigest
-              }
-            >
-              {activeCategory === 'sessions'
-                ? 'Export Sessions'
-                : 'Export Audit CSV'}
-            </Button>
-          )}
-
-        </div>
-
-      </div>
+            {canExportSecurity && (
+              <Button
+                variant="secondary"
+                icon={IconDownload}
+                disabled={
+                  activeCategory === 'sessions'
+                    ? !filteredSessions.length
+                    : !filteredEvents.length
+                }
+                onClick={
+                  activeCategory === 'sessions'
+                    ? exportSessions
+                    : exportAuditDigest
+                }
+              >
+                {activeCategory === 'sessions'
+                  ? 'Export Sessions'
+                  : 'Export Audit CSV'}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* SECURITY ALERT SUMMARY */}
 
-      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-line border-l-[3px] bg-[var(--surface)] px-4 py-3 ${
         criticalThreatCount > 0
-          ? 'border-bad/40 bg-bad/10'
-          : 'border-line bg-surface2/40'
+          ? 'border-l-bad'
+          : 'border-l-good'
       }`}>
 
         <div className="flex items-center gap-3">
 
           {criticalThreatCount > 0 ? (
-            <IconAlertTriangle className="w-5 h-5 text-bad shrink-0" />
+            <IconAlertTriangle className="w-4 h-4 text-bad shrink-0" />
           ) : (
-            <IconShield className="w-5 h-5 text-good shrink-0" />
+            <IconShield className="w-4 h-4 text-good shrink-0" />
           )}
 
           <div>
 
-            <p className="font-bold text-[14px] text-ink">
+            <p className="font-semibold text-[13.5px] text-ink">
 
               {criticalThreatCount > 0
                 ? `${criticalThreatCount} critical alert(s) require review`
@@ -1335,105 +1243,48 @@ export function SecurityActivityPage() {
 
       {/* ADDITIONAL SECURITY METRICS */}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-
-        <div className="p-4 rounded-xl bg-surface2/40 border border-line flex flex-col gap-1.5">
-
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            Recorded Login Success Rate
-          </span>
-
-          <span className="font-display font-bold text-[24px] text-good">
-
-            {summary.loginSuccessRate === null
-              ? '—'
-              : `${summary.loginSuccessRate}%`}
-
-          </span>
-
-          <span className="text-[11px] text-muted">
-            {summary.successfulLogins} successful ·
-            {' '}{summary.failedLogins} failed
-          </span>
-
-        </div>
-
-        <button
-          type="button"
-          onClick={() => selectCategory('mfa')}
-          aria-pressed={activeCategory === 'mfa'}
-          className={`p-4 rounded-xl bg-surface2/40 border flex flex-col gap-1.5 text-left hover:bg-surface2 cursor-pointer ${
-            activeCategory === 'mfa'
-              ? 'border-accent'
-              : 'border-line'
-          }`}
-        >
-
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            MFA Challenges
-          </span>
-
-          <span className="font-display font-bold text-[24px] text-accent">
-            {summary.mfa}
-          </span>
-
-          <span className="text-[11px] text-muted">
-            Recorded authentication challenges
-          </span>
-
-        </button>
-
-        <button
-          type="button"
-          onClick={() => selectCategory('blocked')}
-          aria-pressed={activeCategory === 'blocked'}
-          className={`p-4 rounded-xl bg-surface2/40 border flex flex-col gap-1.5 text-left hover:bg-surface2 cursor-pointer ${
-            activeCategory === 'blocked'
-              ? 'border-warn'
-              : 'border-line'
-          }`}
-        >
-
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            Blocked / Suspicious Events
-          </span>
-
-          <span className="font-display font-bold text-[24px] text-warn">
-            {summary.blocked}
-          </span>
-
-          <span className="text-[11px] text-muted">
-            Recorded suspicious activity
-          </span>
-
-        </button>
-
-        <button
-          type="button"
-          onClick={() => selectCategory('critical')}
-          aria-pressed={activeCategory === 'critical'}
-          className={`p-4 rounded-xl bg-surface2/40 border flex flex-col gap-1.5 text-left hover:bg-surface2 cursor-pointer ${
-            activeCategory === 'critical'
-              ? 'border-bad'
-              : 'border-line'
-          }`}
-        >
-
-          <span className="text-[11px] uppercase tracking-wider text-muted font-bold">
-            Critical Security Alerts
-          </span>
-
-          <span className="font-display font-bold text-[24px] text-bad">
-            {summary.criticalAlerts}
-          </span>
-
-          <span className="text-[11px] text-muted">
-            Unacknowledged critical events
-          </span>
-
-        </button>
-
-      </div>
+      <MetricStrip
+        columnsClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+        items={[
+          {
+            id: 'security-login-rate',
+            label: 'Login Success Rate',
+            value:
+              summary.loginSuccessRate === null
+                ? '—'
+                : `${summary.loginSuccessRate}%`,
+            detail: `${summary.successfulLogins} successful · ${summary.failedLogins} failed`,
+            tone: 'good',
+          },
+          {
+            id: 'security-mfa',
+            label: 'MFA Challenges',
+            value: summary.mfa,
+            detail: 'Recorded authentication challenges',
+            tone: 'accent',
+            selected: activeCategory === 'mfa',
+            onClick: () => selectCategory('mfa'),
+          },
+          {
+            id: 'security-blocked',
+            label: 'Blocked / Suspicious',
+            value: summary.blocked,
+            detail: 'Recorded suspicious activity',
+            tone: 'warn',
+            selected: activeCategory === 'blocked',
+            onClick: () => selectCategory('blocked'),
+          },
+          {
+            id: 'security-critical',
+            label: 'Critical Security Alerts',
+            value: summary.criticalAlerts,
+            detail: 'Unacknowledged critical events',
+            tone: 'bad',
+            selected: activeCategory === 'critical',
+            onClick: () => selectCategory('critical'),
+          },
+        ]}
+      />
 
       {/* ACTIVE SECURITY ALERTS */}
 
@@ -1446,8 +1297,9 @@ export function SecurityActivityPage() {
             <Card
               title="Security Alerts"
               subText="Highest-priority unacknowledged events across recorded activity."
+              noPadding
               action={
-                <span className="px-2.5 py-1 rounded-full border border-line bg-surface2 text-[11px] font-semibold text-ink">
+                <span className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-line bg-surface2 text-[11px] font-semibold text-ink tabular-nums">
                   {activeCategory === 'critical'
                     ? criticalThreatCount
                     : activeThreats.length} pending
@@ -1455,16 +1307,18 @@ export function SecurityActivityPage() {
               }
             >
 
-              <div className="flex flex-col gap-2.5">
+              <div className="divide-y divide-line/70">
 
                 {!activeThreats.filter(alert =>
                   activeCategory !== 'critical' ||
                   normalize(alert.severity) === 'critical'
                 ).length ? (
-                  <EmptyState
-                    icon={IconCheck}
-                    message="No matching unacknowledged security alerts."
-                  />
+                  <div className="p-4">
+                    <EmptyState
+                      icon={IconCheck}
+                      message="No matching unacknowledged security alerts."
+                    />
+                  </div>
                 ) : (
 
                   activeThreats
@@ -1481,10 +1335,10 @@ export function SecurityActivityPage() {
                       return (
                         <article
                           key={alert.id}
-                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-l-4 px-3.5 py-3 ${
+                          className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-l-[3px] ${
                             critical
-                              ? 'border-bad/30 border-l-bad bg-bad/5'
-                              : 'border-line border-l-warn bg-surface2/30'
+                              ? 'border-l-bad'
+                              : 'border-l-warn'
                           }`}
                         >
 
@@ -1503,12 +1357,12 @@ export function SecurityActivityPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedEventId(alert.id)}
-                              className="mt-2 block text-left font-semibold text-[13px] text-ink hover:text-accent cursor-pointer"
+                              className="mt-1.5 block text-left font-semibold text-[13px] text-ink hover:text-accent cursor-pointer"
                             >
                               {alert.event}
                             </button>
 
-                            <p className="mt-1 text-[11.5px] text-muted">
+                            <p className="mt-0.5 text-[11.5px] text-muted">
 
                               {alert.userName || 'System'} ·
                               {' '}{alert.ipAddress || '—'} ·
@@ -1536,17 +1390,19 @@ export function SecurityActivityPage() {
               </div>
 
               {activeThreats.length > 5 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    resetFilters();
-                    setActiveCategory('alerts');
-                    setAcknowledgementFilter('pending');
-                  }}
-                >
-                  View All Pending Alerts
-                </Button>
+                <div className="px-4 py-2.5 border-t border-line">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      resetFilters();
+                      setActiveCategory('alerts');
+                      setAcknowledgementFilter('pending');
+                    }}
+                  >
+                    View All Pending Alerts
+                  </Button>
+                </div>
               )}
 
             </Card>
@@ -1558,6 +1414,7 @@ export function SecurityActivityPage() {
             <Card
               title={`Active Sessions (${activeSessions.length})`}
               subText="Review recorded user sessions and revoke local session records."
+              noPadding
               action={
                 canExportSecurity ? (
                   <Button
@@ -1573,18 +1430,18 @@ export function SecurityActivityPage() {
               }
             >
 
-              <div className="flex flex-wrap gap-2.5">
+              <div className="px-4 py-3 border-b border-line flex flex-wrap gap-2">
 
                 <div className="relative flex-1 min-w-[160px]">
 
-                  <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted" />
+                  <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
 
                   <input
                     value={sessionSearch}
                     onChange={event => setSessionSearch(event.target.value)}
                     placeholder="Search user, IP, device..."
                     aria-label="Search active sessions"
-                    className={`${FILTER_CLASS} w-full pl-8`}
+                    className="it-input !pl-8 !text-[12.5px]"
                   />
 
                 </div>
@@ -1605,39 +1462,41 @@ export function SecurityActivityPage() {
               </div>
 
               {!filteredSessions.length ? (
-                <EmptyState
-                  icon={IconLaptop}
-                  message="No active sessions match the selected filters."
-                />
+                <div className="p-4">
+                  <EmptyState
+                    icon={IconLaptop}
+                    message="No active sessions match the selected filters."
+                  />
+                </div>
               ) : (
-                <div className="flex flex-col divide-y divide-dashed divide-line max-h-[400px] overflow-y-auto pr-1">
+                <div className="flex flex-col divide-y divide-line/70 max-h-[400px] overflow-y-auto">
 
                   {filteredSessions.map(session => (
                     <div
                       key={session.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-surface2/30 transition-colors"
                     >
 
                       <div className="flex items-start gap-2.5 min-w-0">
 
                         <Avatar
                           name={session.userName || 'User'}
-                          size={32}
+                          size={30}
                         />
 
-                        <div className="flex flex-col gap-1 min-w-0">
+                        <div className="flex flex-col gap-0.5 min-w-0">
 
                           <div className="flex flex-wrap items-center gap-2">
 
                             <button
                               type="button"
                               onClick={() => setSelectedSessionId(session.id)}
-                              className="font-semibold text-[13px] text-ink hover:text-accent text-left"
+                              className="font-semibold text-[13px] text-ink hover:text-accent text-left cursor-pointer"
                             >
                               {session.userName || 'Unknown User'}
                             </button>
 
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            <span className={`px-1.5 py-0.5 rounded-[var(--radius-sm)] text-[10px] font-semibold border ${
                               session.isVpn === true
                                 ? 'bg-good/10 border-good/30 text-good'
                                 : 'bg-surface2 border-line text-muted'
@@ -1709,6 +1568,7 @@ export function SecurityActivityPage() {
           data-w="events"
           title="Security & Activity Logs"
           subText={`${filteredEvents.length} of ${events.length} recorded events`}
+          noPadding
           action={
             canUpdateSecurity && selectedPendingEvents.length > 0 ? (
               <Button
@@ -1725,11 +1585,11 @@ export function SecurityActivityPage() {
 
           {/* SEARCH & FILTER TOOLBAR */}
 
-          <div className="flex flex-wrap items-center gap-2.5 pb-3 border-b border-line/60">
+          <div className="px-4 py-3 flex flex-wrap items-center gap-2 border-b border-line">
 
             <div className="relative w-full sm:w-64">
 
-              <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted" />
+              <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
 
               <input
                 type="text"
@@ -1737,7 +1597,7 @@ export function SecurityActivityPage() {
                 onChange={event => setSearch(event.target.value)}
                 placeholder="Search user, event, IP, device..."
                 aria-label="Search security events"
-                className={`${FILTER_CLASS} w-full pl-8 pr-8`}
+                className="it-input !pl-8 !pr-8 !text-[12.5px]"
               />
 
               {search && (
@@ -1848,7 +1708,7 @@ export function SecurityActivityPage() {
           {/* CUSTOM DATE RANGE */}
 
           {dateRange === 'Custom' && (
-            <div className="flex flex-wrap items-end gap-3 p-3 rounded-xl bg-surface2/30 border border-line">
+            <div className="flex flex-wrap items-end gap-3 px-4 py-3 bg-surface2/25 border-b border-line">
 
               <label className="flex flex-col gap-1 text-[12px] text-muted">
 
@@ -1890,21 +1750,23 @@ export function SecurityActivityPage() {
           {/* TABLE */}
 
           {!filteredEvents.length ? (
-            <EmptyState
-              icon={IconShield}
-              message={
-                invalidDateRange
-                  ? 'Select a valid date range to review activity.'
-                  : 'No security events match the selected filters.'
-              }
-              actionLabel="Reset Filters"
-              onAction={resetFilters}
-            />
+            <div className="p-4">
+              <EmptyState
+                icon={IconShield}
+                message={
+                  invalidDateRange
+                    ? 'Select a valid date range to review activity.'
+                    : 'No security events match the selected filters.'
+                }
+                actionLabel="Reset Filters"
+                onAction={resetFilters}
+              />
+            </div>
           ) : (
 
-            <div className="overflow-x-auto -mx-1">
+            <div className="overflow-x-auto">
 
-              <table className="w-full min-w-[1500px] text-left border-collapse">
+              <table className="w-full min-w-[1100px] text-left border-collapse">
 
                 <thead>
 
@@ -1953,7 +1815,7 @@ export function SecurityActivityPage() {
 
                 </thead>
 
-                <tbody className="divide-y divide-dashed divide-line">
+                <tbody className="divide-y divide-line/70">
 
                   {paginatedEvents.map(event => (
                     <tr
@@ -2039,7 +1901,7 @@ export function SecurityActivityPage() {
 
                       <td className={CELL_CLASS}>
 
-                        <span className="px-2.5 py-1 rounded-lg border border-line bg-surface2 text-[11px] text-muted whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-line bg-surface2 text-[11px] font-medium text-muted whitespace-nowrap">
                           {categoryLabel(event.category)}
                         </span>
 
@@ -2101,16 +1963,19 @@ export function SecurityActivityPage() {
             </div>
           )}
 
-          <Pagination
-            page={currentPage}
-            pageSize={pageSize}
-            total={filteredEvents.length}
-            onPageChange={setPage}
-            onPageSizeChange={value => {
-              setPageSize(value);
-              setPage(1);
-            }}
-          />
+          <div className="px-4 py-3 border-t border-line">
+            <Pagination
+              page={currentPage}
+              pageSize={pageSize}
+              total={filteredEvents.length}
+              label="events"
+              onPageChange={setPage}
+              onPageSizeChange={value => {
+                setPageSize(value);
+                setPage(1);
+              }}
+            />
+          </div>
 
         </Card>
       )}

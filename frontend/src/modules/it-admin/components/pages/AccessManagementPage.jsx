@@ -9,6 +9,9 @@ import { StatusPill } from '../shared/StatusPill';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { Drawer } from '../shared/Drawer';
 import { EmptyState } from '../shared/EmptyState';
+import { PageHeader } from '../shared/PageHeader';
+import { MetricStrip } from '../shared/MetricStrip';
+import { Pagination } from '../shared/Pagination';
 
 import { RolePermissionsDashboard } from './RolePermissionsDashboard';
 
@@ -35,41 +38,31 @@ import {
 // CONFIGURATION
 // ============================================================
 
-const PAGE_SIZES = [5, 10, 20, 50];
-
-const ACTIONS = [
-  'read',
-  'write',
-  'update',
-  'delete',
-];
-
 const USERS_WITH_ACCESS = 'users_with_access';
 
-const INPUT_CLASS =
-  'px-3 py-2 text-[12px] rounded-[var(--radius)] bg-surface2 border border-line text-ink focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed';
+const INPUT_CLASS = 'it-select';
 
 const HEADER_CLASS =
-  'px-3 py-3 text-[11px] uppercase tracking-wider font-bold text-muted whitespace-nowrap';
+  'px-3 py-2.5 text-[11px] uppercase tracking-wider font-semibold text-muted whitespace-nowrap';
 
 const CELL_CLASS =
-  'px-3 py-3 text-[12.5px] align-middle';
+  'px-3 py-2.5 text-[13px] align-middle';
 
 const ACCESS_STYLES = {
   granted: {
     label: 'Granted',
     symbol: '✓',
-    className: 'bg-good/15 text-good border-good/40',
+    className: 'bg-good/10 text-good border-good/35 hover:bg-good/20',
   },
   requested: {
     label: 'Requested',
     symbol: '?',
-    className: 'bg-warn/15 text-warn border-warn/40',
+    className: 'bg-warn/10 text-warn border-warn/35 hover:bg-warn/20',
   },
   none: {
     label: 'No Access',
     symbol: '—',
-    className: 'bg-surface2/40 text-muted border-line',
+    className: 'bg-surface2/60 text-muted border-line hover:border-[var(--line-strong)] hover:text-ink',
   },
 };
 
@@ -235,48 +228,12 @@ function safeFilename(value) {
     .replace(/[^a-zA-Z0-9_-]/g, '-');
 }
 
-// ============================================================
-// KPI COMPONENT
-// ============================================================
-
-function AccessKPI({
-  label,
-  value,
-  description,
-  icon: Icon,
-  color = 'text-accent',
-  selected = false,
-  onClick,
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`flex flex-col gap-2 min-w-0 p-3.5 rounded-xl border text-left bg-surface2/40 hover:bg-surface2 transition-all cursor-pointer ${
-        selected
-          ? 'border-accent ring-2 ring-accent/25'
-          : 'border-line'
-      }`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-          {label}
-        </span>
-
-        <Icon className={`w-4 h-4 shrink-0 ${color}`} />
-      </div>
-
-      <span className={`font-display font-bold text-[26px] tabular-nums ${color}`}>
-        {value}
-      </span>
-
-      <span className="text-[11px] text-muted">
-        {description}
-      </span>
-    </button>
-  );
-}
+const ACTIONS = [
+  'read',
+  'write',
+  'update',
+  'delete',
+];
 
 // ============================================================
 // ACCESS STATUS BUTTON
@@ -301,10 +258,10 @@ function AccessButton({
       aria-pressed={status === 'granted'}
       title={title}
       onClick={onClick}
-      className={`inline-flex items-center justify-center rounded-lg border font-semibold transition-all hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`inline-flex items-center justify-center rounded-[var(--radius-sm)] border font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
         compact
-          ? 'w-9 h-9 text-[15px]'
-          : 'px-3 py-1.5 min-w-[105px] text-[12px]'
+          ? 'w-8 h-8 text-[13px]'
+          : 'px-3 py-1.5 min-w-[100px] text-[12px]'
       } ${config.className}`}
     >
       {compact
@@ -316,149 +273,14 @@ function AccessButton({
 
 function InfoField({ label, value }) {
   return (
-    <div className="flex flex-col gap-1 min-w-0">
-      <span className="text-[11px] uppercase tracking-wider text-muted">
+    <div className="flex flex-col gap-0.5 min-w-0">
+      <span className="text-[11px] uppercase tracking-wider text-muted font-medium">
         {label}
       </span>
 
       <span className="text-[13px] font-medium text-ink break-words">
         {value || '—'}
       </span>
-    </div>
-  );
-}
-
-// ============================================================
-// PAGINATION
-// ============================================================
-
-function Pagination({
-  page,
-  pageSize,
-  total,
-  onPageChange,
-  onPageSizeChange,
-}) {
-  const totalPages = Math.max(
-    1,
-    Math.ceil(total / pageSize)
-  );
-
-  const currentPage = Math.min(
-    page,
-    totalPages
-  );
-
-  const first = total
-    ? (currentPage - 1) * pageSize + 1
-    : 0;
-
-  const last = Math.min(
-    currentPage * pageSize,
-    total
-  );
-
-  const start = Math.max(
-    1,
-    Math.min(
-      currentPage - 2,
-      totalPages - 4
-    )
-  );
-
-  const end = Math.min(
-    totalPages,
-    start + 4
-  );
-
-  const numbers = Array.from(
-    { length: end - start + 1 },
-    (_, index) => start + index
-  );
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-[12px] text-muted">
-          Showing{' '}
-          <strong className="text-ink">
-            {first}–{last}
-          </strong>
-          {' '}of{' '}
-          <strong className="text-ink">
-            {total}
-          </strong>
-        </span>
-
-        <label className="flex items-center gap-2 text-[11px] text-muted">
-          Rows per page
-
-          <select
-            value={pageSize}
-            onChange={event =>
-              onPageSizeChange(
-                Number(event.target.value)
-              )
-            }
-            className={INPUT_CLASS}
-          >
-            {PAGE_SIZES.map(size => (
-              <option
-                key={size}
-                value={size}
-              >
-                {size}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === 1}
-          onClick={() =>
-            onPageChange(currentPage - 1)
-          }
-        >
-          Previous
-        </Button>
-
-        {numbers.map(number => (
-          <button
-            key={number}
-            type="button"
-            aria-current={
-              currentPage === number
-                ? 'page'
-                : undefined
-            }
-            onClick={() =>
-              onPageChange(number)
-            }
-            className={`min-w-[32px] h-8 px-2 rounded-lg border text-[12px] font-semibold cursor-pointer ${
-              currentPage === number
-                ? 'bg-accent text-on-accent border-accent'
-                : 'bg-surface2 text-muted border-line hover:border-accent'
-            }`}
-          >
-            {number}
-          </button>
-        ))}
-
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={currentPage === totalPages}
-          onClick={() =>
-            onPageChange(currentPage + 1)
-          }
-        >
-          Next
-        </Button>
-      </div>
     </div>
   );
 }
@@ -1663,133 +1485,101 @@ export function AccessManagementPage() {
   return (
     <div
       id="access-management-dashboard"
-      className="flex flex-col gap-5 w-full min-w-0 animate-in fade-in-50 duration-150"
+      className="flex flex-col gap-5 w-full min-w-0"
     >
 
       {/* PAGE HEADER */}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <PageHeader
+        description="Manage technical access to applications, access requests, roles and authentication policies."
+        actions={
+          <>
+            {canExport &&
+              canViewMatrix &&
+              currentTab === 'matrix' && (
+                <Button
+                  variant="secondary"
+                  icon={IconDownload}
+                  disabled={!filteredUsers.length}
+                  onClick={exportAccessMatrix}
+                >
+                  Export Access Matrix
+                </Button>
+              )}
 
-        <div className="min-w-0">
-          <p className="text-[13px] text-muted">
-            Manage technical access to applications and systems.
-          </p>
-        </div>
+            {canExport &&
+              canViewRequests &&
+              currentTab === 'requests' && (
+                <Button
+                  variant="secondary"
+                  icon={IconDownload}
+                  disabled={!filteredRequests.length}
+                  onClick={exportRequestHistory}
+                >
+                  Export Requests
+                </Button>
+              )}
+          </>
+        }
+      />
 
-        {canExport &&
-          canViewMatrix &&
-          currentTab === 'matrix' && (
-            <Button
-              variant="secondary"
-              icon={IconDownload}
-              disabled={!filteredUsers.length}
-              onClick={exportAccessMatrix}
-            >
-              Export Access Matrix
-            </Button>
-          )}
-
-        {canExport &&
-          canViewRequests &&
-          currentTab === 'requests' && (
-            <Button
-              variant="secondary"
-              icon={IconDownload}
-              disabled={!filteredRequests.length}
-              onClick={exportRequestHistory}
-            >
-              Export Requests
-            </Button>
-          )}
-
-      </div>
-
-      {/* =====================================================
-          DYNAMIC KPI CARDS
-      ====================================================== */}
+      {/* ACCESS SUMMARY STRIP */}
 
       {canViewMatrix && (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-
-          <AccessKPI
-            label="Applications"
-            value={summary.applications}
-            description="Registered systems"
-            icon={IconKey}
-            selected={
-              currentTab === 'matrix' &&
-              accessFilter === 'All'
-            }
-            onClick={() =>
-              filterByKPI('All')
-            }
-          />
-
-          <AccessKPI
-            label="Granted Access"
-            value={summary.granted}
-            description="Recorded application grants"
-            icon={IconCheck}
-            color="text-good"
-            selected={
-              currentTab === 'matrix' &&
-              accessFilter === 'granted'
-            }
-            onClick={() =>
-              filterByKPI('granted')
-            }
-          />
-
-          {/* FIXED USERS WITH ACCESS KPI */}
-
-          <AccessKPI
-            label="Users With Access"
-            value={summary.usersWithAccess}
-            description="Unique employees with granted access"
-            icon={IconUsers}
-            color="text-sky-400"
-            selected={
-              currentTab === 'matrix' &&
-              accessFilter === USERS_WITH_ACCESS
-            }
-            onClick={handleUsersWithAccessKPI}
-          />
-
-          <AccessKPI
-            label="Pending Requests"
-            value={summary.pending}
-            description="Awaiting administrator review"
-            icon={IconClock}
-            color="text-warn"
-            selected={
-              currentTab === 'requests' &&
-              requestStatusFilter === 'pending'
-            }
-            onClick={() => {
-              changeTab('requests');
-
-              setRequestStatusFilter('pending');
-              setRequestSearch('');
-              setRequestPage(1);
-            }}
-          />
-
-          <AccessKPI
-            label="No Access"
-            value={summary.noAccess}
-            description="Unassigned application permissions"
-            icon={IconShield}
-            color="text-bad"
-            selected={
-              currentTab === 'matrix' &&
-              accessFilter === 'none'
-            }
-            onClick={() =>
-              filterByKPI('none')
-            }
-          />
-
-        </div>
+        <MetricStrip
+          items={[
+            {
+              label: 'Applications',
+              value: summary.applications,
+              detail: 'Registered systems',
+              icon: IconKey,
+              tone: 'default',
+              selected: currentTab === 'matrix' && accessFilter === 'All',
+              onClick: () => filterByKPI('All'),
+            },
+            {
+              label: 'Granted Access',
+              value: summary.granted,
+              detail: 'Application grants',
+              icon: IconCheck,
+              tone: 'good',
+              selected: currentTab === 'matrix' && accessFilter === 'granted',
+              onClick: () => filterByKPI('granted'),
+            },
+            {
+              label: 'Users With Access',
+              value: summary.usersWithAccess,
+              detail: 'Unique employees',
+              icon: IconUsers,
+              tone: 'info',
+              selected: currentTab === 'matrix' && accessFilter === USERS_WITH_ACCESS,
+              onClick: handleUsersWithAccessKPI,
+            },
+            {
+              label: 'Pending Requests',
+              value: summary.pending,
+              detail: 'Awaiting review',
+              icon: IconClock,
+              tone: 'warn',
+              selected: currentTab === 'requests' && requestStatusFilter === 'pending',
+              onClick: () => {
+                changeTab('requests');
+                setRequestStatusFilter('pending');
+                setRequestSearch('');
+                setRequestPage(1);
+              },
+            },
+            {
+              label: 'No Access',
+              value: summary.noAccess,
+              detail: 'Unassigned permissions',
+              icon: IconShield,
+              tone: 'bad',
+              selected: currentTab === 'matrix' && accessFilter === 'none',
+              onClick: () => filterByKPI('none'),
+            },
+          ]}
+        />
       )}
 
       {/* MODULE SUB NAVIGATION */}
@@ -1797,36 +1587,32 @@ export function AccessManagementPage() {
       <div
         role="tablist"
         aria-label="Access Management sections"
-        className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-line scrollbar-none"
+        className="flex items-center gap-1 overflow-x-auto border-b border-line scrollbar-none"
       >
         {visibleTabs.map(tab => {
           const Icon = tab.icon;
+          const active = currentTab === tab.id;
 
           return (
             <button
               key={tab.id}
               type="button"
               role="tab"
-              aria-selected={currentTab === tab.id}
-              onClick={() =>
-                changeTab(tab.id)
-              }
-              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-all ${
-                currentTab === tab.id
-                  ? 'bg-accent/15 text-accent border-accent/50'
-                  : 'bg-surface2/30 text-muted border-line hover:text-ink hover:border-accent/30'
+              aria-selected={active}
+              onClick={() => changeTab(tab.id)}
+              className={`relative flex items-center gap-2 px-3.5 py-2.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors border-b-2 -mb-[1px] ${
+                active
+                  ? 'border-accent text-accent font-semibold'
+                  : 'border-transparent text-muted hover:text-ink'
               }`}
             >
-              <Icon className="w-4 h-4" />
-
+              <Icon className="w-3.5 h-3.5" />
               {tab.label}
-
-              {tab.id === 'requests' &&
-                summary.pending > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-warn/15 text-warn text-[10px] font-bold">
-                    {summary.pending}
-                  </span>
-                )}
+              {tab.id === 'requests' && summary.pending > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-warn/15 text-warn text-[10.5px] font-semibold tabular-nums">
+                  {summary.pending}
+                </span>
+              )}
             </button>
           );
         })}
@@ -1842,19 +1628,36 @@ export function AccessManagementPage() {
           <Card
             id="widget-access"
             data-w="access"
+            noPadding
             title={
               isUsersWithAccessView
                 ? 'Users With Access'
                 : 'Application Access Matrix'
             }
             subText={`${filteredUsers.length} employee accounts · ${displayedApps.length} applications`}
+            action={
+              <div className="flex flex-wrap items-center gap-3 text-[11.5px]">
+                <span className="flex items-center gap-1.5 text-good font-medium">
+                  <span className="w-2 h-2 rounded-full bg-good" />
+                  Granted
+                </span>
+                <span className="flex items-center gap-1.5 text-warn font-medium">
+                  <span className="w-2 h-2 rounded-full bg-warn" />
+                  Requested
+                </span>
+                <span className="flex items-center gap-1.5 text-muted font-medium">
+                  <span className="w-2 h-2 rounded-full bg-line" />
+                  No Access
+                </span>
+              </div>
+            }
           >
 
             {/* SEARCH AND FILTERS */}
 
-            <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-line/60">
+            <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line bg-surface2/40">
 
-              <div className="relative w-full sm:w-60">
+              <div className="relative w-full sm:w-56">
 
                 <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
 
@@ -1866,7 +1669,7 @@ export function AccessManagementPage() {
                   }
                   placeholder="Search employee, ID, email..."
                   aria-label="Search employee access"
-                  className={`${INPUT_CLASS} w-full pl-8 pr-8`}
+                  className="it-input !pl-8 !pr-8"
                 />
 
                 {searchUser && (
@@ -1884,8 +1687,6 @@ export function AccessManagementPage() {
 
               </div>
 
-              {/* DEPARTMENT FILTER */}
-
               <select
                 value={departmentFilter}
                 onChange={event =>
@@ -1894,21 +1695,13 @@ export function AccessManagementPage() {
                 aria-label="Filter department"
                 className={INPUT_CLASS}
               >
-                <option value="All">
-                  All Departments
-                </option>
-
+                <option value="All">All Departments</option>
                 {departments.map(department => (
-                  <option
-                    key={department}
-                    value={department}
-                  >
+                  <option key={department} value={department}>
                     {department}
                   </option>
                 ))}
               </select>
-
-              {/* ROLE FILTER */}
 
               {canReadRoles && (
                 <select
@@ -1919,22 +1712,14 @@ export function AccessManagementPage() {
                   aria-label="Filter assigned role"
                   className={INPUT_CLASS}
                 >
-                  <option value="All">
-                    All Roles
-                  </option>
-
+                  <option value="All">All Roles</option>
                   {roleProfiles.map(role => (
-                    <option
-                      key={role.id}
-                      value={role.id}
-                    >
+                    <option key={role.id} value={role.id}>
                       {role.name}
                     </option>
                   ))}
                 </select>
               )}
-
-              {/* APPLICATION FILTER */}
 
               <select
                 value={applicationFilter}
@@ -1944,21 +1729,13 @@ export function AccessManagementPage() {
                 aria-label="Filter application"
                 className={INPUT_CLASS}
               >
-                <option value="All">
-                  All Applications
-                </option>
-
+                <option value="All">All Applications</option>
                 {SYSTEM_APPS.map(app => (
-                  <option
-                    key={app}
-                    value={app}
-                  >
+                  <option key={app} value={app}>
                     {app}
                   </option>
                 ))}
               </select>
-
-              {/* ACCESS STATUS FILTER */}
 
               <select
                 value={accessFilter}
@@ -1968,52 +1745,25 @@ export function AccessManagementPage() {
                 aria-label="Filter application access status"
                 className={INPUT_CLASS}
               >
-                <option value="All">
-                  All Access Statuses
-                </option>
-
-                <option value="granted">
-                  Granted
-                </option>
-
-                <option value={USERS_WITH_ACCESS}>
-                  Users With Access
-                </option>
-
-                <option value="requested">
-                  Requested
-                </option>
-
-                <option value="none">
-                  No Access
-                </option>
+                <option value="All">All Access Statuses</option>
+                <option value="granted">Granted</option>
+                <option value={USERS_WITH_ACCESS}>Users With Access</option>
+                <option value="requested">Requested</option>
+                <option value="none">No Access</option>
               </select>
-
-              {/* ACCOUNT STATUS FILTER */}
 
               <select
                 value={accountStatusFilter}
                 onChange={event =>
-                  setAccountStatusFilter(
-                    event.target.value
-                  )
+                  setAccountStatusFilter(event.target.value)
                 }
                 aria-label="Filter account status"
                 className={`${INPUT_CLASS} capitalize`}
               >
-                <option value="All">
-                  All Account Statuses
-                </option>
-
+                <option value="All">All Account Statuses</option>
                 {accountStatuses.map(status => (
-                  <option
-                    key={status}
-                    value={status}
-                  >
-                    {
-                      status.charAt(0).toUpperCase() +
-                      status.slice(1)
-                    }
+                  <option key={status} value={status}>
+                    {status.charAt(0).toUpperCase() + status.slice(1)}
                   </option>
                 ))}
               </select>
@@ -2029,136 +1779,70 @@ export function AccessManagementPage() {
 
             </div>
 
-            {/* ACTIVE USERS WITH ACCESS FILTER */}
-
             {isUsersWithAccessView && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/25 bg-accent/5 px-3 py-2">
-
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--accent-soft)] border-b border-line px-4 py-2">
                 <div className="flex items-center gap-2">
                   <IconUsers className="w-4 h-4 text-accent shrink-0" />
-
                   <span className="text-[12px] text-ink">
-                    Showing{' '}
-                    <strong className="text-accent font-data">
-                      {filteredUsers.length}
-                    </strong>
-                    {' '}of{' '}
-                    <strong className="text-accent font-data">
-                      {summary.usersWithAccess}
-                    </strong>
-                    {' '}users with granted application access.
+                    Showing <strong className="text-accent font-data">{filteredUsers.length}</strong> of{' '}
+                    <strong className="text-accent font-data">{summary.usersWithAccess}</strong> users with granted application access.
                   </span>
                 </div>
-
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-accent hover:bg-accent/10"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-accent hover:bg-surface2 cursor-pointer"
                 >
                   <IconX className="w-3.5 h-3.5" />
-
                   Clear Filter
                 </button>
-
               </div>
             )}
-
-            {/* ACCESS LEGEND */}
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-
-              <span className="text-[12px] text-muted">
-                Select an application permission to grant or revoke access.
-              </span>
-
-              <div className="flex flex-wrap items-center gap-3 text-[11px]">
-
-                <span className="flex items-center gap-1.5 text-good">
-                  <span className="w-2 h-2 rounded-full bg-good" />
-
-                  Granted
-                </span>
-
-                <span className="flex items-center gap-1.5 text-warn">
-                  <span className="w-2 h-2 rounded-full bg-warn" />
-
-                  Requested
-                </span>
-
-                <span className="flex items-center gap-1.5 text-muted">
-                  <span className="w-2 h-2 rounded-full bg-line" />
-
-                  No Access
-                </span>
-
-              </div>
-
-            </div>
 
             {/* APPLICATION ACCESS TABLE */}
 
             {filteredUsers.length === 0 ? (
-
-              <EmptyState
-                icon={IconUsers}
-                message={
-                  isUsersWithAccessView
-                    ? 'No users with granted application access match your filters.'
-                    : 'No employee access records match your filters.'
-                }
-                actionLabel="Reset Filters"
-                onAction={resetFilters}
-              />
-
+              <div className="p-4">
+                <EmptyState
+                  icon={IconUsers}
+                  message={
+                    isUsersWithAccessView
+                      ? 'No users with granted application access match your filters.'
+                      : 'No employee access records match your filters.'
+                  }
+                  actionLabel="Reset Filters"
+                  onAction={resetFilters}
+                />
+              </div>
             ) : (
 
-              <div className="overflow-x-auto -mx-1">
+              <div className="overflow-x-auto">
 
-                <table className="w-full min-w-[1150px] text-left border-collapse">
+                <table className="w-full min-w-[1080px] text-left">
 
                   <thead>
-                    <tr className="border-b border-line">
+                    <tr>
 
-                      <th className={HEADER_CLASS}>
-                        Employee / Designation
-                      </th>
-
-                      <th className={HEADER_CLASS}>
-                        Employee ID
-                      </th>
-
-                      <th className={HEADER_CLASS}>
-                        Account Status
-                      </th>
+                      <th className={HEADER_CLASS}>Employee / Designation</th>
+                      <th className={HEADER_CLASS}>Employee ID</th>
+                      <th className={HEADER_CLASS}>Status</th>
 
                       {canReadRoles && (
-                        <th className={HEADER_CLASS}>
-                          Assigned Role
-                        </th>
+                        <th className={HEADER_CLASS}>Assigned Role</th>
                       )}
 
                       {isUsersWithAccessView && (
-                        <th className={`${HEADER_CLASS} text-center`}>
-                          Granted Apps
-                        </th>
+                        <th className={`${HEADER_CLASS} text-center`}>Granted Apps</th>
                       )}
 
                       {displayedApps.map(app => (
-                        <th
-                          key={app}
-                          className={`${HEADER_CLASS} text-center`}
-                        >
+                        <th key={app} className={`${HEADER_CLASS} text-center`}>
                           {app}
                         </th>
                       ))}
 
-                      <th className={HEADER_CLASS}>
-                        Access Preset
-                      </th>
-
-                      <th className={HEADER_CLASS}>
-                        Action
-                      </th>
+                      <th className={HEADER_CLASS}>Access Preset</th>
+                      <th className={`${HEADER_CLASS} text-right`}>Action</th>
 
                     </tr>
                   </thead>
@@ -2172,60 +1856,35 @@ export function AccessManagementPage() {
                       const availablePresets =
                         Object.keys(ROLE_PRESETS)
                           .filter(preset =>
-                            canApplyPreset(
-                              user,
-                              preset
-                            )
+                            canApplyPreset(user, preset)
                           );
 
                       const grantedApps =
-                        getGrantedApplications(
-                          accessMatrix,
-                          user.id
-                        );
+                        getGrantedApplications(accessMatrix, user.id);
 
                       return (
-                        <tr
-                          key={user.id}
-                          className="border-b border-dashed border-line hover:bg-surface2/40 transition-colors"
-                        >
+                        <tr key={user.id}>
 
                           <td className={CELL_CLASS}>
                             <button
                               type="button"
-                              onClick={() =>
-                                openAccessProfile(user.id)
-                              }
+                              onClick={() => openAccessProfile(user.id)}
                               className="flex items-center gap-2.5 text-left cursor-pointer group"
                             >
-
-                              <Avatar
-                                name={user.name}
-                                src={user.avatarUrl}
-                                size={32}
-                              />
-
-                              <div className="flex flex-col min-w-[135px]">
-
+                              <Avatar name={user.name} src={user.avatarUrl} size={28} />
+                              <div className="flex flex-col min-w-[130px]">
                                 <span className="font-semibold text-ink group-hover:text-accent whitespace-nowrap">
                                   {user.name}
                                 </span>
-
-                                <span
-                                  title={user.role}
-                                  className="text-[11px] text-muted max-w-[180px] truncate"
-                                >
+                                <span title={user.role} className="text-[11px] text-muted max-w-[170px] truncate">
                                   {user.role}
                                 </span>
-
                                 {ownAccount && (
-                                  <span className="text-[10px] text-accent">
-                                    Current administrator
+                                  <span className="text-[10.5px] text-accent">
+                                    Current admin
                                   </span>
                                 )}
-
                               </div>
-
                             </button>
                           </td>
 
@@ -2239,12 +1898,7 @@ export function AccessManagementPage() {
 
                           {canReadRoles && (
                             <td className={`${CELL_CLASS} text-muted whitespace-nowrap`}>
-                              {
-                                roleNameMap[
-                                  user.adminRoleId ||
-                                  'ROLE-006'
-                                ] || 'Unassigned'
-                              }
+                              {roleNameMap[user.adminRoleId || 'ROLE-006'] || 'Unassigned'}
                             </td>
                           )}
 
@@ -2252,50 +1906,27 @@ export function AccessManagementPage() {
                             <td className={`${CELL_CLASS} text-center`}>
                               <span
                                 title={grantedApps.join(', ')}
-                                className="inline-flex items-center justify-center gap-1 rounded-lg border border-good/25 bg-good/10 px-2.5 py-1.5 text-[12px] font-semibold text-good whitespace-nowrap"
+                                className="inline-flex items-center justify-center gap-1 rounded-[var(--radius-sm)] border border-good/25 bg-good/10 px-2 py-1 text-[11.5px] font-semibold text-good whitespace-nowrap tabular-nums"
                               >
                                 <IconCheck className="w-3.5 h-3.5" />
-
                                 {grantedApps.length}/{SYSTEM_APPS.length}
                               </span>
                             </td>
                           )}
 
                           {displayedApps.map(app => {
-                            const status =
-                              getAccessStatus(
-                                accessMatrix,
-                                user.id,
-                                app
-                              );
-
-                            const canChange =
-                              canChangeApplication(
-                                user,
-                                app
-                              );
-
-                            const actionLabel =
-                              status === 'granted'
-                                ? 'Revoke'
-                                : 'Grant';
+                            const status = getAccessStatus(accessMatrix, user.id, app);
+                            const canChange = canChangeApplication(user, app);
+                            const actionLabel = status === 'granted' ? 'Revoke' : 'Grant';
 
                             return (
-                              <td
-                                key={app}
-                                className={`${CELL_CLASS} text-center`}
-                              >
+                              <td key={app} className={`${CELL_CLASS} text-center`}>
                                 <AccessButton
                                   compact
                                   status={status}
                                   disabled={!canChange}
                                   title={`${actionLabel} ${app} access for ${user.name}. Current status: ${ACCESS_STYLES[status].label}`}
-                                  onClick={() =>
-                                    handleApplicationAccess(
-                                      user,
-                                      app
-                                    )
-                                  }
+                                  onClick={() => handleApplicationAccess(user, app)}
                                 />
                               </td>
                             );
@@ -2308,38 +1939,26 @@ export function AccessManagementPage() {
                               aria-label={`Apply preset for ${user.name}`}
                               onChange={event => {
                                 if (event.target.value) {
-                                  handleRolePreset(
-                                    user,
-                                    event.target.value
-                                  );
+                                  handleRolePreset(user, event.target.value);
                                 }
                               }}
-                              className={`${INPUT_CLASS} min-w-[130px]`}
+                              className={`${INPUT_CLASS} !h-8 min-w-[125px]`}
                             >
-                              <option value="">
-                                Apply Preset
-                              </option>
-
+                              <option value="">Apply Preset</option>
                               {availablePresets.map(preset => (
-                                <option
-                                  key={preset}
-                                  value={preset}
-                                >
-                                  {preset === 'RevokeAll'
-                                    ? 'Revoke All'
-                                    : preset}
+                                <option key={preset} value={preset}>
+                                  {preset === 'RevokeAll' ? 'Revoke All' : preset}
                                 </option>
                               ))}
                             </select>
                           </td>
 
-                          <td className={CELL_CLASS}>
+                          <td className={`${CELL_CLASS} text-right`}>
                             <Button
                               variant="secondary"
                               size="sm"
-                              onClick={() =>
-                                openAccessProfile(user.id)
-                              }
+                              className="!h-7 !px-2.5 !text-[11.5px]"
+                              onClick={() => openAccessProfile(user.id)}
                               ariaLabel={`View access profile for ${user.name}`}
                             >
                               View
@@ -2358,13 +1977,16 @@ export function AccessManagementPage() {
 
             )}
 
-            <Pagination
-              page={currentPage}
-              pageSize={pageSize}
-              total={filteredUsers.length}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
+            <div className="px-4 pb-3">
+              <Pagination
+                page={currentPage}
+                pageSize={pageSize}
+                total={filteredUsers.length}
+                label="accounts"
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
 
           </Card>
         )}
@@ -2377,104 +1999,93 @@ export function AccessManagementPage() {
         canViewRequests && (
           <>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-
-              {[
+            <MetricStrip
+              items={[
                 {
                   id: 'All',
                   label: 'Total Requests',
-                  count: pendingRequests.length,
+                  value: pendingRequests.length,
+                  detail: 'All recorded requests',
                   icon: IconKey,
-                  color: 'text-accent',
+                  tone: 'accent',
+                  selected: requestStatusFilter === 'All',
+                  onClick: () => {
+                    setRequestStatusFilter('All');
+                    setRequestPage(1);
+                  },
                 },
                 {
                   id: 'pending',
                   label: 'Pending',
-                  count: summary.pending,
+                  value: summary.pending,
+                  detail: 'Awaiting review',
                   icon: IconClock,
-                  color: 'text-warn',
+                  tone: 'warn',
+                  selected: requestStatusFilter === 'pending',
+                  onClick: () => {
+                    setRequestStatusFilter('pending');
+                    setRequestPage(1);
+                  },
                 },
                 {
                   id: 'approved',
                   label: 'Approved',
-                  count: summary.approved,
+                  value: summary.approved,
+                  detail: 'Access granted',
                   icon: IconCheck,
-                  color: 'text-good',
+                  tone: 'good',
+                  selected: requestStatusFilter === 'approved',
+                  onClick: () => {
+                    setRequestStatusFilter('approved');
+                    setRequestPage(1);
+                  },
                 },
                 {
                   id: 'rejected',
                   label: 'Rejected',
-                  count: summary.rejected,
+                  value: summary.rejected,
+                  detail: 'Access denied',
                   icon: IconX,
-                  color: 'text-bad',
-                },
-              ].map(item => (
-                <AccessKPI
-                  key={item.id}
-                  label={item.label}
-                  value={item.count}
-                  description="Click to filter requests"
-                  icon={item.icon}
-                  color={item.color}
-                  selected={
-                    requestStatusFilter === item.id
-                  }
-                  onClick={() => {
-                    setRequestStatusFilter(item.id);
+                  tone: 'bad',
+                  selected: requestStatusFilter === 'rejected',
+                  onClick: () => {
+                    setRequestStatusFilter('rejected');
                     setRequestPage(1);
-                  }}
-                />
-              ))}
-
-            </div>
+                  },
+                },
+              ]}
+            />
 
             <Card
+              noPadding
               title="Application Access Requests"
               subText="Review employee requests and maintain approval history."
             >
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line bg-surface2/40">
 
                 <div className="relative w-full sm:w-64">
-
                   <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted" />
-
                   <input
                     type="text"
                     value={requestSearch}
-                    onChange={event =>
-                      setRequestSearch(event.target.value)
-                    }
+                    onChange={event => setRequestSearch(event.target.value)}
                     placeholder="Search employee or application..."
                     aria-label="Search access requests"
-                    className={`${INPUT_CLASS} w-full pl-8`}
+                    className="it-input !pl-8"
                   />
-
                 </div>
 
                 <select
                   value={requestStatusFilter}
-                  onChange={event =>
-                    setRequestStatusFilter(event.target.value)
-                  }
+                  onChange={event => setRequestStatusFilter(event.target.value)}
                   aria-label="Filter request status"
                   className={INPUT_CLASS}
                 >
-                  <option value="All">
-                    All Requests
-                  </option>
-
-                  <option value="pending">
-                    Pending
-                  </option>
-
-                  <option value="approved">
-                    Approved
-                  </option>
-
-                  <option value="rejected">
-                    Rejected
-                  </option>
+                  <option value="All">All Requests</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
                 </select>
 
                 <Button
@@ -2493,26 +2104,25 @@ export function AccessManagementPage() {
               </div>
 
               {!filteredRequests.length ? (
-
-                <EmptyState
-                  icon={IconClock}
-                  message="No access requests match the selected filters."
-                  actionLabel="View All Requests"
-                  onAction={() => {
-                    setRequestStatusFilter('All');
-                    setRequestSearch('');
-                  }}
-                />
-
+                <div className="p-4">
+                  <EmptyState
+                    icon={IconClock}
+                    message="No access requests match the selected filters."
+                    actionLabel="View All Requests"
+                    onAction={() => {
+                      setRequestStatusFilter('All');
+                      setRequestSearch('');
+                    }}
+                  />
+                </div>
               ) : (
 
                 <div className="overflow-x-auto">
 
-                  <table className="w-full min-w-[1000px] text-left border-collapse">
+                  <table className="w-full min-w-[920px] text-left">
 
                     <thead>
-                      <tr className="border-b border-line">
-
+                      <tr>
                         {[
                           'Request ID',
                           'Employee',
@@ -2522,14 +2132,10 @@ export function AccessManagementPage() {
                           'Status',
                           'Actions',
                         ].map(label => (
-                          <th
-                            key={label}
-                            className={HEADER_CLASS}
-                          >
+                          <th key={label} className={HEADER_CLASS}>
                             {label}
                           </th>
                         ))}
-
                       </tr>
                     </thead>
 
@@ -2537,26 +2143,14 @@ export function AccessManagementPage() {
 
                       {paginatedRequests.map(request => {
                         const user = users.find(
-                          item =>
-                            item.id === request.userId
+                          item => item.id === request.userId
                         );
-
-                        const pending =
-                          isPendingRequest(request);
-
-                        const ownRequest =
-                          isCurrentAdministrator(user);
-
-                        const displayName =
-                          user?.name ||
-                          request.userName ||
-                          'Employee';
+                        const pending = isPendingRequest(request);
+                        const ownRequest = isCurrentAdministrator(user);
+                        const displayName = user?.name || request.userName || 'Employee';
 
                         return (
-                          <tr
-                            key={request.id}
-                            className="border-b border-dashed border-line hover:bg-surface2/40 transition-colors"
-                          >
+                          <tr key={request.id}>
 
                             <td className={`${CELL_CLASS} font-data text-accent whitespace-nowrap`}>
                               {request.id}
@@ -2564,28 +2158,15 @@ export function AccessManagementPage() {
 
                             <td className={CELL_CLASS}>
                               <div className="flex items-center gap-2.5">
-
-                                <Avatar
-                                  name={displayName}
-                                  size={30}
-                                />
-
+                                <Avatar name={displayName} size={28} />
                                 <div className="flex flex-col">
-
                                   <span className="text-ink font-semibold whitespace-nowrap">
                                     {displayName}
                                   </span>
-
                                   <span className="text-[11px] text-muted">
-                                    {
-                                      user?.employeeId ||
-                                      request.userRole ||
-                                      'Employee'
-                                    }
+                                    {user?.employeeId || request.userRole || 'Employee'}
                                   </span>
-
                                 </div>
-
                               </div>
                             </td>
 
@@ -2594,11 +2175,7 @@ export function AccessManagementPage() {
                             </td>
 
                             <td className={`${CELL_CLASS} text-muted whitespace-nowrap`}>
-                              {
-                                request.requestedDate ||
-                                request.time ||
-                                '—'
-                              }
+                              {request.requestedDate || request.time || '—'}
                             </td>
 
                             <td className={CELL_CLASS}>
@@ -2612,25 +2189,17 @@ export function AccessManagementPage() {
 
                             <td className={CELL_CLASS}>
                               <StatusPill
-                                status={
-                                  pending
-                                    ? 'pending'
-                                    : request.status
-                                }
+                                status={pending ? 'pending' : request.status}
                               />
                             </td>
 
                             <td className={CELL_CLASS}>
                               <div className="flex items-center gap-1.5 whitespace-nowrap">
-
                                 <Button
                                   variant="secondary"
                                   size="sm"
-                                  onClick={() =>
-                                    setSelectedRequestId(
-                                      request.id
-                                    )
-                                  }
+                                  className="!h-7 !px-2.5 !text-[11.5px]"
+                                  onClick={() => setSelectedRequestId(request.id)}
                                 >
                                   View
                                 </Button>
@@ -2639,21 +2208,16 @@ export function AccessManagementPage() {
                                   canUpdateSecurity &&
                                   !ownRequest && (
                                     <>
-
                                       <Button
                                         variant="primary"
                                         size="sm"
+                                        className="!h-7 !px-2.5 !text-[11.5px]"
                                         disabled={
                                           !isEligibleUser(user) ||
-                                          !SYSTEM_APPS.includes(
-                                            request.app
-                                          )
+                                          !SYSTEM_APPS.includes(request.app)
                                         }
                                         onClick={() =>
-                                          handleRequestDecision(
-                                            request,
-                                            'approve'
-                                          )
+                                          handleRequestDecision(request, 'approve')
                                         }
                                       >
                                         Approve
@@ -2662,19 +2226,15 @@ export function AccessManagementPage() {
                                       <Button
                                         variant="danger"
                                         size="sm"
+                                        className="!h-7 !px-2.5 !text-[11.5px]"
                                         onClick={() =>
-                                          handleRequestDecision(
-                                            request,
-                                            'reject'
-                                          )
+                                          handleRequestDecision(request, 'reject')
                                         }
                                       >
                                         Reject
                                       </Button>
-
                                     </>
                                   )}
-
                               </div>
                             </td>
 
@@ -2690,13 +2250,16 @@ export function AccessManagementPage() {
 
               )}
 
-              <Pagination
-                page={currentRequestPage}
-                pageSize={requestPageSize}
-                total={filteredRequests.length}
-                onPageChange={setRequestPage}
-                onPageSizeChange={setRequestPageSize}
-              />
+              <div className="px-4 pb-3">
+                <Pagination
+                  page={currentRequestPage}
+                  pageSize={requestPageSize}
+                  total={filteredRequests.length}
+                  label="requests"
+                  onPageChange={setRequestPage}
+                  onPageSizeChange={setRequestPageSize}
+                />
+              </div>
 
             </Card>
 
@@ -2714,67 +2277,54 @@ export function AccessManagementPage() {
             <RolePermissionsDashboard />
 
             <Card
+              noPadding
               title="IT Administrator Permission Reference"
               subText="Reference policies for administrative responsibilities and operational boundaries."
             >
 
               <div className="overflow-x-auto">
 
-                <table className="w-full min-w-[650px] text-left border-collapse">
+                <table className="w-full min-w-[650px] text-left">
 
                   <thead>
-                    <tr className="border-b border-line">
-
+                    <tr>
                       {[
                         'Action',
                         'Operational Scope',
                         'Category',
                         'Reference Permission',
                       ].map(label => (
-                        <th
-                          key={label}
-                          className={HEADER_CLASS}
-                        >
+                        <th key={label} className={HEADER_CLASS}>
                           {label}
                         </th>
                       ))}
-
                     </tr>
                   </thead>
 
                   <tbody>
                     {IT_ADMIN_ROLE_PERMISSIONS.map((item, index) => (
-                      <tr
-                        key={item.id || index}
-                        className="border-b border-dashed border-line hover:bg-surface2/40 transition-colors"
-                      >
-
+                      <tr key={item.id || index}>
                         <td className={`${CELL_CLASS} text-ink font-semibold`}>
                           {item.action}
                         </td>
-
                         <td className={`${CELL_CLASS} text-muted`}>
                           {item.description}
                         </td>
-
                         <td className={`${CELL_CLASS} text-muted`}>
                           {item.category}
                         </td>
-
                         <td className={CELL_CLASS}>
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${
+                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11px] font-semibold ${
                             item.permission === 'Allow'
                               ? 'bg-good/10 text-good border-good/30'
                               : 'bg-bad/10 text-bad border-bad/30'
                           }`}>
                             {item.permission === 'Allow'
-                              ? <IconCheck className="w-3.5 h-3.5" />
-                              : <IconShield className="w-3.5 h-3.5" />}
-
+                              ? <IconCheck className="w-3 h-3" />
+                              : <IconShield className="w-3 h-3" />}
                             {item.permission}
                           </span>
                         </td>
-
                       </tr>
                     ))}
                   </tbody>
@@ -2783,11 +2333,9 @@ export function AccessManagementPage() {
 
               </div>
 
-              <p className="text-[11px] text-muted">
-                This reference table is informational.
-                Actual frontend role permissions are managed
-                through the role profiles above.
-              </p>
+              <div className="px-4 py-2.5 border-t border-line bg-surface2/40 text-[11.5px] text-muted">
+                This reference table is informational. Actual frontend role permissions are managed through the role profiles above.
+              </div>
 
             </Card>
 
@@ -2801,242 +2349,150 @@ export function AccessManagementPage() {
       {currentTab === 'mfa' &&
         canReadSecurity && (
 
-          <Card
-            title="Authentication Policies"
-            subText="Manage recorded multi-factor authentication and session configuration."
-            action={
-              canExport ? (
-                <Button
-                  variant="secondary"
-                  icon={IconDownload}
-                  size="sm"
-                  onClick={exportAuthenticationPolicies}
-                >
-                  Export Configuration
-                </Button>
-              ) : null
-            }
-          >
+          <div className="flex flex-col gap-4">
 
-            {/* MFA KPI CARDS */}
+            <MetricStrip
+              items={[
+                {
+                  label: 'Configured Policies',
+                  value: MFA_SETTINGS.filter(s => typeof mfaPolicies[s.key] === 'boolean').length,
+                  detail: 'Active policy controls',
+                  tone: 'accent',
+                },
+                {
+                  label: 'Enabled Policies',
+                  value: MFA_SETTINGS.filter(s => mfaPolicies[s.key] === true).length,
+                  detail: 'Enforced in config',
+                  tone: 'good',
+                },
+                {
+                  label: 'Disabled Policies',
+                  value: MFA_SETTINGS.filter(s => mfaPolicies[s.key] === false).length,
+                  detail: 'Inactive controls',
+                  tone: 'warn',
+                },
+                {
+                  label: 'Session Timeout',
+                  value: mfaPolicies.sessionTimeoutHours ? `${mfaPolicies.sessionTimeoutHours}h` : '—',
+                  detail: 'Max session window',
+                  tone: 'default',
+                },
+              ]}
+            />
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-
-              <div className="p-3 rounded-xl border border-line bg-surface2/40">
-
-                <span className="text-[11px] text-muted uppercase font-semibold">
-                  Configured Policies
-                </span>
-
-                <div className="font-display font-bold text-[25px] text-accent mt-1">
-                  {MFA_SETTINGS.filter(
-                    setting =>
-                      typeof mfaPolicies[setting.key] ===
-                      'boolean'
-                  ).length}
-                </div>
-
-              </div>
-
-              <div className="p-3 rounded-xl border border-line bg-surface2/40">
-
-                <span className="text-[11px] text-muted uppercase font-semibold">
-                  Enabled Policies
-                </span>
-
-                <div className="font-display font-bold text-[25px] text-good mt-1">
-                  {MFA_SETTINGS.filter(
-                    setting =>
-                      mfaPolicies[setting.key] === true
-                  ).length}
-                </div>
-
-              </div>
-
-              <div className="p-3 rounded-xl border border-line bg-surface2/40">
-
-                <span className="text-[11px] text-muted uppercase font-semibold">
-                  Disabled Policies
-                </span>
-
-                <div className="font-display font-bold text-[25px] text-warn mt-1">
-                  {MFA_SETTINGS.filter(
-                    setting =>
-                      mfaPolicies[setting.key] === false
-                  ).length}
-                </div>
-
-              </div>
-
-              <div className="p-3 rounded-xl border border-line bg-surface2/40">
-
-                <span className="text-[11px] text-muted uppercase font-semibold">
-                  Session Timeout
-                </span>
-
-                <div className="font-display font-bold text-[25px] text-ink mt-1">
-                  {
-                    mfaPolicies.sessionTimeoutHours
-                      ? `${mfaPolicies.sessionTimeoutHours}h`
-                      : '—'
-                  }
-                </div>
-
-              </div>
-
-            </div>
-
-            {/* MFA SETTINGS */}
-
-            <div className="flex flex-col gap-3">
-
-              {MFA_SETTINGS.map(setting => {
-                const enabled =
-                  mfaPolicies[setting.key] === true;
-
-                return (
-                  <div
-                    key={setting.key}
-                    className="flex items-center justify-between gap-4 p-4 rounded-xl border border-line bg-surface2/30"
+            <Card
+              noPadding
+              title="Authentication Policies"
+              subText="Manage recorded multi-factor authentication and session configuration."
+              action={
+                canExport ? (
+                  <Button
+                    variant="secondary"
+                    icon={IconDownload}
+                    size="sm"
+                    onClick={exportAuthenticationPolicies}
                   >
+                    Export Configuration
+                  </Button>
+                ) : null
+              }
+            >
 
-                    <div className="flex items-start gap-3">
+              <div className="flex flex-col divide-y divide-line">
 
-                      <div className="p-2 rounded-lg bg-accent/10 text-accent">
-                        <IconShield className="w-4 h-4" />
+                {MFA_SETTINGS.map(setting => {
+                  const enabled = mfaPolicies[setting.key] === true;
+
+                  return (
+                    <div
+                      key={setting.key}
+                      className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-surface2/40 transition-colors"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-accent mt-0.5">
+                          <IconShield className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-ink text-[13px]">
+                            {setting.label}
+                          </h3>
+                          <p className="text-[12px] text-muted mt-0.5">
+                            {setting.description}
+                          </p>
+                        </div>
                       </div>
 
-                      <div>
-                        <h3 className="font-semibold text-ink text-[13px]">
-                          {setting.label}
-                        </h3>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className={`text-[11.5px] font-semibold ${enabled ? 'text-good' : 'text-muted'}`}>
+                          {enabled ? 'Enabled' : 'Disabled'}
+                        </span>
 
-                        <p className="text-[12px] text-muted mt-1">
-                          {setting.description}
-                        </p>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={setting.label}
+                          disabled={!canUpdateMFA}
+                          onClick={() => handleMfaPolicyChange(setting.key, !enabled)}
+                          className={`relative w-10 h-5 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                            enabled
+                              ? 'bg-accent'
+                              : 'bg-surface2 border border-line'
+                          }`}
+                        >
+                          <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform shadow-sm ${
+                            enabled ? 'translate-x-5' : 'translate-x-0'
+                          }`} />
+                        </button>
                       </div>
-
                     </div>
+                  );
+                })}
 
-                    <div className="flex items-center gap-2 shrink-0">
-
-                      <span className={`text-[11px] font-semibold ${
-                        enabled
-                          ? 'text-good'
-                          : 'text-muted'
-                      }`}>
-                        {enabled
-                          ? 'Enabled'
-                          : 'Disabled'}
-                      </span>
-
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={enabled}
-                        aria-label={setting.label}
-                        disabled={!canUpdateMFA}
-                        onClick={() =>
-                          handleMfaPolicyChange(
-                            setting.key,
-                            !enabled
-                          )
-                        }
-                        className={`relative w-10 h-5 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
-                          enabled
-                            ? 'bg-accent'
-                            : 'bg-surface2 border border-line'
-                        }`}
-                      >
-                        <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                          enabled
-                            ? 'translate-x-5'
-                            : 'translate-x-0'
-                        }`} />
-                      </button>
-
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-accent">
+                      <IconClock className="w-4 h-4" />
                     </div>
-
-                  </div>
-                );
-              })}
-
-              {/* SESSION TIMEOUT */}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-line bg-surface2/30">
-
-                <div className="flex items-center gap-3">
-
-                  <div className="p-2 rounded-lg bg-accent/10 text-accent">
-                    <IconClock className="w-4 h-4" />
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-ink">
+                        Session Timeout
+                      </h3>
+                      <p className="text-[12px] text-muted mt-0.5">
+                        Configure the recorded maximum session duration.
+                      </p>
+                    </div>
                   </div>
 
-                  <div>
-                    <h3 className="text-[13px] font-semibold text-ink">
-                      Session Timeout
-                    </h3>
-
-                    <p className="text-[12px] text-muted mt-1">
-                      Configure the recorded maximum session duration.
-                    </p>
-                  </div>
-
+                  <select
+                    value={mfaPolicies.sessionTimeoutHours ?? ''}
+                    disabled={!canUpdateMFA}
+                    aria-label="Session timeout duration"
+                    onChange={event =>
+                      handleMfaPolicyChange('sessionTimeoutHours', Number(event.target.value))
+                    }
+                    className={`${INPUT_CLASS} min-w-[140px]`}
+                  >
+                    <option value="" disabled>Select duration</option>
+                    {uniqueValues([1, 2, 4, 8, 12, 24, mfaPolicies.sessionTimeoutHours])
+                      .sort((a, b) => Number(a) - Number(b))
+                      .map(hours => (
+                        <option key={hours} value={hours}>
+                          {hours} {Number(hours) === 1 ? 'Hour' : 'Hours'}
+                        </option>
+                      ))}
+                  </select>
                 </div>
-
-                <select
-                  value={
-                    mfaPolicies.sessionTimeoutHours ?? ''
-                  }
-                  disabled={!canUpdateMFA}
-                  aria-label="Session timeout duration"
-                  onChange={event =>
-                    handleMfaPolicyChange(
-                      'sessionTimeoutHours',
-                      Number(event.target.value)
-                    )
-                  }
-                  className={`${INPUT_CLASS} min-w-[140px]`}
-                >
-                  <option value="" disabled>
-                    Select duration
-                  </option>
-
-                  {uniqueValues([
-                    1,
-                    2,
-                    4,
-                    8,
-                    12,
-                    24,
-                    mfaPolicies.sessionTimeoutHours,
-                  ])
-                    .sort((a, b) =>
-                      Number(a) - Number(b)
-                    )
-                    .map(hours => (
-                      <option
-                        key={hours}
-                        value={hours}
-                      >
-                        {hours}{' '}
-                        {Number(hours) === 1
-                          ? 'Hour'
-                          : 'Hours'}
-                      </option>
-                    ))}
-                </select>
 
               </div>
 
-            </div>
+              <div className="px-4 py-2.5 border-t border-line bg-surface2/40 text-[11.5px] text-muted">
+                These settings update the local policy configuration. Actual MFA enforcement, identity-provider synchronization and session expiration require a backend integration.
+              </div>
 
-            <div className="p-3 rounded-lg border border-line bg-surface2/30 text-[12px] text-muted">
-              These settings update the local policy configuration.
-              Actual MFA enforcement, identity-provider synchronization
-              and session expiration require a backend integration.
-            </div>
+            </Card>
 
-          </Card>
+          </div>
         )}
 
       {/* =====================================================

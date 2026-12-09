@@ -28,13 +28,13 @@ const HISTORY_EVENT =
   'it-admin:open-attendance-history';
 
 const INPUT_CLASS =
-  'w-full min-w-0 rounded-lg border border-line bg-surface2/60 px-3 py-2 text-[13px] text-ink placeholder:text-muted focus:outline-none focus:border-accent transition-colors';
+  'it-input';
 
 const SECONDARY_BUTTON =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface2/50 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-surface2 disabled:opacity-40 disabled:cursor-not-allowed';
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-surface2 px-3 text-[12px] font-medium text-ink transition-colors hover:border-[var(--line-strong)] hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 
 const PRIMARY_BUTTON =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-on-accent transition-colors hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed';
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 text-[12px] font-semibold text-on-accent transition-colors hover:brightness-105 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 
 // ============================================================
 // PROFILE ICONS
@@ -322,13 +322,13 @@ function ProfileMenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
+      className={`flex w-full items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-left text-[12.5px] font-medium transition-colors cursor-pointer ${
         danger
           ? 'text-bad hover:bg-bad/10'
           : 'text-muted hover:bg-surface2 hover:text-ink'
       }`}
     >
-      <Icon className="w-4 h-4 shrink-0 text-muted/80" />
+      <Icon className="w-3.5 h-3.5 shrink-0 text-muted" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
     </button>
   );
@@ -2418,10 +2418,10 @@ function ProfileDropdownContent({
             ? `${profileName} · ${profileRole}`
             : 'Sign In'
         }
-        className={`group flex shrink-0 items-center justify-center w-8 h-8 sm:w-9 sm:h-9 p-0 rounded-full border transition-all cursor-pointer focus-visible:outline-accent ${
+        className={`group flex shrink-0 items-center justify-center w-8 h-8 p-0 rounded-[var(--radius-sm)] border transition-colors cursor-pointer focus-visible:outline-accent ${
           isOpen
-            ? 'border-accent ring-2 ring-accent/30'
-            : 'border-transparent hover:border-line hover:bg-surface2'
+            ? 'border-accent bg-[var(--accent-soft)]'
+            : 'border-line bg-surface hover:border-[var(--line-strong)] hover:bg-surface2'
         }`}
       >
 
@@ -2434,7 +2434,7 @@ function ProfileDropdownContent({
                 ? profileAvatar
                 : null
             }
-            size={32}
+            size={26}
           />
         </div>
 
@@ -2452,41 +2452,40 @@ function ProfileDropdownContent({
           role="menu"
           aria-labelledby="profile-menu-button"
           style={{
-            borderRadius: 'var(--radius, 22px)',
-            boxShadow: 'var(--card-shadow)',
-            backdropFilter: 'var(--blur)',
-            WebkitBackdropFilter: 'var(--blur)',
+            backgroundColor: 'var(--panel-bg)',
+            borderRadius: 'var(--radius-lg)',
+            boxShadow: 'var(--panel-shadow)',
           }}
-          className="absolute right-0 top-12 z-50 w-[256px] max-w-[calc(100vw-24px)] p-2.5 bg-card-bg border border-line shadow-2xl flex flex-col gap-1 text-ink text-left animate-in fade-in zoom-in-95 duration-150"
+          className="absolute right-0 top-10 z-50 w-[256px] max-w-[calc(100vw-24px)] p-2 border border-line flex flex-col gap-1 text-ink text-left"
         >
 
           {hasActiveSession ? (
 
             <>
 
-              {/* Top User Pill Card */}
+              {/* Top User Summary */}
 
-              <div className="flex items-center gap-3 px-3 py-2 rounded-full bg-surface2/50 border border-line/70 select-none">
+              <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-sm)] bg-surface2 border border-line select-none">
 
                 <div className="relative shrink-0">
 
                   <ProfileAvatar
                     name={profileName}
                     src={profileAvatar}
-                    size={36}
+                    size={32}
                   />
 
                 </div>
 
                 <div className="flex flex-col min-w-0 leading-tight">
 
-                  <span className="font-display font-bold text-[13.5px] text-ink truncate">
+                  <span className="font-display font-semibold text-[13px] text-ink truncate">
 
                     {displayName}
 
                   </span>
 
-                  <span className="text-[11.5px] text-muted truncate mt-0.5 font-normal">
+                  <span className="text-[11px] text-muted truncate mt-0.5 font-normal">
 
                     {profileRole}
 
@@ -2563,21 +2562,21 @@ function ProfileDropdownContent({
 
               </div>
 
-              {/* Dashed Divider */}
+              {/* Divider */}
 
-              <div className="my-1 border-t border-dashed border-line/60" />
+              <div className="my-1 border-t border-line" />
 
-              {/* Sign Out Pill */}
+              {/* Sign Out */}
 
               <button
                 type="button"
                 role="menuitem"
                 data-testid="sign-out-button"
                 onClick={handleSignOut}
-                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full border border-line/70 text-[13px] font-medium text-bad hover:bg-bad/10 hover:border-bad/60 transition-all text-center mt-0.5 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-[var(--radius-sm)] border border-line text-[12.5px] font-medium text-bad hover:bg-bad/10 hover:border-bad/40 transition-colors text-center cursor-pointer"
               >
 
-                <IconLogOut className="w-4 h-4 shrink-0" />
+                <IconLogOut className="w-3.5 h-3.5 shrink-0" />
 
                 <span>Sign out</span>
 
