@@ -12,7 +12,7 @@ from app.core.config import settings
 
 class Base(DeclarativeBase):
     """Declarative base shared across all HRMS SQLAlchemy ORM models."""
-
+    pass
 
 def build_engine(database_url: str | None = None, db_ssl: bool | None = None):
     target_url = database_url or settings.sqlalchemy_database_url

@@ -10,9 +10,10 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    String,
     Text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
@@ -23,6 +24,7 @@ def utc_now_str() -> str:
 
 class Employee(Base):
     __tablename__ = "employees"
+    __table_args__ = {"schema": "core"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -39,14 +41,26 @@ class Employee(Base):
     joining_date: Mapped[str | None] = mapped_column(Text, nullable=True)
     profile_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
-
+    organization_id: Mapped[str | None] = mapped_column(
+        String,
+        ForeignKey("core.organizations.id"),
+        nullable=True,
+    )
+    organization: Mapped["Organization | None"] = relationship(
+        "Organization",
+        back_populates="employees",
+    )
 
 class UserAccount(Base):
     __tablename__ = "users"
+    __table_args__ = {"schema": "core"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(
-        Text, ForeignKey("employees.id", ondelete="CASCADE"), unique=True, nullable=False
+        Text,
+        ForeignKey("core.employees.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
     )
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
@@ -55,9 +69,9 @@ class UserAccount(Base):
     failed_face_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_locked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
-
 class Department(Base):
     __tablename__ = "departments"
+    __table_args__ = {"schema": "core"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -177,11 +191,12 @@ class EmployeeAccessAction(Base):
         Index("idx_access_actions_status", "record_status"),
         Index("idx_access_actions_dates", "employee_id", "start_date", "end_date"),
         Index("idx_access_actions_type", "action_type"),
+        {"schema": "operations"},
     )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(
-        Text, ForeignKey("employees.id", ondelete="RESTRICT"), nullable=False
+        Text, ForeignKey("core.employees.id", ondelete="RESTRICT"), nullable=False
     )
     action_type: Mapped[str] = mapped_column(Text, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
@@ -227,7 +242,9 @@ class EmployeeAccessRequest(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     action_id: Mapped[str] = mapped_column(
-        Text, ForeignKey("employee_access_actions.id", ondelete="RESTRICT"), nullable=False
+        Text,
+        ForeignKey("operations.employee_access_actions.id", ondelete="RESTRICT"),
+        nullable=False,
     )
     request_type: Mapped[str] = mapped_column(Text, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
@@ -251,10 +268,16 @@ class EmployeeAccessRequest(Base):
 
 class Organization(Base):
     __tablename__ = "organizations"
+    __table_args__ = {"schema": "core"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    tagline: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise IT Services")
+    tenant_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("core.tenants.id"),
+        unique=True,
+        nullable=False,
+    )
     domain: Mapped[str | None] = mapped_column(Text, nullable=True)
     plan_name: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise")
     status: Mapped[str] = mapped_column(Text, nullable=False, default="ACTIVE")
@@ -262,7 +285,15 @@ class Organization(Base):
     config_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
-
+    tenant: Mapped["TenantRecord"] = relationship(
+        "TenantRecord",
+        back_populates="organization",
+        uselist=False,
+    )
+    employees: Mapped[list["Employee"]] = relationship(
+        "Employee",
+        back_populates="organization",
+    )
 
 class JobPosting(Base):
     __tablename__ = "job_postings"
@@ -332,9 +363,9 @@ class RolePermission(Base):
     updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
-
 class TenantRecord(Base):
     __tablename__ = "tenants"
+    __table_args__ = {"schema": "core"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -345,6 +376,11 @@ class TenantRecord(Base):
     theme_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     modules_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    organization: Mapped["Organization | None"] = relationship(
+        "Organization",
+        back_populates="tenant",
+        uselist=False,
+    )
 
 
 class Shift(Base):
