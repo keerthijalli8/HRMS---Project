@@ -37,9 +37,9 @@ class Settings:
         self.port: int = int(os.getenv("PORT", "5006"))
         self.env: str = os.getenv("NODE_ENV", os.getenv("APP_ENV", "development"))
         self.cors_origin_raw: str = os.getenv("CORS_ORIGIN", "*").strip()
-        self.jwt_secret: str = (
-            os.getenv("JWT_SECRET", "hrms_super_secure_jwt_secret_token_2026_key").strip()
-        )
+        self.jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
+        if not self.jwt_secret:
+            raise RuntimeError("JWT_SECRET must be set in the environment.")
         raw_db_url = os.getenv("DATABASE_URL", "").strip()
         sqlite_rel = os.getenv("SQLITE_FALLBACK_PATH", "./data/hrms_dashboards.sqlite")
         self.sqlite_fallback_path: Path = (BACKEND_ROOT / sqlite_rel).resolve()

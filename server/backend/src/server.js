@@ -8,8 +8,6 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import config from './config/index.js';
 import { getDb, closeDb } from './db/connection.js';
-import { runMigrations } from './db/migrations.js';
-import { seedDatabase } from './db/seed.js';
 import { getServerTime } from './utils/serverTime.js';
 
 // Routes
@@ -23,14 +21,6 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../../');
 
 const app = express();
-
-// Initialize database schema and default seeds
-try {
-  await runMigrations();
-  await seedDatabase();
-} catch (err) {
-  console.error('Database initialization error:', err);
-}
 
 // Middleware
 app.use(cors({

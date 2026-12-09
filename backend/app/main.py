@@ -2,38 +2,24 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
-from app.core.database import init_db
 from app.core.live_sync import infer_topics_from_path, live_sync_broker
 from app.core.security import AppError
-from app.db.seed import seed_database
 from app.routers.compat_hrms import router as compat_hrms_router
 from app.routers.compat_state import router as compat_state_router
 from app.routers.v1 import router as v1_router
 
 
 def create_app() -> FastAPI:
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI):
-        try:
-            init_db()
-            seed_database()
-        except Exception as exc:
-            print(f"HRMS FastAPI DB initialization error: {exc}")
-        yield
-
     application = FastAPI(
         title="Technomold HRMS Dashboards API",
         version="1.0.0",
         description="FastAPI + PostgreSQL backend powering all HRMS dashboards.",
-        lifespan=lifespan,
     )
 
     application.add_middleware(

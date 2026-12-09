@@ -85,7 +85,10 @@ class Department(Base):
 
 class AttendanceRecord(Base):
     __tablename__ = "attendance_records"
-    __table_args__ = (Index("idx_attendance_emp_date", "employee_id", "work_date"),)
+    __table_args__ = (
+        Index("idx_attendance_emp_date", "employee_id", "work_date"),
+        {"schema": "workforce"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
@@ -103,7 +106,10 @@ class AttendanceRecord(Base):
 
 class LeaveRequest(Base):
     __tablename__ = "leave_requests"
-    __table_args__ = (Index("idx_leave_emp_status", "employee_id", "status"),)
+    __table_args__ = (
+        Index("idx_leave_emp_status", "employee_id", "status"),
+        {"schema": "workforce"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
@@ -120,6 +126,7 @@ class LeaveRequest(Base):
 
 class Announcement(Base):
     __tablename__ = "announcements"
+    __table_args__ = {"schema": "workforce"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -137,6 +144,7 @@ class Announcement(Base):
 
 class Holiday(Base):
     __tablename__ = "holidays"
+    __table_args__ = {"schema": "workforce"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -148,6 +156,7 @@ class Holiday(Base):
 
 class PayrollRun(Base):
     __tablename__ = "payroll_runs"
+    __table_args__ = {"schema": "payroll"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     pay_period: Mapped[str] = mapped_column(Text, nullable=False)
@@ -297,6 +306,7 @@ class Organization(Base):
 
 class JobPosting(Base):
     __tablename__ = "job_postings"
+    __table_args__ = {"schema": "talent"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -311,11 +321,14 @@ class JobPosting(Base):
 
 class JobApplicant(Base):
     __tablename__ = "job_applicants"
-    __table_args__ = (Index("idx_applicants_job", "job_id"),)
+    __table_args__ = (
+        Index("idx_applicants_job", "job_id"),
+        {"schema": "talent"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     job_id: Mapped[str] = mapped_column(
-        Text, ForeignKey("job_postings.id", ondelete="CASCADE"), nullable=False
+        Text, ForeignKey("talent.job_postings.id", ondelete="CASCADE"), nullable=False
     )
     full_name: Mapped[str] = mapped_column(Text, nullable=False)
     email: Mapped[str] = mapped_column(Text, nullable=False)
@@ -330,10 +343,15 @@ class JobApplicant(Base):
 
 class OffboardingRecord(Base):
     __tablename__ = "offboarding_records"
-    __table_args__ = (Index("idx_offboarding_emp", "employee_id"),)
+    __table_args__ = (
+        Index("idx_offboarding_emp", "employee_id"),
+        {"schema": "talent"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
-    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("core.employees.id", ondelete="RESTRICT"), nullable=False
+    )
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     role_title: Mapped[str | None] = mapped_column(Text, nullable=True)
     department: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -385,6 +403,7 @@ class TenantRecord(Base):
 
 class Shift(Base):
     __tablename__ = "shifts"
+    __table_args__ = {"schema": "workforce"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -399,12 +418,15 @@ class Shift(Base):
 
 class ShiftAssignment(Base):
     __tablename__ = "shift_assignments"
-    __table_args__ = (Index("idx_shift_assign_emp", "employee_id"),)
+    __table_args__ = (
+        Index("idx_shift_assign_emp", "employee_id"),
+        {"schema": "workforce"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
     shift_id: Mapped[str] = mapped_column(
-        Text, ForeignKey("shifts.id", ondelete="CASCADE"), nullable=False
+        Text, ForeignKey("workforce.shifts.id", ondelete="CASCADE"), nullable=False
     )
     effective_date: Mapped[str] = mapped_column(Text, nullable=False)
     assigned_by: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -413,7 +435,10 @@ class ShiftAssignment(Base):
 
 class AttendanceRegularization(Base):
     __tablename__ = "attendance_regularizations"
-    __table_args__ = (Index("idx_att_reg_emp_status", "employee_id", "status"),)
+    __table_args__ = (
+        Index("idx_att_reg_emp_status", "employee_id", "status"),
+        {"schema": "workforce"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
@@ -514,7 +539,10 @@ class AuditEvent(Base):
 
 class PayslipRecord(Base):
     __tablename__ = "payslips"
-    __table_args__ = (Index("idx_payslip_emp_period", "employee_id", "pay_period"),)
+    __table_args__ = (
+        Index("idx_payslip_emp_period", "employee_id", "pay_period"),
+        {"schema": "payroll"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     payroll_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -531,7 +559,10 @@ class PayslipRecord(Base):
 
 class LopRecord(Base):
     __tablename__ = "lop_records"
-    __table_args__ = (Index("idx_lop_emp_month", "employee_id", "payroll_month"),)
+    __table_args__ = (
+        Index("idx_lop_emp_month", "employee_id", "payroll_month"),
+        {"schema": "payroll"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
@@ -551,6 +582,7 @@ class LopRecord(Base):
 
 class BenefitConfig(Base):
     __tablename__ = "benefit_configs"
+    __table_args__ = {"schema": "payroll"}
 
     company_id: Mapped[str] = mapped_column(Text, primary_key=True)
     active_keys_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
@@ -560,7 +592,10 @@ class BenefitConfig(Base):
 
 class PerformanceReview(Base):
     __tablename__ = "performance_reviews"
-    __table_args__ = (Index("idx_perf_emp_cycle", "employee_id", "cycle"),)
+    __table_args__ = (
+        Index("idx_perf_emp_cycle", "employee_id", "cycle"),
+        {"schema": "talent"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
@@ -596,6 +631,7 @@ class EmployeeDocument(Base):
 
 class OnboardingCandidate(Base):
     __tablename__ = "onboarding_candidates"
+    __table_args__ = {"schema": "talent"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -618,6 +654,7 @@ class OnboardingCandidate(Base):
 
 class ItAsset(Base):
     __tablename__ = "it_assets"
+    __table_args__ = {"schema": "it_assets"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     asset_tag: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -634,6 +671,7 @@ class ItAsset(Base):
 
 class ItSoftware(Base):
     __tablename__ = "it_software"
+    __table_args__ = {"schema": "it_assets"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
