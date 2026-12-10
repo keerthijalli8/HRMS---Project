@@ -2,17 +2,12 @@
 // Mock only. Use server time and server-side rule validation in production.
 // Stores state in localStorage under key: hrms_my_attendance
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 import { initialAttendanceHistory, initialRegularisations } from '../data/myAttendance.js';
 import { timeStringToMinutes } from '../utils/attendanceEngine.js';
 import { acquireDeviceLocation } from '../utils/geoUtils.js';
 
 const STORAGE_KEY_PREFIX = 'hrms_my_attendance';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
 
 function getActiveEmployeeId() {
   const token = getStoredToken();
@@ -55,6 +50,17 @@ function getTodayDisplayDate(dateKey = getTodayIsoKey()) {
 function formatServerTime24(val) {
   if (!val) return null;
   const s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const dt = new Date(s);
+    if (!Number.isNaN(dt.getTime())) {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(dt);
+    }
+  }
   const m12 = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
   if (m12) {
     let hh = Number(m12[1]);

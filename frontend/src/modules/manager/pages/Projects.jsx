@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Tag from '../components/Tag';
@@ -122,11 +122,12 @@ const DUMMY_PROJECTS = [
 ];
 
 export default function Projects({ employees = [], onTriggerToast }) {
-  const [projects, setProjects] = useState(() =>
-    Array.isArray(initialProjects) && initialProjects.length > 0
+  const [projects, setProjects] = useState(() => {
+    if (hasBackendSession()) return [];
+    return Array.isArray(initialProjects) && initialProjects.length > 0
       ? initialProjects
-      : DUMMY_PROJECTS
-  );
+      : DUMMY_PROJECTS;
+  });
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'on-track' | 'at-risk' | 'behind'
   const [selectedProject, setSelectedProject] = useState(null);
 
@@ -154,12 +155,11 @@ export default function Projects({ employees = [], onTriggerToast }) {
   useEffect(() => {
     let active = true;
     const syncProjects = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get('/v1/projects')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           setProjects(
             res.data.map((p) => ({
               ...(p.meta || {}),

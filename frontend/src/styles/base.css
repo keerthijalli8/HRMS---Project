@@ -142,6 +142,12 @@
   scrollbar-width: none;
 }
 
+/* Prevent Edge/IE from rendering a duplicate native eye icon alongside custom password toggles */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none !important;
+}
+
 .module-grid {
   display: grid;
   gap: var(--gap);

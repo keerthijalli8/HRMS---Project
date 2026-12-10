@@ -7,7 +7,6 @@ import {
   CalendarDays,
   CircleAlert,
   Timer,
-  Search,
   Download,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { hasBackendSession } from "../../../api/index.js";
 import { useTheme } from "../../../context/ThemeContext.jsx";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { useKpiFilter, useKpiScopedState } from "../hooks/useKpiNavigation";
@@ -179,7 +179,9 @@ export const employees = [
 ];
 
 const buildEmployeeDirectory = () => {
-  const directory = new Map(employees.map((employee) => [employee.id, employee]));
+  const directory = hasBackendSession()
+    ? new Map()
+    : new Map(employees.map((employee) => [employee.id, employee]));
   readEmployeeRecords().forEach((employee) => {
     directory.set(employee.id, {
       ...(directory.get(employee.id) || {}),
@@ -340,7 +342,9 @@ const readPunchHistory = () => {
       .filter((record) => record?.checkIn);
     const currentRecords = readAttendanceRecords();
     const unique = new Map([...legacyRecords, ...currentRecords].map((record) => [`${record.date}:${record.employeeId}`, record]));
-    const records = unique.size ? [...unique.values()] : buildSamplePunchHistory();
+    const records = unique.size
+      ? [...unique.values()]
+      : (hasBackendSession() ? [] : buildSamplePunchHistory());
     return records.sort((left, right) => `${right.date}:${right.employeeId}`.localeCompare(`${left.date}:${left.employeeId}`));
   } catch (error) {
     console.error("Unable to read attendance history:", error);
@@ -467,9 +471,9 @@ const getLateMinutes = (checkIn, settings = readAttendanceSettings()) => {
 const getRecordLateMinutes = getLateMinutes;
 
 const buildAttendanceData = (liveRecords, overrides, settings) => {
-  const merged = new Map(
-    attendanceRecords.map((record) => [`${record.date}:${record.employeeId}`, record])
-  );
+  const merged = hasBackendSession()
+    ? new Map()
+    : new Map(attendanceRecords.map((record) => [`${record.date}:${record.employeeId}`, record]));
   liveRecords.forEach((record) => {
     merged.set(`${record.date}:${record.employeeId}`, record);
   });
@@ -1170,17 +1174,6 @@ function Attendance({ view = "home" }) {
               {page.description}
             </p>
           </div>
-        )}
-
-        {!isHome && (
-          <button
-            type="button"
-            className="attendance-download-btn"
-            onClick={() => navigate("/admin/attendance")}
-          >
-            <ChevronLeft size={17} />
-            Back to Attendance
-          </button>
         )}
 
         {(isDailyReport || isDailyAttendance) && (
@@ -1904,17 +1897,6 @@ function Attendance({ view = "home" }) {
 
         <div className="attendance-table-controls">
 
-          <div className="attendance-search-box">
-            <Search size={18} />
-
-            <input
-              type="text"
-              placeholder="Search employee, ID or role..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
@@ -2189,7 +2171,6 @@ function AttendanceOverview({ rows, allRows, departments, totalEmployees, select
       {departmentCounts.map((item) => <button type="button" className={`attendance-overview-kpi department-kpi${selectedDepartment === item.department ? " active" : ""}`} key={item.department} onClick={() => { setDepartment(item.department); onDepartment(item.department); }}><span>{item.department}</span><strong>{item.count}</strong><small>Open details</small></button>)}
     </div>
     <div className="attendance-overview-toolbar">
-      <div className="attendance-search-box"><Search size={18} /><input type="search" placeholder="Search employee name or ID..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <select aria-label="Filter overview by department" value={selectedDepartment} onChange={(event) => setDepartment(event.target.value)}><option value="All">All departments</option>{departments.map((department) => <option value={department} key={department}>{department}</option>)}</select>
       <select aria-label="Filter overview by status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="All">All statuses</option>{["Present", "Absent", "Late", "On Leave"].map((item) => <option value={item} key={item}>{item}</option>)}</select>
       <input type="date" aria-label="Attendance overview start date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
@@ -2242,8 +2223,6 @@ function isValidAttendanceDate(value) {
 }
 
 export function AttendanceRecords() {
-  const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const employeeDirectory = useMemo(() => buildEmployeeDirectory(), []);
   const [filter, setFilter] = useKpiFilter("All");
@@ -2329,18 +2308,6 @@ export function AttendanceRecords() {
     setSearchParams(nextParams);
   };
 
-  const handleBack = () => {
-    const origin = location.state?.attendanceOrigin;
-    if (!origin?.pathname) {
-      navigate(-1);
-      return;
-    }
-    navigate(`${origin.pathname}${origin.originSearch || ""}`, {
-      replace: true,
-      state: { attendanceRestore: origin },
-    });
-  };
-
   return (
     <div className="attendance-page">
       <div className="attendance-page-header">
@@ -2352,14 +2319,6 @@ export function AttendanceRecords() {
               : `Attendance records for ${selectedDate}.`}
           </p>
         </div>
-        <button
-          type="button"
-          className="attendance-download-btn"
-          onClick={handleBack}
-        >
-          <ChevronLeft size={17} />
-          Back to Attendance
-        </button>
       </div>
 
       <section className="attendance-records-card">
@@ -2371,18 +2330,6 @@ export function AttendanceRecords() {
         </div>
 
         <div className="attendance-table-controls">
-          <div className="attendance-search-box">
-            <Search size={18} />
-            <input
-              type="search"
-              placeholder="Search employee, ID or department..."
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
           <select
             aria-label="Attendance category"
             value={validFilter}

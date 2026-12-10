@@ -9,12 +9,7 @@ import {
 import { evaluateDay } from '../utils/attendanceEngine.js';
 import { ATTENDANCE_RULES } from '../config/attendanceRules.js';
 import { getDeviceGPSLocation } from '../utils/geo.js';
-import { apiClient, getStoredToken } from '../../../api/index.js';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 
 function getActiveEmployeeScope() {
   const token = getStoredToken();
@@ -53,6 +48,18 @@ function scopedKey(baseKey) {
 function toHMS24(timeVal) {
   if (!timeVal || typeof timeVal !== 'string') return timeVal || null;
   const trimmed = timeVal.trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    const dt = new Date(trimmed);
+    if (!Number.isNaN(dt.getTime())) {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(dt);
+    }
+  }
   const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
   if (match12) {
     let hh = Number(match12[1]);
@@ -106,8 +113,11 @@ export function getTodayDateKey(d = new Date()) {
 }
 
 function createFreshToday(dateKey = getTodayDateKey()) {
+  const base = hasBackendSession()
+    ? { workMode: 'Office', workModeNote: '' }
+    : INITIAL_ATTENDANCE_TODAY;
   return {
-    ...INITIAL_ATTENDANCE_TODAY,
+    ...base,
     date: dateKey,
     checkIn: null,
     checkOut: null,
@@ -548,7 +558,7 @@ export const attendanceService = {
       }
     }
     await new Promise(r => setTimeout(r, 400));
-    const current = load(regKey, INITIAL_REGULARISATIONS);
+    const current = load(regKey, hasBackendSession() ? [] : INITIAL_REGULARISATIONS);
     const newReq = {
       id: `REG-2026-${String(current.length + 42).padStart(3, '0')}`,
       date: req.date,

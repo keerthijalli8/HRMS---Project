@@ -32,7 +32,7 @@ import {
   X
 } from "lucide-react";
 import "./Support.css";
-import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 
@@ -442,6 +442,7 @@ export default function Support() {
   const requestedTab = searchParams.get("tab");
   const requestedStatus = searchParams.get("status");
   const [tickets, setTickets] = useState(() => {
+    if (hasBackendSession()) return [];
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (!stored) return initialTickets;
@@ -495,8 +496,7 @@ export default function Support() {
   useEffect(() => {
     let active = true;
     const syncTickets = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get("/v1/support/tickets")
         .then((res) => {

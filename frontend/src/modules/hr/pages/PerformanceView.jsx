@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { Icon } from '../components/Icon.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { getPerformanceList } from '../data/performanceData.js';
@@ -47,38 +47,32 @@ export const PerformanceView = ({ currentUser }) => {
   const [filter, setFilter] = useState('all');
   const [dept, setDept] = useState('All');
   const [selected, setSelected] = useState(null);
-  const [records, setRecords] = useState(() => getPerformanceList(currentUser));
+  const backend = hasBackendSession();
+  const [records, setRecords] = useState(() => (backend ? [] : getPerformanceList(currentUser)));
 
   useEffect(() => {
-    const baseRecords = getPerformanceList(currentUser);
-    setRecords(baseRecords);
-
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) return;
+    if (!hasBackendSession()) {
+      setRecords(getPerformanceList(currentUser));
+      return;
+    }
 
     let active = true;
     apiClient
       .get('/v1/performance')
       .then((res) => {
-        if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-        const byId = new Map(baseRecords.map((e) => [e.employeeId, e]));
-        res.data.forEach((r) => {
-          const empId = r.employeeId;
-          if (!empId) return;
-          const prev = byId.get(empId) || {};
-          byId.set(empId, {
-            ...prev,
-            employeeId: empId,
-            name: r.employeeName || prev.name || empId,
-            role: prev.role || 'Employee',
-            dept: r.department || prev.dept || 'Engineering',
-            overall: Number(r.overallScore ?? prev.overall ?? 80),
-            rating: r.rating || prev.rating || 'Meets Expectations',
-            status: r.status || prev.status || 'Reviewed',
-            summary: r.comments || r.summary || prev.summary || ''
-          });
-        });
-        setRecords([...byId.values()]);
+        if (!active || !Array.isArray(res?.data)) return;
+        setRecords(
+          res.data.map((r) => ({
+            employeeId: r.employeeId,
+            name: r.employeeName || r.employeeId,
+            role: r.role || 'Employee',
+            dept: r.department || 'Engineering',
+            overall: Number(r.overallScore ?? 0),
+            rating: r.rating || 'Not Rated',
+            status: r.status || 'Reviewed',
+            summary: r.comments || r.summary || '',
+          }))
+        );
       })
       .catch(() => {});
 

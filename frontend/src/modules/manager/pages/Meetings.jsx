@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Drawer from '../components/Drawer';
@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 
 export default function Meetings({ employees = [], onTriggerToast, onNavigate }) {
-  const [meetings, setMeetings] = useState(initialMeetings);
+  const [meetings, setMeetings] = useState(() => (hasBackendSession() ? [] : initialMeetings));
   const [calView, setCalView] = useState('month'); // 'month' | 'week'
   const [selectedDay, setSelectedDay] = useState('2026-11-06');
   const [activeListTab, setActiveListTab] = useState('Upcoming'); // 'Upcoming' | 'Past' | 'Cancelled'
@@ -68,12 +68,11 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
   useEffect(() => {
     let active = true;
     const syncMeetings = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get('/v1/meetings')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           setMeetings(
             res.data.map((m) => ({
               ...(m.meta || {}),

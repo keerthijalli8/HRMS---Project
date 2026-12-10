@@ -8,6 +8,7 @@ import { ProfilePanel } from './ProfilePanel.jsx';
 import { useProfile } from '../context/ProfileContext.jsx';
 import { useAttendance } from '../context/AttendanceContext.jsx';
 import { getUnreadCountForUser, subscribeNotifications } from '../services/notificationStore.js';
+import { getCurrentLocation } from '../services/geoLocation.js';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
 
 // Helper to format milliseconds into HH:MM:SS (worked time)
@@ -60,6 +61,7 @@ export const Header = ({
   const formattedWorked = formatDuration(workedMs);
 
   const [profilePanelOpen, setProfilePanelOpen] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const [unreadCount, setUnreadCount] = useState(() => getUnreadCountForUser(activeUser));
 
   useEffect(() => {
@@ -85,11 +87,20 @@ export const Header = ({
     (currentRoute === "benefits" || currentRoute === "benefits-allowances" || currentRoute === "bonus") ? "Benefits & Allowances" :
     activeItem?.label || HR_ROUTE_LABELS[currentRoute] || "Dashboard";
 
-  // Attendance Handlers with Toasts
+  // Attendance Handlers with Toasts & GPS capture
   const handleCheckInClick = async () => {
-    const res = await checkIn({ mode: 'office' });
+    if (isLocating) return;
+    setIsLocating(true);
+    let location = null;
+    try {
+      const locRes = await getCurrentLocation({ timeoutMs: 5000 });
+      if (locRes?.ok) location = locRes;
+    } catch {}
+    const res = await checkIn({ mode: 'office', location });
+    setIsLocating(false);
     if (res?.ok) {
-      onTriggerToast?.('✅ Checked in successfully!');
+      const gpsTag = location?.label ? ` · GPS: ${location.label}` : '';
+      onTriggerToast?.(`✅ Checked in successfully!${gpsTag}`);
     } else if (res?.error) {
       onTriggerToast?.(res.error);
     }
@@ -106,9 +117,18 @@ export const Header = ({
   };
 
   const handleCheckOutClick = async () => {
-    const res = await checkOut();
+    if (isLocating) return;
+    setIsLocating(true);
+    let location = null;
+    try {
+      const locRes = await getCurrentLocation({ timeoutMs: 5000 });
+      if (locRes?.ok) location = locRes;
+    } catch {}
+    const res = await checkOut({ location });
+    setIsLocating(false);
     if (res?.ok) {
-      onTriggerToast?.(`👋 Checked out for today! Total Break: ${formattedBreak}`);
+      const gpsTag = location?.label ? ` · GPS: ${location.label}` : '';
+      onTriggerToast?.(`👋 Checked out for today! Total Break: ${formattedBreak}${gpsTag}`);
     } else if (res?.error) {
       onTriggerToast?.(res.error);
     }
@@ -130,11 +150,12 @@ export const Header = ({
         <button
           type="button"
           data-touch="compact"
+          disabled={isLocating}
           onClick={handleCheckInClick}
-          className="h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-accent text-on-accent hover:brightness-110 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
+          className="h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-accent text-on-accent hover:brightness-110 disabled:opacity-60 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
         >
           <Icon name="clock" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-          <span>Check In</span>
+          <span>{isLocating ? 'Locating…' : 'Check In'}</span>
         </button>
       ) : (
         <>
@@ -170,17 +191,17 @@ export const Header = ({
           <button
             type="button"
             data-touch="compact"
-            disabled={state === 'on_break'}
+            disabled={state === 'on_break' || isLocating}
             onClick={handleCheckOutClick}
             title={state === 'on_break' ? 'End your break before checking out' : 'Complete shift & Check Out'}
             className={`h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 whitespace-nowrap ${
-              state === 'on_break'
+              state === 'on_break' || isLocating
                 ? 'bg-surface2/40 border border-line text-muted opacity-50 cursor-not-allowed'
                 : 'bg-rose-500 border border-rose-500 text-white hover:bg-rose-500 hover:text-white cursor-pointer'
             }`}
           >
             <Icon name="log-out" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-            <span>Check Out</span>
+            <span>{isLocating ? 'Locating…' : 'Check Out'}</span>
           </button>
         </>
       )}

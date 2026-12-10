@@ -1,17 +1,12 @@
 // src/services/settingsService.js
 // Settings service managing employee UI preferences, notification alerts, security policies, and GPS privacy.
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { INITIAL_EMPLOYEE } from '../data/employee.js';
 import { authService } from './authService.js';
 
 const SETTINGS_STORAGE_KEY = 'hrms_employee_settings';
 const SESSIONS_STORAGE_KEY = 'hrms_employee_sessions';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
 
 export const DEFAULT_SETTINGS = {
   // Preferences & Display
@@ -172,7 +167,7 @@ export const settingsService = {
     } catch (e) {
       console.warn('Failed to read sessions', e);
     }
-    return INITIAL_SESSIONS;
+    return hasBackendSession() ? [] : INITIAL_SESSIONS;
   },
 
   /**

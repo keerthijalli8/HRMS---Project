@@ -35,6 +35,7 @@ import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
 import { StatusPill } from '../components/StatusPill.jsx';
 import { Tag } from '../components/Tag.jsx';
 import { Drawer } from '../components/Drawer.jsx';
+import { hasBackendSession } from '../../../api/index.js';
 import { ThemeToggleButton } from '../../../components/ThemeToggleButton.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { settingsService, DEFAULT_SETTINGS } from '../services/settingsService.js';
@@ -404,7 +405,7 @@ export function Settings() {
           {/* Email Notifications */}
           <Card
             title="Email Notifications"
-            subtext={`Sent to work mailbox (${user?.email || INITIAL_EMPLOYEE.workEmail})`}
+            subtext={`Sent to work mailbox (${user?.email || (hasBackendSession() ? 'your work email' : INITIAL_EMPLOYEE.workEmail)})`}
           >
             <div className="flex flex-col divide-y divide-line/30 pt-1">
               <div className="py-3 flex items-center justify-between gap-4">

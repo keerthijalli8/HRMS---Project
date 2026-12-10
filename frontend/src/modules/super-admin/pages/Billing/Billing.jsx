@@ -10,7 +10,7 @@ import {
 import { downloadPdf } from "../../utils/pdfDownload";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import "./Billing.css";
-import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import {
@@ -157,16 +157,20 @@ export default function Billing() {
   const requestedSearch = searchParams.get("search") || "";
   const initialStatus = ["paid", "pending", "overdue", "failed"].includes(requestedStatus) ? requestedStatus[0].toUpperCase() + requestedStatus.slice(1) : "All";
   const [invoices, setInvoices] = useState(() =>
-    omitSeedRecords(readStorage(INVOICE_KEY, []), initialInvoices).map((invoice) => ({
-      ...normalizedInvoice(invoice),
-      tenantId: invoice.tenantId || resolveTenantId(invoice.company, tenantRecords) || "",
-    }))
+    hasBackendSession()
+      ? []
+      : omitSeedRecords(readStorage(INVOICE_KEY, []), initialInvoices).map((invoice) => ({
+          ...normalizedInvoice(invoice),
+          tenantId: invoice.tenantId || resolveTenantId(invoice.company, tenantRecords) || "",
+        }))
   );
   const [credits, setCredits] = useState(() =>
-    omitSeedRecords(readStorage(CREDIT_KEY, []), initialCredits).map((credit) => ({
-      ...credit,
-      tenantId: credit.tenantId || resolveTenantId(credit.company, tenantRecords) || "",
-    }))
+    hasBackendSession()
+      ? []
+      : omitSeedRecords(readStorage(CREDIT_KEY, []), initialCredits).map((credit) => ({
+          ...credit,
+          tenantId: credit.tenantId || resolveTenantId(credit.company, tenantRecords) || "",
+        }))
   );
   const [history, setHistory] = useState(() =>
     readHistory().map((entry) => ({
@@ -187,19 +191,18 @@ export default function Billing() {
   useEffect(() => {
     let active = true;
     const syncBilling = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return Promise.all([
         apiClient.get("/v1/billing/invoices").catch(() => null),
         apiClient.get("/v1/billing/credits").catch(() => null),
         apiClient.get("/v1/tenants").catch(() => null),
       ]).then(([invRes, crRes, tenRes]) => {
         if (!active) return;
-        const tenants = Array.isArray(tenRes?.data) && tenRes.data.length
+        const tenants = Array.isArray(tenRes?.data)
           ? tenRes.data.map((t) => ({ id: t.id, name: t.name, plan: t.planName, status: t.status }))
           : readTenantRecords();
-        if (Array.isArray(tenRes?.data) && tenRes.data.length) {
-          setTenantRecords((prev) => (prev.length ? prev : tenants));
+        if (Array.isArray(tenRes?.data)) {
+          setTenantRecords(tenants);
         }
         if (Array.isArray(invRes?.data)) {
           setInvoices(invRes.data.map((inv) => ({

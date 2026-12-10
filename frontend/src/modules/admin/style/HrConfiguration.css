@@ -11,10 +11,10 @@
 .mod-admin .hr-submodule-card small { display: block; }
 .mod-admin .hr-submodule-card small { margin-top: 4px; color: var(--muted); font-size: 11px; }
 .mod-admin .hr-submodule-link { color: var(--accent); font-size: 11px; font-weight: 700; white-space: nowrap; }
-.mod-admin .hr-config-meta { display: flex; gap: 24px; margin: 14px 0 18px; color: var(--muted); font-size: 12px; }
+.mod-admin .hr-config-meta { display: flex; gap: 16px; margin: 10px 0 12px; color: var(--muted); font-size: 12px; }
 .mod-admin .hr-config-meta strong { color: var(--ink); }
-.mod-admin .hr-config-tabs { display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: 18px 0; }
-.mod-admin .hr-config-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; padding: 12px 14px; white-space: nowrap; font-weight: 700; }
+.mod-admin .hr-config-tabs { display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: 10px 0 12px; }
+.mod-admin .hr-config-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; padding: 9px 12px; white-space: nowrap; font-weight: 700; }
 .mod-admin .hr-config-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
 .mod-admin .hr-config-readonly { margin-bottom: 16px; border: 1px solid rgba(251,191,36,.3); border-radius: 10px; background: rgba(251,191,36,.08); color: #fcd34d; padding: 11px 13px; font-size: 12px; }
 .mod-admin .hr-config-subsection { border-top: 1px solid var(--line); padding: 18px 0 4px; }
@@ -55,7 +55,6 @@
 .mod-admin .hr-permission-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .mod-admin .hr-permission-grid label { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 11px; color: var(--muted); font-size: 12px; }
 .mod-admin .hr-config-records-page { width: 100%; color: var(--ink); }
-.mod-admin .hr-records-back { margin-bottom: 18px; }
 .mod-admin .hr-record-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .mod-admin .hr-record-detail-grid > div { border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); padding: 12px; }
 .mod-admin .hr-record-detail-grid span { display: block; color: var(--muted); font-size: 11px; margin-bottom: 6px; text-transform: capitalize; }

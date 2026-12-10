@@ -2,7 +2,7 @@
 // Shift management module: current shift overview, weekly roster, and shift swap requests.
 
 import React, { useState, useEffect } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Clock,
@@ -29,14 +29,21 @@ import { formatDate, formatTime12, formatDurationWithSeconds } from '../utils/fo
 export function Shifts() {
   const { showToast } = useToast();
   const { todayData, evaluation, nowDate } = useAttendance();
-  const [shiftsData, setShiftsData] = useState(INITIAL_SHIFTS);
+  const [shiftsData, setShiftsData] = useState(() =>
+    hasBackendSession()
+      ? {
+          current: { name: 'Not Assigned', code: '-', timings: '-', gracePeriod: '-', workLocation: '-' },
+          roster: [],
+          swapRequests: [],
+        }
+      : INITIAL_SHIFTS
+  );
   const [swapDrawerOpen, setSwapDrawerOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
     const syncShifts = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return Promise.all([
         apiClient.get('/v1/shifts/assignments'),
         apiClient.get('/v1/shifts')
@@ -44,7 +51,14 @@ export function Shifts() {
         .then(([assignRes, shiftsRes]) => {
           if (!active) return;
           const assigned = assignRes?.data?.[0]?.shift || shiftsRes?.data?.[0];
-          if (!assigned) return;
+          if (!assigned) {
+            setShiftsData({
+              current: { name: 'Not Assigned', code: '-', timings: '-', gracePeriod: '-', workLocation: '-' },
+              roster: [],
+              swapRequests: [],
+            });
+            return;
+          }
           setShiftsData((prev) => ({
             ...prev,
             current: {

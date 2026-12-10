@@ -1,23 +1,19 @@
 // src/services/supportService.js
 // Mock only. Replace with real API; enforce scope and rules on the server.
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { INITIAL_TICKETS } from '../data/employee.js';
 import { authService } from './authService.js';
 
 const STORAGE_TICKETS_KEY = 'hrms_emp_support_tickets';
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
-
 function load() {
+  const defaultTickets = hasBackendSession() ? [] : INITIAL_TICKETS;
   try {
     const raw = localStorage.getItem(STORAGE_TICKETS_KEY);
-    return raw ? JSON.parse(raw) : INITIAL_TICKETS;
+    return raw ? JSON.parse(raw) : defaultTickets;
   } catch {
-    return INITIAL_TICKETS;
+    return defaultTickets;
   }
 }
 
@@ -31,12 +27,11 @@ export const supportService = {
       try {
         const res = await apiClient.get('/v1/support/tickets');
         const rows = Array.isArray(res?.data) ? res.data : [];
-        if (rows.length) {
-          save(rows);
-          return rows;
-        }
+        save(rows);
+        return rows;
       } catch (err) {
         console.warn('Failed to fetch support tickets from backend:', err);
+        return load();
       }
     }
     await new Promise(r => setTimeout(r, 200));

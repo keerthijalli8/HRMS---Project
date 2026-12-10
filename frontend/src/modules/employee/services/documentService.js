@@ -1,22 +1,18 @@
 // src/services/documentService.js
 // Mock only. Replace with real API; enforce scope and rules on the server.
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { INITIAL_DOCUMENTS } from '../data/employee.js';
 
 const STORAGE_DOCS_KEY = 'hrms_emp_documents';
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
-
 function load() {
+  const defaultDocs = hasBackendSession() ? [] : INITIAL_DOCUMENTS;
   try {
     const raw = localStorage.getItem(STORAGE_DOCS_KEY);
-    return raw ? JSON.parse(raw) : INITIAL_DOCUMENTS;
+    return raw ? JSON.parse(raw) : defaultDocs;
   } catch {
-    return INITIAL_DOCUMENTS;
+    return defaultDocs;
   }
 }
 
@@ -30,12 +26,11 @@ export const documentService = {
       try {
         const res = await apiClient.get('/v1/documents');
         const rows = Array.isArray(res?.data) ? res.data : [];
-        if (rows.length) {
-          save(rows);
-          return rows;
-        }
+        save(rows);
+        return rows;
       } catch (err) {
         console.warn('Failed to fetch documents from backend:', err);
+        return load();
       }
     }
     await new Promise(r => setTimeout(r, 200));

@@ -1,7 +1,7 @@
 // src/auth/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiClient, authApi, getStoredToken, setStoredToken } from '../api/index.js';
-import { pinStoredTokenToTab } from '../api/client.js';
+import { pinStoredTokenToTab, getTokenExpirationMs } from '../api/client.js';
 import {
   hydrateDashboardStateFromServer,
   flushPendingStateWrites,
@@ -151,6 +151,43 @@ export function AuthProvider({ children }) {
     window.addEventListener('hrms:auth-error', handleAuthError);
     return () => window.removeEventListener('hrms:auth-error', handleAuthError);
   }, []);
+
+  useEffect(() => {
+    if (!token || token.startsWith('hrms-test-only:')) return undefined;
+
+    const verifyTokenNotExpired = () => {
+      if (!getStoredToken()) {
+        window.dispatchEvent(
+          new CustomEvent('hrms:auth-error', {
+            detail: { status: 401, code: 'TOKEN_EXPIRED', message: 'Your session has expired. Please sign in again.' }
+          })
+        );
+      }
+    };
+
+    const expMs = getTokenExpirationMs(token);
+    let expiryTimer = null;
+    if (expMs !== null) {
+      const remainingMs = Math.max(0, expMs - Date.now());
+      if (remainingMs <= 2147483647) {
+        expiryTimer = window.setTimeout(verifyTokenNotExpired, remainingMs + 50);
+      }
+    }
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        verifyTokenNotExpired();
+      }
+    };
+
+    window.addEventListener('focus', verifyTokenNotExpired);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      if (expiryTimer !== null) window.clearTimeout(expiryTimer);
+      window.removeEventListener('focus', verifyTokenNotExpired);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [token]);
 
   const applyAuthenticatedSession = async (res) => {
     const normalized = normalizeUser(res.user);

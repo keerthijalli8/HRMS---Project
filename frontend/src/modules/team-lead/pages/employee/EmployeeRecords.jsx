@@ -22,6 +22,7 @@ import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { useAttendance } from '../../context/AttendanceContext.jsx';
 import { ModalPortal } from '../../components/common/ModalPortal.jsx';
 import { formatDate } from '../../utils/helpers.js';
+import { hasBackendSession } from '../../../../api/index.js';
 import { teamPerformanceScore } from '../../data/mockData.js';
 
 import {
@@ -3873,7 +3874,7 @@ export const EmployeePerformance = () => {
     : [];
 
   const samplePerformanceEnabled =
-    Boolean(employeeId);
+    !hasBackendSession() && Boolean(employeeId);
 
   const sampleFeedback = [
     {

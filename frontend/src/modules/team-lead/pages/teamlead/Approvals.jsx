@@ -5,6 +5,7 @@ import React, {
   useRef
 } from 'react';
 
+import { hasBackendSession } from '../../../../api/index.js';
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 
 import {
@@ -284,7 +285,7 @@ const ApprovalWorkspace = ({
   const moduleApprovals = useMemo(() => {
 
     const rawList =
-      Array.isArray(approvals) && approvals.length > 0
+      Array.isArray(approvals) && (approvals.length > 0 || hasBackendSession())
         ? approvals
         : DUMMY_APPROVALS;
 

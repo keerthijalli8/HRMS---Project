@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Building2, ChevronRight, Download, Search, Users } from "lucide-react";
+import { Building2, ChevronRight, Download, Pencil, Trash2, Users, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { fetchDepartmentHierarchy, getFallbackDepartmentHierarchy } from "../services/departmentHierarchy";
+import { deleteDepartmentInApi, fetchDepartmentHierarchy, getFallbackDepartmentHierarchy, saveDepartment } from "../services/departmentHierarchy";
 import { downloadCsv } from "../utils/downloadCsv";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Department.css";
@@ -12,9 +12,18 @@ export default function Departments() {
   const navigate = useNavigate();
   // Render the local department snapshot immediately while the latest data loads in the background.
   const [dataset, setDataset] = useState(() => getFallbackDepartmentHierarchy());
-  const [search, setSearch] = useState("");
+  const [search] = useState("");
   const [status, setStatus] = useState("All");
   const [page, setPage] = useState(1);
+  const [editingDepartment, setEditingDepartment] = useState(null);
+  const [savingDepartment, setSavingDepartment] = useState(false);
+
+  const reloadDepartments = () =>
+    fetchDepartmentHierarchy()
+      .then((data) => setDataset(data))
+      .catch((requestError) => {
+        console.error("Unable to load departments from Supabase.", requestError);
+      });
 
   useEffect(() => {
     let active = true;
@@ -32,6 +41,34 @@ export default function Departments() {
       unsub();
     };
   }, []);
+
+  const managers = useMemo(
+    () => (dataset.employees || []).filter((employee) => String(employee.role || "").toLowerCase().includes("manager")),
+    [dataset.employees]
+  );
+
+  const saveEditedDepartment = async (event) => {
+    event.preventDefault();
+    if (!editingDepartment?.name?.trim()) return;
+    setSavingDepartment(true);
+    try {
+      await saveDepartment(editingDepartment);
+      setEditingDepartment(null);
+      await reloadDepartments();
+    } finally {
+      setSavingDepartment(false);
+    }
+  };
+
+  const handleDeleteDepartment = async (event, department) => {
+    event.stopPropagation();
+    if (!window.confirm(`Delete department ${department.name}?`)) return;
+    await deleteDepartmentInApi(department.id || department.name);
+    setDataset((current) => ({
+      ...current,
+      departments: current.departments.filter((item) => String(item.id || item.name) !== String(department.id || department.name)),
+    }));
+  };
 
   const filteredDepartments = useMemo(() => dataset.departments.filter((department) => {
     const query = search.trim().toLowerCase();
@@ -81,7 +118,6 @@ export default function Departments() {
       <section className="department-content">
         <div className="department-toolbar">
           <div><h3>Company departments</h3></div>
-          <label className="department-search"><Search size={17} aria-hidden="true" /><input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search departments or managers" aria-label="Search departments" /></label>
           <select className="department-filter-select" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Filter department status">
             <option value="All">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option>
           </select>
@@ -90,17 +126,104 @@ export default function Departments() {
         {visibleDepartments.length ? (
           <div className="org-department-grid">
             {visibleDepartments.map((department) => (
-              <button type="button" className="org-department-list-card" key={department.id || department.name} onClick={() => navigate(`/admin/departments/records?filter=department&departmentId=${encodeURIComponent(department.id || department.name)}`)}>
+              <article
+                className="org-department-list-card"
+                key={department.id || department.name}
+                onClick={() => navigate(`/admin/departments/records?filter=department&departmentId=${encodeURIComponent(department.id || department.name)}`)}
+              >
                 <div className="org-department-heading"><span className="department-stat-icon"><Building2 size={21} /></span><span><strong>{department.name}</strong><small>{department.manager?.name || "Manager not assigned"}</small></span><ChevronRight size={18} /></div>
                 <div className="org-department-metrics"><span><strong>{department.employeeCount}</strong><small>Employees</small></span><span><strong>{department.hrCount}</strong><small>HR members</small></span><span><strong>{department.teamLeaderCount}</strong><small>Team Leaders</small></span></div>
-                <div className="org-department-card-footer"><span className={`department-status ${String(department.status).toLowerCase() === "active" ? "status-active" : "status-inactive"}`}>{department.status}</span><span>View hierarchy</span></div>
-              </button>
+                <div className="org-department-card-footer">
+                  <span className={`department-status ${String(department.status).toLowerCase() === "active" ? "status-active" : "status-inactive"}`}>{department.status}</span>
+                  <div className="department-actions" onClick={(event) => event.stopPropagation()}>
+                    <button
+                      type="button"
+                      title="Edit department"
+                      aria-label={`Edit ${department.name}`}
+                      onClick={() => setEditingDepartment({
+                        id: department.id,
+                        name: department.name || "",
+                        code: department.code || "",
+                        description: department.description || "",
+                        status: department.status || "Active",
+                        managerId: department.managerId || department.manager?.id || "",
+                      })}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="delete-action"
+                      title="Delete department"
+                      aria-label={`Delete ${department.name}`}
+                      onClick={(event) => handleDeleteDepartment(event, department)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              </article>
             ))}
           </div>
         ) : <div className="department-empty">No departments match the current filters.</div>}
 
         {pages > 1 && <div className="department-pagination"><button type="button" disabled={page === 1} onClick={() => setPage((current) => current - 1)}>Previous</button><span>Page {page} of {pages}</span><button type="button" disabled={page === pages} onClick={() => setPage((current) => current + 1)}>Next</button></div>}
       </section>
+
+      {editingDepartment && (
+        <div className="department-modal-overlay" onClick={() => setEditingDepartment(null)}>
+          <div className="department-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <div className="department-modal-header">
+              <h2>Edit Department</h2>
+              <button type="button" onClick={() => setEditingDepartment(null)} aria-label="Close modal">
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={saveEditedDepartment}>
+              <label>Department Name</label>
+              <input
+                required
+                value={editingDepartment.name}
+                onChange={(event) => setEditingDepartment((current) => ({ ...current, name: event.target.value }))}
+              />
+              <label>Department Code</label>
+              <input
+                value={editingDepartment.code}
+                onChange={(event) => setEditingDepartment((current) => ({ ...current, code: event.target.value }))}
+              />
+              <label>Department Manager</label>
+              <select
+                value={editingDepartment.managerId}
+                onChange={(event) => setEditingDepartment((current) => ({ ...current, managerId: event.target.value }))}
+              >
+                <option value="">No manager assigned</option>
+                {managers.map((manager) => (
+                  <option key={manager.id} value={manager.id}>{manager.name} ({manager.id})</option>
+                ))}
+              </select>
+              <label>Status</label>
+              <select
+                value={editingDepartment.status}
+                onChange={(event) => setEditingDepartment((current) => ({ ...current, status: event.target.value }))}
+              >
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+              <label>Description</label>
+              <input
+                value={editingDepartment.description}
+                onChange={(event) => setEditingDepartment((current) => ({ ...current, description: event.target.value }))}
+              />
+              <div className="department-form-actions">
+                <button type="button" className="department-cancel-btn" onClick={() => setEditingDepartment(null)}>Cancel</button>
+                <button type="submit" className="department-save-btn" disabled={savingDepartment}>
+                  {savingDepartment ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

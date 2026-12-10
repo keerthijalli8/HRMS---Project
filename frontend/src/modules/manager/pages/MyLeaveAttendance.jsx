@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
+import { useAuth } from '../../../auth/AuthContext.jsx';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import Drawer from '../components/Drawer';
@@ -99,6 +102,7 @@ const HISTORY_FILTER_PILLS = [
 ];
 
 export default function MyLeaveAttendance({ onTriggerToast }) {
+  const { user: authUser } = useAuth();
   const {
     today,
     isCheckedIn,
@@ -109,7 +113,45 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
     attendanceRules,
   } = useAttendance();
 
-  const [managerLeaves, setManagerLeaves] = useState(INITIAL_MANAGER_LEAVES);
+  const [managerLeaves, setManagerLeaves] = useState(() => (hasBackendSession() ? [] : INITIAL_MANAGER_LEAVES));
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const syncMyLeaves = () =>
+      apiClient
+        .get('/v1/leaves')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data)) return;
+          const myId = String(authUser?.employeeId || authUser?.employee_id || authUser?.id || '');
+          const mine = res.data
+            .filter((l) => !myId || String(l.employeeId) === myId)
+            .map((l) => ({
+              id: l.id,
+              type: l.leaveType || 'Leave',
+              startDate: l.startDate,
+              endDate: l.endDate,
+              datesFormatted: `${l.startDate} – ${l.endDate}`,
+              duration: `${l.days ?? 1} day(s)`,
+              dayMode: 'Full Day',
+              reason: l.reason || '',
+              interimLead: '',
+              status: l.status || 'Pending',
+              appliedAt: l.createdAt ? String(l.createdAt).slice(0, 10) : '',
+              routedTo: 'HR / Admin',
+              adminNote: l.reviewComment || '',
+              adminReviewedAt: null,
+            }));
+          setManagerLeaves(mine);
+        })
+        .catch(() => {});
+    syncMyLeaves();
+    const unsub = subscribeLiveSync(['leaves', 'state'], syncMyLeaves);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [authUser?.employeeId, authUser?.employee_id, authUser?.id]);
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [isApplyDrawerOpen, setIsApplyDrawerOpen] = useState(false);
 

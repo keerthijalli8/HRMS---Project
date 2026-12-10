@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Building2 } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { apiClient, getStoredToken } from "../../../api/index.js";
 import { readLicenseRecords, readTenantRecords, validateLicenseKey } from "../../super-admin/utils/licenseKeys";
@@ -49,9 +49,6 @@ export default function CompanyLicense() {
   return (
     <main className="module-page subscription-flow-page license-flow-page">
       <section className="license-card">
-        <button type="button" className="flow-back" onClick={() => navigate("/admin/organization/subscription-plans")}>
-          <ArrowLeft size={15} /> Back
-        </button>
         <div className="license-heading">
           <span className="flow-heading-icon"><Building2 size={25} /></span>
           <span className="flow-eyebrow">Company registration</span>

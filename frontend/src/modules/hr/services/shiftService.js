@@ -7,7 +7,7 @@
  * Event: "hrms-shifts-updated"
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { isHolidayDate, getHolidayByDate } from './holidayStore.js';
 import { loadApprovals } from './approvalStore.js';
 import { getEmployeeList } from './attendanceLog.js';
@@ -15,17 +15,11 @@ import { getEmployeeList } from './attendanceLog.js';
 const STORAGE_KEY = "hrms_shifts_v1";
 const EVENT_NAME = "hrms-shifts-updated";
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
-
 export async function syncShiftsFromApi(viewer) {
   if (!hasBackendSession()) return getShifts(viewer);
   try {
     const res = await apiClient.get("/v1/shifts?includeInactive=true");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return getShifts(viewer);
     const store = loadStore();
     const companyId = getCompanyId(viewer);
     const existingList = Array.isArray(store.shifts[companyId]) ? store.shifts[companyId] : [];
@@ -429,9 +423,9 @@ function addNotificationInternal(store, { userId, companyId, text, changeId = nu
 function loadStore() {
   const emptyStore = {
     version: 3,
-    shifts: {
-      "NEX-IND": DEFAULT_SHIFTS.map(s => ({ ...s }))
-    },
+    shifts: hasBackendSession()
+      ? {}
+      : { "NEX-IND": DEFAULT_SHIFTS.map(s => ({ ...s })) },
     roster: {},
     weeks: {},
     changes: [],

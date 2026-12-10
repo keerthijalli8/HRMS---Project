@@ -46,7 +46,7 @@ import {
   DEMO_PLAN_ACTIVITY,
   DEMO_RENEWALS,
 } from "../../utils/planManagementMockData";
-import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import "./PlanManagement.css";
 
 const HISTORY_KEY = "superAdminPlanActivity";
@@ -364,8 +364,7 @@ export default function PlanManagement() {
   useEffect(() => {
     let active = true;
     const syncPlans = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) {
+      if (!hasBackendSession()) {
         if (active) refreshRecords();
         return Promise.resolve();
       }
@@ -375,9 +374,9 @@ export default function PlanManagement() {
         apiClient.get("/v1/tenants").catch(() => null),
       ]).then(([planRes, licRes, tenRes]) => {
         if (!active) return;
-        if (Array.isArray(planRes?.data) && planRes.data.length) {
+        if (Array.isArray(planRes?.data)) {
           localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(planRes.data));
-          setPlans(readPlanRecords());
+          setPlans(planRes.data);
         }
         if (Array.isArray(licRes?.data)) {
           localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licRes.data));
@@ -487,14 +486,15 @@ export default function PlanManagement() {
     .sort((a, b) => String(a.expiresAt || "").localeCompare(String(b.expiresAt || ""))),
     [subscriptions]);
 
+  const backend = hasBackendSession();
   const activityRecords = useMemo(() => [
     ...history.map((item) => ({
       ...item,
       organization: item.organization || "",
       source: "saved",
     })),
-    ...DEMO_PLAN_ACTIVITY,
-  ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)), [history]);
+    ...(backend ? [] : DEMO_PLAN_ACTIVITY),
+  ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)), [history, backend]);
   const recentActivity = useMemo(() => [
     ...activityRecords.filter((item) => item.source === "saved").slice(0, 3),
     ...activityRecords.filter((item) => item.source === "demo"),
@@ -517,6 +517,7 @@ export default function PlanManagement() {
     });
   }, [activityRecords, query, selectedActivityId, selectedActivityType, selectedPlanName, selectedOrganization]);
   const visibleRenewals = useMemo(() => {
+    if (backend) return [];
     const term = query.trim().toLowerCase();
     return DEMO_RENEWALS.filter((item) =>
       (!selectedRenewalId || item.id === selectedRenewalId) &&
@@ -525,7 +526,7 @@ export default function PlanManagement() {
       (!statusFilter || item.status === statusFilter) &&
       `${item.organization} ${item.planName} ${item.status}`.toLowerCase().includes(term)
     );
-  }, [query, selectedRenewalId, selectedPlanName, selectedOrganization, statusFilter]);
+  }, [query, selectedRenewalId, selectedPlanName, selectedOrganization, statusFilter, backend]);
   const renewalDisplayRows = useMemo(() => [
     ...upcomingRenewals.map((item) => ({
       id: item.tenantId || item.key,
@@ -536,9 +537,9 @@ export default function PlanManagement() {
       source: "saved",
       tenantId: item.tenantId,
     })),
-    ...DEMO_RENEWALS,
+    ...(backend ? [] : DEMO_RENEWALS),
   ].sort((a, b) => String(a.renewalDate || "").localeCompare(String(b.renewalDate || ""))),
-    [upcomingRenewals]);
+    [upcomingRenewals, backend]);
 
   const activePlan = plans.find((plan) => String(plan.id) === selectedPlanId)
     || plans.find((plan) => plan.name === selectedPlanName)

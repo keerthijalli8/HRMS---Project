@@ -1,12 +1,7 @@
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import initialEmployeeData from "../data/employeeData";
 
 const EMPLOYEE_RECORDS_KEY = "hrms-employee-records";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 function mapRoleLabel(roleValue) {
   const upper = String(roleValue || "EMPLOYEE").trim().toUpperCase();
@@ -119,13 +114,18 @@ export async function deleteEmployeeInApi(employeeId) {
 }
 
 export function readEmployeeRecords() {
+  const backend = hasBackendSession();
   try {
     const savedRecords = localStorage.getItem(EMPLOYEE_RECORDS_KEY);
-    if (!savedRecords) return initialEmployeeData;
+    if (!savedRecords) return backend ? [] : initialEmployeeData;
 
     const parsedRecords = JSON.parse(savedRecords);
     if (!Array.isArray(parsedRecords)) {
       throw new TypeError("Saved employee records must be an array.");
+    }
+
+    if (backend) {
+      return parsedRecords;
     }
 
     const savedById = new Map(parsedRecords.map((record) => [record.id, record]));
@@ -139,7 +139,7 @@ export function readEmployeeRecords() {
     ];
   } catch (error) {
     console.error("Unable to load saved employee records.", error);
-    return initialEmployeeData;
+    return backend ? [] : initialEmployeeData;
   }
 }
 

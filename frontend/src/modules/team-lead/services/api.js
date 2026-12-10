@@ -1,4 +1,4 @@
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 import { notifyLeaveUpdated } from '../../employee/services/leaveService.js';
 import {
   prepareAttendanceCorrection,
@@ -461,7 +461,7 @@ const normalizeLeaveRequest = request => {
 const getApprovalRecords = () => {
   const stored = getStoredList(
     STORAGE_KEYS.APPROVALS,
-    initialApprovals
+    hasBackendSession() ? [] : initialApprovals
   );
 
   let records = stored
@@ -585,6 +585,10 @@ const getBaseTeamMemberRecords = () => {
     STORAGE_KEYS.MEMBERS_INITIALIZED,
     false
   );
+
+  if (hasBackendSession()) {
+    return safeArray(storedMembers);
+  }
 
   if (
     !Array.isArray(storedMembers) ||
@@ -1022,6 +1026,10 @@ const getTaskRecords = () => {
     false
   );
 
+  if (hasBackendSession()) {
+    return safeArray(storedTasks);
+  }
+
   if (
     !Array.isArray(storedTasks) ||
     (!storedTasks.length && !initialized)
@@ -1219,42 +1227,35 @@ export const syncTeamLeadFromApi = async (user = null) => {
     writeStorage(STORAGE_KEYS.SERVER_NOTIFICATIONS, mappedServerNotifs);
 
     const dbHolidays = Array.isArray(holRes?.data) ? holRes.data : [];
-    if (dbHolidays.length) {
-      writeStorage(
-        STORAGE_KEYS.HOLIDAYS,
-        dbHolidays.map((h) => ({
-          id: h.id,
-          name: h.title || h.name || h.festivalName,
-          type: h.category || h.type || 'Public Holiday',
-          date: h.holidayDate || h.date,
-        }))
-      );
-    }
+    writeStorage(
+      STORAGE_KEYS.HOLIDAYS,
+      dbHolidays.map((h) => ({
+        id: h.id,
+        name: h.title || h.name || h.festivalName,
+        type: h.category || h.type || 'Public Holiday',
+        date: h.holidayDate || h.date,
+      }))
+    );
     const dbEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
     const empNameMap = new Map(dbEmployees.map((e) => [e.id, e.name]));
     const empDeptMap = new Map(dbEmployees.map((e) => [e.id, e.department || 'Engineering']));
 
-    if (dbEmployees.length) {
-      const existing = readStorage(STORAGE_KEYS.MEMBERS, initialTeamMembers);
-      const byId = new Map(safeArray(existing).map((m) => [String(m.id || m.employeeId), m]));
-      const leadId = user?.employeeId || currentTeamLead.id;
-      const mergedMembers = dbEmployees.map((e) => ({
-        ...(byId.get(e.id) || {}),
-        id: e.id,
-        employeeId: e.id,
-        name: e.name,
-        email: e.work_email,
-        department: e.department,
-        dept: e.department,
-        role: e.designation || e.role,
-        designation: e.designation || e.role,
-        teamLeadId: byId.get(e.id)?.teamLeadId || leadId,
-        managerId: byId.get(e.id)?.managerId || leadId,
-        status: e.is_active ? 'Active' : 'Inactive',
-      }));
-      writeStorage(STORAGE_KEYS.MEMBERS, mergedMembers);
-      writeStorage(STORAGE_KEYS.MEMBERS_INITIALIZED, true);
-    }
+    const leadId = user?.employeeId || '';
+    const mergedMembers = dbEmployees.map((e) => ({
+      id: e.id,
+      employeeId: e.id,
+      name: e.name,
+      email: e.work_email,
+      department: e.department,
+      dept: e.department,
+      role: e.designation || e.role,
+      designation: e.designation || e.role,
+      teamLeadId: e.profile?.teamLeaderId || e.profile?.teamLeadId || leadId,
+      managerId: e.profile?.managerId || leadId,
+      status: e.is_active ? 'Active' : 'Inactive',
+    }));
+    writeStorage(STORAGE_KEYS.MEMBERS, mergedMembers);
+    writeStorage(STORAGE_KEYS.MEMBERS_INITIALIZED, true);
 
     const dbAttendance = Array.isArray(attRes?.data) ? attRes.data : [];
     const sessionsByEmp = {};
@@ -1291,6 +1292,29 @@ export const syncTeamLeadFromApi = async (user = null) => {
       const breakStartTime = openServerBreak
         ? Date.parse(toIso(a.workDate, openServerBreak.startIso || openServerBreak.start) || '') || existingRec?.breakStartTime || Date.now()
         : (serverBreaks.length > 0 ? null : (existingRec?.breakStartTime || null));
+      const serverLoc = a.location && typeof a.location === 'object' ? a.location : null;
+      const normalizeLoc = (raw) => {
+        if (!raw || typeof raw !== 'object') return null;
+        const lat = raw.lat ?? raw.latitude ?? null;
+        const lng = raw.lng ?? raw.lon ?? raw.longitude ?? null;
+        if (lat == null && lng == null && !raw.label && !raw.address) return null;
+        return {
+          ...raw,
+          lat,
+          lng,
+          latitude: lat,
+          longitude: lng,
+          label: raw.label || raw.address || (lat != null && lng != null ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Office'),
+        };
+      };
+      const resolvedCheckInLoc =
+        normalizeLoc(serverLoc?.checkInLocation || serverLoc) ||
+        existingRec?.checkInLocation ||
+        null;
+      const resolvedCheckOutLoc =
+        normalizeLoc(serverLoc?.checkOutLocation) ||
+        existingRec?.checkOutLocation ||
+        null;
       const recObj = {
         ...(existingRec || {}),
         dateKey: a.workDate,
@@ -1300,7 +1324,9 @@ export const syncTeamLeadFromApi = async (user = null) => {
         checkOutTime,
         workMode: modeRaw === 'wfh' || modeRaw === 'remote' ? 'WFH' : 'Office',
         status: checkOutTime ? 'Checked Out' : breakStartTime ? 'On Break' : (a.status || 'Checked In'),
-        locationLabel: a.location?.address || (modeRaw === 'wfh' ? 'Remote' : 'Office'),
+        checkInLocation: resolvedCheckInLoc,
+        checkOutLocation: resolvedCheckOutLoc,
+        locationLabel: resolvedCheckInLoc?.label || a.location?.address || a.location?.label || (modeRaw === 'wfh' ? 'Remote' : 'Office'),
         breaks: resolvedBreaks,
         breakStartTime,
         updatedAt: Date.now(),
@@ -1336,8 +1362,9 @@ export const syncTeamLeadFromApi = async (user = null) => {
     const dbProjects = Array.isArray(projRes?.data) ? projRes.data : [];
     const dbTimesheets = Array.isArray(tsRes?.data) ? tsRes.data : [];
 
-    if (dbProjects.length) {
-      writeStorage(STORAGE_KEYS.PROJECTS, dbProjects.map((p) => ({
+    writeStorage(
+      STORAGE_KEYS.PROJECTS,
+      dbProjects.map((p) => ({
         ...(p.meta || {}),
         id: p.id,
         projectCode: p.code,
@@ -1345,8 +1372,8 @@ export const syncTeamLeadFromApi = async (user = null) => {
         department: p.department,
         description: p.description,
         leadName: p.leadName,
-        teamLeadId: p.leadId || (user?.employeeId || currentTeamLead.id),
-        ownerId: p.leadId || (user?.employeeId || currentTeamLead.id),
+        teamLeadId: p.leadId || (user?.employeeId || ''),
+        ownerId: p.leadId || (user?.employeeId || ''),
         priority: p.priority || 'Medium',
         status: p.status || 'Planning',
         health: p.health || 'on-track',
@@ -1356,9 +1383,9 @@ export const syncTeamLeadFromApi = async (user = null) => {
         memberIds: Array.isArray(p.teamMembers) ? p.teamMembers.map((m) => m.id || m).filter(Boolean) : [],
         milestones: Array.isArray(p.milestones) ? p.milestones : [],
         createdAt: p.createdAt,
-      })));
-      writeStorage(STORAGE_KEYS.PROJECTS_INITIALIZED, true);
-    }
+      }))
+    );
+    writeStorage(STORAGE_KEYS.PROJECTS_INITIALIZED, true);
 
     const mappedApprovals = [
       ...dbTimesheets.map((t) => ({
@@ -3766,9 +3793,10 @@ export const performanceService = {
       members
     );
 
+    const backend = hasBackendSession();
     const feedback = getStoredList(
       STORAGE_KEYS.FEEDBACK,
-      teamPerformanceScore.recentFeedback || []
+      backend ? [] : (teamPerformanceScore.recentFeedback || [])
     ).filter(item =>
       ids.has(String(item.employeeId))
     );
@@ -3789,7 +3817,14 @@ export const performanceService = {
     );
 
     return {
-      ...teamPerformanceScore,
+      ...(backend
+        ? {
+            score: 0,
+            averageScore: 0,
+            summary: { averageRating: 0, totalFeedback: feedback.length },
+            trendData: [],
+          }
+        : teamPerformanceScore),
       recentFeedback: feedback,
       goalOverrides: goals,
       scheduledReviews
@@ -3850,7 +3885,7 @@ export const performanceService = {
 
     const feedbackList = getStoredList(
       STORAGE_KEYS.FEEDBACK,
-      teamPerformanceScore.recentFeedback || []
+      hasBackendSession() ? [] : (teamPerformanceScore.recentFeedback || [])
     );
 
     const employee = members.find(
@@ -4001,6 +4036,15 @@ export const payrollService = {
     members = getTeamMemberRecords()
   ) {
     requireAuthorizedUser(user);
+
+    if (hasBackendSession()) {
+      return {
+        teamList: [],
+        totalEmployeesInBatch: 0,
+        payslipsGenerated: 0,
+        payslipsPending: 0,
+      };
+    }
 
     if (isSuperAdminUser(user)) {
       return authorizedPayrollOverview;
@@ -5222,6 +5266,10 @@ const projectStoreFor = user => {
     return stored;
   }
 
+  if (hasBackendSession()) {
+    return [];
+  }
+
   const projects = MOUNIKA_PROJECTS.map(
     project => ({
       ...project,
@@ -6213,23 +6261,27 @@ export const notificationService = {
 
     const serverAnnouncements = getStoredList(STORAGE_KEYS.ANNOUNCEMENTS, []);
     const serverNotificationItems = getStoredList(STORAGE_KEYS.SERVER_NOTIFICATIONS, []);
+    const backend = hasBackendSession();
     const announcements = [
       ...serverAnnouncements,
-      ...initialAnnouncements.filter(item =>
-        item.audience === 'company' ||
-        isSuperAdminUser(user) ||
-        sameId(
-          item.teamLeadId,
-          teamLeadId
-        )
-      )
+      ...(backend
+        ? []
+        : initialAnnouncements.filter(item =>
+            item.audience === 'company' ||
+            isSuperAdminUser(user) ||
+            sameId(
+              item.teamLeadId,
+              teamLeadId
+            )
+          ))
     ].map(item => ({
       ...item,
       read: false
     }));
 
-    const activities =
-      recentTeamActivities.filter(item =>
+    const activities = backend
+      ? []
+      : recentTeamActivities.filter(item =>
         isSuperAdminUser(user) ||
         item.user === user?.name ||
         names.has(item.user)
@@ -6724,29 +6776,32 @@ export const dashboardService = {
 
       performanceScore,
 
-      upcoming: {
-        ...upcomingBirthdaysAndHolidays,
+      upcoming: hasBackendSession()
+        ? { holidays: safeArray(getStored(STORAGE_KEYS.HOLIDAYS, [])), birthdays: [] }
+        : {
+            ...upcomingBirthdaysAndHolidays,
 
-        birthdays:
-          safeArray(
-            upcomingBirthdaysAndHolidays.birthdays
-          ).filter(birthday =>
-            scopedMembers.some(
-              member =>
-                member.name === birthday.name
-            )
+            birthdays:
+              safeArray(
+                upcomingBirthdaysAndHolidays.birthdays
+              ).filter(birthday =>
+                scopedMembers.some(
+                  member =>
+                    member.name === birthday.name
+                )
+              )
+          },
+
+      recentActivities: hasBackendSession()
+        ? []
+        : recentTeamActivities.filter(
+            activity =>
+              activity.user === user?.name ||
+              scopedMembers.some(
+                member =>
+                  member.name === activity.user
+              )
           )
-      },
-
-      recentActivities:
-        recentTeamActivities.filter(
-          activity =>
-            activity.user === user?.name ||
-            scopedMembers.some(
-              member =>
-                member.name === activity.user
-            )
-        )
     };
   }
 };

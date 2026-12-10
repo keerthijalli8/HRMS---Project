@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { hasBackendSession } from '../../../api/index.js';
 import Avatar from './Avatar';
 import { getHolidayDetails } from '../data/holidays';
 import {
@@ -113,12 +114,81 @@ function parseShiftString(str) {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function Calendar({
-  days = DUMMY_NOVEMBER_2026_DAYS,
-  selectedDay = 6, // Default active day
+  days: daysProp,
+  year,
+  month,
+  holidays = [],
+  leaveEntries = [],
+  selectedDay,
   onSelectDay,
   className = '',
 }) {
-  const [activeDay, setActiveDay] = useState(selectedDay);
+  const now = new Date();
+  const useDynamicMonth =
+    daysProp === undefined &&
+    (year !== undefined || month !== undefined || hasBackendSession());
+  const targetYear = year ?? now.getFullYear();
+  const targetMonth = month ?? now.getMonth();
+
+  const { days, headerTitle, emptyPaddingDays } = useMemo(() => {
+    if (!useDynamicMonth) {
+      return {
+        days: daysProp || DUMMY_NOVEMBER_2026_DAYS,
+        headerTitle: 'November 2026 · Master Calendar',
+        emptyPaddingDays: 6,
+      };
+    }
+
+    const weekdaysMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const totalDays = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const firstWeekday = (new Date(targetYear, targetMonth, 1).getDay() + 6) % 7;
+    const isCurrentMonth = targetYear === now.getFullYear() && targetMonth === now.getMonth();
+    const monthLabel = new Date(targetYear, targetMonth, 1).toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+    });
+
+    const computedDays = Array.from({ length: totalDays }, (_, index) => {
+      const dayNum = index + 1;
+      const dateObj = new Date(targetYear, targetMonth, dayNum);
+      const dayOfWeekInt = dateObj.getDay();
+      const dateKey = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      const matchedHoliday = (holidays || []).find((h) => (h.date || h.holidayDate) === dateKey);
+      const approvedLeave = [];
+      const pendingLeave = [];
+      (leaveEntries || []).forEach((l) => {
+        const start = l.fromDate || l.startDate || '';
+        const end = l.toDate || l.endDate || start;
+        if (!start || dateKey < start || dateKey > end) return;
+        const label = `${l.employeeName || l.leaveType || 'Leave'} (${l.leaveType || 'Leave'})`;
+        const st = String(l.status || '').toLowerCase();
+        if (st === 'approved') approvedLeave.push(label);
+        else if (st === 'pending' || st === 'escalated') pendingLeave.push(label);
+      });
+
+      return {
+        day: dayNum,
+        weekday: weekdaysMap[dayOfWeekInt],
+        isToday: isCurrentMonth && dayNum === now.getDate(),
+        isWeekend: dayOfWeekInt === 0 || dayOfWeekInt === 6,
+        holiday: matchedHoliday ? (matchedHoliday.name || matchedHoliday.title || matchedHoliday.festivalName) : null,
+        events: [],
+        approvedLeave,
+        pendingLeave,
+        schedules: [],
+      };
+    });
+
+    return {
+      days: computedDays,
+      headerTitle: `${monthLabel} · Master Calendar`,
+      emptyPaddingDays: firstWeekday,
+    };
+  }, [daysProp, useDynamicMonth, targetYear, targetMonth, holidays, leaveEntries]);
+
+  const [activeDay, setActiveDay] = useState(
+    selectedDay ?? (useDynamicMonth ? now.getDate() : 6)
+  );
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'events' | 'leaves' | 'schedules'
 
   const handleDayClick = (dayNumber) => {
@@ -128,11 +198,6 @@ export default function Calendar({
 
   // Find details for active day
   const activeDayData = days.find((d) => d.day === activeDay) || days[0];
-
-  // In Nov 2026, Nov 1 is Sunday.
-  // In Monday-first calendar (Mon, Tue, Wed, Thu, Fri, Sat, Sun):
-  // Sunday is column 7. So there are 6 empty cells before day 1!
-  const emptyPaddingDays = 6;
 
   // Total counts for legend pills
   const totalEventsCount = days.reduce((acc, d) => acc + (d.events?.length || 0), 0);
@@ -149,7 +214,7 @@ export default function Calendar({
         <div className="flex items-center gap-2">
           <CalendarIcon size={15} className="text-accent" />
           <span className="font-display font-bold text-ink text-[13.5px]">
-            November 2026 · Master Calendar
+            {headerTitle}
           </span>
         </div>
 

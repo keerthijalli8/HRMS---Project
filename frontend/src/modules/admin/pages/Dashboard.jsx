@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import "../style/Dashboard.css";
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { readAdminProfile } from "../services/adminProfile";
 import { readAuditLog, recordAuditEvent, syncAuditLogFromApi } from "../services/auditLog";
@@ -192,8 +192,6 @@ function Dashboard() {
   const [selectedView, setSelectedView] = useState(null);
   const [selectedModule, setSelectedModule] = useState("organizationUsage");
   const moduleSectionRefs = useRef({});
-  const [showBreakReasonModal, setShowBreakReasonModal] = useState(false);
-  const [breakReason, setBreakReason] = useState("");
   const [showEarlyCheckoutModal, setShowEarlyCheckoutModal] = useState(false);
   const [earlyCheckoutReason, setEarlyCheckoutReason] = useState("");
   const [isSubmittingAttendance, setIsSubmittingAttendance] = useState(false);
@@ -227,11 +225,18 @@ function Dashboard() {
   useEffect(() => {
     let active = true;
     const loadSettings = () => setAttendanceSettings(readAttendanceSettings());
-    const loadRecords = () => setAttendanceHistory(readAttendanceRecords());
+    const loadRecords = () => {
+      setAttendanceHistory(readAttendanceRecords());
+      if (!attendanceMutationInProgress.current && attendanceEmployeeId) {
+        const latestRec = readAttendanceRecord(attendanceDate, attendanceEmployeeId);
+        if (latestRec) {
+          setSession({ ...emptySession, ...latestRec, date: attendanceDate, employeeId: attendanceEmployeeId });
+        }
+      }
+    };
     const loadEmployees = () => setEmployeeRoleRecords(readEmployeeRecords());
     const syncDashboardFromServer = () => {
-      const token = getStoredToken();
-      if (token && !token.startsWith("hrms-test-only:")) {
+      if (hasBackendSession()) {
         return Promise.all([
           syncEmployeeRecordsFromApi().then((list) => { if (active && Array.isArray(list)) setEmployeeRoleRecords(list); }),
           syncAttendanceRecordsFromApi().then((list) => { if (active && Array.isArray(list)) setAttendanceHistory(list); }),
@@ -315,12 +320,13 @@ function Dashboard() {
     .filter((record) => record.checkIn)
     .map((record) => ({
       ...(employeeRoleRecords.find((employee) => employee.id === record.employeeId) ||
-        employees.find((employee) => employee.id === record.employeeId) || {}),
+        (hasBackendSession() ? null : employees.find((employee) => employee.id === record.employeeId)) || {}),
       ...record,
       attendanceStatus: isLateArrival(record.checkIn, attendanceSettings) ? "Late Arrival" : "Present / On Time",
     }));
   const currentLeaveRecords = useMemo(() => {
     if (Array.isArray(dbLeaveRequests)) return dbLeaveRequests;
+    if (hasBackendSession()) return [];
     try {
       const saved = localStorage.getItem("hrms-leave-requests");
       const records = saved ? JSON.parse(saved) : initialLeaveData;
@@ -345,7 +351,7 @@ function Dashboard() {
     .filter((record) => record.checkOut && isEarlyCheckOut(record.checkOut, attendanceSettings))
     .map((record) => ({
       ...(employeeRoleRecords.find((employee) => employee.id === record.employeeId) ||
-        employees.find((employee) => employee.id === record.employeeId) || {}),
+        (hasBackendSession() ? null : employees.find((employee) => employee.id === record.employeeId)) || {}),
       ...record,
       attendanceStatus: "Early Check-out",
     }));
@@ -481,29 +487,17 @@ function Dashboard() {
     }
   };
 
-  const handleStartBreak = () => {
+  const handleStartBreak = async () => {
     if (
       !isCheckedIn ||
       isCheckedOut ||
       isOnBreak ||
       isCapturingLocation ||
-      isSubmittingAttendance
+      isSubmittingAttendance ||
+      attendanceMutationInProgress.current
     ) {
       return;
     }
-
-    setBreakReason("");
-    setShowBreakReasonModal(true);
-  };
-
-  const submitBreakReason = async (event) => {
-    event.preventDefault();
-    const reason = breakReason.trim();
-    if (!reason) {
-      alert("Please provide a reason before starting a break.");
-      return;
-    }
-    if (!isCheckedIn || isCheckedOut || isOnBreak || attendanceMutationInProgress.current) return;
 
     attendanceMutationInProgress.current = true;
     setIsSubmittingAttendance(true);
@@ -511,23 +505,21 @@ function Dashboard() {
     const next = {
       ...session,
       activeBreakStart: timestamp,
-      activeBreakReason: reason,
+      activeBreakReason: "",
     };
     try {
       await startBreakToApi({
         workDate: attendanceDate,
         type: "Break",
-        reason,
+        reason: "",
         start: timestamp,
       }).catch(() => {});
       saveAttendanceRecord(next);
       setSession(next);
-      setShowBreakReasonModal(false);
-      setBreakReason("");
       setAttendanceFeedback("Your break has started.");
     } catch (error) {
-      console.error("Unable to save the break reason.", error);
-      alert("The break was not started because its reason could not be saved.");
+      console.error("Unable to start break.", error);
+      alert("Unable to start break. Please try again.");
     } finally {
       attendanceMutationInProgress.current = false;
       setIsSubmittingAttendance(false);
@@ -1195,7 +1187,7 @@ function Dashboard() {
                       {formatTime(item.start)} – {formatTime(item.end)}
                     </span>
 
-                    <span className="break-history-reason">{item.reason}</span>
+                    <span className="break-history-reason">{item.reason || "Break"}</span>
                     <strong>{formatDuration(item.durationMs ?? duration)}</strong>
                   </div>
                 );
@@ -1212,7 +1204,7 @@ function Dashboard() {
                     Started at {formatTime(session.activeBreakStart)}
                   </span>
 
-                  <span className="break-history-reason">{session.activeBreakReason}</span>
+                  <span className="break-history-reason">{session.activeBreakReason || "In progress"}</span>
                   <strong>{formatDuration(activeBreakDuration)}</strong>
                 </div>
               )}
@@ -1279,59 +1271,6 @@ function Dashboard() {
           </table>
         </div>
       </section>
-
-      {showBreakReasonModal && (
-        <div
-          className="dashboard-modal-overlay"
-          onClick={() => !isSubmittingAttendance && setShowBreakReasonModal(false)}
-        >
-          <form
-            className="attendance-reason-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="break-reason-title"
-            onSubmit={submitBreakReason}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="attendance-reason-heading">
-              <h2 id="break-reason-title">Why are you taking a break?</h2>
-              <button
-                type="button"
-                className="modal-close-btn"
-                aria-label="Cancel break"
-                disabled={isSubmittingAttendance}
-                onClick={() => setShowBreakReasonModal(false)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <label htmlFor="break-reason">Reason (required)</label>
-            <textarea
-              id="break-reason"
-              value={breakReason}
-              onChange={(event) => setBreakReason(event.target.value)}
-              rows={4}
-              required
-              autoFocus
-              disabled={isSubmittingAttendance}
-              placeholder="Enter your break reason"
-            />
-            <div className="attendance-reason-actions">
-              <button
-                type="button"
-                className="attendance-reason-cancel"
-                disabled={isSubmittingAttendance}
-                onClick={() => setShowBreakReasonModal(false)}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="attendance-reason-submit" disabled={isSubmittingAttendance}>
-                {isSubmittingAttendance ? "Saving..." : "Submit"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
 
       {showEarlyCheckoutModal && (
         <div

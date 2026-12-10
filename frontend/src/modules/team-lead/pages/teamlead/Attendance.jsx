@@ -5,7 +5,7 @@ import React, {
   useRef
 } from 'react';
 
-import { apiClient, getStoredToken } from '../../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../../api/index.js';
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { Avatar } from '../../components/common/Avatar.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
@@ -1051,7 +1051,7 @@ export const Attendance = () => {
 
   const attendanceMembers = useMemo(
     () => {
-      const list = Array.isArray(teamMembers) && teamMembers.length > 0
+      const list = Array.isArray(teamMembers) && (teamMembers.length > 0 || hasBackendSession())
         ? teamMembers
         : DUMMY_TEAM_MEMBERS;
       return list.filter(member => Boolean(getEmployeeId(member)));
@@ -1061,7 +1061,7 @@ export const Attendance = () => {
 
   const scopedApprovals = useMemo(
     () => {
-      const baseApprovals = Array.isArray(approvals) && approvals.length > 0
+      const baseApprovals = Array.isArray(approvals) && (approvals.length > 0 || hasBackendSession())
         ? approvals
         : DUMMY_REGULARIZATIONS;
 

@@ -5,6 +5,7 @@ import React, {
   useEffect
 } from 'react';
 
+import { hasBackendSession } from '../../../../api/index.js';
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { Avatar } from '../../components/common/Avatar.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
@@ -389,9 +390,10 @@ export const Tasks = () => {
     getUserRole(currentUser)
   ].join('|');
 
-  // Local fallback state when backend/context tasks are empty
-  const [localTasks, setLocalTasks] = useState(DUMMY_TASKS);
-  const usingDummyData = safeArray(tasks).length === 0;
+  // Local fallback state only when not authenticated against backend DB
+  const backend = hasBackendSession();
+  const [localTasks, setLocalTasks] = useState(() => (backend ? [] : DUMMY_TASKS));
+  const usingDummyData = !backend && safeArray(tasks).length === 0;
 
 
 // ============================================================
@@ -466,10 +468,10 @@ export const Tasks = () => {
 
   const authorizedMembers = useMemo(() => {
     const rawMembers = safeArray(teamMembers);
-    if (!rawMembers.length) return DUMMY_MEMBERS;
+    if (!rawMembers.length) return backend ? [] : DUMMY_MEMBERS;
     const scoped = getScopedTeamMembers(currentUser, rawMembers);
     return scoped.length ? scoped : rawMembers;
-  }, [currentUser, teamMembers]);
+  }, [currentUser, teamMembers, backend]);
 
   const authorizedTasks = useMemo(() => {
     if (usingDummyData) return localTasks;
@@ -479,12 +481,12 @@ export const Tasks = () => {
 
   const authorizedProjects = useMemo(() => {
     const rawProjects = safeArray(projects);
-    if (!rawProjects.length) return DUMMY_PROJECTS;
+    if (!rawProjects.length) return backend ? [] : DUMMY_PROJECTS;
     const scoped = rawProjects.filter(project =>
       canAccessProject(currentUser, project, authorizedMembers)
     );
     return scoped.length ? scoped : rawProjects;
-  }, [currentUser, projects, authorizedMembers]);
+  }, [currentUser, projects, authorizedMembers, backend]);
 
   const findProject = projectId =>
     authorizedProjects.find(project =>

@@ -1,19 +1,13 @@
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import { readEmployeeRecords } from "./employeeRecords";
 
 const ANNOUNCEMENTS_KEY = "hrms-announcements";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 export async function syncAnnouncementsFromApi() {
   if (!hasBackendSession()) return readAnnouncements();
   try {
     const res = await apiClient.get("/v1/announcements");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return readAnnouncements();
     const mapped = rows.map((a) => ({
       id: a.id,
       title: a.title,
@@ -175,9 +169,14 @@ const DEMO_ANNOUNCEMENTS = [
 export { CATEGORIES, PRIORITIES };
 
 export function readAnnouncements() {
+  const backend = hasBackendSession();
   try {
     const saved = localStorage.getItem(ANNOUNCEMENTS_KEY);
-    if (!saved) return DEMO_ANNOUNCEMENTS.map((announcement) => ({ ...announcement, recipients: [], attachments: [] }));
+    if (!saved) {
+      return backend
+        ? []
+        : DEMO_ANNOUNCEMENTS.map((announcement) => ({ ...announcement, recipients: [], attachments: [] }));
+    }
     const parsed = JSON.parse(saved);
     if (!Array.isArray(parsed)) throw new TypeError("Saved announcements must be an array.");
     return parsed.map((announcement) => ({

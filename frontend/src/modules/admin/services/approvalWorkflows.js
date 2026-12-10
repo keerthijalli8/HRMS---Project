@@ -229,17 +229,16 @@ const normalize = (_kind, row) => row;
 
 export async function loadApprovalData(tenantId = getTenantId()) {
   const demo = demoApprovalData();
-  const { apiClient, getStoredToken } = await import("../../../api/index.js");
-  const token = getStoredToken();
-  if (token && !token.startsWith("hrms-test-only:")) {
+  const { apiClient, hasBackendSession } = await import("../../../api/index.js");
+  if (hasBackendSession()) {
     try {
       const res = await apiClient.get(`/v1/workflows?tenantId=${encodeURIComponent(tenantId)}`);
       if (res?.data && typeof res.data === "object") {
         const result = Object.fromEntries(
           ["workflows", "approvers", "escalations", "history"].map((kind) => {
             const dbRows = Array.isArray(res.data[kind]) ? res.data[kind] : [];
-            if (dbRows.length) writeCache(tenantId, kind, dbRows);
-            return [kind, dbRows.length ? dbRows : readCache(tenantId, kind, demo[kind])];
+            writeCache(tenantId, kind, dbRows);
+            return [kind, dbRows];
           })
         );
         return { ...result, isDemo: false };
@@ -247,6 +246,13 @@ export async function loadApprovalData(tenantId = getTenantId()) {
     } catch (err) {
       console.warn("Unable to load workflows from PostgreSQL:", err);
     }
+    const cachedResult = Object.fromEntries(
+      ["workflows", "approvers", "escalations", "history"].map((kind) => [
+        kind,
+        readCache(tenantId, kind, []).map((row) => normalize(kind, row)),
+      ])
+    );
+    return { ...cachedResult, isDemo: false };
   }
 
   const result = Object.fromEntries(

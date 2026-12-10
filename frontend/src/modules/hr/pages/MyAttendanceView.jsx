@@ -380,6 +380,16 @@ const TodayTabContent = ({
             <span className={outLoc.shared ? "text-muted" : "text-warn"}>
               {outLoc.shared ? `Check-out location: ${outLoc.label}` : "Check-out location not shared"}
             </span>
+            {outLoc?.lat != null && (outLoc?.lon != null || outLoc?.lng != null) && (
+              <a
+                href={`https://www.google.com/maps?q=${outLoc.lat},${outLoc.lon ?? outLoc.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent hover:underline ml-1"
+              >
+                Open in Maps
+              </a>
+            )}
           </div>
         )}
 

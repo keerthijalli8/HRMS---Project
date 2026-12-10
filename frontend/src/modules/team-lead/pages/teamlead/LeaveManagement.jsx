@@ -5,6 +5,7 @@ import React, {
   useRef
 } from 'react';
 
+import { hasBackendSession } from '../../../../api/index.js';
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { Avatar } from '../../components/common/Avatar.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
@@ -644,13 +645,14 @@ export const LeaveManagement = () => {
   // AUTHORIZED TEAM MEMBERS (WITH DUMMY FALLBACK)
   // ==========================================================
 
+  const backend = hasBackendSession();
   const authorizedMembers = useMemo(() => {
     const list =
-      Array.isArray(teamMembers) && teamMembers.length > 0
+      Array.isArray(teamMembers) && (teamMembers.length > 0 || backend)
         ? teamMembers
         : DUMMY_TEAM_MEMBERS;
     return list.filter(member => member && getEmployeeId(member));
-  }, [teamMembers]);
+  }, [teamMembers, backend]);
 
   // ==========================================================
   // LEAVE REQUESTS (WITH DUMMY FALLBACK)
@@ -658,7 +660,7 @@ export const LeaveManagement = () => {
 
   const leaveRequests = useMemo(() => {
     const baseList =
-      Array.isArray(approvals) && approvals.length > 0
+      Array.isArray(approvals) && (approvals.length > 0 || backend)
         ? approvals
         : DUMMY_APPROVALS;
 

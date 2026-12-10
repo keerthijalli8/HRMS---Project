@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { hasBackendSession } from '../../../api/index.js';
 import { KPITile } from '../components/KPITile.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { getQueue } from '../services/onboardingFlow.js';
@@ -71,7 +72,7 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
     try {
       setIsLoadingCandidates(true);
       const cands = await fetchCandidates();
-      if (Array.isArray(cands) && cands.length > 0) {
+      if (Array.isArray(cands) && (cands.length > 0 || hasBackendSession())) {
         setCandidatesList(cands);
       } else {
         const fallback = getQueue(user);
@@ -79,8 +80,12 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
       }
     } catch (err) {
       console.warn("Falling back to local queue:", err);
-      const fallback = getQueue(user);
-      setCandidatesList(fallback.candidates || []);
+      if (hasBackendSession()) {
+        setCandidatesList([]);
+      } else {
+        const fallback = getQueue(user);
+        setCandidatesList(fallback.candidates || []);
+      }
     } finally {
       setIsLoadingCandidates(false);
     }

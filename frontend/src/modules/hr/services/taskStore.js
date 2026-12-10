@@ -6,16 +6,11 @@
  * verification and notifications.
  */
 
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import { addNotification } from "./notificationStore.js";
 
 const STORAGE_KEY = "hrms_tasks_v1";
 const EVENT_NAME = "hrms_tasks_updated";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 function patchTaskToApi(task, metaExtra = {}) {
   if (!task || !hasBackendSession() || !String(task.id).startsWith("TSK_")) return;
@@ -33,7 +28,6 @@ export async function syncTasksFromApi() {
   try {
     const res = await apiClient.get("/v1/tasks");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return loadAllTasks();
     const mapped = rows.map(t => {
       const meta = t.meta && typeof t.meta === "object" ? t.meta : {};
       return {
@@ -707,6 +701,9 @@ export function loadAllTasks() {
   const raw = localStorage.getItem(STORAGE_KEY);
 
   if (raw === null) {
+    if (hasBackendSession()) {
+      return [];
+    }
     const initial = INITIAL_TASKS.map(migrateTask);
 
     localStorage.setItem(

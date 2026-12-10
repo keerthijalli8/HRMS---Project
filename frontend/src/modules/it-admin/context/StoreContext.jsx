@@ -9,7 +9,7 @@ import React, {
   useRef,
 } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { getItAdminPageId, resolveItAdminPath } from '../routes.js';
@@ -791,13 +791,14 @@ export function StoreProvider({ children }) {
   // PERSISTENT CORE MODULE DATA
   // ==========================================================
 
+  const backend = hasBackendSession();
   const [
     userRecords,
     setUsers,
     getUsers,
   ] = useStoredState(
     'users',
-    INITIAL_USERS
+    () => (backend ? [] : INITIAL_USERS)
   );
 
   const [
@@ -815,12 +816,15 @@ export function StoreProvider({ children }) {
     getAssets,
   ] = useStoredState(
     'assets',
-    () => INITIAL_ASSETS.map(
-      (asset, index) =>
-        synchronizeAssetFields(asset, {
-          assetId: `USR-${String(index + 1).padStart(3, '0')}`,
-        })
-    )
+    () =>
+      backend
+        ? []
+        : INITIAL_ASSETS.map(
+            (asset, index) =>
+              synchronizeAssetFields(asset, {
+                assetId: `USR-${String(index + 1).padStart(3, '0')}`,
+              })
+          )
   );
 
   const [
@@ -829,7 +833,7 @@ export function StoreProvider({ children }) {
     getCustodyHistory,
   ] = useStoredState(
     'custody_history',
-    INITIAL_CUSTODY_HISTORY
+    () => (backend ? [] : INITIAL_CUSTODY_HISTORY)
   );
 
   const [
@@ -838,7 +842,7 @@ export function StoreProvider({ children }) {
     getTickets,
   ] = useStoredState(
     'tickets',
-    INITIAL_TICKETS
+    () => (backend ? [] : INITIAL_TICKETS)
   );
 
   const [
@@ -847,9 +851,7 @@ export function StoreProvider({ children }) {
     getSoftware,
   ] = useStoredState(
     'software',
-    () => INITIAL_SOFTWARE.map(item =>
-      synchronizeSoftwareFields(item)
-    )
+    () => (backend ? [] : INITIAL_SOFTWARE.map(item => synchronizeSoftwareFields(item)))
   );
 
   const [
@@ -858,7 +860,7 @@ export function StoreProvider({ children }) {
     getEvents,
   ] = useStoredState(
     'events',
-    INITIAL_EVENTS
+    () => (backend ? [] : INITIAL_EVENTS)
   );
 
   const [
@@ -876,7 +878,7 @@ export function StoreProvider({ children }) {
     getPendingRequests,
   ] = useStoredState(
     'access_requests',
-    INITIAL_PENDING_REQUESTS
+    () => (backend ? [] : INITIAL_PENDING_REQUESTS)
   );
 
   const [
@@ -885,7 +887,7 @@ export function StoreProvider({ children }) {
     getNotifications,
   ] = useStoredState(
     'notifications',
-    INITIAL_NOTIFICATIONS
+    () => (backend ? [] : INITIAL_NOTIFICATIONS)
   );
 
   // ==========================================================
@@ -1089,35 +1091,38 @@ export function StoreProvider({ children }) {
     getScheduledReports,
   ] = useStoredState(
     'scheduled_reports',
-    [
-      {
-        id: 'sch-1',
-        name: 'Weekly Executive Operations Digest',
-        format: 'Excel (XLSX) + PDF',
-        cadence: 'Every Monday 09:00 IST',
-        recipient: 'it-leadership@company.in',
-        active: true,
-        lastRun: '17 Nov 2026',
-      },
-      {
-        id: 'sch-2',
-        name: 'Monthly Hardware Warranty Report',
-        format: 'Excel (XLSX)',
-        cadence: '1st of Every Month',
-        recipient: 'procurement@company.in',
-        active: true,
-        lastRun: '01 Nov 2026',
-      },
-      {
-        id: 'sch-3',
-        name: 'Access Governance & RBAC Audit',
-        format: 'PDF',
-        cadence: 'Bi-weekly Friday 18:00 IST',
-        recipient: 'compliance@company.in',
-        active: true,
-        lastRun: '14 Nov 2026',
-      },
-    ]
+    () =>
+      backend
+        ? []
+        : [
+            {
+              id: 'sch-1',
+              name: 'Weekly Executive Operations Digest',
+              format: 'Excel (XLSX) + PDF',
+              cadence: 'Every Monday 09:00 IST',
+              recipient: 'it-leadership@company.in',
+              active: true,
+              lastRun: '17 Nov 2026',
+            },
+            {
+              id: 'sch-2',
+              name: 'Monthly Hardware Warranty Report',
+              format: 'Excel (XLSX)',
+              cadence: '1st of Every Month',
+              recipient: 'procurement@company.in',
+              active: true,
+              lastRun: '01 Nov 2026',
+            },
+            {
+              id: 'sch-3',
+              name: 'Access Governance & RBAC Audit',
+              format: 'PDF',
+              cadence: 'Bi-weekly Friday 18:00 IST',
+              recipient: 'compliance@company.in',
+              active: true,
+              lastRun: '14 Nov 2026',
+            },
+          ]
   );
 
   // ==========================================================
@@ -1129,7 +1134,7 @@ export function StoreProvider({ children }) {
   const [
     networkDevices,
     setNetworkDevices,
-  ] = useState(INITIAL_NETWORK_DEVICES);
+  ] = useState(() => (backend ? [] : INITIAL_NETWORK_DEVICES));
 
   const networkMetrics = NETWORK_METRICS;
 
@@ -1142,7 +1147,7 @@ export function StoreProvider({ children }) {
     setIntegrations,
   ] = useStoredState(
     'integrations',
-    INITIAL_INTEGRATIONS
+    () => (backend ? [] : INITIAL_INTEGRATIONS)
   );
 
   const notificationRules =
@@ -1155,9 +1160,11 @@ export function StoreProvider({ children }) {
     documents,
     setDocuments,
   ] = useState(() =>
-    INITIAL_DOCUMENTS.map(
-      linkDocumentToEmployee
-    )
+    backend
+      ? []
+      : INITIAL_DOCUMENTS.map(
+          linkDocumentToEmployee
+        )
   );
 
   // ==========================================================
@@ -1300,104 +1307,98 @@ export function StoreProvider({ children }) {
         apiClient.get('/v1/audit-logs'),
         apiClient.get('/v1/it/assets'),
         apiClient.get('/v1/it/software'),
+        apiClient.get('/v1/documents').catch(() => null),
+        apiClient.get('/v1/integrations').catch(() => null),
         apiClient.get('/v1/notifications').catch(() => null),
         apiClient.get('/v1/announcements').catch(() => null),
       ])
-        .then(([empRes, ticketRes, auditRes, assetRes, swRes, notifRes, annRes]) => {
+        .then(([empRes, ticketRes, auditRes, assetRes, swRes, docRes, intRes, notifRes, annRes]) => {
           if (!active) return;
           const dbAssets = Array.isArray(assetRes?.data) ? assetRes.data : [];
-          if (dbAssets.length) {
-            setAssets(
-              dbAssets.map((a) =>
-                synchronizeAssetFields(
-                  {
-                    id: a.id,
-                    assetTag: a.assetTag,
-                    model: a.name,
-                    category: a.category,
-                    serialNumber: a.serialNumber || a.assetTag,
-                    assignedTo: a.assignedToId || null,
-                    assignedEmployeeName: a.assignedToName || null,
-                    status: a.status || 'available',
-                    location: a.location || 'Hyderabad',
-                    ...(a.meta || {}),
-                  },
-                  {}
-                )
+          setAssets(
+            dbAssets.map((a) =>
+              synchronizeAssetFields(
+                {
+                  id: a.id,
+                  assetTag: a.assetTag,
+                  model: a.name,
+                  category: a.category,
+                  serialNumber: a.serialNumber || a.assetTag,
+                  assignedTo: a.assignedToId || null,
+                  assignedEmployeeName: a.assignedToName || null,
+                  status: a.status || 'available',
+                  location: a.location || 'Hyderabad',
+                  ...(a.meta || {}),
+                },
+                {}
               )
-            );
-          }
+            )
+          );
           const dbSw = Array.isArray(swRes?.data) ? swRes.data : [];
-          if (dbSw.length) {
-            setSoftware(
-              dbSw.map((s) =>
-                synchronizeSoftwareFields({
-                  id: s.id,
-                  name: s.name,
-                  vendor: s.vendor,
-                  totalSeats: s.totalSeats,
-                  usedSeats: s.usedSeats,
-                  renewalDate: s.renewalDate,
-                  status: s.status || 'active',
-                  ...(s.meta || {}),
-                })
-              )
-            );
-          }
+          setSoftware(
+            dbSw.map((s) =>
+              synchronizeSoftwareFields({
+                id: s.id,
+                name: s.name,
+                vendor: s.vendor,
+                totalSeats: s.totalSeats,
+                usedSeats: s.usedSeats,
+                renewalDate: s.renewalDate,
+                status: s.status || 'active',
+                ...(s.meta || {}),
+              })
+            )
+          );
           const dbEmps = Array.isArray(empRes?.data) ? empRes.data : [];
-          if (dbEmps.length) {
-            setUsers((prev) => {
-              const byId = new Map(prev.map((u) => [u.id, u]));
-              return dbEmps.map((e) => ({
-                ...(byId.get(e.id) || {}),
-                id: e.id,
-                employeeId: e.id,
-                name: e.name,
-                email: e.work_email,
-                department: e.department,
-                designation: e.designation,
-                role: e.role,
-                status: e.is_active ? 'active' : 'deactivated',
-                avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
-              }));
-            });
-          }
+          setUsers(
+            dbEmps.map((e) => ({
+              id: e.id,
+              employeeId: e.id,
+              name: e.name,
+              email: e.work_email,
+              department: e.department,
+              designation: e.designation,
+              role: e.role,
+              status: e.is_active ? 'active' : 'deactivated',
+              avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
+            }))
+          );
           const dbTickets = Array.isArray(ticketRes?.data) ? ticketRes.data : [];
-          if (dbTickets.length) {
-            setTickets(
-              dbTickets.map((t) => ({
-                id: t.id,
-                title: t.subject,
-                category: t.category || 'IT',
-                requesterId: t.employeeId,
-                requesterName: t.employeeName || t.employeeId,
-                priority: String(t.priority || 'medium').toLowerCase(),
-                status: String(t.status || 'open').toLowerCase(),
-                assignedTo: t.assignedTo || 'IT Support',
-                description: t.description,
-                createdAt: t.createdAt,
-              }))
-            );
-          }
+          setTickets(
+            dbTickets.map((t) => ({
+              id: t.id,
+              title: t.subject,
+              category: t.category || 'IT',
+              requesterId: t.employeeId,
+              requesterName: t.employeeName || t.employeeId,
+              priority: String(t.priority || 'medium').toLowerCase(),
+              status: String(t.status || 'open').toLowerCase(),
+              assignedTo: t.assignedTo || 'IT Support',
+              description: t.description,
+              createdAt: t.createdAt,
+            }))
+          );
           const dbEvents = Array.isArray(auditRes?.data) ? auditRes.data : [];
-          if (dbEvents.length) {
-            setEvents(
-              dbEvents.slice(0, 100).map((ev) => ({
-                id: ev.id,
-                action: ev.action,
-                actor: ev.actor || ev.actorId,
-                module: ev.module,
-                summary: ev.summary,
-                timestamp: ev.createdAt,
-                severity: 'info',
-              }))
-            );
+          setEvents(
+            dbEvents.slice(0, 100).map((ev) => ({
+              id: ev.id,
+              action: ev.action,
+              actor: ev.actor || ev.actorId,
+              module: ev.module,
+              summary: ev.summary,
+              timestamp: ev.createdAt,
+              severity: 'info',
+            }))
+          );
+          if (Array.isArray(docRes?.data)) {
+            setDocuments(docRes.data);
+          }
+          if (Array.isArray(intRes?.data)) {
+            setIntegrations(intRes.data);
           }
           const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
           const dbAnns = Array.isArray(annRes?.data) ? annRes.data : [];
-          if (dbNotifs.length || dbAnns.length) {
-            mergeRemoteNotifications(dbNotifs, dbAnns);
-          }
+          mergeRemoteNotifications(dbNotifs, dbAnns);
         })
         .catch(() => {});
     };

@@ -4,22 +4,16 @@
  * Persisted in localStorage (hrms_notifications_v1).
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 
 const STORAGE_KEY = "hrms_notifications_v1";
 const EVENT_NAME = "hrms_notifications_updated";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 export async function syncNotificationsFromApi() {
   if (!hasBackendSession()) return loadAllNotifications();
   try {
     const res = await apiClient.get("/v1/notifications");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return loadAllNotifications();
     const mapped = rows.map((n) => ({
       id: n.id,
       icon: n.icon || "bell",
@@ -113,18 +107,20 @@ const INITIAL_NOTIFICATIONS = [
 ];
 
 export function loadAllNotifications() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
+      if (backend) return [];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_NOTIFICATIONS));
       return INITIAL_NOTIFICATIONS;
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed;
-    return INITIAL_NOTIFICATIONS;
+    return backend ? [] : INITIAL_NOTIFICATIONS;
   } catch (e) {
     console.warn("Failed to load notifications from storage", e);
-    return INITIAL_NOTIFICATIONS;
+    return backend ? [] : INITIAL_NOTIFICATIONS;
   }
 }
 

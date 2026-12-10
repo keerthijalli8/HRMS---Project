@@ -1021,13 +1021,17 @@ export const AttendanceProvider = ({ children }) => {
         if (Number.isNaN(d.getTime())) return undefined;
         return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
       };
+      const punchLocation = normalizedRecord.checkOutTime
+        ? (normalizedRecord.checkOutLocation || normalizedRecord.checkInLocation || undefined)
+        : (normalizedRecord.checkInLocation || undefined);
       apiClient
         .post('/hrms/attendance', {
           workDate: recordDateKey,
           checkIn: formatClockForApi(normalizedRecord.checkInTime),
           checkOut: formatClockForApi(normalizedRecord.checkOutTime),
           workMode: String(normalizedRecord.workMode || 'office').toLowerCase(),
-          notes: normalizedRecord.locationLabel || normalizedRecord.notes || undefined,
+          notes: punchLocation?.label || normalizedRecord.locationLabel || normalizedRecord.notes || undefined,
+          location: punchLocation,
         })
         .catch(() => {});
     }

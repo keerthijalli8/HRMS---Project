@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, CheckCircle2 } from "lucide-react";
+import { Building2, CheckCircle2 } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { apiClient, getStoredToken } from "../../../api/index.js";
 import { PLAN_STORAGE_KEY, readPlanRecords } from "../../super-admin/utils/planCatalog";
@@ -113,7 +113,6 @@ export default function SubscriptionRegistration() {
   if (!flow.validatedLicense) return null;
 
   return <main className="module-page subscription-flow-page registration-flow-page"><section className="registration-card">
-    <button type="button" className="flow-back" onClick={() => navigate(`/admin/organization/company-license?plan=${encodeURIComponent(form.plan)}`, { state: { plan: form.plan } })}><ArrowLeft size={14} /> Back to license</button>
     <div className="registration-heading"><span className="flow-heading-icon"><Building2 size={21} /></span><span className="flow-eyebrow">HRMS subscription registration</span><h1>Get Started With HRMS</h1><p>Enter your organization details to request a subscription.</p></div>
     <div className="validated-license"><CheckCircle2 size={15} /> License validated for <strong>{flow.validatedLicense.license.company}</strong></div>
     <div className="selected-plan"><div><span>Selected Subscription Plan</span><strong>{form.plan}</strong><small>{formatCurrency(rate)} per employee / {form.billing.toLowerCase()}</small></div><strong>{formatCurrency(amount)}<small> / {form.billing.toLowerCase()}</small></strong></div>

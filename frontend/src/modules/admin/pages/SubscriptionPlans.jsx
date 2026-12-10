@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
   ArrowUpRight,
   Check,
   CheckCircle2,
@@ -276,9 +275,6 @@ export default function SubscriptionPlans() {
 
   return (
     <main className="module-page subscription-flow-page">
-      <button type="button" className="flow-back" onClick={() => navigate("/admin/organization")}>
-        <ArrowLeft size={15} /> Back to Organization Profile
-      </button>
       <header className="flow-page-heading">
         <div>
           <span className="flow-eyebrow">Organization management</span>

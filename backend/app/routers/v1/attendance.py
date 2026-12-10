@@ -298,6 +298,15 @@ def punch_out(
         rec.break_minutes = payload.breakMinutes or rec.break_minutes
     if payload.notes is not None:
         rec.notes = payload.notes
+    if isinstance(payload.location, dict) and payload.location:
+        try:
+            merged_loc = json.loads(rec.location_json or "{}")
+            if not isinstance(merged_loc, dict):
+                merged_loc = {}
+        except Exception:
+            merged_loc = {}
+        merged_loc["checkOutLocation"] = payload.location
+        rec.location_json = json.dumps(merged_loc)
     db.commit()
     return {"success": True, "data": _serialize_attendance(rec)}
 

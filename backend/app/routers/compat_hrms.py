@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import secrets
 from datetime import datetime, timezone
 from typing import Any
@@ -612,6 +613,47 @@ async def post_department(
     return {"success": True, "id": dept_id}
 
 
+@router.patch("/departments/{dept_id}")
+async def patch_department(
+    dept_id: str,
+    request: Request,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    dept = db.get(Department, dept_id)
+    if not dept:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Department not found.")
+    body = await request.json()
+    if body.get("name") is not None:
+        dept.name = _clean(body.get("name")) or dept.name
+    if body.get("code") is not None:
+        dept.code = (_clean(body.get("code")) or dept.code).upper()
+    if body.get("headName") is not None:
+        dept.head_name = body.get("headName")
+    if body.get("description") is not None:
+        dept.description = body.get("description")
+    if body.get("status") is not None:
+        dept.status = _clean(body.get("status")) or dept.status
+    if body.get("managerId") is not None:
+        dept.manager_id = body.get("managerId") or None
+    db.commit()
+    return {"success": True, "id": dept.id}
+
+
+@router.delete("/departments/{dept_id}")
+def delete_compat_department(
+    dept_id: str,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    dept = db.get(Department, dept_id)
+    if not dept:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Department not found.")
+    db.delete(dept)
+    db.commit()
+    return {"success": True, "id": dept_id}
+
+
 @router.get("/attendance")
 def get_attendance(
     employeeId: str = "",
@@ -665,6 +707,12 @@ def get_attendance(
         except Exception:
             breaks = []
         active_break = next((b for b in reversed(breaks) if isinstance(b, dict) and not b.get("end")), None)
+        try:
+            location = json.loads(getattr(a, "location_json", None) or "{}")
+            if not isinstance(location, dict):
+                location = {}
+        except Exception:
+            location = {}
         data.append(
             {
                 "id": a.id,
@@ -678,6 +726,7 @@ def get_attendance(
                 "break_minutes": a.break_minutes,
                 "breaks": breaks,
                 "activeBreak": active_break,
+                "location": location,
                 "created_at": a.created_at,
                 "employee_name": e.name if e else None,
                 "department": e.department if e else None,
@@ -724,6 +773,8 @@ async def post_attendance(
         .order_by(AttendanceRecord.created_at.desc())
     ).first()
 
+    incoming_loc = body.get("location") if isinstance(body.get("location"), dict) else None
+
     if existing:
         if body.get("checkIn") and not existing.check_in:
             existing.check_in = body.get("checkIn")
@@ -742,8 +793,31 @@ async def post_attendance(
                 existing.break_minutes = int(body.get("breakMinutes") or 0)
             except Exception:
                 pass
+        if incoming_loc:
+            try:
+                merged_loc = json.loads(existing.location_json or "{}")
+                if not isinstance(merged_loc, dict):
+                    merged_loc = {}
+            except Exception:
+                merged_loc = {}
+            if body.get("checkOut"):
+                merged_loc["checkOutLocation"] = incoming_loc
+                if not merged_loc:
+                    merged_loc.update(incoming_loc)
+            else:
+                merged_loc.update(incoming_loc)
+                merged_loc["checkInLocation"] = incoming_loc
+            existing.location_json = json.dumps(merged_loc)
         db.commit()
         return {"success": True, "id": existing.id, "updated": True}
+
+    initial_loc: dict[str, Any] = {}
+    if incoming_loc:
+        initial_loc = dict(incoming_loc)
+        if body.get("checkIn") and "checkInLocation" not in initial_loc:
+            initial_loc["checkInLocation"] = incoming_loc
+        if body.get("checkOut") and "checkOutLocation" not in initial_loc:
+            initial_loc["checkOutLocation"] = incoming_loc
 
     att_id = _gen_id("att")
     db.add(
@@ -756,6 +830,7 @@ async def post_attendance(
             work_mode=body.get("workMode") or "office",
             status=body.get("status") or "Present",
             notes=body.get("notes"),
+            location_json=json.dumps(initial_loc),
         )
     )
     db.commit()

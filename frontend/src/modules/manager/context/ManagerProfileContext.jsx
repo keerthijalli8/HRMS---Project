@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { hasBackendSession } from '../../../api/index';
 import { useAuth } from '../../../auth/AuthContext';
 import { profileService } from '../services/profileService';
 import { defaultProfile } from '../data/profile';
@@ -8,7 +9,7 @@ const ManagerProfileContext = createContext(null);
 
 export function ManagerProfileProvider({ children }) {
   const { user: authUser } = useAuth();
-  const [profile, setProfile] = useState(defaultProfile);
+  const [profile, setProfile] = useState(() => (hasBackendSession() ? {} : defaultProfile));
   const [settings, setSettings] = useState(defaultSettings);
   const [isLoading, setIsLoading] = useState(true);
 

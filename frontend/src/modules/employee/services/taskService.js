@@ -1,16 +1,11 @@
 // src/services/taskService.js
 // Mock only. Replace with real API; enforce scope and rules on the server.
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { INITIAL_TASKS } from '../data/employee.js';
 import { authService } from './authService.js';
 
 const STORAGE_TASKS_KEY = 'hrms_emp_tasks';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
 
 function mapServerTaskToUi(t) {
   const meta = t.meta && typeof t.meta === 'object' ? t.meta : {};
@@ -31,11 +26,12 @@ function mapServerTaskToUi(t) {
 }
 
 function load() {
+  const defaultTasks = hasBackendSession() ? [] : INITIAL_TASKS;
   try {
     const raw = localStorage.getItem(STORAGE_TASKS_KEY);
-    return raw ? JSON.parse(raw) : INITIAL_TASKS;
+    return raw ? JSON.parse(raw) : defaultTasks;
   } catch {
-    return INITIAL_TASKS;
+    return defaultTasks;
   }
 }
 
@@ -49,13 +45,12 @@ export const taskService = {
       try {
         const res = await apiClient.get('/v1/tasks');
         const rows = Array.isArray(res?.data) ? res.data : [];
-        if (rows.length) {
-          const mapped = rows.map(mapServerTaskToUi);
-          save(mapped);
-          return mapped;
-        }
+        const mapped = rows.map(mapServerTaskToUi);
+        save(mapped);
+        return mapped;
       } catch (err) {
         console.warn('Failed to fetch tasks from backend:', err);
+        return load();
       }
     }
     await new Promise(r => setTimeout(r, 200));

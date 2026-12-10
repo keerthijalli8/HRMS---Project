@@ -2,7 +2,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
   color: var(--ink);
 }
 
@@ -20,8 +20,8 @@
 }
 
 .mod-admin .ann-page-header {
-  min-height: 76px;
-  margin-bottom: 2px;
+  min-height: 52px;
+  margin-bottom: 0;
 }
 
 .mod-admin .ann-page-header h1 {

@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Target,
@@ -38,7 +38,26 @@ export function Performance() {
   const currentTab = searchParams.get('tab') || 'goals';
   const { showToast } = useToast();
 
-  const [perfData, setPerfData] = useState(INITIAL_PERFORMANCE);
+  const backend = hasBackendSession();
+  const [perfData, setPerfData] = useState(() =>
+    backend
+      ? {
+          currentScore: 0,
+          rating: 'Not Rated',
+          cycle: 'Current Cycle',
+          goals: [],
+          feedback: [],
+          reviewCycle: {
+            achievements: '',
+            challenges: '',
+            developmentGoals: '',
+            managerNotes: '',
+            status: 'Not Started',
+          },
+          ratingHistory: [],
+        }
+      : INITIAL_PERFORMANCE
+  );
   const [addGoalDrawerOpen, setAddGoalDrawerOpen] = useState(false);
   const [feedbackDrawerOpen, setFeedbackDrawerOpen] = useState(false);
 
@@ -49,7 +68,7 @@ export function Performance() {
   const [goalKeyResults, setGoalKeyResults] = useState('');
 
   // Peer Feedback Form
-  const [peerName, setPeerName] = useState('Divya Menon (UI Designer)');
+  const [peerName, setPeerName] = useState('');
   const [feedbackType, setFeedbackType] = useState('Appreciation');
   const [feedbackText, setFeedbackText] = useState('');
 
@@ -57,25 +76,33 @@ export function Performance() {
   const [competencyScores, setCompetencyScores] = useState({
     c1: 4, c2: 5, c3: 4, c4: 4, c5: 4, c6: 5
   });
-  const [reviewAchievements, setReviewAchievements] = useState(INITIAL_PERFORMANCE.reviewCycle.achievements);
-  const [reviewChallenges, setReviewChallenges] = useState(INITIAL_PERFORMANCE.reviewCycle.challenges);
-  const [reviewDevGoals, setReviewDevGoals] = useState(INITIAL_PERFORMANCE.reviewCycle.developmentGoals);
+  const [reviewAchievements, setReviewAchievements] = useState(backend ? '' : INITIAL_PERFORMANCE.reviewCycle.achievements);
+  const [reviewChallenges, setReviewChallenges] = useState(backend ? '' : INITIAL_PERFORMANCE.reviewCycle.challenges);
+  const [reviewDevGoals, setReviewDevGoals] = useState(backend ? '' : INITIAL_PERFORMANCE.reviewCycle.developmentGoals);
   const [reviewLocked, setReviewLocked] = useState(false);
 
   useEffect(() => {
     let active = true;
     const syncPerformance = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get('/v1/performance')
         .then((res) => {
-          const latest = res?.data?.[0];
-          if (!active || !latest) return;
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          const latest = rows[0];
+          if (!active) return;
+          if (!latest) {
+            setPerfData((prev) => ({ ...prev, goals: [], feedback: [], ratingHistory: [] }));
+            return;
+          }
           setPerfData((prev) => ({
             ...prev,
-            goals: latest.goals?.length ? latest.goals : prev.goals,
-            feedback: latest.feedback?.length ? latest.feedback : prev.feedback,
+            currentScore: latest.overallScore ?? prev.currentScore,
+            rating: latest.rating || prev.rating,
+            cycle: latest.cycle || prev.cycle,
+            goals: Array.isArray(latest.goals) ? latest.goals : [],
+            feedback: Array.isArray(latest.feedback) ? latest.feedback : [],
+            ratingHistory: rows.map((r) => ({ cycle: r.cycle, score: Number(r.overallScore || 0) })),
           }));
         })
         .catch(() => {});

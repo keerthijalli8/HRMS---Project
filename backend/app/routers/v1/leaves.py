@@ -22,11 +22,21 @@ DEFAULT_QUOTAS = {"casual": 12.0, "sick": 10.0, "earned": 15.0}
 
 
 class LeaveApplyPayload(BaseModel):
+    employeeId: str | None = None
     leaveType: str = Field(..., min_length=2)
     startDate: str = Field(..., min_length=8)
     endDate: str = Field(..., min_length=8)
     days: float | None = None
     reason: str = Field(..., min_length=2)
+
+
+class LeaveUpdatePayload(BaseModel):
+    leaveType: str | None = None
+    startDate: str | None = None
+    endDate: str | None = None
+    days: float | None = None
+    reason: str | None = None
+    status: str | None = None
 
 
 class LeaveReviewPayload(BaseModel):
@@ -141,9 +151,15 @@ def apply_leave(
     if days <= 0:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Leave days must be positive.")
 
+    target_emp = (
+        payload.employeeId.strip()
+        if payload.employeeId and (user.role or "").strip().upper() in HR_ROLES
+        else user.employee_id
+    )
+
     overlap = db.scalars(
         select(LeaveRequest).where(
-            LeaveRequest.employee_id == user.employee_id,
+            LeaveRequest.employee_id == target_emp,
             LeaveRequest.status.in_(["Pending", "Approved"]),
             LeaveRequest.start_date <= payload.endDate,
             LeaveRequest.end_date >= payload.startDate,
@@ -154,7 +170,7 @@ def apply_leave(
 
     leave = LeaveRequest(
         id=f"LV_{secrets.token_hex(4)}",
-        employee_id=user.employee_id,
+        employee_id=target_emp,
         leave_type=payload.leaveType.strip(),
         start_date=payload.startDate,
         end_date=payload.endDate,
@@ -164,12 +180,12 @@ def apply_leave(
     )
     db.add(leave)
     db.commit()
-    emp = db.get(Employee, user.employee_id)
+    emp = db.get(Employee, target_emp)
     return {
         "success": True,
         "id": leave.id,
         "data": _serialize_leave(leave, emp.name if emp else None, emp.department if emp else None),
-        "balances": _calculate_balances(db, user.employee_id),
+        "balances": _calculate_balances(db, target_emp),
     }
 
 
@@ -244,3 +260,61 @@ def withdraw_leave(
         "status": leave.status,
         "balances": _calculate_balances(db, leave.employee_id),
     }
+
+
+@router.patch("/{leave_id}")
+def update_leave(
+    leave_id: str,
+    payload: LeaveUpdatePayload,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    leave = db.get(LeaveRequest, leave_id)
+    if not leave:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    next_start = payload.startDate or leave.start_date
+    next_end = payload.endDate or leave.end_date
+    if payload.startDate and not is_valid_iso_date(payload.startDate):
+        raise AppError(status.HTTP_400_BAD_REQUEST, "startDate must be YYYY-MM-DD.")
+    if payload.endDate and not is_valid_iso_date(payload.endDate):
+        raise AppError(status.HTTP_400_BAD_REQUEST, "endDate must be YYYY-MM-DD.")
+    if next_end < next_start:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "endDate must be on or after startDate.")
+
+    if payload.leaveType is not None:
+        leave.leave_type = payload.leaveType.strip()
+    leave.start_date = next_start
+    leave.end_date = next_end
+    if payload.days is not None:
+        leave.days = float(payload.days)
+    elif payload.startDate is not None or payload.endDate is not None:
+        d1 = datetime.strptime(next_start, "%Y-%m-%d").date()
+        d2 = datetime.strptime(next_end, "%Y-%m-%d").date()
+        leave.days = float((d2 - d1).days + 1)
+    if payload.reason is not None:
+        leave.reason = payload.reason.strip()
+    if payload.status is not None:
+        leave.status = payload.status.strip().title()
+
+    db.commit()
+    emp = db.get(Employee, leave.employee_id)
+    return {
+        "success": True,
+        "id": leave.id,
+        "data": _serialize_leave(leave, emp.name if emp else None, emp.department if emp else None),
+        "balances": _calculate_balances(db, leave.employee_id),
+    }
+
+
+@router.delete("/{leave_id}")
+def delete_leave(
+    leave_id: str,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    leave = db.get(LeaveRequest, leave_id)
+    if not leave:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    db.delete(leave)
+    db.commit()
+    return {"success": True, "id": leave_id}

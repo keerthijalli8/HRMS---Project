@@ -15,15 +15,54 @@ export const TOKEN_STORAGE_KEY = 'hrms_face_jwt';
 // TOKEN MANAGEMENT
 // ============================================================
 
+export function getTokenExpirationMs(token) {
+  if (typeof token !== 'string' || !token || token.startsWith('hrms-test-only:')) {
+    return null;
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const json = atob(padded);
+    const payload = JSON.parse(json);
+    return typeof payload?.exp === 'number' && Number.isFinite(payload.exp)
+      ? payload.exp * 1000
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isJwtExpired(token) {
+  const expMs = getTokenExpirationMs(token);
+  return expMs !== null && expMs <= Date.now();
+}
+
 export function getStoredToken() {
   if (typeof window === 'undefined') return null;
+  let tabToken = null;
   try {
-    const tabToken = window.sessionStorage?.getItem(TOKEN_STORAGE_KEY);
-    if (tabToken) return tabToken;
+    tabToken = window.sessionStorage?.getItem(TOKEN_STORAGE_KEY);
+    if (tabToken) {
+      if (!isJwtExpired(tabToken)) return tabToken;
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
   } catch {
     // Ignore sessionStorage restrictions
   }
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  const sharedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+  if (!sharedToken) return null;
+  if (isJwtExpired(sharedToken)) {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    return null;
+  }
+  return sharedToken;
+}
+
+export function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
 }
 
 export function pinStoredTokenToTab(token) {
@@ -147,6 +186,20 @@ export async function apiRequest(
     signal
   } = {}
 ) {
+  if (includeAuth && !getStoredToken()) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('hrms:auth-error', {
+          detail: { status: 401, code: 'TOKEN_EXPIRED', message: 'Authentication required. Please sign in again.' },
+        })
+      );
+    }
+    const authError = new Error('Authentication required. Please sign in again.');
+    authError.status = 401;
+    authError.data = { code: 'TOKEN_EXPIRED' };
+    throw authError;
+  }
+
   const isJsonBody =
     body !== undefined &&
     !(body instanceof FormData);

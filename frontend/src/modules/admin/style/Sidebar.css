@@ -7,7 +7,7 @@
   height: 100vh;
   height: 100dvh;
   flex-direction: column;
-  padding: 6px 0 14px;
+  padding: 4px 0 10px;
   overflow: hidden;
   border-right: 1px solid var(--line);
   background: transparent;
@@ -25,13 +25,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 8px 10px;
+  padding: 4px 8px 6px;
   /* Let the logo sit directly on the sidebar's Monsoon Glass surface. */
   border: 0 !important;
   outline: 0;
   background: transparent !important;
   box-shadow: none !important;
-  margin-bottom: 10px;
+  margin-bottom: 4px;
 }
 
 
@@ -130,8 +130,8 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  padding: 0 14px;
-  margin: 15px 0 7px;
+  padding: 0 12px;
+  margin: 10px 0 4px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
@@ -157,17 +157,17 @@
 .mod-admin .sidebar-menu {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .mod-admin .sidebar-menu a,
 .mod-admin .sidebar-footer a,
 .mod-admin .sidebar-logout {
   display: flex;
-  min-height: 42px;
+  min-height: 36px;
   align-items: center;
   gap: 10px;
-  padding: 11px 14px;
+  padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: 9999px;
   background: transparent;

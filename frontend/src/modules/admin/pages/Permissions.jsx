@@ -6,7 +6,6 @@ import {
   Database,
   RotateCcw,
   Save,
-  Search,
   UserRound,
   Users,
 } from "lucide-react";
@@ -23,7 +22,7 @@ const modules = [
   ["Payroll", ["View Payroll", "Edit Salary Details", "Process Payroll", "Approve Payroll", "Generate Payslips", "Export Payroll Reports", "View Experience", "Edit Experience", "Configure Experience Slabs", "Edit Salary Components", "Manage Salary Structures", "Approve Salary Revisions"]],
   ["Performance", ["View Performance", "Create Review", "Edit Review", "Approve Review", "Export Performance Reports"]],
   ["Notifications", ["View Notifications", "Send Notifications", "Manage Preferences"]],
-  ["Announcements", ["View Announcements", "Create Announcement", "Publish Announcement"]],
+  ["Announcements", ["View Announcements", "Create Announcement", "Edit Announcement", "Publish Announcement", "Delete Announcement"]],
   ["Reports & Audits", ["View Reports", "Export Reports", "View Audit History"]],
   ["Settings", ["View Settings", "Edit Organization Settings"]],
   ["Company Branding", ["View Company Branding", "Apply Theme Across Company", "Edit Company Branding", "Change Theme Colours", "Upload Company Logo", "Manage Theme Presets", "Reset Theme to Default"]],
@@ -78,12 +77,28 @@ const viewActions = [
 
 const keyFor = (type, id) => "hrms-permissions-" + type + "-" + id;
 
-const normalizeRole = (role) =>
-  role === "HR"
-    ? "HR Manager"
-    : role === "Administration"
-      ? "Organization Admin"
-      : role;
+const ADMIN_ROLE_ALIASES = new Set([
+  "ADMIN",
+  "ADMINISTRATOR",
+  "ORGANIZATION ADMIN",
+  "SYSTEM ADMINISTRATOR",
+  "COMPANY ADMIN",
+  "ADMINISTRATION",
+  "HR_ADMIN",
+  "HR ADMIN",
+  "SUPER_ADMIN",
+  "SUPER ADMIN",
+]);
+
+const normalizeRole = (role) => {
+  const raw = String(role || "").trim();
+  const upper = raw.toUpperCase();
+  if (ADMIN_ROLE_ALIASES.has(upper)) return "Organization Admin";
+  if (upper === "HR" || upper === "HR MANAGER") return "HR Manager";
+  if (upper === "TEAM_LEAD" || upper === "TEAM LEAD" || upper === "TEAM LEADER") return "Team Leader";
+  if (upper === "MANAGER") return "Manager";
+  return raw;
+};
 
 function makeDefault(role) {
   const roleName = normalizeRole(role);
@@ -471,15 +486,6 @@ export default function Permissions() {
       </section>
 
       <div className="permissions-toolbar">
-        <label className="permissions-search">
-          <Search size={16} />
-          <input
-            placeholder="Search permissions..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
-
         <button className="module-button secondary" onClick={selectAll}>
           Select all
         </button>

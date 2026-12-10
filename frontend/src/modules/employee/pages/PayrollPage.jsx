@@ -1,7 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { TECHNOMOLD_LOGO_BASE64 } from "../assets/logoBase64.js";
 
@@ -2096,46 +2096,45 @@ export default function PayrollPage({
   );
   const [activePayrollKpi, setActivePayrollKpi] = useState("All");
 
-  const [structures, setStructures] = useState(
-    INITIAL_STRUCTURES
+  const backend = hasBackendSession();
+  const [structures, setStructures] = useState(() =>
+    backend ? [] : INITIAL_STRUCTURES
   );
 
   const [payrollList, setPayrollList] = useState(() =>
-    INITIAL_EMPLOYEE_PAYROLL.map((employee) => {
-      const resolved = resolveEmployeeIdentity(employee);
+    backend
+      ? []
+      : INITIAL_EMPLOYEE_PAYROLL.map((employee) => {
+          const resolved = resolveEmployeeIdentity(employee);
 
-      return normalizePayroll({
-        ...resolved,
-        ...employee,
-      });
-    })
+          return normalizePayroll({
+            ...resolved,
+            ...employee,
+          });
+        })
   );
 
   useEffect(() => {
     let active = true;
     const syncPayslips = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get("/v1/payroll/payslips")
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           const dbSlips = res.data.map((s) =>
             normalizePayroll({
               id: s.employeeId || s.id,
               name: s.employeeName || "Employee",
               month: s.payPeriod,
+              paidDate: s.createdAt ? String(s.createdAt).slice(0, 10) : "",
               gross: Number(s.grossSalary || 0),
               deductions: Number(s.totalDeductions || 0),
               net: Number(s.netSalary || 0),
               status: s.status || "Processed",
             })
           );
-          setPayrollList((prev) => {
-            const byKey = new Map(prev.map((p) => [`${p.id}:${p.month || ""}`, p]));
-            dbSlips.forEach((p) => byKey.set(`${p.id}:${p.month || ""}`, p));
-            return [...byKey.values()];
-          });
+          setPayrollList(dbSlips);
         })
         .catch(() => {});
     };
@@ -2811,10 +2810,10 @@ export default function PayrollPage({
                   "Status",
                   "Payslip",
                 ]}
-                rows={INITIAL_PAYROLL_HISTORY.map((slip) => [
+                rows={(hasBackendSession() ? payrollList : INITIAL_PAYROLL_HISTORY).map((slip) => [
                   slip.month,
-                  slip.period,
-                  slip.paidDate,
+                  slip.period || slip.month,
+                  slip.paidDate || "-",
                   money(slip.gross),
                   money(slip.deductions),
                   <b key="net" className="text-good">

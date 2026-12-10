@@ -4,16 +4,11 @@
  * Ready for future FastAPI + PostgreSQL REST integration.
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { employeeData as initialMockEmployees } from '../data/mockData.js';
 
 const STORAGE_KEY = "hrms_employees_v1";
 const EVENT_NAME = "hrms_employees_updated";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 function normalizeBackendToHrEmployee(row) {
   const extra = row?.profile && typeof row.profile === "object" ? row.profile : {};
@@ -44,7 +39,6 @@ export async function syncEmployeesFromApi() {
   try {
     const res = await apiClient.get("/v1/employees");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return loadEmployees();
     const mapped = rows.map(normalizeBackendToHrEmployee);
     saveEmployeesToStorage(mapped);
     return mapped;
@@ -210,18 +204,22 @@ function enrichSeedEmployee(emp) {
   };
 }
 
-// Loads all employees from localStorage, seeding from initial mock if empty
+// Loads all employees from localStorage, seeding from initial mock only when offline/demo
 export function loadEmployees() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || hasBackendSession())) {
         return parsed;
       }
     }
   } catch (e) {
     console.error("Error reading employee store:", e);
+  }
+
+  if (hasBackendSession()) {
+    return [];
   }
 
   // Seed with mock employees

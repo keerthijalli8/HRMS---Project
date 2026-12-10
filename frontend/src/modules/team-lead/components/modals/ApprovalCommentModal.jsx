@@ -25,6 +25,19 @@ const ACTION_LABELS = {
   rejected: 'Reject'
 };
 
+const QUICK_COMMENT_CHIPS = {
+  approved: [
+    'Approved as requested',
+    'Approved — team coverage confirmed',
+    'Reviewed and forwarded'
+  ],
+  rejected: [
+    'Insufficient staffing coverage',
+    'Conflicting sprint deadline',
+    'Please resubmit with details'
+  ]
+};
+
 // ============================================================
 // APPROVAL COMMENT MODAL
 // ============================================================
@@ -301,9 +314,9 @@ export const ApprovalCommentModal = ({
           w-full max-w-md
           max-h-[90vh] overflow-y-auto
           space-y-4 rounded-2xl
-          border border-[#34515b]
-          bg-[#142c37] p-5
-          text-white shadow-2xl
+          border border-line
+          bg-[var(--drawer-bg)] p-5 sm:p-6
+          text-ink shadow-2xl
         "
       >
 
@@ -314,7 +327,7 @@ export const ApprovalCommentModal = ({
         <div className="
           flex items-start justify-between
           gap-3 border-b
-          border-white/10 pb-3
+          border-line pb-3.5
         ">
 
           <div className="
@@ -326,12 +339,13 @@ export const ApprovalCommentModal = ({
               className={`
                 flex h-10 w-10 shrink-0
                 items-center justify-center
-                rounded-xl
-
-                ${isApproval
-                  ? 'bg-emerald-400/15 text-emerald-300'
-                  : 'bg-rose-400/15 text-rose-300'}
+                rounded-xl border
+                ${isApproval ? 'text-good' : 'text-bad'}
               `}
+              style={{
+                backgroundColor: `color-mix(in srgb, ${isApproval ? 'var(--good)' : 'var(--bad)'} 14%, transparent)`,
+                borderColor: `color-mix(in srgb, ${isApproval ? 'var(--good)' : 'var(--bad)'} 34%, transparent)`
+              }}
             >
 
               {isApproval ? (
@@ -351,8 +365,8 @@ export const ApprovalCommentModal = ({
               <h2
                 id="approval-comment-title"
                 className="
-                  font-display text-base
-                  font-bold break-words
+                  font-display text-base sm:text-lg
+                  font-bold text-ink break-words
                 "
               >
 
@@ -363,33 +377,33 @@ export const ApprovalCommentModal = ({
 
               </h2>
 
-              <p className="
-                mt-1 text-xs
-                text-slate-400 break-words
+              <div className="
+                mt-1 flex flex-wrap items-center
+                gap-1.5 text-xs text-muted
               ">
 
-                {approval.employeeName ||
-                  'Employee'}
+                <span className="font-medium text-ink">
+                  {approval.employeeName || 'Employee'}
+                </span>
 
-                {' · '}
+                <span aria-hidden="true">·</span>
 
-                {approval.category ||
-                  'Approval'}
+                <span>
+                  {approval.category || 'Approval'}
+                </span>
 
-              </p>
+                {approval.employeeId && (
+                  <span className="
+                    inline-flex items-center rounded-md
+                    border border-line bg-surface2
+                    px-1.5 py-0.5 text-[10.5px]
+                    font-data font-semibold text-muted
+                  ">
+                    {approval.employeeId}
+                  </span>
+                )}
 
-              {approval.employeeId && (
-
-                <p className="
-                  mt-1 text-[11px]
-                  font-data text-slate-400
-                ">
-
-                  {approval.employeeId}
-
-                </p>
-
-              )}
+              </div>
 
             </div>
 
@@ -405,12 +419,12 @@ export const ApprovalCommentModal = ({
             disabled={busy}
 
             className="
-              shrink-0 rounded-lg p-2
-              text-slate-300 transition
-              hover:bg-white/10
-              hover:text-white
+              shrink-0 rounded-lg border border-line
+              bg-surface2 p-2 text-muted transition
+              hover:border-accent/60 hover:text-ink
               disabled:opacity-50
               disabled:cursor-not-allowed
+              cursor-pointer
             "
 
             aria-label="Close approval confirmation"
@@ -427,20 +441,21 @@ export const ApprovalCommentModal = ({
         ==================================================== */}
 
         <div
-          className={`
-            flex items-start gap-2
+          className="
+            flex items-start gap-2.5
             rounded-xl border
-            p-3 text-xs leading-relaxed
-
-            ${isApproval
-              ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300'
-              : 'border-rose-400/20 bg-rose-400/10 text-rose-300'}
-          `}
+            p-3.5 text-xs leading-relaxed
+          "
+          style={{
+            backgroundColor: `color-mix(in srgb, ${isApproval ? 'var(--good)' : 'var(--bad)'} 10%, transparent)`,
+            borderColor: `color-mix(in srgb, ${isApproval ? 'var(--good)' : 'var(--bad)'} 30%, transparent)`
+          }}
         >
 
-          <AlertCircle className="
+          <AlertCircle className={`
             mt-0.5 h-4 w-4 shrink-0
-          " />
+            ${isApproval ? 'text-good' : 'text-bad'}
+          `} />
 
           <div>
 
@@ -448,11 +463,11 @@ export const ApprovalCommentModal = ({
 
               <>
 
-                <p className="font-semibold">
+                <p className="font-semibold text-good">
                   Confirm Approval
                 </p>
 
-                <p className="mt-1">
+                <p className="mt-0.5 text-ink">
 
                   {approval.category ===
                     'Leave Approval'
@@ -469,11 +484,11 @@ export const ApprovalCommentModal = ({
 
               <>
 
-                <p className="font-semibold">
+                <p className="font-semibold text-bad">
                   Confirm Rejection
                 </p>
 
-                <p className="mt-1">
+                <p className="mt-0.5 text-ink">
 
                   Provide a clear reason
                   for rejecting this request.
@@ -499,7 +514,7 @@ export const ApprovalCommentModal = ({
 
             className="
               block text-xs
-              font-semibold text-slate-300
+              font-semibold text-ink
             "
           >
 
@@ -508,7 +523,7 @@ export const ApprovalCommentModal = ({
               : 'Approval Comment'}
 
             <span className="
-              ml-1 text-rose-300
+              ml-1 text-bad
             ">
               *
             </span>
@@ -546,11 +561,11 @@ export const ApprovalCommentModal = ({
             className="
               mt-1.5 w-full resize-none
               rounded-xl border
-              border-[#34515b]
-              bg-[#10242e] p-3
-              text-sm text-white
-              placeholder:text-slate-500
-              focus:border-[#6EE7B7]
+              border-line
+              bg-[var(--input-bg)] p-3
+              text-sm text-ink
+              placeholder:text-muted
+              focus:border-accent
               focus:outline-none
               disabled:opacity-60
               disabled:cursor-not-allowed
@@ -563,17 +578,42 @@ export const ApprovalCommentModal = ({
             aria-describedby="approval-comment-help"
           />
 
+          {/* QUICK PICK CHIPS */}
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {(QUICK_COMMENT_CHIPS[normalizedAction] || []).map(preset => (
+              <button
+                key={preset}
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setComment(preset);
+                  setError('');
+                }}
+                className="
+                  rounded-full border border-line
+                  bg-surface2 px-2.5 py-1
+                  text-[11px] font-medium text-muted
+                  transition hover:border-accent/60 hover:text-ink
+                  disabled:opacity-50 cursor-pointer
+                "
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
           {/* CHARACTER COUNT */}
 
           <div className="
-            mt-1 flex items-center
+            mt-1.5 flex items-center
             justify-between gap-2
           ">
 
             <span
               id="approval-comment-help"
               className="
-                text-[10px] text-slate-400
+                text-[11px] text-muted
               "
             >
 
@@ -582,15 +622,15 @@ export const ApprovalCommentModal = ({
             </span>
 
             <span className={`
-              text-[10px]
+              text-[11px]
               font-data tabular-nums
 
               ${comment.length >=
                 MAX_COMMENT_LENGTH
 
-                ? 'text-amber-200'
+                ? 'font-semibold text-warn'
 
-                : 'text-slate-400'}
+                : 'text-muted'}
             `}>
 
               {comment.length}/
@@ -613,10 +653,10 @@ export const ApprovalCommentModal = ({
 
             className="
               flex items-start gap-2
-              rounded-lg border
-              border-rose-400/20
-              bg-rose-400/10 p-3
-              text-xs text-rose-300
+              rounded-xl border
+              border-bad/30
+              bg-bad/10 p-3
+              text-xs text-bad
             "
           >
 
@@ -642,10 +682,10 @@ export const ApprovalCommentModal = ({
 
             className="
               flex items-start gap-2
-              rounded-lg border
-              border-rose-400/20
-              bg-rose-400/10 p-3
-              text-xs text-rose-300
+              rounded-xl border
+              border-bad/30
+              bg-bad/10 p-3
+              text-xs text-bad
             "
           >
 
@@ -670,7 +710,7 @@ export const ApprovalCommentModal = ({
         <div className="
           flex flex-wrap justify-end
           gap-2 border-t
-          border-white/10 pt-3
+          border-line pt-3.5
         ">
 
           {/* CANCEL BUTTON */}
@@ -684,13 +724,14 @@ export const ApprovalCommentModal = ({
 
             className="
               rounded-xl border
-              border-[#34515b]
-              bg-[#10242e]
+              border-line
+              bg-surface2
               px-4 py-2 text-xs
-              font-semibold text-slate-200
-              hover:bg-white/10
+              font-semibold text-ink
+              transition hover:border-accent/60
               disabled:opacity-50
               disabled:cursor-not-allowed
+              cursor-pointer
             "
           >
 
@@ -712,15 +753,16 @@ export const ApprovalCommentModal = ({
             className={`
               inline-flex items-center gap-1.5
               rounded-xl px-4 py-2
-              text-xs font-bold transition
+              text-xs font-bold transition shadow-sm
               disabled:cursor-not-allowed
-              disabled:opacity-50
+              disabled:opacity-55
+              cursor-pointer
 
               ${isApproval
 
-                ? 'bg-[#6EE7B7] text-[#07352a] hover:brightness-105'
+                ? 'bg-accent text-on-accent hover:brightness-110'
 
-                : 'bg-rose-400/15 text-rose-200 hover:bg-rose-400/25'}
+                : 'bg-rose-600 text-white hover:bg-rose-700'}
             `}
           >
 

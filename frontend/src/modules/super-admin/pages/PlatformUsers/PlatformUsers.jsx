@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
-import { employeeAccessApi, getStoredToken } from "../../../../api/client.js";
+import { employeeAccessApi, hasBackendSession } from "../../../../api/client.js";
 import { apiClient } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
@@ -3464,8 +3464,7 @@ export default function PlatformUsers() {
   useEffect(() => {
     let active = true;
     const syncUsers = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) {
+      if (!hasBackendSession()) {
         if (active) setUsers(readPlatformUserRecords());
         return Promise.resolve();
       }
@@ -3474,7 +3473,7 @@ export default function PlatformUsers() {
         apiClient.get("/v1/audit-logs").catch(() => null),
       ]).then(([empRes, auditRes]) => {
         if (!active) return;
-        if (Array.isArray(empRes?.data) && empRes.data.length) {
+        if (Array.isArray(empRes?.data)) {
           setUsers(empRes.data.map((e) => normalizeUser({
             id: e.id,
             name: e.name,
@@ -3486,7 +3485,7 @@ export default function PlatformUsers() {
             lastLogin: (e.created_at || "").slice(0, 10) || "Active",
           })));
         }
-        if (Array.isArray(auditRes?.data) && auditRes.data.length) {
+        if (Array.isArray(auditRes?.data)) {
           setHistory(auditRes.data.slice(0, 100).map((ev) => ({
             id: ev.id,
             action: ev.action,

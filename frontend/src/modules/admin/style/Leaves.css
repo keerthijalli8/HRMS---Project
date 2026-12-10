@@ -429,6 +429,26 @@ html.light .mod-admin .leaves-stat-icon.purple {
   background: rgba(255, 105, 105, 0.25);
 }
 
+.mod-admin .leave-edit-btn {
+  color: var(--accent, #75e2c3);
+  background: rgba(110, 231, 208, 0.12);
+  border: 1px solid rgba(110, 231, 208, 0.25);
+}
+
+.mod-admin .leaves-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent, #6ee7d0);
+  color: var(--on-accent, #032a24);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .mod-admin .leaves-action-done {
   color: #789795;
   font-size: 10px;
@@ -438,7 +458,7 @@ html.light .mod-admin .leaves-stat-icon.purple {
 
 .mod-admin .leaves-empty {
   padding: 35px !important;
-  color: #91aaa9 !important;
+  color: var(--muted) !important;
   text-align: center;
 }
 
@@ -509,14 +529,55 @@ html.light .mod-admin .leaves-stat-icon.purple {
 }
 
 .mod-admin .leave-details-close {
-  display: block;
-  margin: 22px 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 8px 14px;
-  border: 1px solid #32665c;
+  border: 1px solid var(--line, #32665c);
   border-radius: 8px;
-  background: #214c49;
-  color: #e6f4ef;
+  background: var(--surface2, #214c49);
+  color: var(--ink, #e6f4ef);
   cursor: pointer;
+}
+
+.mod-admin .leave-modal-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.mod-admin .leave-modal-footer-actions button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mod-admin .leave-crud-form {
+  display: grid;
+  gap: 10px;
+}
+
+.mod-admin .leave-crud-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.mod-admin .leave-crud-form input,
+.mod-admin .leave-crud-form select {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg, var(--surface2));
+  color: var(--ink);
+  font-size: 13px;
 }
 
 .mod-admin .leave-reviewer-history {

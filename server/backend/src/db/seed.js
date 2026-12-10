@@ -135,6 +135,16 @@ export async function seedDatabase() {
       password: 'HR@123'
     },
     {
+      id: 'HR-1003',
+      userId: 'usr-hr-3',
+      name: 'Pooja',
+      email: 'poojamoldite@gmail.com',
+      department: 'Human Resources',
+      designation: 'HR',
+      role: 'HR',
+      password: 'pooja@123'
+    },
+    {
       id: 'MGR-1043',
       userId: 'usr-mgr-2',
       name: 'Department Manager',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Building2, ChevronRight, Search, Users } from "lucide-react";
+import { Building2, ChevronRight, Users } from "lucide-react";
 import { fetchDepartmentHierarchy, getFallbackDepartmentHierarchy } from "../services/departmentHierarchy";
 import "../style/Department.css";
 
@@ -188,49 +188,6 @@ function DepartmentHierarchy() {
     navigate(`/admin/departments/records?${next.toString()}`);
   };
 
-  const goBack = () => {
-    if (filter === "manager") {
-      const parent = selectedManager?.administrationId;
-      return navigate(parent
-        ? `/admin/departments/records?filter=administration&id=${encodeURIComponent(parent)}`
-        : "/admin/departments/records?filter=managers");
-    }
-    if (filter === "hr") return navigate(`/admin/departments/records?filter=manager&id=${encodeURIComponent(id)}`);
-    if (filter === "teamLeader") {
-      const parent = selectedHr;
-      return navigate(`/admin/departments/records?filter=hr&id=${encodeURIComponent(parent?.id || "")}`);
-    }
-    if (filter === "managerHrs") return navigate(`/admin/departments/records?filter=manager&id=${encodeURIComponent(managerId)}`);
-    if (filter === "managers" && administrationId) {
-      return navigate(`/admin/departments/records?filter=administration&id=${encodeURIComponent(administrationId)}`);
-    }
-    if (filter === "employee") {
-      if (selectedEmployee?.role === "Administration") {
-        return navigate(`/admin/departments/records?filter=administration&id=${encodeURIComponent(selectedEmployee.id)}`);
-      }
-      if (selectedEmployee?.role === "Manager") {
-        return navigate(selectedEmployee.administrationId
-          ? `/admin/departments/records?filter=administration&id=${encodeURIComponent(selectedEmployee.administrationId)}`
-          : "/admin/departments/records?filter=managers");
-      }
-      if (selectedEmployee?.role === "HR") {
-        return navigate(`/admin/departments/records?filter=manager&id=${encodeURIComponent(selectedEmployee.managerId || "")}`);
-      }
-      if (selectedEmployee?.role === "Team Leader") {
-        return navigate(`/admin/departments/records?filter=hr&id=${encodeURIComponent(selectedEmployee.hrId || "")}`);
-      }
-      return navigate(`/admin/departments/records?filter=teamLeader&id=${encodeURIComponent(teamLeaderId || selectedEmployee?.teamLeaderId || "")}&hrId=${encodeURIComponent(hrId || selectedEmployee?.hrId || "")}&managerId=${encodeURIComponent(managerId || selectedEmployee?.managerId || "")}`);
-    }
-    if (filter === "hrLeaders") return navigate(`/admin/departments/records?filter=hr&id=${encodeURIComponent(hrId)}&managerId=${encodeURIComponent(managerId)}`);
-    if (filter === "leaderEmployees") return navigate(`/admin/departments/records?filter=teamLeader&id=${encodeURIComponent(teamLeaderId)}&hrId=${encodeURIComponent(hrId)}&managerId=${encodeURIComponent(managerId)}`);
-    if (filter === "employeeStatus") {
-      if (teamLeaderId) return navigate(`/admin/departments/records?filter=teamLeader&id=${encodeURIComponent(teamLeaderId)}&hrId=${encodeURIComponent(hrId)}&managerId=${encodeURIComponent(managerId)}`);
-      if (hrId) return navigate(`/admin/departments/records?filter=hr&id=${encodeURIComponent(hrId)}&managerId=${encodeURIComponent(managerId)}`);
-      if (managerId) return navigate(`/admin/departments/records?filter=manager&id=${encodeURIComponent(managerId)}`);
-    }
-    return navigate("/admin/departments");
-  };
-
   const renderPersonCard = (person, subtitle, countLabel, count, onSelect, onCountSelect) => (
     <article className="org-person-card" key={person.id}>
       <button type="button" className="org-person-main" onClick={onSelect}>
@@ -301,9 +258,6 @@ function DepartmentHierarchy() {
   const renderDepartmentList = () => (
     <section className="department-detail-section">
       <div className="department-detail-header">
-        <button type="button" className="department-back-btn" onClick={goBack}>
-          <ArrowLeft size={17} /> Back to Departments
-        </button>
         <div><h2>{listLabel}</h2><p>Select a department to view its Manager, HR members, Team Leaders, and employees.</p></div>
       </div>
       <div className="org-person-grid">
@@ -328,7 +282,7 @@ function DepartmentHierarchy() {
     const hrs = members.filter((person) => person.role === "HR");
     const leaders = members.filter((person) => person.role === "Team Leader");
     return <section className="department-detail-section">
-      <div className="department-detail-header"><button type="button" className="department-back-btn" onClick={() => navigate("/admin/departments")}><ArrowLeft size={17} /> Back to Departments</button><div><h2>{selectedDepartment.name}</h2><p>{selectedDepartment.description || "Department reporting hierarchy"}</p></div></div>
+      <div className="department-detail-header"><div><h2>{selectedDepartment.name}</h2><p>{selectedDepartment.description || "Department reporting hierarchy"}</p></div></div>
       <div className="org-department-overview"><div><strong>{members.length}</strong><span>Total employees</span></div><div><strong>{hrs.length}</strong><span>HR members</span></div><div><strong>{leaders.length}</strong><span>Team Leaders</span></div></div>
       <h3 className="org-subheading">Department Manager</h3>
       {manager ? renderPersonList([manager], "Manager", (person) => hrForManager(person.id).length, "HR members", (person) => goTo("manager", { id: person.id }), (person) => goTo("managerHrs", { managerId: person.id })) : <p className="department-empty">No manager assigned.</p>}
@@ -342,9 +296,6 @@ function DepartmentHierarchy() {
   const renderFilteredList = () => (
     <section className="department-detail-section">
       <div className="department-detail-header">
-        <button type="button" className="department-back-btn" onClick={goBack}>
-          <ArrowLeft size={17} /> Back
-        </button>
         <div>
           <h2>{listLabel}</h2>
           <p>
@@ -381,16 +332,6 @@ function DepartmentHierarchy() {
       {filter === "leaderEmployees" && (
         <div className="department-detail-toolbar org-employee-list-toolbar">
           <div className="department-detail-count"><Users size={19} /><span>{visibleEmployeeRecords.length} of {listRecords.length} employees</span></div>
-          <label className="department-search">
-            <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Search by name, ID, email, project..."
-              value={employeeSearch}
-              onChange={(event) => setEmployeeSearch(event.target.value)}
-              aria-label="Search reporting employees"
-            />
-          </label>
           <select
             className="org-employee-filter"
             value={employeeProjectFilter}
@@ -477,7 +418,6 @@ function DepartmentHierarchy() {
       <>
         <section className="department-detail-section">
           <div className="department-detail-header">
-            <button type="button" className="department-back-btn" onClick={goBack}><ArrowLeft size={17} /> Back to Managers</button>
             <div><h2>{selectedManager.name}</h2><p>Manager · {selectedManager.designation}</p></div>
           </div>
           <PersonSummary person={selectedManager} reportingManager={administration?.name} />
@@ -503,7 +443,6 @@ function DepartmentHierarchy() {
     return (
       <section className="department-detail-section">
         <div className="department-detail-header">
-          <button type="button" className="department-back-btn" onClick={() => navigate(parent ? `/admin/departments/records?filter=manager&id=${encodeURIComponent(parent.id)}` : "/admin/departments")}><ArrowLeft size={17} /> Back to Manager</button>
           <div><h2>{selectedHr.name}</h2><p>HR · {selectedHr.designation}</p></div>
         </div>
         <PersonSummary person={selectedHr} reportingManager={parent?.name} />
@@ -529,7 +468,6 @@ function DepartmentHierarchy() {
     return (
       <section className="department-detail-section">
         <div className="department-detail-header">
-          <button type="button" className="department-back-btn" onClick={() => navigate(parentHr ? `/admin/departments/records?filter=hr&id=${encodeURIComponent(parentHr.id)}` : "/admin/departments")}><ArrowLeft size={17} /> Back to HR</button>
           <div><h2>{selectedLeader.name}</h2><p>Team Leader · {selectedLeader.designation}</p></div>
         </div>
         <PersonSummary person={selectedLeader} reportingManager={parentHr?.name} />
@@ -553,9 +491,6 @@ function DepartmentHierarchy() {
     return (
       <section className="department-detail-section">
         <div className="department-detail-header">
-          <button type="button" className="department-back-btn" onClick={goBack}>
-            <ArrowLeft size={17} /> Back to Team Leader
-          </button>
           <div><h2>{selectedEmployee.name}</h2><p>{selectedEmployee.role} · {selectedEmployee.designation}</p></div>
         </div>
         <PersonSummary person={selectedEmployee} reportingManager={teamLeader?.name} />
@@ -573,7 +508,6 @@ function DepartmentHierarchy() {
     return (
       <section className="department-detail-section">
         <div className="department-detail-header">
-          <button type="button" className="department-back-btn" onClick={() => navigate("/admin/departments")}><ArrowLeft size={17} /> Back to Departments</button>
           <div><h2>Record not found</h2><p>The selected organization record is unavailable.</p></div>
         </div>
       </section>
@@ -586,9 +520,6 @@ function DepartmentHierarchy() {
         <div>
           <p>Explore the company reporting hierarchy and employee records.</p>
         </div>
-        <button type="button" className="department-add-btn" onClick={() => navigate("/admin/departments")}>
-          <ArrowLeft size={17} /> Back to Departments
-        </button>
       </header>
 
       {filter === "department" ? renderDepartmentDetails()

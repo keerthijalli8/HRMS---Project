@@ -5,22 +5,16 @@
  * Ready for future FastAPI + PostgreSQL REST endpoints.
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 
 const STORAGE_KEY = "hrms_holidays_v1";
 const EVENT_NAME = "hrms_holidays_updated";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 export async function syncHolidaysFromApi() {
   if (!hasBackendSession()) return loadHolidays();
   try {
     const res = await apiClient.get("/v1/holidays");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return loadHolidays();
     const mapped = rows.map((h) => ({
       id: h.id,
       name: h.title || h.name,
@@ -599,18 +593,22 @@ export function getDayOfWeek(dateStr) {
   }
 }
 
-// Loads holidays from localStorage, seeding from default list if empty
+// Loads holidays from localStorage, seeding defaults only when not in backend mode
 export function loadHolidays() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || hasBackendSession())) {
         return parsed;
       }
     }
   } catch (e) {
     console.error("Error reading holiday store:", e);
+  }
+
+  if (hasBackendSession()) {
+    return [];
   }
 
   // Seed default holidays

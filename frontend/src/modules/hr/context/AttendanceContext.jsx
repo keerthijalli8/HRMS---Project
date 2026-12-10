@@ -21,6 +21,7 @@ import {
   NINE_HOURS_MS
 } from '../services/attendanceService.js';
 import { logEvent } from '../services/auditService.js';
+import { getCurrentLocation } from '../services/geoLocation.js';
 
 const AttendanceContext = createContext(null);
 
@@ -209,7 +210,15 @@ export const AttendanceProvider = ({ children }) => {
       };
     }
 
-    const res = serviceCheckIn(currentUser, { mode, location });
+    let resolvedLocation = location;
+    if (!resolvedLocation || !resolvedLocation.shared) {
+      try {
+        const locRes = await getCurrentLocation({ timeoutMs: 4000 });
+        if (locRes?.ok) resolvedLocation = locRes;
+      } catch {}
+    }
+
+    const res = serviceCheckIn(currentUser, { mode, location: resolvedLocation });
     if (res.ok) {
       refreshAttendance();
       logEvent({
@@ -217,7 +226,7 @@ export const AttendanceProvider = ({ children }) => {
         category: "Attendance",
         module: "Attendance Desk",
         description: `Biometric attendance check-in recorded (${mode === "wfh" ? "WFH" : "Office"} mode)`,
-        metadata: { mode, location },
+        metadata: { mode, location: resolvedLocation },
         user: currentUser
       });
     }
@@ -241,9 +250,17 @@ export const AttendanceProvider = ({ children }) => {
       }
     }
 
+    let resolvedLocation = location;
+    if (!resolvedLocation || !resolvedLocation.shared) {
+      try {
+        const locRes = await getCurrentLocation({ timeoutMs: 4000 });
+        if (locRes?.ok) resolvedLocation = locRes;
+      } catch {}
+    }
+
     const early = isUnder9Hours;
     const res = serviceCheckOut(currentUser, {
-      location,
+      location: resolvedLocation,
       early,
       reason,
       category
@@ -258,7 +275,7 @@ export const AttendanceProvider = ({ children }) => {
         description: early
           ? `Early check-out recorded before 9 hours (Reason: ${reason || 'Not specified'})`
           : `Standard check-out completed after working hours`,
-        metadata: { early, reason, category, location },
+        metadata: { early, reason, category, location: resolvedLocation },
         user: currentUser
       });
     }

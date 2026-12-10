@@ -2,7 +2,7 @@
 // Central notification state keeping rail badges, bell count, and notifications page synchronized.
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { LEAVE_SYNC_STORAGE_KEY } from '../services/leaveService.js';
 import { INITIAL_NOTIFICATIONS, INITIAL_ANNOUNCEMENTS } from '../data/employee.js';
@@ -149,13 +149,13 @@ function formatShortDate(value) {
 }
 
 export function NotificationProvider({ children }) {
-  const [notifications, setNotifications] = useState(() => load(STORAGE_NOTIFS_KEY, INITIAL_NOTIFICATIONS));
-  const [announcements, setAnnouncements] = useState(() => load(STORAGE_ANNS_KEY, INITIAL_ANNOUNCEMENTS));
+  const backend = hasBackendSession();
+  const [notifications, setNotifications] = useState(() => (backend ? [] : load(STORAGE_NOTIFS_KEY, INITIAL_NOTIFICATIONS)));
+  const [announcements, setAnnouncements] = useState(() => (backend ? [] : load(STORAGE_ANNS_KEY, INITIAL_ANNOUNCEMENTS)));
 
   const fetchNotifications = useCallback(() => {
-    const token = getStoredToken();
     const dismissedIds = load(STORAGE_DISMISSED_KEY, []);
-    if (!token || token.startsWith('hrms-test-only:')) {
+    if (!hasBackendSession()) {
       const localAnns = load(STORAGE_ANNS_KEY, INITIAL_ANNOUNCEMENTS);
       const localNotifs = load(STORAGE_NOTIFS_KEY, INITIAL_NOTIFICATIONS);
       setAnnouncements(localAnns);

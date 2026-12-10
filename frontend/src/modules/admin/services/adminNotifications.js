@@ -1,10 +1,11 @@
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import { initialDocuments } from "../data/documentData";
 import { initialLeaveData } from "../data/leaveData";
 import { attendanceRecords } from "../pages/Attendance";
 import { getAnnouncementStatus, readAnnouncements } from "./announcements";
 import { readAuditLog } from "./auditLog";
 import { readEmployeeRecords } from "./employeeRecords";
+import { readAttendanceRecords } from "./attendanceRecords";
 import { applyAttendanceOverrides, readAttendanceOverrides } from "./attendanceOverrides";
 
 const STATE_KEY = "hrms-admin-notification-state";
@@ -12,8 +13,7 @@ const SERVER_NOTIFS_KEY = "hrms-admin-server-notifications";
 const CHANGE_EVENT = "hrms-admin-notifications-updated";
 
 export async function syncAdminNotificationsFromApi() {
-  const token = getStoredToken();
-  if (!token || token.startsWith("hrms-test-only:")) return [];
+  if (!hasBackendSession()) return [];
   try {
     const res = await apiClient.get("/v1/notifications");
     const rows = Array.isArray(res?.data) ? res.data : [];
@@ -66,11 +66,13 @@ export function updateAdminNotificationState(updates) {
 }
 
 export function getAdminNotifications() {
+  const backend = hasBackendSession();
   const employees = readEmployeeRecords();
   const employeesById = new Map(employees.map((employee) => [employee.id, employee]));
-  const leaves = readStoredArray("hrms-leave-requests", initialLeaveData);
-  const documents = readStoredArray("hrms-documents", initialDocuments);
-  const attendance = applyAttendanceOverrides(attendanceRecords, readAttendanceOverrides());
+  const leaves = readStoredArray("hrms-leave-requests", backend ? [] : initialLeaveData);
+  const documents = readStoredArray("hrms-documents", backend ? [] : initialDocuments);
+  const attendanceSource = backend ? readAttendanceRecords() : attendanceRecords;
+  const attendance = applyAttendanceOverrides(attendanceSource, readAttendanceOverrides());
   const announcements = readAnnouncements();
   const auditEntries = readAuditLog();
   const notifications = [];
@@ -117,7 +119,7 @@ export function getAdminNotifications() {
     });
 
   const extraAnnouncements = [];
-  if (!announcements.length || announcements.every((a) => String(a.id || "").startsWith("ANN-DEMO-"))) {
+  if (!backend && (!announcements.length || announcements.every((a) => String(a.id || "").startsWith("ANN-DEMO-")))) {
     [
       ...readStoredArray("hrms_mgr_announcements_v1", []),
       ...readStoredArray("hrms_announcements_v1", []),

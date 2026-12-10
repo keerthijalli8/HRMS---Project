@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { hasBackendSession } from '../../../api/index.js';
 import Avatar from './Avatar';
 import { getHolidayDetails } from '../data/holidays';
 import {
@@ -113,12 +114,35 @@ function parseShiftString(str) {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function Calendar({
-  days = DUMMY_NOVEMBER_2026_DAYS,
-  selectedDay = 6, // Default active day
+  days: daysProp,
+  selectedDay,
   onSelectDay,
   className = '',
 }) {
-  const [activeDay, setActiveDay] = useState(selectedDay);
+  const now = new Date();
+  const emptyBackendDays = useMemo(() => {
+    if (daysProp !== undefined || !hasBackendSession()) return null;
+    const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const weekdaysMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    return Array.from({ length: totalDays }, (_, index) => {
+      const dayNum = index + 1;
+      const d = new Date(now.getFullYear(), now.getMonth(), dayNum);
+      const dow = d.getDay();
+      return {
+        day: dayNum,
+        weekday: weekdaysMap[dow],
+        isToday: dayNum === now.getDate(),
+        isWeekend: dow === 0 || dow === 6,
+        holiday: null,
+        events: [],
+        approvedLeave: [],
+        pendingLeave: [],
+        schedules: [],
+      };
+    });
+  }, [daysProp]);
+  const days = daysProp || emptyBackendDays || DUMMY_NOVEMBER_2026_DAYS;
+  const [activeDay, setActiveDay] = useState(selectedDay ?? now.getDate());
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'events' | 'leaves' | 'schedules'
 
   const handleDayClick = (dayNumber) => {
@@ -129,10 +153,12 @@ export default function Calendar({
   // Find details for active day
   const activeDayData = days.find((d) => d.day === activeDay) || days[0];
 
-  // In Nov 2026, Nov 1 is Sunday.
-  // In Monday-first calendar (Mon, Tue, Wed, Thu, Fri, Sat, Sun):
-  // Sunday is column 7. So there are 6 empty cells before day 1!
-  const emptyPaddingDays = 6;
+  const emptyPaddingDays = emptyBackendDays
+    ? (new Date(now.getFullYear(), now.getMonth(), 1).getDay() + 6) % 7
+    : 6;
+  const calendarHeaderLabel = emptyBackendDays
+    ? `${now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · Master Calendar`
+    : 'November 2026 · Master Calendar';
 
   // Total counts for legend pills
   const totalEventsCount = days.reduce((acc, d) => acc + (d.events?.length || 0), 0);
@@ -149,7 +175,7 @@ export default function Calendar({
         <div className="flex items-center gap-2">
           <CalendarIcon size={15} className="text-accent" />
           <span className="font-display font-bold text-ink text-[13.5px]">
-            November 2026 · Master Calendar
+            {calendarHeaderLabel}
           </span>
         </div>
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
@@ -195,32 +195,37 @@ const EMPLOYEE_RECORD = {
 };
 
 export default function MyPayslips({ onTriggerToast }) {
-  const [payslipHistory, setPayslipHistory] = useState(PAYSLIP_HISTORY);
-  const [selectedMonth, setSelectedMonth] = useState('November 2026');
+  const [payslipHistory, setPayslipHistory] = useState(() => (hasBackendSession() ? [] : PAYSLIP_HISTORY));
+  const [selectedMonth, setSelectedMonth] = useState('');
 
   useEffect(() => {
     let active = true;
     const syncPayslips = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get('/v1/payroll/payslips')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           const dbSlips = res.data.map((s) => ({
-            ...PAYSLIP_HISTORY[0],
             id: s.id,
             month: s.payPeriod,
             shortMonth: s.payPeriod,
+            period: s.payPeriod,
+            payDate: s.createdAt ? String(s.createdAt).slice(0, 10) : '-',
             status: s.status || 'Disbursed',
             gross: `₹${Number(s.grossSalary || 0).toLocaleString('en-IN')}`,
             deductionsTotal: `₹${Number(s.totalDeductions || 0).toLocaleString('en-IN')}`,
             net: `₹${Number(s.netSalary || 0).toLocaleString('en-IN')}`,
+            netInWords: '',
+            daysWorked: s.workingDays ?? 30,
+            lopDays: s.lopDays ?? 0,
+            bank: 'Bank Transfer',
+            bankName: 'On File',
+            bankAccount: 'On File',
+            earnings: Array.isArray(s.earnings) ? s.earnings : [],
+            deductions: Array.isArray(s.deductions) ? s.deductions : [],
           }));
-          setPayslipHistory((prev) => {
-            const seen = new Set(dbSlips.map((d) => d.month));
-            return [...dbSlips, ...prev.filter((p) => !seen.has(p.month))];
-          });
+          setPayslipHistory(dbSlips);
         })
         .catch(() => { });
     };
@@ -237,7 +242,18 @@ export default function MyPayslips({ onTriggerToast }) {
     if (onTriggerToast) onTriggerToast(msg, undoFn);
   };
 
-  const currentSlip = payslipHistory.find((p) => p.month === selectedMonth) || payslipHistory[0];
+  const currentSlip = payslipHistory.find((p) => p.month === selectedMonth) || payslipHistory[0] || null;
+  if (!currentSlip) {
+    return (
+      <div className="flex flex-col gap-5 w-full">
+        <Card title="My Payslips & Compensation" subtitle="Official salary statements and tax compliance">
+          <div className="p-8 text-center text-muted text-sm">
+            No payslips available in database yet.
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const handleDownloadPdf = (slip = currentSlip) => {
     downloadPayslipPDF(slip, EMPLOYEE_RECORD);

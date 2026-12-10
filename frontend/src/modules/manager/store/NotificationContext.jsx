@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { initialNotifications } from '../data/notifications';
 
@@ -53,9 +53,12 @@ function readLocalJson(key, fallback) {
 }
 
 export function NotificationProvider({ children, onTriggerToast, onApproveLeave, onRejectLeave }) {
-  const [notifications, setNotifications] = useState(initialNotifications);
+  const backend = hasBackendSession();
+  const [notifications, setNotifications] = useState(() => (backend ? [] : initialNotifications));
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const seenIdsRef = useRef(new Set(initialNotifications.map((n) => String(n.id))));
+  const seenIdsRef = useRef(
+    new Set(backend ? [] : initialNotifications.map((n) => String(n.id)))
+  );
 
   useEffect(() => {
     let active = true;
@@ -133,8 +136,7 @@ export function NotificationProvider({ children, onTriggerToast, onApproveLeave,
     };
 
     const syncNotifs = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) {
+      if (!hasBackendSession()) {
         const mgrAnns = readLocalJson('hrms_mgr_announcements_v1', []);
         const empAnns = readLocalJson('hrms_emp_announcements', []);
         const byId = new Map();
@@ -156,7 +158,7 @@ export function NotificationProvider({ children, onTriggerToast, onApproveLeave,
           if (!active) return;
           const serverNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
           const serverAnns = Array.isArray(annRes?.data) ? annRes.data : [];
-          mergeAndSet(serverNotifs, serverAnns, serverNotifs.length === 0 && serverAnns.length === 0);
+          mergeAndSet(serverNotifs, serverAnns, false);
         })
         .catch(() => {});
     };

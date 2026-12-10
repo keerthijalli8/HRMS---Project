@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync, publishLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Drawer from '../components/Drawer';
@@ -63,7 +63,9 @@ function mapStatusToTab(status) {
 }
 
 export default function Announcements({ employees = [], onTriggerToast }) {
+  const backend = hasBackendSession();
   const [announcements, setAnnouncements] = useState(() => {
+    if (backend) return [];
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -125,8 +127,7 @@ export default function Announcements({ employees = [], onTriggerToast }) {
   }, [announcements]);
 
   const syncAnnouncementsFromServer = useCallback(() => {
-    const token = getStoredToken();
-    if (!token || token.startsWith('hrms-test-only:')) {
+    if (!hasBackendSession()) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -142,7 +143,6 @@ export default function Announcements({ employees = [], onTriggerToast }) {
       .get('/v1/announcements')
       .then((res) => {
         const rows = Array.isArray(res?.data) ? res.data : [];
-        if (!rows.length) return;
         const mapped = rows.map((a) => {
           const meta = a.meta && typeof a.meta === 'object' ? a.meta : {};
           const tabStatus = mapStatusToTab(a.status);

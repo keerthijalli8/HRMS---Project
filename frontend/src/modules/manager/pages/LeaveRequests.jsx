@@ -120,8 +120,12 @@ export default function LeaveRequests({
     if (onTriggerToast) onTriggerToast(msg, undoFn);
   };
 
-  const getMemberRole = (name) => {
-    const emp = employees.find((e) => e.name === name);
+  const getMemberRole = (reqOrName) => {
+    const targetId = typeof reqOrName === 'object' ? reqOrName?.employeeId : null;
+    const targetName = typeof reqOrName === 'object' ? reqOrName?.name : reqOrName;
+    const emp = employees.find(
+      (e) => (targetId && e.id === targetId) || (targetName && e.name === targetName)
+    );
     return emp?.orgRole || 'Employee';
   };
 
@@ -133,7 +137,7 @@ export default function LeaveRequests({
   ];
 
   const filterByRole = (list) =>
-    roleFilter === 'all' ? list : list.filter((req) => getMemberRole(req.name) === roleFilter);
+    roleFilter === 'all' ? list : list.filter((req) => getMemberRole(req) === roleFilter);
 
   const visiblePending = filterByRole(pendingLeaves);
   const visibleApproved = filterByRole(approvedLeaves);
@@ -353,7 +357,7 @@ export default function LeaveRequests({
               {/* PENDING LIST */}
               {queueTab === 'pending' &&
                 visiblePending.map((req) => {
-                  const orgRole = getMemberRole(req.name);
+                  const orgRole = getMemberRole(req);
                   return (
                     <div
                       key={req.id}
@@ -472,22 +476,28 @@ export default function LeaveRequests({
               {/* APPROVED LIST */}
               {queueTab === 'approved' &&
                 visibleApproved.map((req) => {
-                  const orgRole = getMemberRole(req.name);
+                  const orgRole = getMemberRole(req);
                   return (
-                    <div key={req.id} className="py-3 flex items-center justify-between px-2">
-                      <div className="flex items-center gap-2.5">
+                    <div key={req.id} className="py-3 flex items-center justify-between gap-2 px-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <Avatar name={req.name} size={30} />
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[13px] font-bold text-ink">{req.name}</span>
                             <Tag>{orgRole}</Tag>
+                            {req.type && <Tag>{req.type}</Tag>}
                           </div>
                           <span className="text-[11.5px] text-muted">
-                            {req.dates} · {req.days}
+                            {req.dates}{req.days ? ` · ${req.days}` : ''}
                           </span>
+                          {req.reason && (
+                            <span className="text-[11px] text-muted italic truncate">
+                              "{req.reason}"
+                            </span>
+                          )}
                         </div>
                       </div>
-                      <span className="text-[11px] text-accent font-semibold flex items-center gap-1">
+                      <span className="text-[11px] text-accent font-semibold flex items-center gap-1 shrink-0">
                         <Check size={13} />
                         Approved
                       </span>
@@ -498,22 +508,23 @@ export default function LeaveRequests({
               {/* REJECTED LIST */}
               {queueTab === 'rejected' &&
                 visibleRejected.map((req) => {
-                  const orgRole = getMemberRole(req.name);
+                  const orgRole = getMemberRole(req);
                   return (
-                    <div key={req.id} className="py-3 flex items-center justify-between px-2">
-                      <div className="flex items-center gap-2.5">
+                    <div key={req.id} className="py-3 flex items-center justify-between gap-2 px-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <Avatar name={req.name} size={30} />
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[13px] font-bold text-ink">{req.name}</span>
                             <Tag>{orgRole}</Tag>
+                            {req.type && <Tag>{req.type}</Tag>}
                           </div>
                           <span className="text-[11.5px] text-muted">
-                            {req.dates} · Reason: {req.reason}
+                            {req.dates}{req.days ? ` · ${req.days}` : ''} · Reason: {req.reason}
                           </span>
                         </div>
                       </div>
-                      <span className="text-[11px] text-bad font-semibold flex items-center gap-1">
+                      <span className="text-[11px] text-bad font-semibold flex items-center gap-1 shrink-0">
                         <X size={13} />
                         Rejected
                       </span>

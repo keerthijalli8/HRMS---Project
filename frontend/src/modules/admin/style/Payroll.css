@@ -640,15 +640,15 @@ html.light .mod-admin .payroll-stat-icon.orange {
 }
 
 .mod-admin .payroll-allowance {
-  color: #75e4bd !important;
+  color: var(--good) !important;
 }
 
 .mod-admin .payroll-deduction {
-  color: #ffadad !important;
+  color: var(--bad) !important;
 }
 
 .mod-admin .payroll-net-salary {
-  color: #e8fff5 !important;
+  color: var(--ink) !important;
   font-weight: 800;
 }
 
@@ -708,7 +708,7 @@ html.light .mod-admin .payroll-stat-icon.orange {
 
 .mod-admin .payroll-empty {
   padding: 35px !important;
-  color: #91aaa9 !important;
+  color: var(--muted) !important;
   text-align: center;
 }
 

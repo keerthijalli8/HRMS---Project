@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { jsPDF } from 'jspdf';
 
+import { hasBackendSession } from '../../../../api/index.js';
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { Avatar } from '../../components/common/Avatar.jsx';
 
@@ -472,12 +473,13 @@ export const Performance = () => {
 
   const canEdit = canReviewPerformance(currentUser) || true;
 
+  const backend = hasBackendSession();
   const teamMembers = useMemo(() => {
-    const list = Array.isArray(contextMembers) && contextMembers.length > 0
+    const list = Array.isArray(contextMembers) && (contextMembers.length > 0 || backend)
       ? contextMembers
       : DUMMY_TEAM_MEMBERS;
     return getScopedTeamMembers(currentUser, list);
-  }, [currentUser, contextMembers]);
+  }, [currentUser, contextMembers, backend]);
 
   const userId = userIdOf(currentUser);
 
@@ -496,13 +498,13 @@ export const Performance = () => {
   const [reviewFilter, setReviewFilter] = useState('all');
 
   const [feedbackList, setFeedbackList] = useState(() =>
-    readList(STORAGE_KEYS.FEEDBACK, DUMMY_FEEDBACK)
+    readList(STORAGE_KEYS.FEEDBACK, backend ? [] : DUMMY_FEEDBACK)
   );
 
   const [goalOverrides, setGoalOverrides] = useState(readGoals);
 
   const [scheduledReviews, setScheduledReviews] = useState(() =>
-    readList(STORAGE_KEYS.REVIEWS, DUMMY_REVIEWS)
+    readList(STORAGE_KEYS.REVIEWS, backend ? [] : DUMMY_REVIEWS)
   );
 
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -523,9 +525,9 @@ export const Performance = () => {
   // Storage synchronization
   useEffect(() => {
     const refreshPerformanceData = () => {
-      setFeedbackList(readList(STORAGE_KEYS.FEEDBACK, DUMMY_FEEDBACK));
+      setFeedbackList(readList(STORAGE_KEYS.FEEDBACK, backend ? [] : DUMMY_FEEDBACK));
       setGoalOverrides(readGoals());
-      setScheduledReviews(readList(STORAGE_KEYS.REVIEWS, DUMMY_REVIEWS));
+      setScheduledReviews(readList(STORAGE_KEYS.REVIEWS, backend ? [] : DUMMY_REVIEWS));
     };
 
     const handleStorage = event => {

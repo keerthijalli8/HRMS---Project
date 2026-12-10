@@ -22,6 +22,13 @@ from app.models.core import Employee, EmployeeAccessAction, EmployeeAccessReques
 HR_ROLES = {"SUPER_ADMIN", "ADMIN", "HR_ADMIN", "HR", "MANAGER"}
 LEADERSHIP_ROLES = HR_ROLES | {"TEAM_LEAD"}
 IT_TICKET_ROLES = HR_ROLES | {"IT_ADMIN"}
+
+
+def _canonical_role(role: str | None) -> str:
+    upper = (role or "EMPLOYEE").strip().upper()
+    if upper in {"ADMINISTRATION", "ORGANIZATION ADMIN", "ORGANIZATION_ADMIN", "SYSTEM ADMINISTRATOR", "COMPANY ADMIN", "ADMINISTRATOR"}:
+        return "ADMIN"
+    return upper
 TEMPORARY_SUSPENSION = "TEMPORARY_SUSPENSION"
 PERMANENT_TERMINATION = "PERMANENT_TERMINATION"
 IST = ZoneInfo("Asia/Kolkata")
@@ -360,7 +367,7 @@ def authenticate(
 
 
 def require_hr(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
-    if user.role not in HR_ROLES:
+    if _canonical_role(user.role) not in HR_ROLES:
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Access denied. HR/Admin permissions required.",
@@ -375,7 +382,7 @@ def require_hr(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
 
 
 def require_leadership(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
-    if user.role not in LEADERSHIP_ROLES:
+    if _canonical_role(user.role) not in LEADERSHIP_ROLES:
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Access denied. Leadership/HR permissions required.",
@@ -390,7 +397,7 @@ def require_leadership(user: CurrentUser = Depends(authenticate)) -> CurrentUser
 
 
 def require_super_admin(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
-    if user.role != "SUPER_ADMIN" or user.account_status != "ACTIVE":
+    if _canonical_role(user.role) != "SUPER_ADMIN" or user.account_status != "ACTIVE":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Super Admin permission required.",
@@ -401,8 +408,10 @@ def require_super_admin(user: CurrentUser = Depends(authenticate)) -> CurrentUse
 def require_roles(*allowed_roles: str):
     """Reusable FastAPI dependency factory for dashboard-level RBAC."""
 
+    normalized_allowed = {_canonical_role(r) for r in allowed_roles}
+
     def _checker(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
-        if user.role not in allowed_roles:
+        if _canonical_role(user.role) not in normalized_allowed:
             raise AppError(
                 status.HTTP_403_FORBIDDEN,
                 "Insufficient permissions for this resource.",

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Drawer from '../components/Drawer';
 import FormField from '../components/FormField';
@@ -29,8 +31,36 @@ import {
 } from 'lucide-react';
 
 export default function Shifts({ employees = [], onTriggerToast }) {
-  const [roster, setRoster] = useState(initialRoster);
-  const [shiftRequests, setShiftRequests] = useState(initialShiftRequests);
+  const backend = hasBackendSession();
+  const [roster, setRoster] = useState(() => (backend ? [] : initialRoster));
+  const [shiftRequests, setShiftRequests] = useState(() => (backend ? [] : initialShiftRequests));
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const syncShifts = () =>
+      Promise.all([
+        apiClient.get('/v1/shifts/assignments').catch(() => ({ data: [] })),
+        apiClient.get('/v1/shifts').catch(() => ({ data: [] })),
+      ]).then(([assignRes]) => {
+        if (!active) return;
+        const assigns = Array.isArray(assignRes?.data) ? assignRes.data : [];
+        setRoster(
+          assigns.map((a) => ({
+            id: a.employeeId || a.id,
+            name: a.employeeName || a.employeeId,
+            role: a.role || 'Employee',
+            shifts: a.shifts || {},
+          }))
+        );
+      });
+    syncShifts();
+    const unsub = subscribeLiveSync(['shifts', 'employees', 'state'], syncShifts);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
   const [viewMode, setViewMode] = useState('week'); // 'week' | 'month'
   const [weekOffset, setWeekOffset] = useState(0); // 0 = This week
 

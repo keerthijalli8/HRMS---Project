@@ -1,15 +1,10 @@
 // Mock Profile and Settings Service
 // Mock only. Replace with real API in production.
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { defaultProfile } from '../data/profile';
 import { defaultSettings } from '../data/settings';
 import { initialSessions } from '../data/sessions';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
 
 const STORAGE_KEYS = {
   PROFILE: 'hrms_profile',
@@ -26,6 +21,29 @@ function delay(min = 400, max = 700) {
 export const profileService = {
   // 1. Get Profile
   async getProfile() {
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.get('/v1/auth/me');
+        const me = res?.data;
+        if (me && typeof me === 'object') {
+          const mapped = {
+            ...(me.profile || {}),
+            id: me.employeeId || me.id,
+            employeeId: me.employeeId || me.id,
+            name: me.name || '',
+            workEmail: me.email || '',
+            department: me.department || '',
+            designation: me.designation || '',
+            role: me.role || 'MANAGER',
+            phone: me.phone || '',
+            mobile: me.phone || '',
+          };
+          localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(mapped));
+          return mapped;
+        }
+      } catch {}
+      return {};
+    }
     await delay();
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.PROFILE);
@@ -204,6 +222,13 @@ export const profileService = {
 
   // 8. List Active Sessions
   async listSessions() {
+    if (hasBackendSession()) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEYS.SESSIONS);
+        if (stored) return JSON.parse(stored);
+      } catch {}
+      return [];
+    }
     await delay();
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.SESSIONS);

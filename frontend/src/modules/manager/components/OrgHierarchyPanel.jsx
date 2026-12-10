@@ -76,7 +76,7 @@ export default function OrgHierarchyPanel({
         map[req.name].pending.push(req);
       });
     approvedRequests
-      .filter((r) => r.type === 'Leave')
+      .filter((r) => r.type === 'Leave' || r.badgeType === 'leave' || String(r.type || '').toLowerCase().includes('leave'))
       .forEach((req) => {
         if (!map[req.name]) map[req.name] = { pending: [], approved: [] };
         map[req.name].approved.push(req);

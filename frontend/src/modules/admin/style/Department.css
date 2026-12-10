@@ -3,7 +3,7 @@
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
-  padding: 26px;
+  padding: 16px;
   color: #ecfbf8;
   font-family: var(--font-primary);
   background:
@@ -15,8 +15,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 15px;
-  margin-bottom: 25px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .mod-admin .departments-header-actions {
@@ -73,8 +73,8 @@
 .mod-admin .department-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 22px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .mod-admin .department-stat-card {
@@ -216,7 +216,7 @@
 }
 
 .mod-admin .department-name {
-  color: #6ee7d0 !important;
+  color: var(--accent) !important;
   font-weight: 700;
 }
 
@@ -269,7 +269,7 @@
 .mod-admin .department-empty {
   text-align: center;
   padding: 30px !important;
-  color: #9db9bb !important;
+  color: var(--muted) !important;
 }
 
 .mod-admin .department-modal-overlay {
@@ -442,12 +442,12 @@
 .mod-admin .department-detail-header {
   display: flex;
   align-items: center;
-  gap: 18px;
-  margin-bottom: 22px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .mod-admin .department-detail-header h2 {
-  margin: 0 0 7px;
+  margin: 0 0 2px;
 }
 
 .mod-admin .department-detail-header p {

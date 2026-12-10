@@ -5,11 +5,13 @@
  * Manages 2-round verification, offer letter generation, joining verification, and dashboard activation.
  */
 
+import { hasBackendSession } from '../../../api/index.js';
 import { CANONICAL_CANDIDATES_8 } from '../data/mockDb.js';
 
 const STORAGE_KEY = "hrms_registered_users";
 
 export const getSeedCandidates = () => {
+  if (hasBackendSession()) return [];
   return CANONICAL_CANDIDATES_8.map(c => ({
     name: c.name,
     email: c.email,

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Drawer from '../components/Drawer';
 import Tag from '../components/Tag';
@@ -27,8 +29,28 @@ import {
 } from 'lucide-react';
 
 export default function Documents({ employees = [], onTriggerToast }) {
-  const [documents, setDocuments] = useState(initialDocuments);
-  const [accessRequests, setAccessRequests] = useState(myAccessRequests);
+  const backend = hasBackendSession();
+  const [documents, setDocuments] = useState(() => (backend ? [] : initialDocuments));
+  const [accessRequests, setAccessRequests] = useState(() => (backend ? [] : myAccessRequests));
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const syncDocs = () =>
+      apiClient
+        .get('/v1/documents')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data)) return;
+          setDocuments(res.data);
+        })
+        .catch(() => {});
+    syncDocs();
+    const unsub = subscribeLiveSync(['documents', 'state'], syncDocs);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
   const [selectedPerson, setSelectedPerson] = useState('all');
   const [activeCategory, setActiveCategory] = useState('All');
 

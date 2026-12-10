@@ -7,8 +7,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
 .mod-admin .module-header-actions {
@@ -19,7 +19,7 @@
 
 .mod-admin .module-eyebrow {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   color: var(--accent);
   font-size: 10px;
   font-weight: 800;
@@ -36,7 +36,7 @@
 
 .mod-admin .module-page-header p {
   max-width: 680px;
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
   font-size: 13px;
 }

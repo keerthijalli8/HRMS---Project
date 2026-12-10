@@ -100,20 +100,42 @@ export function getTenantId(user = null) {
   );
 }
 
-const normalizePermissionRole = (role) =>
-  role === "HR"
-    ? "HR Manager"
-    : role === "Administration"
-      ? "Organization Admin"
-      : role;
+const normalizePermissionRole = (role) => {
+  const raw = String(role || "").trim();
+  const upper = raw.toUpperCase();
+  if (
+    [
+      "ADMIN",
+      "ADMINISTRATOR",
+      "ORGANIZATION ADMIN",
+      "SYSTEM ADMINISTRATOR",
+      "COMPANY ADMIN",
+      "ADMINISTRATION",
+      "HR_ADMIN",
+      "HR ADMIN",
+      "SUPER_ADMIN",
+      "SUPER ADMIN",
+    ].includes(upper)
+  ) {
+    return "Organization Admin";
+  }
+  if (upper === "HR" || upper === "HR MANAGER") return "HR Manager";
+  return raw;
+};
 
-const elevatedBrandingRoles = [
-  "Admin",
-  "Administrator",
-  "Organization Admin",
-  "System Administrator",
-  "Company Admin",
-];
+const elevatedBrandingRoles = new Set([
+  "ADMIN",
+  "ADMINISTRATOR",
+  "ORGANIZATION ADMIN",
+  "SYSTEM ADMINISTRATOR",
+  "COMPANY ADMIN",
+  "ADMINISTRATION",
+  "HR_ADMIN",
+  "HR ADMIN",
+  "SUPER_ADMIN",
+  "SUPER ADMIN",
+  "HR",
+]);
 
 function storedPermission(type, id) {
   if (!id) return null;
@@ -142,7 +164,7 @@ export function canViewCompanyBranding(profile = {}, person = null) {
     profile.designation ||
     "Employee";
 
-  if (elevatedBrandingRoles.includes(role)) return true;
+  if (elevatedBrandingRoles.has(String(role).trim().toUpperCase())) return true;
 
   const roleName = normalizePermissionRole(role);
   const userIds = [profile.id, profile.employeeId].filter(Boolean);
@@ -181,7 +203,7 @@ export function canManageCompanyBranding(profile = {}, person = null) {
     profile.designation ||
     "Employee";
 
-  if (elevatedBrandingRoles.includes(role)) return true;
+  if (elevatedBrandingRoles.has(String(role).trim().toUpperCase())) return true;
 
   const roleName = normalizePermissionRole(role);
   const userIds = [profile.id, profile.employeeId].filter(Boolean);

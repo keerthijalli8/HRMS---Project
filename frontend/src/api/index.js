@@ -1,7 +1,7 @@
 // src/api/index.js
 import { apiClient, apiRequest, getStoredToken } from './client.js';
 
-export { apiClient, apiRequest, API_BASE, TOKEN_STORAGE_KEY, getStoredToken, setStoredToken } from './client.js';
+export { apiClient, apiRequest, API_BASE, TOKEN_STORAGE_KEY, getStoredToken, setStoredToken, hasBackendSession } from './client.js';
 
 // TEST ONLY: these local accounts exist so the existing auth/enrollment UI can
 // be exercised when this frontend is run without the backend service.

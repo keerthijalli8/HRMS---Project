@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Archive, ArrowLeft, ArrowUpDown, CalendarClock, ChevronLeft, ChevronRight,
-  CircleAlert, Eye, Pencil, RotateCcw, Search, Send, Trash2, Users, X,
+  Archive, ArrowUpDown, CalendarClock, ChevronLeft, ChevronRight,
+  CircleAlert, Eye, Pencil, RotateCcw, Send, Trash2, Users, X,
 } from "lucide-react";
 import { readAdminProfile } from "../services/adminProfile";
 import { readEmployeeRecords } from "../services/employeeRecords";
@@ -318,11 +318,7 @@ export default function AnnouncementKpiRecords({ type }) {
 
   return (
     <div className="announcement-page ann-records-page">
-      <PageHeader title={config.title} subtitle={config.description}>
-        <button type="button" className="ann-button ann-button-secondary" onClick={() => navigate("/admin/announcements")}>
-          <ArrowLeft size={16} /> Back to Announcements
-        </button>
-      </PageHeader>
+      <PageHeader title={config.title} subtitle={config.description} />
       {error && <div className="ann-error" role="alert"><CircleAlert size={17} />{error}</div>}
       <section className="ann-panel ann-list-panel">
         <div className="ann-list-heading">
@@ -330,7 +326,6 @@ export default function AnnouncementKpiRecords({ type }) {
           <span className="ann-record-count" aria-live="polite">Total records: {filtered.length}</span>
         </div>
         <div className="ann-filter-grid ann-record-filters">
-          <label className="ann-search"><Search size={16} /><input value={search} onChange={handleFilterChange(setSearch)} placeholder="Search title, ID or description..." aria-label="Search announcements" /></label>
           <select aria-label="Filter by category" value={category} onChange={handleFilterChange(setCategory)}><option value="">All categories</option>{CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}</select>
           <select aria-label="Filter by priority" value={priority} onChange={handleFilterChange(setPriority)}><option value="">All priorities</option>{PRIORITIES.map((item) => <option key={item} value={item}>{item}</option>)}</select>
           <select aria-label="Filter by department" value={department} onChange={handleFilterChange(setDepartment)}><option value="">All departments</option>{[...new Set(employees.map((employee) => employee.department).filter(Boolean))].sort().map((item) => <option key={item} value={item}>{item}</option>)}</select>

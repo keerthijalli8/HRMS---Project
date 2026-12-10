@@ -8,24 +8,18 @@
  * Never automatically marked from attendance logs or leave balance.
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { calculateWorkingDays } from './holidayStore.js';
 import { loadAllEmployees } from './teamService.js';
 
 export const LOP_STORAGE_KEY = "hrms_lop_records_v1";
 export const LOP_EVENT_NAME = "hrms_lop_updated";
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
-
 export async function syncLopFromApi() {
   if (!hasBackendSession()) return loadLopRecords();
   try {
     const res = await apiClient.get("/v1/payroll/lop");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return loadLopRecords();
     const mapped = rows.map((r) => ({
       id: r.id,
       employeeId: r.employeeId,
@@ -203,16 +197,21 @@ const INITIAL_LOP_RECORDS = [
 
 // Helper: Read records from localStorage or seed
 export function loadLopRecords() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(LOP_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
         return parsed;
       }
     }
   } catch (e) {
     console.warn("[lopService] Error loading records, fallback to initial seed:", e);
+  }
+
+  if (backend) {
+    return [];
   }
 
   // Seed storage

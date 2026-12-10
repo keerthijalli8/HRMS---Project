@@ -1,11 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { Icon } from './Icon.jsx';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
 
 const INITIAL_OFFBOARDING = [
   {
@@ -53,7 +48,9 @@ const CHECKLIST_ITEMS = [
 
 export function Offboarding({ onTriggerToast }) {
   const [activeTab, setActiveTab] = useState("active"); // 'active' (Resignation & Clearance) | 'records' (Exit Records)
+  const backend = hasBackendSession();
   const [records, setRecords] = useState(() => {
+    if (backend) return [];
     try {
       const saved = localStorage.getItem('nexora_offboarding_records');
       return saved ? JSON.parse(saved) : INITIAL_OFFBOARDING;
@@ -81,7 +78,7 @@ export function Offboarding({ onTriggerToast }) {
     apiClient
       .get('/v1/offboarding')
       .then((res) => {
-        if (active && Array.isArray(res?.data) && res.data.length) {
+        if (active && Array.isArray(res?.data)) {
           setRecords(res.data);
         }
       })

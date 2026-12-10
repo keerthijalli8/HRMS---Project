@@ -16,7 +16,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
 import { useTheme } from "../../../../context/ThemeContext.jsx";
 import { DashboardSwitcher } from "../../../../components/DashboardSwitcher.jsx";
-import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { SUPERADMIN_PAGE_NAMES } from "../../routes";
 import { getNotificationDestination } from "../../utils/notificationNavigation";
@@ -202,6 +202,7 @@ const initialNotifications = [
 ];
 
 function readNotifications() {
+  const backend = hasBackendSession();
   const normalize = (item) => ({
     ...item,
     notificationId: item.notificationId || item.id,
@@ -210,6 +211,20 @@ function readNotifications() {
     relatedRecordId: item.relatedRecordId || null,
     read: Boolean(item.read),
   });
+
+  if (backend) {
+    try {
+      const saved = localStorage.getItem("superAdminNotifications");
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed)
+        ? parsed
+            .filter((item) => !String(item?.id || "").startsWith("notification-"))
+            .map(normalize)
+        : [];
+    } catch {
+      return [];
+    }
+  }
 
   try {
     const saved = localStorage.getItem("superAdminNotifications");
@@ -259,6 +274,7 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
   const searchRef = useRef(null);
   const topbarRef = useRef(null);
   const companyNames = useMemo(() => {
+    const backend = hasBackendSession();
     try {
       const saved = JSON.parse(
         localStorage.getItem("hrms.superadmin.tenants.v1") || "[]"
@@ -266,9 +282,9 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
       const names = Array.isArray(saved)
         ? saved.map((tenant) => tenant.name).filter(Boolean)
         : [];
-      return [...new Set([...demoCompanies, ...names])];
+      return backend ? [...new Set(names)] : [...new Set([...demoCompanies, ...names])];
     } catch {
-      return demoCompanies;
+      return backend ? [] : demoCompanies;
     }
   }, []);
 
@@ -374,8 +390,7 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
     };
 
     const syncSuperAdminNotifs = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) {
+      if (!hasBackendSession()) {
         try {
           const demoAnns = [
             ...(JSON.parse(localStorage.getItem("hrms_mgr_announcements_v1") || "[]") || []),
@@ -401,9 +416,7 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
         .then(([notifRes, annRes]) => {
           const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
           const dbAnns = Array.isArray(annRes?.data) ? annRes.data : [];
-          if (dbNotifs.length || dbAnns.length) {
-            mergeRemote(dbNotifs, dbAnns);
-          }
+          mergeRemote(dbNotifs, dbAnns);
         })
         .catch(() => {});
     };

@@ -3,6 +3,8 @@
 // Storage Key: "hrms_unified_approvals_v1"
 // Event: "hrms_approvals_updated"
 
+import { hasBackendSession } from '../../../api/index.js';
+
 const STORAGE_KEY = "hrms_unified_approvals_v1";
 const EVENT_NAME = "hrms_approvals_updated";
 
@@ -226,18 +228,23 @@ export function subscribeApprovals(callback) {
   };
 }
 
-// Load all approvals from localStorage (or initialize with default 7 pending items)
+// Load all approvals from localStorage (seeding defaults only when offline/demo)
 export function loadApprovals() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
         return parsed;
       }
     }
   } catch (e) {
     console.error("Error reading approvals store:", e);
+  }
+
+  if (backend) {
+    return [];
   }
 
   try {

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  Archive, ArrowLeft, ArrowUpDown, Bell, CalendarClock, Check, CheckCheck,
+  Archive, ArrowUpDown, Bell, CalendarClock, Check, CheckCheck,
   ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Download, Eye, FilePlus2,
-  FileText, Inbox, Megaphone, Pencil, Plus, Search, Send, Trash2, Users, X,
+  FileText, Inbox, Megaphone, Pencil, Plus, Send, Trash2, Users, X,
 } from "lucide-react";
 import { readAdminProfile } from "../services/adminProfile";
 import { readEmployeeRecords } from "../services/employeeRecords";
@@ -195,7 +195,7 @@ function AnnouncementForm({ announcement, onSave, onCancel }) {
     return (
       <div className="announcement-page">
         <div className="announcement-topline">
-          <button className="ann-button ann-button-secondary" onClick={() => setPreview(false)}><ArrowLeft size={16} /> Back to editor</button>
+          <button type="button" className="ann-button ann-button-secondary" onClick={() => setPreview(false)}><X size={16} /> Close preview</button>
         </div>
         <div className="ann-preview">
           <div className="ann-preview-label">EMPLOYEE PREVIEW</div>
@@ -218,7 +218,6 @@ function AnnouncementForm({ announcement, onSave, onCancel }) {
   return (
     <div className="announcement-page">
       <div className="announcement-topline">
-        <button className="ann-button ann-button-secondary" onClick={onCancel}><ArrowLeft size={16} /> Back to announcements</button>
         <span className="ann-autofill-note">{announcement?.id || draftId} · Created by {announcement?.createdBy || admin.name} · {fmtDate(announcement?.createdAt || new Date())}</span>
       </div>
       <div className="ann-form-layout">
@@ -495,7 +494,6 @@ function AnnouncementManagement() {
       <section className="ann-panel ann-list-panel">
         <div className="ann-list-heading"><div><h2>{statusLabel}</h2><p>{filtered.length} matching announcement{filtered.length === 1 ? "" : "s"}</p></div><Link className="ann-button ann-button-secondary" to="/admin/announcements/inbox"><Inbox size={16} /> Employee inbox preview</Link></div>
         <div className="ann-filter-grid">
-          <label className="ann-search"><Search size={16} /><input value={search} onChange={(event) => handleSearchChange(event.target.value)} placeholder="Search title, ID or description..." aria-label="Search announcements" /></label>
           <select aria-label="Filter by category" value={searchParams.get("category") || ""} onChange={(event) => setFilter("category", event.target.value)}><option value="">All categories</option>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select>
           <select aria-label="Filter by priority" value={searchParams.get("priority") || ""} onChange={(event) => setFilter("priority", event.target.value)}><option value="">All priorities</option>{PRIORITIES.map((priority) => <option key={priority}>{priority}</option>)}</select>
           <select aria-label="Filter by status" value={visibleStatus} onChange={(event) => setFilter("status", event.target.value)}><option value="all">All statuses</option>{["Published", "Scheduled", "Draft", "Expired", "Archived"].map((status) => <option key={status} value={status.toLowerCase()}>{status}</option>)}</select>
@@ -578,9 +576,7 @@ function AnnouncementDetails({ announcement, navigate, employeeId, employees, up
     recipients: current.recipients.map((item) => item.employeeId === employeeId ? { ...item, acknowledgedAt: new Date().toISOString() } : item),
   }));
   return <div className="announcement-page">
-    <PageHeader title={employeeId ? "Employee announcement" : "Announcement details"} subtitle={employeeId ? `Viewing as ${employee?.name || employeeId}` : "Full announcement information and engagement summary."}>
-      <button className="ann-button ann-button-secondary" onClick={() => navigate(employeeId ? `/admin/announcements/inbox?employeeId=${encodeURIComponent(employeeId)}` : "/admin/announcements")}><ArrowLeft size={16} /> Back</button>
-    </PageHeader>
+    <PageHeader title={employeeId ? "Employee announcement" : "Announcement details"} subtitle={employeeId ? `Viewing as ${employee?.name || employeeId}` : "Full announcement information and engagement summary."} />
     <div className="ann-detail-grid">
       <article className="ann-panel ann-detail-main">
         <div className="ann-detail-meta"><span className={`ann-priority ann-priority-${announcement.priority.toLowerCase()}`}>{announcement.priority}</span><span className="ann-category">{announcement.category}</span><StatusBadge status={status} /></div>
@@ -638,9 +634,7 @@ function AnnouncementReport({ announcement, navigate, filter, setFilter }) {
     link.href = url; link.download = `${announcement.id}-recipients.csv`; link.click(); URL.revokeObjectURL(url);
   };
   return <div className="announcement-page">
-    <PageHeader title="Announcement Report" subtitle={`${announcement.id} · ${announcement.title}`}>
-      <button className="ann-button ann-button-secondary" onClick={() => navigate(`/admin/announcements/${announcement.id}`)}><ArrowLeft size={16} /> Announcement details</button>
-    </PageHeader>
+    <PageHeader title="Announcement Report" subtitle={`${announcement.id} · ${announcement.title}`} />
     <div className="ann-report-kpis">
       <ReportCard label="Total Recipients" value={engagement.total} color="blue" /><ReportCard label="Successfully Delivered" value={engagement.delivered} color="green" />
       <ReportCard label="Read Announcements" value={engagement.reads} color="teal" /><ReportCard label="Unread Announcements" value={engagement.unread} color="amber" />
@@ -676,9 +670,7 @@ function EmployeeInbox({ announcements, employees, navigate }) {
   const items = announcements.filter((announcement) => getAnnouncementStatus(announcement) === "Published" && announcement.recipients?.some((recipient) => recipient.employeeId === employeeId));
   const unread = items.filter((announcement) => !announcement.recipients.find((recipient) => recipient.employeeId === employeeId)?.readAt).length;
   return <div className="announcement-page">
-    <PageHeader title="Employee Announcement Inbox" subtitle="Preview the announcement feed for a specific employee.">
-      <Link className="ann-button ann-button-secondary" to="/admin/announcements"><ArrowLeft size={16} /> Management</Link>
-    </PageHeader>
+    <PageHeader title="Employee Announcement Inbox" subtitle="Preview the announcement feed for a specific employee." />
     <section className="ann-panel ann-inbox-toolbar"><label className="ann-field">Preview employee<select value={employeeId} onChange={(event) => setSearchParams({ employeeId: event.target.value })}>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.id} · {employee.department}</option>)}</select></label><div className="ann-inbox-unread"><Bell size={17} /> Unread announcements <strong>{unread}</strong></div></section>
     <div className="ann-inbox-feed">{items.map((announcement) => {
       const recipient = announcement.recipients.find((item) => item.employeeId === employeeId);
@@ -693,8 +685,8 @@ function EmployeeInbox({ announcements, employees, navigate }) {
   </div>;
 }
 
-function PageMessage({ title, back }) {
-  return <div className="announcement-page"><div className="ann-empty ann-message"><CircleAlert size={25} /><strong>{title}</strong><button className="ann-button ann-button-secondary" onClick={back}><ArrowLeft size={16} /> Back to announcements</button></div></div>;
+function PageMessage({ title }) {
+  return <div className="announcement-page"><div className="ann-empty ann-message"><CircleAlert size={25} /><strong>{title}</strong></div></div>;
 }
 
 export default AnnouncementManagement;

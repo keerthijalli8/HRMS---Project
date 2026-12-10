@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Phone, Mail, ShieldAlert, Check } from 'lucide-react';
-import { apiClient, getStoredToken } from '../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../api/index.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import './styles/base.css';
 
@@ -97,6 +97,9 @@ const PAGE_ID_TO_ROUTE = Object.fromEntries(
   Object.entries(ROUTE_TO_META).map(([route, meta]) => [meta.id, route])
 );
 
+const isLeaveRequestItem = (r) =>
+  r?.badgeType === 'leave' || String(r?.type || '').toLowerCase().includes('leave');
+
 function resolveManagerTarget(pageIdOrRoute) {
   if (!pageIdOrRoute) return '/manager/dashboard';
   const [rawPath, rawQuery] = String(pageIdOrRoute).split('?');
@@ -175,13 +178,14 @@ function ManagerAppContent() {
   }, [mobileNavOpen]);
 
   // Live state for dashboard
-  const [employees, setEmployees] = useState(initialEmployees);
-  const [pendingRequests, setPendingRequests] = useState(initialPendingRequests);
-  const [approvedRequests, setApprovedRequests] = useState(initialApprovedRequests);
-  const [rejectedRequests, setRejectedRequests] = useState(initialRejectedRequests);
-  const [, setPayrollCycle] = useState(initialPayrollCycle);
-  const [kpis] = useState(initialKpis);
-  const [, setOkrs] = useState(initialOkrs);
+  const backend = hasBackendSession();
+  const [employees, setEmployees] = useState(() => (backend ? [] : initialEmployees));
+  const [pendingRequests, setPendingRequests] = useState(() => (backend ? [] : initialPendingRequests));
+  const [approvedRequests, setApprovedRequests] = useState(() => (backend ? [] : initialApprovedRequests));
+  const [rejectedRequests, setRejectedRequests] = useState(() => (backend ? [] : initialRejectedRequests));
+  const [, setPayrollCycle] = useState(() => (backend ? {} : initialPayrollCycle));
+  const [kpis] = useState(() => (backend ? [] : initialKpis));
+  const [, setOkrs] = useState(() => (backend ? [] : initialOkrs));
 
   // Drawers & Modals State
   const [selectedEmployee, setSelectedEmployee] = useState(null);
@@ -207,10 +211,10 @@ function ManagerAppContent() {
     }).format(new Date());
 
     return Promise.all([
-      apiClient.get('/v1/employees'),
-      apiClient.get('/v1/leaves'),
-      apiClient.get('/v1/attendance/regularizations'),
-      apiClient.get(`/v1/attendance?fromDate=${todayKey}&toDate=${todayKey}`),
+      apiClient.get('/v1/employees').catch(() => null),
+      apiClient.get('/v1/leaves').catch(() => null),
+      apiClient.get('/v1/attendance/regularizations').catch(() => null),
+      apiClient.get(`/v1/attendance?fromDate=${todayKey}&toDate=${todayKey}`).catch(() => null),
     ])
       .then(([empRes, leaveRes, regRes, attRes]) => {
         const dbEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
@@ -225,57 +229,68 @@ function ManagerAppContent() {
 
         const empNameMap = new Map(dbEmployees.map((e) => [e.id, e.name]));
 
-        if (dbEmployees.length) {
-          setEmployees((prev) => {
-            const byId = new Map(prev.map((e) => [e.id, e]));
-            return dbEmployees.map((e) => {
-              const att = attByEmp.get(e.id);
-              const modeRaw = String(att?.workMode || e.work_mode || 'office').toLowerCase();
-              const isRemote = modeRaw === 'wfh' || modeRaw === 'remote';
-              let derivedStatus = 'not-punched';
-              if (!e.is_active) derivedStatus = 'inactive';
-              else if (approvedLeaveToday.has(e.id)) derivedStatus = 'on-leave';
-              else if (att?.checkIn) derivedStatus = isRemote ? 'remote' : 'in-office';
+        setEmployees(
+          dbEmployees.map((e) => {
+            const att = attByEmp.get(e.id);
+            const modeRaw = String(att?.workMode || e.work_mode || 'office').toLowerCase();
+            const isRemote = modeRaw === 'wfh' || modeRaw === 'remote';
+            let derivedStatus = 'not-punched';
+            if (!e.is_active) derivedStatus = 'inactive';
+            else if (approvedLeaveToday.has(e.id)) derivedStatus = 'on-leave';
+            else if (att?.checkIn) derivedStatus = isRemote ? 'remote' : 'in-office';
 
-              const flags = [];
-              if (att?.notes) flags.push(att.notes);
+            const flags = [];
+            if (att?.notes) flags.push(att.notes);
 
-              return {
-                ...(byId.get(e.id) || {}),
-                id: e.id,
-                name: e.name,
-                role: e.designation || e.role,
-                orgRole:
-                  e.role === 'HR' || e.role === 'HR_ADMIN'
-                    ? 'HR'
-                    : e.role === 'TEAM_LEAD'
-                    ? 'Team Lead'
-                    : undefined,
-                department: e.department,
-                email: e.work_email,
-                location: att?.location?.address || byId.get(e.id)?.location || 'Hyderabad',
-                punchIn: att?.checkIn || null,
-                punchOut: att?.checkOut || null,
-                workMode: isRemote ? 'WFH' : 'Office',
-                status: derivedStatus,
-                flags,
-                avatar: (e.name || 'EM').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
-              };
-            });
-          });
-        }
+            return {
+              id: e.id,
+              name: e.name,
+              role: e.designation || e.role,
+              orgRole:
+                e.role === 'HR' || e.role === 'HR_ADMIN'
+                  ? 'HR'
+                  : e.role === 'TEAM_LEAD'
+                  ? 'Team Lead'
+                  : undefined,
+              department: e.department,
+              email: e.work_email,
+              location: att?.location?.address || e.location || '',
+              punchIn: att?.checkIn || null,
+              punchOut: att?.checkOut || null,
+              workMode: isRemote ? 'WFH' : 'Office',
+              status: derivedStatus,
+              flags,
+              avatar: (e.name || 'EM').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
+            };
+          })
+        );
         const regs = Array.isArray(regRes?.data) ? regRes.data : [];
+        const empMap = new Map(dbEmployees.map((e) => [e.id, e]));
         const combined = [
-          ...dbLeaves.map((l) => ({
-            id: l.id,
-            badgeType: 'leave',
-            type: l.leaveType || 'Leave',
-            name: l.employeeName || empNameMap.get(l.employeeId) || l.employeeId,
-            employeeId: l.employeeId,
-            dates: `${l.startDate} – ${l.endDate} (${l.days}d)`,
-            reason: l.reason,
-            status: l.status || 'Pending',
-          })),
+          ...dbLeaves.map((l) => {
+            const empRecord = empMap.get(l.employeeId);
+            const rawStatus = String(l.status || 'Pending').trim();
+            const normalizedStatus = /^approved$/i.test(rawStatus)
+              ? 'Approved'
+              : /^rejected$/i.test(rawStatus)
+              ? 'Rejected'
+              : /^withdrawn|cancelled$/i.test(rawStatus)
+              ? 'Withdrawn'
+              : 'Pending';
+            return {
+              id: l.id,
+              badgeType: 'leave',
+              type: l.leaveType || 'Leave',
+              name: l.employeeName || empRecord?.name || l.employeeId,
+              employeeId: l.employeeId,
+              role: empRecord?.designation || l.department || 'Staff',
+              subDetails: `${l.leaveType || 'Leave'} · ${l.department || empRecord?.department || 'General'}`,
+              days: `${l.days ?? 1}d`,
+              dates: `${l.startDate} – ${l.endDate}`,
+              reason: l.reason || '',
+              status: normalizedStatus,
+            };
+          }),
           ...regs.map((r) => ({
             id: r.id,
             badgeType: 'regular',
@@ -637,8 +652,8 @@ function ManagerAppContent() {
                 element={
                   <LeaveRequests
                     pendingLeaves={pendingLeaves}
-                    approvedLeaves={approvedRequests.filter((r) => r.type === 'Leave')}
-                    rejectedLeaves={rejectedRequests.filter((r) => r.type === 'Leave')}
+                    approvedLeaves={approvedRequests.filter(isLeaveRequestItem)}
+                    rejectedLeaves={rejectedRequests.filter(isLeaveRequestItem)}
                     onApproveLeave={handleApproveRequest}
                     onRejectLeave={handleRejectRequest}
                     calendarDays={calendarDaysNov2026}

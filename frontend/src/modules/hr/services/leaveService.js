@@ -9,7 +9,7 @@
  * - Broadcasts "hrms_leave_updated" and "hrms_approvals_updated" events
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { addNotification } from './notificationStore.js';
 import { loadApprovals, saveApprovals } from './approvalStore.js';
 import { loadAttendanceStore, saveAttendanceStore } from './attendanceLog.js';
@@ -20,17 +20,11 @@ const LEAVE_STORAGE_KEY = "hrms_leave_requests_v1";
 const BALANCE_STORAGE_KEY = "hrms_leave_balances_v1";
 const LEAVE_EVENT_NAME = "hrms_leave_updated";
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
-
 export async function syncLeavesFromApi() {
   if (!hasBackendSession()) return loadLeaveRequests();
   try {
     const res = await apiClient.get("/v1/leaves");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return loadLeaveRequests();
     const mapped = rows.map((r) => ({
       id: r.id,
       approvalStoreId: `APP-${r.id}`,
@@ -239,16 +233,21 @@ export function formatKolkataTimestamp(date = new Date()) {
 // ------------------- BALANCES STORE -------------------
 
 export function loadLeaveBalances() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(BALANCE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        return { ...INITIAL_BALANCES, ...parsed };
+        return backend ? parsed : { ...INITIAL_BALANCES, ...parsed };
       }
     }
   } catch (e) {
     console.error("Error reading leave balances:", e);
+  }
+
+  if (backend) {
+    return {};
   }
 
   try {
@@ -286,16 +285,21 @@ export function getSpecificLeaveTypeBalance(employeeId, leaveType = "Casual Leav
 // ------------------- LEAVE REQUESTS STORE -------------------
 
 export function loadLeaveRequests() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(LEAVE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
         return parsed;
       }
     }
   } catch (e) {
     console.error("Error loading leave requests:", e);
+  }
+
+  if (backend) {
+    return [];
   }
 
   try {

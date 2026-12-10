@@ -2,6 +2,8 @@
 // Supports Geofence verification (Haversine formula), Office Wi-Fi detection,
 // WFH Request lifecycle, and Department-level work policies.
 
+import { hasBackendSession } from '../../../api/index.js';
+
 const SETTINGS_KEY = "hrms_work_mode_settings_v1";
 const WFH_REQUESTS_KEY = "hrms_wfh_requests_v1";
 const EXCEPTIONS_KEY = "hrms_attendance_exceptions_v1";
@@ -242,17 +244,19 @@ export function saveWorkModeSettings(settings) {
 // ------------------- WFH REQUESTS STORAGE -------------------
 
 export function loadWfhRequests() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(WFH_REQUESTS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
         return parsed;
       }
     }
   } catch (e) {
     console.error("Error reading WFH requests:", e);
   }
+  if (backend) return [];
   try {
     localStorage.setItem(WFH_REQUESTS_KEY, JSON.stringify(INITIAL_WFH_REQUESTS));
   } catch (e) {}
@@ -391,17 +395,19 @@ export function checkEmployeeWfhStatus(employee, dateKey) {
 // ------------------- EXCEPTIONS STORAGE -------------------
 
 export function loadAttendanceExceptions() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(EXCEPTIONS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
         return parsed;
       }
     }
   } catch (e) {
     console.error("Error reading exceptions:", e);
   }
+  if (backend) return [];
   try {
     localStorage.setItem(EXCEPTIONS_KEY, JSON.stringify(INITIAL_EXCEPTIONS));
   } catch (e) {}

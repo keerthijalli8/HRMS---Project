@@ -1,11 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { Icon } from './Icon.jsx';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
 import { logEvent } from '../services/auditService.js';
 import {
   calculateSalaryBreakup,
@@ -97,9 +92,11 @@ const blankOfferForm = () => {
 };
 
 export function Recruitment({ currentUser, onTriggerToast }) {
+  const backend = hasBackendSession();
   const [activeTab, setActiveTab] = useState("jobs");
 
   const [jobs, setJobs] = useState(() => {
+    if (backend) return [];
     try {
       const saved = localStorage.getItem('nexora_jobs');
       if (saved) {
@@ -113,6 +110,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   });
 
   const [candidates, setCandidates] = useState(() => {
+    if (backend) return [];
     try {
       const saved = localStorage.getItem('nexora_candidates');
       return saved ? JSON.parse(saved) : INITIAL_CANDIDATES;
@@ -120,6 +118,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   });
 
   const [offers, setOffers] = useState(() => {
+    if (backend) return [];
     try {
       const saved = localStorage.getItem('nexora_offer_letters');
       return (saved ? JSON.parse(saved) : INITIAL_OFFERS).map(normalizeOffer);
@@ -144,8 +143,8 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     ])
       .then(([jobsRes, appsRes]) => {
         if (!active) return;
-        if (Array.isArray(jobsRes?.data) && jobsRes.data.length) setJobs(jobsRes.data);
-        if (Array.isArray(appsRes?.data) && appsRes.data.length) setCandidates(appsRes.data);
+        if (Array.isArray(jobsRes?.data)) setJobs(jobsRes.data);
+        if (Array.isArray(appsRes?.data)) setCandidates(appsRes.data);
       })
       .catch(() => {});
     return () => { active = false; };

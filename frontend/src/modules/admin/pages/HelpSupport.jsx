@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, LifeBuoy, MessageSquare, Plus, Search, Send, X } from "lucide-react";
+import { AlertTriangle, LifeBuoy, MessageSquare, Plus, Send, X } from "lucide-react";
 import { apiClient, getStoredToken } from "../../../api/index.js";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { useAuth } from "../../../auth/AuthContext.jsx";
@@ -124,6 +124,9 @@ export default function HelpSupport() {
         return;
       } catch (err) {
         console.warn("Unable to load Admin support tickets from API:", err);
+        setTickets([]);
+        setStorageError(err?.message || "Unable to load support tickets from server.");
+        return;
       }
     }
     try {
@@ -443,10 +446,6 @@ export default function HelpSupport() {
       </div>
 
       <div className="support-ticket-filters help-ticket-filters">
-        <label className="support-ticket-search">
-          <Search size={16} />
-          <input aria-label="Search by ticket number or subject" placeholder="Search ticket number or subject" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
         <select className="module-select" aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
           <option>All statuses</option>
           {STATUSES.map((status) => <option key={status}>{status}</option>)}

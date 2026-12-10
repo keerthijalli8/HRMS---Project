@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
@@ -41,18 +41,17 @@ import {
 } from 'lucide-react';
 
 export default function Tasks({ employees = [], onTriggerToast }) {
-  const [tasks, setTasks] = useState(initialTasks);
+  const [tasks, setTasks] = useState(() => (hasBackendSession() ? [] : initialTasks));
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
 
   useEffect(() => {
     let active = true;
     const syncTasks = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get('/v1/tasks')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           const dbTasks = res.data.map((t) => ({
             ...(t.meta || {}),
             id: t.id,
@@ -68,10 +67,7 @@ export default function Tasks({ employees = [], onTriggerToast }) {
             comments: t.comments || [],
             activity: t.meta?.activity || [{ action: 'Loaded from database', time: (t.createdAt || '').slice(0, 10) }],
           }));
-          setTasks((prev) => {
-            const ids = new Set(dbTasks.map((d) => d.id));
-            return [...dbTasks, ...prev.filter((p) => !ids.has(p.id))];
-          });
+          setTasks(dbTasks);
         })
         .catch(() => {});
     };

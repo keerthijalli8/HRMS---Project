@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
@@ -80,17 +80,17 @@ export default function Performance({ employees = [], onTriggerToast }) {
   }, [activeTab, searchParams, setSearchParams]);
 
   // Goals State
-  const [goals, setGoals] = useState(initialGoals);
+  const backend = hasBackendSession();
+  const [goals, setGoals] = useState(() => (backend ? [] : initialGoals));
 
   useEffect(() => {
     let active = true;
     const syncPerformance = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return apiClient
         .get('/v1/performance')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           const dbGoals = res.data.flatMap((r) =>
             Array.isArray(r.goals)
               ? r.goals.map((g) => ({
@@ -100,12 +100,30 @@ export default function Performance({ employees = [], onTriggerToast }) {
                 }))
               : []
           );
-          if (dbGoals.length) {
-            setGoals((prev) => {
-              const seen = new Set(dbGoals.map((g) => g.id));
-              return [...dbGoals, ...prev.filter((p) => !seen.has(p.id))];
-            });
-          }
+          const dbFeedbacks = res.data.flatMap((r) =>
+            Array.isArray(r.feedback)
+              ? r.feedback.map((f, idx) => ({
+                  id: f.id || `${r.id}-fb-${idx}`,
+                  recipientId: r.employeeId,
+                  recipientName: r.employeeName || r.employeeId,
+                  type: f.type || 'Appreciation',
+                  message: f.comment || f.message || '',
+                  createdAt: f.createdAt || r.createdAt || '',
+                }))
+              : []
+          );
+          setGoals(dbGoals);
+          setFeedbacks(dbFeedbacks);
+          setEvalStatuses(
+            res.data.map((r) => ({
+              employeeId: r.employeeId,
+              name: r.employeeName || r.employeeId,
+              status: r.status || 'Completed',
+              score: Number(r.overallScore || 0),
+              rating: r.rating || '-',
+              cycle: r.cycle || '',
+            }))
+          );
         })
         .catch(() => {});
     };
@@ -136,7 +154,7 @@ export default function Performance({ employees = [], onTriggerToast }) {
   const [goalErrors, setGoalErrors] = useState({});
 
   // KPIs State
-  const [kpiList, setKpiList] = useState(initialKpis);
+  const [kpiList, setKpiList] = useState(() => (backend ? [] : initialKpis));
   const [selectedKpiId, setSelectedKpiId] = useState('KPI-1');
   const [kpiRange, setKpiRange] = useState('30D'); // '30D' | 'Quarter' | 'Year'
   const [isUpdateKpiOpen, setIsUpdateKpiOpen] = useState(false);
@@ -144,7 +162,7 @@ export default function Performance({ employees = [], onTriggerToast }) {
   const [kpiUpdateNote, setKpiUpdateNote] = useState('');
 
   // Evaluation State
-  const [evalStatuses, setEvalStatuses] = useState(teamEvaluationStatuses);
+  const [evalStatuses, setEvalStatuses] = useState(() => (backend ? [] : teamEvaluationStatuses));
   const [evaluatingPerson, setEvaluatingPerson] = useState(null); // active employee for full-width evaluation panel
   const [evalForm, setEvalForm] = useState({
     ratings: {
@@ -161,7 +179,7 @@ export default function Performance({ employees = [], onTriggerToast }) {
   });
 
   // Feedback State
-  const [feedbacks, setFeedbacks] = useState(feedbackTimeline);
+  const [feedbacks, setFeedbacks] = useState(() => (backend ? [] : feedbackTimeline));
   const [feedbackType, setFeedbackType] = useState('Appreciation');
   const [feedbackVisibility, setFeedbackVisibility] = useState('Visible to employee');
   const [feedbackMessage, setFeedbackMessage] = useState('');

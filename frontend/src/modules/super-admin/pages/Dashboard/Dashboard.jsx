@@ -64,7 +64,7 @@ import {
 } from "lucide-react";
 
 import "./Dashboard.css";
-import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 
 const kpiData = [
@@ -330,7 +330,9 @@ export default function Dashboard() {
   const [subscriptionStorageError, setSubscriptionStorageError] = useState(initialSubscriptionState.error);
   const [tenantRecords, setTenantRecords] = useState(() => readTenantRecords());
   const [platformUsers, setPlatformUsers] = useState(readPlatformUserRecords);
-  const userGrowthChart = getDashboardUserGrowthData(platformUsers);
+  const userGrowthChart = getDashboardUserGrowthData(platformUsers, new Date(), {
+    allowSampleFallback: !hasBackendSession(),
+  });
   const usageData = userGrowthChart.data;
   const hasUsageChartData = usageData.length > 0;
   const isSampleAnalyticsData = userGrowthChart.source === "sample";
@@ -341,14 +343,13 @@ export default function Dashboard() {
   useEffect(() => {
     let active = true;
     const syncRemote = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return Promise.all([
         apiClient.get("/v1/tenants").catch(() => null),
         apiClient.get("/v1/employees").catch(() => null),
       ]).then(([tenRes, empRes]) => {
         if (!active) return;
-        if (Array.isArray(tenRes?.data) && tenRes.data.length) {
+        if (Array.isArray(tenRes?.data)) {
           setTenantRecords(tenRes.data.map((t) => ({
             id: t.id,
             name: t.name,
@@ -358,7 +359,7 @@ export default function Dashboard() {
             domain: t.domain,
           })));
         }
-        if (Array.isArray(empRes?.data) && empRes.data.length) {
+        if (Array.isArray(empRes?.data)) {
           setPlatformUsers(empRes.data.map((e) => ({
             id: e.id,
             name: e.name,

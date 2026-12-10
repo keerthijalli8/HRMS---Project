@@ -1,7 +1,9 @@
+import { hasBackendSession } from "../../../api/index.js";
 import { initialDocuments } from "../data/documentData";
 import { initialLeaveData } from "../data/leaveData";
 import { getAnnouncementStatus, readAnnouncements } from "./announcements";
 import { readEmployeeRecords } from "./employeeRecords";
+import { readAttendanceRecords } from "./attendanceRecords";
 import { applyAttendanceOverrides, readAttendanceOverrides } from "./attendanceOverrides";
 import { attendanceRecords } from "../pages/Attendance";
 import { readAuditLog } from "./auditLog";
@@ -44,15 +46,16 @@ function buildResult(category, id, label, description, status, path, values) {
 }
 
 function leaveRecords() {
-  return readArray(LEAVE_STORAGE_KEY, initialLeaveData, "Leave records");
+  return readArray(LEAVE_STORAGE_KEY, hasBackendSession() ? [] : initialLeaveData, "Leave records");
 }
 
 function documentRecords() {
-  return readArray(DOCUMENT_STORAGE_KEY, initialDocuments, "Document records");
+  return readArray(DOCUMENT_STORAGE_KEY, hasBackendSession() ? [] : initialDocuments, "Document records");
 }
 
 function getAttendanceRecords() {
-  return applyAttendanceOverrides(attendanceRecords, readAttendanceOverrides());
+  const baseRecords = hasBackendSession() ? readAttendanceRecords() : attendanceRecords;
+  return applyAttendanceOverrides(baseRecords, readAttendanceOverrides());
 }
 
 function searchSources() {

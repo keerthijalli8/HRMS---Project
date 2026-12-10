@@ -171,3 +171,17 @@ def assign_shift(
     db.add(assignment)
     db.commit()
     return {"success": True, "id": assignment.id, "shift": _serialize_shift(shift)}
+
+
+@router.delete("/{shift_id}")
+def delete_shift(
+    shift_id: str,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    shift = db.get(Shift, shift_id)
+    if not shift:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Shift not found.")
+    db.delete(shift)
+    db.commit()
+    return {"success": True, "id": shift_id}

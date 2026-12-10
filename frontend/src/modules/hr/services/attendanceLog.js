@@ -1,4 +1,4 @@
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { employeeData } from '../data/mockData.js';
 import { loadEmployees } from './employeeStore.js';
 import { isHolidayDate, getHolidayByDate } from './holidayStore.js';
@@ -9,11 +9,6 @@ import { getShiftForDay, formatTime12 } from './shiftService.js';
 const STORAGE_KEY = "hrms_attendance_log_v1";
 const EVENT_NAME = "hrms_attendance_updated";
 const MIGRATION_FLAG_V2 = "hrms_attendance_migrated_v2";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 function toIsoWithKolkataOffset(dateKey, timeStr) {
   if (!timeStr) return null;
@@ -74,6 +69,32 @@ export async function syncAttendanceFromApi(dateKey = null) {
       const preservedBreaks = serverBreaks.length > 0
         ? serverBreaks
         : (Array.isArray(existingRec?.breaks) ? existingRec.breaks : []);
+      const serverLoc = r.location && typeof r.location === "object" ? r.location : null;
+      const normalizeLoc = (raw) => {
+        if (!raw || typeof raw !== "object") return null;
+        const lat = raw.lat ?? raw.latitude ?? null;
+        const lon = raw.lon ?? raw.lng ?? raw.longitude ?? null;
+        if (lat == null && lon == null && !raw.label && !raw.address) return null;
+        return {
+          ...raw,
+          lat,
+          lon,
+          lng: lon,
+          label: raw.label || raw.address || (lat != null && lon != null ? `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}` : "Office"),
+          shared: raw.shared ?? Boolean(lat != null && lon != null),
+        };
+      };
+      const resolvedInLoc =
+        normalizeLoc(serverLoc?.checkInLocation || serverLoc) ||
+        existingRec?.sessions?.[0]?.inLoc ||
+        existingRec?.inLoc ||
+        null;
+      const resolvedOutLoc =
+        normalizeLoc(serverLoc?.checkOutLocation) ||
+        (outIso ? normalizeLoc(serverLoc) : null) ||
+        existingRec?.sessions?.[0]?.outLoc ||
+        existingRec?.outLoc ||
+        null;
       store[dKey][empId] = {
         ...(existingRec || {}),
         id: r.id,
@@ -82,11 +103,21 @@ export async function syncAttendanceFromApi(dateKey = null) {
         mode,
         workMode: mode === "wfh" ? "WFH" : "WFO",
         status: r.status || (outIso ? "Checked Out" : "Present"),
-        verificationStatus: "PostgreSQL Synced",
+        verificationStatus: resolvedInLoc?.shared ? "GPS location captured" : "PostgreSQL Synced",
         approvalStatus: "Approved",
         source: "PostgreSQL",
+        inLoc: resolvedInLoc,
+        outLoc: resolvedOutLoc,
         sessions: inIso
-          ? [{ in: inIso, out: outIso, src: "punch", mode, workMode: mode === "wfh" ? "WFH" : "WFO" }]
+          ? [{
+              in: inIso,
+              out: outIso,
+              src: "punch",
+              mode,
+              workMode: mode === "wfh" ? "WFH" : "WFO",
+              inLoc: resolvedInLoc,
+              outLoc: resolvedOutLoc,
+            }]
           : [],
         breaks: preservedBreaks,
         notes: r.notes || "",
@@ -322,7 +353,7 @@ export function getEmployeeList() {
     const raw = localStorage.getItem("hrms_employees_v1");
     if (raw) {
       const storedEmployees = JSON.parse(raw);
-      if (Array.isArray(storedEmployees) && storedEmployees.length > 0) {
+      if (Array.isArray(storedEmployees) && (storedEmployees.length > 0 || hasBackendSession())) {
         for (const emp of storedEmployees) {
           const id = emp.id || emp.employeeId;
           if (id) {
@@ -344,8 +375,8 @@ export function getEmployeeList() {
     console.error("Error reading hrms_employees_v1:", err);
   }
 
-  // 2. Fallback mock Data employees when offline / unauthenticated
-  if (Array.isArray(employeeData)) {
+  // 2. Fallback mock Data employees only when offline / unauthenticated
+  if (!hasBackendSession() && Array.isArray(employeeData)) {
     for (const emp of employeeData) {
       const id = emp.id || emp.employeeId;
       if (id) {

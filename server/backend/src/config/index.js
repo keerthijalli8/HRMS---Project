@@ -41,7 +41,7 @@ export const config = {
   // Security & Short-Lived JWT
   encryptionKey: process.env.ENCRYPTION_KEY || 'a7d2f8319e04bc581e2894b6138d9f10a8b417e290f6c24387d091e325a7b8e1',
   jwtSecret: process.env.JWT_SECRET || 'hrms_super_secure_jwt_secret_token_2026_key',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
 
   // Face recognition & anti-spoofing thresholds
   faceAuthEnabled: process.env.ENABLE_FACE_AUTH === 'true',

@@ -1,15 +1,10 @@
 import { getOrganizationEmployees } from "../data/organizationData";
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import {
   normalizeBackendEmployee,
   readEmployeeRecords,
   saveEmployeeRecords,
 } from "./employeeRecords";
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 const firstValue = (record, keys, fallback = "") => {
   for (const key of keys) {
@@ -407,38 +402,35 @@ export async function fetchDepartmentHierarchy() {
       const rawDepartments = Array.isArray(deptRes?.data) ? deptRes.data : [];
       const rawEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
 
-      if (rawDepartments.length || rawEmployees.length) {
-        const mappedAdminEmployees = rawEmployees.map(normalizeBackendEmployee);
-        if (mappedAdminEmployees.length) {
-          saveEmployeeRecords(mappedAdminEmployees);
-        }
-        const normalizedEmployees = mappedAdminEmployees.map(normalizeEmployee);
-        const normalizedDepartments = rawDepartments.map((d) =>
-          normalizeDepartment({
-            id: d.id,
-            name: d.name,
-            code: d.code,
-            headName: d.head_name,
-            description: d.description,
-            status: d.status || "Active",
-            managerId: d.manager_id || "",
-          })
-        );
-        localStorage.setItem(
-          "hrms-department-records",
-          JSON.stringify(normalizedDepartments)
-        );
-        return {
-          source: "postgres-api",
-          employees: normalizedEmployees,
-          departments: buildDepartmentRecords(
-            normalizedDepartments,
-            normalizedEmployees
-          ),
-        };
-      }
+      const mappedAdminEmployees = rawEmployees.map(normalizeBackendEmployee);
+      saveEmployeeRecords(mappedAdminEmployees);
+      const normalizedEmployees = mappedAdminEmployees.map(normalizeEmployee);
+      const normalizedDepartments = rawDepartments.map((d) =>
+        normalizeDepartment({
+          id: d.id,
+          name: d.name,
+          code: d.code,
+          headName: d.head_name,
+          description: d.description,
+          status: d.status || "Active",
+          managerId: d.manager_id || "",
+        })
+      );
+      localStorage.setItem(
+        "hrms-department-records",
+        JSON.stringify(normalizedDepartments)
+      );
+      return {
+        source: "postgres-api",
+        employees: normalizedEmployees,
+        departments: buildDepartmentRecords(
+          normalizedDepartments,
+          normalizedEmployees
+        ),
+      };
     } catch (error) {
       console.warn("Unable to fetch department hierarchy from API:", error);
+      return getFallbackDepartmentHierarchy();
     }
   }
 
@@ -451,10 +443,12 @@ export async function fetchDepartmentHierarchy() {
 }
 
 export function getFallbackDepartmentHierarchy() {
-  const employees = [
-    ...getOrganizationEmployees(),
-    ...sampleDepartmentEmployees,
-  ].map(normalizeEmployee);
+  const backend = hasBackendSession();
+  const employees = (
+    backend
+      ? getOrganizationEmployees()
+      : [...getOrganizationEmployees(), ...sampleDepartmentEmployees]
+  ).map(normalizeEmployee);
 
   let savedDepartments = [];
 
@@ -471,10 +465,10 @@ export function getFallbackDepartmentHierarchy() {
   }
 
   return {
-    source: "local-demo",
+    source: backend ? "postgres-api" : "local-demo",
     employees,
     departments: buildDepartmentRecords(
-      [...sampleDepartmentRecords, ...savedDepartments],
+      backend ? savedDepartments : [...sampleDepartmentRecords, ...savedDepartments],
       employees
     ),
   };
@@ -634,4 +628,28 @@ export async function updateDepartmentMembership(
     source: "local-demo",
     records: nextRecords,
   };
+}
+
+export async function deleteDepartmentInApi(departmentId) {
+  if (!departmentId) return { success: false };
+  const id = String(departmentId);
+  if (hasBackendSession() && !id.startsWith("DEMO-") && !id.startsWith("LOCAL-")) {
+    try {
+      await apiClient.delete(`/v1/departments/${encodeURIComponent(id)}`);
+    } catch (error) {
+      console.warn("Unable to delete department in API:", error);
+    }
+  }
+  try {
+    const parsed = JSON.parse(localStorage.getItem("hrms-department-records") || "[]");
+    if (Array.isArray(parsed)) {
+      localStorage.setItem(
+        "hrms-department-records",
+        JSON.stringify(parsed.filter((item) => String(item.id) !== id && String(item.name) !== id))
+      );
+    }
+  } catch {
+    // Ignore storage error
+  }
+  return { success: true, id };
 }

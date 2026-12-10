@@ -46,7 +46,11 @@ const getValidTenantMap = (tenantRecords) =>
       .map((tenant) => [tenant.id.trim(), tenant])
   );
 
-export function getDashboardUserGrowthData(userRecords, now = new Date()) {
+export function getDashboardUserGrowthData(
+  userRecords,
+  now = new Date(),
+  { allowSampleFallback = true } = {}
+) {
   if (!Array.isArray(userRecords)) {
     throw new TypeError("Dashboard user growth requires an array of platform-user records.");
   }
@@ -76,6 +80,10 @@ export function getDashboardUserGrowthData(userRecords, now = new Date()) {
   const validActualData = getValidUserGrowthPoints(actualData);
   if (validActualData.length) {
     return { source: "actual", data: validActualData };
+  }
+
+  if (!allowSampleFallback) {
+    return { source: "empty", data: [] };
   }
 
   const fallbackData = getValidUserGrowthPoints(

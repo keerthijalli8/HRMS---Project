@@ -12,13 +12,8 @@
  * Append-only from UI: No user or admin can edit or delete audit events.
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { employeeData } from '../data/mockData.js';
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
 
 export async function syncAuditEventsFromApi() {
   if (!hasBackendSession()) return loadAuditEvents();
@@ -319,16 +314,21 @@ export function saveAuditSettings(settings, adminUser) {
 // ------------------- AUDIT LOG STORE & ACCESS -------------------
 
 export function loadAuditEvents() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(AUDIT_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
         return parsed;
       }
     }
   } catch (e) {
     console.error("Failed to read audit events:", e);
+  }
+
+  if (backend) {
+    return [];
   }
 
   // Pre-seed realistic sample audit history if empty

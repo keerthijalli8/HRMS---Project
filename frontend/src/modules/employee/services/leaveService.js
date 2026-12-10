@@ -2,7 +2,7 @@
 // Frontend service layer backed by /src/data/mockLeaves.js & localStorage.
 // Designed so a real REST/GraphQL API can replace these async methods without changing any UI components.
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { MOCK_LEAVE_BALANCES, MOCK_LEAVE_REQUESTS } from '../data/mockLeaves.js';
 import { INITIAL_HOLIDAYS } from '../data/employee.js';
 import { LEAVE_POLICY } from '../config/leavePolicy.js';
@@ -11,6 +11,13 @@ import { getFinalStatus } from '../utils/leaveStatus.js';
 const STORAGE_BALANCES_KEY = 'hrms_emp_leave_balances_v2';
 const STORAGE_REQUESTS_KEY = 'hrms_emp_leave_requests_v2';
 export const LEAVE_SYNC_STORAGE_KEY = 'hrms_leave_sync_ts';
+
+const EMPTY_BALANCES = {
+  casual: { total: 12, used: 0, available: 0, pending: 0 },
+  sick: { total: 8, used: 0, available: 0, pending: 0 },
+  earned: { total: 15, used: 0, available: 0, pending: 0 },
+  compoff: { total: 0, used: 0, available: 0, pending: 0 },
+};
 
 export function notifyLeaveUpdated(detail = {}) {
   const ts = String(Date.now());
@@ -127,11 +134,6 @@ export function syncLocalLeaveDecision(leaveId, nextStatus, remark = '', reviewe
   return false;
 }
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
-}
-
 function mapServerLeaveToUi(row) {
   const decisionStatus = row.status === 'Withdrawn' ? 'Cancelled' : (row.status || 'Pending');
   return {
@@ -156,16 +158,19 @@ function mapServerLeaveToUi(row) {
 }
 
 function mergeBalancesFromApi(apiData) {
-  if (!apiData) return load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
-  const base = { ...MOCK_LEAVE_BALANCES };
-  ['casual', 'sick', 'earned'].forEach((k) => {
+  const fallbackBal = hasBackendSession() ? EMPTY_BALANCES : MOCK_LEAVE_BALANCES;
+  if (!apiData) return load(STORAGE_BALANCES_KEY, fallbackBal);
+  const base = hasBackendSession()
+    ? JSON.parse(JSON.stringify(EMPTY_BALANCES))
+    : { ...MOCK_LEAVE_BALANCES };
+  ['casual', 'sick', 'earned', 'compoff'].forEach((k) => {
     if (apiData[k]) {
       base[k] = {
         ...(base[k] || {}),
-        total: apiData[k].total,
-        used: apiData[k].used,
-        available: apiData[k].available,
-        pending: base[k]?.pending || 0
+        total: apiData[k].total ?? 0,
+        used: apiData[k].used ?? 0,
+        available: apiData[k].available ?? 0,
+        pending: apiData[k].pending ?? base[k]?.pending ?? 0
       };
     }
   });
@@ -249,6 +254,10 @@ export const leaveService = {
         return { balances, requests };
       } catch (err) {
         console.warn('Failed to fetch leave dashboard data from API:', err);
+        return {
+          balances: load(STORAGE_BALANCES_KEY, EMPTY_BALANCES),
+          requests: load(STORAGE_REQUESTS_KEY, []),
+        };
       }
     }
     await new Promise((r) => setTimeout(r, delayMs));
@@ -266,6 +275,7 @@ export const leaveService = {
         return balances;
       } catch (err) {
         console.warn('Failed to fetch leave balances from API:', err);
+        return load(STORAGE_BALANCES_KEY, EMPTY_BALANCES);
       }
     }
     await new Promise((r) => setTimeout(r, 250));
@@ -281,6 +291,7 @@ export const leaveService = {
         return requests;
       } catch (err) {
         console.warn('Failed to fetch leave requests from API:', err);
+        return load(STORAGE_REQUESTS_KEY, []);
       }
     }
     await new Promise((r) => setTimeout(r, 300));
@@ -291,10 +302,11 @@ export const leaveService = {
    * Validates leave form inputs against required fields, date bounds, balance limits, and overlaps.
    */
   async validateRequest(form) {
+    const backend = hasBackendSession();
     const { leaveType, fromDate, toDate, reason = '', isHalfDay = false } = form;
     const errors = [];
     const warnings = [];
-    const balances = load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
+    const balances = load(STORAGE_BALANCES_KEY, backend ? EMPTY_BALANCES : MOCK_LEAVE_BALANCES);
 
     if (!leaveType) {
       errors.push('Leave type is required.');
@@ -325,7 +337,7 @@ export const leaveService = {
     }
 
     // Overlap check against active (non-cancelled, non-rejected) requests
-    const existing = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
+    const existing = load(STORAGE_REQUESTS_KEY, backend ? [] : MOCK_LEAVE_REQUESTS);
     const hasOverlap = existing.some((req) => {
       const effectiveStatus = getFinalStatus(req);
       if (effectiveStatus === 'Cancelled' || effectiveStatus === 'Rejected') return false;
@@ -382,9 +394,9 @@ export const leaveService = {
         reason: String(reason).trim()
       });
       const newRequest = mapServerLeaveToUi(res.data);
-      const currentReq = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
+      const currentReq = load(STORAGE_REQUESTS_KEY, []);
       const updatedRequests = [newRequest, ...currentReq.filter((r) => r.id !== newRequest.id)];
-      const balances = res.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
+      const balances = res.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, EMPTY_BALANCES);
       save(STORAGE_REQUESTS_KEY, updatedRequests);
       save(STORAGE_BALANCES_KEY, balances);
       notifyLeaveUpdated({ action: 'applied', id: newRequest.id });
@@ -463,10 +475,10 @@ export const leaveService = {
   async cancelLeave(id) {
     if (hasBackendSession() && String(id).startsWith('LV_')) {
       const res = await apiClient.post(`/v1/leaves/${encodeURIComponent(id)}/withdraw`, {});
-      const requests = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS).map((r) =>
+      const requests = load(STORAGE_REQUESTS_KEY, []).map((r) =>
         r.id === id ? { ...r, status: 'Cancelled' } : r
       );
-      const balances = res?.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
+      const balances = res?.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, EMPTY_BALANCES);
       save(STORAGE_REQUESTS_KEY, requests);
       save(STORAGE_BALANCES_KEY, balances);
       notifyLeaveUpdated({ action: 'cancelled', id });

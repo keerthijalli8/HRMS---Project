@@ -24,7 +24,7 @@ import {
   startBreak as logStartBreak,
   endBreak as logEndBreak
 } from './attendanceLog.js';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { employeeData } from '../data/mockData.js';
 import { loadEmployees, syncEmployeesFromApi } from './employeeStore.js';
 import { isHolidayDate, getHolidayByDate } from './holidayStore.js';
@@ -34,14 +34,9 @@ const REGULARIZATION_KEY = "hrms_regularization_requests_v1";
 const AUDIT_LOG_KEY = "hrms_attendance_audit_log_v1";
 const ATTENDANCE_EVENT = "hrms_attendance_service_updated";
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
-
 function getAllActiveEmployees() {
   const loaded = loadEmployees();
-  return Array.isArray(loaded) && loaded.length ? loaded : employeeData;
+  return Array.isArray(loaded) && (loaded.length || hasBackendSession()) ? loaded : employeeData;
 }
 
 export async function syncAttendanceServiceFromApi(dateKey = null) {
@@ -195,6 +190,10 @@ export function loadRegularizationRequests() {
       if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {}
+
+  if (hasBackendSession()) {
+    return [];
+  }
 
   try {
     localStorage.setItem(REGULARIZATION_KEY, JSON.stringify(INITIAL_REGULARIZATION_REQUESTS));

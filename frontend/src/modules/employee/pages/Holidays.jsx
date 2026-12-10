@@ -2,7 +2,7 @@
 // Holiday calendar module: interactive month calendar, FY 2026-27 holiday directory, optional picks, and .ics export.
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Calendar as CalendarIcon,
@@ -31,9 +31,10 @@ import { formatDate } from '../utils/format.js';
 
 export function Holidays() {
   const { showToast } = useToast();
-  const [holidays, setHolidays] = useState(INITIAL_HOLIDAYS);
+  const backend = hasBackendSession();
+  const [holidays, setHolidays] = useState(() => (backend ? [] : INITIAL_HOLIDAYS));
   const [leaveEntries, setLeaveEntries] = useState([]);
-  const [pickedOptional, setPickedOptional] = useState(INITIAL_OPTIONAL_PICKS);
+  const [pickedOptional, setPickedOptional] = useState(() => (backend ? [] : INITIAL_OPTIONAL_PICKS));
   const [currentMonth, setCurrentMonth] = useState(() => new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(() => new Date().getFullYear());
   const [typeFilter, setTypeFilter] = useState('ALL');
@@ -41,8 +42,7 @@ export function Holidays() {
   useEffect(() => {
     let active = true;
     const syncHolidaysAndLeaves = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith('hrms-test-only:')) return Promise.resolve();
+      if (!hasBackendSession()) return Promise.resolve();
       return Promise.all([
         apiClient.get('/v1/holidays').catch(() => null),
         leaveService.getRequests().catch(() => null),
@@ -144,7 +144,7 @@ export function Holidays() {
             year={currentYear}
             month={currentMonth}
             holidays={holidays}
-            leaveEntries={leaveEntries.length ? leaveEntries : INITIAL_LEAVE_REQUESTS}
+            leaveEntries={leaveEntries.length ? leaveEntries : (hasBackendSession() ? [] : INITIAL_LEAVE_REQUESTS)}
           />
         </div>
       </Card>

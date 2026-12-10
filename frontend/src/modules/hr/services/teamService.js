@@ -4,7 +4,7 @@
  * and role-based data filtering.
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { employeeData as initialEmployees } from '../data/mockData.js';
 import { SEEDED_DEPARTMENTS, formatExperience, getExperienceBand, formatTenureAtCompany } from '../config/teams.js';
 import { getEffectiveDayRecords, getTodayDateKey } from './attendanceLog.js';
@@ -19,18 +19,13 @@ const EMPLOYEES_STORAGE_KEY = "hrms_employees_v1";
 const DEPARTMENTS_STORAGE_KEY = "hrms_custom_departments_v1";
 const EVENT_NAME = "hrms_team_service_updated";
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
-
 export async function syncTeamFromApi() {
   if (!hasBackendSession()) return;
   try {
     await syncEmployeesFromApi();
     localStorage.setItem(DATA_VERSION_KEY, CURRENT_EMPLOYEE_DATA_VERSION);
     const deptRes = await apiClient.get("/v1/departments").catch(() => null);
-    if (Array.isArray(deptRes?.data) && deptRes.data.length) {
+    if (Array.isArray(deptRes?.data)) {
       const mapped = deptRes.data.map((d) => ({
         id: d.id,
         name: d.name,
@@ -53,16 +48,21 @@ export async function syncTeamFromApi() {
 
 // Helper: load stored employees (prefers PostgreSQL-synced store)
 export function loadAllEmployees() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(e => e && (e.id || e.employeeId))) {
+      if (Array.isArray(parsed) && (parsed.length > 0 || backend) && parsed.every(e => e && (e.id || e.employeeId))) {
         return parsed;
       }
     }
   } catch (e) {
     console.warn("[teamService] Error loading stored employees:", e);
+  }
+
+  if (backend) {
+    return [];
   }
 
   // Also check if employeeStore has registered employees
@@ -100,6 +100,10 @@ export function loadDepartmentsList() {
     const raw = localStorage.getItem(DEPARTMENTS_STORAGE_KEY);
     if (raw) custom = JSON.parse(raw);
   } catch (e) {}
+
+  if (hasBackendSession()) {
+    return Array.isArray(custom) ? custom : [];
+  }
 
   // Combine seeded + custom
   const combined = [...SEEDED_DEPARTMENTS];

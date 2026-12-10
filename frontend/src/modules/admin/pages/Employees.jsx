@@ -7,12 +7,11 @@ import {
   UserCog,
   Building2,
   Laptop,
-  Search,
-  ArrowLeft,
   FolderKanban,
   IndianRupee,
   X,
   Download,
+  Trash2,
 } from "lucide-react";
 
 import "../style/Employee.css";
@@ -24,6 +23,7 @@ import {
   saveEmployeeRecords,
   syncEmployeeRecordsFromApi,
   updateEmployeeInApi,
+  deleteEmployeeInApi,
 } from "../services/employeeRecords";
 import { useKpiFilter, useKpiNavigation, useKpiScopedState } from "../hooks/useKpiNavigation";
 import { downloadCsv } from "../utils/downloadCsv";
@@ -498,24 +498,38 @@ function Employees() {
     setIsEditingEmployee(false);
   };
 
+  const handleDeleteEmployee = () => {
+    if (!selectedEmployee) return;
+    if (!window.confirm(`Delete employee ${selectedEmployee.name} (${selectedEmployee.id})?`)) {
+      return;
+    }
+    const target = selectedEmployee;
+    const actor = readAdminProfile().name || "Admin User";
+    try {
+      recordAuditEvent({
+        actor,
+        action: "employee.deleted",
+        entityType: "Employee",
+        entityId: target.id,
+        summary: `${actor} deleted employee record ${target.name} (${target.id}).`,
+        details: { id: target.id, name: target.name },
+      });
+    } catch (error) {
+      console.warn("Unable to record employee deletion audit log:", error);
+    }
+    deleteEmployeeInApi(target.id).catch((err) => {
+      console.warn("Failed to delete employee in backend:", err);
+    });
+    setEmployeeData((current) => current.filter((employee) => employee.id !== target.id));
+    closeEmployeeProfile();
+  };
+
   // --------------------------------------------------
   // CLICK TOTAL EMPLOYEES
   // --------------------------------------------------
 
   const handleTotalEmployeesClick = () => {
     navigateToKpi("/admin/employees", "all");
-  };
-
-  // --------------------------------------------------
-  // BACK TO CATEGORIES
-  // --------------------------------------------------
-
-  const handleBack = () => {
-    navigateToKpi("/admin/employees", "");
-    setSearchTerm("");
-    setSelectedHRCategory("All HR");
-    setSelectedWorkMode("All");
-    setSelectedEmployee(null);
   };
 
   // --------------------------------------------------
@@ -599,15 +613,6 @@ function Employees() {
       {selectedWorkModeView && (
         <section className="employee-details-section employee-workmode-details">
           <div className="employee-details-top">
-            <button
-              type="button"
-              className="employee-back-button"
-              onClick={() => setSelectedWorkModeView(null)}
-            >
-              <ArrowLeft size={17} />
-              Back to Employees
-            </button>
-
             <div>
               <h2>{selectedWorkModeView} Employees</h2>
               <p>
@@ -625,17 +630,6 @@ function Employees() {
                 {workModeCounts[selectedWorkModeView]}{" "}
                 {selectedWorkModeView} Employees
               </span>
-            </div>
-
-            <div className="employee-search-box">
-              <Search size={17} />
-              <input
-                type="text"
-                placeholder="Search by employee name or ID..."
-                value={workModeSearch}
-                onChange={(event) => setWorkModeSearch(event.target.value)}
-                aria-label="Search employees by name or ID"
-              />
             </div>
 
             <select
@@ -853,15 +847,6 @@ function Employees() {
 
           <div className="employee-details-top">
 
-            <button
-              type="button"
-              className="employee-back-button"
-              onClick={handleBack}
-            >
-              <ArrowLeft size={17} />
-              Back to Categories
-            </button>
-
             <div>
               <h2>
                 {selectedRole === "All Employees"
@@ -942,19 +927,6 @@ function Employees() {
                   ? "Managers"
                   : "Employees"}
               </span>
-            </div>
-
-            <div className="employee-search-box">
-              <Search size={17} />
-
-              <input
-                type="text"
-                placeholder="Search by name, ID, project..."
-                value={searchTerm}
-                onChange={(event) =>
-                  setSearchTerm(event.target.value)
-                }
-              />
             </div>
 
             <select
@@ -1347,6 +1319,14 @@ function Employees() {
             </div>
 
             <div className="employee-profile-actions">
+              <button
+                type="button"
+                className="employee-profile-delete"
+                onClick={handleDeleteEmployee}
+              >
+                <Trash2 size={14} />
+                Delete Employee
+              </button>
               <button
                 type="button"
                 className="employee-profile-edit"

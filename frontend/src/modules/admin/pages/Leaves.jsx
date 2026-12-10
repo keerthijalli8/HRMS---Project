@@ -1,18 +1,22 @@
 import { useEffect, useState } from "react";
-import { apiClient, getStoredToken } from "../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Leaves.css";
 import {
   CalendarDays,
+  Check,
   Clock,
   CheckCircle,
+  Pencil,
+  Plus,
+  Trash2,
   XCircle,
-  Search,
   X,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { useKpiFilter, useKpiNavigation } from "../hooks/useKpiNavigation";
+import { readEmployeeRecords } from "../services/employeeRecords";
 import { initialLeaveData } from "../data/leaveData";
 
 // Convert "10 Nov 2026" into a JavaScript Date
@@ -41,36 +45,50 @@ const getDateKey = (date) => {
 
 function Leaves() {
   const navigateToKpi = useKpiNavigation();
-  const [search, setSearch] = useState("");
+  const [search] = useState("");
   const [filter, setFilter] = useKpiFilter("All");
   const [selectedLeave, setSelectedLeave] = useState(null);
+  const [employees] = useState(() => readEmployeeRecords());
+  const [leaveFormModal, setLeaveFormModal] = useState(null);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+
+  const emptyLeaveDraft = {
+    id: "",
+    employeeId: employees[0]?.id || "",
+    leaveType: "Casual Leave",
+    from: new Date().toISOString().slice(0, 10),
+    to: new Date().toISOString().slice(0, 10),
+    reason: "",
+    status: "Pending",
+  };
 
   const [leaveData, setLeaveData] = useState(() => {
+    const backend = hasBackendSession();
     try {
       const saved = localStorage.getItem("hrms-leave-requests");
-      if (!saved) return initialLeaveData;
+      if (!saved) return backend ? [] : initialLeaveData;
       const parsed = JSON.parse(saved);
       if (!Array.isArray(parsed)) throw new TypeError("Saved leave requests must be an array.");
       return parsed;
     } catch (error) {
       console.error("Unable to load saved leave requests.", error);
-      return initialLeaveData;
+      return backend ? [] : initialLeaveData;
     }
   });
 
   useEffect(() => {
     let active = true;
     const reloadLeaves = () => {
-      const token = getStoredToken();
-      if (token && !token.startsWith("hrms-test-only:")) {
+      if (hasBackendSession()) {
         return apiClient
           .get("/v1/leaves")
           .then((res) => {
-            if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+            if (!active || !Array.isArray(res?.data)) return;
             const mapped = res.data.map((r) => ({
               id: r.id,
               employeeId: r.employeeId,
               name: r.employeeName || r.employeeId,
+              role: r.role || "Employee",
               department: r.department || "Engineering",
               leaveType: r.leaveType,
               from: r.startDate,
@@ -78,8 +96,8 @@ function Leaves() {
               days: Number(r.days || 1),
               reason: r.reason || "",
               status: r.status || "Pending",
-              approvedBy: r.status === "Approved" ? (r.reviewedBy || "HR Admin") : null,
-              rejectedBy: r.status === "Rejected" ? (r.reviewedBy || "HR Admin") : null,
+              approvedBy: r.status === "Approved" ? (r.reviewedBy || "Admin") : null,
+              rejectedBy: r.status === "Rejected" ? (r.reviewedBy || "Admin") : null,
               rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : "",
               approvalDate: r.createdAt || "",
               rejectionDate: r.createdAt || "",
@@ -135,16 +153,134 @@ function Leaves() {
     };
   };
 
+  const handleReviewLeave = async (item, nextStatus) => {
+    const token = getStoredToken();
+    const comment = nextStatus === "Rejected"
+      ? window.prompt("Reason for rejection (optional):") || "Rejected by Admin"
+      : "Approved by Admin";
+    if (token && !token.startsWith("hrms-test-only:") && String(item.id).startsWith("LV_")) {
+      try {
+        await apiClient.patch(`/v1/leaves/${encodeURIComponent(item.id)}/review`, { status: nextStatus, comment });
+      } catch (error) {
+        console.warn("Unable to update leave review in backend:", error);
+      }
+    }
+    const nowIso = new Date().toISOString().slice(0, 10);
+    setLeaveData((current) =>
+      current.map((entry) =>
+        entry.id === item.id
+          ? {
+              ...entry,
+              status: nextStatus,
+              approvedBy: nextStatus === "Approved" ? "Admin" : null,
+              rejectedBy: nextStatus === "Rejected" ? "Admin" : null,
+              rejectionReason: nextStatus === "Rejected" ? comment : "",
+              approvalDate: nextStatus === "Approved" ? nowIso : entry.approvalDate,
+              rejectionDate: nextStatus === "Rejected" ? nowIso : entry.rejectionDate,
+            }
+          : entry
+      )
+    );
+    if (selectedLeave?.id === item.id) {
+      setSelectedLeave((prev) => prev ? { ...prev, status: nextStatus } : null);
+    }
+  };
+
+  const handleDeleteLeave = async (item) => {
+    if (!window.confirm(`Delete leave request for ${item.name} (${item.from} - ${item.to})?`)) return;
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:") && String(item.id).startsWith("LV_")) {
+      try {
+        await apiClient.delete(`/v1/leaves/${encodeURIComponent(item.id)}`);
+      } catch (error) {
+        console.warn("Unable to delete leave in backend:", error);
+      }
+    }
+    setLeaveData((current) => current.filter((entry) => entry.id !== item.id));
+    if (selectedLeave?.id === item.id) setSelectedLeave(null);
+  };
+
+  const handleSaveLeaveForm = async (event) => {
+    event.preventDefault();
+    if (!leaveFormModal) return;
+    setLeaveBusy(true);
+    try {
+      const emp = employees.find((e) => String(e.id) === String(leaveFormModal.employeeId));
+      const d1 = new Date(`${leaveFormModal.from}T00:00:00`);
+      const d2 = new Date(`${leaveFormModal.to}T00:00:00`);
+      const days = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+      const token = getStoredToken();
+      if (leaveFormModal.id) {
+        if (token && !token.startsWith("hrms-test-only:") && String(leaveFormModal.id).startsWith("LV_")) {
+          await apiClient.patch(`/v1/leaves/${encodeURIComponent(leaveFormModal.id)}`, {
+            leaveType: leaveFormModal.leaveType,
+            startDate: leaveFormModal.from,
+            endDate: leaveFormModal.to,
+            days,
+            reason: leaveFormModal.reason,
+            status: leaveFormModal.status,
+          }).catch(() => {});
+        }
+        setLeaveData((current) =>
+          current.map((entry) =>
+            entry.id === leaveFormModal.id
+              ? {
+                  ...entry,
+                  leaveType: leaveFormModal.leaveType,
+                  from: leaveFormModal.from,
+                  to: leaveFormModal.to,
+                  days,
+                  reason: leaveFormModal.reason,
+                  status: leaveFormModal.status,
+                }
+              : entry
+          )
+        );
+      } else {
+        let createdId = `LV-${Date.now()}`;
+        if (token && !token.startsWith("hrms-test-only:")) {
+          const res = await apiClient.post("/v1/leaves", {
+            employeeId: leaveFormModal.employeeId || undefined,
+            leaveType: leaveFormModal.leaveType,
+            startDate: leaveFormModal.from,
+            endDate: leaveFormModal.to,
+            days,
+            reason: leaveFormModal.reason || "Added by Admin",
+          }).catch(() => null);
+          if (res?.id) createdId = res.id;
+        }
+        const createdEntry = {
+          id: createdId,
+          employeeId: leaveFormModal.employeeId || emp?.id || "ADMIN",
+          name: emp?.name || leaveFormModal.employeeId || "Employee",
+          role: emp?.role || "Employee",
+          department: emp?.department || "Engineering",
+          leaveType: leaveFormModal.leaveType,
+          from: leaveFormModal.from,
+          to: leaveFormModal.to,
+          days,
+          reason: leaveFormModal.reason,
+          status: leaveFormModal.status || "Pending",
+          appliedDate: new Date().toISOString().slice(0, 10),
+        };
+        setLeaveData((current) => [createdEntry, ...current]);
+      }
+      setLeaveFormModal(null);
+    } finally {
+      setLeaveBusy(false);
+    }
+  };
+
   // Search and filter
   const filteredData = leaveData.filter(item => {
     const searchText = search.toLowerCase();
 
     const matchesSearch =
-      item.name.toLowerCase().includes(searchText) ||
-      item.role.toLowerCase().includes(searchText) ||
-      item.leaveType.toLowerCase().includes(searchText) ||
-      item.employeeId.toLowerCase().includes(searchText) ||
-      item.department.toLowerCase().includes(searchText);
+      (item.name || "").toLowerCase().includes(searchText) ||
+      (item.role || "").toLowerCase().includes(searchText) ||
+      (item.leaveType || "").toLowerCase().includes(searchText) ||
+      (item.employeeId || "").toLowerCase().includes(searchText) ||
+      (item.department || "").toLowerCase().includes(searchText);
 
     const matchesFilter =
       filter === "All" || item.status === filter;
@@ -233,6 +369,13 @@ function Leaves() {
         </div>
 
         <div className="leaves-header-actions">
+          <button
+            type="button"
+            className="leaves-add-btn"
+            onClick={() => setLeaveFormModal({ ...emptyLeaveDraft })}
+          >
+            <Plus size={16} /> Add Leave Request
+          </button>
           <div className="leaves-date">
           <CalendarDays size={17} />
           {new Date().toLocaleDateString("en-IN", {
@@ -500,16 +643,6 @@ function Leaves() {
 
         <div className="leaves-toolbar">
 
-          <div className="leaves-search">
-            <Search size={18} />
-            <input
-              type="text"
-              placeholder="Search employee, role or leave type..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-          </div>
-
           <select
             value={filter}
             onChange={e => setFilter(e.target.value)}
@@ -537,12 +670,13 @@ function Leaves() {
                 <th>Applied Date</th>
                 <th>Status</th>
                 <th>Approved / Rejected By</th>
+                <th>Actions</th>
               </tr>
             </thead>
 
             <tbody>
               {filteredData.map(item => (
-                <tr key={item.id} onClick={() => setSelectedLeave(item)} title="Open read-only leave details">
+                <tr key={item.id} onClick={() => setSelectedLeave(item)} title="View or manage leave details">
 
                   <td>
                     <div className="leaves-employee">
@@ -584,12 +718,46 @@ function Leaves() {
                     )}
                   </td>
 
+                  <td onClick={(event) => event.stopPropagation()}>
+                    <div className="leaves-actions">
+                      {item.status === "Pending" && (
+                        <>
+                          <button type="button" className="leave-approve-btn" title="Approve" onClick={() => handleReviewLeave(item, "Approved")}>
+                            <Check size={14} />
+                          </button>
+                          <button type="button" className="leave-reject-btn" title="Reject" onClick={() => handleReviewLeave(item, "Rejected")}>
+                            <X size={14} />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="leave-edit-btn"
+                        title="Edit"
+                        onClick={() => setLeaveFormModal({
+                          id: item.id,
+                          employeeId: item.employeeId || "",
+                          leaveType: item.leaveType || "Casual Leave",
+                          from: item.from || new Date().toISOString().slice(0, 10),
+                          to: item.to || new Date().toISOString().slice(0, 10),
+                          reason: item.reason || "",
+                          status: item.status || "Pending",
+                        })}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button type="button" className="leave-reject-btn" title="Delete" onClick={() => handleDeleteLeave(item)}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </td>
+
                 </tr>
               ))}
 
               {filteredData.length === 0 && (
                 <tr>
-                  <td colSpan="10" className="leaves-empty">
+                  <td colSpan="11" className="leaves-empty">
                     No leave applications found.
                   </td>
                 </tr>
@@ -609,7 +777,7 @@ function Leaves() {
         <div className="leave-details-overlay" onClick={() => setSelectedLeave(null)}>
           <section className="leave-details-modal" role="dialog" aria-modal="true" aria-labelledby="leave-details-title" onClick={(event) => event.stopPropagation()}>
             <div className="leave-details-heading">
-              <div><span className="leaves-eyebrow">READ-ONLY REQUEST DETAILS</span><h2 id="leave-details-title">{selectedLeave.name}</h2></div>
+              <div><span className="leaves-eyebrow">LEAVE REQUEST DETAILS</span><h2 id="leave-details-title">{selectedLeave.name}</h2></div>
               <button type="button" aria-label="Close leave details" onClick={() => setSelectedLeave(null)}><X size={19} /></button>
             </div>
             <dl className="leave-details-grid">
@@ -638,7 +806,100 @@ function Leaves() {
               <dt>Decision date</dt><dd>{getReviewDetails(selectedLeave).reviewedAt}</dd>
               <dt>Rejection reason</dt><dd>{getReviewDetails(selectedLeave).rejectionReason}</dd>
             </dl>
-            <button type="button" className="leave-details-close" onClick={() => setSelectedLeave(null)}>Close</button>
+            <div className="leave-modal-footer-actions">
+              {selectedLeave.status === "Pending" && (
+                <>
+                  <button type="button" className="leave-approve-btn" onClick={() => handleReviewLeave(selectedLeave, "Approved")}>Approve</button>
+                  <button type="button" className="leave-reject-btn" onClick={() => handleReviewLeave(selectedLeave, "Rejected")}>Reject</button>
+                </>
+              )}
+              <button type="button" className="leave-reject-btn" onClick={() => handleDeleteLeave(selectedLeave)}>Delete</button>
+              <button type="button" className="leave-details-close" onClick={() => setSelectedLeave(null)}>Close</button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {leaveFormModal && (
+        <div className="leave-details-overlay" onClick={() => setLeaveFormModal(null)}>
+          <section className="leave-details-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <div className="leave-details-heading">
+              <div><span className="leaves-eyebrow">ADMIN LEAVE CRUD</span><h2>{leaveFormModal.id ? "Edit Leave Request" : "Create Leave Request"}</h2></div>
+              <button type="button" aria-label="Close form" onClick={() => setLeaveFormModal(null)}><X size={19} /></button>
+            </div>
+            <form className="leave-crud-form" onSubmit={handleSaveLeaveForm}>
+              {!leaveFormModal.id && (
+                <label>
+                  <span>Employee</span>
+                  <select
+                    value={leaveFormModal.employeeId}
+                    onChange={(e) => setLeaveFormModal((c) => ({ ...c, employeeId: e.target.value }))}
+                  >
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>{emp.name} ({emp.id})</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                <span>Leave Type</span>
+                <select
+                  value={leaveFormModal.leaveType}
+                  onChange={(e) => setLeaveFormModal((c) => ({ ...c, leaveType: e.target.value }))}
+                >
+                  {["Casual Leave", "Sick Leave", "Earned Leave", "Paid Leave", "Unpaid Leave"].map((type) => (
+                    <option key={type} value={type}>{type}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>From Date</span>
+                <input
+                  type="date"
+                  required
+                  value={leaveFormModal.from}
+                  onChange={(e) => setLeaveFormModal((c) => ({ ...c, from: e.target.value }))}
+                />
+              </label>
+              <label>
+                <span>To Date</span>
+                <input
+                  type="date"
+                  required
+                  value={leaveFormModal.to}
+                  onChange={(e) => setLeaveFormModal((c) => ({ ...c, to: e.target.value }))}
+                />
+              </label>
+              {leaveFormModal.id && (
+                <label>
+                  <span>Status</span>
+                  <select
+                    value={leaveFormModal.status}
+                    onChange={(e) => setLeaveFormModal((c) => ({ ...c, status: e.target.value }))}
+                  >
+                    {["Pending", "Approved", "Rejected", "Withdrawn"].map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                <span>Reason</span>
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter reason"
+                  value={leaveFormModal.reason}
+                  onChange={(e) => setLeaveFormModal((c) => ({ ...c, reason: e.target.value }))}
+                />
+              </label>
+              <div className="leave-modal-footer-actions">
+                <button type="button" className="leave-details-close" onClick={() => setLeaveFormModal(null)}>Cancel</button>
+                <button type="submit" className="leaves-add-btn" disabled={leaveBusy}>
+                  {leaveBusy ? "Saving..." : leaveFormModal.id ? "Update Leave" : "Save Leave"}
+                </button>
+              </div>
+            </form>
           </section>
         </div>
       )}

@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
+import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
 import {
   Award,
   CalendarDays,
@@ -9,7 +12,6 @@ import {
   Eye,
   FileText,
   Plus,
-  Search,
   Star,
   Target,
   Users,
@@ -155,7 +157,6 @@ function PerformanceOverview({ employees, onSelectEmployee }) {
           ) : (
             <>
               <div className="performance-filter-bar">
-                <label className="performance-search"><Search size={15} aria-hidden="true" /><input className="module-input" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search employee, ID or designation" aria-label="Search performance employees" /></label>
                 <select className="module-select" aria-label="Filter performance employees by department" value={department} onChange={(event) => { setDepartment(event.target.value); setPage(1); }}>
                   {departments.map((item) => <option key={item}>{item}</option>)}
                 </select>
@@ -540,9 +541,6 @@ function PerformanceReports({ employees, goals, reviews }) {
           <label className="performance-report-filter">Department
             <select className="module-select" aria-label="Filter reports by department" value={department} onChange={(event) => setDepartment(event.target.value)}>{departments.map((name) => <option key={name}>{name}</option>)}</select>
           </label>
-          {(activeReport === "employees" || activeReport === "goals" || activeReport === "reviews") && <label className="performance-report-filter">Search
-            <input className="module-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search reports" />
-          </label>}
           {(activeReport === "goals" || activeReport === "reviews") && <>
             <label className="performance-report-filter">From<input className="module-input" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
             <label className="performance-report-filter">To<input className="module-input" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
@@ -633,14 +631,100 @@ function PerformanceReports({ employees, goals, reviews }) {
 }
 
 export default function Performance() {
-  const [employees, setEmployees] = useState(initialEmployees);
-  const [goals, setGoals] = useState(initialGoals);
-  const [reviews, setReviews] = useState(initialReviewHistory);
+  const backend = hasBackendSession();
+  const [employees, setEmployees] = useState(() => (backend ? [] : initialEmployees));
+  const [goals, setGoals] = useState(() => (backend ? [] : initialGoals));
+  const [reviews, setReviews] = useState(() => (backend ? [] : initialReviewHistory));
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [evaluationRequest, setEvaluationRequest] = useState(0);
-  const saveReview = (id, rating, review) => {
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const syncPerformance = async () => {
+      try {
+        const [empList, perfRes] = await Promise.all([
+          syncEmployeeRecordsFromApi().catch(() => readEmployeeRecords()),
+          apiClient.get("/v1/performance").catch(() => ({ data: [] })),
+        ]);
+        if (!active) return;
+        const dbReviews = Array.isArray(perfRes?.data) ? perfRes.data : [];
+        const latestByEmp = new Map();
+        const parsedReviews = [];
+        const parsedGoals = [];
+        dbReviews.forEach((r) => {
+          const empId = String(r.employeeId || "");
+          if (empId && !latestByEmp.has(empId)) latestByEmp.set(empId, r);
+          const numericRating = Number(r.overallScore || r.rating || 0) || 0;
+          parsedReviews.push({
+            id: r.id,
+            employeeId: empId,
+            employee: r.employeeName || empId,
+            department: r.department || "Engineering",
+            manager: r.reviewedBy || "",
+            period: r.cycle || "Quarterly",
+            rating: numericRating,
+            completedDate: r.createdAt ? String(r.createdAt).slice(0, 10) : "",
+            ratings: null,
+            managerFeedback: Array.isArray(r.feedback) && r.feedback[0]?.comment ? r.feedback[0].comment : "",
+            adminComments: "",
+          });
+          if (Array.isArray(r.goals)) {
+            r.goals.forEach((g, idx) => {
+              parsedGoals.push({
+                id: g.id || `${r.id}-g-${idx}`,
+                employee: r.employeeName || empId,
+                title: g.title || g.name || "Goal",
+                due: g.dueDate || g.due || "",
+                progress: Number(g.progress ?? 0),
+                status: g.status || "In Progress",
+              });
+            });
+          }
+        });
+        const mergedEmployees = (Array.isArray(empList) ? empList : []).map((emp) => {
+          const rev = latestByEmp.get(String(emp.id));
+          return {
+            id: emp.id,
+            name: emp.name,
+            department: emp.department || "Engineering",
+            designation: emp.designation || emp.role || "Employee",
+            manager: emp.managerName || emp.managerId || "",
+            rating: rev ? (Number(rev.overallScore || rev.rating || 0) || 0) : 0,
+            status: rev ? (rev.status || "Completed") : "Pending",
+            lastReview: rev?.createdAt ? String(rev.createdAt).slice(0, 10) : "—",
+          };
+        });
+        setEmployees(mergedEmployees);
+        setReviews(parsedReviews);
+        setGoals(parsedGoals);
+      } catch {
+        // Ignore API failure
+      }
+    };
+    syncPerformance();
+    const unsub = subscribeLiveSync(["performance", "employees", "state"], syncPerformance);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const saveReview = async (id, rating, review) => {
     const employee = employees.find((item) => item.id === id);
     if (!employee) return;
+    if (hasBackendSession()) {
+      await apiClient.post("/v1/performance", {
+        employeeId: employee.id,
+        employeeName: employee.name,
+        department: employee.department,
+        cycle: review.period || "Quarterly",
+        overallScore: Number(rating || 0),
+        rating: String(rating || ""),
+        feedback: review.managerFeedback ? [{ author: "Admin", comment: review.managerFeedback, createdAt: new Date().toISOString() }] : [],
+        status: "Completed",
+      }).catch(() => {});
+    }
     const completedDate = new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
     const savedReview = {
       id: `REVIEW-${Date.now()}`,

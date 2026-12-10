@@ -39,8 +39,6 @@ export function PunchControl({ compact = false, className = '' }) {
 
   const { showToast } = useToast();
   const [checkOutDrawerOpen, setCheckOutDrawerOpen] = useState(false);
-  const [breakDrawer, setBreakDrawer] = useState(false);
-  const [selectedBreakType, setSelectedBreakType] = useState('Lunch');
 
   // GPS Location state & verification drawer
   const [locationDrawerOpen, setLocationDrawerOpen] = useState(false);
@@ -105,9 +103,8 @@ export function PunchControl({ compact = false, className = '' }) {
 
   const handleStartBreak = async () => {
     try {
-      await startBreak(selectedBreakType);
-      setBreakDrawer(false);
-      showToast(`Started ${selectedBreakType} break.`);
+      await startBreak('Break');
+      showToast('Break started. Working timer paused.');
     } catch (err) {
       showToast(err.message || 'Failed to start break');
     }
@@ -161,7 +158,7 @@ export function PunchControl({ compact = false, className = '' }) {
                 <span className="hidden sm:inline">End break ({formatDurationWithSeconds(activeBreakElapsedSec)})</span>
               </SecondaryButton>
             ) : (
-              <SecondaryButton size="sm" data-touch="compact" onClick={() => setBreakDrawer(true)} className="hidden sm:inline-flex">
+              <SecondaryButton size="sm" data-touch="compact" onClick={handleStartBreak} className="hidden sm:inline-flex">
                 Break
               </SecondaryButton>
             )}
@@ -285,47 +282,6 @@ export function PunchControl({ compact = false, className = '' }) {
           isOpen={checkOutDrawerOpen}
           onClose={() => setCheckOutDrawerOpen(false)}
         />
-
-        {/* Break Drawer */}
-        <Drawer
-          isOpen={breakDrawer}
-          onClose={() => setBreakDrawer(false)}
-          title="Start Break"
-          footer={
-            <div className="flex gap-2">
-              <SecondaryButton onClick={() => setBreakDrawer(false)}>Cancel</SecondaryButton>
-              <PrimaryButton onClick={handleStartBreak}>Start Break</PrimaryButton>
-            </div>
-          }
-        >
-          <div className="space-y-4 text-[13px]">
-            <p className="text-muted">Select break type:</p>
-            <div className="space-y-2">
-              {['Lunch (45-60 min)', 'Tea / Refreshment (15 min)', 'Personal / Urgent (15 min)'].map((b) => {
-                const typeName = b.split(' ')[0];
-                return (
-                  <label
-                    key={b}
-                    className={`flex items-center gap-3 p-3 rounded-tpl border cursor-pointer transition-colors ${
-                      selectedBreakType === typeName
-                        ? 'border-accent bg-accent/10 text-ink'
-                        : 'border-line bg-surface2/40 text-muted hover:bg-surface2'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="breakType"
-                      checked={selectedBreakType === typeName}
-                      onChange={() => setSelectedBreakType(typeName)}
-                      className="accent-accent"
-                    />
-                    <span>{b}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-        </Drawer>
       </div>
     );
   }
@@ -476,7 +432,7 @@ export function PunchControl({ compact = false, className = '' }) {
                 End Break ({activeBreak.type} · {formatDurationWithSeconds(activeBreakElapsedSec)})
               </SecondaryButton>
             ) : (
-              <SecondaryButton onClick={() => setBreakDrawer(true)} className="flex-1">
+              <SecondaryButton onClick={handleStartBreak} className="flex-1">
                 Start Break
               </SecondaryButton>
             )}
@@ -569,46 +525,6 @@ export function PunchControl({ compact = false, className = '' }) {
         isOpen={checkOutDrawerOpen}
         onClose={() => setCheckOutDrawerOpen(false)}
       />
-
-      <Drawer
-        isOpen={breakDrawer}
-        onClose={() => setBreakDrawer(false)}
-        title="Start Break"
-        footer={
-          <div className="flex gap-2">
-            <SecondaryButton onClick={() => setBreakDrawer(false)}>Cancel</SecondaryButton>
-            <PrimaryButton onClick={handleStartBreak}>Start Break</PrimaryButton>
-          </div>
-        }
-      >
-        <div className="space-y-4 text-[13px]">
-          <p className="text-muted">Select break type:</p>
-          <div className="space-y-2">
-            {['Lunch (45-60 min)', 'Tea / Refreshment (15 min)', 'Personal / Urgent (15 min)'].map((b) => {
-              const typeName = b.split(' ')[0];
-              return (
-                <label
-                  key={b}
-                  className={`flex items-center gap-3 p-3 rounded-tpl border cursor-pointer transition-colors ${
-                    selectedBreakType === typeName
-                      ? 'border-accent bg-accent/10 text-ink'
-                      : 'border-line bg-surface2/40 text-muted hover:bg-surface2'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="breakType2"
-                    checked={selectedBreakType === typeName}
-                    onChange={() => setSelectedBreakType(typeName)}
-                    className="accent-accent"
-                  />
-                  <span>{b}</span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      </Drawer>
     </div>
   );
 }

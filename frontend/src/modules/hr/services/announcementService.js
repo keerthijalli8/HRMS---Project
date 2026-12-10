@@ -5,24 +5,18 @@
  * Persisted in localStorage.
  */
 
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { addNotification } from './notificationStore.js';
 import { loadDepartmentsList, loadAllEmployees } from './teamService.js';
 
 const ANNOUNCEMENTS_STORAGE_KEY = "hrms_announcements_v1";
 const MEETINGS_STORAGE_KEY = "hrms_meetings_v1";
 
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
-
 export async function syncAnnouncementsFromApi() {
   if (!hasBackendSession()) return loadAllAnnouncements();
   try {
     const res = await apiClient.get("/v1/announcements");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    if (!rows.length) return loadAllAnnouncements();
     const mapped = rows.map((a) => ({
       id: a.id,
       title: a.title,
@@ -383,18 +377,20 @@ export function isHRorAdminUser(user) {
 // ---------------- ANNOUNCEMENT METHODS ----------------
 
 export function loadAllAnnouncements() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(ANNOUNCEMENTS_STORAGE_KEY);
     if (!raw) {
+      if (backend) return [];
       localStorage.setItem(ANNOUNCEMENTS_STORAGE_KEY, JSON.stringify(INITIAL_ANNOUNCEMENTS));
       return INITIAL_ANNOUNCEMENTS;
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed;
-    return INITIAL_ANNOUNCEMENTS;
+    return backend ? [] : INITIAL_ANNOUNCEMENTS;
   } catch (e) {
     console.warn("Failed to load announcements from storage", e);
-    return INITIAL_ANNOUNCEMENTS;
+    return backend ? [] : INITIAL_ANNOUNCEMENTS;
   }
 }
 
@@ -705,18 +701,20 @@ export function rescheduleAnnouncement(id, publishDate, publishTime, currentUser
 // ---------------- MEETING METHODS ----------------
 
 export function loadAllMeetings() {
+  const backend = hasBackendSession();
   try {
     const raw = localStorage.getItem(MEETINGS_STORAGE_KEY);
     if (!raw) {
+      if (backend) return [];
       localStorage.setItem(MEETINGS_STORAGE_KEY, JSON.stringify(INITIAL_MEETINGS));
       return INITIAL_MEETINGS;
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed;
-    return INITIAL_MEETINGS;
+    return backend ? [] : INITIAL_MEETINGS;
   } catch (e) {
     console.warn("Failed to load meetings from storage", e);
-    return INITIAL_MEETINGS;
+    return backend ? [] : INITIAL_MEETINGS;
   }
 }
 

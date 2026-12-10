@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
+import { useAuth } from '../../../auth/AuthContext.jsx';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import Drawer from '../components/Drawer';
@@ -105,7 +108,41 @@ const INITIAL_MY_TASKS = [
 ];
 
 export default function MyTasks({ onTriggerToast }) {
-  const [tasks, setTasks] = useState(INITIAL_MY_TASKS);
+  const { user: authUser } = useAuth();
+  const [tasks, setTasks] = useState(() => (hasBackendSession() ? [] : INITIAL_MY_TASKS));
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const syncMyTasks = () =>
+      apiClient
+        .get('/v1/tasks')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data)) return;
+          const myId = String(authUser?.employeeId || authUser?.employee_id || authUser?.id || '');
+          const mine = res.data
+            .filter((t) => !myId || String(t.assigneeId) === myId)
+            .map((t) => ({
+              id: t.id,
+              title: t.title,
+              category: t.meta?.category || 'General',
+              priority: t.priority || 'Medium',
+              dueDate: t.dueDate || '',
+              dueDateFormatted: t.dueDate || '-',
+              done: String(t.status || '').toLowerCase() === 'done' || String(t.status || '').toLowerCase() === 'completed',
+              notes: t.description || '',
+              tags: Array.isArray(t.meta?.tags) ? t.meta.tags : [],
+            }));
+          setTasks(mine);
+        })
+        .catch(() => {});
+    syncMyTasks();
+    const unsub = subscribeLiveSync(['tasks', 'state'], syncMyTasks);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [authUser?.employeeId, authUser?.employee_id, authUser?.id]);
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'active' | 'completed' | 'critical'
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [isNewTaskDrawerOpen, setIsNewTaskDrawerOpen] = useState(false);

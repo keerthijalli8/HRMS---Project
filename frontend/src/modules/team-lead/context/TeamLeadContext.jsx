@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useRef
 } from 'react';
+import { hasBackendSession } from '../../../api/index.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 
@@ -790,11 +791,13 @@ export const TeamLeadProvider = ({
         );
 
         setRecentActivities(
-          safeArray(seedTeamActivities).filter(
-            item =>
-              item.user === user?.name ||
-              visibleNames.has(item.user)
-          )
+          hasBackendSession()
+            ? []
+            : safeArray(seedTeamActivities).filter(
+                item =>
+                  item.user === user?.name ||
+                  visibleNames.has(item.user)
+              )
         );
 
       } catch (error) {

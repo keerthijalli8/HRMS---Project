@@ -43,7 +43,7 @@ import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { timeToMinutes, timeToSeconds } from '../utils/attendanceEngine.js';
 import { formatDuration, formatDurationWithSeconds, formatTime12, formatDate } from '../utils/format.js';
 import { formatCoordinates, formatDistance, getDeviceGPSLocation, openPunchInGoogleMaps } from '../utils/geo.js';
-import { apiClient, getStoredToken } from '../../../api/index.js';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { leaveService } from '../services/leaveService.js';
 import { INITIAL_HOLIDAYS, INITIAL_LEAVE_REQUESTS } from '../data/employee.js';
 import { MOCK_LEAVE_REQUESTS } from '../data/mockLeaves.js';
@@ -68,7 +68,7 @@ export function Attendance() {
   const [historyFilter, setHistoryFilter] = useState('all');
   const [historyData, setHistoryData] = useState([]);
   const [regularisations, setRegularisations] = useState([]);
-  const [holidaysData, setHolidaysData] = useState(INITIAL_HOLIDAYS);
+  const [holidaysData, setHolidaysData] = useState(() => (hasBackendSession() ? [] : INITIAL_HOLIDAYS));
   const [leaveEntries, setLeaveEntries] = useState([]);
 
   // Regularisation form drawer state
@@ -1114,7 +1114,7 @@ export function Attendance() {
                 year={nowDate.getFullYear()}
                 month={nowDate.getMonth()}
                 holidays={holidaysData}
-                leaveEntries={leaveEntries.length ? leaveEntries : (MOCK_LEAVE_REQUESTS || INITIAL_LEAVE_REQUESTS)}
+                leaveEntries={leaveEntries.length ? leaveEntries : (hasBackendSession() ? [] : (MOCK_LEAVE_REQUESTS || INITIAL_LEAVE_REQUESTS))}
               />
             </Card>
           )}

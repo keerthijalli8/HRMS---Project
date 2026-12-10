@@ -1,3 +1,4 @@
+import { hasBackendSession } from "../../../api/index.js";
 import initialEmployeeData from "./employeeData";
 import { readEmployeeRecords } from "../services/employeeRecords";
 
@@ -7,7 +8,10 @@ const getStatus = (employee) => {
 };
 
 export function getOrganizationEmployees(records = readEmployeeRecords()) {
-  const defaultsById = new Map(initialEmployeeData.map((employee) => [employee.id, employee]));
+  const backend = hasBackendSession();
+  const defaultsById = backend
+    ? new Map()
+    : new Map(initialEmployeeData.map((employee) => [employee.id, employee]));
   const mergedRecords = records.map((record) => ({
     ...(defaultsById.get(record.id) || {}),
     ...record,

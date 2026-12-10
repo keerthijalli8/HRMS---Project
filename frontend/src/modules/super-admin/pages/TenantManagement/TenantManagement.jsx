@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import {
   Building2,
@@ -288,8 +288,7 @@ export default function TenantManagement() {
   useEffect(() => {
     let active = true;
     const syncTenants = () => {
-      const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) {
+      if (!hasBackendSession()) {
         if (active) {
           const fresh = readTenants();
           setTenants(fresh);
@@ -301,7 +300,7 @@ export default function TenantManagement() {
       return apiClient
         .get("/v1/tenants")
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           const mapped = res.data.map((t) => ({
             id: t.id,
             name: t.name,

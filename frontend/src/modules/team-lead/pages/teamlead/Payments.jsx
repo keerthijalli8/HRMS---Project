@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { hasBackendSession } from "../../../../api/index.js";
 import { ModalPortal } from "../../components/common/ModalPortal.jsx";
 import { Card, Icon, Kpis, Pill, Table, Who } from "../components/ui.jsx";
 import { EMPLOYEES, resolveEmployeeIdentity } from "../data.js";
@@ -1510,7 +1511,7 @@ export default function PaymentsPage({
   const setSection = (value) => { setLocalSection(value); moduleFilterTarget?.clear?.() }
 
   const [localDeposits, setLocalDeposits] =
-    useState(demoRows);
+    useState(() => (hasBackendSession() ? [] : demoRows));
   const deposits = sharedPayments || localDeposits
   const setDeposits = setSharedPayments || setLocalDeposits
 
@@ -1554,7 +1555,7 @@ export default function PaymentsPage({
   }, [automationPayroll]);
 
   const displayedBankAccounts = [
-    ...(automationPayroll
+    ...(automationPayroll && !hasBackendSession()
       ? bankExampleAccounts
       : []),
 

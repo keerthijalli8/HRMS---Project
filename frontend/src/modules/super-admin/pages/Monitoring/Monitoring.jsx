@@ -28,6 +28,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import "./Monitoring.css";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const INITIAL_SERVICES = [
@@ -359,11 +360,37 @@ export default function Monitoring() {
   const requestedSearch = searchParams.get("search") || "";
   const validTabs = TABS.map((item) => item.id);
   const [tab, setTab] = useState(validTabs.includes(requestedTab) ? requestedTab : "overview");
-  const [services] = useState(INITIAL_SERVICES);
-  const [apis] = useState(INITIAL_APIS);
-  const [databases] = useState(INITIAL_DATABASES);
-  const [jobs] = useState(INITIAL_JOBS);
-  const [incidents, setIncidents] = useState(INITIAL_INCIDENTS);
+  const backend = hasBackendSession();
+  const [services, setServices] = useState(() => (backend ? [] : INITIAL_SERVICES));
+  const [apis] = useState(() => (backend ? [] : INITIAL_APIS));
+  const [databases] = useState(() => (backend ? [] : INITIAL_DATABASES));
+  const [jobs] = useState(() => (backend ? [] : INITIAL_JOBS));
+  const [incidents, setIncidents] = useState(() => (backend ? [] : INITIAL_INCIDENTS));
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const t0 = performance.now();
+    apiClient
+      .get("/v1/health")
+      .then((res) => {
+        if (!active) return;
+        const latency = Math.max(1, Math.round(performance.now() - t0));
+        setServices([
+          {
+            id: 1,
+            name: "Backend API",
+            detail: "FastAPI + PostgreSQL Service",
+            status: res?.status === "ok" ? "Operational" : "Degraded",
+            uptime: 100,
+            latency,
+            icon: Server,
+          },
+        ]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [search, setSearch] = useState(requestedSearch);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());
   const [history, setHistory] = useState([

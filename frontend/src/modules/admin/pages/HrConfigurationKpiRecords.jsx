@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Clock3, History, Settings2 } from "lucide-react";
+import { CalendarDays, Clock3, History, Settings2 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { readAttendanceSettings } from "../services/attendanceSettings";
 import { SectionCard } from "../components/ModulePrimitives";
@@ -18,7 +18,7 @@ export default function HrConfigurationKpiRecords() {
   const leaves = read(keys.leave, []).filter((item) => item.status === "Active");
   const holidays = read(keys.holidays, []).filter((item) => item.status !== "Inactive");
   const rules = Object.entries(attendance).filter(([, value]) => value !== "" && value !== null && value !== undefined);
-  return <div className="hr-config-records-page"><header className="module-page-header"><div><h1>{title}</h1><p>Dedicated records for the selected HR Configuration KPI.</p></div></header><button type="button" className="module-button secondary hr-records-back" onClick={() => navigate("/admin/hr-configuration")}><ArrowLeft size={16} />Back to HR Configuration</button>
+  return <div className="hr-config-records-page"><header className="module-page-header"><div><h1>{title}</h1><p>Dedicated records for the selected HR Configuration KPI.</p></div></header>
     {filter === "attendance" && <SectionCard title="Configured attendance rules" description={`${rules.length} active attendance settings are currently configured.`}><div className="hr-record-detail-grid">{rules.map(([key, value]) => <div key={key}><span>{key.replace(/([A-Z])/g, " $1")}</span><strong>{String(value)}</strong></div>)}</div></SectionCard>}
     {filter === "shifts" && <RecordTable title="Active shifts" count={shifts.length} headers={["Shift", "Code", "Schedule", "Type", "Departments"]} rows={shifts.map((item) => [item.name, item.code, `${item.start} – ${item.end}${item.end < item.start ? " (+1 day)" : ""}`, item.type, item.assignedDepartments])} />}
     {filter === "leave" && <RecordTable title="Active leave policies" count={leaves.length} headers={["Leave Type", "Code", "Annual Allocation", "Monthly Accrual", "Paid", "Effective Date"]} rows={leaves.map((item) => [item.name, item.code, item.annual, item.accrual, item.paid ? "Yes" : "No", item.effectiveDate])} />}

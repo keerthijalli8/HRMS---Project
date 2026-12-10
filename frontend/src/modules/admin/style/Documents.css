@@ -306,13 +306,13 @@
 
 .mod-admin .verify-document-button {
   background: rgba(105, 229, 197, 0.15) !important;
-  color: #69e5c5 !important;
+  color: var(--good) !important;
   font-size: 11px;
   font-weight: 600;
 }
 
 .mod-admin .reject-document-button {
-  color: #ff858b !important;
+  color: var(--bad) !important;
   font-size: 11px;
   font-weight: 600;
 }

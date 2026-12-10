@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { hasBackendSession } from '../../../../api/index.js';
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { Avatar } from '../../components/common/Avatar.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
@@ -856,18 +857,19 @@ export const MyTeam = () => {
 
   const contextData = useTeamLead() || {};
 
+  const backend = hasBackendSession();
   const {
-    teamMembers = DUMMY_TEAM_MEMBERS,
+    teamMembers = backend ? [] : DUMMY_TEAM_MEMBERS,
     currentUser,
     globalSearchTerm
   } = contextData;
 
 
   const members = useMemo(
-    () => Array.isArray(teamMembers) && teamMembers.length > 0
+    () => Array.isArray(teamMembers) && (teamMembers.length > 0 || backend)
       ? teamMembers.filter(Boolean)
       : DUMMY_TEAM_MEMBERS,
-    [teamMembers]
+    [teamMembers, backend]
   );
 
 

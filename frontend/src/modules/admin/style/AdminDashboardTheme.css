@@ -32,13 +32,13 @@
 }
 
 .mod-admin .admin-main-content {
-  padding: 6px 0 16px;
+  padding: 2px 0 8px;
 }
 
 .mod-admin .admin-main-content :is( .dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page ) {
   width: 100%;
   min-height: 0;
-  padding: 0 4px 16px;
+  padding: 0 2px 8px;
   background: transparent;
   color: var(--ink);
   font-family: var(--font-primary);
@@ -51,9 +51,9 @@
 
 .mod-admin .admin-main-content :is( .dashboard-header, .attendance-page-header, .employees-header, .departments-header, .documents-header, .leaves-header, .payroll-header, .settings-header, .module-page-header ) {
   min-height: 0;
-  padding-bottom: 12px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 
 .mod-admin .admin-main-content h1 {
@@ -180,27 +180,27 @@
 /* Consistent compact KPI sizing across HRMS modules. */
 .mod-admin .admin-main-content .dashboard-stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
 }
 
 .mod-admin .admin-main-content :is( .attendance-summary-cards, .department-stats, .leaves-stats, .documents-stats, .payroll-stats, .ann-kpi-grid, .module-metrics, .support-metrics, .automation-payroll-primary .automation-payroll-kpis .kpis, .payroll-kpi-grid, .module-kpi-grid ) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
-.mod-admin .admin-main-content .module-kpi-grid { display: grid; margin-bottom: 12px; }
+.mod-admin .admin-main-content .module-kpi-grid { display: grid; margin-bottom: 10px; }
 .mod-admin .admin-main-content .payroll-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 
 .mod-admin .admin-main-content .dashboard-stat-card {
-  min-height: 72px;
-  padding: 11px 14px;
-  border-radius: 13px;
+  min-height: 58px;
+  padding: 8px 12px;
+  border-radius: 12px;
 }
 
 .mod-admin .admin-main-content :is( .attendance-summary-card, .department-stat-card, .leaves-stat-card, .document-stat-card, .payroll-stat-card, .payroll-metric-card, .ann-kpi-card, .module-metric-card, .automation-payroll-primary .automation-payroll-kpis .kpi-card ) {
-  min-height: 82px;
-  padding: 12px 15px;
-  border-radius: 13px;
+  min-height: 68px;
+  padding: 10px 12px;
+  border-radius: 12px;
 }
 
 .mod-admin .admin-main-content :is( .attendance-summary-icon, .department-stat-icon, .leaves-stat-icon, .payroll-stat-icon, .ann-kpi-icon, .module-metric-icon ) {

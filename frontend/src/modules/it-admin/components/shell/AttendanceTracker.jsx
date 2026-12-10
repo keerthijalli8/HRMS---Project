@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 
 import { createPortal } from 'react-dom';
-import { apiClient, getStoredToken } from '../../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../../api/index.js';
 
 import {
   IconDownload,
@@ -249,11 +249,6 @@ function toIsoTimestamp(workDate, timeVal) {
 
   const dt = new Date(`${workDate}T${hms}`);
   return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
-}
-
-function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith('hrms-test-only:'));
 }
 
 function getOfficeHolidayName(
@@ -2611,7 +2606,7 @@ function AttendanceTrackerContent({
 
   const attendance = useLocalData(
     storageKey,
-    createSampleRecords,
+    () => (hasBackendSession() ? [] : createSampleRecords()),
     validateAttendanceRecords,
     showToast
   );

@@ -2,7 +2,7 @@
 // Profile & local preference helpers for Employee module (authentication is owned by shared AuthContext).
 
 import { INITIAL_EMPLOYEE } from '../data/employee.js';
-import { getStoredToken } from '../../../api/index.js';
+import { getStoredToken, hasBackendSession } from '../../../api/index.js';
 
 const AVATAR_STORAGE_KEY = 'hrms_employee_avatar_url';
 const PROFILE_STORAGE_KEY = 'hrms_employee_profile_overrides';
@@ -56,6 +56,7 @@ function readProfileOverrides(authUser = null) {
 
 export const authService = {
   getStoredProfile(authUser = null) {
+    const backend = hasBackendSession();
     const overrides = readProfileOverrides(authUser);
     const savedAvatar = localStorage.getItem(scopedKey(AVATAR_STORAGE_KEY, authUser)) || null;
     const dbProfile = authUser?.profile && typeof authUser.profile === 'object' ? authUser.profile : {};
@@ -64,58 +65,60 @@ export const authService = {
       overrides.name ||
       dbProfile.name ||
       authUser?.name ||
-      INITIAL_EMPLOYEE.name;
+      (backend ? 'Employee' : INITIAL_EMPLOYEE.name);
     const resolvedPreferred =
       overrides.preferredName ||
       dbProfile.preferredName ||
       authUser?.preferredName ||
       resolvedName.trim().split(/\s+/)[0] ||
-      INITIAL_EMPLOYEE.preferredName;
+      (backend ? 'Employee' : INITIAL_EMPLOYEE.preferredName);
     const resolvedId =
       authUser?.employeeId ||
       authUser?.employee_id ||
       authUser?.id ||
-      INITIAL_EMPLOYEE.id;
+      (backend ? '' : INITIAL_EMPLOYEE.id);
     const resolvedEmail =
       authUser?.email ||
       authUser?.work_email ||
       authUser?.workEmail ||
-      INITIAL_EMPLOYEE.workEmail;
+      (backend ? '' : INITIAL_EMPLOYEE.workEmail);
+
+    const baseProfile = backend ? {} : INITIAL_EMPLOYEE;
 
     return {
-      ...INITIAL_EMPLOYEE,
+      ...baseProfile,
       ...dbProfile,
       ...overrides,
       id: resolvedId,
       name: resolvedName,
       preferredName: resolvedPreferred,
-      role: authUser?.role || authUser?.primaryRole || INITIAL_EMPLOYEE.role,
-      designation: authUser?.designation || INITIAL_EMPLOYEE.designation,
-      department: authUser?.department || INITIAL_EMPLOYEE.department,
+      role: authUser?.role || authUser?.primaryRole || (backend ? 'EMPLOYEE' : INITIAL_EMPLOYEE.role),
+      designation: authUser?.designation || (backend ? '' : INITIAL_EMPLOYEE.designation),
+      department: authUser?.department || (backend ? '' : INITIAL_EMPLOYEE.department),
       workEmail: resolvedEmail,
       personalEmail:
         overrides.personalEmail ||
         dbProfile.personalEmail ||
         authUser?.personalEmail ||
         resolvedEmail ||
-        INITIAL_EMPLOYEE.personalEmail,
+        (backend ? '' : INITIAL_EMPLOYEE.personalEmail),
       mobile:
         overrides.mobile ||
         dbProfile.mobile ||
         authUser?.phone ||
         authUser?.mobile ||
-        INITIAL_EMPLOYEE.mobile,
+        (backend ? '' : INITIAL_EMPLOYEE.mobile),
       location:
         overrides.city ||
         dbProfile.city ||
         authUser?.location ||
-        INITIAL_EMPLOYEE.location,
+        (backend ? '' : INITIAL_EMPLOYEE.location),
       avatarUrl:
         savedAvatar ||
         overrides.avatarUrl ||
         dbProfile.avatarUrl ||
         authUser?.avatarUrl ||
-        INITIAL_EMPLOYEE.avatarUrl ||
+        (backend ? null : INITIAL_EMPLOYEE.avatarUrl) ||
         null
     };
   },

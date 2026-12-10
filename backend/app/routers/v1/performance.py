@@ -153,3 +153,19 @@ def update_performance_review(
         review.status = payload.status.strip()
     db.commit()
     return {"success": True, "data": _serialize_perf(review)}
+
+
+@router.delete("/{review_id}")
+def delete_performance_review(
+    review_id: str,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    review = db.get(PerformanceReview, review_id)
+    if not review:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
+    if review.employee_id != user.employee_id and user.role.upper() not in LEADERSHIP_ROLES:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this review.")
+    db.delete(review)
+    db.commit()
+    return {"success": True, "id": review_id}

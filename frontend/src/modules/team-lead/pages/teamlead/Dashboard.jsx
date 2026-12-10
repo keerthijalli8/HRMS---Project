@@ -10,6 +10,7 @@ import {
   useOutletContext
 } from 'react-router-dom';
 
+import { hasBackendSession } from '../../../../api/index.js';
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { KPICard } from '../../components/cards/KPICard.jsx';
 import { SparkLineChart } from '../../components/charts/SparkLineChart.jsx';
@@ -557,14 +558,15 @@ const TeamLeadDashboard = () => {
 
   const contextData = useTeamLead() || {};
 
+  const backend = hasBackendSession();
   const {
     currentUser,
-    teamMembers = DUMMY_TEAM_MEMBERS,
-    approvals = DUMMY_APPROVALS,
-    tasks = DUMMY_TASKS,
-    projects = DUMMY_PROJECTS,
+    teamMembers = backend ? [] : DUMMY_TEAM_MEMBERS,
+    approvals = backend ? [] : DUMMY_APPROVALS,
+    tasks = backend ? [] : DUMMY_TASKS,
+    projects = backend ? [] : DUMMY_PROJECTS,
     attendanceSessions = {},
-    recentActivities = DUMMY_ACTIVITIES,
+    recentActivities = backend ? [] : DUMMY_ACTIVITIES,
     isLoading = false,
     loadError = null,
     notifications = [],
@@ -572,11 +574,11 @@ const TeamLeadDashboard = () => {
     triggerToast = () => {}
   } = contextData;
 
-  const activeTeamMembers = teamMembers.length > 0 ? teamMembers : DUMMY_TEAM_MEMBERS;
-  const activeApprovals = approvals.length > 0 ? approvals : DUMMY_APPROVALS;
-  const activeTasks = tasks.length > 0 ? tasks : DUMMY_TASKS;
-  const activeProjects = projects.length > 0 ? projects : DUMMY_PROJECTS;
-  const activeActivities = recentActivities.length > 0 ? recentActivities : DUMMY_ACTIVITIES;
+  const activeTeamMembers = (backend || teamMembers.length > 0) ? teamMembers : DUMMY_TEAM_MEMBERS;
+  const activeApprovals = (backend || approvals.length > 0) ? approvals : DUMMY_APPROVALS;
+  const activeTasks = (backend || tasks.length > 0) ? tasks : DUMMY_TASKS;
+  const activeProjects = (backend || projects.length > 0) ? projects : DUMMY_PROJECTS;
+  const activeActivities = (backend || recentActivities.length > 0) ? recentActivities : DUMMY_ACTIVITIES;
 
   const [directDecision, setDirectDecision] =
     useState(null);

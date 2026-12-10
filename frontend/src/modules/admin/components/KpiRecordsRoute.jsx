@@ -1,5 +1,4 @@
-import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import "../style/KpiRecordsRoute.css";
 
 const pageTitles = {
@@ -87,11 +86,8 @@ function getFilterTitle(module, filter) {
 }
 
 export default function KpiRecordsRoute({ module, children }) {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const filter = searchParams.get("filter") || "";
-  const basePath = pathname.replace(/\/records\/?$/, "");
   const title = getFilterTitle(module, filter);
 
   return (
@@ -105,10 +101,6 @@ export default function KpiRecordsRoute({ module, children }) {
           <h1>{title}</h1>
           <p>Records filtered for the selected KPI.</p>
         </div>
-        <button type="button" onClick={() => navigate(basePath)}>
-          <ArrowLeft size={17} />
-          Back to {pageTitles[module] || "Page"}
-        </button>
       </header>
       {children}
     </div>
