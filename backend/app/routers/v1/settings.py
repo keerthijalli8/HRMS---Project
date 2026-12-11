@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, authenticate, require_roles
-from app.models.core import RolePermission, TenantRecord, UserSetting
+from app.models.core import CompanyLicense, Organization, RolePermission, TenantRecord, UserSetting
 
 router = APIRouter(tags=["Settings, Permissions & Tenants"])
 
@@ -127,6 +127,35 @@ def list_tenants(
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(select(TenantRecord).order_by(TenantRecord.created_at.desc())).all()
+    organizations = db.scalars(select(Organization)).all()
+    licenses = db.scalars(select(CompanyLicense)).all()
+    organization_ids = {
+        organization.tenant_id: organization.id
+        for organization in organizations
+        if organization.tenant_id
+    }
+    organization_ids.update({
+        tenant.id: organization.id
+        for tenant in rows
+        for organization in organizations
+        if tenant.id not in organization_ids
+        and (
+            organization.tenant_id is None
+            and (
+                organization.name.strip().lower() == tenant.name.strip().lower()
+                or (
+                    tenant.domain
+                    and organization.domain
+                    and organization.domain.strip().lower() == tenant.domain.strip().lower()
+                )
+            )
+        )
+    })
+    licenses_by_tenant = {
+        license.tenant_id: license
+        for license in licenses
+        if license.tenant_id
+    }
     return {
         "count": len(rows),
         "data": [
@@ -139,6 +168,22 @@ def list_tenants(
                 "employeesCount": t.employees_count,
                 "theme": json.loads(t.theme_json or "{}"),
                 "modules": json.loads(t.modules_json or "{}"),
+                "organizationId": organization_ids.get(t.id),
+                "license": (
+                    {
+                        "id": licenses_by_tenant[t.id].id,
+                        "key": licenses_by_tenant[t.id].license_key,
+                        "tenantId": licenses_by_tenant[t.id].tenant_id,
+                        "organizationId": licenses_by_tenant[t.id].organization_id,
+                        "company": licenses_by_tenant[t.id].company,
+                        "planName": licenses_by_tenant[t.id].plan_name,
+                        "status": licenses_by_tenant[t.id].status,
+                        "issuedAt": licenses_by_tenant[t.id].issued_at,
+                        "expiresAt": licenses_by_tenant[t.id].expires_at,
+                    }
+                    if t.id in licenses_by_tenant
+                    else None
+                ),
                 "createdAt": t.created_at,
             }
             for t in rows

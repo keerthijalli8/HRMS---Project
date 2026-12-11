@@ -118,6 +118,31 @@ function createEmptyForm() {
     licenseStartDate: todayISO(),
     validityMonths: "12",
     licenseExpiryDate: addMonthsISO(todayISO(), 12),
+    planName: "",
+  };
+}
+
+function mapBackendLicense(license) {
+  return {
+    id: license.id,
+    tenantId: license.tenantId,
+    organizationId: license.organizationId,
+    company: license.company,
+    key: license.key || license.licenseKey,
+    plan: license.planName,
+    modules: Array.isArray(license.meta?.modules) ? license.meta.modules : [],
+    dashboardModules: license.meta?.dashboardModules || {},
+    enabledFeatures: Array.isArray(license.meta?.enabledFeatures)
+      ? license.meta.enabledFeatures
+      : [],
+    issueDate: license.issuedAt,
+    startsAt: license.meta?.startsAt || license.issuedAt,
+    expiresAt: license.expiresAt,
+    status: license.status,
+    activatedAt: license.meta?.activatedAt || "",
+    previousKeys: Array.isArray(license.meta?.previousKeys)
+      ? license.meta.previousKeys
+      : [],
   };
 }
 
@@ -297,11 +322,13 @@ export default function TenantManagement() {
         }
         return Promise.resolve();
       }
-      return apiClient
-        .get("/v1/tenants")
-        .then((res) => {
-          if (!active || !Array.isArray(res?.data)) return;
-          const mapped = res.data.map((t) => ({
+      return Promise.all([
+        apiClient.get("/v1/tenants"),
+        apiClient.get("/v1/platform/licenses"),
+      ])
+        .then(([tenantRes, licenseRes]) => {
+          if (!active || !Array.isArray(tenantRes?.data)) return;
+          const mapped = tenantRes.data.map((t) => ({
             id: t.id,
             name: t.name,
             domain: t.domain || "",
@@ -313,12 +340,23 @@ export default function TenantManagement() {
             users: Number(t.employeesCount || 0),
             status: t.status || "Active",
             date: (t.createdAt || "").slice(0, 10) || todayISO(),
+            organizationId: t.organizationId || "",
+            license: t.license || null,
           }));
           setTenants((prev) => {
             const byId = new Map(prev.map((p) => [p.id, p]));
             mapped.forEach((m) => byId.set(m.id, { ...(byId.get(m.id) || {}), ...m }));
             return [...byId.values()];
           });
+          if (Array.isArray(licenseRes?.data)) {
+            setLicenses(licenseRes.data.map(mapBackendLicense));
+          } else {
+            setLicenses(
+              tenantRes.data
+                .filter((tenant) => tenant.license)
+                .map((tenant) => mapBackendLicense(tenant.license))
+            );
+          }
         })
         .catch(() => { });
     };
@@ -349,6 +387,9 @@ export default function TenantManagement() {
   const [tenantDetailsSource, setTenantDetailsSource] = useState("Tenant Management");
   const [licenseMessage, setLicenseMessage] = useState(activationHistoryRead.error);
   const [licenseFormMessage, setLicenseFormMessage] = useState("");
+  const [licenseGenerationTarget, setLicenseGenerationTarget] = useState(null);
+  const [isGeneratingLicense, setIsGeneratingLicense] = useState(false);
+  const [generatedLicenseDetails, setGeneratedLicenseDetails] = useState(null);
   const [form, setForm] = useState(createEmptyForm);
   const [openMenu, setOpenMenu] = useState(null);
   const [openLicenseMenu, setOpenLicenseMenu] = useState(null);
@@ -966,9 +1007,135 @@ export default function TenantManagement() {
   };
 
   const closeAddModal = () => {
+    if (isGeneratingLicense) return;
     setShowModal(false);
+    setLicenseGenerationTarget(null);
+    setGeneratedLicenseDetails(null);
     setForm(createEmptyForm());
     setLicenseFormMessage("");
+  };
+
+  const openGenerateLicense = (tenant) => {
+    if (licenses.some((license) => license.tenantId === tenant.id)) {
+      setLicenseMessage("This company already has a license.");
+      setOpenMenu(null);
+      return;
+    }
+    const availablePlan = plans.find((plan) =>
+      plan.name === tenant.plan && plan.status !== "Inactive"
+    ) || plans.find((plan) => plan.status !== "Inactive");
+    setLicenseGenerationTarget(tenant);
+    setForm({
+      ...createEmptyForm(),
+      name: tenant.name,
+      contact: tenant.contact,
+      email: tenant.email,
+      phone: tenant.phone,
+      location: tenant.location,
+      address: tenant.address,
+      planName: availablePlan?.name || tenant.plan || "",
+    });
+    setLicenseFormMessage("");
+    setGeneratedLicenseDetails(null);
+    setOpenMenu(null);
+    setShowModal(true);
+  };
+
+  const handleGenerateLicense = async (event) => {
+    event.preventDefault();
+    if (!licenseGenerationTarget || isGeneratingLicense) return;
+    if (licenses.some((license) => license.tenantId === licenseGenerationTarget.id)) {
+      setLicenseFormMessage("This company already has a license.");
+      return;
+    }
+    if (!form.planName) {
+      setLicenseFormMessage("Select an existing subscription plan.");
+      return;
+    }
+    if (!form.licenseExpiryDate || form.licenseExpiryDate < form.licenseStartDate) {
+      setLicenseFormMessage("License expiry date must be on or after the issue date.");
+      return;
+    }
+
+    setIsGeneratingLicense(true);
+    setLicenseFormMessage("");
+    try {
+      const response = await apiClient.post("/v1/platform/licenses", {
+        tenantId: licenseGenerationTarget.id,
+        organizationId: licenseGenerationTarget.organizationId || undefined,
+        company: licenseGenerationTarget.name,
+        planName: form.planName,
+        status: "Pending Activation",
+        issuedAt: form.licenseStartDate,
+        expiresAt: form.licenseExpiryDate,
+        meta: {
+          startsAt: form.licenseStartDate,
+          modules: licenseGenerationTarget.enabledModules || [],
+          dashboardModules: licenseGenerationTarget.dashboardModules || {},
+          enabledFeatures: licenseGenerationTarget.enabledFeatures || [],
+        },
+      });
+      if (!response?.success || !response.data) {
+        throw new Error("License API did not confirm generation.");
+      }
+      const generatedLicense = mapBackendLicense(response.data);
+      if (!generatedLicense.key) {
+        throw new Error("License API did not return the generated license key.");
+      }
+      setLicenses((previous) => [
+        generatedLicense,
+        ...previous.filter((license) => license.tenantId !== generatedLicense.tenantId),
+      ]);
+      setTenants((previous) =>
+        previous.map((tenant) =>
+          tenant.id === generatedLicense.tenantId
+            ? {
+                ...tenant,
+                plan: generatedLicense.plan,
+                organizationId: generatedLicense.organizationId || tenant.organizationId,
+                subscriptionStatus: "Active Subscription",
+              }
+            : tenant
+        )
+      );
+      setLicenseMessage(`License key generated for ${licenseGenerationTarget.name}.`);
+      setGeneratedLicenseDetails(generatedLicense);
+      setForm((previous) => ({ ...previous, licenseKey: generatedLicense.key }));
+      Promise.all([
+        apiClient.get("/v1/tenants"),
+        apiClient.get("/v1/platform/licenses"),
+      ])
+        .then(([tenantRes, licenseRes]) => {
+          if (Array.isArray(tenantRes?.data)) {
+            setTenants((previous) => {
+              const byId = new Map(previous.map((tenant) => [tenant.id, tenant]));
+              tenantRes.data.forEach((tenant) => {
+                byId.set(tenant.id, {
+                  ...(byId.get(tenant.id) || {}),
+                  plan: tenant.planName || "Enterprise",
+                  organizationId: tenant.organizationId || "",
+                  subscriptionStatus: tenant.license
+                    ? "Active Subscription"
+                    : byId.get(tenant.id)?.subscriptionStatus,
+                });
+              });
+              return [...byId.values()];
+            });
+          }
+          if (Array.isArray(licenseRes?.data)) {
+            setLicenses(licenseRes.data.map(mapBackendLicense));
+          }
+        })
+        .catch((refreshError) => {
+          console.warn("License was generated but tenant data refresh failed.", refreshError);
+        });
+      notifySaveSuccess("License key generated successfully.");
+    } catch (error) {
+      console.error("Unable to generate a tenant license.", error);
+      setLicenseFormMessage(error?.message || "Unable to generate the license key.");
+    } finally {
+      setIsGeneratingLicense(false);
+    }
   };
 
   const generateFormLicenseKey = () => {
@@ -1769,6 +1936,11 @@ export default function TenantManagement() {
                           <span className={`tenant-license-status ${licenseStatus.toLowerCase().replaceAll(" ", "-")}`}>
                             {licenseStatus}
                           </span>
+                          {tenantLicense?.key && (
+                            <span className="tenant-license-key-preview">
+                              {tenantLicense.key.replace(/.(?=.{4})/g, "•")}
+                            </span>
+                          )}
                         </td>
 
                         <td>
@@ -1869,6 +2041,16 @@ export default function TenantManagement() {
                                       <Eye size={15} />
                                       View Details
                                     </button>
+
+                                    {!tenantLicense && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openGenerateLicense(tenant)}
+                                      >
+                                        <KeyRound size={15} />
+                                        Generate License Key
+                                      </button>
+                                    )}
 
                                     {tenant.status !== "Rejected" && (
                                       <button
@@ -2308,10 +2490,12 @@ export default function TenantManagement() {
           >
             <div className="tenant-modal-header">
               <div>
-                <span>ORGANIZATION REGISTRATION</span>
-                <h2>Add New Tenant</h2>
+                <span>{licenseGenerationTarget ? "LICENSE GENERATION" : "ORGANIZATION REGISTRATION"}</span>
+                <h2>{licenseGenerationTarget ? "Generate License Key" : "Add New Tenant"}</h2>
                 <p>
-                  Create the company record and issue its unique license key.
+                  {licenseGenerationTarget
+                    ? `Issue a license for ${licenseGenerationTarget.name} (${licenseGenerationTarget.id}).`
+                    : "Create the company record and issue its unique license key."}
                 </p>
               </div>
 
@@ -2325,7 +2509,7 @@ export default function TenantManagement() {
               </button>
             </div>
 
-            <form onSubmit={handleAddTenant}>
+            <form onSubmit={licenseGenerationTarget ? handleGenerateLicense : handleAddTenant}>
               <div className="tenant-form-grid">
                 <label>
                   Company Name *
@@ -2334,11 +2518,12 @@ export default function TenantManagement() {
                     value={form.name}
                     onChange={handleFormChange}
                     placeholder="Enter company name"
+                    readOnly={Boolean(licenseGenerationTarget)}
                     required
                   />
                 </label>
 
-                <label>
+                {!licenseGenerationTarget && <label>
                   Contact Person *
                   <input
                     name="contact"
@@ -2347,9 +2532,9 @@ export default function TenantManagement() {
                     placeholder="Enter contact person"
                     required
                   />
-                </label>
+                </label>}
 
-                <label>
+                {!licenseGenerationTarget && <label>
                   Email Address *
                   <input
                     type="email"
@@ -2359,9 +2544,9 @@ export default function TenantManagement() {
                     placeholder="organization@example.com"
                     required
                   />
-                </label>
+                </label>}
 
-                <label>
+                {!licenseGenerationTarget && <label>
                   Phone Number
                   <input
                     name="phone"
@@ -2369,9 +2554,9 @@ export default function TenantManagement() {
                     onChange={handleFormChange}
                     placeholder="Enter phone number"
                   />
-                </label>
+                </label>}
 
-                <label>
+                {!licenseGenerationTarget && <label>
                   Location
                   <input
                     name="location"
@@ -2379,9 +2564,9 @@ export default function TenantManagement() {
                     onChange={handleFormChange}
                     placeholder="City / Location"
                   />
-                </label>
+                </label>}
 
-                <label className="tenant-form-full">
+                {!licenseGenerationTarget && <label className="tenant-form-full">
                   Company Address *
                   <input
                     name="address"
@@ -2390,7 +2575,28 @@ export default function TenantManagement() {
                     placeholder="Street, city, state, postal code"
                     required
                   />
-                </label>
+                </label>}
+
+                {licenseGenerationTarget && (
+                  <label className="tenant-form-full">
+                    Subscription Plan *
+                    <select
+                      name="planName"
+                      value={form.planName}
+                      onChange={handleFormChange}
+                      required
+                    >
+                      <option value="">Select a plan</option>
+                      {plans
+                        .filter((plan) => plan.status !== "Inactive")
+                        .map((plan) => (
+                          <option key={plan.id} value={plan.name}>
+                            {plan.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
 
                 <label>
                   License Validity (months) *
@@ -2437,16 +2643,19 @@ export default function TenantManagement() {
                     <button
                       type="button"
                       className="tenant-license-key-action"
-                      onClick={generateFormLicenseKey}
+                      onClick={licenseGenerationTarget
+                      ? handleGenerateLicense
+                      : generateFormLicenseKey}
+                      disabled={Boolean(form.licenseKey) || isGeneratingLicense}
                     >
                       <RefreshCw size={14} />
-                      Generate License Key
+                      {isGeneratingLicense ? "Generating..." : "Generate License Key"}
                     </button>
                     <button
                       type="button"
                       className="tenant-license-key-action"
                       onClick={copyFormLicenseKey}
-                      disabled={!form.licenseKey}
+                      disabled={!form.licenseKey || isGeneratingLicense}
                     >
                       <Copy size={14} />
                       Copy License Key
@@ -2458,6 +2667,54 @@ export default function TenantManagement() {
                     </p>
                   )}
                 </div>
+
+                {generatedLicenseDetails && (
+                  <div className="tenant-form-full tenant-generated-license-details">
+                    <h3>Generated License Details</h3>
+                    <div className="tenant-details-grid">
+                      <div>
+                        <Building2 size={17} />
+                        <span>Company Name</span>
+                        <strong>{generatedLicenseDetails.company}</strong>
+                      </div>
+                      <div>
+                        <Layers3 size={17} />
+                        <span>Tenant ID</span>
+                        <strong>{generatedLicenseDetails.tenantId}</strong>
+                      </div>
+                      <div>
+                        <Building2 size={17} />
+                        <span>Organization ID</span>
+                        <strong>{generatedLicenseDetails.organizationId}</strong>
+                      </div>
+                      <div>
+                        <KeyRound size={17} />
+                        <span>License ID</span>
+                        <strong>{generatedLicenseDetails.id}</strong>
+                      </div>
+                      <div>
+                        <ShieldCheck size={17} />
+                        <span>Subscription Plan</span>
+                        <strong>{generatedLicenseDetails.plan}</strong>
+                      </div>
+                      <div>
+                        <CheckCircle2 size={17} />
+                        <span>License Status</span>
+                        <strong>{getLicenseStatus(generatedLicenseDetails)}</strong>
+                      </div>
+                      <div>
+                        <CalendarDays size={17} />
+                        <span>Issue Date</span>
+                        <strong>{generatedLicenseDetails.issueDate}</strong>
+                      </div>
+                      <div>
+                        <CalendarDays size={17} />
+                        <span>Expiry Date</span>
+                        <strong>{generatedLicenseDetails.expiresAt}</strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
               </div>
 
@@ -2473,10 +2730,18 @@ export default function TenantManagement() {
                 <button
                   type="submit"
                   className="tenant-submit-btn"
-                  disabled={!form.licenseKey}
+                  disabled={licenseGenerationTarget
+                    ? isGeneratingLicense || Boolean(form.licenseKey)
+                    : !form.licenseKey}
                 >
                   <KeyRound size={17} />
-                  Create Tenant &amp; Generate License
+                  {isGeneratingLicense
+                    ? "Generating..."
+                    : licenseGenerationTarget && !form.licenseKey
+                      ? "Generate License Key"
+                      : licenseGenerationTarget
+                        ? "License Generated"
+                        : "Create Tenant & Generate License"}
                 </button>
               </div>
             </form>

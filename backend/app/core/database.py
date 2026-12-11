@@ -91,6 +91,7 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "announcements", "publish_at", "TEXT")
         _ensure_column(conn, "announcements", "expires_at", "TEXT")
         _ensure_column(conn, "announcements", "meta_json", "TEXT NOT NULL DEFAULT '{}'")
+        _ensure_column(conn, "company_licenses", "organization_id", "TEXT")
 
         conn.execute(
             text(

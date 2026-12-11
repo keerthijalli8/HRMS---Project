@@ -759,6 +759,7 @@ class CompanyLicense(Base):
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     license_key: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    organization_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     company: Mapped[str] = mapped_column(Text, nullable=False)
     plan_name: Mapped[str] = mapped_column(Text, nullable=False, default="Starter")
     status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")

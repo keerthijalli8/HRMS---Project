@@ -97,6 +97,99 @@ def test_postgres_url_normalization():
     assert url == "postgresql+psycopg://postgres:secret@localhost:5433/hrms_db"
 
 
+def test_super_admin_can_generate_one_license_for_tenant(client: TestClient):
+    from app.models.core import CompanyLicense, Organization, TenantRecord
+
+    override_fn = client.app.dependency_overrides[get_db]
+    db_gen = override_fn()
+    db = next(db_gen)
+    db.add(
+        TenantRecord(
+            id="TEN-LICENSE-GEN",
+            name="License Test Company",
+            domain="license-test.in",
+            plan_name="Enterprise",
+            status="Active",
+            employees_count=25,
+        )
+    )
+    db.add(
+        Organization(
+            id="ORG-LICENSE-GEN",
+            name="License Test Company",
+            tagline="License test organization",
+            tenant_id=None,
+            domain="license-test.in",
+            plan_name="Enterprise",
+            status="ACTIVE",
+        )
+    )
+    db.commit()
+    try:
+        next(db_gen)
+    except StopIteration:
+        pass
+
+    sa_token = _make_token("SA-1001", "sa@company.in", "SUPER_ADMIN", "usr-sa-1")
+    hr_token = _make_token("HR-1002", "hr@company.in", "HR", "usr-hr-1")
+    headers = {"Authorization": f"Bearer {sa_token}"}
+    payload = {
+        "tenantId": "TEN-LICENSE-GEN",
+        "organizationId": "ORG-LICENSE-GEN",
+        "company": "License Test Company",
+        "planName": "Enterprise",
+        "status": "Pending Activation",
+        "issuedAt": "2026-12-11",
+        "expiresAt": "2027-12-11",
+        "meta": {"startsAt": "2026-12-11"},
+    }
+
+    created = client.post("/api/v1/platform/licenses", json=payload, headers=headers)
+    assert created.status_code == 201
+    assert created.json()["success"] is True
+    assert created.json()["data"]["tenantId"] == "TEN-LICENSE-GEN"
+    assert created.json()["data"]["organizationId"] == "ORG-LICENSE-GEN"
+    assert created.json()["data"]["licenseKey"].startswith("TMHR-")
+
+    tenant_list = client.get("/api/v1/tenants", headers=headers)
+    assert tenant_list.status_code == 200
+    tenant = next(
+        item for item in tenant_list.json()["data"]
+        if item["id"] == "TEN-LICENSE-GEN"
+    )
+    assert tenant["license"]["key"] == created.json()["data"]["licenseKey"]
+    assert tenant["license"]["organizationId"] == "ORG-LICENSE-GEN"
+
+    db_gen = override_fn()
+    db = next(db_gen)
+    persisted = db.scalars(
+        select(CompanyLicense).where(CompanyLicense.tenant_id == "TEN-LICENSE-GEN")
+    ).first()
+    assert persisted is not None
+    assert persisted.organization_id == "ORG-LICENSE-GEN"
+    try:
+        next(db_gen)
+    except StopIteration:
+        pass
+
+    duplicate = client.post("/api/v1/platform/licenses", json=payload, headers=headers)
+    assert duplicate.status_code == 409
+
+    mismatched = client.post(
+        "/api/v1/platform/licenses",
+        json={**payload, "organizationId": "ORG-TECHNOMOLD"},
+        headers=headers,
+    )
+    assert mismatched.status_code == 400
+
+    forbidden = client.post(
+        "/api/v1/platform/licenses",
+        json=payload,
+        headers={"Authorization": f"Bearer {hr_token}"},
+    )
+    assert forbidden.status_code == 403
+
+
 def test_v1_and_compat_hrms_flow(client: TestClient):
     # Health checks
     v1_health = client.get("/api/v1/health")

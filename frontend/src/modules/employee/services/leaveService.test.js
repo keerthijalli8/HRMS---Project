@@ -9,6 +9,7 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock('../../../api/index.js', () => ({
   apiClient: apiMocks,
   getStoredToken: () => 'authenticated-jwt',
+  hasBackendSession: () => true,
 }));
 
 import { leaveService } from './leaveService.js';

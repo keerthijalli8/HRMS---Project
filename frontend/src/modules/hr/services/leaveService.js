@@ -9,7 +9,7 @@
  * - Broadcasts "hrms_leave_updated" and "hrms_approvals_updated" events
  */
 
-import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 import { addNotification } from './notificationStore.js';
 import { loadApprovals, saveApprovals } from './approvalStore.js';
 import { loadAttendanceStore, saveAttendanceStore } from './attendanceLog.js';
@@ -22,59 +22,26 @@ const LEAVE_EVENT_NAME = "hrms_leave_updated";
 let backendLeaveCache = null;
 let backendLeaveCacheToken = null;
 
-<<<<<<< HEAD
 export async function syncLeavesFromApi() {
   if (!hasBackendSession()) return loadLeaveRequests();
   try {
-    const res = await apiClient.get("/v1/leaves");
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    const mapped = rows.map((r) => ({
-      id: r.id,
-      approvalStoreId: `APP-${r.id}`,
-      employeeId: r.employeeId,
-      employeeName: r.employeeName || r.employeeId,
-      department: r.department || "Engineering",
-      leaveType: r.leaveType,
-      startDate: r.startDate,
-      endDate: r.endDate,
-      dates: `${r.startDate} to ${r.endDate}`,
-      daysCount: Number(r.days || 1),
-      appliedReason: r.reason || "",
-      reason: r.reason || "",
-      submittedDate: r.submittedDate || (r.createdAt || "").slice(0, 10),
-      status: r.status || "Pending",
-      decision: r.status === "Pending" ? null : r.status,
-      approvalNote: r.reviewComment || null,
-      rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : null,
-      decidedBy: r.reviewedBy || null
-    }));
+    const [res, balanceResponse] = await Promise.all([
+      apiClient.get("/v1/leaves"),
+      apiClient.get("/v1/leaves/balances")
+    ]);
+    if (!Array.isArray(res?.data)) {
+      throw new Error("Leave API returned an invalid response.");
+    }
+    const mapped = res.data.map(mapBackendLeave);
     saveLeaveRequests(mapped);
+    if (balanceResponse?.employeeId && balanceResponse.data) {
+      saveBackendBalance(balanceResponse.employeeId, balanceResponse.data);
+    }
     return mapped;
   } catch (e) {
     console.warn("Unable to sync HR leave requests from PostgreSQL:", e);
     return loadLeaveRequests();
-=======
-export function hasBackendSession() {
-  const token = getStoredToken();
-  return Boolean(token && !token.startsWith("hrms-test-only:"));
-}
-
-export async function syncLeavesFromApi() {
-  if (!hasBackendSession()) return loadLeaveRequests();
-  const [res, balanceResponse] = await Promise.all([
-    apiClient.get("/v1/leaves"),
-    apiClient.get("/v1/leaves/balances")
-  ]);
-  if (!Array.isArray(res?.data)) {
-    throw new Error("Leave API returned an invalid response.");
->>>>>>> fa47073 (chnages leaves front end and backend)
   }
-  const mapped = res.data.map(mapBackendLeave);
-  saveLeaveRequests(mapped);
-  if (balanceResponse?.employeeId && balanceResponse.data) {
-    saveBackendBalance(balanceResponse.employeeId, balanceResponse.data);
-  }
-  return mapped;
 }
 
 function mapBackendLeave(row) {
@@ -382,9 +349,6 @@ export function getSpecificLeaveTypeBalance(employeeId, leaveType = "Casual Leav
 // ------------------- LEAVE REQUESTS STORE -------------------
 
 export function loadLeaveRequests() {
-<<<<<<< HEAD
-  const backend = hasBackendSession();
-=======
   if (hasBackendSession()) {
     const token = getStoredToken();
     if (backendLeaveCacheToken !== token) {
@@ -393,30 +357,17 @@ export function loadLeaveRequests() {
     }
     return backendLeaveCache ? [...backendLeaveCache] : [];
   }
->>>>>>> fa47073 (chnages leaves front end and backend)
   try {
     const raw = localStorage.getItem(LEAVE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-<<<<<<< HEAD
-      if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
-=======
       if (Array.isArray(parsed)) {
->>>>>>> fa47073 (chnages leaves front end and backend)
         return parsed;
       }
     }
   } catch (e) {
     console.error("Error loading leave requests:", e);
   }
-
-<<<<<<< HEAD
-  if (backend) {
-    return [];
-  }
-=======
-  if (hasBackendSession()) return [];
->>>>>>> fa47073 (chnages leaves front end and backend)
 
   try {
     localStorage.setItem(LEAVE_STORAGE_KEY, JSON.stringify(INITIAL_LEAVE_REQUESTS));

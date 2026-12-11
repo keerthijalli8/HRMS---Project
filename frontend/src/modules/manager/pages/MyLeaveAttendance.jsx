@@ -1,11 +1,7 @@
-<<<<<<< HEAD
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
-=======
-import React, { useEffect, useState, useMemo } from 'react';
->>>>>>> fa47073 (chnages leaves front end and backend)
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import Drawer from '../components/Drawer';
@@ -21,10 +17,7 @@ import RegularisationDrawer from '../components/attendance/RegularisationDrawer.
 import { useAttendance } from '../context/AttendanceContext';
 import { evaluateDay, formatLiveTimer } from '../utils/attendanceEngine';
 import { downloadCSV } from '../utils/exportUtils';
-import {
-  hasBackendSession,
-  leaveService,
-} from '../../employee/services/leaveService.js';
+import { leaveService } from '../../employee/services/leaveService.js';
 import {
   toManagerLeaveBalances,
   toManagerLeaveRequest,
@@ -125,8 +118,16 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
     attendanceRules,
   } = useAttendance();
 
-<<<<<<< HEAD
   const [managerLeaves, setManagerLeaves] = useState(() => (hasBackendSession() ? [] : INITIAL_MANAGER_LEAVES));
+  const [managerBalances, setManagerBalances] = useState(() =>
+    hasBackendSession()
+      ? null
+      : {
+          earned: { remaining: 14, total: 18, used: 4 },
+          casual: { remaining: 6, total: 12, used: 6 },
+          sick: { remaining: 8, total: 10, used: 2 },
+        }
+  );
 
   useEffect(() => {
     if (!hasBackendSession()) return undefined;
@@ -165,20 +166,6 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
       unsub();
     };
   }, [authUser?.employeeId, authUser?.employee_id, authUser?.id]);
-=======
-  const [managerLeaves, setManagerLeaves] = useState(() =>
-    hasBackendSession() ? [] : INITIAL_MANAGER_LEAVES
-  );
-  const [managerBalances, setManagerBalances] = useState(() =>
-    hasBackendSession()
-      ? null
-      : {
-          earned: { remaining: 14, total: 18, used: 4 },
-          casual: { remaining: 6, total: 12, used: 6 },
-          sick: { remaining: 8, total: 10, used: 2 },
-        }
-  );
->>>>>>> fa47073 (chnages leaves front end and backend)
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [isApplyDrawerOpen, setIsApplyDrawerOpen] = useState(false);
 

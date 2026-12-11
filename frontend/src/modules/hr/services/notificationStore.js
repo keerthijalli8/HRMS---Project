@@ -4,16 +4,11 @@
    * Persisted in localStorage (hrms_notifications_v1).
    */
 
-<<<<<<< HEAD
 import { apiClient, hasBackendSession } from '../../../api/index.js';
-=======
-  import { apiClient, getStoredToken } from '../../../api/index.js';
->>>>>>> fa47073 (chnages leaves front end and backend)
 
   const STORAGE_KEY = "hrms_notifications_v1";
   const EVENT_NAME = "hrms_notifications_updated";
 
-<<<<<<< HEAD
 export async function syncNotificationsFromApi() {
   if (!hasBackendSession()) return loadAllNotifications();
   try {
@@ -36,56 +31,9 @@ export async function syncNotificationsFromApi() {
   } catch (e) {
     console.warn("Unable to sync HR notifications from PostgreSQL:", e);
     return loadAllNotifications();
-=======
-  function hasBackendSession() {
-    const token = getStoredToken();
-    return Boolean(token && !token.startsWith("hrms-test-only:"));
->>>>>>> fa47073 (chnages leaves front end and backend)
   }
+}
 
-  export async function syncNotificationsFromApi() {
-    if (!hasBackendSession()) return loadAllNotifications();
-    try {
-      const res = await apiClient.get("/v1/notifications");
-      const rows = Array.isArray(res?.data) ? res.data : [];
-      if (!rows.length) return loadAllNotifications();
-      const mapped = rows.map((n) => ({
-        id: n.id,
-        icon: n.icon || "bell",
-        title: n.title,
-        desc: n.message || n.desc || "",
-        time: (n.createdAt || "").slice(0, 10) || "Just now",
-        timestamp: Date.parse(n.createdAt) || Date.now(),
-        unread: !n.isRead,
-        targetEmployeeId: n.employeeId || "all",
-        type: n.category || "system",
-        taskId: n.meta?.taskId,
-      }));
-      saveAllNotifications(mapped);
-      return mapped;
-    } catch (e) {
-      console.warn("Unable to sync HR notifications from PostgreSQL:", e);
-      return loadAllNotifications();
-    }
-  }
-
-<<<<<<< HEAD
-export function loadAllNotifications() {
-  const backend = hasBackendSession();
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      if (backend) return [];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_NOTIFICATIONS));
-      return INITIAL_NOTIFICATIONS;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed;
-    return backend ? [] : INITIAL_NOTIFICATIONS;
-  } catch (e) {
-    console.warn("Failed to load notifications from storage", e);
-    return backend ? [] : INITIAL_NOTIFICATIONS;
-=======
   const INITIAL_NOTIFICATIONS = [
     {
       id: "NOTIF-101",
@@ -158,22 +106,23 @@ export function loadAllNotifications() {
     }
   ];
 
-  export function loadAllNotifications() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_NOTIFICATIONS));
-        return INITIAL_NOTIFICATIONS;
-      }
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-      return INITIAL_NOTIFICATIONS;
-    } catch (e) {
-      console.warn("Failed to load notifications from storage", e);
+export function loadAllNotifications() {
+  const backend = hasBackendSession();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      if (backend) return [];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_NOTIFICATIONS));
       return INITIAL_NOTIFICATIONS;
     }
->>>>>>> fa47073 (chnages leaves front end and backend)
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed;
+    return backend ? [] : INITIAL_NOTIFICATIONS;
+  } catch (e) {
+    console.warn("Failed to load notifications from storage", e);
+    return backend ? [] : INITIAL_NOTIFICATIONS;
   }
+}
 
   export function saveAllNotifications(notifications) {
     try {

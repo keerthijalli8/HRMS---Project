@@ -9,12 +9,14 @@ from typing import Any
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, authenticate, require_roles, today_ist
 from app.models.core import (
     CompanyLicense,
+    Organization,
     PlatformModule,
     SubscriptionPlan,
     SubscriptionRequest,
@@ -41,6 +43,7 @@ class PlanUpsert(BaseModel):
 class LicenseCreate(BaseModel):
     licenseKey: str | None = None
     tenantId: str | None = None
+    organizationId: str | None = None
     company: str = Field(..., min_length=1)
     planName: str = "Starter"
     status: str = "Active"
@@ -99,6 +102,7 @@ def _serialize_license(lic: CompanyLicense) -> dict[str, Any]:
         "key": lic.license_key,
         "licenseKey": lic.license_key,
         "tenantId": lic.tenant_id,
+        "organizationId": lic.organization_id,
         "company": lic.company,
         "planName": lic.plan_name,
         "status": lic.status,
@@ -236,20 +240,87 @@ def create_license(
     _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ):
+    if not payload.tenantId:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "A tenant is required to generate a license.")
+
+    tenant = db.scalars(
+        select(TenantRecord)
+        .where(TenantRecord.id == payload.tenantId)
+        .with_for_update()
+    ).first()
+    if not tenant:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+
+    existing = db.scalars(
+        select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
+    ).first()
+    if existing:
+        raise AppError(status.HTTP_409_CONFLICT, "This tenant already has a license.")
+
+    organization = db.scalars(
+        select(Organization).where(Organization.tenant_id == tenant.id)
+    ).first()
+    if payload.organizationId:
+        requested_organization = db.get(Organization, payload.organizationId)
+        organization_matches = requested_organization and (
+            requested_organization.tenant_id == tenant.id
+            or (
+                requested_organization.tenant_id is None
+                and (
+                    requested_organization.name.strip().lower() == tenant.name.strip().lower()
+                    or (
+                        tenant.domain
+                        and requested_organization.domain
+                        and requested_organization.domain.strip().lower() == tenant.domain.strip().lower()
+                    )
+                )
+            )
+        )
+        organization = requested_organization if organization_matches else None
+    elif not organization:
+        organization = db.scalars(
+            select(Organization).where(
+                func.lower(Organization.name) == tenant.name.strip().lower(),
+                Organization.tenant_id.is_(None),
+            )
+        ).first()
+    if organization and organization.tenant_id is None:
+        organization.tenant_id = tenant.id
+    if not organization:
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            "The tenant is not linked to the requested organization.",
+        )
+
+    plan_name = payload.planName.strip() or "Starter"
+    plan = db.scalars(
+        select(SubscriptionPlan).where(func.lower(SubscriptionPlan.name) == plan_name.lower())
+    ).first()
+    if not plan or plan.status.strip().lower() != "active":
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Select an active subscription plan.")
+
     key = (payload.licenseKey or f"TMHR-{secrets.token_hex(2)}-{secrets.token_hex(2)}-{secrets.token_hex(2)}-{secrets.token_hex(2)}").strip().upper()
+    if db.scalar(select(CompanyLicense.id).where(func.upper(CompanyLicense.license_key) == key)):
+        raise AppError(status.HTTP_409_CONFLICT, "The license key is already in use.")
+
     lic = CompanyLicense(
         id=f"LIC_{secrets.token_hex(4)}",
         license_key=key,
-        tenant_id=payload.tenantId,
-        company=payload.company.strip(),
-        plan_name=payload.planName.strip() or "Starter",
+        tenant_id=tenant.id,
+        organization_id=organization.id,
+        company=tenant.name,
+        plan_name=plan.name,
         status=payload.status.strip() or "Active",
         issued_at=payload.issuedAt or today_ist(),
         expires_at=payload.expiresAt,
         meta_json=json.dumps(payload.meta or {}),
     )
     db.add(lic)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(status.HTTP_409_CONFLICT, "A license was already generated for this tenant.") from exc
     return {"success": True, "id": lic.id, "data": _serialize_license(lic)}
 
 
