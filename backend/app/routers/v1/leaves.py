@@ -17,12 +17,14 @@ from app.core.database import get_db
 from app.core.security import (
     AppError,
     CurrentUser,
+    HR_ROLES,
     authenticate,
     get_leave_accessible_employee_ids,
     is_valid_iso_date,
+    require_hr,
     require_leadership,
     require_verified_tenant_context,
-)
+) 
 from app.models.core import (
     Employee,
     LeaveRequest,
@@ -390,13 +392,11 @@ def apply_leave(
         status="Pending",
     )
     db.add(leave)
-<<<<<<< HEAD
-    db.commit()
-    emp = db.get(Employee, target_emp)
-=======
 
-    emp = db.get(Employee, user.employee_id)
-    employee_name = emp.name if emp else user.employee_id
+
+    emp = db.get(Employee, target_emp)
+    employee_name = emp.name if emp else target_emp
+
     _notify_leave_applicants(
         db,
         tenant_id=user.tenant_id,
@@ -405,7 +405,6 @@ def apply_leave(
     )
 
     db.commit()
->>>>>>> fa47073 (chnages leaves front end and backend)
     return {
         "success": True,
         "id": leave.id,
