@@ -2,23 +2,41 @@
 
 from __future__ import annotations
 
+import json
+import hashlib
+import logging
 import secrets
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-import json
-import uuid
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, LEADERSHIP_ROLES, authenticate, is_valid_iso_date, require_hr, require_leadership
-from app.models.core import Employee, LeaveRequest, NotificationItem
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    authenticate,
+    get_leave_accessible_employee_ids,
+    is_valid_iso_date,
+    require_leadership,
+    require_verified_tenant_context,
+)
+from app.models.core import (
+    Employee,
+    LeaveRequest,
+    NotificationItem,
+    Organization,
+    TenantRecord,
+    UserAccount,
+)
 
 router = APIRouter(prefix="/leaves", tags=["Leaves"])
 
 DEFAULT_QUOTAS = {"casual": 12.0, "sick": 10.0, "earned": 15.0}
+LEAVE_NOTIFICATION_ROLES = {"ADMIN", "HR", "HR_ADMIN"}
+logger = logging.getLogger(__name__)
 
 
 class LeaveApplyPayload(BaseModel):
@@ -102,6 +120,155 @@ def _calculate_balances(db: Session, employee_id: str) -> dict:
     }
 
 
+def _leave_notification_recipients(
+    db: Session,
+    tenant_id: str | None,
+    leave_id: str,
+) -> list[str]:
+    if not tenant_id:
+        logger.warning(
+            "Leave request %s was created without notification: authenticated employee has no tenant context.",
+            leave_id,
+        )
+        return []
+
+    employee_role = func.upper(func.trim(Employee.role))
+    account_role = func.upper(func.trim(UserAccount.role))
+    stmt = (
+        select(Employee, UserAccount, Organization, TenantRecord)
+        .join(UserAccount, UserAccount.employee_id == Employee.id)
+        .join(Organization, Employee.organization_id == Organization.id)
+        .join(TenantRecord, Organization.tenant_id == TenantRecord.id)
+        .where(
+            Employee.is_active == 1,
+            UserAccount.is_locked == 0,
+            employee_role.in_(LEAVE_NOTIFICATION_ROLES),
+            account_role == employee_role,
+            Organization.tenant_id == tenant_id,
+            func.lower(func.trim(Organization.status)) == "active",
+            func.lower(func.trim(TenantRecord.status)) == "active",
+        )
+    )
+
+    recipients = []
+    for employee, account, organization, tenant in db.execute(stmt).all():
+        role = (employee.role or "").strip().upper()
+        if (
+            int(employee.is_active) != 1
+            or role not in LEAVE_NOTIFICATION_ROLES
+            or account is None
+            or int(account.is_locked) != 0
+            or (account.role or "").strip().upper() != role
+            or account.employee_id != employee.id
+            or organization is None
+            or organization.tenant_id != tenant_id
+            or (organization.status or "").strip().lower() != "active"
+            or tenant is None
+            or tenant.id != tenant_id
+            or (tenant.status or "").strip().lower() != "active"
+        ):
+            continue
+        recipients.append(employee.id)
+
+    if not recipients:
+        logger.warning(
+            "Leave request %s was created without notification: no active HR, HR_ADMIN, or ADMIN employee "
+            "has a verified link to the authenticated tenant.",
+            leave_id,
+        )
+    return recipients
+
+
+def _add_leave_notification_once(
+    db: Session,
+    *,
+    leave_id: str,
+    recipient_id: str,
+    event: str,
+    title: str,
+    message: str,
+    icon: str,
+    meta: dict,
+) -> None:
+    notification_id = "NOTIF_" + hashlib.sha256(
+        f"{leave_id}:{recipient_id}:{event}".encode("utf-8")
+    ).hexdigest()[:32]
+    if db.get(NotificationItem, notification_id):
+        return
+    db.add(
+        NotificationItem(
+            id=notification_id,
+            employee_id=recipient_id,
+            category="leave",
+            icon=icon,
+            title=title,
+            message=message,
+            is_read=False,
+            meta_json=json.dumps(meta),
+        )
+    )
+
+
+def _notify_leave_applicants(
+    db: Session,
+    *,
+    tenant_id: str | None,
+    leave: LeaveRequest,
+    employee_name: str,
+) -> None:
+    message = (
+        f"{employee_name} submitted a {leave.leave_type} request "
+        f"from {leave.start_date} to {leave.end_date}."
+    )
+    for recipient_id in _leave_notification_recipients(db, tenant_id, leave.id):
+        _add_leave_notification_once(
+            db,
+            leave_id=leave.id,
+            recipient_id=recipient_id,
+            event="submitted",
+            title=f"New Leave Request: {employee_name}",
+            message=message,
+            icon="calendar",
+            meta={
+                "leaveId": leave.id,
+                "leaveType": leave.leave_type,
+                "employeeId": leave.employee_id,
+                "tenantId": tenant_id,
+            },
+        )
+
+
+def _notify_leave_decision(
+    db: Session,
+    *,
+    leave: LeaveRequest,
+    status_value: str,
+    reviewer_id: str,
+    reviewer_name: str,
+    tenant_id: str,
+) -> None:
+    _add_leave_notification_once(
+        db,
+        leave_id=leave.id,
+        recipient_id=leave.employee_id,
+        event=status_value.casefold(),
+        icon="check-circle" if status_value == "Approved" else "x-circle",
+        title=f"Leave Request {status_value}",
+        message=(
+            f"Your {leave.leave_type} ({leave.start_date} to {leave.end_date}) "
+            f"was {status_value.lower()} by {reviewer_name}."
+        ),
+        meta={
+            "leaveId": leave.id,
+            "leaveType": leave.leave_type,
+            "status": status_value,
+            "reviewedBy": reviewer_id,
+            "reviewedByName": reviewer_name,
+            "tenantId": tenant_id,
+        },
+    )
+
+
 @router.get("")
 def list_leaves(
     employeeId: str | None = Query(default=None),
@@ -109,12 +276,28 @@ def list_leaves(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    role = (user.role or "").strip().upper()
+    requested_employee_id = (employeeId or "").strip()
+    if requested_employee_id and role in {
+        "SUPER_ADMIN",
+        "ADMIN",
+        "HR",
+        "HR_ADMIN",
+        "MANAGER",
+        "TEAM_LEAD",
+    } and employee_ids is not None:
+        employee_ids = (
+            [requested_employee_id]
+            if requested_employee_id in employee_ids
+            else []
+        )
+
     stmt = select(LeaveRequest, Employee).outerjoin(Employee, LeaveRequest.employee_id == Employee.id)
-    if user.role.upper() in LEADERSHIP_ROLES:
-        if employeeId:
-            stmt = stmt.where(LeaveRequest.employee_id == employeeId.strip())
-    else:
-        stmt = stmt.where(LeaveRequest.employee_id == user.employee_id)
+    if employee_ids is not None:
+        stmt = stmt.where(LeaveRequest.employee_id.in_(employee_ids))
+    elif requested_employee_id:
+        stmt = stmt.where(LeaveRequest.employee_id == requested_employee_id)
 
     if statusFilter:
         stmt = stmt.where(LeaveRequest.status == statusFilter.strip())
@@ -130,7 +313,26 @@ def get_leave_balances(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    target_emp = employeeId.strip() if (employeeId and user.role.upper() in HR_ROLES) else user.employee_id
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    role = (user.role or "").strip().upper()
+    requested_employee_id = (employeeId or "").strip()
+    can_select_other_employee = role in {
+        "SUPER_ADMIN",
+        "ADMIN",
+        "HR",
+        "HR_ADMIN",
+        "MANAGER",
+        "TEAM_LEAD",
+    }
+    target_emp = (
+        requested_employee_id
+        if requested_employee_id and can_select_other_employee
+        else user.employee_id
+    )
+    if employee_ids is not None and target_emp not in employee_ids:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee leave balance not found.")
+    if not db.get(Employee, target_emp):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee leave balance not found.")
     return {"success": True, "employeeId": target_emp, "data": _calculate_balances(db, target_emp)}
 
 
@@ -140,6 +342,7 @@ def apply_leave(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    require_verified_tenant_context(db, user)
     if not is_valid_iso_date(payload.startDate) or not is_valid_iso_date(payload.endDate):
         raise AppError(status.HTTP_400_BAD_REQUEST, "startDate and endDate must be YYYY-MM-DD.")
     if payload.endDate < payload.startDate:
@@ -150,6 +353,14 @@ def apply_leave(
     days = float(payload.days) if payload.days is not None else float((d2 - d1).days + 1)
     if days <= 0:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Leave days must be positive.")
+    balance = _calculate_balances(db, user.employee_id)
+    available = float(balance[_bucket_for_type(payload.leaveType)]["available"])
+    if days > available:
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            f"Requested leave exceeds the available balance ({available} days available).",
+            {"code": "INSUFFICIENT_LEAVE_BALANCE"},
+        )
 
     target_emp = (
         payload.employeeId.strip()
@@ -179,8 +390,22 @@ def apply_leave(
         status="Pending",
     )
     db.add(leave)
+<<<<<<< HEAD
     db.commit()
     emp = db.get(Employee, target_emp)
+=======
+
+    emp = db.get(Employee, user.employee_id)
+    employee_name = emp.name if emp else user.employee_id
+    _notify_leave_applicants(
+        db,
+        tenant_id=user.tenant_id,
+        leave=leave,
+        employee_name=employee_name,
+    )
+
+    db.commit()
+>>>>>>> fa47073 (chnages leaves front end and backend)
     return {
         "success": True,
         "id": leave.id,
@@ -196,36 +421,58 @@ def review_leave(
     user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
-    leave = db.get(LeaveRequest, leave_id)
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    stmt = select(LeaveRequest).where(LeaveRequest.id == leave_id)
+    if employee_ids is not None:
+        stmt = stmt.where(LeaveRequest.employee_id.in_(employee_ids))
+    leave = db.scalars(stmt).first()
     if not leave:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    if leave.employee_id == user.employee_id:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "You cannot review your own leave request.",
+            {"code": "SELF_REVIEW_FORBIDDEN"},
+        )
     next_status = payload.status.strip().title()
-    if next_status not in {"Approved", "Rejected"}:
-        raise AppError(status.HTTP_400_BAD_REQUEST, "status must be Approved or Rejected.")
+    if next_status not in {"Approved", "Rejected", "Revoked"}:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "status must be Approved, Rejected, or Revoked.")
+    if leave.status == next_status and leave.reviewed_by == user.employee_id:
+        emp = db.get(Employee, leave.employee_id)
+        reviewer = db.get(Employee, user.employee_id)
+        serialized = _serialize_leave(leave, emp.name if emp else None, emp.department if emp else None)
+        serialized["reviewedByName"] = reviewer.name if reviewer else user.employee_id
+        return {
+            "success": True,
+            "id": leave.id,
+            "data": serialized,
+            "balances": _calculate_balances(db, leave.employee_id),
+        }
+    role = (user.role or "").strip().upper()
+    if next_status == "Revoked":
+        if role not in {"SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN"}:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Only HR/Admin can revoke approved leave.")
+        if leave.status != "Approved":
+            raise AppError(status.HTTP_409_CONFLICT, "Only approved leave requests can be revoked.")
+        if len((payload.comment or "").strip()) < 5:
+            raise AppError(status.HTTP_400_BAD_REQUEST, "A revocation reason is required (minimum 5 characters).")
+    elif leave.status != "Pending":
+        raise AppError(status.HTTP_409_CONFLICT, "Leave request has already been reviewed.")
 
     leave.status = next_status
     leave.reviewed_by = user.employee_id
-    leave.review_comment = payload.comment
+    leave.review_comment = (payload.comment or "").strip() or None
 
     reviewer = db.get(Employee, user.employee_id)
     reviewer_name = reviewer.name if reviewer else (user.employee_id or "Manager")
-    notif = NotificationItem(
-        id=f"NOTIF_{uuid.uuid4().hex[:8]}",
-        employee_id=leave.employee_id,
-        category="leave",
-        icon="check-circle" if next_status == "Approved" else "x-circle",
-        title=f"Leave Request {next_status}",
-        message=f"Your {leave.leave_type} ({leave.start_date} to {leave.end_date}) was {next_status.lower()} by {reviewer_name}.",
-        is_read=False,
-        meta_json=json.dumps({
-            "leaveId": leave.id,
-            "leaveType": leave.leave_type,
-            "status": next_status,
-            "reviewedBy": user.employee_id,
-            "reviewedByName": reviewer_name,
-        }),
+    _notify_leave_decision(
+        db,
+        leave=leave,
+        status_value=next_status,
+        reviewer_id=user.employee_id,
+        reviewer_name=reviewer_name,
+        tenant_id=user.tenant_id,
     )
-    db.add(notif)
     db.commit()
     emp = db.get(Employee, leave.employee_id)
     serialized = _serialize_leave(leave, emp.name if emp else None, emp.department if emp else None)
@@ -244,15 +491,47 @@ def withdraw_leave(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    leave = db.get(LeaveRequest, leave_id)
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    stmt = select(LeaveRequest).where(LeaveRequest.id == leave_id)
+    if employee_ids is not None:
+        stmt = stmt.where(LeaveRequest.employee_id.in_(employee_ids))
+    leave = db.scalars(stmt).first()
     if not leave:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
-    if leave.employee_id != user.employee_id and user.role.upper() not in HR_ROLES:
-        raise AppError(status.HTTP_403_FORBIDDEN, "You can only withdraw your own leave requests.")
+    if leave.status == "Withdrawn" and leave.reviewed_by == user.employee_id:
+        return {
+            "success": True,
+            "id": leave.id,
+            "status": leave.status,
+            "balances": _calculate_balances(db, leave.employee_id),
+        }
     if leave.status != "Pending":
         raise AppError(status.HTTP_400_BAD_REQUEST, "Only Pending leave requests can be withdrawn.")
 
     leave.status = "Withdrawn"
+    leave.reviewed_by = user.employee_id
+    employee = db.get(Employee, leave.employee_id)
+    employee_name = employee.name if employee else leave.employee_id
+    message = (
+        f"{employee_name} withdrew a {leave.leave_type} request "
+        f"for {leave.start_date} to {leave.end_date}."
+    )
+    for recipient_id in _leave_notification_recipients(db, user.tenant_id, leave.id):
+        _add_leave_notification_once(
+            db,
+            leave_id=leave.id,
+            recipient_id=recipient_id,
+            event="withdrawn",
+            title=f"Leave Request Withdrawn: {employee_name}",
+            message=message,
+            icon="x-circle",
+            meta={
+                "leaveId": leave.id,
+                "leaveType": leave.leave_type,
+                "employeeId": leave.employee_id,
+                "status": "Withdrawn",
+            },
+        )
     db.commit()
     return {
         "success": True,

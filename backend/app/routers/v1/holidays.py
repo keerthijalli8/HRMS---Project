@@ -12,7 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, authenticate, is_valid_iso_date, require_hr
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    authenticate,
+    is_valid_iso_date,
+    require_hr,
+    require_verified_tenant_context,
+)
 from app.models.core import Holiday, NotificationItem
 
 router = APIRouter(prefix="/holidays", tags=["Holidays"])
@@ -50,9 +57,10 @@ def list_holidays(_user: CurrentUser = Depends(authenticate), db: Session = Depe
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_holiday(
     payload: HolidayCreate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     if not is_valid_iso_date(payload.holidayDate):
         raise AppError(status.HTTP_400_BAD_REQUEST, "holidayDate must be YYYY-MM-DD.")
     holiday = Holiday(
@@ -76,6 +84,7 @@ def create_holiday(
                 "holidayId": holiday.id,
                 "holidayDate": holiday.holiday_date,
                 "category": holiday.category,
+                "tenantId": tenant_id,
             }),
         )
     )

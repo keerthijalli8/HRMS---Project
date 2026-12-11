@@ -5,12 +5,13 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import cast
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -24,6 +25,7 @@ os.environ["NODE_ENV"] = "test"
 
 from app.core.config import normalize_database_url, settings  # noqa: E402
 from app.core.database import Base, engine as default_engine, get_db, init_db  # noqa: E402
+from app.core.security import CurrentUser  # noqa: E402
 from app.db.seed import seed_database  # noqa: E402
 from app.main import create_app  # noqa: E402
 
@@ -1158,3 +1160,1507 @@ def test_employee_role_validation_and_user_sync(client: TestClient):
     hr_admin_h = {"Authorization": f"Bearer {_make_token('HR-1002', 'hr@company.in', 'HR_ADMIN', 'usr-hr-2')}"}
     assert client.get("/api/v1/employees", headers=hr_admin_h).status_code == 200
     assert client.get("/api/v1/announcements", headers=hr_admin_h).status_code == 200
+
+
+class _AuthScalars:
+    def __init__(self, value):
+        self.value = value
+
+    def first(self):
+        return self.value
+
+
+class _AuthSession:
+    def __init__(self, account, employee, organization=None, tenant=None):
+        from app.models.core import Employee, Organization, TenantRecord, UserAccount
+
+        self.account = account
+        self.employee = employee
+        self.organization = organization
+        self.tenant = tenant
+        self.models = {
+            Employee: employee,
+            Organization: organization,
+            TenantRecord: tenant,
+            UserAccount: account,
+        }
+
+    def get(self, model, identity):
+        record = self.models.get(model)
+        return record if record is not None and record.id == identity else None
+
+    def scalars(self, statement):
+        from app.models.core import Employee, UserAccount
+
+        model = statement.column_descriptions[0]["entity"]
+        if model is UserAccount:
+            return _AuthScalars(self.account)
+        if model is Employee:
+            return _AuthScalars(self.employee)
+        return _AuthScalars(None)
+
+
+def _make_auth_session(
+    role="EMPLOYEE",
+    organization_id="org-auth-test",
+    tenant_id="tenant-auth-test",
+    organization_status="ACTIVE",
+    tenant_status="Active",
+    is_locked=0,
+):
+    from app.models.core import Employee, Organization, TenantRecord, UserAccount
+
+    employee = Employee(
+        id="EMP-AUTH-TEST",
+        name="Auth Test",
+        work_email="auth-test@example.test",
+        department="Engineering",
+        designation="Engineer",
+        role=role,
+        is_active=1,
+        organization_id=organization_id,
+    )
+    account = UserAccount(
+        id="USR-AUTH-TEST",
+        employee_id=employee.id,
+        email="auth-test@example.test",
+        password_hash="salt:hash",
+        role=role,
+        is_locked=is_locked,
+    )
+    organization = (
+        Organization(
+            id=organization_id,
+            name="Auth Test Organization",
+            tagline="",
+            tenant_id=tenant_id,
+            status=organization_status,
+        )
+        if organization_id
+        else None
+    )
+    tenant = (
+        TenantRecord(id=tenant_id, name="Auth Test Tenant", status=tenant_status)
+        if tenant_id
+        else None
+    )
+    return _AuthSession(account, employee, organization, tenant), account
+
+
+def _patch_auth_access_status(monkeypatch):
+    from app.core import security
+    from app.routers.v1 import auth as auth_router
+
+    def active_access(db, employee_id):
+        assert db is not None
+        return {
+            "employeeId": employee_id,
+            "status": "ACTIVE",
+            "canLogin": True,
+            "canCheckIn": True,
+            "canCheckOut": True,
+        }
+
+    def verify_password(password, stored_hash):
+        return bool(password and stored_hash)
+
+    monkeypatch.setattr(security, "get_employee_access_status", active_access)
+    monkeypatch.setattr(auth_router, "get_employee_access_status", active_access)
+    monkeypatch.setattr(auth_router, "verify_pbkdf2_password", verify_password)
+
+
+def _authenticate_test_account(session, account):
+    from fastapi.security import HTTPAuthorizationCredentials
+
+    from app.core.security import authenticate, issue_access_token
+
+    token = issue_access_token(account.id, account.employee_id, account.email, account.role)
+    return authenticate(HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), session)
+
+
+def _login_test_account(session, account):
+    from app.routers.v1 import auth as auth_router
+
+    return auth_router.swagger_login(
+        auth_router.LoginRequest(identifier=account.email, password="pass"),
+        session,
+    )
+
+
+def test_phase1_authentication_resolves_valid_tenant_context(monkeypatch):
+    _patch_auth_access_status(monkeypatch)
+    session, account = _make_auth_session()
+
+    user = _authenticate_test_account(session, account)
+    assert user.organization_id == "org-auth-test"
+    assert user.tenant_id == "tenant-auth-test"
+    assert user.organization_status == "ACTIVE"
+    assert user.tenant_status == "Active"
+
+    login = _login_test_account(session, account)
+    assert set(login) == {"success", "accessToken", "tokenType", "user"}
+    assert set(login["user"]) == {"id", "employeeId", "email", "role"}
+
+
+def test_phase1_authentication_allows_employee_without_organization(monkeypatch):
+    from app.core.security import AppError, require_tenant_context
+
+    _patch_auth_access_status(monkeypatch)
+    session, account = _make_auth_session(organization_id=None, tenant_id=None)
+
+    user = _authenticate_test_account(session, account)
+    assert user.organization_id is None
+    assert user.tenant_id is None
+    assert user.organization_status is None
+    assert user.tenant_status is None
+    assert _login_test_account(session, account)["success"] is True
+    with pytest.raises(AppError) as error:
+        require_tenant_context(user)
+    assert error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+
+
+def test_phase1_authentication_allows_organization_without_tenant(monkeypatch):
+    _patch_auth_access_status(monkeypatch)
+    session, account = _make_auth_session(tenant_id=None)
+
+    user = _authenticate_test_account(session, account)
+    assert user.organization_id == "org-auth-test"
+    assert user.tenant_id is None
+    assert user.organization_status == "ACTIVE"
+    assert user.tenant_status is None
+    assert _login_test_account(session, account)["success"] is True
+
+
+def test_phase1_authentication_rejects_suspended_tenant_on_login_and_requests(monkeypatch):
+    from app.core.security import AppError
+
+    _patch_auth_access_status(monkeypatch)
+    session, account = _make_auth_session(tenant_status="Suspended")
+
+    with pytest.raises(AppError) as auth_error:
+        _authenticate_test_account(session, account)
+    assert auth_error.value.extra["code"] == "TENANT_INACTIVE"
+
+    with pytest.raises(AppError) as login_error:
+        _login_test_account(session, account)
+    assert login_error.value.extra["code"] == "TENANT_INACTIVE"
+
+
+def test_phase1_authentication_rejects_suspended_organization(monkeypatch):
+    from app.core.security import AppError
+
+    _patch_auth_access_status(monkeypatch)
+    session, account = _make_auth_session(organization_status="SUSPENDED")
+
+    with pytest.raises(AppError) as error:
+        _authenticate_test_account(session, account)
+    assert error.value.extra["code"] == "ORGANIZATION_INACTIVE"
+    with pytest.raises(AppError) as login_error:
+        _login_test_account(session, account)
+    assert login_error.value.extra["code"] == "ORGANIZATION_INACTIVE"
+
+
+def test_phase1_authentication_rejects_locked_account_on_login_and_requests(monkeypatch):
+    from app.core.security import AppError
+
+    _patch_auth_access_status(monkeypatch)
+    session, account = _make_auth_session(is_locked=1)
+
+    with pytest.raises(AppError) as auth_error:
+        _authenticate_test_account(session, account)
+    assert auth_error.value.extra["code"] == "ACCOUNT_LOCKED"
+
+    with pytest.raises(AppError) as login_error:
+        _login_test_account(session, account)
+    assert login_error.value.extra["code"] == "ACCOUNT_LOCKED"
+
+
+def test_phase1_super_admin_authentication_preserves_platform_access(monkeypatch):
+    _patch_auth_access_status(monkeypatch)
+    session, account = _make_auth_session(
+        role="SUPER_ADMIN",
+        organization_status="SUSPENDED",
+        tenant_status="Revoked",
+    )
+
+    user = _authenticate_test_account(session, account)
+    assert user.role == "SUPER_ADMIN"
+    assert user.organization_id == "org-auth-test"
+    assert user.tenant_id == "tenant-auth-test"
+    assert user.organization_status == "SUSPENDED"
+    assert user.tenant_status == "Revoked"
+    assert _login_test_account(session, account)["success"] is True
+
+
+class _EmployeeCrudScalars:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def all(self):
+        return self.rows
+
+    def first(self):
+        return self.rows[0] if self.rows else None
+
+
+class _EmployeeCrudSession:
+    def __init__(self, employees, organizations):
+        self.employees = {employee.id: employee for employee in employees}
+        self.organizations = organizations
+        self.tenant_ids = {organization.tenant_id for organization in organizations.values()}
+        self.added = []
+        self.commit_count = 0
+
+    def get(self, model, identity):
+        from app.models.core import Employee, Organization
+
+        if model is Employee:
+            return self.employees.get(identity)
+        if model is Organization:
+            return self.organizations.get(identity)
+        return None
+
+    def scalars(self, statement):
+        params = statement.compile().params
+        tenant_id = next((value for value in params.values() if value in self.tenant_ids), None)
+        employee_id = next((value for value in params.values() if value in self.employees), None)
+        rows = list(self.employees.values())
+        if tenant_id is not None:
+            rows = [
+                employee
+                for employee in rows
+                if self.organizations[employee.organization_id].tenant_id == tenant_id
+            ]
+        if employee_id is not None:
+            rows = [employee for employee in rows if employee.id == employee_id]
+        return _EmployeeCrudScalars(rows)
+
+    def add(self, record):
+        self.added.append(record)
+        self.employees[record.id] = record
+
+    def commit(self):
+        self.commit_count += 1
+
+    def rollback(self):
+        pass
+
+
+def _employee_crud_case():
+    from types import SimpleNamespace
+
+    from app.models.core import Employee
+
+    organizations = {
+        "ORG-A": SimpleNamespace(id="ORG-A", tenant_id="TEN-A", status="ACTIVE"),
+        "ORG-B": SimpleNamespace(id="ORG-B", tenant_id="TEN-B", status="ACTIVE"),
+    }
+    employees = [
+        Employee(
+            id="A1",
+            name="Employee A1",
+            work_email="a1@example.test",
+            department="Engineering",
+            designation="Engineer",
+            role="EMPLOYEE",
+            is_active=1,
+            organization_id="ORG-A",
+        ),
+        Employee(
+            id="A2",
+            name="Employee A2",
+            work_email="a2@example.test",
+            department="Engineering",
+            designation="Engineer",
+            role="EMPLOYEE",
+            is_active=1,
+            organization_id="ORG-A",
+        ),
+        Employee(
+            id="B1",
+            name="Employee B1",
+            work_email="b1@example.test",
+            department="Engineering",
+            designation="Engineer",
+            role="EMPLOYEE",
+            is_active=1,
+            organization_id="ORG-B",
+        ),
+    ]
+    return _EmployeeCrudSession(employees, organizations)
+
+
+def _employee_crud_db(session: _EmployeeCrudSession) -> Session:
+    return cast(Session, session)
+
+
+def _employee_crud_user(
+    role,
+    organization_id="ORG-A",
+    tenant_id="TEN-A",
+) -> CurrentUser:
+    from app.core.security import CurrentUser
+
+    return CurrentUser(
+        id=f"usr-{role.lower()}",
+        employee_id=f"{role}-TEST",
+        email=f"{role.lower()}@example.test",
+        role=role,
+        account_status="ACTIVE",
+        can_login=True,
+        can_check_in=True,
+        can_check_out=True,
+        suspension=None,
+        organization_id=organization_id,
+        tenant_id=tenant_id,
+        organization_status="ACTIVE" if organization_id else None,
+        tenant_status="Active" if tenant_id else None,
+    )
+
+
+def test_phase2_tenant_a_lists_only_own_employees():
+    from app.routers.v1.employees import list_employees
+
+    response = list_employees(
+        _employee_crud_user("HR"),
+        _employee_crud_db(_employee_crud_case()),
+    )
+    assert [employee["id"] for employee in response["data"]] == ["A1", "A2"]
+    assert response["count"] == 2
+
+
+def test_phase2_tenant_b_lists_only_own_employees():
+    from app.routers.v1.employees import list_employees
+
+    response = list_employees(
+        _employee_crud_user("HR", "ORG-B", "TEN-B"),
+        _employee_crud_db(_employee_crud_case()),
+    )
+    assert [employee["id"] for employee in response["data"]] == ["B1"]
+    assert response["count"] == 1
+
+
+@pytest.mark.parametrize("role", ["ADMIN", "HR", "MANAGER"])
+def test_phase2_tenant_user_cannot_retrieve_other_tenant_employee(role):
+    from app.core.security import AppError
+    from app.routers.v1.employees import get_employee
+
+    with pytest.raises(AppError) as error:
+        get_employee(
+            "B1",
+            _employee_crud_user(role),
+            _employee_crud_db(_employee_crud_case()),
+        )
+    assert error.value.status_code == 404
+    assert error.value.message == "Employee not found."
+
+
+def test_phase2_tenant_a_cannot_update_other_tenant_employee():
+    from app.core.security import AppError
+    from app.routers.v1.employees import EmployeeUpdate, update_employee
+
+    session = _employee_crud_case()
+    with pytest.raises(AppError) as error:
+        update_employee(
+            "B1",
+            EmployeeUpdate(name="Changed"),
+            _employee_crud_user("HR"),
+            _employee_crud_db(session),
+        )
+    assert error.value.status_code == 404
+    assert session.employees["B1"].name == "Employee B1"
+    assert session.commit_count == 0
+
+
+def test_phase2_update_cannot_change_employee_organization():
+    from app.routers.v1.employees import EmployeeUpdate, update_employee
+
+    session = _employee_crud_case()
+    payload = EmployeeUpdate.model_validate(
+        {"name": "Updated A1", "organization_id": "ORG-B"}
+    )
+    update_employee("A1", payload, _employee_crud_user("HR"), _employee_crud_db(session))
+    assert session.employees["A1"].name == "Updated A1"
+    assert session.employees["A1"].organization_id == "ORG-A"
+
+
+def test_phase2_tenant_a_cannot_deactivate_other_tenant_employee():
+    from app.core.security import AppError
+    from app.routers.v1.employees import deactivate_employee
+
+    session = _employee_crud_case()
+    with pytest.raises(AppError) as error:
+        deactivate_employee("B1", _employee_crud_user("HR"), _employee_crud_db(session))
+    assert error.value.status_code == 404
+    assert session.employees["B1"].is_active == 1
+    assert session.commit_count == 0
+
+
+def test_phase2_creation_uses_authenticated_organization_not_client_input():
+    from app.routers.v1.employees import EmployeeCreate, create_employee
+
+    session = _employee_crud_case()
+    payload = EmployeeCreate.model_validate(
+        {
+            "id": "A3",
+            "name": "Employee A3",
+            "workEmail": "a3@example.test",
+            "department": "Engineering",
+            "designation": "Engineer",
+            "organization_id": "ORG-B",
+            "tenant_id": "TEN-B",
+        }
+    )
+    response = create_employee(payload, _employee_crud_user("HR"), _employee_crud_db(session))
+    assert response["id"] == "A3"
+    assert session.employees["A3"].organization_id == "ORG-A"
+    assert session.commit_count == 1
+
+
+@pytest.mark.parametrize(
+    ("status_field", "status_value", "error_code"),
+    [
+        ("organization_status", "Suspended", "ORGANIZATION_INACTIVE"),
+        ("tenant_status", "Suspended", "TENANT_INACTIVE"),
+    ],
+)
+def test_phase2_creation_rejects_inactive_tenant_context(
+    status_field,
+    status_value,
+    error_code,
+):
+    from app.core.security import AppError
+    from app.routers.v1.employees import EmployeeCreate, create_employee
+
+    session = _employee_crud_case()
+    user = _employee_crud_user("SUPER_ADMIN")
+    setattr(user, status_field, status_value)
+    payload = EmployeeCreate(
+        id="A3",
+        name="Employee A3",
+        workEmail="a3@example.test",
+        department="Engineering",
+        designation="Engineer",
+    )
+    with pytest.raises(AppError) as error:
+        create_employee(payload, user, _employee_crud_db(session))
+    assert error.value.extra["code"] == error_code
+    assert session.commit_count == 0
+
+
+def test_phase2_missing_tenant_context_fails_closed():
+    from app.core.security import AppError
+    from app.routers.v1.employees import (
+        EmployeeCreate,
+        EmployeeUpdate,
+        create_employee,
+        deactivate_employee,
+        get_employee,
+        list_employees,
+        update_employee,
+    )
+
+    user = _employee_crud_user("HR", organization_id=None, tenant_id=None)
+    session = _employee_crud_case()
+    with pytest.raises(AppError) as list_error:
+        list_employees(user, _employee_crud_db(session))
+    assert list_error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+
+    for operation in (
+        lambda: get_employee("A1", user, _employee_crud_db(session)),
+        lambda: update_employee(
+            "A1",
+            EmployeeUpdate(name="Changed"),
+            user,
+            _employee_crud_db(session),
+        ),
+        lambda: deactivate_employee("A1", user, _employee_crud_db(session)),
+    ):
+        with pytest.raises(AppError) as operation_error:
+            operation()
+        assert operation_error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+
+    payload = EmployeeCreate(
+        id="A3",
+        name="Employee A3",
+        workEmail="a3@example.test",
+        department="Engineering",
+        designation="Engineer",
+    )
+    with pytest.raises(AppError) as create_error:
+        create_employee(payload, user, _employee_crud_db(session))
+    assert create_error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+
+
+def test_phase2_super_admin_retains_platform_level_employee_access():
+    from app.routers.v1.employees import (
+        EmployeeUpdate,
+        deactivate_employee,
+        get_employee,
+        list_employees,
+        update_employee,
+    )
+
+    session = _employee_crud_case()
+    platform_user = _employee_crud_user(
+        "SUPER_ADMIN",
+        organization_id=None,
+        tenant_id=None,
+    )
+    assert list_employees(platform_user, _employee_crud_db(session))["count"] == 3
+    assert get_employee("B1", platform_user, _employee_crud_db(session))["data"]["id"] == "B1"
+    update_employee(
+        "B1",
+        EmployeeUpdate(name="Platform Update"),
+        platform_user,
+        _employee_crud_db(session),
+    )
+    assert session.employees["B1"].name == "Platform Update"
+    deactivate_employee("B1", platform_user, _employee_crud_db(session))
+    assert session.employees["B1"].is_active == 0
+
+
+class _Phase3CrudSession(_EmployeeCrudSession):
+    def __init__(self):
+        from app.models.core import (
+            ApprovalWorkflow,
+            AttendanceRecord,
+            AttendanceRegularization,
+        )
+
+        base = _employee_crud_case()
+        super().__init__(list(base.employees.values()), base.organizations)
+        self.attendance = [
+            AttendanceRecord(
+                id="ATT-A1",
+                employee_id="A1",
+                work_date="2026-12-01",
+                check_in="09:00 AM",
+                check_out="06:00 PM",
+                work_mode="office",
+                status="Present",
+                location_json="{}",
+            ),
+            AttendanceRecord(
+                id="ATT-B1",
+                employee_id="B1",
+                work_date="2026-12-01",
+                check_in="09:00 AM",
+                check_out="06:00 PM",
+                work_mode="office",
+                status="Present",
+                location_json="{}",
+            ),
+        ]
+        self.regularizations = [
+            AttendanceRegularization(
+                id="REG-A1",
+                employee_id="A1",
+                work_date="2026-12-01",
+                issue_type="Missed punch",
+                reason="Test",
+                status="Pending",
+            ),
+            AttendanceRegularization(
+                id="REG-B1",
+                employee_id="B1",
+                work_date="2026-12-01",
+                issue_type="Missed punch",
+                reason="Test",
+                status="Pending",
+            ),
+        ]
+        self.workflows = {
+            "WF-A": ApprovalWorkflow(
+                id="WF-A",
+                tenant_id="TEN-A",
+                kind="workflows",
+                name="Tenant A",
+                payload_json='{"name":"Tenant A"}',
+            ),
+            "WF-B": ApprovalWorkflow(
+                id="WF-B",
+                tenant_id="TEN-B",
+                kind="workflows",
+                name="Tenant B",
+                payload_json='{"name":"Tenant B"}',
+            ),
+        }
+
+    def add(self, record):
+        from app.models.core import ApprovalWorkflow
+
+        if isinstance(record, ApprovalWorkflow):
+            self.workflows[record.id] = record
+            return
+        super().add(record)
+
+    def _query_rows(self, statement):
+        from app.models.core import (
+            ApprovalWorkflow,
+            AttendanceRecord,
+            AttendanceRegularization,
+            Employee,
+        )
+
+        entity = statement.column_descriptions[0]["entity"]
+        params = statement.compile().params
+        tenant_id = next(
+            (value for value in params.values() if value in self.tenant_ids),
+            None,
+        )
+        employee_id = next(
+            (
+                employee_id
+                for value in params.values()
+                for employee_id in self.employees
+                if str(value).casefold() == employee_id.casefold()
+            ),
+            None,
+        )
+        if entity is Employee:
+            rows = list(self.employees.values())
+            if tenant_id is not None:
+                rows = [
+                    employee
+                    for employee in rows
+                    if self.organizations[employee.organization_id].tenant_id
+                    == tenant_id
+                ]
+            if employee_id is not None:
+                rows = [e for e in rows if e.id == employee_id]
+            return rows
+        if entity is AttendanceRecord:
+            rows = list(self.attendance)
+        elif entity is AttendanceRegularization:
+            rows = list(self.regularizations)
+        elif entity is ApprovalWorkflow:
+            rows = list(self.workflows.values())
+            if tenant_id is not None:
+                rows = [row for row in rows if row.tenant_id == tenant_id]
+            return rows
+        else:
+            return []
+
+        if tenant_id is not None:
+            rows = [
+                row
+                for row in rows
+                if self.organizations[
+                    self.employees[row.employee_id].organization_id
+                ].tenant_id
+                == tenant_id
+            ]
+        if employee_id is not None:
+            rows = [row for row in rows if row.employee_id == employee_id]
+        return rows
+
+    def scalars(self, statement):
+        return _EmployeeCrudScalars(self._query_rows(statement))
+
+    def execute(self, statement):
+        rows = []
+        params = statement.compile().params
+        tenant_id = next(
+            (value for value in params.values() if value in self.tenant_ids),
+            None,
+        )
+        employee_id = next(
+            (
+                employee_id
+                for value in params.values()
+                for employee_id in self.employees
+                if str(value).casefold() == employee_id.casefold()
+            ),
+            None,
+        )
+        work_date = next(
+            (value for value in params.values() if value == "2026-12-01"),
+            None,
+        )
+        for record in self.attendance:
+            employee = self.employees[record.employee_id]
+            if tenant_id and self.organizations[employee.organization_id].tenant_id != tenant_id:
+                continue
+            if employee_id and record.employee_id != employee_id:
+                continue
+            if work_date and record.work_date != work_date:
+                continue
+            rows.append((record, employee))
+        return _EmployeeCrudScalars(rows)
+
+    def get(self, model, identity):
+        from app.models.core import ApprovalWorkflow, AttendanceRegularization
+
+        if model is ApprovalWorkflow:
+            return self.workflows.get(identity)
+        if model is AttendanceRegularization:
+            return next(
+                (record for record in self.regularizations if record.id == identity),
+                None,
+            )
+        return super().get(model, identity)
+
+    def delete(self, record):
+        self.workflows.pop(record.id, None)
+
+
+def _phase3_crud_db(session: _Phase3CrudSession) -> Session:
+    return cast(Session, session)
+
+
+class _JsonRequest:
+    def __init__(self, value):
+        self.value = value
+
+    async def json(self):
+        return self.value
+
+
+def test_phase3_compat_employee_list_is_tenant_scoped():
+    from app.routers.compat_hrms import get_employees
+
+    session = _Phase3CrudSession()
+    result = get_employees(
+        _employee_crud_user("HR"),
+        _phase3_crud_db(session),
+    )
+    assert [row["id"] for row in result["data"]] == ["A1", "A2"]
+
+
+def test_phase3_compat_employee_create_uses_current_user_organization():
+    import asyncio
+
+    from app.routers.compat_hrms import post_employee
+
+    session = _Phase3CrudSession()
+    result = asyncio.run(
+        post_employee(
+            _JsonRequest(
+                {
+                    "id": "A3",
+                    "name": "Employee A3",
+                    "workEmail": "a3@example.test",
+                    "department": "Engineering",
+                    "designation": "Engineer",
+                    "organizationId": "ORG-B",
+                    "tenantId": "TEN-B",
+                }
+            ),
+            _employee_crud_user("HR"),
+            _phase3_crud_db(session),
+        )
+    )
+    assert result["id"] == "A3"
+    assert session.employees["A3"].organization_id == "ORG-A"
+
+
+def test_phase3_compat_employee_access_status_rejects_another_employee():
+    from app.core.security import AppError
+    from app.routers.compat_hrms import employee_access_status
+
+    with pytest.raises(AppError) as error:
+        employee_access_status(
+            "B1",
+            _employee_crud_user("HR"),
+            _phase3_crud_db(_Phase3CrudSession()),
+        )
+    assert error.value.status_code == 403
+
+
+def test_phase3_compat_employee_requires_tenant_context():
+    from app.core.security import AppError
+    from app.routers.compat_hrms import get_employees
+
+    user = _employee_crud_user("HR", organization_id=None, tenant_id=None)
+    with pytest.raises(AppError) as error:
+        get_employees(user, _phase3_crud_db(_Phase3CrudSession()))
+    assert error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+
+
+def test_phase3_attendance_and_regularization_reads_are_tenant_scoped():
+    from app.core.security import AppError
+    from app.routers.v1.attendance import list_attendance, list_regularizations
+
+    session = _Phase3CrudSession()
+    db = _phase3_crud_db(session)
+    user = _employee_crud_user("HR")
+    assert [
+        row["employeeId"]
+        for row in list_attendance(
+            employeeId=None,
+            fromDate=None,
+            toDate=None,
+            user=user,
+            db=db,
+        )["data"]
+    ] == ["A1"]
+    assert [
+        row["employeeId"]
+        for row in list_regularizations(employeeId=None, user=user, db=db)["data"]
+    ] == ["A1"]
+
+    with pytest.raises(AppError) as attendance_error:
+        list_attendance(
+            employeeId="B1",
+            fromDate=None,
+            toDate=None,
+            user=user,
+            db=db,
+        )
+    assert attendance_error.value.status_code == 404
+    with pytest.raises(AppError) as regularization_error:
+        list_regularizations(employeeId="B1", user=user, db=db)
+    assert regularization_error.value.status_code == 404
+
+
+def test_phase3_compat_attendance_is_tenant_scoped():
+    from app.core.security import AppError
+    from app.routers.compat_hrms import get_attendance
+
+    session = _Phase3CrudSession()
+    result = get_attendance(user=_employee_crud_user("HR"), db=_phase3_crud_db(session))
+    assert [row["employee_id"] for row in result["data"]] == ["A1"]
+    with pytest.raises(AppError) as error:
+        get_attendance(
+            employeeId="B1",
+            user=_employee_crud_user("HR"),
+            db=_phase3_crud_db(session),
+        )
+    assert error.value.status_code == 404
+
+
+def test_phase3_regularization_review_cannot_modify_another_tenant():
+    from app.core.security import AppError
+    from app.routers.v1.attendance import RegularizationReview, review_regularization
+
+    session = _Phase3CrudSession()
+    regularization = session.regularizations[1]
+    with pytest.raises(AppError) as error:
+        review_regularization(
+            regularization.id,
+            RegularizationReview(status="Approved"),
+            _employee_crud_user("HR"),
+            _phase3_crud_db(session),
+        )
+    assert error.value.status_code == 404
+    assert regularization.status == "Pending"
+    assert session.commit_count == 0
+
+
+def test_phase3_workflow_tenant_id_is_derived_from_authenticated_user():
+    from app.core.security import AppError
+    from app.routers.v1.admin_ops import (
+        WorkflowUpsert,
+        delete_workflow_record,
+        list_workflows,
+        save_workflow_record,
+    )
+
+    session = _Phase3CrudSession()
+    db = _phase3_crud_db(session)
+    user = _employee_crud_user("ADMIN")
+    result = list_workflows(tenantId="TEN-B", user=user, db=db)
+    assert [row["id"] for row in result["data"]["workflows"]] == ["WF-A"]
+
+    saved = save_workflow_record(
+        WorkflowUpsert(
+            id="WF-A3",
+            tenantId="TEN-B",
+            name="Tenant A new workflow",
+            payload={"name": "Tenant A new workflow"},
+        ),
+        user,
+        db,
+    )
+    assert saved["id"] == "WF-A3"
+    assert session.workflows["WF-A3"].tenant_id == "TEN-A"
+
+    with pytest.raises(AppError) as update_error:
+        save_workflow_record(
+            WorkflowUpsert(
+                id="WF-B",
+                tenantId="TEN-A",
+                name="Attempted overwrite",
+            ),
+            user,
+            db,
+        )
+    assert update_error.value.status_code == 404
+    with pytest.raises(AppError) as delete_error:
+        delete_workflow_record("WF-B", user, db)
+    assert delete_error.value.status_code == 404
+    assert session.workflows["WF-B"].name == "Tenant B"
+
+
+def test_phase3_missing_tenant_context_fails_closed_for_attendance_and_workflows():
+    from app.core.security import AppError
+    from app.routers.v1.admin_ops import list_workflows
+    from app.routers.v1.attendance import list_attendance
+
+    user = _employee_crud_user("ADMIN", organization_id=None, tenant_id=None)
+    db = _phase3_crud_db(_Phase3CrudSession())
+    with pytest.raises(AppError) as attendance_error:
+        list_attendance(user=user, db=db)
+    assert attendance_error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+    with pytest.raises(AppError) as workflow_error:
+        list_workflows(user=user, db=db)
+    assert workflow_error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+
+
+def test_phase3_super_admin_retains_platform_attendance_and_workflow_access():
+    from app.routers.v1.admin_ops import (
+        WorkflowUpsert,
+        delete_workflow_record,
+        list_workflows,
+        save_workflow_record,
+    )
+    from app.routers.v1.attendance import list_attendance
+
+    session = _Phase3CrudSession()
+    db = _phase3_crud_db(session)
+    user = _employee_crud_user("SUPER_ADMIN", organization_id=None, tenant_id=None)
+    assert (
+        list_attendance(
+            employeeId=None,
+            fromDate=None,
+            toDate=None,
+            user=user,
+            db=db,
+        )["count"]
+        == 2
+    )
+    workflows = list_workflows(tenantId="TEN-B", user=user, db=db)
+    assert [row["id"] for row in workflows["data"]["workflows"]] == ["WF-B"]
+    created = save_workflow_record(
+        WorkflowUpsert(
+            id="WF-SA",
+            tenantId="TEN-B",
+            name="Platform workflow",
+        ),
+        user,
+        db,
+    )
+    assert created["id"] == "WF-SA"
+    assert session.workflows["WF-SA"].tenant_id == "TEN-B"
+    assert delete_workflow_record("WF-B", user, db)["success"] is True
+    assert "WF-B" not in session.workflows
+
+
+class _LeaveNotificationRows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def all(self):
+        return self.rows
+
+
+class _LeaveNotificationScalars:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def all(self):
+        return self.rows
+
+    def first(self):
+        return self.rows[0] if self.rows else None
+
+
+class _LeaveNotificationSession:
+    def __init__(self, recipient_rows):
+        from types import SimpleNamespace
+
+        self.recipient_rows = recipient_rows
+        self.recipient_statement = None
+        self.last_scalar_statement = None
+        self.applicant = SimpleNamespace(
+            id="EMPLOYEE-TEST",
+            name="Tenant A Applicant",
+            department="People",
+            organization_id="ORG-A",
+        )
+        self.organization = SimpleNamespace(
+            id="ORG-A",
+            tenant_id="TEN-A",
+            status="ACTIVE",
+        )
+        self.tenant = SimpleNamespace(id="TEN-A", status="Active")
+        self.added = []
+        self.notifications = {}
+        self.commit_count = 0
+
+    def execute(self, statement):
+        self.recipient_statement = statement
+        return _LeaveNotificationRows(self.recipient_rows)
+
+    def scalars(self, statement):
+        self.last_scalar_statement = statement
+        return _LeaveNotificationScalars([])
+
+    def get(self, model, identity):
+        from app.models.core import Employee, NotificationItem, Organization, TenantRecord
+
+        if model is NotificationItem:
+            return self.notifications.get(identity)
+        if model is Employee and identity == self.applicant.id:
+            return self.applicant
+        if model is Organization and identity == self.organization.id:
+            return self.organization
+        if model is TenantRecord and identity == self.tenant.id:
+            return self.tenant
+        return None
+
+    def add(self, record):
+        self.added.append(record)
+        from app.models.core import NotificationItem
+
+        if isinstance(record, NotificationItem):
+            self.notifications[record.id] = record
+
+    def commit(self):
+        self.commit_count += 1
+
+
+def _leave_notification_db(session):
+    return cast(Session, session)
+
+
+def _leave_notification_test_rows():
+    from types import SimpleNamespace
+
+    def recipient(
+        employee_id,
+        role,
+        *,
+        active=1,
+        locked=0,
+        tenant_id="TEN-A",
+        organization_status="ACTIVE",
+        tenant_status="Active",
+        account_role=None,
+        organization_id=None,
+    ):
+        organization_id = organization_id or f"ORG-{employee_id}"
+        employee = SimpleNamespace(
+            id=employee_id,
+            role=role,
+            is_active=active,
+            organization_id=organization_id,
+        )
+        account = SimpleNamespace(
+            employee_id=employee_id,
+            role=account_role or role,
+            is_locked=locked,
+        )
+        organization = SimpleNamespace(
+            id=organization_id,
+            tenant_id=tenant_id,
+            status=organization_status,
+        )
+        tenant = SimpleNamespace(id=tenant_id, status=tenant_status)
+        return employee, account, organization, tenant
+
+    return [
+        recipient("HR-A", "HR"),
+        recipient("HR-ADMIN-A", "HR_ADMIN"),
+        recipient("ADMIN-INACTIVE", "ADMIN", active=0),
+        recipient("HR-LOCKED", "HR", locked=1),
+        recipient("HR-B", "HR", tenant_id="TEN-B"),
+        recipient("SUPER-ADMIN-A", "SUPER_ADMIN"),
+        recipient("HR-SUSPENDED-ORG", "HR", organization_status="SUSPENDED"),
+        recipient("HR-SUSPENDED-TENANT", "HR", tenant_status="Suspended"),
+        recipient("HR-MISMATCHED-ROLE", "HR", account_role="EMPLOYEE"),
+        (
+            SimpleNamespace(
+                id="HR-UNLINKED",
+                role="HR",
+                is_active=1,
+                organization_id=None,
+            ),
+            None,
+            None,
+            None,
+        ),
+    ]
+
+
+def test_leave_notifications_only_target_active_hr_roles_in_authenticated_tenant():
+    from app.routers.v1.leaves import _leave_notification_recipients
+
+    session = _LeaveNotificationSession(_leave_notification_test_rows())
+    recipients = _leave_notification_recipients(
+        _leave_notification_db(session),
+        "TEN-A",
+        "LV-test",
+    )
+
+    assert recipients == ["HR-A", "HR-ADMIN-A"]
+    statement = session.recipient_statement
+    sql = str(statement)
+    params = statement.compile().params
+    assert "core.users" in sql
+    assert "core.organizations.tenant_id" in sql
+    assert "core.tenants.status" in sql
+    assert "core.employees.is_active" in sql
+    assert "core.users.is_locked" in sql
+    assert "TEN-A" in params.values()
+
+
+def test_leave_notification_without_tenant_context_fails_closed(caplog):
+    from app.routers.v1.leaves import _leave_notification_recipients
+
+    session = _LeaveNotificationSession(_leave_notification_test_rows())
+    assert _leave_notification_recipients(
+        _leave_notification_db(session),
+        None,
+        "LV-no-tenant",
+    ) == []
+    assert session.recipient_statement is None
+    assert "has no tenant context" in caplog.text
+
+
+def test_apply_leave_notifies_all_eligible_recipients_and_keeps_leave_creation():
+    from app.models.core import LeaveRequest, NotificationItem
+    from app.routers.v1.leaves import LeaveApplyPayload, apply_leave
+
+    session = _LeaveNotificationSession(
+        [
+            row
+            for row in _leave_notification_test_rows()
+            if row[0].id in {"HR-A", "HR-ADMIN-A"}
+        ]
+    )
+    user = _employee_crud_user("EMPLOYEE", organization_id="ORG-A", tenant_id="TEN-A")
+    response = apply_leave(
+        LeaveApplyPayload.model_validate(
+            {
+                "leaveType": "Casual Leave",
+                "startDate": "2026-07-01",
+                "endDate": "2026-07-01",
+                "reason": "Personal work",
+                "employeeId": "CLIENT-EMPLOYEE",
+                "tenantId": "TEN-B",
+            }
+        ),
+        user,
+        _leave_notification_db(session),
+    )
+
+    leave = next(record for record in session.added if isinstance(record, LeaveRequest))
+    notifications = [
+        record for record in session.added if isinstance(record, NotificationItem)
+    ]
+    assert response["success"] is True
+    assert leave.employee_id == user.employee_id
+    assert session.commit_count == 1
+    assert {item.employee_id for item in notifications} == {"HR-A", "HR-ADMIN-A"}
+    assert all(item.category == "leave" for item in notifications)
+    assert all(item.employee_id != "all" for item in notifications)
+    assert all(user.employee_id in item.meta_json for item in notifications)
+
+
+def test_apply_leave_without_notification_recipients_still_saves_and_logs(caplog):
+    from app.models.core import LeaveRequest, NotificationItem
+    from app.routers.v1.leaves import LeaveApplyPayload, apply_leave
+
+    session = _LeaveNotificationSession([])
+    user = _employee_crud_user("EMPLOYEE", organization_id="ORG-A", tenant_id="TEN-A")
+    response = apply_leave(
+        LeaveApplyPayload(
+            leaveType="Casual Leave",
+            startDate="2026-07-02",
+            endDate="2026-07-02",
+            reason="Personal work",
+        ),
+        user,
+        _leave_notification_db(session),
+    )
+
+    assert response["success"] is True
+    assert any(isinstance(record, LeaveRequest) for record in session.added)
+    assert not any(isinstance(record, NotificationItem) for record in session.added)
+    assert session.commit_count == 1
+    assert "no active HR, HR_ADMIN, or ADMIN employee" in caplog.text
+
+
+def test_leave_notification_retry_does_not_create_duplicates():
+    from app.routers.v1.leaves import _add_leave_notification_once
+    from app.models.core import NotificationItem
+
+    session = _LeaveNotificationSession([])
+    notification = {
+        "leave_id": "LV-retry",
+        "recipient_id": "HR-A",
+        "event": "approved",
+        "title": "Leave Request Approved",
+        "message": "Leave request approved.",
+        "icon": "check-circle",
+        "meta": {"leaveId": "LV-retry"},
+    }
+
+    _add_leave_notification_once(_leave_notification_db(session), **notification)
+    _add_leave_notification_once(_leave_notification_db(session), **notification)
+
+    notifications = [
+        record for record in session.added if isinstance(record, NotificationItem)
+    ]
+    assert len(notifications) == 1
+    assert notifications[0].employee_id == "HR-A"
+
+
+class _LeaveSecuritySession:
+    def __init__(self):
+        from types import SimpleNamespace
+
+        self.organizations = {
+            "ORG-A": SimpleNamespace(id="ORG-A", tenant_id="TEN-A", status="ACTIVE"),
+            "ORG-B": SimpleNamespace(id="ORG-B", tenant_id="TEN-B", status="ACTIVE"),
+        }
+        self.employees = {
+            "A1": SimpleNamespace(
+                id="A1",
+                name="Employee A1",
+                organization_id="ORG-A",
+                department="Engineering",
+                role="EMPLOYEE",
+                is_active=1,
+            ),
+            "A2": SimpleNamespace(
+                id="A2",
+                name="Employee A2",
+                organization_id="ORG-A",
+                department="Engineering",
+                role="EMPLOYEE",
+                is_active=1,
+            ),
+            "B1": SimpleNamespace(
+                id="B1",
+                name="Employee B1",
+                organization_id="ORG-B",
+                department="Engineering",
+                role="EMPLOYEE",
+                is_active=1,
+            ),
+            "MGR-A": SimpleNamespace(
+                id="MGR-A",
+                name="Manager A",
+                organization_id="ORG-A",
+                department="Engineering",
+                role="MANAGER",
+                is_active=1,
+            ),
+        }
+        self.tenants = {
+            "TEN-A": SimpleNamespace(id="TEN-A", status="Active"),
+            "TEN-B": SimpleNamespace(id="TEN-B", status="Active"),
+        }
+        self.leaves = {
+            "LV-A1": LeaveSecurityLeave("LV-A1", "A1"),
+            "LV-A2": LeaveSecurityLeave("LV-A2", "A2"),
+            "LV-B1": LeaveSecurityLeave("LV-B1", "B1"),
+        }
+        self.added = []
+        self.commits = 0
+
+    def get(self, model, identity):
+        from app.models.core import Employee, Organization, TenantRecord
+
+        if model is Employee:
+            return self.employees.get(identity)
+        if model is Organization:
+            return self.organizations.get(identity)
+        if model is TenantRecord:
+            return self.tenants.get(identity)
+        return None
+
+    def scalars(self, statement):
+        from app.models.core import Employee, LeaveRequest
+
+        entity = statement.column_descriptions[0]["entity"]
+        params = statement.compile().params
+        if entity is Employee:
+            tenant_id = next(
+                (value for value in params.values() if value in self.tenants),
+                None,
+            )
+            rows = list(self.employees.values())
+            if tenant_id:
+                rows = [
+                    employee
+                    for employee in rows
+                    if self.organizations[employee.organization_id].tenant_id
+                    == tenant_id
+                ]
+            if "MGR-A" in params.values():
+                rows = [employee for employee in rows if employee.id == "A1"]
+            return _LeaveNotificationScalars([employee.id for employee in rows])
+        if entity is LeaveRequest:
+            leave_id = next(
+                (value for value in params.values() if str(value).startswith("LV-")),
+                None,
+            )
+            employee_ids = [
+                value
+                for value in params.values()
+                if isinstance(value, (list, tuple))
+            ]
+            rows = list(self.leaves.values())
+            if leave_id:
+                rows = [leave for leave in rows if leave.id == leave_id]
+            if employee_ids:
+                allowed = set(employee_ids[0])
+                rows = [leave for leave in rows if leave.employee_id in allowed]
+            return _LeaveNotificationScalars(rows)
+        return _LeaveNotificationScalars([])
+
+    def execute(self, statement):
+        return _LeaveNotificationRows([])
+
+    def add(self, record):
+        self.added.append(record)
+
+    def commit(self):
+        self.commits += 1
+
+
+class LeaveSecurityLeave:
+    def __init__(self, leave_id, employee_id):
+        self.id = leave_id
+        self.employee_id = employee_id
+        self.leave_type = "Casual"
+        self.start_date = "2026-12-10"
+        self.end_date = "2026-12-11"
+        self.days = 2
+        self.reason = "Personal trip"
+        self.status = "Pending"
+        self.reviewed_by = None
+        self.review_comment = None
+        self.created_at = "2026-12-01 09:00:00"
+
+
+def _leave_security_user(role, employee_id, organization_id="ORG-A", tenant_id="TEN-A"):
+    return CurrentUser(
+        id=f"usr-{employee_id.lower()}",
+        employee_id=employee_id,
+        email=f"{employee_id.lower()}@example.test",
+        role=role,
+        account_status="ACTIVE",
+        can_login=True,
+        can_check_in=True,
+        can_check_out=True,
+        suspension=None,
+        organization_id=organization_id,
+        tenant_id=tenant_id,
+        organization_status="ACTIVE" if organization_id else None,
+        tenant_status="Active" if tenant_id else None,
+    )
+
+
+def test_leave_employee_access_is_restricted_to_own_record():
+    from app.core.security import get_leave_accessible_employee_ids
+
+    session = _LeaveSecuritySession()
+    employee = _leave_security_user("EMPLOYEE", "A1")
+
+    assert get_leave_accessible_employee_ids(
+        cast(Session, session),
+        employee,
+    ) == ["A1"]
+
+
+def test_leave_hr_access_is_restricted_to_same_tenant():
+    from app.core.security import get_leave_accessible_employee_ids
+
+    session = _LeaveSecuritySession()
+    hr = _leave_security_user("HR", "A2")
+    accessible = get_leave_accessible_employee_ids(cast(Session, session), hr)
+
+    assert set(accessible) == {"A1", "A2", "MGR-A"}
+    assert "B1" not in accessible
+
+
+def test_leave_manager_access_rejects_unauthorized_employee_and_cross_tenant():
+    from app.core.security import get_leave_accessible_employee_ids
+
+    session = _LeaveSecuritySession()
+    manager = _leave_security_user("MANAGER", "MGR-A")
+    accessible = get_leave_accessible_employee_ids(cast(Session, session), manager)
+
+    assert "B1" not in accessible
+    assert "A1" in accessible
+    assert "A2" not in accessible
+
+
+def test_leave_missing_tenant_context_fails_closed():
+    from app.core.security import AppError, get_leave_accessible_employee_ids
+
+    session = _LeaveSecuritySession()
+    user = _leave_security_user("HR", "A2", organization_id=None, tenant_id=None)
+
+    with pytest.raises(AppError) as error:
+        get_leave_accessible_employee_ids(cast(Session, session), user)
+    assert error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
+
+
+def test_leave_cross_tenant_review_and_withdrawal_are_not_found():
+    from app.core.security import AppError
+    from app.routers.v1.leaves import LeaveReviewPayload, review_leave, withdraw_leave
+
+    session = _LeaveSecuritySession()
+    hr = _leave_security_user("HR", "A2")
+    db = cast(Session, session)
+
+    with pytest.raises(AppError) as review_error:
+        review_leave(
+            "LV-B1",
+            LeaveReviewPayload(status="Approved", comment="Attempt"),
+            hr,
+            db,
+        )
+    assert review_error.value.status_code == 404
+
+    with pytest.raises(AppError) as withdraw_error:
+        withdraw_leave("LV-B1", hr, db)
+    assert withdraw_error.value.status_code == 404
+
+
+def test_notification_broadcast_visibility_is_tenant_scoped():
+    from app.models.core import NotificationItem
+    from app.routers.v1.notifications import _notification_is_visible_to_user
+
+    session = _LeaveSecuritySession()
+    db = cast(Session, session)
+    tenant_a = NotificationItem(
+        id="NOTIF-A",
+        employee_id="all",
+        category="announcement",
+        title="Tenant A",
+        message="Tenant A",
+        meta_json='{"tenantId":"TEN-A"}',
+    )
+    tenant_b = NotificationItem(
+        id="NOTIF-B",
+        employee_id="all",
+        category="announcement",
+        title="Tenant B",
+        message="Tenant B",
+        meta_json='{"tenantId":"TEN-B"}',
+    )
+    user = _leave_security_user("EMPLOYEE", "A1")
+
+    assert _notification_is_visible_to_user(db, tenant_a, user) is True
+    assert _notification_is_visible_to_user(db, tenant_b, user) is False
+
+
+def test_notification_recipient_must_belong_to_authenticated_tenant():
+    from app.core.security import AppError
+    from app.routers.v1.notifications import _require_notification_recipient
+
+    session = _LeaveSecuritySession()
+    db = cast(Session, session)
+    user = _leave_security_user("HR", "A2")
+
+    with pytest.raises(AppError) as error:
+        _require_notification_recipient(db, user, "B1")
+
+    assert error.value.status_code == 403

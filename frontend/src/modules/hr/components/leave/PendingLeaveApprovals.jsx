@@ -84,7 +84,7 @@ export const PendingLeaveApprovals = ({
     setIsProcessingId(target.id);
 
     try {
-      const res = approveLeaveRequest(target.id, currentUser, { note, isLop });
+      const res = await approveLeaveRequest(target.id, currentUser, { note, isLop });
       if (res.ok) {
         setAnimatingOutId(target.id);
         setApproveModalItem(null);
@@ -110,7 +110,7 @@ export const PendingLeaveApprovals = ({
     setIsProcessingId(target.id);
 
     try {
-      const res = rejectLeaveRequest(target.id, currentUser, { rejectionReason, reasonDetails });
+      const res = await rejectLeaveRequest(target.id, currentUser, { rejectionReason, reasonDetails });
       if (res.ok) {
         setAnimatingOutId(target.id);
         setRejectModalItem(null);
@@ -136,7 +136,7 @@ export const PendingLeaveApprovals = ({
     setIsProcessingId(target.id);
 
     try {
-      const res = revokeLeaveRequest(target.id, currentUser, { revokeReason });
+      const res = await revokeLeaveRequest(target.id, currentUser, { revokeReason });
       if (res.ok) {
         setRevokeModalItem(null);
         setRequests(loadLeaveRequests());

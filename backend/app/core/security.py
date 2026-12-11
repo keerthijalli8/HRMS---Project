@@ -17,7 +17,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.models.core import Employee, EmployeeAccessAction, EmployeeAccessRequest
+from app.models.core import (
+    Department,
+    Employee,
+    EmployeeAccessAction,
+    EmployeeAccessRequest,
+    Organization,
+    TenantRecord,
+    UserAccount,
+)
 
 HR_ROLES = {"SUPER_ADMIN", "ADMIN", "HR_ADMIN", "HR", "MANAGER"}
 LEADERSHIP_ROLES = HR_ROLES | {"TEAM_LEAD"}
@@ -262,6 +270,44 @@ def get_employee_access_status(db: Session, employee_id: str) -> dict[str, Any]:
     }
 
 
+def resolve_employee_tenant_context(
+    db: Session,
+    employee: Employee,
+) -> tuple[Organization | None, TenantRecord | None]:
+    organization = (
+        db.get(Organization, employee.organization_id)
+        if employee.organization_id
+        else None
+    )
+    tenant = (
+        db.get(TenantRecord, organization.tenant_id)
+        if organization and organization.tenant_id
+        else None
+    )
+    return organization, tenant
+
+
+def ensure_tenant_access(
+    role: str,
+    organization: Organization | None,
+    tenant: TenantRecord | None,
+) -> None:
+    if role == "SUPER_ADMIN":
+        return
+    if organization and organization.status.strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Organization access is inactive.",
+            {"code": "ORGANIZATION_INACTIVE"},
+        )
+    if tenant and tenant.status.strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant access is inactive.",
+            {"code": "TENANT_INACTIVE"},
+        )
+
+
 @dataclass
 class CurrentUser:
     id: str | None
@@ -273,6 +319,10 @@ class CurrentUser:
     can_check_in: bool
     can_check_out: bool
     suspension: dict[str, Any] | None
+    organization_id: str | None = None
+    tenant_id: str | None = None
+    organization_status: str | None = None
+    tenant_status: str | None = None
 
 
 def authenticate(
@@ -313,6 +363,22 @@ def authenticate(
         )
     employee_id = emp.id
 
+    account = db.scalars(
+        select(UserAccount).where(UserAccount.employee_id == employee_id)
+    ).first()
+    if not account:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "User account could not be verified.",
+            {"code": "USER_ACCOUNT_NOT_FOUND"},
+        )
+    if account.is_locked:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Your account is locked. Contact the administration.",
+            {"code": "ACCOUNT_LOCKED"},
+        )
+
     access = get_employee_access_status(db, employee_id)
     if access["status"] == "TERMINATED":
         raise AppError(
@@ -343,6 +409,9 @@ def authenticate(
             {"code": "ROLE_CHANGED"},
         )
 
+    organization, tenant = resolve_employee_tenant_context(db, emp)
+    ensure_tenant_access(emp.role, organization, tenant)
+
     suspension = (
         {
             "actionId": access["actionId"],
@@ -363,7 +432,105 @@ def authenticate(
         can_check_in=access["canCheckIn"],
         can_check_out=access["canCheckOut"],
         suspension=suspension,
+        organization_id=organization.id if organization else None,
+        tenant_id=tenant.id if tenant else None,
+        organization_status=organization.status if organization else None,
+        tenant_status=tenant.status if tenant else None,
     )
+
+
+def require_tenant_context(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
+    if not user.tenant_id:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant context is required for this resource.",
+            {"code": "TENANT_CONTEXT_REQUIRED"},
+        )
+    return user
+
+
+def require_verified_tenant_context(db: Session, user: CurrentUser) -> str:
+    require_tenant_context(user)
+    if not user.organization_id:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "A verified organization relationship is required for this resource.",
+            {"code": "TENANT_CONTEXT_INVALID"},
+        )
+
+    employee = db.get(Employee, user.employee_id)
+    if not employee or employee.organization_id != user.organization_id:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "The authenticated employee is not linked to the verified organization.",
+            {"code": "TENANT_CONTEXT_INVALID"},
+        )
+
+    organization, tenant = resolve_employee_tenant_context(db, employee)
+    if not organization or not tenant or tenant.id != user.tenant_id:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "The authenticated employee does not have a verified tenant relationship.",
+            {"code": "TENANT_CONTEXT_INVALID"},
+        )
+    if (organization.status or "").strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Organization access is inactive.",
+            {"code": "ORGANIZATION_INACTIVE"},
+        )
+    if (tenant.status or "").strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant access is inactive.",
+            {"code": "TENANT_INACTIVE"},
+        )
+    return tenant.id
+
+
+def get_leave_accessible_employee_ids(
+    db: Session,
+    user: CurrentUser,
+) -> list[str] | None:
+    role = (user.role or "").strip().upper()
+    if role == "SUPER_ADMIN":
+        return None
+
+    tenant_id = require_verified_tenant_context(db, user)
+    if role not in {"ADMIN", "HR", "HR_ADMIN", "MANAGER", "TEAM_LEAD"}:
+        return [user.employee_id]
+
+    stmt = (
+        select(Employee.id)
+        .join(Organization, Employee.organization_id == Organization.id)
+        .join(TenantRecord, Organization.tenant_id == TenantRecord.id)
+        .where(
+            Organization.tenant_id == tenant_id,
+            func.lower(func.trim(Organization.status)) == "active",
+            func.lower(func.trim(TenantRecord.status)) == "active",
+        )
+    )
+
+    if role == "MANAGER":
+        stmt = (
+            stmt.join(
+                Department,
+                func.lower(func.trim(Department.name))
+                == func.lower(func.trim(Employee.department)),
+            )
+            .where(
+                Department.manager_id == user.employee_id,
+                func.lower(func.trim(Department.status)) == "active",
+            )
+        )
+        employee_ids = list(db.scalars(stmt).all())
+        if user.employee_id not in employee_ids:
+            employee_ids.append(user.employee_id)
+        return employee_ids
+    if role == "TEAM_LEAD":
+        return [user.employee_id]
+
+    return list(db.scalars(stmt).all())
 
 
 def require_hr(user: CurrentUser = Depends(authenticate)) -> CurrentUser:

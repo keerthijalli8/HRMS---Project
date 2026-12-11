@@ -1,7 +1,11 @@
+<<<<<<< HEAD
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+=======
+import React, { useEffect, useState, useMemo } from 'react';
+>>>>>>> fa47073 (chnages leaves front end and backend)
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
 import Drawer from '../components/Drawer';
@@ -17,6 +21,14 @@ import RegularisationDrawer from '../components/attendance/RegularisationDrawer.
 import { useAttendance } from '../context/AttendanceContext';
 import { evaluateDay, formatLiveTimer } from '../utils/attendanceEngine';
 import { downloadCSV } from '../utils/exportUtils';
+import {
+  hasBackendSession,
+  leaveService,
+} from '../../employee/services/leaveService.js';
+import {
+  toManagerLeaveBalances,
+  toManagerLeaveRequest,
+} from '../utils/leaveAdapter.js';
 import {
   Calendar,
   Clock,
@@ -113,6 +125,7 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
     attendanceRules,
   } = useAttendance();
 
+<<<<<<< HEAD
   const [managerLeaves, setManagerLeaves] = useState(() => (hasBackendSession() ? [] : INITIAL_MANAGER_LEAVES));
 
   useEffect(() => {
@@ -152,6 +165,20 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
       unsub();
     };
   }, [authUser?.employeeId, authUser?.employee_id, authUser?.id]);
+=======
+  const [managerLeaves, setManagerLeaves] = useState(() =>
+    hasBackendSession() ? [] : INITIAL_MANAGER_LEAVES
+  );
+  const [managerBalances, setManagerBalances] = useState(() =>
+    hasBackendSession()
+      ? null
+      : {
+          earned: { remaining: 14, total: 18, used: 4 },
+          casual: { remaining: 6, total: 12, used: 6 },
+          sick: { remaining: 8, total: 10, used: 2 },
+        }
+  );
+>>>>>>> fa47073 (chnages leaves front end and backend)
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [isApplyDrawerOpen, setIsApplyDrawerOpen] = useState(false);
 
@@ -175,6 +202,27 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
   const notify = (msg, undoFn) => {
     if (onTriggerToast) onTriggerToast(msg, undoFn);
   };
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    Promise.all([
+      leaveService.getRequests(),
+      leaveService.getBalances(),
+    ])
+      .then(([requests, balances]) => {
+        if (active) {
+          setManagerLeaves(requests.map(toManagerLeaveRequest));
+          setManagerBalances(toManagerLeaveBalances(balances));
+        }
+      })
+      .catch((error) => {
+        if (active) notify(error.message || 'Unable to load leave requests.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Full calendar days for the selected month
   const monthDays = useMemo(() => {
@@ -264,7 +312,7 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
   };
 
   // Leave application submit
-  const handleApplySubmit = (e) => {
+  const handleApplySubmit = async (e) => {
     e?.preventDefault();
     if (!applyForm.startDate || !applyForm.endDate) {
       notify('Please select start and end dates.');
@@ -280,44 +328,33 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
 
     const diffTime = Math.abs(end - start);
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    const durationStr = applyForm.dayMode === 'Full Day'
-      ? `${diffDays} day${diffDays > 1 ? 's' : ''}`
-      : `${diffDays * 0.5} day (Half Day)`;
 
-    const newLeaveReq = {
-      id: `MGR-LV-${Date.now().toString().slice(-3)}`,
-      type: applyForm.type,
-      startDate: applyForm.startDate,
-      endDate: applyForm.endDate,
-      datesFormatted: `${applyForm.startDate} – ${applyForm.endDate}`,
-      duration: durationStr,
-      dayMode: applyForm.dayMode,
-      reason: applyForm.reason || 'Personal leave request',
-      interimLead: `${applyForm.interimLead} (Acting Lead)`,
-      status: 'Pending Admin Approval',
-      appliedAt: 'Just now',
-      routedTo: 'Vikram Malhotra (VP of Engineering & HR Admin)',
-      adminNote: '',
-      adminReviewedAt: null,
-    };
-
-    const prev = [...managerLeaves];
-    setManagerLeaves([newLeaveReq, ...managerLeaves]);
-    setIsApplyDrawerOpen(false);
-    setApplyForm({
-      type: 'Privilege Leave',
-      startDate: '2026-11-23',
-      endDate: '2026-11-25',
-      dayMode: 'Full Day',
-      interimLead: 'Sneha Reddy',
-      reason: '',
-      emergencyContact: '+91 98450 12345',
-    });
-
-    notify(
-      `Leave request submitted for Admin Approval (routed to Vikram Malhotra)`,
-      () => setManagerLeaves(prev)
-    );
+    try {
+      const result = await leaveService.applyLeave({
+        leaveType: applyForm.type,
+        fromDate: applyForm.startDate,
+        toDate: applyForm.endDate,
+        days: diffDays,
+        reason: applyForm.reason || 'Personal leave request',
+      });
+      const requests = hasBackendSession()
+        ? result.requests
+        : [result.newRequest, ...managerLeaves];
+      setManagerLeaves(requests.map(toManagerLeaveRequest));
+      setIsApplyDrawerOpen(false);
+      setApplyForm({
+        type: 'Privilege Leave',
+        startDate: '2026-11-23',
+        endDate: '2026-11-25',
+        dayMode: 'Full Day',
+        interimLead: 'Sneha Reddy',
+        reason: '',
+        emergencyContact: '+91 98450 12345',
+      });
+      notify('Leave request submitted for approval.');
+    } catch (error) {
+      notify(error.message || 'Unable to submit leave request.');
+    }
   };
 
   const filteredLeaves = managerLeaves.filter((r) => {
@@ -328,6 +365,44 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
   });
 
   const pendingAdminCount = managerLeaves.filter((r) => r.status === 'Pending Admin Approval').length;
+  const leaveBalanceCards = [
+    {
+      title: 'Privilege Leave (PL)',
+      remaining: managerBalances?.earned.remaining ?? '—',
+      total: managerBalances?.earned.total ?? '—',
+      used: managerBalances?.earned.used ?? '—',
+      color: 'text-accent',
+      border: 'border-accent/30',
+      desc: 'Annual paid vacation',
+    },
+    {
+      title: 'Casual Leave (CL)',
+      remaining: managerBalances?.casual.remaining ?? '—',
+      total: managerBalances?.casual.total ?? '—',
+      used: managerBalances?.casual.used ?? '—',
+      color: 'text-accent2',
+      border: 'border-accent2/30',
+      desc: 'Urgent personal affairs',
+    },
+    {
+      title: 'Sick Leave (SL)',
+      remaining: managerBalances?.sick.remaining ?? '—',
+      total: managerBalances?.sick.total ?? '—',
+      used: managerBalances?.sick.used ?? '—',
+      color: 'text-good',
+      border: 'border-good/30',
+      desc: 'Medical & recuperation',
+    },
+    {
+      title: 'Comp-Off Credit',
+      remaining: 2,
+      total: 3,
+      used: 1,
+      color: 'text-ink',
+      border: 'border-line',
+      desc: 'Weekend release credit',
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-5 w-full">
@@ -384,44 +459,7 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
 
       {/* Leave Balances Grid (4 Types) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          {
-            title: 'Privilege Leave (PL)',
-            remaining: 14,
-            total: 18,
-            used: 4,
-            color: 'text-accent',
-            border: 'border-accent/30',
-            desc: 'Annual paid vacation',
-          },
-          {
-            title: 'Casual Leave (CL)',
-            remaining: 6,
-            total: 12,
-            used: 6,
-            color: 'text-accent2',
-            border: 'border-accent2/30',
-            desc: 'Urgent personal affairs',
-          },
-          {
-            title: 'Sick Leave (SL)',
-            remaining: 8,
-            total: 10,
-            used: 2,
-            color: 'text-good',
-            border: 'border-good/30',
-            desc: 'Medical & recuperation',
-          },
-          {
-            title: 'Comp-Off Credit',
-            remaining: 2,
-            total: 3,
-            used: 1,
-            color: 'text-ink',
-            border: 'border-line',
-            desc: 'Weekend release credit',
-          },
-        ].map((bal) => (
+        {leaveBalanceCards.map((bal) => (
           <div
             key={bal.title}
             className={`p-3.5 rounded-xl bg-surface2/50 border ${bal.border} flex flex-col justify-between`}

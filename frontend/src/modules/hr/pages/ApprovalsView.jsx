@@ -212,9 +212,9 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
     }
   };
 
-  const handleConfirmLeaveApprove = ({ note, isLop }) => {
+  const handleConfirmLeaveApprove = async ({ note, isLop }) => {
     if (!leaveApproveModalItem) return;
-    const res = approveLeaveRequest(leaveApproveModalItem.id, currentUser, { note, isLop });
+    const res = await approveLeaveRequest(leaveApproveModalItem.id, currentUser, { note, isLop });
     if (res.ok) {
       onTriggerToast?.(`Leave approved for ${leaveApproveModalItem.employeeName}`);
       setLeaveApproveModalItem(null);
@@ -223,9 +223,9 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
     }
   };
 
-  const handleConfirmLeaveReject = ({ rejectionReason: rReason, reasonDetails: rDetails }) => {
+  const handleConfirmLeaveReject = async ({ rejectionReason: rReason, reasonDetails: rDetails }) => {
     if (!leaveRejectModalItem) return;
-    const res = rejectLeaveRequest(leaveRejectModalItem.id, currentUser, { rejectionReason: rReason, reasonDetails: rDetails });
+    const res = await rejectLeaveRequest(leaveRejectModalItem.id, currentUser, { rejectionReason: rReason, reasonDetails: rDetails });
     if (res.ok) {
       onTriggerToast?.(`Leave rejected for ${leaveRejectModalItem.employeeName}`);
       setLeaveRejectModalItem(null);

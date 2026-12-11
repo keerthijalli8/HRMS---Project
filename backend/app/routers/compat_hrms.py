@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db, ping_db
+from app.routers.v1.leaves import _notify_leave_applicants, _notify_leave_decision
 from app.core.security import (
     HR_ROLES,
     LEADERSHIP_ROLES,
@@ -22,12 +23,15 @@ from app.core.security import (
     AppError,
     CurrentUser,
     authenticate,
+    get_leave_accessible_employee_ids,
     get_employee_access_status,
     is_valid_iso_date,
     query_formatted_actions,
     require_hr,
     require_leadership,
     require_super_admin,
+    require_tenant_context,
+    require_verified_tenant_context,
     today_ist,
 )
 from app.models.core import (
@@ -40,6 +44,7 @@ from app.models.core import (
     EmployeeAccessRequest,
     Holiday,
     LeaveRequest,
+    Organization,
 )
 
 router = APIRouter(prefix="/api/hrms", tags=["HRMS Core & Access Compatibility (/api/hrms)"])
@@ -71,6 +76,39 @@ def _row_to_emp(e: Employee) -> dict[str, Any]:
         "is_active": e.is_active,
         "created_at": e.created_at,
     }
+
+
+def _tenant_id_for_user(user: CurrentUser) -> str | None:
+    if user.role == "SUPER_ADMIN":
+        return None
+    return require_tenant_context(user).tenant_id
+
+
+def _creation_organization_id(user: CurrentUser) -> str:
+    require_tenant_context(user)
+    if (
+        not user.organization_id
+        or user.organization_status is None
+        or user.tenant_status is None
+    ):
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "An active organization and tenant are required to create employees.",
+            {"code": "TENANT_CONTEXT_REQUIRED"},
+        )
+    if user.organization_status.strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Organization access is inactive.",
+            {"code": "ORGANIZATION_INACTIVE"},
+        )
+    if user.tenant_status.strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant access is inactive.",
+            {"code": "TENANT_INACTIVE"},
+        )
+    return user.organization_id
 
 
 def _has_overlapping_active_restriction(
@@ -151,8 +189,14 @@ def overview(_user: CurrentUser = Depends(authenticate), db: Session = Depends(g
 
 
 @router.get("/employees")
-def get_employees(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Employee).order_by(Employee.name.asc())).all()
+def get_employees(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    tenant_id = _tenant_id_for_user(user)
+    stmt = select(Employee)
+    if tenant_id is not None:
+        stmt = stmt.join(Employee.organization).where(
+            Organization.tenant_id == tenant_id
+        )
+    rows = db.scalars(stmt.order_by(Employee.name.asc())).all()
     data = [_row_to_emp(e) for e in rows]
     return {"count": len(data), "data": data}
 
@@ -160,9 +204,10 @@ def get_employees(_user: CurrentUser = Depends(authenticate), db: Session = Depe
 @router.post("/employees", status_code=status.HTTP_201_CREATED)
 async def post_employee(
     request: Request,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    organization_id = _creation_organization_id(user)
     body = await request.json()
     name = _clean(body.get("name"))
     work_email = _clean(body.get("workEmail")).lower()
@@ -187,6 +232,7 @@ async def post_employee(
             role=role,
             is_active=1,
             face_enrolled=0,
+            organization_id=organization_id,
         )
     )
     try:
@@ -220,6 +266,7 @@ def employee_access_status(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _tenant_id_for_user(user)
     target_id = _clean(employee_id)
     if user.employee_id != target_id and (user.role != "SUPER_ADMIN" or user.account_status != "ACTIVE"):
         raise AppError(status.HTTP_403_FORBIDDEN, "Super Admin permission required.")
@@ -661,15 +708,21 @@ def get_attendance(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = _tenant_id_for_user(user)
     is_hr = (user.role or "").strip().upper() in LEADERSHIP_ROLES and user.account_status == "ACTIVE"
     requested_id = _clean(employeeId)
 
     if is_hr:
         target_id = requested_id
         if target_id:
-            target_emp = db.scalars(
-                select(Employee).where(func.lower(Employee.id) == target_id.lower())
-            ).first()
+            employee_stmt = select(Employee).where(
+                func.lower(Employee.id) == target_id.lower()
+            )
+            if tenant_id is not None:
+                employee_stmt = employee_stmt.join(Employee.organization).where(
+                    Organization.tenant_id == tenant_id
+                )
+            target_emp = db.scalars(employee_stmt).first()
             if not target_emp:
                 raise AppError(
                     status.HTTP_404_NOT_FOUND,
@@ -689,6 +742,10 @@ def get_attendance(
     stmt = select(AttendanceRecord, Employee).outerjoin(
         Employee, Employee.id == AttendanceRecord.employee_id
     )
+    if tenant_id is not None:
+        stmt = stmt.join(Employee.organization).where(
+            Organization.tenant_id == tenant_id
+        )
     if target_id:
         stmt = stmt.where(AttendanceRecord.employee_id == target_id)
     if _clean(workDate):
@@ -741,6 +798,7 @@ async def post_attendance(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _tenant_id_for_user(user)
     body = await request.json()
     current_date = today_ist()
     date_str = _clean(body.get("workDate")) or current_date
@@ -843,13 +901,23 @@ def get_leaves(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    is_hr = (user.role or "").strip().upper() in LEADERSHIP_ROLES
-    target_id = _clean(employeeId) if is_hr else user.employee_id
-    if not is_hr and not target_id:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Employee identity is required.")
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    role = (user.role or "").strip().upper()
+    target_id = _clean(employeeId)
+    if target_id and role in {
+        "SUPER_ADMIN",
+        "ADMIN",
+        "HR",
+        "HR_ADMIN",
+        "MANAGER",
+        "TEAM_LEAD",
+    } and employee_ids is not None:
+        employee_ids = [target_id] if target_id in employee_ids else []
 
     stmt = select(LeaveRequest, Employee).outerjoin(Employee, Employee.id == LeaveRequest.employee_id)
-    if target_id:
+    if employee_ids is not None:
+        stmt = stmt.where(LeaveRequest.employee_id.in_(employee_ids))
+    elif target_id:
         stmt = stmt.where(LeaveRequest.employee_id == target_id)
 
     rows = db.execute(stmt.order_by(LeaveRequest.created_at.desc()).limit(200)).all()
@@ -879,25 +947,44 @@ async def post_leave(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    require_verified_tenant_context(db, user)
     body = await request.json()
     leave_type = _clean(body.get("leaveType"))
     start_date = _clean(body.get("startDate"))
     end_date = _clean(body.get("endDate"))
     if not leave_type or not start_date or not end_date:
         raise AppError(status.HTTP_400_BAD_REQUEST, "leaveType, startDate, and endDate are required.")
+    if not is_valid_iso_date(start_date) or not is_valid_iso_date(end_date) or end_date < start_date:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Valid leave dates are required.")
+    overlap = db.scalars(
+        select(LeaveRequest).where(
+            LeaveRequest.employee_id == user.employee_id,
+            LeaveRequest.status.in_(["Pending", "Approved"]),
+            LeaveRequest.start_date <= end_date,
+            LeaveRequest.end_date >= start_date,
+        )
+    ).first()
+    if overlap:
+        raise AppError(status.HTTP_409_CONFLICT, "Overlapping leave request already exists.")
 
     lv_id = _gen_id("lv")
-    db.add(
-        LeaveRequest(
-            id=lv_id,
-            employee_id=user.employee_id,
-            leave_type=leave_type,
-            start_date=start_date,
-            end_date=end_date,
-            days=float(body.get("days", 1)),
-            reason=body.get("reason") or "",
-            status="Pending",
-        )
+    leave = LeaveRequest(
+        id=lv_id,
+        employee_id=user.employee_id,
+        leave_type=leave_type,
+        start_date=start_date,
+        end_date=end_date,
+        days=float(body.get("days", 1)),
+        reason=body.get("reason") or "",
+        status="Pending",
+    )
+    db.add(leave)
+    applicant = db.get(Employee, user.employee_id)
+    _notify_leave_applicants(
+        db,
+        tenant_id=user.tenant_id,
+        leave=leave,
+        employee_name=applicant.name if applicant else user.employee_id,
     )
     db.commit()
     return {"success": True, "id": lv_id}
@@ -918,12 +1005,31 @@ async def patch_leave(
             "Invalid status. Must be Pending, Approved, or Rejected.",
         )
 
-    lv = db.get(LeaveRequest, _clean(leave_id))
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    stmt = select(LeaveRequest).where(LeaveRequest.id == _clean(leave_id))
+    if employee_ids is not None:
+        stmt = stmt.where(LeaveRequest.employee_id.in_(employee_ids))
+    lv = db.scalars(stmt).first()
     if not lv:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    if lv.employee_id == user.employee_id:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "You cannot review your own leave request.",
+            {"code": "SELF_REVIEW_FORBIDDEN"},
+        )
 
     lv.status = next_status
     lv.reviewed_by = user.employee_id
+    reviewer = db.get(Employee, user.employee_id)
+    if next_status in {"Approved", "Rejected"}:
+        _notify_leave_decision(
+            db,
+            leave=lv,
+            status_value=next_status,
+            reviewer_id=user.employee_id,
+            reviewer_name=reviewer.name if reviewer else user.employee_id,
+        )
     db.commit()
     return {"success": True, "id": lv.id, "status": next_status}
 

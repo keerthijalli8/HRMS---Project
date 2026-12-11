@@ -12,7 +12,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, require_roles
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    require_roles,
+    require_tenant_context,
+)
 from app.models.core import ApprovalWorkflow, OrgIntegration
 
 router = APIRouter(tags=["Admin Integrations & Approval Workflows"])
@@ -43,6 +48,14 @@ class WorkflowUpsert(BaseModel):
     kind: str = "workflows"
     name: str = ""
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+def _workflow_tenant_id(user: CurrentUser, requested_tenant_id: str | None = None) -> str | None:
+    if user.role == "SUPER_ADMIN":
+        if requested_tenant_id is None:
+            return None
+        return (requested_tenant_id or "org-001").strip() or "org-001"
+    return require_tenant_context(user).tenant_id
 
 
 def _serialize_integration(row: OrgIntegration) -> dict[str, Any]:
@@ -123,11 +136,12 @@ def delete_integration(
 @router.get("/workflows")
 def list_workflows(
     tenantId: str = Query(default="org-001"),
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN")),
+    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = _workflow_tenant_id(user, tenantId)
     rows = db.scalars(
-        select(ApprovalWorkflow).where(ApprovalWorkflow.tenant_id == tenantId.strip())
+        select(ApprovalWorkflow).where(ApprovalWorkflow.tenant_id == tenant_id)
     ).all()
     grouped: dict[str, list[dict[str, Any]]] = {
         "workflows": [],
@@ -146,24 +160,27 @@ def list_workflows(
 @router.post("/workflows", status_code=status.HTTP_201_CREATED)
 def save_workflow_record(
     payload: WorkflowUpsert,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = _workflow_tenant_id(user, payload.tenantId)
     kind = payload.kind if payload.kind in {"workflows", "approvers", "escalations", "history"} else "workflows"
     rec_id = (payload.id or payload.payload.get("id") or f"WF_{secrets.token_hex(4)}").strip()
     body = {**payload.payload, "id": rec_id}
     row = db.get(ApprovalWorkflow, rec_id)
+    if row and user.role != "SUPER_ADMIN" and row.tenant_id != tenant_id:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Workflow configuration not found.")
     if not row:
         row = ApprovalWorkflow(
             id=rec_id,
-            tenant_id=payload.tenantId.strip() or "org-001",
+            tenant_id=tenant_id,
             kind=kind,
             name=payload.name or str(body.get("name") or rec_id),
             payload_json=json.dumps(body),
         )
         db.add(row)
     else:
-        row.tenant_id = payload.tenantId.strip() or row.tenant_id
+        row.tenant_id = tenant_id
         row.kind = kind
         row.name = payload.name or str(body.get("name") or row.name)
         row.payload_json = json.dumps(body)
@@ -174,11 +191,12 @@ def save_workflow_record(
 @router.delete("/workflows/{record_id}")
 def delete_workflow_record(
     record_id: str,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = _workflow_tenant_id(user)
     row = db.get(ApprovalWorkflow, record_id)
-    if not row:
+    if not row or (tenant_id is not None and row.tenant_id != tenant_id):
         raise AppError(status.HTTP_404_NOT_FOUND, "Workflow configuration not found.")
     db.delete(row)
     db.commit()

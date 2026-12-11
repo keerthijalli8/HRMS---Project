@@ -454,6 +454,42 @@ const normalizeLeaveRequest = request => {
   };
 };
 
+const mapBackendLeaveRequest = row => {
+  const status = String(row?.status || 'Pending').toLowerCase();
+  const isApproved = status === 'approved';
+  const isRejected = status === 'rejected';
+  const stageStatus = isApproved
+    ? 'approved'
+    : isRejected
+      ? 'rejected'
+      : 'pending';
+
+  return normalizeLeaveRequest({
+    id: row.id,
+    category: 'Leave Approval',
+    employeeId: row.employeeId,
+    employeeName: row.employeeName || row.employeeId,
+    department: row.department || '',
+    requestType: row.leaveType,
+    fromDate: row.startDate,
+    toDate: row.endDate,
+    totalDays: Number(row.days || row.daysCount || 1),
+    reason: row.reason || '',
+    requestDate: row.createdAt || row.submittedDate,
+    submittedAt: row.createdAt || row.submittedDate,
+    teamLeadApproval: stageStatus,
+    hrApproval: isApproved ? 'approved' : stageStatus,
+    status,
+    reviewStage: isApproved
+      ? 'approved'
+      : isRejected
+        ? 'rejected'
+        : 'team-lead-review',
+    reviewComment: row.reviewComment || '',
+    reviewedBy: row.reviewedBy || '',
+  });
+};
+
 // ============================================================
 // SHARED APPROVAL STORAGE
 // ============================================================
@@ -1549,7 +1585,7 @@ const hasHRPermission = user => {
 // SHARED LEAVE DECISION ENGINE
 // ============================================================
 
-const processLeaveDecision = (
+const processLeaveDecision = async (
   id,
   approver,
   status,
@@ -1835,6 +1871,33 @@ const processLeaveDecision = (
       createdAt: timestamp
     }
   ];
+
+  const token = getStoredToken();
+  if (token && !token.startsWith('hrms-test-only:')) {
+    if (!isHR && decision === 'approved') {
+      throw new Error(
+        'The leave API cannot persist a Team Lead recommendation separately from final approval.'
+      );
+    }
+    const mappedStatus = decision === 'approved' ? 'Approved' : 'Rejected';
+    const response = await apiClient.patch(
+      `/v1/leaves/${encodeURIComponent(id)}/review`,
+      {
+        status: mappedStatus,
+        comment: comment || mappedStatus
+      }
+    );
+    if (response?.success !== true || !response.data) {
+      throw new Error('Leave API did not confirm the requested decision.');
+    }
+    updated.id = response.data.id;
+    updated.employeeId = response.data.employeeId;
+    updated.employeeName = response.data.employeeName || updated.employeeName;
+    updated.status = response.data.status.toLowerCase();
+    updated.reviewedBy = response.data.reviewedBy;
+    updated.reviewComment = response.data.reviewComment;
+    notifyLeaveUpdated({ id: updated.id, status: response.data.status });
+  }
 
   saveApprovalRecords(
     approvals.map(item =>
@@ -2160,16 +2223,7 @@ export const approvalService = {
       const token = getStoredToken();
       if (token && !token.startsWith('hrms-test-only:')) {
         const mappedStatus = decision === 'approved' ? 'Approved' : 'Rejected';
-        if (String(id).toUpperCase().startsWith('LV_')) {
-          apiClient.patch(`/v1/leaves/${encodeURIComponent(id)}/review`, {
-            status: mappedStatus,
-            comment: comment || mappedStatus,
-          })
-            .then(() => {
-              notifyLeaveUpdated({ id, status: mappedStatus });
-            })
-            .catch(() => {});
-        } else if (String(id).startsWith('REG_')) {
+        if (String(id).startsWith('REG_')) {
           apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(id)}`, {
             status: mappedStatus,
             comment: comment || mappedStatus,
@@ -3363,6 +3417,33 @@ export const leaveService = {
   async getMyLeaveBalance(user = currentTeamLead) {
     requireAuthorizedUser(user);
 
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      const response = await apiClient.get('/v1/leaves/balances');
+      const data = response?.data;
+      if (!data) {
+        throw new Error('Leave balance API returned no data.');
+      }
+      return {
+        casual: {
+          used: Number(data.casual?.used || 0),
+          total: Number(data.casual?.total || 0),
+          remaining: Number(data.casual?.available || 0),
+        },
+        sick: {
+          used: Number(data.sick?.used || 0),
+          total: Number(data.sick?.total || 0),
+          remaining: Number(data.sick?.available || 0),
+        },
+        earned: {
+          used: Number(data.earned?.used || 0),
+          total: Number(data.earned?.total || 0),
+          remaining: Number(data.earned?.available || 0),
+        },
+        unpaid: 0,
+      };
+    }
+
     const employee = getLeaveEmployee(
       userIdOf(user)
     );
@@ -3376,6 +3457,21 @@ export const leaveService = {
     user = currentTeamLead
   ) {
     requireAuthorizedUser(user);
+
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      const response = await apiClient.get('/v1/leaves');
+      if (!Array.isArray(response?.data)) {
+        throw new Error('Leave API returned an invalid response.');
+      }
+      return response.data
+        .map(mapBackendLeaveRequest)
+        .sort(
+          (first, second) =>
+            new Date(second.requestDate || 0) -
+            new Date(first.requestDate || 0)
+        );
+    }
 
     return getApprovalRecords()
       .filter(request =>
@@ -3631,18 +3727,21 @@ export const leaveService = {
 
     const token = getStoredToken();
     if (token && !token.startsWith('hrms-test-only:')) {
-      try {
-        const res = await apiClient.post('/v1/leaves', {
-          leaveType: requestType,
-          startDate: fromDate,
-          endDate: toDate,
-          days: totalDays,
-          reason,
-        });
-        if (res?.id) request.id = res.id;
-      } catch (err) {
-        console.warn('Failed to persist leave request to PostgreSQL:', err);
+      const response = await apiClient.post('/v1/leaves', {
+        leaveType: requestType,
+        startDate: fromDate,
+        endDate: toDate,
+        days: totalDays,
+        reason,
+      });
+      if (response?.success !== true || !response.data?.id) {
+        throw new Error('Leave API did not confirm the application.');
       }
+      request.id = response.data.id;
+      request.employeeId = response.data.employeeId;
+      request.employeeName = response.data.employeeName || request.employeeName;
+      request.department = response.data.department || request.department;
+      request.status = response.data.status.toLowerCase();
     }
 
     saveApprovalRecords([
@@ -3675,7 +3774,7 @@ export const leaveService = {
       );
     }
 
-    const updated = processLeaveDecision(
+    const updated = await processLeaveDecision(
       id,
       approver,
       decision,

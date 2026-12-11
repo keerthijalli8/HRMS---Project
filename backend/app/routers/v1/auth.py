@@ -15,8 +15,10 @@ from app.core.security import (
     AppError,
     CurrentUser,
     authenticate,
+    ensure_tenant_access,
     get_employee_access_status,
     issue_access_token,
+    resolve_employee_tenant_context,
     verify_pbkdf2_password,
 )
 from app.models.core import Employee, UserAccount
@@ -50,6 +52,23 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     if not user or not verify_pbkdf2_password(payload.password, user.password_hash):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid credentials.")
+
+    if user.is_locked:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Your account is locked. Contact the administration.",
+            {"code": "ACCOUNT_LOCKED"},
+        )
+
+    employee = db.get(Employee, user.employee_id)
+    if not employee:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Employee account could not be verified.",
+            {"code": "EMPLOYEE_NOT_FOUND"},
+        )
+    organization, tenant = resolve_employee_tenant_context(db, employee)
+    ensure_tenant_access(employee.role, organization, tenant)
 
     access = get_employee_access_status(db, user.employee_id)
     if not access["canLogin"]:

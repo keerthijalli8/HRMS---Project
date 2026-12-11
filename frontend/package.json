@@ -8,7 +8,7 @@
     "dev": "node scripts/dev.js",
     "dev:vite": "vite",
     "build": "vite build",
-    "test": "vitest run src/modules/super-admin/utils/dashboardMetrics.test.js src/modules/super-admin/utils/subscriptionRecords.test.js src/modules/super-admin/utils/tenantRecords.test.js",
+    "test": "vitest run src/modules/super-admin/utils/dashboardMetrics.test.js src/modules/super-admin/utils/subscriptionRecords.test.js src/modules/super-admin/utils/tenantRecords.test.js src/modules/employee/services/leaveService.test.js src/modules/hr/services/leaveService.test.js src/modules/manager/utils/leaveAdapter.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

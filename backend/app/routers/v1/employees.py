@@ -13,8 +13,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import HR_ROLES, AppError, CurrentUser, authenticate, require_hr, require_roles
-from app.models.core import Employee, UserAccount
+from app.core.security import (
+    HR_ROLES,
+    AppError,
+    CurrentUser,
+    authenticate,
+    require_roles,
+    require_tenant_context,
+)
+from app.models.core import Employee, Organization, UserAccount
 
 VALID_SYSTEM_ROLES = {
     "EMPLOYEE",
@@ -28,12 +35,18 @@ VALID_SYSTEM_ROLES = {
 }
 
 
-def _normalize_system_role(raw_role: str | None) -> str:
+def _normalize_system_role(raw_role: str | None, actor: CurrentUser) -> str:
     normalized = (raw_role or "").strip().upper()
     if normalized not in VALID_SYSTEM_ROLES:
         raise AppError(
             status.HTTP_400_BAD_REQUEST,
             f"Invalid system role '{raw_role}'. Must be one of: {', '.join(sorted(VALID_SYSTEM_ROLES))}.",
+        )
+    if normalized == "SUPER_ADMIN" and actor.role != "SUPER_ADMIN":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Only Super Admin can assign the platform role.",
+            {"code": "PLATFORM_ROLE_REQUIRED"},
         )
     return normalized
 
@@ -83,9 +96,57 @@ def _serialize_employee(e: Employee) -> dict[str, Any]:
     }
 
 
+def _tenant_scope(user: CurrentUser) -> str | None:
+    if user.role == "SUPER_ADMIN":
+        return None
+    return require_tenant_context(user).tenant_id
+
+
+def _employee_for_user(db: Session, employee_id: str, user: CurrentUser) -> Employee | None:
+    tenant_id = _tenant_scope(user)
+    if tenant_id is None:
+        return db.get(Employee, employee_id)
+
+    return db.scalars(
+        select(Employee)
+        .join(Employee.organization)
+        .where(
+            Employee.id == employee_id,
+            Organization.tenant_id == tenant_id,
+        )
+    ).first()
+
+
+def _creation_organization_id(user: CurrentUser) -> str:
+    require_tenant_context(user)
+    if not user.organization_id or user.organization_status is None or user.tenant_status is None:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "An active organization and tenant are required to create employees.",
+            {"code": "TENANT_CONTEXT_REQUIRED"},
+        )
+    if user.organization_status.strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Organization access is inactive.",
+            {"code": "ORGANIZATION_INACTIVE"},
+        )
+    if user.tenant_status.strip().casefold() != "active":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant access is inactive.",
+            {"code": "TENANT_INACTIVE"},
+        )
+    return user.organization_id
+
+
 @router.get("")
-def list_employees(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Employee).order_by(Employee.name.asc())).all()
+def list_employees(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    tenant_id = _tenant_scope(user)
+    stmt = select(Employee)
+    if tenant_id is not None:
+        stmt = stmt.join(Employee.organization).where(Organization.tenant_id == tenant_id)
+    rows = db.scalars(stmt.order_by(Employee.name.asc())).all()
     items = [_serialize_employee(e) for e in rows]
     return {"count": len(items), "data": items}
 
@@ -93,10 +154,10 @@ def list_employees(_user: CurrentUser = Depends(authenticate), db: Session = Dep
 @router.get("/{employee_id}")
 def get_employee(
     employee_id: str,
-    _user: CurrentUser = Depends(authenticate),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    emp = db.get(Employee, employee_id)
+    emp = _employee_for_user(db, employee_id, user)
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, "Employee not found.")
     return {"success": True, "data": _serialize_employee(emp)}
@@ -105,9 +166,10 @@ def get_employee(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_employee(
     payload: EmployeeCreate,
-    _user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
+    user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
+    organization_id = _creation_organization_id(user)
     emp_id = (payload.id or f"EMP-{secrets.randbelow(8000) + 2000}").strip()
     emp = Employee(
         id=emp_id,
@@ -115,13 +177,14 @@ def create_employee(
         work_email=payload.workEmail.strip().lower(),
         department=payload.department.strip(),
         designation=payload.designation.strip(),
-        role=_normalize_system_role(payload.role),
+        role=_normalize_system_role(payload.role, user),
         phone=payload.phone,
         work_mode=payload.workMode.strip().lower(),
         joining_date=payload.joiningDate,
         profile_json=json.dumps(payload.profile or {}),
         is_active=1,
         face_enrolled=0,
+        organization_id=organization_id,
     )
     db.add(emp)
     try:
@@ -137,10 +200,10 @@ def create_employee(
 def update_employee(
     employee_id: str,
     payload: EmployeeUpdate,
-    _user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
+    user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
-    emp = db.get(Employee, employee_id)
+    emp = _employee_for_user(db, employee_id, user)
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, "Employee not found.")
 
@@ -151,7 +214,7 @@ def update_employee(
     if payload.designation is not None:
         emp.designation = payload.designation.strip()
     if payload.role is not None:
-        normalized_role = _normalize_system_role(payload.role)
+        normalized_role = _normalize_system_role(payload.role, user)
         emp.role = normalized_role
         user_account = db.scalars(
             select(UserAccount).where(UserAccount.employee_id == emp.id)
@@ -178,10 +241,10 @@ def update_employee(
 @router.delete("/{employee_id}")
 def deactivate_employee(
     employee_id: str,
-    _user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
+    user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
-    emp = db.get(Employee, employee_id)
+    emp = _employee_for_user(db, employee_id, user)
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, "Employee not found.")
     emp.is_active = 0

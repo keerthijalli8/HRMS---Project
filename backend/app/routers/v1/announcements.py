@@ -13,8 +13,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, authenticate, require_hr
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    authenticate,
+    require_hr,
+    require_verified_tenant_context,
+)
 from app.models.core import Announcement, NotificationItem
+from app.routers.v1.notifications import _require_notification_recipient
 
 router = APIRouter(prefix="/announcements", tags=["Announcements"])
 
@@ -78,6 +85,7 @@ def create_announcement(
     user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     ann = Announcement(
         id=f"ANN_{secrets.token_hex(4)}",
         title=payload.title.strip(),
@@ -100,10 +108,13 @@ def create_announcement(
         )
         targets = recipients if (ann.audience.upper() == "SELECTED" and recipients) else ["all"]
         for target_id in targets:
+            recipient_id = str(target_id).strip()
+            if recipient_id != "all":
+                _require_notification_recipient(db, user, recipient_id)
             db.add(
                 NotificationItem(
                     id=f"NOTIF_{uuid.uuid4().hex[:8]}",
-                    employee_id=str(target_id),
+                    employee_id=recipient_id,
                     category="announcement",
                     icon="megaphone",
                     title=ann.title,
@@ -113,6 +124,7 @@ def create_announcement(
                         "announcementId": ann.id,
                         "priority": ann.priority,
                         "category": ann.category,
+                        "tenantId": tenant_id,
                     }),
                 )
             )
@@ -124,9 +136,10 @@ def create_announcement(
 def update_announcement(
     ann_id: str,
     payload: AnnouncementUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     ann = db.get(Announcement, ann_id)
     if not ann:
         raise AppError(status.HTTP_404_NOT_FOUND, "Announcement not found.")
@@ -165,6 +178,7 @@ def update_announcement(
                     "announcementId": ann.id,
                     "priority": ann.priority,
                     "category": ann.category,
+                    "tenantId": tenant_id,
                 }),
             )
         )

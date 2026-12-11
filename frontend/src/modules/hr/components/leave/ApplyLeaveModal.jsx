@@ -77,7 +77,7 @@ export const ApplyLeaveModal = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
 
@@ -99,9 +99,8 @@ export const ApplyLeaveModal = ({
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const res = applyLeave({
-        employeeId: empId,
+    try {
+      const res = await applyLeave({
         employeeName: currentUser?.name || "Employee",
         department: userDept || "Human Resources",
         leaveType,
@@ -113,7 +112,6 @@ export const ApplyLeaveModal = ({
         priority
       }, currentUser);
 
-      setIsSubmitting(false);
       if (res.ok) {
         setReason("");
         setError(null);
@@ -122,7 +120,11 @@ export const ApplyLeaveModal = ({
       } else {
         setError(res.error || "Failed to submit leave request.");
       }
-    }, 350);
+    } catch (error) {
+      setError(error.message || "Failed to submit leave request.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

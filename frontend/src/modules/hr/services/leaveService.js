@@ -19,7 +19,10 @@ import { logEvent } from './auditService.js';
 const LEAVE_STORAGE_KEY = "hrms_leave_requests_v1";
 const BALANCE_STORAGE_KEY = "hrms_leave_balances_v1";
 const LEAVE_EVENT_NAME = "hrms_leave_updated";
+let backendLeaveCache = null;
+let backendLeaveCacheToken = null;
 
+<<<<<<< HEAD
 export async function syncLeavesFromApi() {
   if (!hasBackendSession()) return loadLeaveRequests();
   try {
@@ -50,7 +53,101 @@ export async function syncLeavesFromApi() {
   } catch (e) {
     console.warn("Unable to sync HR leave requests from PostgreSQL:", e);
     return loadLeaveRequests();
+=======
+export function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith("hrms-test-only:"));
+}
+
+export async function syncLeavesFromApi() {
+  if (!hasBackendSession()) return loadLeaveRequests();
+  const [res, balanceResponse] = await Promise.all([
+    apiClient.get("/v1/leaves"),
+    apiClient.get("/v1/leaves/balances")
+  ]);
+  if (!Array.isArray(res?.data)) {
+    throw new Error("Leave API returned an invalid response.");
+>>>>>>> fa47073 (chnages leaves front end and backend)
   }
+  const mapped = res.data.map(mapBackendLeave);
+  saveLeaveRequests(mapped);
+  if (balanceResponse?.employeeId && balanceResponse.data) {
+    saveBackendBalance(balanceResponse.employeeId, balanceResponse.data);
+  }
+  return mapped;
+}
+
+function mapBackendLeave(row) {
+  const status = row.status === "Withdrawn" ? "Cancelled" : (row.status || "Pending");
+  return {
+    id: row.id,
+    approvalStoreId: `APP-${row.id}`,
+    employeeId: row.employeeId,
+    employeeName: row.employeeName || row.employeeId,
+    department: row.department || "Engineering",
+    leaveType: row.leaveType,
+    startDate: row.startDate,
+    endDate: row.endDate,
+    dates: `${row.startDate} to ${row.endDate}`,
+    daysCount: Number(row.days || 1),
+    appliedReason: row.reason || "",
+    reason: row.reason || "",
+    submittedDate: row.submittedDate || (row.createdAt || "").slice(0, 10),
+    status,
+    decision: status === "Pending" ? null : status,
+    approvalNote: row.reviewComment || null,
+    rejectionReason: row.status === "Rejected" ? (row.reviewComment || "Rejected") : null,
+    decidedBy: row.reviewedBy || null
+  };
+}
+
+function saveBackendLeave(record) {
+  if (!record?.id || !record.employeeId) {
+    throw new Error("Leave API returned incomplete leave identity.");
+  }
+  const mapped = mapBackendLeave(record);
+  const requests = loadLeaveRequests().filter((item) => item.id !== mapped.id);
+  saveLeaveRequests([mapped, ...requests]);
+  return mapped;
+}
+
+function saveBackendBalance(employeeId, data) {
+  if (!employeeId || !data) return;
+  const balances = loadLeaveBalances();
+  balances[employeeId] = {
+    cl: Number(data.casual?.available ?? data.cl ?? 0),
+    sl: Number(data.sick?.available ?? data.sl ?? 0),
+    el: Number(data.earned?.available ?? data.el ?? 0),
+    total: Number(data.totalAvailable ?? 0)
+  };
+  saveLeaveBalances(balances);
+}
+
+async function reviewBackendLeave(requestId, status, comment) {
+  const response = await apiClient.patch(
+    `/v1/leaves/${encodeURIComponent(requestId)}/review`,
+    { status, comment }
+  );
+  if (response?.success !== true || !response.data) {
+    throw new Error("Leave API did not confirm the requested status.");
+  }
+  const request = saveBackendLeave(response.data);
+  saveBackendBalance(request.employeeId, response.balances);
+  const approvals = loadApprovals().map((item) =>
+    item.id === request.id || item.id === `APP-${request.id}`
+      ? {
+          ...item,
+          employeeId: request.employeeId,
+          employeeName: request.employeeName,
+          department: request.department,
+          status: request.status,
+          reviewedBy: response.data.reviewedBy,
+          reviewComments: response.data.reviewComment
+        }
+      : item
+  );
+  saveApprovals(approvals);
+  return request;
 }
 
 // Default Leave Balances (Annual Quotas in India: Casual, Sick/Medical, Earned/Privilege)
@@ -285,12 +382,27 @@ export function getSpecificLeaveTypeBalance(employeeId, leaveType = "Casual Leav
 // ------------------- LEAVE REQUESTS STORE -------------------
 
 export function loadLeaveRequests() {
+<<<<<<< HEAD
   const backend = hasBackendSession();
+=======
+  if (hasBackendSession()) {
+    const token = getStoredToken();
+    if (backendLeaveCacheToken !== token) {
+      backendLeaveCacheToken = token;
+      backendLeaveCache = null;
+    }
+    return backendLeaveCache ? [...backendLeaveCache] : [];
+  }
+>>>>>>> fa47073 (chnages leaves front end and backend)
   try {
     const raw = localStorage.getItem(LEAVE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+<<<<<<< HEAD
       if (Array.isArray(parsed) && (parsed.length > 0 || backend)) {
+=======
+      if (Array.isArray(parsed)) {
+>>>>>>> fa47073 (chnages leaves front end and backend)
         return parsed;
       }
     }
@@ -298,9 +410,13 @@ export function loadLeaveRequests() {
     console.error("Error loading leave requests:", e);
   }
 
+<<<<<<< HEAD
   if (backend) {
     return [];
   }
+=======
+  if (hasBackendSession()) return [];
+>>>>>>> fa47073 (chnages leaves front end and backend)
 
   try {
     localStorage.setItem(LEAVE_STORAGE_KEY, JSON.stringify(INITIAL_LEAVE_REQUESTS));
@@ -310,6 +426,10 @@ export function loadLeaveRequests() {
 
 export function saveLeaveRequests(requests) {
   try {
+    if (hasBackendSession()) {
+      backendLeaveCacheToken = getStoredToken();
+      backendLeaveCache = Array.isArray(requests) ? [...requests] : [];
+    }
     localStorage.setItem(LEAVE_STORAGE_KEY, JSON.stringify(requests));
     notifyLeaveUpdated();
     return true;
@@ -448,10 +568,30 @@ function markAttendanceCalendarForLeave(employeeId, startDate, endDate) {
 /**
  * Approve a leave request with mandatory approval note and balance deduction.
  */
-export function approveLeaveRequest(requestId, approver, { note = "", isLop = false } = {}) {
+export async function approveLeaveRequest(requestId, approver, { note = "", isLop = false } = {}) {
   const trimmedNote = (note || "").trim();
   if (!trimmedNote || trimmedNote.length < 5) {
     return { ok: false, error: "Approval note is required (minimum 5 characters)." };
+  }
+
+  if (hasBackendSession()) {
+    try {
+      const req = await reviewBackendLeave(requestId, "Approved", trimmedNote);
+      markAttendanceCalendarForLeave(req.employeeId, req.startDate, req.endDate);
+      logEvent({
+        action: "approve_leave",
+        category: "Approvals",
+        module: "Leave Desk",
+        description: `Approved leave ${req.id} for ${req.employeeName}`,
+        target: { type: "Leave", id: req.id, name: req.employeeName },
+        metadata: { note: trimmedNote },
+        user: approver,
+        status: "Success"
+      });
+      return { ok: true, request: req };
+    } catch (error) {
+      return { ok: false, error: error.message || "Unable to approve leave request." };
+    }
   }
 
   const requests = loadLeaveRequests();
@@ -529,13 +669,6 @@ export function approveLeaveRequest(requestId, approver, { note = "", isLop = fa
 
   requests[idx] = req;
   saveLeaveRequests(requests);
-  if (hasBackendSession() && String(req.id).startsWith("LV_")) {
-    apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
-      status: "Approved",
-      comment: trimmedNote
-    }).catch(() => {});
-  }
-
   // Mark employee attendance calendar
   markAttendanceCalendarForLeave(req.employeeId, req.startDate, req.endDate);
 
@@ -594,13 +727,33 @@ export function approveLeaveRequest(requestId, approver, { note = "", isLop = fa
 /**
  * Reject a leave request with mandatory rejection reason and detailed justification.
  */
-export function rejectLeaveRequest(requestId, approver, { rejectionReason, reasonDetails } = {}) {
+export async function rejectLeaveRequest(requestId, approver, { rejectionReason, reasonDetails } = {}) {
   if (!rejectionReason || !rejectionReason.trim()) {
     return { ok: false, error: "Please select a rejection reason." };
   }
   const trimmedDetails = (reasonDetails || "").trim();
   if (!trimmedDetails || trimmedDetails.length < 10) {
     return { ok: false, error: "Rejection details are required (minimum 10 characters)." };
+  }
+
+  const reviewComment = `${rejectionReason.trim()}: ${trimmedDetails}`;
+  if (hasBackendSession()) {
+    try {
+      const req = await reviewBackendLeave(requestId, "Rejected", reviewComment);
+      logEvent({
+        action: "reject_leave",
+        category: "Approvals",
+        module: "Leave Desk",
+        description: `Rejected leave ${req.id} for ${req.employeeName}`,
+        target: { type: "Leave", id: req.id, name: req.employeeName },
+        metadata: { rejectionReason: rejectionReason.trim(), reasonDetails: trimmedDetails },
+        user: approver,
+        status: "Success"
+      });
+      return { ok: true, request: req };
+    } catch (error) {
+      return { ok: false, error: error.message || "Unable to reject leave request." };
+    }
   }
 
   const requests = loadLeaveRequests();
@@ -647,13 +800,6 @@ export function rejectLeaveRequest(requestId, approver, { rejectionReason, reaso
 
   requests[idx] = req;
   saveLeaveRequests(requests);
-  if (hasBackendSession() && String(req.id).startsWith("LV_")) {
-    apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
-      status: "Rejected",
-      comment: req.reviewComments
-    }).catch(() => {});
-  }
-
   // Sync with approvalStore.js
   try {
     const approvals = loadApprovals();
@@ -706,10 +852,30 @@ export function rejectLeaveRequest(requestId, approver, { rejectionReason, reaso
 /**
  * Revoke an approved leave request (HR/Admin only), restoring the deducted balance.
  */
-export function revokeLeaveRequest(requestId, approver, { revokeReason = "" } = {}) {
+export async function revokeLeaveRequest(requestId, approver, { revokeReason = "" } = {}) {
   const trimmedReason = (revokeReason || "").trim();
   if (!trimmedReason || trimmedReason.length < 5) {
     return { ok: false, error: "A valid revocation reason is required (minimum 5 characters)." };
+  }
+
+  if (hasBackendSession()) {
+    try {
+      const req = await reviewBackendLeave(requestId, "Revoked", trimmedReason);
+      logEvent({
+        action: "revoke_leave",
+        category: "Approvals",
+        module: "Leave Desk",
+        description: `Revoked leave ${req.id} for ${req.employeeName}`,
+        target: { type: "Leave", id: req.id, name: req.employeeName },
+        metadata: { revokeReason: trimmedReason },
+        user: approver,
+        status: "Success",
+        isSensitive: true
+      });
+      return { ok: true, request: req };
+    } catch (error) {
+      return { ok: false, error: error.message || "Unable to revoke leave request." };
+    }
   }
 
   const requests = loadLeaveRequests();
@@ -784,12 +950,74 @@ export function revokeLeaveRequest(requestId, approver, { revokeReason = "" } = 
 /**
  * Submit a new leave application
  */
-export function applyLeave(formData, currentUser) {
+export async function applyLeave(formData, currentUser) {
   if (!formData.startDate) {
     return { ok: false, error: "Start date is required." };
   }
   if (!formData.reason || formData.reason.trim().length < 5) {
     return { ok: false, error: "Please provide a valid reason (minimum 5 characters)." };
+  }
+
+  if (hasBackendSession()) {
+    const leaveType = formData.leaveType || "Casual Leave";
+    const daysCount = Number(formData.daysCount) || 1;
+    try {
+      const response = await apiClient.post("/v1/leaves", {
+        leaveType,
+        startDate: formData.startDate,
+        endDate: formData.endDate || formData.startDate,
+        days: daysCount,
+        reason: formData.reason.trim()
+      });
+      if (response?.success !== true || !response.data) {
+        throw new Error("Leave API did not confirm the application.");
+      }
+
+      const request = saveBackendLeave(response.data);
+      saveBackendBalance(request.employeeId, response.balances);
+      const approvals = loadApprovals();
+      saveApprovals([
+        {
+          id: request.id,
+          type: "Leave Requests",
+          employeeId: request.employeeId,
+          employeeName: request.employeeName,
+          department: request.department,
+          designation: "Employee",
+          requestDate: request.submittedDate,
+          status: request.status,
+          details: `${request.leaveType} (${request.daysCount} Day${request.daysCount === 1 ? "" : "s"}): ${request.startDate} to ${request.endDate}. Reason: ${request.reason}`,
+          submittedAt: response.data.createdAt
+        },
+        ...approvals.filter((item) => item.id !== request.id)
+      ]);
+      try {
+        logEvent({
+          action: "apply_leave",
+          category: "Data changes",
+          module: "Leave Desk",
+          description: `Applied for ${request.daysCount} days of ${request.leaveType}`,
+          target: { type: "Leave", id: request.id, name: request.employeeName },
+          metadata: {
+            leaveType: request.leaveType,
+            daysCount: request.daysCount,
+            startDate: request.startDate,
+            endDate: request.endDate
+          },
+          user: currentUser,
+          status: "Success"
+        });
+      } catch (error) {
+        console.error("Leave saved but audit event failed:", error);
+      }
+      return {
+        ok: true,
+        request,
+        message: `Leave request ${request.id} submitted for approval.`
+      };
+    } catch (error) {
+      return { ok: false, error: error.message || "Unable to submit leave request." };
+    }
   }
 
   const requests = loadLeaveRequests();
@@ -830,23 +1058,6 @@ export function applyLeave(formData, currentUser) {
   requests.unshift(newRequest);
   saveLeaveRequests(requests);
 
-  if (hasBackendSession()) {
-    apiClient.post("/v1/leaves", {
-      leaveType,
-      startDate: newRequest.startDate,
-      endDate: newRequest.endDate,
-      days: daysCount,
-      reason: newRequest.reason
-    }).then((res) => {
-      if (res?.id) {
-        const synced = loadLeaveRequests().map((item) =>
-          item.id === newId ? { ...item, id: res.id } : item
-        );
-        saveLeaveRequests(synced);
-      }
-    }).catch(() => {});
-  }
-
   // Sync to approvalStore
   try {
     const approvals = loadApprovals();
@@ -863,17 +1074,6 @@ export function applyLeave(formData, currentUser) {
       submittedAt: new Date().toISOString()
     });
     saveApprovals(approvals);
-  } catch (e) {}
-
-  // Add Notification to Managers/HR
-  try {
-    addNotification({
-      title: `New Leave Request: ${empName}`,
-      desc: `Applied for ${daysCount} ${daysCount === 1 ? 'Day' : 'Days'} ${leaveType} starting ${newRequest.startDate}`,
-      icon: "calendar",
-      type: "leave",
-      targetEmployeeId: "EMP-1001" // Notify HR
-    });
   } catch (e) {}
 
   // In-App Audit Event

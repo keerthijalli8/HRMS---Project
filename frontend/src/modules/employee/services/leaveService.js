@@ -134,6 +134,14 @@ export function syncLocalLeaveDecision(leaveId, nextStatus, remark = '', reviewe
   return false;
 }
 
+<<<<<<< HEAD
+=======
+export function hasBackendSession() {
+  const token = getStoredToken();
+  return Boolean(token && !token.startsWith('hrms-test-only:'));
+}
+
+>>>>>>> fa47073 (chnages leaves front end and backend)
 function mapServerLeaveToUi(row) {
   const decisionStatus = row.status === 'Withdrawn' ? 'Cancelled' : (row.status || 'Pending');
   return {
@@ -158,12 +166,18 @@ function mapServerLeaveToUi(row) {
 }
 
 function mergeBalancesFromApi(apiData) {
+<<<<<<< HEAD
   const fallbackBal = hasBackendSession() ? EMPTY_BALANCES : MOCK_LEAVE_BALANCES;
   if (!apiData) return load(STORAGE_BALANCES_KEY, fallbackBal);
   const base = hasBackendSession()
     ? JSON.parse(JSON.stringify(EMPTY_BALANCES))
     : { ...MOCK_LEAVE_BALANCES };
   ['casual', 'sick', 'earned', 'compoff'].forEach((k) => {
+=======
+  if (!apiData) throw new Error('Leave balance API returned no data.');
+  const base = {};
+  ['casual', 'sick', 'earned'].forEach((k) => {
+>>>>>>> fa47073 (chnages leaves front end and backend)
     if (apiData[k]) {
       base[k] = {
         ...(base[k] || {}),
@@ -254,14 +268,20 @@ export const leaveService = {
         return { balances, requests };
       } catch (err) {
         console.warn('Failed to fetch leave dashboard data from API:', err);
+<<<<<<< HEAD
         return {
           balances: load(STORAGE_BALANCES_KEY, EMPTY_BALANCES),
           requests: load(STORAGE_REQUESTS_KEY, []),
         };
+=======
+        throw err;
+>>>>>>> fa47073 (chnages leaves front end and backend)
       }
     }
     await new Promise((r) => setTimeout(r, delayMs));
-    const balances = load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
+    const balances = hasBackendSession()
+      ? await this.getBalances()
+      : load(STORAGE_BALANCES_KEY, MOCK_LEAVE_BALANCES);
     const requests = load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
     return { balances, requests };
   },
@@ -275,7 +295,11 @@ export const leaveService = {
         return balances;
       } catch (err) {
         console.warn('Failed to fetch leave balances from API:', err);
+<<<<<<< HEAD
         return load(STORAGE_BALANCES_KEY, EMPTY_BALANCES);
+=======
+        throw err;
+>>>>>>> fa47073 (chnages leaves front end and backend)
       }
     }
     await new Promise((r) => setTimeout(r, 250));
@@ -291,7 +315,11 @@ export const leaveService = {
         return requests;
       } catch (err) {
         console.warn('Failed to fetch leave requests from API:', err);
+<<<<<<< HEAD
         return load(STORAGE_REQUESTS_KEY, []);
+=======
+        throw err;
+>>>>>>> fa47073 (chnages leaves front end and backend)
       }
     }
     await new Promise((r) => setTimeout(r, 300));
@@ -337,7 +365,13 @@ export const leaveService = {
     }
 
     // Overlap check against active (non-cancelled, non-rejected) requests
+<<<<<<< HEAD
     const existing = load(STORAGE_REQUESTS_KEY, backend ? [] : MOCK_LEAVE_REQUESTS);
+=======
+    const existing = hasBackendSession()
+      ? await this.getRequests()
+      : load(STORAGE_REQUESTS_KEY, MOCK_LEAVE_REQUESTS);
+>>>>>>> fa47073 (chnages leaves front end and backend)
     const hasOverlap = existing.some((req) => {
       const effectiveStatus = getFinalStatus(req);
       if (effectiveStatus === 'Cancelled' || effectiveStatus === 'Rejected') return false;
@@ -393,10 +427,17 @@ export const leaveService = {
         days,
         reason: String(reason).trim()
       });
+      if (res?.success !== true || !res.data || !res.balances) {
+        throw new Error('Leave API did not confirm the application and balances.');
+      }
       const newRequest = mapServerLeaveToUi(res.data);
       const currentReq = load(STORAGE_REQUESTS_KEY, []);
       const updatedRequests = [newRequest, ...currentReq.filter((r) => r.id !== newRequest.id)];
+<<<<<<< HEAD
       const balances = res.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, EMPTY_BALANCES);
+=======
+      const balances = mergeBalancesFromApi(res.balances);
+>>>>>>> fa47073 (chnages leaves front end and backend)
       save(STORAGE_REQUESTS_KEY, updatedRequests);
       save(STORAGE_BALANCES_KEY, balances);
       notifyLeaveUpdated({ action: 'applied', id: newRequest.id });
@@ -473,12 +514,22 @@ export const leaveService = {
    * Cancels a Pending leave request and restores pending quota.
    */
   async cancelLeave(id) {
-    if (hasBackendSession() && String(id).startsWith('LV_')) {
+    if (hasBackendSession()) {
       const res = await apiClient.post(`/v1/leaves/${encodeURIComponent(id)}/withdraw`, {});
+<<<<<<< HEAD
       const requests = load(STORAGE_REQUESTS_KEY, []).map((r) =>
         r.id === id ? { ...r, status: 'Cancelled' } : r
       );
       const balances = res?.balances ? mergeBalancesFromApi(res.balances) : load(STORAGE_BALANCES_KEY, EMPTY_BALANCES);
+=======
+      if (res?.success !== true || res.status !== 'Withdrawn' || !res.balances) {
+        throw new Error('Leave API did not confirm the withdrawal and updated balance.');
+      }
+      const requests = load(STORAGE_REQUESTS_KEY, []).map((r) =>
+        r.id === id ? { ...r, status: 'Cancelled' } : r
+      );
+      const balances = mergeBalancesFromApi(res.balances);
+>>>>>>> fa47073 (chnages leaves front end and backend)
       save(STORAGE_REQUESTS_KEY, requests);
       save(STORAGE_BALANCES_KEY, balances);
       notifyLeaveUpdated({ action: 'cancelled', id });

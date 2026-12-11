@@ -362,7 +362,25 @@ function ManagerAppContent() {
     setToast({ message, undoAction });
   };
 
-  const handleApproveRequest = (req) => {
+  const handleApproveRequest = async (req) => {
+    const token = getStoredToken();
+    const reviewerName = user?.name || 'Manager';
+    const isLeaveReq = String(req.id).toUpperCase().startsWith('LV_') || req.badgeType === 'leave';
+    let backendLeaveConfirmed = false;
+    if (token && !token.startsWith('hrms-test-only:') && isLeaveReq) {
+      try {
+        await apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
+          status: 'Approved',
+          comment: 'Approved by Manager',
+        });
+        backendLeaveConfirmed = true;
+        notifyLeaveUpdated({ id: req.id, status: 'Approved' });
+      } catch (error) {
+        setToast({ message: error?.message || 'Unable to approve leave request.' });
+        return;
+      }
+    }
+
     const prevPending = [...pendingRequests];
     const prevEmployees = [...employees];
 
@@ -372,23 +390,11 @@ function ManagerAppContent() {
       ...prev,
     ]);
 
-    const token = getStoredToken();
-    const reviewerName = user?.name || 'Manager';
-    const isLeaveReq = String(req.id).toUpperCase().startsWith('LV_') || req.badgeType === 'leave';
     if (token && !token.startsWith('hrms-test-only:')) {
       if (String(req.id).toUpperCase().startsWith('LV_')) {
-        inFlightReviewsRef.current.add(String(req.id));
-        apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
-          status: 'Approved',
-          comment: 'Approved by Manager',
-        })
-          .then(() => {
-            notifyLeaveUpdated({ id: req.id, status: 'Approved' });
-          })
-          .catch(() => {})
-          .finally(() => {
-            inFlightReviewsRef.current.delete(String(req.id));
-          });
+        if (!backendLeaveConfirmed) {
+          syncLocalLeaveDecision(req.id, 'Approved', 'Approved by Manager', reviewerName);
+        }
       } else if (String(req.id).toUpperCase().startsWith('REG_')) {
         apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(req.id)}`, {
           status: 'Approved',
@@ -427,7 +433,26 @@ function ManagerAppContent() {
     });
   };
 
-  const handleRejectRequest = (req) => {
+  const handleRejectRequest = async (req) => {
+    const token = getStoredToken();
+    const reviewerName = user?.name || 'Manager';
+    const rejectRemark = req.customReason || req.reason || 'Rejected by Manager';
+    const isLeaveReq = String(req.id).toUpperCase().startsWith('LV_') || req.badgeType === 'leave';
+    let backendLeaveConfirmed = false;
+    if (token && !token.startsWith('hrms-test-only:') && isLeaveReq) {
+      try {
+        await apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
+          status: 'Rejected',
+          comment: rejectRemark,
+        });
+        backendLeaveConfirmed = true;
+        notifyLeaveUpdated({ id: req.id, status: 'Rejected' });
+      } catch (error) {
+        setToast({ message: error?.message || 'Unable to reject leave request.' });
+        return;
+      }
+    }
+
     const prevPending = [...pendingRequests];
     setPendingRequests((prev) => prev.filter((r) => r.id !== req.id));
     setRejectedRequests((prev) => [
@@ -435,24 +460,11 @@ function ManagerAppContent() {
       ...prev,
     ]);
 
-    const token = getStoredToken();
-    const reviewerName = user?.name || 'Manager';
-    const rejectRemark = req.customReason || req.reason || 'Rejected by Manager';
-    const isLeaveReq = String(req.id).toUpperCase().startsWith('LV_') || req.badgeType === 'leave';
     if (token && !token.startsWith('hrms-test-only:')) {
       if (String(req.id).toUpperCase().startsWith('LV_')) {
-        inFlightReviewsRef.current.add(String(req.id));
-        apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
-          status: 'Rejected',
-          comment: rejectRemark,
-        })
-          .then(() => {
-            notifyLeaveUpdated({ id: req.id, status: 'Rejected' });
-          })
-          .catch(() => {})
-          .finally(() => {
-            inFlightReviewsRef.current.delete(String(req.id));
-          });
+        if (!backendLeaveConfirmed) {
+          syncLocalLeaveDecision(req.id, 'Rejected', rejectRemark, reviewerName);
+        }
       } else if (String(req.id).toUpperCase().startsWith('REG_')) {
         apiClient.patch(`/v1/attendance/regularizations/${encodeURIComponent(req.id)}`, {
           status: 'Rejected',

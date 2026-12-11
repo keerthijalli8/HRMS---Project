@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,7 +25,10 @@ def utc_now_str() -> str:
 
 class Employee(Base):
     __tablename__ = "employees"
-    __table_args__ = {"schema": "core"}
+    __table_args__ = (
+        Index("idx_employees_organization_id", "organization_id"),
+        {"schema": "core"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -68,6 +72,15 @@ class UserAccount(Base):
     face_login_policy: Mapped[str] = mapped_column(Text, nullable=False, default="OPTIONAL")
     failed_face_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_locked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    locked_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        server_default=text(
+            "to_char((CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text), "
+            "'YYYY-MM-DD HH24:MI:SS'::text)"
+        ),
+    )
 
 class Department(Base):
     __tablename__ = "departments"
@@ -281,11 +294,12 @@ class Organization(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    tenant_id: Mapped[str] = mapped_column(
+    tagline: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(
         String,
         ForeignKey("core.tenants.id"),
         unique=True,
-        nullable=False,
+        nullable=True,
     )
     domain: Mapped[str | None] = mapped_column(Text, nullable=True)
     plan_name: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise")
@@ -294,7 +308,7 @@ class Organization(Base):
     config_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
-    tenant: Mapped["TenantRecord"] = relationship(
+    tenant: Mapped["TenantRecord | None"] = relationship(
         "TenantRecord",
         back_populates="organization",
         uselist=False,
@@ -367,6 +381,7 @@ class OffboardingRecord(Base):
 
 class UserSetting(Base):
     __tablename__ = "user_settings"
+    __table_args__ = {"schema": "core"}
 
     employee_id: Mapped[str] = mapped_column(Text, primary_key=True)
     settings_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
@@ -375,6 +390,7 @@ class UserSetting(Base):
 
 class RolePermission(Base):
     __tablename__ = "role_permissions"
+    __table_args__ = {"schema": "core"}
 
     role_key: Mapped[str] = mapped_column(Text, primary_key=True)
     permissions_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")

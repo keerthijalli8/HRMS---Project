@@ -3258,7 +3258,7 @@ function AttendanceTrackerContent({
   // LEAVE REQUEST CREATION
   // ==========================================================
 
-  const createLeaveRequest = ({
+  const createLeaveRequest = async ({
     leaveType,
     startDate,
     endDate
@@ -3299,6 +3299,37 @@ function AttendanceTrackerContent({
       return;
     }
 
+    const hasExistingOverlap = leave.valueRef.current.requests.some(
+      request =>
+        ['pending', 'approved'].includes(request.status) &&
+        request.startDate <= endDate &&
+        startDate <= request.endDate
+    );
+    if (hasExistingOverlap) {
+      toast('This request overlaps an existing pending or approved leave request.');
+      return;
+    }
+
+    let backendLeaveId;
+    if (hasBackendSession()) {
+      try {
+        const response = await apiClient.post('/v1/leaves', {
+          leaveType: `${leaveType} Leave`,
+          startDate,
+          endDate,
+          days: chargeableDates.length,
+          reason: 'IT Admin portal leave request'
+        });
+        if (response?.success !== true || !response.data?.id) {
+          throw new Error('Leave API did not confirm the request.');
+        }
+        backendLeaveId = response.data.id;
+      } catch (error) {
+        toast(error?.message || 'Unable to submit leave request.');
+        return;
+      }
+    }
+
     let validationError = '';
 
     const saved = leave.update(
@@ -3322,7 +3353,7 @@ function AttendanceTrackerContent({
         }
 
         const request = {
-          id:
+          id: backendLeaveId ||
             globalThis.crypto?.randomUUID?.() ||
             `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
 
@@ -3350,25 +3381,18 @@ function AttendanceTrackerContent({
     );
 
     if (validationError) {
-      toast(validationError);
+      toast(backendLeaveId
+        ? 'Leave was submitted, but the local view could not be updated. Refresh to reload it.'
+        : validationError);
       return;
     }
 
     if (saved) {
-      if (hasBackendSession()) {
-        apiClient
-          .post('/v1/leaves', {
-            leaveType: `${leaveType} Leave`,
-            startDate,
-            endDate,
-            days: chargeableDates.length,
-            reason: 'IT Admin portal leave request'
-          })
-          .catch(() => {});
-      }
       toast(
         `${leaveType} leave request submitted.`
       );
+    } else if (backendLeaveId) {
+      toast('Leave was submitted, but the local view could not be updated. Refresh to reload it.');
     }
   };
 
@@ -3377,7 +3401,7 @@ function AttendanceTrackerContent({
   // ==========================================================
 
   const approveLeaveRequest =
-    requestId => {
+    async requestId => {
       if (
         !leave.ready ||
         !attendance.ready ||
@@ -3444,6 +3468,21 @@ function AttendanceTrackerContent({
         );
 
         return;
+      }
+
+      if (hasBackendSession()) {
+        try {
+          const response = await apiClient.patch(
+            `/v1/leaves/${encodeURIComponent(requestId)}/review`,
+            { status: 'Approved', comment: 'Approved by IT Admin' }
+          );
+          if (response?.success !== true || response.data?.status !== 'Approved') {
+            throw new Error('Leave API did not confirm approval.');
+          }
+        } catch (error) {
+          toast(error?.message || 'Unable to approve leave request.');
+          return;
+        }
       }
 
       const approvedAt =
@@ -3594,8 +3633,28 @@ function AttendanceTrackerContent({
   // ==========================================================
 
   const rejectLeaveRequest =
-    requestId => {
+    async requestId => {
       if (!leave.ready) return;
+
+      const request = leave.valueRef.current.requests.find(
+        item => item.id === requestId
+      );
+      if (!request || request.status !== 'pending') return;
+
+      if (hasBackendSession()) {
+        try {
+          const response = await apiClient.patch(
+            `/v1/leaves/${encodeURIComponent(requestId)}/review`,
+            { status: 'Rejected', comment: 'Rejected by IT Admin' }
+          );
+          if (response?.success !== true || response.data?.status !== 'Rejected') {
+            throw new Error('Leave API did not confirm rejection.');
+          }
+        } catch (error) {
+          toast(error?.message || 'Unable to reject leave request.');
+          return;
+        }
+      }
 
       const saved = leave.update(
         current => {

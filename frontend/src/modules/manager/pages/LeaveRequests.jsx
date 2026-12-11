@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Card from '../components/Card';
 import Tabs from '../components/Tabs';
 import Calendar from '../components/Calendar';
@@ -8,6 +8,14 @@ import Drawer from '../components/Drawer';
 import FormField from '../components/FormField';
 import Select from '../components/Select';
 import Textarea from '../components/Textarea';
+import {
+  hasBackendSession,
+  leaveService,
+} from '../../employee/services/leaveService.js';
+import {
+  toManagerLeaveBalances,
+  toManagerLeaveRequest,
+} from '../utils/leaveAdapter.js';
 import {
   Check,
   X,
@@ -48,7 +56,7 @@ export default function LeaveRequests({
   const [rejectionReason, setRejectionReason] = useState('');
 
   // Manager Personal Leave State
-  const [managerLeaves, setManagerLeaves] = useState([
+  const [managerLeaves, setManagerLeaves] = useState(() => hasBackendSession() ? [] : [
     {
       id: 'MGR-LV-101',
       type: 'Privilege Leave',
@@ -101,6 +109,36 @@ export default function LeaveRequests({
       adminReviewedAt: '15 Sep 2026, 09:15 AM',
     },
   ]);
+  const [managerBalances, setManagerBalances] = useState(() =>
+    hasBackendSession()
+      ? null
+      : {
+          earned: { remaining: 14, total: 18, used: 4 },
+          casual: { remaining: 6, total: 12, used: 6 },
+          sick: { remaining: 8, total: 10, used: 2 },
+        }
+  );
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    Promise.all([
+      leaveService.getRequests(),
+      leaveService.getBalances(),
+    ])
+      .then(([requests, balances]) => {
+        if (active) {
+          setManagerLeaves(requests.map(toManagerLeaveRequest));
+          setManagerBalances(toManagerLeaveBalances(balances));
+        }
+      })
+      .catch((error) => {
+        if (active) notify(error.message || 'Unable to load leave requests.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [managerFilterTab, setManagerFilterTab] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
 
@@ -163,7 +201,7 @@ export default function LeaveRequests({
   // ----------------------------------------------------
   // MANAGER LEAVE HANDLERS (ADMIN APPROVAL WORKFLOW)
   // ----------------------------------------------------
-  const handleApplySubmit = (e) => {
+  const handleApplySubmit = async (e) => {
     e?.preventDefault();
     if (!applyForm.startDate || !applyForm.endDate) {
       notify('Please select start and end dates.');
@@ -180,50 +218,41 @@ export default function LeaveRequests({
     // Calculate days count
     const diffTime = Math.abs(end - start);
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    const durationStr = applyForm.dayMode === 'Full Day'
-      ? `${diffDays} day${diffDays > 1 ? 's' : ''}`
-      : `0.5 day (${applyForm.dayMode})`;
 
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const startFmt = `${start.getDate()} ${months[start.getMonth()]} ${start.getFullYear()}`;
-    const endFmt = `${end.getDate()} ${months[end.getMonth()]} ${end.getFullYear()}`;
-    const datesFormatted = startFmt === endFmt ? startFmt : `${startFmt} – ${endFmt}`;
-
-    const newRequest = {
-      id: `MGR-LV-${Date.now().toString().slice(-4)}`,
-      type: applyForm.type,
-      startDate: applyForm.startDate,
-      endDate: applyForm.endDate,
-      datesFormatted,
-      duration: durationStr,
-      dayMode: applyForm.dayMode,
-      reason: applyForm.reason || 'Personal leave request',
-      interimLead: `${applyForm.interimLead} (Acting Lead)`,
-      interimLeadRole: 'Lead Engineer',
-      status: 'Pending Admin Approval',
-      appliedAt: 'Just now',
-      routedTo: 'Vikram Malhotra (VP of Engineering & HR Admin)',
-      adminNote: '',
-      adminReviewedAt: null,
-    };
-
-    setManagerLeaves([newRequest, ...managerLeaves]);
-    setIsApplyDrawerOpen(false);
-    setActiveView('manager'); // Switch to Manager view to see newly submitted request
-
-    notify(
-      `Leave request submitted for Admin Approval (routed to Vikram Malhotra - VP Eng)`,
-      () => setManagerLeaves((prev) => prev.filter((r) => r.id !== newRequest.id))
-    );
+    try {
+      const result = await leaveService.applyLeave({
+        leaveType: applyForm.type,
+        fromDate: applyForm.startDate,
+        toDate: applyForm.endDate,
+        days: diffDays,
+        reason: applyForm.reason || 'Personal leave request',
+      });
+      const requests = hasBackendSession()
+        ? result.requests
+        : [result.newRequest, ...managerLeaves];
+      setManagerLeaves(requests.map(toManagerLeaveRequest));
+      setIsApplyDrawerOpen(false);
+      setActiveView('manager');
+      notify('Leave request submitted for approval.');
+    } catch (error) {
+      notify(error.message || 'Unable to submit leave request.');
+    }
   };
 
   // Manager withdraws their pending leave request
-  const handleWithdrawRequest = (reqId) => {
+  const handleWithdrawRequest = async (reqId) => {
     const target = managerLeaves.find((r) => r.id === reqId);
     if (!target) return;
-    const prev = [...managerLeaves];
-    setManagerLeaves(managerLeaves.filter((r) => r.id !== reqId));
-    notify(`Withdrawn leave request (${target.datesFormatted})`, () => setManagerLeaves(prev));
+    try {
+      const result = await leaveService.cancelLeave(reqId);
+      const requests = hasBackendSession()
+        ? result.requests
+        : managerLeaves.filter((r) => r.id !== reqId);
+      setManagerLeaves(requests.map(toManagerLeaveRequest));
+      notify(`Withdrawn leave request (${target.datesFormatted})`);
+    } catch (error) {
+      notify(error.message || 'Unable to withdraw leave request.');
+    }
   };
 
   // Manager leave filter
@@ -235,6 +264,44 @@ export default function LeaveRequests({
   });
 
   const pendingManagerCount = managerLeaves.filter((r) => r.status === 'Pending Admin Approval').length;
+  const leaveBalanceCards = [
+    {
+      title: 'Privilege Leave (PL)',
+      remaining: managerBalances?.earned.remaining ?? '—',
+      total: managerBalances?.earned.total ?? '—',
+      used: managerBalances?.earned.used ?? '—',
+      color: 'text-accent',
+      border: 'border-accent/30',
+      desc: 'Annual paid leave',
+    },
+    {
+      title: 'Casual Leave (CL)',
+      remaining: managerBalances?.casual.remaining ?? '—',
+      total: managerBalances?.casual.total ?? '—',
+      used: managerBalances?.casual.used ?? '—',
+      color: 'text-accent2',
+      border: 'border-accent2/30',
+      desc: 'Urgent personal work',
+    },
+    {
+      title: 'Sick Leave (SL)',
+      remaining: managerBalances?.sick.remaining ?? '—',
+      total: managerBalances?.sick.total ?? '—',
+      used: managerBalances?.sick.used ?? '—',
+      color: 'text-good',
+      border: 'border-good/30',
+      desc: 'Medical & health recovery',
+    },
+    {
+      title: 'Comp-Off Balance',
+      remaining: 2,
+      total: 3,
+      used: 1,
+      color: 'text-ink',
+      border: 'border-line',
+      desc: 'Weekend release credit',
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-[var(--gap)] w-full">
@@ -584,44 +651,7 @@ export default function LeaveRequests({
 
           {/* Manager Leave Balances Grid (4 Types) */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              {
-                title: 'Privilege Leave (PL)',
-                remaining: 14,
-                total: 18,
-                used: 4,
-                color: 'text-accent',
-                border: 'border-accent/30',
-                desc: 'Annual paid leave',
-              },
-              {
-                title: 'Casual Leave (CL)',
-                remaining: 6,
-                total: 12,
-                used: 6,
-                color: 'text-accent2',
-                border: 'border-accent2/30',
-                desc: 'Urgent personal work',
-              },
-              {
-                title: 'Sick Leave (SL)',
-                remaining: 8,
-                total: 10,
-                used: 2,
-                color: 'text-good',
-                border: 'border-good/30',
-                desc: 'Medical & health recovery',
-              },
-              {
-                title: 'Comp-Off Balance',
-                remaining: 2,
-                total: 3,
-                used: 1,
-                color: 'text-ink',
-                border: 'border-line',
-                desc: 'Weekend release credit',
-              },
-            ].map((bal) => (
+            {leaveBalanceCards.map((bal) => (
               <div
                 key={bal.title}
                 className={`p-3.5 rounded-xl bg-surface2/50 border ${bal.border} flex flex-col justify-between`}

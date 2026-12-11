@@ -13,14 +13,70 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, IST, LEADERSHIP_ROLES, authenticate, is_valid_iso_date, require_hr, require_leadership, today_ist
-from app.models.core import AttendanceRecord, AttendanceRegularization, Employee
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    HR_ROLES,
+    IST,
+    LEADERSHIP_ROLES,
+    authenticate,
+    is_valid_iso_date,
+    require_hr,
+    require_leadership,
+    require_tenant_context,
+    today_ist,
+)
+from app.models.core import (
+    AttendanceRecord,
+    AttendanceRegularization,
+    Employee,
+    Organization,
+)
 
 router = APIRouter(prefix="/attendance", tags=["Attendance & Regularization"])
 
 
 def _now_time_str() -> str:
     return datetime.now(IST).strftime("%I:%M %p")
+
+
+def _tenant_id_for_user(user: CurrentUser) -> str | None:
+    if user.role == "SUPER_ADMIN":
+        return None
+    return require_tenant_context(user).tenant_id
+
+
+def _employee_query_for_user(employee_id: str, tenant_id: str | None):
+    stmt = select(Employee).where(func.lower(Employee.id) == employee_id.lower())
+    if tenant_id is not None:
+        stmt = stmt.join(Employee.organization).where(
+            Organization.tenant_id == tenant_id
+        )
+    return stmt
+
+
+def _scope_attendance_to_tenant(stmt, tenant_id: str | None):
+    if tenant_id is None:
+        return stmt
+    return stmt.where(
+        AttendanceRecord.employee_id.in_(
+            select(Employee.id)
+            .join(Employee.organization)
+            .where(Organization.tenant_id == tenant_id)
+        )
+    )
+
+
+def _scope_regularizations_to_tenant(stmt, tenant_id: str | None):
+    if tenant_id is None:
+        return stmt
+    return stmt.where(
+        AttendanceRegularization.employee_id.in_(
+            select(Employee.id)
+            .join(Employee.organization)
+            .where(Organization.tenant_id == tenant_id)
+        )
+    )
 
 
 class PunchPayload(BaseModel):
@@ -176,6 +232,7 @@ def list_attendance(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = _tenant_id_for_user(user)
     requested_employee_id = (employeeId or "").strip()
     from_date = (fromDate or "").strip()
     to_date = (toDate or "").strip()
@@ -189,11 +246,11 @@ def list_attendance(
 
     is_hr = (user.role or "").strip().upper() in LEADERSHIP_ROLES and user.account_status == "ACTIVE"
 
-    stmt = select(AttendanceRecord)
+    stmt = _scope_attendance_to_tenant(select(AttendanceRecord), tenant_id)
     if is_hr:
         if requested_employee_id:
             target_emp = db.scalars(
-                select(Employee).where(func.lower(Employee.id) == requested_employee_id.lower())
+                _employee_query_for_user(requested_employee_id, tenant_id)
             ).first()
             if not target_emp:
                 raise AppError(
@@ -227,6 +284,7 @@ def punch_in(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _tenant_id_for_user(user)
     if not user.can_check_in:
         raise AppError(status.HTTP_403_FORBIDDEN, "Check-in is restricted for your account.")
 
@@ -275,6 +333,7 @@ def punch_out(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _tenant_id_for_user(user)
     if not user.can_check_out:
         raise AppError(status.HTTP_403_FORBIDDEN, "Check-out is restricted for your account.")
 
@@ -317,6 +376,7 @@ def start_break(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _tenant_id_for_user(user)
     work_date = payload.workDate or today_ist()
     if not is_valid_iso_date(work_date):
         raise AppError(status.HTTP_400_BAD_REQUEST, "workDate must be YYYY-MM-DD.")
@@ -361,6 +421,7 @@ def end_break(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _tenant_id_for_user(user)
     work_date = payload.workDate or today_ist()
     if not is_valid_iso_date(work_date):
         raise AppError(status.HTTP_400_BAD_REQUEST, "workDate must be YYYY-MM-DD.")
@@ -392,14 +453,17 @@ def list_regularizations(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = _tenant_id_for_user(user)
     requested_employee_id = (employeeId or "").strip()
     is_hr = (user.role or "").strip().upper() in LEADERSHIP_ROLES and user.account_status == "ACTIVE"
 
-    stmt = select(AttendanceRegularization)
+    stmt = _scope_regularizations_to_tenant(
+        select(AttendanceRegularization), tenant_id
+    )
     if is_hr:
         if requested_employee_id:
             target_emp = db.scalars(
-                select(Employee).where(func.lower(Employee.id) == requested_employee_id.lower())
+                _employee_query_for_user(requested_employee_id, tenant_id)
             ).first()
             if not target_emp:
                 raise AppError(
@@ -425,6 +489,7 @@ def submit_regularization(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _tenant_id_for_user(user)
     if not is_valid_iso_date(payload.workDate):
         raise AppError(status.HTTP_400_BAD_REQUEST, "workDate must be YYYY-MM-DD.")
 
@@ -450,8 +515,13 @@ def review_regularization(
     user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
+    tenant_id = _tenant_id_for_user(user)
     reg = db.get(AttendanceRegularization, reg_id)
     if not reg:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Regularization request not found.")
+    if tenant_id is not None and not db.scalars(
+        _employee_query_for_user(reg.employee_id, tenant_id)
+    ).first():
         raise AppError(status.HTTP_404_NOT_FOUND, "Regularization request not found.")
     normalized_status = payload.status.strip().title()
     if normalized_status not in {"Approved", "Rejected"}:
