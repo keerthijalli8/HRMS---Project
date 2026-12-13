@@ -50,6 +50,8 @@ def infer_topics_from_path(path: str) -> list[str]:
         topics.update({"documents", "employees"})
     if "/organization" in p or "/platform" in p or "/tenant" in p:
         topics.update({"tenants", "organization", "platform", "users"})
+    if "/permission" in p:
+        topics.update({"permissions", "settings", "admin"})
     if "/setting" in p or "/admin" in p:
         topics.update({"settings", "admin"})
     if "/state" in p:

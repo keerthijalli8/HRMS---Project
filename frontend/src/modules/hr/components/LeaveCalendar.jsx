@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { loadHolidays } from '../services/holidayStore.js';
+import { loadHolidays, syncHolidaysFromApi } from '../services/holidayStore.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 
 const DEFAULT_FESTIVAL_HOLIDAYS = [
   // January
@@ -69,12 +70,16 @@ export const LeaveCalendar = ({ selectedDate, onSelectDate }) => {
   const [viewMonth, setViewMonth] = useState(() => getTodayParts().month);
   const lastLiveKeyRef = useRef(`${liveToday.year}-${liveToday.month}`);
 
-  // Sync Holiday Store updates
+  // Sync Holiday Store & PostgreSQL updates
   useEffect(() => {
     const handleSync = () => setStoredHolidays(loadHolidays());
+    const syncRemote = () => syncHolidaysFromApi().then(handleSync).catch(() => {});
+    syncRemote();
+    const unsubLive = subscribeLiveSync(['holidays', 'state'], syncRemote);
     window.addEventListener('hrms_holidays_updated', handleSync);
     window.addEventListener('storage', handleSync);
     return () => {
+      unsubLive?.();
       window.removeEventListener('hrms_holidays_updated', handleSync);
       window.removeEventListener('storage', handleSync);
     };

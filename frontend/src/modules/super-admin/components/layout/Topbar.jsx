@@ -16,10 +16,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
 import { useTheme } from "../../../../context/ThemeContext.jsx";
 import { DashboardSwitcher } from "../../../../components/DashboardSwitcher.jsx";
-import { apiClient, hasBackendSession } from "../../../../api/index.js";
-import { subscribeLiveSync } from "../../../../services/liveSync.js";
+import { NotificationBellButton } from "../../../../components/NotificationBellDrawer.jsx";
+import { hasBackendSession } from "../../../../api/index.js";
 import { SUPERADMIN_PAGE_NAMES } from "../../routes";
-import { getNotificationDestination } from "../../utils/notificationNavigation";
 import { buildSearchRegistry, matchesSearch } from "../../utils/globalSearchRegistry";
 
 const pageNames = SUPERADMIN_PAGE_NAMES;
@@ -55,188 +54,6 @@ const highlightSearchText = (text, query) => {
   );
 };
 
-const initialNotifications = [
-  {
-    id: "notification-1",
-    type: "subscriptionRenewal",
-    relatedModule: "Subscription Details",
-    targetSubmodule: "Overview",
-    filterType: "focus",
-    filterValue: "expiring",
-    title: "Subscription renewal approaching",
-    detail: "Bluewave Solutions renews in 2 days.",
-    time: "15 minutes ago",
-    read: false,
-    relatedRecordId: "SUB-002",
-  },
-  {
-    id: "notification-2",
-    type: "organizationReview",
-    relatedModule: "Tenant Management",
-    targetSubmodule: "Overview",
-    filterType: "status",
-    filterValue: "Pending",
-    title: "New organization awaiting review",
-    detail: "Cloudbridge Pvt Ltd submitted a registration request.",
-    time: "1 hour ago",
-    read: false,
-    relatedRecordId: "Cloudbridge Pvt Ltd",
-  },
-  {
-    id: "notification-3",
-    type: "monitoringResolved",
-    relatedModule: "Monitoring",
-    targetSubmodule: "Incidents & Alerts",
-    filterType: "status",
-    filterValue: "Resolved",
-    title: "Monitoring alert resolved",
-    detail: "Payroll API response time is back within target.",
-    time: "Yesterday",
-    read: true,
-    relatedRecordId: "INC-1003",
-  },
-  {
-    id: "notification-4",
-    type: "supportTicket",
-    relatedModule: "Support Management",
-    targetSubmodule: "Support Tickets",
-    filterType: "status",
-    filterValue: "Open",
-    title: "New support ticket",
-    detail: "ABC Technologies opened a priority support ticket.",
-    time: "2 hours ago",
-    read: true,
-    relatedRecordId: "TKT-001",
-  },
-  {
-    id: "notification-5",
-    type: "invoiceOverdue",
-    relatedModule: "Billing",
-    targetSubmodule: "Invoices",
-    filterType: "status",
-    filterValue: "Overdue",
-    title: "Invoice overdue",
-    detail: "Global Systems invoice INV-003 is overdue.",
-    time: "3 hours ago",
-    read: true,
-    relatedRecordId: "INV-003",
-  },
-  {
-    id: "notification-6",
-    type: "paymentReceived",
-    relatedModule: "Billing",
-    targetSubmodule: "Invoices",
-    filterType: "status",
-    filterValue: "Paid",
-    title: "Payment received",
-    detail: "ABC Technologies paid invoice INV-001.",
-    time: "Yesterday",
-    read: true,
-    relatedRecordId: "INV-001",
-  },
-  {
-    id: "notification-7",
-    type: "securityAlert",
-    relatedModule: "Security & Audit Logs",
-    targetSubmodule: "Security Alerts",
-    filterType: "tab",
-    filterValue: "alerts",
-    title: "Security alert detected",
-    detail: "A high-severity security event requires review.",
-    time: "Yesterday",
-    read: true,
-    relatedRecordId: "Unauthorized Access Attempt",
-  },
-  {
-    id: "notification-8",
-    type: "platformUserCreated",
-    relatedModule: "Platform Users",
-    targetSubmodule: "All Users",
-    filterType: "status",
-    filterValue: "Active",
-    title: "Platform user created",
-    detail: "A new platform user was added successfully.",
-    time: "Yesterday",
-    read: true,
-    relatedRecordId: "Admin One",
-  },
-  {
-    id: "notification-9",
-    type: "licenseActivationPending",
-    relatedModule: "Tenant Management",
-    targetSubmodule: "License Management",
-    filterType: "status",
-    filterValue: "Awaiting Activation",
-    title: "License activation pending",
-    detail: "Cloudbridge Pvt Ltd is awaiting license activation.",
-    time: "2 days ago",
-    read: true,
-    relatedRecordId: "Cloudbridge Pvt Ltd",
-  },
-  {
-    id: "notification-10",
-    type: "moduleAccessChanged",
-    relatedModule: "Module Management",
-    targetSubmodule: "Activity History",
-    filterType: "activity",
-    filterValue: "Tenant Access Enabled",
-    title: "Module access changed",
-    detail: "Employee Management access was updated.",
-    time: "2 days ago",
-    read: true,
-    relatedRecordId: "Acme Technologies",
-  },
-  {
-    id: "notification-11",
-    type: "subscriptionRenewal",
-    relatedModule: "Subscription Details",
-    targetSubmodule: "Overview",
-    filterType: "focus",
-    filterValue: "expiring",
-    title: "New renewal reminder",
-    detail: "Bluewave Solutions subscription renewal needs attention.",
-    time: "Just now",
-    read: false,
-    relatedRecordId: "SUB-002",
-  },
-];
-
-function readNotifications() {
-  const backend = hasBackendSession();
-  const normalize = (item) => ({
-    ...item,
-    notificationId: item.notificationId || item.id,
-    description: item.description || item.detail,
-    timestamp: item.timestamp || item.time,
-    relatedRecordId: item.relatedRecordId || null,
-    read: Boolean(item.read),
-  });
-
-  if (backend) {
-    try {
-      const saved = localStorage.getItem("superAdminNotifications");
-      const parsed = saved ? JSON.parse(saved) : null;
-      return Array.isArray(parsed)
-        ? parsed
-            .filter((item) => !String(item?.id || "").startsWith("notification-"))
-            .map(normalize)
-        : [];
-    } catch {
-      return [];
-    }
-  }
-
-  try {
-    const saved = localStorage.getItem("superAdminNotifications");
-    const parsed = saved ? JSON.parse(saved) : null;
-    if (!Array.isArray(parsed)) return initialNotifications.map(normalize);
-    const savedById = new Map(parsed.map((item) => [item.id, item]));
-    return initialNotifications.map((item) => normalize({ ...item, ...savedById.get(item.id) }));
-  } catch {
-    return initialNotifications.map(normalize);
-  }
-}
-
 export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -270,7 +87,6 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
       return "monsoon";
     }
   });
-  const [notifications, setNotifications] = useState(readNotifications);
   const searchRef = useRef(null);
   const topbarRef = useRef(null);
   const companyNames = useMemo(() => {
@@ -307,143 +123,6 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
       // The selected theme remains active for the current page.
     }
   }, [theme]);
-
-  useEffect(() => {
-    let active = true;
-    const isAnnVisible = (ann, nowMs = Date.now()) => {
-      if (!ann) return false;
-      const st = String(ann.status || "Published").toLowerCase();
-      if (st === "draft" || st === "drafts" || st === "archived") return false;
-      if (st === "scheduled" && ann.publishAt) {
-        const ts = Date.parse(ann.publishAt);
-        return !Number.isNaN(ts) && ts <= nowMs;
-      }
-      return true;
-    };
-
-    const mergeRemote = (serverNotifs, serverAnns) => {
-      if (!active) return;
-      setNotifications((previous) => {
-        const prevById = new Map((Array.isArray(previous) ? previous : []).map((n) => [String(n.id), n]));
-        let savedById = new Map();
-        try {
-          const saved = JSON.parse(localStorage.getItem("superAdminNotifications") || "[]");
-          if (Array.isArray(saved)) {
-            savedById = new Map(saved.map((n) => [String(n.id), n]));
-          }
-        } catch {
-          // ignore
-        }
-
-        const mappedServer = (Array.isArray(serverNotifs) ? serverNotifs : []).map((n) => {
-          const id = String(n.id);
-          const prev = prevById.get(id) || savedById.get(id);
-          const annId = n.meta?.announcementId ? String(n.meta.announcementId) : undefined;
-          return {
-            id,
-            notificationId: id,
-            announcementId: annId,
-            type: annId || String(n.category || "").toLowerCase() === "announcement" ? "announcement" : n.category || "system",
-            title: n.title,
-            detail: n.message || n.desc || "",
-            description: n.message || n.desc || "",
-            time: (n.createdAt || "").slice(0, 10) || "Just now",
-            timestamp: n.createdAt || "",
-            read: prev ? Boolean(prev.read) : Boolean(n.isRead),
-            relatedRecordId: null,
-          };
-        });
-
-        const coveredAnnIds = new Set(mappedServer.map((n) => n.announcementId).filter(Boolean).map(String));
-        const mappedAnns = (Array.isArray(serverAnns) ? serverAnns : [])
-          .filter((a) => isAnnVisible(a))
-          .filter((a) => !coveredAnnIds.has(String(a.id)))
-          .map((a) => {
-            const id = `ANN_NOTIF_${a.id}`;
-            const prev = prevById.get(id) || savedById.get(id);
-            const ts = a.publishAt || a.createdAt || "";
-            const body = a.message || a.content || a.description || "";
-            return {
-              id,
-              notificationId: id,
-              announcementId: String(a.id),
-              type: "announcement",
-              title: a.title || "Announcement",
-              detail: body,
-              description: body,
-              time: (typeof ts === "string" ? ts.slice(0, 10) : "") || "Announcement",
-              timestamp: ts,
-              read: prev ? Boolean(prev.read) : false,
-              relatedRecordId: null,
-            };
-          });
-
-        const remoteIds = new Set([...mappedServer, ...mappedAnns].map((item) => item.id));
-        const existingLocal = (Array.isArray(previous) ? previous : []).filter(
-          (item) =>
-            !String(item.id).startsWith("NOTIF_") &&
-            !String(item.id).startsWith("ANN_NOTIF_") &&
-            !remoteIds.has(String(item.id))
-        );
-        return [...mappedServer, ...mappedAnns, ...existingLocal];
-      });
-    };
-
-    const syncSuperAdminNotifs = () => {
-      if (!hasBackendSession()) {
-        try {
-          const demoAnns = [
-            ...(JSON.parse(localStorage.getItem("hrms_mgr_announcements_v1") || "[]") || []),
-            ...(JSON.parse(localStorage.getItem("hrms_announcements_v1") || "[]") || []),
-            ...(JSON.parse(localStorage.getItem("hrms_emp_announcements") || "[]") || []),
-          ];
-          const byId = new Map();
-          demoAnns.forEach((a) => {
-            if (a && a.id && !byId.has(String(a.id))) byId.set(String(a.id), a);
-          });
-          if (byId.size) {
-            mergeRemote([], Array.from(byId.values()));
-          }
-        } catch {
-          // ignore
-        }
-        return Promise.resolve();
-      }
-      return Promise.all([
-        apiClient.get("/v1/notifications").catch(() => null),
-        apiClient.get("/v1/announcements").catch(() => null),
-      ])
-        .then(([notifRes, annRes]) => {
-          const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
-          const dbAnns = Array.isArray(annRes?.data) ? annRes.data : [];
-          mergeRemote(dbNotifs, dbAnns);
-        })
-        .catch(() => {});
-    };
-
-    syncSuperAdminNotifs();
-    const unsub = subscribeLiveSync(
-      ["notifications", "announcements", "holidays", "state"],
-      syncSuperAdminNotifs
-    );
-    window.addEventListener("storage", syncSuperAdminNotifs);
-    return () => {
-      active = false;
-      unsub();
-      window.removeEventListener("storage", syncSuperAdminNotifs);
-    };
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        "superAdminNotifications",
-        JSON.stringify(notifications)
-      );
-    } catch {
-      // Notification state remains available for the current page.
-    }
-  }, [notifications]);
 
   useEffect(() => {
     const handleShortcut = (event) => {
@@ -564,23 +243,6 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
     return [...pages, ...dynamicRecords].slice(0, 10);
   }, [companyNames, search]);
 
-  const unreadCount = notifications.filter((item) => !item.read).length;
-  const newNotifications = notifications.filter((item) => !item.read);
-
-  const toggleNotification = (notification) => {
-    setNotifications((previous) =>
-      previous.map((item) =>
-        item.id === notification.id ? { ...item, read: true } : item
-      )
-    );
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:") && String(notification.id).startsWith("NOTIF_")) {
-      apiClient.patch(`/v1/notifications/${encodeURIComponent(notification.id)}/read`, { isRead: true }).catch(() => {});
-    }
-    setPopover("");
-    navigate(getNotificationDestination(notification));
-  };
-
   return (
     <header className="topbar" ref={topbarRef}>
       <div className="topbar-left">
@@ -686,51 +348,13 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
         </div>
 
         <div className="topbar-action-wrap topbar-notification-wrap">
-          <button
-            type="button"
-            data-touch="compact"
-            className="topbar-icon-button notification-button"
-            title="Notifications"
-            aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
-            aria-expanded={popover === "notifications"}
-            onClick={() => {
+          <NotificationBellButton
+            iconSize={17}
+            onBeforeOpen={() => {
               setSearchOpen(false);
-              setPopover(popover === "notifications" ? "" : "notifications");
+              setPopover("");
             }}
-          >
-            <Bell size={17} />
-            <span
-              className={`notification-count${unreadCount === 0 ? " is-zero" : ""}`}
-              aria-label={`${unreadCount} unread notifications`}
-            >
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          </button>
-          {popover === "notifications" && (
-            <div className="topbar-popover topbar-notifications">
-              <div className="topbar-notifications-heading">
-                <strong>Notifications</strong>
-              </div>
-              {newNotifications.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  className={`topbar-notification ${item.read ? "is-read" : ""}`}
-                  onClick={() => toggleNotification(item)}
-                >
-                  <span className="topbar-notification-title">
-                    {!item.read && <i />}
-                    {item.title}
-                  </span>
-                  <span>{item.detail}</span>
-                  <small>{item.time}</small>
-                </button>
-              ))}
-              {!newNotifications.length && (
-                <p className="topbar-empty">You’re all caught up.</p>
-              )}
-            </div>
-          )}
+          />
         </div>
 
         <div className="topbar-switcher-wrap">

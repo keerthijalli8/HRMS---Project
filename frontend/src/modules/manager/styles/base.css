@@ -206,3 +206,14 @@ html.light .mod-manager select option:focus {
   background-color: #e2e8f0 !important;
   color: #000000 !important;
 }
+
+.mod-manager .mgr-drawer-panel {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .mod-manager .mgr-drawer-panel {
+    width: var(--mgr-drawer-max, 400px);
+    max-width: calc(100vw - 2.5rem);
+  }
+}

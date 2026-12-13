@@ -3,13 +3,12 @@
 
 import React, { useState, useEffect, useRef, useId, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Bell, Search, User, Settings, HelpCircle, LogOut, X, ArrowUpRight, Menu } from 'lucide-react';
+import { Search, User, Settings, HelpCircle, LogOut, X, ArrowUpRight, Menu } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
-import { useNotifications } from '../context/NotificationContext.jsx';
+import { NotificationBellButton } from '../../../components/NotificationBellDrawer.jsx';
 import { Avatar } from './Avatar.jsx';
 import { PunchControl } from './PunchControl.jsx';
-import { Drawer } from './Drawer.jsx';
 import { INITIAL_EMPLOYEE } from '../data/employee.js';
 import { filterDashboardModules } from '../config/navigation.js';
 
@@ -354,8 +353,6 @@ function ModuleSearchBar({ mobileOpen = false, onMobileClose }) {
 
 export function Header({ title = 'Overview', className = '', navOpen = false, onOpenNav, hamburgerRef }) {
   const { user, logout } = useAuth();
-  const { notifications, unreadCount, markAsRead } = useNotifications();
-  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const menuContainerRef = useRef(null);
@@ -383,8 +380,6 @@ export function Header({ title = 'Overview', className = '', navOpen = false, on
     logout();
     navigate('/login', { replace: true });
   };
-
-  const latestNotifications = notifications.slice(0, 8);
 
   return (
     <header
@@ -447,24 +442,7 @@ export function Header({ title = 'Overview', className = '', navOpen = false, on
           <PunchControl compact />
 
           {/* Notification Bell */}
-          <button
-            type="button"
-            data-touch="compact"
-            onClick={() => setNotifDrawerOpen(true)}
-            aria-label={`Open notifications (${unreadCount} unread)`}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors shrink-0"
-          >
-            <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.8} />
-            <span
-              className={`absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full font-bold text-[9px] flex items-center justify-center shadow-md tabular-nums ${
-                unreadCount > 0
-                  ? 'bg-accent2 text-white animate-pulse'
-                  : 'bg-surface2 text-muted border border-line'
-              }`}
-            >
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          </button>
+          <NotificationBellButton iconSize={16} />
 
           {/* User Account Menu */}
           <div ref={menuContainerRef} className="relative shrink-0">
@@ -556,67 +534,6 @@ export function Header({ title = 'Overview', className = '', navOpen = false, on
         </div>
       </div>
 
-      {/* Notifications Drawer (Section 16: 8 latest items) */}
-      <Drawer
-        isOpen={notifDrawerOpen}
-        onClose={() => setNotifDrawerOpen(false)}
-        title={`Notifications (${unreadCount} unread)`}
-        footer={
-          <div className="w-full flex justify-between items-center text-[12px]">
-            <button
-              onClick={() => {
-                setNotifDrawerOpen(false);
-                navigate('/employee/notifications');
-              }}
-              className="text-accent hover:underline font-semibold"
-            >
-              View all notifications →
-            </button>
-            <button
-              onClick={() => setNotifDrawerOpen(false)}
-              className="text-muted hover:text-ink"
-            >
-              Close
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-3">
-          {latestNotifications.map((n) => (
-            <div
-              key={n.id}
-              onClick={() => {
-                markAsRead(n.id);
-                if (n.link) {
-                  setNotifDrawerOpen(false);
-                  navigate(n.link);
-                }
-              }}
-              className={`p-3 rounded-tpl border transition-all cursor-pointer ${
-                n.isRead
-                  ? 'bg-surface2/30 border-line/40 text-muted'
-                  : 'bg-surface2/70 border-accent2/50 text-ink shadow-sm'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold text-[13px] leading-tight">
-                  {n.title}
-                </span>
-                {!n.isRead && (
-                  <span className="w-2 h-2 rounded-full bg-accent2 shrink-0 mt-1" />
-                )}
-              </div>
-              <p className="text-[12px] text-muted mt-1 leading-snug line-clamp-2">
-                {n.detail}
-              </p>
-              <div className="flex items-center justify-between mt-2 text-[10.5px] text-muted/80">
-                <span className="uppercase tracking-wider font-mono">{n.category}</span>
-                <span>{n.time}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Drawer>
     </header>
   );
 }

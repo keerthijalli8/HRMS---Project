@@ -12,10 +12,12 @@ import {
 } from 'react-router-dom';
 
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { ModuleAccessGuard } from '../../../auth/ModuleAccessGuard.jsx';
 import { MainLayout } from '../components/layout/MainLayout.jsx';
 
 import TeamReports from '../pages/teamlead/TeamReports.jsx';
 import TeamCalendar from '../pages/teamlead/TeamCalendar.jsx';
+import CompanyHolidayCalendar from '../../../components/CompanyHolidayCalendar.jsx';
 
 // ============================================================
 // TEAM LEAD ONLY ROUTES
@@ -218,7 +220,9 @@ export const AppRoutes = () => {
             path="team"
             element={
               <TeamLeadOnly>
-                <MyTeam />
+                <ModuleAccessGuard module="Employees" fallbackPath="/team-lead/dashboard">
+                  <MyTeam />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -236,7 +240,9 @@ export const AppRoutes = () => {
             path="my-attendance"
             element={
               <TeamLeadOnly>
-                <MyAttendance />
+                <ModuleAccessGuard module="Attendance" fallbackPath="/team-lead/dashboard">
+                  <MyAttendance />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -245,7 +251,9 @@ export const AppRoutes = () => {
             path="team-attendance"
             element={
               <TeamLeadOnly>
-                <Attendance />
+                <ModuleAccessGuard module="Attendance" fallbackPath="/team-lead/dashboard">
+                  <Attendance />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -254,7 +262,9 @@ export const AppRoutes = () => {
             path="leave"
             element={
               <TeamLeadOnly>
-                <LeaveManagement />
+                <ModuleAccessGuard module="Leaves" fallbackPath="/team-lead/dashboard">
+                  <LeaveManagement />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -290,7 +300,9 @@ export const AppRoutes = () => {
             path="performance"
             element={
               <TeamLeadOnly>
-                <Performance />
+                <ModuleAccessGuard module="Performance" fallbackPath="/team-lead/dashboard">
+                  <Performance />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -314,10 +326,30 @@ export const AppRoutes = () => {
           />
 
           <Route
+            path="company-calendar"
+            element={
+              <TeamLeadOnly>
+                <CompanyHolidayCalendar />
+              </TeamLeadOnly>
+            }
+          />
+
+          <Route
+            path="holidays"
+            element={
+              <TeamLeadOnly>
+                <Navigate to="/team-lead/company-calendar" replace />
+              </TeamLeadOnly>
+            }
+          />
+
+          <Route
             path="team-reports"
             element={
               <TeamLeadOnly>
-                <TeamReports />
+                <ModuleAccessGuard module="Reports & Audits" fallbackPath="/team-lead/dashboard">
+                  <TeamReports />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -335,7 +367,9 @@ export const AppRoutes = () => {
             path="approvals"
             element={
               <TeamLeadOnly>
-                <Approvals />
+                <ModuleAccessGuard module="Leaves" fallbackPath="/team-lead/dashboard">
+                  <Approvals />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -344,7 +378,9 @@ export const AppRoutes = () => {
             path="my-payslip"
             element={
               <TeamLeadOnly>
-                <MyPayslip />
+                <ModuleAccessGuard module="Payroll" fallbackPath="/team-lead/dashboard">
+                  <MyPayslip />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />
@@ -353,7 +389,9 @@ export const AppRoutes = () => {
             path="settings"
             element={
               <TeamLeadOnly>
-                <Settings />
+                <ModuleAccessGuard module="Settings" fallbackPath="/team-lead/dashboard">
+                  <Settings />
+                </ModuleAccessGuard>
               </TeamLeadOnly>
             }
           />

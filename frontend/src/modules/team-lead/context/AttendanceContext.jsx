@@ -1032,6 +1032,8 @@ export const AttendanceProvider = ({ children }) => {
           workMode: String(normalizedRecord.workMode || 'office').toLowerCase(),
           notes: punchLocation?.label || normalizedRecord.locationLabel || normalizedRecord.notes || undefined,
           location: punchLocation,
+          checkInLocation: normalizedRecord.checkInLocation || undefined,
+          checkOutLocation: normalizedRecord.checkOutLocation || undefined,
         })
         .catch(() => {});
     }

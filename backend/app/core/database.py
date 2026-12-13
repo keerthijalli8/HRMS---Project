@@ -45,12 +45,19 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def _ensure_column(conn, table_name: str, column_name: str, column_def: str) -> None:
+def _ensure_column(
+    conn,
+    table_name: str,
+    column_name: str,
+    column_def: str,
+    schema: str | None = None,
+) -> None:
     """Safely add new columns to already-existing PostgreSQL or SQLite tables."""
     dialect = conn.dialect.name
     if dialect == "postgresql":
+        qualified = f"{schema}.{table_name}" if schema else table_name
         conn.execute(
-            text(f"ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS {column_name} {column_def}")
+            text(f"ALTER TABLE IF EXISTS {qualified} ADD COLUMN IF NOT EXISTS {column_name} {column_def}")
         )
         return
 
@@ -65,18 +72,30 @@ def init_db(target_engine=None) -> None:
     import app.models.core  # noqa: F401  Ensure all models are registered on Base.metadata
 
     active_engine = target_engine or engine
+    if active_engine.dialect.name == "postgresql":
+        with active_engine.begin() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
+
     Base.metadata.create_all(bind=active_engine)
 
     with active_engine.begin() as conn:
-        _ensure_column(conn, "employees", "phone", "TEXT")
-        _ensure_column(conn, "employees", "work_mode", "TEXT NOT NULL DEFAULT 'office'")
-        _ensure_column(conn, "employees", "joining_date", "TEXT")
-        _ensure_column(conn, "employees", "profile_json", "TEXT NOT NULL DEFAULT '{}'")
+        _ensure_column(conn, "employees", "phone", "TEXT", schema="core")
+        _ensure_column(conn, "employees", "work_mode", "TEXT NOT NULL DEFAULT 'office'", schema="core")
+        _ensure_column(conn, "employees", "joining_date", "TEXT", schema="core")
+        _ensure_column(conn, "employees", "profile_json", "TEXT NOT NULL DEFAULT '{}'", schema="core")
+        _ensure_column(conn, "employees", "employment_status", "TEXT NOT NULL DEFAULT 'ACTIVE'", schema="core")
+        _ensure_column(conn, "employees", "last_working_date", "DATE", schema="core")
+        _ensure_column(conn, "employees", "termination_type", "TEXT", schema="core")
+        _ensure_column(conn, "employees", "token_version", "INTEGER NOT NULL DEFAULT 0", schema="core")
         _ensure_column(conn, "departments", "status", "TEXT NOT NULL DEFAULT 'Active'")
         _ensure_column(conn, "departments", "manager_id", "TEXT")
-        _ensure_column(conn, "attendance_records", "break_minutes", "INTEGER NOT NULL DEFAULT 0")
-        _ensure_column(conn, "attendance_records", "breaks_json", "TEXT NOT NULL DEFAULT '[]'")
-        _ensure_column(conn, "attendance_records", "location_json", "TEXT NOT NULL DEFAULT '{}'")
+        _ensure_column(conn, "attendance_records", "break_minutes", "INTEGER NOT NULL DEFAULT 0", schema="workforce")
+        _ensure_column(conn, "attendance_records", "breaks_json", "TEXT NOT NULL DEFAULT '[]'", schema="workforce")
+        _ensure_column(conn, "attendance_records", "location_json", "TEXT NOT NULL DEFAULT '{}'", schema="workforce")
+        _ensure_column(conn, "attendance_records", "check_in_location_json", "TEXT NOT NULL DEFAULT '{}'", schema="workforce")
+        _ensure_column(conn, "attendance_records", "check_out_location_json", "TEXT NOT NULL DEFAULT '{}'", schema="workforce")
+        _ensure_column(conn, "attendance_records", "day_status", "TEXT", schema="workforce")
+        _ensure_column(conn, "attendance_records", "payroll_deduction", "BOOLEAN NOT NULL DEFAULT FALSE", schema="workforce")
         _ensure_column(conn, "leave_requests", "review_comment", "TEXT")
         _ensure_column(conn, "job_applicants", "role_title", "TEXT")
         _ensure_column(conn, "job_applicants", "rating", "TEXT")
@@ -92,6 +111,31 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "announcements", "expires_at", "TEXT")
         _ensure_column(conn, "announcements", "meta_json", "TEXT NOT NULL DEFAULT '{}'")
         _ensure_column(conn, "company_licenses", "organization_id", "TEXT")
+        _ensure_column(conn, "holidays", "description", "TEXT")
+        _ensure_column(conn, "holidays", "department", "TEXT")
+
+        if conn.dialect.name == "postgresql":
+            conn.execute(
+                text(
+                    """
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_constraint WHERE conname = 'excl_no_overlapping_active_suspension'
+                        ) THEN
+                            ALTER TABLE employee_restrictions
+                            ADD CONSTRAINT excl_no_overlapping_active_suspension
+                            EXCLUDE USING gist (
+                                employee_id WITH =,
+                                daterange(start_date, end_date, '[]') WITH &&
+                            )
+                            WHERE (status = 'ACTIVE' AND type = 'SUSPENSION');
+                        END IF;
+                    END
+                    $$;
+                    """
+                )
+            )
 
         conn.execute(
             text(

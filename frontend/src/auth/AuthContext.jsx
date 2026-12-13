@@ -7,7 +7,15 @@ import {
   flushPendingStateWrites,
   clearEmployeeCachedStorage
 } from '../services/pgStateSync.js';
+import { subscribeLiveSync } from '../services/liveSync.js';
 import { normalizeRoles, getHighestPriorityRole } from './roles.js';
+import {
+  makeDefaultPermissions,
+  normalizePermissionState,
+  resolveLocalPermissions,
+  hasModuleAccess,
+  hasActionAccess,
+} from './permissions.js';
 
 const AuthContext = createContext(null);
 
@@ -78,6 +86,31 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getStoredToken());
   const [loading, setLoading] = useState(true);
   const [pending2FA, setPending2FAState] = useState(getInitialPending2FA);
+  const [permissions, setPermissions] = useState(() => makeDefaultPermissions('Employee'));
+
+  const refreshPermissions = useCallback(async (targetUser = null) => {
+    const activeUser = targetUser || user;
+    if (!activeUser) {
+      setPermissions(makeDefaultPermissions('Employee'));
+      return null;
+    }
+    const activeToken = getStoredToken();
+    if (activeToken && !activeToken.startsWith('hrms-test-only:')) {
+      try {
+        const res = await apiClient.get('/v1/permissions/me');
+        if (res?.data && typeof res.data === 'object') {
+          const normalized = normalizePermissionState(res.data, activeUser.role);
+          setPermissions(normalized);
+          return normalized;
+        }
+      } catch {
+        // Fallback to locally stored role/user permissions
+      }
+    }
+    const localPerms = resolveLocalPermissions(activeUser);
+    setPermissions(localPerms);
+    return localPerms;
+  }, [user]);
 
   const setPending2FA = useCallback((valOrUpdater) => {
     setPending2FAState((prev) => {
@@ -376,6 +409,41 @@ export function AuthProvider({ children }) {
     return { user: nextUser };
   };
 
+  useEffect(() => {
+    if (!user) {
+      setPermissions(makeDefaultPermissions('Employee'));
+      return undefined;
+    }
+    refreshPermissions(user);
+    const unsubSync = subscribeLiveSync(['permissions', 'settings', 'admin'], () => {
+      refreshPermissions(user);
+    });
+    const handleLocalUpdate = () => {
+      refreshPermissions(user);
+    };
+    window.addEventListener('hrms:permissions-updated', handleLocalUpdate);
+    return () => {
+      unsubSync();
+      window.removeEventListener('hrms:permissions-updated', handleLocalUpdate);
+    };
+  }, [user, refreshPermissions]);
+
+  const canAccessModule = useCallback(
+    (moduleName) => {
+      if (user?.roles?.includes('SUPER_ADMIN')) return true;
+      return hasModuleAccess(permissions, moduleName);
+    },
+    [permissions, user]
+  );
+
+  const canPerformAction = useCallback(
+    (moduleName, actionName) => {
+      if (user?.roles?.includes('SUPER_ADMIN')) return true;
+      return hasActionAccess(permissions, moduleName, actionName);
+    },
+    [permissions, user]
+  );
+
   const roles = user?.roles || [];
   const isHR = roles.some(r => ['ADMIN', 'HR', 'MANAGER'].includes(r));
 
@@ -405,7 +473,12 @@ export function AuthProvider({ children }) {
         updateAvatar,
         isAuthenticated: !!user,
         isHR,
-        needsFaceEnrollment
+        needsFaceEnrollment,
+        permissions,
+        permissionScope: permissions?.scope || 'All Organization Workflows',
+        canAccessModule,
+        canPerformAction,
+        refreshPermissions,
       }}
     >
       {children}
@@ -419,4 +492,9 @@ export function useAuth() {
     throw new Error('useAuth must be used within AuthProvider');
   }
   return context;
+}
+
+export function usePermissions() {
+  const { permissions, permissionScope, canAccessModule, canPerformAction, refreshPermissions } = useAuth();
+  return { permissions, permissionScope, canAccessModule, canPerformAction, refreshPermissions };
 }

@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Bell, X, Menu } from 'lucide-react';
+import { Search, X, Menu } from 'lucide-react';
 import Avatar from './Avatar';
 import AccountMenu from './AccountMenu';
 import PunchControl from './attendance/PunchControl.jsx';
 import GlobalSearchDropdown from './GlobalSearchDropdown';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
+import { NotificationBellButton } from '../../../components/NotificationBellDrawer.jsx';
 
 export default function Header({
   pageTitle,
@@ -219,28 +220,10 @@ export default function Header({
 
           {/* Notification Button */}
           <div className="relative shrink-0">
-            <button
-              type="button"
-              data-touch="compact"
-              onClick={onToggleNotifications}
-              aria-label={`Notifications, ${pendingCount} pending`}
-              className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition-colors active:scale-95 ${
-                isNotificationsOpen
-                  ? 'bg-accent/20 border-accent text-accent'
-                  : 'bg-surface2 border-line text-muted hover:text-ink hover:border-accent/60'
-              }`}
-            >
-              <Bell size={15} />
-              <span
-                className={`absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center shadow-md select-none tabular-nums ${
-                  pendingCount > 0
-                    ? 'bg-accent2 text-white'
-                    : 'bg-surface2 text-muted border border-line'
-                }`}
-              >
-                {pendingCount > 99 ? '99+' : pendingCount}
-              </span>
-            </button>
+            <NotificationBellButton
+              iconSize={15}
+              onViewAll={() => onNavigate?.('/manager/notifications')}
+            />
           </div>
 
           {/* Manager Circular Avatar Button triggering AccountMenu */}

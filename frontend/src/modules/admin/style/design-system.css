@@ -7,11 +7,11 @@
   --ds-section-title: var(--font-xl, 20px);
   --ds-card-title: var(--font-card, 18px);
   --ds-table-text: var(--font-md, 13px);
-  --ds-button-text: var(--font-base, 14px);
+  --ds-button-text: 11.5px;
   --ds-label-text: var(--font-md, 13px);
   --ds-supporting-text: var(--font-sm, 12px);
-  --ds-button-height: 34px;
-  --ds-input-height: 36px;
+  --ds-button-height: 28px;
+  --ds-input-height: 34px;
   --ds-card-padding: 14px;
   --ds-radius: 18px;
   --ds-sidebar-width: 224px;
@@ -76,8 +76,8 @@
 
 .mod-admin .admin-main-content :is(label, .module-form-field > span, .ann-field, .hr-field-grid label) { font-size: var(--ds-label-text); }
 
-.mod-admin .admin-main-content :is(button, .module-button, .ann-button) { min-height: var(--ds-button-height); font-size: var(--ds-button-text); }
-.mod-admin .admin-main-content .topnav-switcher-wrap button { min-height: 36px; font-size: 12px; }
+.mod-admin .admin-main-content :is(button, .module-button, .ann-button):not([class*="card"]):not(.dashboard-kpi-data-block):not(.dashboard-recent-activity-item):not(.reports-metric-button) { min-height: var(--ds-button-height); font-size: var(--ds-button-text); }
+.mod-admin .admin-main-content .topnav-switcher-wrap button { min-height: 28px; padding: 3px 9px; font-size: 11.5px; }
 
 .mod-admin .admin-main-content :is(input, select, textarea, .module-input, .module-select, .module-textarea) { min-height: var(--ds-input-height); font-size: 13px; }
 
@@ -87,7 +87,84 @@
 .mod-admin .admin-main-content :is(table th, .module-table th, .ann-table th, .payroll-table th) { font-size: var(--ds-table-text, 13px); font-weight: 600; letter-spacing: 0.04em; }
 .mod-admin .admin-main-content :is(table td, .module-table td, .ann-table td, .payroll-table td) { font-size: 13px; }
 
-.mod-admin .admin-main-content :is(.module-table-wrap, .ann-table-wrap, .table-responsive) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.mod-admin .admin-main-content :is(
+  .module-table-wrap,
+  .ann-table-wrap,
+  .table-responsive,
+  .payroll-table-scroll,
+  .payroll-table-wrapper,
+  .employee-table-wrapper,
+  .attendance-table-wrapper,
+  .leaves-table-wrapper,
+  .department-table-wrapper,
+  .documents-table-wrapper,
+  .reports-table-wrap,
+  .hr-table-wrap
+) {
+  max-width: 100%;
+  max-height: min(64vh, 540px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 45%, var(--line)) transparent;
+}
+
+.mod-admin .admin-main-content :is(
+  .module-table-wrap,
+  .ann-table-wrap,
+  .table-responsive,
+  .payroll-table-scroll,
+  .payroll-table-wrapper,
+  .employee-table-wrapper,
+  .attendance-table-wrapper,
+  .leaves-table-wrapper,
+  .department-table-wrapper,
+  .documents-table-wrapper,
+  .reports-table-wrap,
+  .hr-table-wrap
+)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.mod-admin .admin-main-content :is(
+  .module-table-wrap,
+  .ann-table-wrap,
+  .table-responsive,
+  .payroll-table-scroll,
+  .payroll-table-wrapper,
+  .employee-table-wrapper,
+  .attendance-table-wrapper,
+  .leaves-table-wrapper,
+  .department-table-wrapper,
+  .documents-table-wrapper,
+  .reports-table-wrap,
+  .hr-table-wrap
+)::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+
+.mod-admin .admin-main-content :is(
+  .module-table-wrap,
+  .ann-table-wrap,
+  .table-responsive,
+  .payroll-table-scroll,
+  .payroll-table-wrapper,
+  .employee-table-wrapper,
+  .attendance-table-wrapper,
+  .leaves-table-wrapper,
+  .department-table-wrapper,
+  .documents-table-wrapper,
+  .reports-table-wrap,
+  .hr-table-wrap
+) thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface2);
+}
 
 .mod-admin .admin-main-content img,
 .mod-admin .admin-main-content svg,
@@ -126,32 +203,24 @@ html.light .mod-admin .sidebar-footer a.active {
   color: var(--ink);
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content [class*="card"],
-:root[data-theme="light"] .mod-admin .admin-main-content [class*="panel"],
-:root[data-theme="light"] .mod-admin .admin-main-content [class*="summary-box"],
-:root[data-theme="light"] .mod-admin .admin-main-content [class*="punch-details"],
+:root[data-theme="light"] .mod-admin .admin-main-content :is([class*="card"], [class*="panel"], [class*="summary-box"], [class*="punch-details"], [class*="history-item"], [class*="role-card"]):not([class*="card-"]):not([class*="panel-"]),
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.module-metric-card, .document-stat-card, .summary-card, .branding-preview-card),
 :root[data-theme="light"] .mod-admin .admin-main-content [class*="punch-counts"] > div,
-:root[data-theme="light"] .mod-admin .admin-main-content [class*="history-item"],
-:root[data-theme="light"] .mod-admin .admin-main-content [class*="role-card"],
 :root[data-theme="light"] .mod-admin .admin-main-content .dashboard-module-detail,
 :root[data-theme="light"] .mod-admin .admin-main-content .dashboard-recent-activity,
 :root[data-theme="light"] .mod-admin .admin-main-content .attendance-overview-kpi,
 :root[data-theme="light"] .mod-admin .admin-main-content .kpi-records-header,
-html.light .mod-admin .admin-main-content [class*="card"],
-html.light .mod-admin .admin-main-content [class*="panel"],
-html.light .mod-admin .admin-main-content [class*="summary-box"],
-html.light .mod-admin .admin-main-content [class*="punch-details"],
+html.light .mod-admin .admin-main-content :is([class*="card"], [class*="panel"], [class*="summary-box"], [class*="punch-details"], [class*="history-item"], [class*="role-card"]):not([class*="card-"]):not([class*="panel-"]),
+html.light .mod-admin .admin-main-content :is(.module-metric-card, .document-stat-card, .summary-card, .branding-preview-card),
 html.light .mod-admin .admin-main-content [class*="punch-counts"] > div,
-html.light .mod-admin .admin-main-content [class*="history-item"],
-html.light .mod-admin .admin-main-content [class*="role-card"],
 html.light .mod-admin .admin-main-content .dashboard-module-detail,
 html.light .mod-admin .admin-main-content .dashboard-recent-activity,
 html.light .mod-admin .admin-main-content .attendance-overview-kpi,
 html.light .mod-admin .admin-main-content .kpi-records-header {
   background: rgba(255, 255, 255, 0.96);
   background-color: rgba(255, 255, 255, 0.96);
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 14px 32px -18px rgba(15, 23, 42, 0.14);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 10px 28px -16px rgba(15, 23, 42, 0.12);
   color: #0f172a;
 }
 
@@ -215,21 +284,22 @@ html.light .mod-admin .admin-main-content :is(.status-absent, .status-early-chec
   background: rgba(225, 29, 72, 0.12);
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.employee-view-button, .employee-export-button, .department-actions button:not(.delete-action), .leave-edit-btn, .payroll-pay-btn, .attendance-detail-button, .hr-category-button:not(.active)),
-html.light .mod-admin .admin-main-content :is(.employee-view-button, .employee-export-button, .department-actions button:not(.delete-action), .leave-edit-btn, .payroll-pay-btn, .attendance-detail-button, .hr-category-button:not(.active)) {
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.employee-view-button, .employee-export-button, .department-add-btn.secondary, .department-actions button:not(.delete-action), .leave-edit-btn, .payroll-pay-btn, .attendance-detail-button, .hr-category-button:not(.active)),
+html.light .mod-admin .admin-main-content :is(.employee-view-button, .employee-export-button, .department-add-btn.secondary, .department-actions button:not(.delete-action), .leave-edit-btn, .payroll-pay-btn, .attendance-detail-button, .hr-category-button:not(.active)) {
   color: #0f172a;
   border-color: rgba(15, 23, 42, 0.18);
   background: #f1f5f9;
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .leaves-add-btn, .payroll-reference-checkin),
-html.light .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .leaves-add-btn, .payroll-reference-checkin) {
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.employee-add-button, .checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .leaves-add-btn, .payroll-reference-checkin),
+html.light .mod-admin .admin-main-content :is(.employee-add-button, .checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .leaves-add-btn, .payroll-reference-checkin) {
   background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
-:root[data-theme="light"] .mod-admin .admin-main-content :is(.employee-add-button, .attendance-action-btn, .payroll-action-btn, .documents-upload-btn, .module-button:not(.secondary):not(.danger)),
-html.light .mod-admin .admin-main-content :is(.employee-add-button, .attendance-action-btn, .payroll-action-btn, .documents-upload-btn, .module-button:not(.secondary):not(.danger)) {
+:root[data-theme="light"] .mod-admin .admin-main-content :is(.attendance-action-btn, .payroll-action-btn, .documents-upload-btn, .module-button:not(.secondary):not(.danger)),
+html.light .mod-admin .admin-main-content :is(.attendance-action-btn, .payroll-action-btn, .documents-upload-btn, .module-button:not(.secondary):not(.danger)) {
   color: var(--accent);
   border-color: rgba(15, 118, 110, 0.35);
   background: rgba(15, 118, 110, 0.10);
@@ -304,7 +374,7 @@ html.light .mod-admin .admin-main-content :is(
 }
 
 .mod-admin .admin-main-content :is(
-  button:not(.dashboard-stat-card):not(.dashboard-kpi-data-block):not(.reports-metric-button):not(.attendance-summary-card):not(.department-stat-card):not(.leaves-stat-card):not(.document-stat-card):not(.payroll-stat-card):not(.payroll-metric-card):not(.ann-kpi-card):not(.module-metric-card):not(.kpi-card):not(.checkin-btn):not(.checkout-btn):not(.settings-save-btn):not(.department-add-btn):not(.department-save-btn):not(.leave-approve-btn):not(.payroll-reference-checkin):not(.leave-reject-btn):not(.logout-confirm):not([class*="danger"]):not([class*="reject"]):not([class*="delete"]):not(.topnav-avatar):not(.topnav-profile-button):not(.modal-close-btn):not([class*="row"]):not([class*="item"]),
+  button:not(.dashboard-stat-card):not(.dashboard-kpi-data-block):not(.reports-metric-button):not(.employee-role-card):not(.employee-workmode-card):not(.employee-summary-card):not(.employee-add-button):not(.employees-total-badge):not(.attendance-summary-card):not(.department-stat-card):not(.leaves-stat-card):not(.document-stat-card):not(.payroll-stat-card):not(.payroll-metric-card):not(.ann-kpi-card):not(.module-metric-card):not(.kpi-card):not(.checkin-btn):not(.checkout-btn):not(.settings-save-btn):not(.department-add-btn):not(.department-save-btn):not(.leave-approve-btn):not(.payroll-reference-checkin):not(.leave-reject-btn):not(.logout-confirm):not([class*="danger"]):not([class*="reject"]):not([class*="delete"]):not(.topnav-avatar):not(.topnav-profile-button):not(.modal-close-btn):not([class*="row"]):not([class*="item"]),
   .department-add-btn.secondary,
   .module-button.secondary,
   .ann-button.secondary
@@ -316,6 +386,7 @@ html.light .mod-admin .admin-main-content :is(
 }
 
 .mod-admin .admin-main-content :is(
+  .employee-add-button,
   .checkin-btn,
   .checkout-btn,
   .settings-save-btn,
@@ -335,6 +406,7 @@ html.light .mod-admin .admin-main-content :is(
 }
 
 .mod-admin .admin-main-content :is(
+  .employee-add-button,
   .checkin-btn,
   .checkout-btn,
   .settings-save-btn,
@@ -414,4 +486,79 @@ html.light .mod-admin .admin-main-content :is(
 html.light .mod-admin .admin-main-content .payroll-tabs .tab[aria-pressed="true"] {
   background: var(--accent, #0f766e);
   color: #ffffff;
+}
+
+/* Compact uniform sizing for Admin action, toolbar, tab, modal, and table buttons */
+.mod-admin .admin-main-content :is(
+  .employee-add-button,
+  .employee-export-button,
+  .employees-total-badge,
+  .module-button,
+  .ann-button,
+  .department-add-btn,
+  .department-save-btn,
+  .department-cancel-btn,
+  .documents-upload-btn,
+  .documents-back-button,
+  .attendance-action-btn,
+  .attendance-download-btn,
+  .attendance-section-nav button,
+  .leaves-add-btn,
+  .payroll-action-btn,
+  .payroll-tabs .tab,
+  .payroll-reference-checkin,
+  .settings-save-btn,
+  .company-holiday-primary,
+  .hr-category-button,
+  .employee-profile-edit,
+  .employee-profile-cancel,
+  .employee-profile-delete,
+  .employee-profile-done,
+  .modal-done-btn,
+  .attendance-reason-cancel,
+  .attendance-reason-submit
+) {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  gap: 5px;
+}
+
+.mod-admin .admin-main-content :is(
+  .employee-view-button,
+  .department-actions button,
+  .leave-approve-btn,
+  .leave-reject-btn,
+  .leave-edit-btn,
+  .payroll-pay-btn,
+  .attendance-detail-button,
+  .dashboard-activity-view-all,
+  .dashboard-quick-pill,
+  .calendar-today-btn,
+  .integration-actions .module-button
+) {
+  min-height: 24px;
+  padding: 3px 8px;
+  font-size: 11px;
+  gap: 4px;
+}
+
+.mod-admin .admin-main-content :is(
+  .topnav-icon-button,
+  .topnav-profile-button,
+  .employee-modal-close,
+  .modal-close-btn,
+  .calendar-nav-btn
+) {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+
+.mod-admin .admin-main-content .topnav-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
 }

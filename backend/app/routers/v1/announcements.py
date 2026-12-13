@@ -20,6 +20,7 @@ from app.core.security import (
     require_hr,
     require_verified_tenant_context,
 )
+from app.deps import require_permission
 from app.models.core import Announcement, NotificationItem
 from app.routers.v1.notifications import _require_notification_recipient
 
@@ -82,7 +83,7 @@ def list_announcements(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_announcement(
     payload: AnnouncementCreate,
-    user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_permission("Announcements", "Create Announcement")),
     db: Session = Depends(get_db),
 ):
     tenant_id = require_verified_tenant_context(db, user)
@@ -136,7 +137,7 @@ def create_announcement(
 def update_announcement(
     ann_id: str,
     payload: AnnouncementUpdate,
-    user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_permission("Announcements", "Edit Announcement")),
     db: Session = Depends(get_db),
 ):
     tenant_id = require_verified_tenant_context(db, user)
@@ -189,7 +190,7 @@ def update_announcement(
 @router.delete("/{ann_id}")
 def delete_announcement(
     ann_id: str,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Announcements", "Delete Announcement")),
     db: Session = Depends(get_db),
 ):
     ann = db.get(Announcement, ann_id)

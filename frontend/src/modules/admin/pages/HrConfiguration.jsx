@@ -6,6 +6,7 @@ import { readAdminProfile } from "../services/adminProfile";
 import { DEFAULT_ATTENDANCE_SETTINGS, readAttendanceSettings, saveAttendanceSettings } from "../services/attendanceSettings";
 import useLocalStorage from "../hooks/use_localstorage";
 import { MetricCard, PageHeader, SectionCard } from "../components/ModulePrimitives";
+import CompanyHolidayCalendar from "../../../components/CompanyHolidayCalendar.jsx";
 import "../style/HrConfiguration.css";
 
 const CONFIG_KEY = "hrms-hr-configuration";
@@ -77,7 +78,7 @@ export default function HrConfiguration() {
     {tab === "attendance" && <AttendanceForm value={attendance} update={updateAttendance} save={saveAttendance} disabled={!canEdit} />}
     {tab === "shifts" && <ShiftConfig shifts={shifts} setShifts={setShifts} editing={editingShift} setEditing={setEditingShift} disabled={!canEdit} commit={commit} />}
     {tab === "leave" && <LeaveConfig leaves={leaves} setLeaves={setLeaves} editing={editingLeave} setEditing={setEditingLeave} disabled={!canEdit} commit={commit} />}
-    {tab === "holidays" && <HolidayConfig holidays={holidays} draft={holidayDraft} setDraft={setHolidayDraft} showForm={showHolidayForm} setShowForm={setShowHolidayForm} save={addHoliday} remove={removeHoliday} disabled={!canEdit} />}
+    {tab === "holidays" && <CompanyHolidayCalendar />}
     <SectionCard title="Configuration history" description="New effective settings are recorded without changing historical attendance or leave records." className="hr-config-history"><div className="hr-history-list">{history.length ? history.map((item, index) => <div className="hr-history-row" key={`${item.updatedAt}-${index}`}><History size={16} /><div><strong>{item.name}</strong><span>{item.previous || "—"} → {item.next || "—"}</span></div><small>{item.updatedBy} · {prettyDate(item.updatedAt)}</small></div>) : <p className="module-empty">No configuration changes recorded yet.</p>}</div></SectionCard>
     <Permissions config={config} setConfig={setConfig} disabled={!canEdit} />
   </div>;

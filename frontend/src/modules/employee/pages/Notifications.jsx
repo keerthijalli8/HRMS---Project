@@ -22,7 +22,6 @@ import { useToast } from '../context/ToastContext.jsx';
 import { Card } from '../components/Card.jsx';
 import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
 import { Tag } from '../components/Tag.jsx';
-import { Switch } from '../components/Switch.jsx';
 
 const NOTIF_ICONS = {
   'HR announcement': Sparkles,
@@ -36,6 +35,7 @@ const NOTIF_ICONS = {
 export function Notifications() {
   const {
     notifications,
+    unreadCount,
     markAsRead,
     toggleReadStatus,
     markAllAsRead,
@@ -48,13 +48,19 @@ export function Notifications() {
   const navigate = useNavigate();
 
   const [activeCategory, setActiveCategory] = useState('All');
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('All');
 
-  const categories = ['All', 'HR announcement', 'Approval update', 'Reminders'];
+  const readCount = notifications.filter((n) => n.isRead).length;
+
+  const categories = [
+    'All',
+    ...Array.from(new Set(notifications.map((n) => n.category).filter(Boolean))),
+  ];
 
   const filteredNotifs = notifications.filter(n => {
     if (activeCategory !== 'All' && n.category !== activeCategory) return false;
-    if (unreadOnly && n.isRead) return false;
+    if (statusFilter === 'Unread' && n.isRead) return false;
+    if (statusFilter === 'Read' && !n.isRead) return false;
     return true;
   });
 
@@ -62,7 +68,7 @@ export function Notifications() {
   const grouped = {
     'Today': filteredNotifs.filter(n => n.group === 'Today'),
     'Yesterday': filteredNotifs.filter(n => n.group === 'Yesterday'),
-    'Earlier this week': filteredNotifs.filter(n => n.group === 'Earlier this week')
+    'Earlier this week': filteredNotifs.filter(n => !['Today', 'Yesterday'].includes(n.group))
   };
 
   const handleDismiss = (id) => {
@@ -83,13 +89,35 @@ export function Notifications() {
       {/* 1. CONTROLS BAR */}
       <div className="flex items-center justify-between p-4 rounded-tpl bg-surface2/50 border border-line flex-wrap gap-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs scrollbar-none">
+          {[
+            ['All', `All (${notifications.length})`],
+            ['Unread', `Unread (${unreadCount})`],
+            ['Read', `Read (${readCount})`],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatusFilter(key)}
+              className={`px-3 py-1.5 rounded-full border transition-all whitespace-nowrap ${
+                statusFilter === key
+                  ? 'bg-accent text-on-accent border-accent font-semibold'
+                  : 'border-line text-muted hover:text-ink bg-surface2/40'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+
+          <span className="h-4 w-px bg-line/70 mx-1 shrink-0" aria-hidden="true" />
+
           {categories.map(cat => (
             <button
               key={cat}
+              type="button"
               onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-1.5 rounded-full border transition-all ${
+              className={`px-3 py-1.5 rounded-full border transition-all whitespace-nowrap ${
                 activeCategory === cat
-                  ? 'bg-accent text-on-accent border-accent font-semibold'
+                  ? 'bg-accent/15 text-accent border-accent/40 font-semibold'
                   : 'border-line text-muted hover:text-ink bg-surface2/40'
               }`}
             >
@@ -99,13 +127,11 @@ export function Notifications() {
         </div>
 
         <div className="flex items-center gap-4">
-          <Switch
-            label="Unread only"
-            checked={unreadOnly}
-            onChange={setUnreadOnly}
-          />
+          <span className="text-xs font-mono text-muted tabular-nums">
+            {unreadCount} unread · {readCount} read · {notifications.length} total
+          </span>
 
-          <SecondaryButton size="sm" onClick={() => {
+          <SecondaryButton size="sm" disabled={unreadCount === 0} onClick={() => {
             markAllAsRead();
             showToast('All notifications marked as read');
           }}>

@@ -63,7 +63,7 @@ export async function syncEmployeeRecordsFromApi() {
 export async function createEmployeeInApi(draft) {
   if (!hasBackendSession()) return null;
   const payload = {
-    id: draft.id || undefined,
+    id: draft.id?.trim() || undefined,
     name: draft.name,
     workEmail: draft.email || `${String(draft.id || "user").toLowerCase()}@company.in`,
     department: draft.department || "Engineering",
@@ -72,11 +72,14 @@ export async function createEmployeeInApi(draft) {
     phone: draft.phone || undefined,
     workMode: String(draft.workMode || "office").toLowerCase(),
     joiningDate: draft.joiningDate || undefined,
+    password: draft.password?.trim() || undefined,
     profile: {
       project: draft.project || "",
       work: draft.work || "",
+      salary: draft.salary ?? "",
       category: draft.category || "",
       displayRole: draft.role || "",
+      status: draft.status || "Active",
       managerId: draft.managerId || "",
       departmentId: draft.departmentId || "",
     },
@@ -98,6 +101,7 @@ export async function updateEmployeeInApi(employeeId, draft) {
     profile: {
       project: draft.project || "",
       work: draft.work || "",
+      salary: draft.salary ?? "",
       category: draft.category || "",
       displayRole: draft.role || "",
       status: draft.status || "Active",

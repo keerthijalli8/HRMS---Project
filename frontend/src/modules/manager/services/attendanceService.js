@@ -6,6 +6,7 @@ import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index
 import { initialAttendanceHistory, initialRegularisations } from '../data/myAttendance.js';
 import { timeStringToMinutes } from '../utils/attendanceEngine.js';
 import { acquireDeviceLocation } from '../utils/geoUtils.js';
+import { normalizeGpsLocation } from '../../../services/gps.js';
 
 const STORAGE_KEY_PREFIX = 'hrms_my_attendance';
 
@@ -122,6 +123,19 @@ function mapServerAttendanceRecord(rec, existingLocal = null) {
     : null;
   const preserveLocalBreaks =
     serverRawBreaks.length === 0 && existingLocal && existingLocal.dateKey === dateKey;
+  const rawInLoc =
+    rec.checkInLocation ||
+    rec.check_in_location ||
+    rec.location?.checkInLocation ||
+    (rec.location && Object.keys(rec.location).length ? rec.location : null);
+  const rawOutLoc =
+    rec.checkOutLocation ||
+    rec.check_out_location ||
+    rec.location?.checkOutLocation ||
+    null;
+  const resolvedMode = rawMode === 'wfh' || rawMode === 'remote' ? 'WFH' : 'Office';
+  const normalizedInGps = normalizeGpsLocation(rawInLoc, { workMode: resolvedMode, officeKey: 'hyderabad' });
+  const normalizedOutGps = normalizeGpsLocation(rawOutLoc, { workMode: resolvedMode, officeKey: 'hyderabad' });
   return {
     id: rec.id,
     date,
@@ -132,10 +146,10 @@ function mapServerAttendanceRecord(rec, existingLocal = null) {
     checkOut: formatServerTime24(rec.checkOut || rec.check_out),
     breaks: preserveLocalBreaks ? (existingLocal.breaks || []) : serverCompletedBreaks,
     activeBreak: preserveLocalBreaks ? (existingLocal.activeBreak || null) : serverActiveBreak,
-    workMode: rawMode === 'wfh' || rawMode === 'remote' ? 'WFH' : 'Office',
+    workMode: resolvedMode,
     locationMismatch: false,
-    punchInGps: rec.location && Object.keys(rec.location).length ? rec.location : (existingLocal?.punchInGps || null),
-    punchOutGps: existingLocal?.punchOutGps || null,
+    punchInGps: normalizedInGps || existingLocal?.punchInGps || null,
+    punchOutGps: normalizedOutGps || existingLocal?.punchOutGps || null,
     notes: rec.notes || '',
   };
 }
@@ -309,6 +323,7 @@ export const attendanceService = {
         workMode: String(workMode || 'office').toLowerCase(),
         notes,
         location: capturedGps,
+        checkInLocation: capturedGps,
       });
     }
     return today;
@@ -441,6 +456,7 @@ export const attendanceService = {
         checkOut: currentOutTime,
         notes: earlyReason || undefined,
         location: capturedGps,
+        checkOutLocation: capturedGps,
       });
     }
     return today;

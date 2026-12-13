@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 export default function Drawer({
@@ -7,15 +7,19 @@ export default function Drawer({
   title,
   subtitle,
   children,
+  footer,
   width = 400,
 }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current?.();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
@@ -23,7 +27,7 @@ export default function Drawer({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -43,7 +47,7 @@ export default function Drawer({
           role="dialog"
           aria-modal="true"
           aria-labelledby="drawer-title"
-          className="w-full md:w-screen max-h-[92dvh] md:max-h-none md:h-full rounded-t-2xl md:rounded-none flex flex-col shadow-2xl overflow-y-auto animate-in slide-in-from-bottom md:slide-in-from-right duration-200"
+          className="mgr-drawer-panel w-full max-h-[92dvh] md:max-h-none md:h-full rounded-t-2xl md:rounded-none flex flex-col shadow-2xl overflow-y-auto animate-in slide-in-from-bottom md:slide-in-from-right duration-200"
           style={{
             '--mgr-drawer-max': widthStyle,
             backgroundColor: 'var(--drawer-bg, var(--card-bg))',

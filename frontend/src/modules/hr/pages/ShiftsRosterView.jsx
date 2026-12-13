@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { Icon } from "../components/Icon.jsx";
 import { Avatar } from "../components/Avatar.jsx";
 
@@ -197,12 +199,72 @@ export const ShiftsRosterView = ({ currentUser, onTriggerToast }) => {
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [error, setError] = useState("");
+  const [dbSwaps, setDbSwaps] = useState([]);
+
+  const syncBackendSwaps = useCallback(() => {
+    if (!hasBackendSession()) {
+      setDbSwaps([]);
+      return Promise.resolve();
+    }
+    return apiClient
+      .get("/v1/shifts/swaps")
+      .then((res) => {
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const mapped = rows
+          .filter((r) => r && r.status !== "Withdrawn")
+          .map((r) => ({
+            id: r.id,
+            _isBackendSwap: true,
+            employeeId: r.employeeId,
+            name: r.requesterName || r.employeeId,
+            origin: "employee",
+            type: r.type === "Swap" ? "Shift Swap" : "Shift Change",
+            status: r.status === "Pending" ? "Pending HR" : r.status,
+            items: [
+              {
+                dateKey: r.targetDate || r.date,
+                fromCode: r.currentShift || "Current",
+                toCode: r.requestedShift,
+              },
+            ],
+            reason: r.swapWithName
+              ? `${r.reason} (Swap with: ${r.swapWithName})`
+              : r.reason,
+            history: [
+              {
+                action: "Submitted",
+                by: r.requesterName || r.employeeId,
+                detail: r.reason,
+                at: r.createdAt,
+              },
+              ...(r.reviewedBy
+                ? [
+                    {
+                      action: r.status,
+                      by: r.reviewedBy,
+                      detail: r.reviewComment || r.status,
+                      at: r.createdAt,
+                    },
+                  ]
+                : []),
+            ],
+          }));
+        setDbSwaps(mapped);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
-    return subscribeShifts(() => {
+    const unsubLocal = subscribeShifts(() => {
       setRevision(v => v + 1);
     });
-  }, []);
+    syncBackendSwaps();
+    const unsubLive = subscribeLiveSync(["shifts", "attendance", "state"], syncBackendSwaps);
+    return () => {
+      unsubLocal?.();
+      unsubLive?.();
+    };
+  }, [syncBackendSwaps]);
 
   useEffect(() => {
     setActiveTab(privileged ? "roster" : "my-roster");
@@ -283,15 +345,22 @@ export const ShiftsRosterView = ({ currentUser, onTriggerToast }) => {
   );
 
   const changes = useMemo(() => {
-    return getChanges(currentUser, {
+    const localChanges = getChanges(currentUser, {
       origin: "all",
       status: "all"
     });
-  }, [currentUser, revision]);
+    if (!hasBackendSession()) return localChanges;
+    const byId = new Map();
+    dbSwaps.forEach((s) => byId.set(s.id, s));
+    localChanges.forEach((c) => {
+      if (!byId.has(c.id)) byId.set(c.id, c);
+    });
+    return [...byId.values()];
+  }, [currentUser, revision, dbSwaps]);
 
   const pendingCount = useMemo(
-    () => getPendingCount(currentUser),
-    [currentUser, revision]
+    () => getPendingCount(currentUser) + dbSwaps.filter((s) => s.status === "Pending HR").length,
+    [currentUser, revision, dbSwaps]
   );
 
   const notifications = useMemo(
@@ -549,7 +618,7 @@ export const ShiftsRosterView = ({ currentUser, onTriggerToast }) => {
     );
   };
 
-  const submitDecision = e => {
+  const submitDecision = async e => {
     e.preventDefault();
 
     const { change, action } = modal;
@@ -559,6 +628,27 @@ export const ShiftsRosterView = ({ currentUser, onTriggerToast }) => {
 
     if (requiresRemark && (remark.length < 10 || remark.length > 200)) {
       setError("Enter a reason between 10 and 200 characters.");
+      return;
+    }
+
+    if (change?._isBackendSwap && ["approve", "reject"].includes(action)) {
+      try {
+        await apiClient.post(`/v1/shifts/swaps/${encodeURIComponent(change.id)}/review`, {
+          status: action === "approve" ? "Approved" : "Rejected",
+          comment: remark || undefined,
+        });
+        await syncBackendSwaps();
+        onTriggerToast?.(
+          action === "approve"
+            ? `Shift change approved for ${change.name}.`
+            : `Shift change rejected for ${change.name}.`
+        );
+        closeModal();
+      } catch (err) {
+        const message = err?.message || "Unable to update shift swap request.";
+        setError(message);
+        onTriggerToast?.(message);
+      }
       return;
     }
 

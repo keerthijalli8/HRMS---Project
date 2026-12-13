@@ -43,7 +43,7 @@ import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { timeToMinutes, timeToSeconds } from '../utils/attendanceEngine.js';
 import { formatDuration, formatDurationWithSeconds, formatTime12, formatDate } from '../utils/format.js';
 import { formatCoordinates, formatDistance, getDeviceGPSLocation, openPunchInGoogleMaps } from '../utils/geo.js';
-import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 import { leaveService } from '../services/leaveService.js';
 import { INITIAL_HOLIDAYS, INITIAL_LEAVE_REQUESTS } from '../data/employee.js';
 import { MOCK_LEAVE_REQUESTS } from '../data/mockLeaves.js';
@@ -54,6 +54,7 @@ export function Attendance() {
     evaluation,
     activeBreak,
     nowDate,
+    punchIn,
     startBreak,
     endBreak,
     setWorkMode,
@@ -87,7 +88,26 @@ export function Attendance() {
   // GPS Location mapping state
   const [selectedHistoryLocation, setSelectedHistoryLocation] = useState(null);
   const [isCalibratingGPS, setIsCalibratingGPS] = useState(false);
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [checkOutDrawerOpen, setCheckOutDrawerOpen] = useState(false);
+
+  const handleDirectCheckIn = async () => {
+    if (isCheckingIn || todayData?.checkIn) return;
+    setIsCheckingIn(true);
+    try {
+      const loc = await getDeviceGPSLocation({ workMode }).catch(() => null);
+      await punchIn(workMode, workModeNote, loc);
+      showToast(
+        loc
+          ? `Checked in (${workMode}) · GPS: ${formatCoordinates(loc.latitude, loc.longitude)}`
+          : `Checked in (${workMode})`
+      );
+    } catch (err) {
+      showToast(err?.message || 'Unable to record check-in.');
+    } finally {
+      setIsCheckingIn(false);
+    }
+  };
 
   const handleRecalibrateGPS = async () => {
     setIsCalibratingGPS(true);
@@ -455,8 +475,18 @@ export function Attendance() {
             {/* Action Buttons Strip */}
             <div className="flex items-center gap-3 pt-2 flex-wrap">
               {!todayData?.checkIn ? (
-                <div className="w-full py-3 px-4 bg-surface2/40 border border-line rounded-tpl text-muted text-xs font-mono">
-                  Ready for General Shift ({workMode}) · Use <strong className="text-ink">Check in</strong> in the top header bar to record shift start &amp; GPS.
+                <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-4 bg-surface2/40 border border-line rounded-tpl text-muted text-xs font-mono">
+                  <span>
+                    Ready for General Shift ({workMode}) · Use <strong className="text-ink">Check in</strong> in the top header bar or click Check In Today.
+                  </span>
+                  <PrimaryButton
+                    onClick={handleDirectCheckIn}
+                    disabled={isCheckingIn}
+                    size="sm"
+                    className="shrink-0"
+                  >
+                    {isCheckingIn ? 'Checking In...' : 'Check In Today'}
+                  </PrimaryButton>
                 </div>
               ) : !todayData?.checkOut ? (
                 <>

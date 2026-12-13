@@ -302,7 +302,7 @@ export function canUserApproveRequest(currentUser, request) {
 
   // Manager / Team Lead can approve requests in their department or team
   if (sysRole === "manager" || sysRole.includes("manager") || sysRole.includes("lead")) {
-    if (request.type === "Leave Requests" || request.type === "WFH Requests") {
+    if (request.type === "Leave Requests" || request.type === "WFH Requests" || request.type === "Shift Changes") {
       // Check if employee is in the same department
       const userDept = (currentUser.dept || "").toLowerCase();
       const reqDept = (request.department || "").toLowerCase();

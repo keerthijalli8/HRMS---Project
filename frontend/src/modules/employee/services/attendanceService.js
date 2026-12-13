@@ -8,7 +8,7 @@ import {
 } from '../data/employee.js';
 import { evaluateDay } from '../utils/attendanceEngine.js';
 import { ATTENDANCE_RULES } from '../config/attendanceRules.js';
-import { getDeviceGPSLocation } from '../utils/geo.js';
+import { getDeviceGPSLocation, normalizeGpsLocation } from '../utils/geo.js';
 import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 
 function getActiveEmployeeScope() {
@@ -88,7 +88,13 @@ function load(key, defaultVal) {
 }
 
 function save(key, val) {
-  localStorage.setItem(key, JSON.stringify(val));
+  const next = JSON.stringify(val);
+  try {
+    if (localStorage.getItem(key) === next) return;
+  } catch {
+    // ignore storage read error
+  }
+  localStorage.setItem(key, next);
 }
 
 function clearLegacyUnscopedAttendanceKeys() {
@@ -234,12 +240,22 @@ export const attendanceService = {
             serverBreaks.length > 0
               ? serverBreaks
               : (local.date === (row.work_date || todayKey) && Array.isArray(local.breaks) ? local.breaks : []);
+          const serverInLoc = normalizeGpsLocation(
+            row.checkInLocation || row.check_in_location || row.location?.checkInLocation || row.location,
+            { workMode: row.work_mode || local.workMode || 'Office' }
+          );
+          const serverOutLoc = normalizeGpsLocation(
+            row.checkOutLocation || row.check_out_location || row.location?.checkOutLocation,
+            { workMode: row.work_mode || local.workMode || 'Office' }
+          );
           const synced = {
             ...local,
             date: row.work_date || todayKey,
             checkIn: checkInNorm,
             checkOut: checkOutNorm,
             workMode: row.work_mode || local.workMode || 'Office',
+            checkInLocation: serverInLoc || local.checkInLocation || null,
+            checkOutLocation: serverOutLoc || local.checkOutLocation || null,
             inProgress: Boolean(checkInNorm && !checkOutNorm),
             breaks: mergedBreaks,
           };
@@ -285,7 +301,9 @@ export const attendanceService = {
       checkOut: null,
       workMode: String(workMode || 'office').toLowerCase(),
       status: 'Present',
-      notes: note || null
+      notes: note || null,
+      location,
+      checkInLocation: location,
     });
 
     const updated = {
@@ -340,7 +358,9 @@ export const attendanceService = {
       checkOut: timeStr,
       workMode: String(current.workMode || 'office').toLowerCase(),
       status: 'Present',
-      notes: earlyCheckOutReason || null
+      notes: earlyCheckOutReason || null,
+      location,
+      checkOutLocation: location,
     });
 
     const updated = {
@@ -462,6 +482,14 @@ export const attendanceService = {
           const cached = localByDate.get(r.workDate) || {};
           const checkInNorm = toHMS24(r.checkIn);
           const checkOutNorm = r.checkOut ? toHMS24(r.checkOut) : null;
+          const serverInLoc = normalizeGpsLocation(
+            r.checkInLocation || r.location?.checkInLocation || r.location,
+            { workMode: r.workMode || cached.workMode || 'Office' }
+          );
+          const serverOutLoc = normalizeGpsLocation(
+            r.checkOutLocation || r.location?.checkOutLocation,
+            { workMode: r.workMode || cached.workMode || 'Office' }
+          );
           return {
             ...cached,
             id: r.id,
@@ -470,6 +498,8 @@ export const attendanceService = {
             checkIn: checkInNorm,
             checkOut: checkOutNorm,
             workMode: r.workMode || cached.workMode || 'Office',
+            checkInLocation: serverInLoc || cached.checkInLocation || null,
+            checkOutLocation: serverOutLoc || cached.checkOutLocation || null,
             breaks: cached.breaks || [],
             inProgress: Boolean(checkInNorm && !checkOutNorm),
             type: 'work'

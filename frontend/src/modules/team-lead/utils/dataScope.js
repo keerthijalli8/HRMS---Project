@@ -20,6 +20,59 @@ const normalizeRole = value =>
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ');
 
+const SUBORDINATE_SYSTEM_ROLES = new Set([
+  'employee',
+  'staff',
+  'team member',
+  'associate',
+  'intern',
+]);
+
+const HIGH_LEVEL_ROLE_TOKENS = new Set([
+  'super admin',
+  'superadmin',
+  'admin',
+  'administrator',
+  'organization admin',
+  'organization administrator',
+  'system administrator',
+  'company admin',
+  'it admin',
+  'it administrator',
+  'it systems lead',
+  'hr',
+  'hr admin',
+  'hr lead',
+  'hr manager',
+  'hr operations lead',
+  'human resources',
+  'human resources manager',
+  'manager',
+  'engineering manager',
+  'department manager',
+  'reporting manager',
+  'project manager',
+  'tl',
+  'team lead',
+  'teamlead',
+  'team leader',
+  'team lead manager',
+]);
+
+export const isHighLevelRole = member => {
+  if (!member) return false;
+  const sys = normalizeRole(member.systemRole);
+  if (sys) {
+    return !SUBORDINATE_SYSTEM_ROLES.has(sys);
+  }
+  const roleLabel = normalizeRole(member.role);
+  const desigLabel = normalizeRole(member.designation);
+  return (
+    HIGH_LEVEL_ROLE_TOKENS.has(roleLabel) ||
+    HIGH_LEVEL_ROLE_TOKENS.has(desigLabel)
+  );
+};
+
 
 // ============================================================
 // USER AND EMPLOYEE IDENTIFICATION
@@ -251,6 +304,10 @@ const isDirectTeamMember = (
   // A user is not their own direct report.
 
   if (samePerson(user, member)) {
+    return false;
+  }
+
+  if (isHighLevelRole(member)) {
     return false;
   }
 

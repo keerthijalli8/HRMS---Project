@@ -28,11 +28,18 @@ export default function Notifications({ onNavigate }) {
   } = useNotifications();
 
   const [activeCategory, setActiveCategory] = useState('All');
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('All');
+
+  const readCount = notifications.filter((item) => !item.unread).length;
+  const categories = [
+    'All',
+    ...Array.from(new Set(notifications.map((n) => n.category).filter(Boolean))),
+  ];
 
   // Filter notifications
   const filtered = notifications.filter((item) => {
-    if (unreadOnly && !item.unread) return false;
+    if (statusFilter === 'Unread' && !item.unread) return false;
+    if (statusFilter === 'Read' && item.unread) return false;
     if (activeCategory !== 'All' && item.category !== activeCategory) return false;
     return true;
   });
@@ -55,7 +62,7 @@ export default function Notifications({ onNavigate }) {
       {/* Subtitle & Actions Bar */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <p className="text-[12.5px] text-muted">
-          Real-time activity, team requests, and action alerts for your 24 engineers
+          Live database notifications synced to your account
         </p>
 
         {unreadCount > 0 && (
@@ -74,23 +81,53 @@ export default function Notifications({ onNavigate }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card
           id="notif"
-          title="Team Alerts & Approvals"
+          title="Notifications"
           className="col-span-1 md:col-span-2"
           action={
             <span className="text-[11px] font-mono text-muted tabular-nums">
-              {unreadCount} unread · {notifications.length} total
+              {unreadCount} unread · {readCount} read · {notifications.length} total
             </span>
           }
         >
           <div className="flex flex-col gap-4">
-            {/* Filter pills & Unread toggle */}
+            {/* Filter pills & All/Unread/Read status tabs */}
             <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-line/40">
+              <div
+                role="tablist"
+                aria-label="Notification status"
+                className="flex items-center gap-1.5 flex-wrap"
+              >
+                {[
+                  ['All', `All (${notifications.length})`],
+                  ['Unread', `Unread (${unreadCount})`],
+                  ['Read', `Read (${readCount})`],
+                ].map(([key, label]) => {
+                  const isSelected = statusFilter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setStatusFilter(key)}
+                      className={`px-3 py-1 rounded-lg text-[12px] font-semibold transition-all select-none border ${
+                        isSelected
+                          ? 'bg-accent text-on-accent border-accent shadow-sm'
+                          : 'bg-surface2 text-muted border-line hover:text-ink hover:border-line/80'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div
                 role="tablist"
                 aria-label="Notification categories"
                 className="flex items-center gap-1.5 flex-wrap"
               >
-                {CATEGORIES.map((cat) => {
+                {categories.map((cat) => {
                   const isSelected = activeCategory === cat;
                   return (
                     <button
@@ -101,7 +138,7 @@ export default function Notifications({ onNavigate }) {
                       onClick={() => setActiveCategory(cat)}
                       className={`px-3 py-1 rounded-lg text-[12px] font-semibold transition-all select-none border ${
                         isSelected
-                          ? 'bg-accent text-on-accent border-accent shadow-sm'
+                          ? 'bg-accent/15 text-accent border-accent/40'
                           : 'bg-surface2 text-muted border-line hover:text-ink hover:border-line/80'
                       }`}
                     >
@@ -110,17 +147,6 @@ export default function Notifications({ onNavigate }) {
                   );
                 })}
               </div>
-
-              {/* Unread only toggle */}
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={unreadOnly}
-                  onChange={(e) => setUnreadOnly(e.target.checked)}
-                  className="rounded bg-surface2 border-line text-accent focus:ring-accent/40 w-3.5 h-3.5"
-                />
-                <span className="text-[12px] font-semibold text-muted">Unread only</span>
-              </label>
             </div>
 
             {/* Notification Groups */}

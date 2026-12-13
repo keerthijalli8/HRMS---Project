@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, authenticate, require_roles
-from app.models.core import CompanyLicense, Organization, RolePermission, TenantRecord, UserSetting
+from app.models.core import AuditEvent, CompanyLicense, Employee, Organization, RolePermission, TenantRecord, UserSetting
+from app.services.permissions_service import get_effective_permissions
 
 router = APIRouter(tags=["Settings, Permissions & Tenants"])
 
@@ -86,6 +87,18 @@ def update_my_settings(
     return {"success": True, "data": json.loads(row.settings_json)}
 
 
+@router.get("/permissions/me")
+def get_my_permissions(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    emp = db.get(Employee, user.employee_id)
+    effective = get_effective_permissions(
+        db,
+        employee_id=user.employee_id,
+        role=user.role,
+        designation=emp.designation if emp else None,
+    )
+    return {"success": True, "data": effective}
+
+
 @router.get("/permissions")
 def list_permissions(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     rows = db.scalars(select(RolePermission).order_by(RolePermission.role_key.asc())).all()
@@ -104,6 +117,7 @@ def upsert_permissions(
     key = payload.roleKey.strip().upper()
     row = db.get(RolePermission, key)
     now_str = _now_iso()
+    old_snapshot = json.loads(row.permissions_json or "{}") if row else None
     if row:
         row.permissions_json = json.dumps(payload.permissions)
         row.updated_by = user.employee_id
@@ -117,6 +131,23 @@ def upsert_permissions(
                 updated_at=now_str,
             )
         )
+    actor_emp = db.get(Employee, user.employee_id)
+    actor_name = actor_emp.name if actor_emp else user.employee_id
+    db.add(
+        AuditEvent(
+            id=f"AUD_{secrets.token_hex(5)}",
+            actor_id=user.employee_id,
+            actor_name=actor_name,
+            category="Security & permissions",
+            action="permissions.updated",
+            module="Permissions",
+            entity_type="RolePermission",
+            entity_id=key,
+            summary=f"{actor_name} updated permissions for {key}.",
+            details_json=json.dumps({"roleKey": key, "hadPrevious": old_snapshot is not None}),
+            created_at=now_str,
+        )
+    )
     db.commit()
     return {"success": True, "roleKey": key}
 

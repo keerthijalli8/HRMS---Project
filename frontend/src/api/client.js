@@ -132,7 +132,6 @@ export async function handleResponse(res) {
         'ACCOUNT_TERMINATED',
         'ACCOUNT_INACTIVE',
         'ROLE_CHANGED',
-        'ACCOUNT_RESTRICTED',
       ];
       if (res.status === 401 || (res.status === 403 && authCodes.includes(code))) {
         window.dispatchEvent(
@@ -160,10 +159,11 @@ export async function handleResponse(res) {
       : `HTTP error ${res.status}`;
 
     const error = new Error(
-      data.error || fallbackMessage
+      data.error || data.message || fallbackMessage
     );
 
     error.status = res.status;
+    error.code = data.code;
     error.data = data;
 
     throw error;
@@ -227,7 +227,18 @@ export async function apiRequest(
     }
   );
 
-  return handleResponse(res);
+  const data = await handleResponse(res);
+  if (
+    typeof window !== 'undefined' &&
+    ['POST', 'PATCH', 'PUT', 'DELETE'].includes(String(method).toUpperCase())
+  ) {
+    window.dispatchEvent(
+      new CustomEvent('hrms:api-mutated', {
+        detail: { path, method: String(method).toUpperCase() },
+      })
+    );
+  }
+  return data;
 }
 
 // ============================================================

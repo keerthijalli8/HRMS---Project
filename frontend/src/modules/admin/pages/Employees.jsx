@@ -12,13 +12,23 @@ import {
   X,
   Download,
   Trash2,
+  Plus,
+  ShieldAlert,
+  Ban,
 } from "lucide-react";
 
 import "../style/Employee.css";
+import { hasBackendSession } from "../../../api/index.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
+import { normalizeRoleToken } from "../../../auth/roles.js";
+import RestrictionsHistoryTab from "../../../components/restrictions/RestrictionsHistoryTab.jsx";
+import SuspendEmployeeModal from "../components/restrictions/SuspendEmployeeModal.jsx";
+import TerminateEmployeeModal from "../components/restrictions/TerminateEmployeeModal.jsx";
 import { readAdminProfile } from "../services/adminProfile";
 import { recordAuditEvent } from "../services/auditLog";
 import {
   createEmployeeInApi,
+  normalizeBackendEmployee,
   readEmployeeRecords,
   saveEmployeeRecords,
   syncEmployeeRecordsFromApi,
@@ -65,6 +75,12 @@ const roleCards = [
     icon: Users,
     color: "employee",
   },
+  {
+    title: "All Employees",
+    description: "Browse complete workforce directory across all roles",
+    icon: FolderKanban,
+    color: "all",
+  },
 ];
 
 const hrCategories = [
@@ -98,12 +114,20 @@ const getEmployeeStatus = (employee) => {
 // --------------------------------------------------
 
 function Employees() {
+  const { user } = useAuth();
+  const currentSystemRole = normalizeRoleToken(user?.role) || "EMPLOYEE";
+  const isAdmin = currentSystemRole === "ADMIN";
+  const canViewRestrictions = isAdmin || currentSystemRole === "HR";
   const [searchParams] = useSearchParams();
   const navigateToKpi = useKpiNavigation();
   const [employeeData, setEmployeeData] = useState(readEmployeeRecords);
   const [isEditingEmployee, setIsEditingEmployee] = useState(false);
   const [isCreatingEmployee, setIsCreatingEmployee] = useState(false);
   const [employeeDraft, setEmployeeDraft] = useState(null);
+  const [profileTab, setProfileTab] = useState("details");
+  const [suspendTarget, setSuspendTarget] = useState(null);
+  const [terminateTarget, setTerminateTarget] = useState(null);
+  const [restrictionRefreshKey, setRestrictionRefreshKey] = useState(0);
   const [kpiFilter] = useKpiFilter();
   const [selectedRole] = useKpiScopedState(
     kpiFilter,
@@ -322,9 +346,9 @@ function Employees() {
   // --------------------------------------------------
 
   const getRoleCount = (role) =>
-    employeeData.filter(
-      (employee) => employee.role === role
-    ).length;
+    role === "All Employees"
+      ? employeeData.length
+      : employeeData.filter((employee) => employee.role === role).length;
 
   // --------------------------------------------------
   // FORMAT SALARY
@@ -403,6 +427,36 @@ function Employees() {
     );
   };
 
+  const startCreatingEmployee = () => {
+    const existingNums = employeeData
+      .map((emp) => {
+        const match = String(emp.id || "").match(/(\d+)$/);
+        return match ? Number(match[1]) : 0;
+      })
+      .filter((n) => Number.isFinite(n));
+    const nextNum = Math.max(1000, ...existingNums) + 1;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    setSelectedEmployee(null);
+    setIsCreatingEmployee(true);
+    setIsEditingEmployee(true);
+    setEmployeeDraft({
+      id: `EMP-${nextNum}`,
+      name: "",
+      role: selectedRole && selectedRole !== "All Employees" ? selectedRole : "Employee",
+      designation: "",
+      department: departmentOptions[0] || "Engineering",
+      workMode: "Office",
+      project: "",
+      salary: "",
+      email: "",
+      phone: "",
+      joiningDate: todayIso,
+      status: "Active",
+      work: "",
+      password: "",
+    });
+  };
+
   const startEditingEmployee = () => {
     setIsCreatingEmployee(false);
     setEmployeeDraft({
@@ -412,19 +466,46 @@ function Employees() {
     setIsEditingEmployee(true);
   };
 
-  const saveEmployeeChanges = (event) => {
+  const saveEmployeeChanges = async (event) => {
     event.preventDefault();
-    const requiredFields = ["name", "role", "designation", "department", "project"];
-    if (isCreatingEmployee) requiredFields.push("email", "phone", "joiningDate");
-    if (requiredFields.some((field) => !employeeDraft[field]?.trim())) {
-      alert("Complete all required employee details before saving.");
+    const requiredFields = ["name", "role", "designation", "department", "email"];
+    if (isCreatingEmployee) requiredFields.push("id");
+    if (requiredFields.some((field) => !String(employeeDraft[field] || "").trim())) {
+      alert("Please fill in Employee ID, Name, Role, Designation, Department, and Email.");
       return;
     }
 
     if (isCreatingEmployee) {
-      if (employeeData.some((employee) => employee.id === employeeDraft.id)) {
+      const normalizedId = employeeDraft.id.trim();
+      const normalizedEmail = employeeDraft.email.trim().toLowerCase();
+      if (employeeData.some((employee) => String(employee.id || "").toLowerCase() === normalizedId.toLowerCase())) {
         alert("An employee with this ID already exists.");
         return;
+      }
+      if (employeeData.some((employee) => String(employee.email || "").trim().toLowerCase() === normalizedEmail)) {
+        alert("An employee with this email already exists.");
+        return;
+      }
+
+      const nextDraft = {
+        ...employeeDraft,
+        id: normalizedId,
+        email: normalizedEmail,
+        joiningDate: employeeDraft.joiningDate || new Date().toISOString().slice(0, 10),
+        workMode: employeeDraft.workMode || "Office",
+      };
+
+      let createdEmployee = nextDraft;
+      if (hasBackendSession()) {
+        try {
+          const res = await createEmployeeInApi(nextDraft);
+          if (res?.data) {
+            createdEmployee = normalizeBackendEmployee(res.data);
+          }
+        } catch (err) {
+          alert(err?.message || "Failed to create employee in database.");
+          return;
+        }
       }
 
       const actor = readAdminProfile().name || "Admin User";
@@ -433,22 +514,18 @@ function Employees() {
           actor,
           action: "employee.created",
           entityType: "Employee",
-          entityId: employeeDraft.id,
-          summary: `${actor} created ${employeeDraft.name}'s employee record.`,
-          details: { role: employeeDraft.role, department: employeeDraft.department },
+          entityId: createdEmployee.id,
+          summary: `${actor} created ${createdEmployee.name}'s employee record.`,
+          details: { role: createdEmployee.role, department: createdEmployee.department },
         });
       } catch (error) {
-        console.error("Unable to record the employee creation in audit history.", error);
-        alert("The employee record was not created because its audit entry could not be saved.");
-        return;
+        console.warn("Unable to record the employee creation in audit history.", error);
       }
 
-      createEmployeeInApi(employeeDraft).catch((err) => {
-        console.warn("Failed to persist new employee to backend:", err);
-      });
-      setEmployeeData((current) => [...current, employeeDraft]);
-      setSelectedEmployee(employeeDraft);
+      setEmployeeData((current) => [...current, createdEmployee]);
+      setSelectedEmployee(createdEmployee);
       setIsCreatingEmployee(false);
+      setIsEditingEmployee(false);
       return;
     }
 
@@ -551,6 +628,14 @@ function Employees() {
         <div className="employees-header-actions">
           <button
             type="button"
+            className="employees-total-badge"
+            onClick={handleTotalEmployeesClick}
+          >
+            <Users size={15} />
+            <span>{employeeData.length} Total Employees</span>
+          </button>
+          <button
+            type="button"
             className="employee-export-button"
             onClick={exportEmployees}
           >
@@ -559,18 +644,36 @@ function Employees() {
           </button>
           <button
             type="button"
-            className="employees-total-badge"
-            onClick={handleTotalEmployeesClick}
+            className="employee-add-button"
+            onClick={startCreatingEmployee}
           >
-            <Users size={18} />
-            <span>{employeeData.length} Total Employees</span>
+            <Plus size={15} />
+            Add Employee
           </button>
         </div>
       </div>
 
-      {/* WORK MODE SUMMARY */}
+      {/* WORKFORCE SUMMARY STRIP */}
 
       <div className="employee-workmode-summary">
+        <button
+          type="button"
+          className="employee-workmode-card"
+          onClick={handleTotalEmployeesClick}
+          aria-label={`View all ${employeeData.length} employees`}
+        >
+          <div className="employee-workmode-icon total">
+            <Users size={19} />
+          </div>
+          <div className="employee-workmode-meta">
+            <span>Total Workforce</span>
+            <strong>{employeeData.length}</strong>
+          </div>
+          <span className="employee-workmode-card-action">
+            View all →
+          </span>
+        </button>
+
         <button
           type="button"
           className="employee-workmode-card"
@@ -578,14 +681,14 @@ function Employees() {
           aria-label={`View ${workModeCounts.Office} Office employees`}
         >
           <div className="employee-workmode-icon office">
-            <Building2 size={22} />
+            <Building2 size={19} />
           </div>
-          <div>
+          <div className="employee-workmode-meta">
             <span>Office Employees</span>
             <strong>{workModeCounts.Office}</strong>
           </div>
           <span className="employee-workmode-card-action">
-            View employees
+            View employees →
           </span>
         </button>
 
@@ -596,14 +699,14 @@ function Employees() {
           aria-label={`View ${workModeCounts.Hybrid} Hybrid employees`}
         >
           <div className="employee-workmode-icon hybrid">
-            <Laptop size={22} />
+            <Laptop size={19} />
           </div>
-          <div>
+          <div className="employee-workmode-meta">
             <span>Hybrid Employees</span>
             <strong>{workModeCounts.Hybrid}</strong>
           </div>
           <span className="employee-workmode-card-action">
-            View employees
+            View employees →
           </span>
         </button>
       </div>
@@ -790,53 +893,30 @@ function Employees() {
                   key={role.title}
                   onClick={() => handleRoleClick(role.title)}
                 >
-                  <div
-                    className={`employee-role-icon ${role.color}`}
-                  >
-                    <Icon size={25} />
-                  </div>
-
-                  <div className="employee-role-card-content">
-                    <h3>{role.title}</h3>
-                    <p>{role.description}</p>
-                  </div>
-
-                  <div className="employee-role-card-footer">
-                    <strong>{count}</strong>
-                    <span>
+                  <div className="employee-role-card-top">
+                    <div className={`employee-role-icon ${role.color}`}>
+                      <Icon size={20} />
+                    </div>
+                    <span className="employee-role-count-pill">
+                      <strong>{count}</strong>{" "}
                       {count === 1 ? "Person" : "People"}
                     </span>
                   </div>
 
-                  <span className="employee-role-arrow">
-                    View Details →
-                  </span>
+                  <div className="employee-role-card-copy">
+                    <h3>{role.title}</h3>
+                    <p>{role.description}</p>
+                  </div>
+
+                  <div className="employee-role-card-bottom">
+                    <span>Open directory</span>
+                    <span className="employee-role-arrow">View Details →</span>
+                  </div>
                 </button>
               );
             })}
 
           </div>
-
-          {/* CLICKABLE TOTAL EMPLOYEES SUMMARY */}
-
-          <button
-            type="button"
-            className="employee-summary-card"
-            onClick={handleTotalEmployeesClick}
-          >
-            <div className="employee-summary-icon">
-              <Users size={23} />
-            </div>
-
-            <div>
-              <span>Total Company Employees</span>
-              <h2>{employeeData.length}</h2>
-              <p>
-                Includes Administration, managers, HR, team leaders and employees.
-                Click to view all employee details.
-              </p>
-            </div>
-          </button>
         </>
       )}
 
@@ -850,8 +930,10 @@ function Employees() {
             <div>
               <h2>
                 {selectedRole === "All Employees"
-                  ? "All Company Employees"
-                  : `${selectedRole} Details`}
+                  ? "Company Directory"
+                  : selectedRole === "Employee"
+                  ? "Staff Directory"
+                  : `${selectedRole} Directory`}
               </h2>
 
               <p>
@@ -1172,26 +1254,70 @@ function Employees() {
               </button>
             </div>
 
+            {!isCreatingEmployee && !isEditingEmployee && canViewRestrictions && selectedEmployee && (
+              <div style={{ display: "flex", gap: "8px", marginBottom: "14px", borderBottom: "1px solid rgba(148,163,184,0.22)", paddingBottom: "10px" }}>
+                <button
+                  type="button"
+                  onClick={() => setProfileTab("details")}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: "8px",
+                    fontSize: "12.5px",
+                    fontWeight: 600,
+                    background: profileTab === "details" ? "var(--accent, #0f766e)" : "transparent",
+                    color: profileTab === "details" ? "#fff" : "inherit",
+                    border: "1px solid rgba(148,163,184,0.3)",
+                  }}
+                >
+                  Profile Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProfileTab("restrictions")}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: "8px",
+                    fontSize: "12.5px",
+                    fontWeight: 600,
+                    background: profileTab === "restrictions" ? "var(--accent, #0f766e)" : "transparent",
+                    color: profileTab === "restrictions" ? "#fff" : "inherit",
+                    border: "1px solid rgba(148,163,184,0.3)",
+                  }}
+                >
+                  Restrictions History
+                </button>
+              </div>
+            )}
+
             {isEditingEmployee ? (
               <form className="employee-edit-form" onSubmit={saveEmployeeChanges}>
                 <div className="employee-profile-grid">
                   <label>
-                    <span>Employee ID</span>
-                    <input value={employeeDraft.id} readOnly />
+                    <span>Employee ID *</span>
+                    <input
+                      value={employeeDraft.id || ""}
+                      readOnly={!isCreatingEmployee}
+                      required={isCreatingEmployee}
+                      onChange={(event) => setEmployeeDraft((draft) => ({
+                        ...draft,
+                        id: event.target.value,
+                      }))}
+                    />
                   </label>
                   {[
-                    ["Name", "name"],
-                    ["Designation", "designation"],
-                    ["Department", "department"],
+                    ["Name *", "name"],
+                    ["Designation *", "designation"],
+                    ["Department *", "department"],
                     ["Project", "project"],
-                    ["Email Address", "email"],
+                    ["Email Address *", "email"],
                     ["Contact Number", "phone"],
                     ["Joining Date", "joiningDate"],
+                    ["Salary (Monthly)", "salary"],
                   ].map(([label, field]) => (
                     <label key={field}>
                       <span>{label}</span>
                       <input
-                        type={field === "joiningDate" ? "date" : "text"}
+                        type={field === "joiningDate" ? "date" : field === "email" ? "email" : "text"}
                         value={employeeDraft[field] || ""}
                         onChange={(event) => setEmployeeDraft((draft) => ({
                           ...draft,
@@ -1201,7 +1327,7 @@ function Employees() {
                     </label>
                   ))}
                   <label>
-                    <span>Role</span>
+                    <span>Role *</span>
                     <select
                       value={employeeDraft.role}
                       onChange={(event) => setEmployeeDraft((draft) => ({
@@ -1210,6 +1336,19 @@ function Employees() {
                       }))}
                     >
                       {roleCards.map((role) => <option value={role.title} key={role.title}>{role.title}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Work Mode</span>
+                    <select
+                      value={employeeDraft.workMode || "Office"}
+                      onChange={(event) => setEmployeeDraft((draft) => ({
+                        ...draft,
+                        workMode: event.target.value,
+                      }))}
+                    >
+                      <option value="Office">Office</option>
+                      <option value="Hybrid">Hybrid</option>
                     </select>
                   </label>
                   <label>
@@ -1226,16 +1365,57 @@ function Employees() {
                       <option value="On Leave">On Leave</option>
                     </select>
                   </label>
+                  {isCreatingEmployee && (
+                    <label>
+                      <span>Initial Login Password</span>
+                      <input
+                        type="password"
+                        placeholder="Default: Employee@123"
+                        value={employeeDraft.password || ""}
+                        onChange={(event) => setEmployeeDraft((draft) => ({
+                          ...draft,
+                          password: event.target.value,
+                        }))}
+                      />
+                    </label>
+                  )}
+                  <label className="employee-profile-full">
+                    <span>Current Work / Responsibility</span>
+                    <input
+                      type="text"
+                      value={employeeDraft.work || ""}
+                      onChange={(event) => setEmployeeDraft((draft) => ({
+                        ...draft,
+                        work: event.target.value,
+                      }))}
+                    />
+                  </label>
                 </div>
                 <div className="employee-profile-actions">
-                  <button type="button" className="employee-profile-cancel" onClick={() => setIsEditingEmployee(false)}>
+                  <button
+                    type="button"
+                    className="employee-profile-cancel"
+                    onClick={isCreatingEmployee ? closeEmployeeProfile : () => setIsEditingEmployee(false)}
+                  >
                     Cancel
                   </button>
                   <button type="submit" className="employee-profile-done">
-                    Save Changes
+                    {isCreatingEmployee ? "Create Employee" : "Save Changes"}
                   </button>
                 </div>
               </form>
+            ) : profileTab === "restrictions" && selectedEmployee && canViewRestrictions ? (
+              <RestrictionsHistoryTab
+                employeeId={selectedEmployee.id}
+                canManage={isAdmin}
+                refreshKey={restrictionRefreshKey}
+                onMutated={() => {
+                  setRestrictionRefreshKey((k) => k + 1);
+                  syncEmployeeRecordsFromApi().then((list) => {
+                    if (Array.isArray(list)) setEmployeeData(list);
+                  }).catch(() => {});
+                }}
+              />
             ) : (
               <>
             <div className="employee-profile-grid">
@@ -1319,6 +1499,50 @@ function Employees() {
             </div>
 
             <div className="employee-profile-actions">
+              {isAdmin && selectedEmployee && !["ADMIN", "SUPER_ADMIN"].includes(String(selectedEmployee.rawRole || "").toUpperCase()) && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSuspendTarget(selectedEmployee)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "8px 14px",
+                      borderRadius: "8px",
+                      border: "1px solid rgba(245, 158, 11, 0.5)",
+                      background: "rgba(245, 158, 11, 0.14)",
+                      color: "#b45309",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <ShieldAlert size={14} />
+                    Suspend
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTerminateTarget(selectedEmployee)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "8px 14px",
+                      borderRadius: "8px",
+                      border: "1px solid rgba(239, 68, 68, 0.5)",
+                      background: "rgba(239, 68, 68, 0.12)",
+                      color: "#dc2626",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Ban size={14} />
+                    Terminate
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className="employee-profile-delete"
@@ -1348,6 +1572,32 @@ function Employees() {
           </div>
         </div>
       )}
+
+      <SuspendEmployeeModal
+        isOpen={Boolean(suspendTarget)}
+        employee={suspendTarget}
+        onClose={() => setSuspendTarget(null)}
+        onSuccess={() => {
+          setRestrictionRefreshKey((k) => k + 1);
+          setProfileTab("restrictions");
+          syncEmployeeRecordsFromApi().then((list) => {
+            if (Array.isArray(list)) setEmployeeData(list);
+          }).catch(() => {});
+        }}
+      />
+
+      <TerminateEmployeeModal
+        isOpen={Boolean(terminateTarget)}
+        employee={terminateTarget}
+        onClose={() => setTerminateTarget(null)}
+        onSuccess={() => {
+          setRestrictionRefreshKey((k) => k + 1);
+          setProfileTab("restrictions");
+          syncEmployeeRecordsFromApi().then((list) => {
+            if (Array.isArray(list)) setEmployeeData(list);
+          }).catch(() => {});
+        }}
+      />
 
     </div>
   );

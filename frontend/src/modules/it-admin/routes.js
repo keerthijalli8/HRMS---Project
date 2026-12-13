@@ -16,6 +16,7 @@ export const IT_ADMIN_ROUTE_PATHS = {
   events: '/it-admin/events',
   reports: '/it-admin/reports',
   help: '/it-admin/help',
+  calendar: '/it-admin/calendar',
   settings: '/it-admin/settings',
 };
 

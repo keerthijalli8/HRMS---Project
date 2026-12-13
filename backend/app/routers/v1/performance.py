@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, LEADERSHIP_ROLES, authenticate
+from app.deps import assert_permission
 from app.models.core import Employee, PerformanceReview
 
 router = APIRouter(prefix="/performance", tags=["Performance & OKRs"])
@@ -64,6 +65,7 @@ def list_performance_reviews(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    assert_permission(db, user, "Performance", "View Performance", allow_suspended_read=True)
     stmt = select(PerformanceReview)
     if user.role.upper() in LEADERSHIP_ROLES:
         if employeeId:
@@ -82,8 +84,10 @@ def upsert_performance_review(
     db: Session = Depends(get_db),
 ):
     target_emp = (payload.employeeId or user.employee_id).strip()
-    if target_emp != user.employee_id and user.role.upper() not in LEADERSHIP_ROLES:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to edit another employee's performance review.")
+    if target_emp != user.employee_id:
+        assert_permission(db, user, "Performance", "Create Review")
+    else:
+        assert_permission(db, user, "Performance", "View Performance")
 
     emp = db.get(Employee, target_emp)
     review = db.scalars(
@@ -136,8 +140,10 @@ def update_performance_review(
     review = db.get(PerformanceReview, review_id)
     if not review:
         raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
-    if review.employee_id != user.employee_id and user.role.upper() not in LEADERSHIP_ROLES:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to update this review.")
+    if review.employee_id != user.employee_id:
+        assert_permission(db, user, "Performance", "Edit Review")
+    else:
+        assert_permission(db, user, "Performance", "View Performance")
 
     if payload.overallScore is not None:
         review.overall_score = payload.overallScore

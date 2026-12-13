@@ -40,6 +40,24 @@ export default defineConfig({
         secure: false,
         configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
+      '/api/admin': {
+        target: 'http://127.0.0.1:5006',
+        changeOrigin: true,
+        secure: false,
+        configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
+      },
+      '/api/me': {
+        target: 'http://127.0.0.1:5006',
+        changeOrigin: true,
+        secure: false,
+        configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
+      },
+      '/api/attendance': {
+        target: 'http://127.0.0.1:5006',
+        changeOrigin: true,
+        secure: false,
+        configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
+      },
       '/api': {
         target: 'http://127.0.0.1:5005',
         changeOrigin: true,

@@ -10,6 +10,7 @@ import { ModalPortal } from '../common/ModalPortal.jsx';
 import { getEmployeeId } from '../../utils/employeeData.js';
 import { getUserRole } from '../../utils/dataScope.js';
 import { DashboardSwitcher } from '../../../../components/DashboardSwitcher.jsx';
+import { NotificationBellButton } from '../../../../components/NotificationBellDrawer.jsx';
 
 import {
   Bell,
@@ -53,6 +54,7 @@ const PAGE_TITLES = {
   '/team-lead/performance': 'Team Performance',
   '/team-lead/my-calendar': 'My Calendar',
   '/team-lead/team-calendar': 'Team Calendar',
+  '/team-lead/company-calendar': 'Company Calendar',
   '/team-lead/team-reports': 'Team Reports',
   '/team-lead/projects': 'Projects',
   '/team-lead/approvals': 'Approvals',
@@ -1749,42 +1751,10 @@ export const Header = ({
               NOTIFICATION ICON
           ================================================== */}
 
-          <button
-            ref={notificationButtonRef}
-            type="button"
-            data-touch="compact"
-            onClick={() => {
-              setSelectedAnnouncement(null);
-              setNotificationFilter('all');
-              setNotificationSearch('');
-              setNotificationReadFilter('all');
-
-              setActivePopup(current =>
-                current === 'notif' ? null : 'notif'
-              );
-            }}
-            aria-label="Notifications"
-            aria-expanded={activePopup === 'notif'}
-            title="Notifications"
-            className={ICON_BUTTON}
-          >
-            <Bell size={16} strokeWidth={1.8} />
-
-            <span className={`
-              absolute -right-1 -top-1
-              flex min-w-[18px] h-[18px] px-1
-              items-center justify-center
-              rounded-full font-data text-[9px]
-              font-bold shadow-md tabular-nums
-              ${unreadNotificationCount > 0
-                ? 'bg-accent2 text-white'
-                : 'bg-surface2 text-muted border border-line'}
-            `}>
-              {unreadNotificationCount > 99
-                ? '99+'
-                : unreadNotificationCount}
-            </span>
-          </button>
+          <NotificationBellButton
+            iconSize={16}
+            onBeforeOpen={() => setActivePopup(null)}
+          />
 
           {/* PROFILE AVATAR & ACCOUNT DROPDOWN */}
 

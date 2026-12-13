@@ -49,6 +49,9 @@ class Settings:
         self.db_ssl: bool = os.getenv("DB_SSL", "false").lower() == "true" or bool(
             re.search(r"sslmode=(require|verify-full|verify-ca)", raw_db_url, re.IGNORECASE)
         )
+        self.company_timezone: str = os.getenv("COMPANY_TIMEZONE", "Asia/Kolkata").strip() or "Asia/Kolkata"
+        self.access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "720"))
+        self.refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
 
     @property
     def cors_origins(self) -> list[str]:

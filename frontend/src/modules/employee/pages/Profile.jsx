@@ -14,12 +14,15 @@ import {
   MapPin,
   Calendar,
   ShieldCheck,
+  ShieldAlert,
+  Ban,
   Plus,
   Upload,
   Trash2,
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { useAttendanceStatus } from '../../../hooks/useAttendanceStatus.js';
 import { apiClient, getStoredToken } from '../../../api/index.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { authService } from '../services/authService.js';
@@ -54,6 +57,7 @@ function buildFormFromProfile(p) {
 export function Profile() {
   const { user, updateAvatar, updateProfile } = useAuth();
   const { showToast } = useToast();
+  const { eligibility } = useAttendanceStatus();
 
   const initialStored = authService.getStoredProfile(user);
   const [activeTab, setActiveTab] = useState('personal'); // personal, work, emergency, activity
@@ -307,7 +311,22 @@ export function Profile() {
                 <h2 className="font-display font-bold text-2xl text-ink">
                   {user?.name || profile.name}
                 </h2>
-                <StatusPill status="good" label="Active" />
+                <StatusPill
+                  status={
+                    eligibility?.code === 'TERMINATED'
+                      ? 'bad'
+                      : eligibility?.code === 'SUSPENDED'
+                      ? 'warn'
+                      : 'good'
+                  }
+                  label={
+                    eligibility?.code === 'TERMINATED'
+                      ? 'Terminated'
+                      : eligibility?.code === 'SUSPENDED'
+                      ? 'Suspended'
+                      : 'Active'
+                  }
+                />
               </div>
 
               <p className="text-muted text-sm font-medium">
@@ -342,6 +361,37 @@ export function Profile() {
             </div>
           </div>
         </div>
+
+        {/* Read-only Suspension / Termination Notice */}
+        {eligibility && (!eligibility.allowed || eligibility.type === 'SUSPENSION' || eligibility.type === 'TERMINATION') && (
+          <div
+            role="status"
+            className={`mt-2 p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
+              eligibility.type === 'TERMINATION' || eligibility.code === 'TERMINATED'
+                ? 'bg-bad/10 border-bad/40 text-bad'
+                : 'bg-warn/10 border-warn/40 text-warn'
+            }`}
+          >
+            {eligibility.type === 'TERMINATION' || eligibility.code === 'TERMINATED' ? (
+              <Ban className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-0.5">
+              <div className="font-semibold">
+                Read-Only Employment Restriction Notice ({eligibility.type || eligibility.code})
+              </div>
+              <div className="text-ink/90">
+                {eligibility.reason || eligibility.message}
+              </div>
+              <div className="text-[11px] font-mono text-muted">
+                {eligibility.start_date ? `Effective: ${eligibility.start_date}` : ''}
+                {eligibility.end_date ? ` → End Date: ${eligibility.end_date}` : ''}
+                {eligibility.last_working_date ? ` · Last Working Date: ${eligibility.last_working_date}` : ''}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Profile Completeness Bar */}
         <div className="pt-4 border-t border-line/40 space-y-1.5 mt-2">

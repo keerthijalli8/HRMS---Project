@@ -578,8 +578,8 @@ export function createAnnouncement(data, currentUser) {
       .catch(() => {});
   }
 
-  // Send notification if Published immediately
-  if (status === "Published") {
+  // Send notification locally only when running without the backend (backend POST /v1/announcements already creates DB notifications)
+  if (status === "Published" && !hasBackendSession()) {
     sendAnnouncementNotifications(newAnn);
   }
 

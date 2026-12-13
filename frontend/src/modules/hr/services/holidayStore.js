@@ -24,8 +24,8 @@ export async function syncHolidaysFromApi() {
       type: h.category || "Festival",
       category: h.category || "Public Holiday",
       location: h.location || "All India",
-      departments: ["All Departments"],
-      description: "",
+      departments: [h.department || "All Departments"],
+      description: h.description || "",
       isOptional: String(h.category || "").toLowerCase().includes("optional"),
       repeatAnnually: false,
       status: "Active"

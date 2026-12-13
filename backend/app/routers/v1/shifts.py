@@ -11,10 +11,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, authenticate, is_valid_iso_date, require_hr, today_ist
-from app.models.core import Shift, ShiftAssignment
+from app.core.security import AppError, CurrentUser, HR_ROLES, LEADERSHIP_ROLES, authenticate, is_valid_iso_date, require_hr, require_leadership, today_ist
+from app.models.core import Employee, Shift, ShiftAssignment, ShiftSwapRequest
 
 router = APIRouter(prefix="/shifts", tags=["Shifts"])
+_SWAP_TABLE_READY = False
+
+
+def _ensure_swap_table(db: Session) -> None:
+    global _SWAP_TABLE_READY
+    if _SWAP_TABLE_READY:
+        return
+    ShiftSwapRequest.__table__.create(bind=db.get_bind(), checkfirst=True)
+    _SWAP_TABLE_READY = True
 
 
 class ShiftCreate(BaseModel):
@@ -39,6 +48,20 @@ class ShiftAssignPayload(BaseModel):
     employeeId: str = Field(..., min_length=1)
     shiftId: str = Field(..., min_length=1)
     effectiveDate: str | None = None
+
+
+class ShiftSwapCreate(BaseModel):
+    targetDate: str = Field(..., min_length=8)
+    requestedShift: str = Field(..., min_length=1)
+    currentShift: str | None = None
+    swapWithId: str | None = None
+    swapWithName: str | None = None
+    reason: str = Field(..., min_length=3)
+
+
+class ShiftSwapReview(BaseModel):
+    status: str = Field(..., min_length=3)
+    comment: str | None = None
 
 
 def _serialize_shift(s: Shift) -> dict:
@@ -171,6 +194,147 @@ def assign_shift(
     db.add(assignment)
     db.commit()
     return {"success": True, "id": assignment.id, "shift": _serialize_shift(shift)}
+
+
+def _serialize_swap(row: ShiftSwapRequest) -> dict:
+    is_swap = bool(row.swap_with_id or (row.swap_with_name and not row.swap_with_name.lower().startswith("none")))
+    return {
+        "id": row.id,
+        "employeeId": row.employee_id,
+        "requesterName": row.employee_name or row.employee_id,
+        "requesterRole": row.requester_role or "Employee",
+        "type": "Swap" if is_swap else "Change",
+        "date": row.target_date,
+        "targetDate": row.target_date,
+        "currentShift": row.current_shift or "General Shift",
+        "requestedShift": row.requested_shift,
+        "swapWithId": row.swap_with_id,
+        "swapWithName": row.swap_with_name,
+        "swapWith": row.swap_with_name or "None (Schedule change)",
+        "reason": row.reason,
+        "status": row.status,
+        "reviewedBy": row.reviewed_by,
+        "reviewComment": row.review_comment,
+        "appliedOn": row.applied_on,
+        "createdAt": row.created_at,
+    }
+
+
+@router.get("/swaps")
+def list_shift_swaps(
+    mine: bool = Query(default=False),
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    _ensure_swap_table(db)
+    stmt = select(ShiftSwapRequest)
+    if mine or user.role.upper() not in (HR_ROLES | LEADERSHIP_ROLES):
+        stmt = stmt.where(ShiftSwapRequest.employee_id == user.employee_id)
+    rows = db.scalars(stmt.order_by(ShiftSwapRequest.created_at.desc())).all()
+    data = [_serialize_swap(r) for r in rows]
+    return {"count": len(data), "data": data}
+
+
+@router.post("/swaps", status_code=status.HTTP_201_CREATED)
+def create_shift_swap(
+    payload: ShiftSwapCreate,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    _ensure_swap_table(db)
+    target_date = payload.targetDate.strip()
+    if not is_valid_iso_date(target_date):
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Target date must be YYYY-MM-DD.")
+    reason = payload.reason.strip()
+    if len(reason) < 3:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Please provide a valid reason for the shift change.")
+
+    requester = db.get(Employee, user.employee_id)
+    swap_with_id = (payload.swapWithId or "").strip() or None
+    swap_with_name = (payload.swapWithName or "").strip() or None
+    if swap_with_id:
+        if swap_with_id == user.employee_id:
+            raise AppError(status.HTTP_400_BAD_REQUEST, "Cannot propose a shift swap with yourself.")
+        colleague = db.get(Employee, swap_with_id)
+        if colleague:
+            swap_with_name = f"{colleague.name} ({colleague.designation})"
+
+    record = ShiftSwapRequest(
+        id=f"SHSW_{secrets.token_hex(4)}",
+        employee_id=user.employee_id,
+        employee_name=requester.name if requester else (user.email or user.employee_id),
+        requester_role=requester.designation if requester else user.role,
+        target_date=target_date,
+        current_shift=(payload.currentShift or "").strip() or "General Shift",
+        requested_shift=payload.requestedShift.strip(),
+        swap_with_id=swap_with_id,
+        swap_with_name=swap_with_name,
+        reason=reason,
+        status="Pending",
+        applied_on=today_ist(),
+    )
+    db.add(record)
+    db.commit()
+    return {"success": True, "id": record.id, "data": _serialize_swap(record)}
+
+
+@router.post("/swaps/{swap_id}/withdraw")
+def withdraw_shift_swap(
+    swap_id: str,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    _ensure_swap_table(db)
+    record = db.get(ShiftSwapRequest, swap_id)
+    if not record:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Shift swap request not found.")
+    if record.employee_id != user.employee_id and user.role.upper() not in HR_ROLES:
+        raise AppError(status.HTTP_403_FORBIDDEN, "You can only withdraw your own shift swap request.")
+    if record.status != "Pending":
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Only pending shift swap requests can be withdrawn.")
+    record.status = "Withdrawn"
+    db.commit()
+    return {"success": True, "data": _serialize_swap(record)}
+
+
+@router.post("/swaps/{swap_id}/restore")
+def restore_shift_swap(
+    swap_id: str,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    _ensure_swap_table(db)
+    record = db.get(ShiftSwapRequest, swap_id)
+    if not record:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Shift swap request not found.")
+    if record.employee_id != user.employee_id and user.role.upper() not in HR_ROLES:
+        raise AppError(status.HTTP_403_FORBIDDEN, "You can only restore your own shift swap request.")
+    if record.status != "Withdrawn":
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Only withdrawn requests can be restored.")
+    record.status = "Pending"
+    db.commit()
+    return {"success": True, "data": _serialize_swap(record)}
+
+
+@router.post("/swaps/{swap_id}/review")
+def review_shift_swap(
+    swap_id: str,
+    payload: ShiftSwapReview,
+    user: CurrentUser = Depends(require_leadership),
+    db: Session = Depends(get_db),
+):
+    _ensure_swap_table(db)
+    record = db.get(ShiftSwapRequest, swap_id)
+    if not record:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Shift swap request not found.")
+    next_status = payload.status.strip().capitalize()
+    if next_status not in {"Approved", "Rejected"}:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Status must be Approved or Rejected.")
+    record.status = next_status
+    record.reviewed_by = user.employee_id
+    record.review_comment = (payload.comment or "").strip() or None
+    db.commit()
+    return {"success": True, "data": _serialize_swap(record)}
 
 
 @router.delete("/{shift_id}")

@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Phone, Mail, ShieldAlert, Check } from 'lucide-react';
 import { apiClient, getStoredToken, hasBackendSession } from '../../api/index.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { ModuleAccessGuard } from '../../auth/ModuleAccessGuard.jsx';
 import './styles/base.css';
 
 import Rail from './components/Rail';
@@ -56,6 +57,7 @@ import Settings from './pages/Settings';
 import MyTasks from './pages/MyTasks';
 import MyPayslips from './pages/MyPayslips';
 import MyLeaveAttendance from './pages/MyLeaveAttendance';
+import CompanyHolidayCalendar from '../../components/CompanyHolidayCalendar.jsx';
 
 // Sample data
 import {
@@ -78,6 +80,7 @@ const ROUTE_TO_META = {
   '/manager/notifications': { id: 'notifications', title: 'Notifications' },
   '/manager/attendance': { id: 'attendance', title: 'Team attendance' },
   '/manager/leave': { id: 'leave', title: 'Leave requests' },
+  '/manager/holidays': { id: 'holidays', title: 'Company Calendar' },
   '/manager/team': { id: 'team', title: 'Teams' },
   '/manager/shifts': { id: 'shifts', title: 'Shifts & Rota' },
   '/manager/projects': { id: 'projects', title: 'Projects & Initiatives' },
@@ -183,9 +186,115 @@ function ManagerAppContent() {
   const [pendingRequests, setPendingRequests] = useState(() => (backend ? [] : initialPendingRequests));
   const [approvedRequests, setApprovedRequests] = useState(() => (backend ? [] : initialApprovedRequests));
   const [rejectedRequests, setRejectedRequests] = useState(() => (backend ? [] : initialRejectedRequests));
+  const [tasksOverdueCount, setTasksOverdueCount] = useState(0);
   const [, setPayrollCycle] = useState(() => (backend ? {} : initialPayrollCycle));
-  const [kpis] = useState(() => (backend ? [] : initialKpis));
   const [, setOkrs] = useState(() => (backend ? [] : initialOkrs));
+
+  const kpis = useMemo(() => {
+    if (!backend) return initialKpis;
+    const total = employees.length;
+    const inOfficeCount = employees.filter((e) => e.status === 'in-office').length;
+    const remoteCount = employees.filter((e) => e.status === 'remote').length;
+    const presentCount = inOfficeCount + remoteCount;
+    const notPunchedCount = employees.filter((e) => e.status === 'not-punched').length;
+    const onLeaveCount = employees.filter((e) => e.status === 'on-leave').length;
+    const hrCount = employees.filter((e) => e.orgRole === 'HR').length;
+    const tlCount = employees.filter((e) => e.orgRole === 'Team Lead').length;
+    const staffCount = Math.max(0, total - hrCount - tlCount);
+    const workedMembers = employees.filter((e) => Number(e.hoursDecimal) > 0);
+    const avgHoursNum =
+      workedMembers.length > 0
+        ? workedMembers.reduce((sum, e) => sum + Number(e.hoursDecimal || 0), 0) / workedMembers.length
+        : 0;
+    const avgHoursFormatted = `${Math.floor(avgHoursNum)}h ${String(Math.round((avgHoursNum % 1) * 60)).padStart(2, '0')}m`;
+
+    return {
+      totalEmployees: {
+        value: total,
+        delta: `${hrCount} HR · ${tlCount} Team Lead · ${staffCount} Staff`,
+      },
+      presentToday: {
+        value: presentCount,
+        delta: `${inOfficeCount} in office · ${remoteCount} remote`,
+      },
+      notPunched: {
+        value: notPunchedCount,
+        delta: notPunchedCount > 0 ? 'Requires punch follow-up' : 'All punched in',
+      },
+      onLeave: {
+        value: onLeaveCount,
+        delta: `${onLeaveCount} on approved leave`,
+      },
+      pendingApprovals: {
+        value: pendingRequests.length,
+        delta: `${pendingRequests.length} items remaining`,
+      },
+      avgHours: {
+        value: avgHoursFormatted,
+        delta: workedMembers.length > 0 ? `${workedMembers.length} logged today` : 'No logs today',
+      },
+    };
+  }, [backend, employees, pendingRequests]);
+
+  const liveAttendanceTrend = useMemo(() => {
+    if (!backend) return attendanceTrendData;
+    const total = employees.length;
+    const active = employees.filter((e) => e.status === 'in-office' || e.status === 'remote').length;
+    const rate = total > 0 ? Math.round((active / total) * 1000) / 10 : 0;
+    const todayLabel = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    return [{ day: todayLabel, rate }];
+  }, [backend, employees]);
+
+  const liveTeamLife = useMemo(() => {
+    if (!backend) return initialTeamLife;
+    return {
+      birthdays: [],
+      anniversaries: [],
+      probationsDue: [],
+      openHiring: [],
+      trainingProgress: {
+        title: 'Team Compliance',
+        percentage: 0,
+        completed: 0,
+        total: employees.length,
+      },
+      attritionRisks: [],
+    };
+  }, [backend, employees.length]);
+
+  const liveReportData = useMemo(() => {
+    if (!backend) return reportAnalyticsData;
+    const allLeaves = [...pendingRequests, ...approvedRequests, ...rejectedRequests].filter(
+      (r) => r.badgeType === 'leave'
+    );
+    const totalLeaves = allLeaves.length || 1;
+    const countType = (rx) => allLeaves.filter((l) => rx.test(String(l.type || ''))).length;
+    const casualPct = Math.round((countType(/casual/i) / totalLeaves) * 100);
+    const sickPct = Math.round((countType(/sick/i) / totalLeaves) * 100);
+    const earnedPct = Math.round((countType(/earned|annual|privilege/i) / totalLeaves) * 100);
+    const otherPct = Math.max(0, 100 - casualPct - sickPct - earnedPct);
+
+    return {
+      attendanceTrend: liveAttendanceTrend.map((d) => ({ month: d.day, rate: d.rate })),
+      lateArrivalsByDay: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day) => ({
+        label: day,
+        day,
+        value: 0,
+        count: 0,
+      })),
+      leaveTypeSplit: allLeaves.length
+        ? [
+            { type: 'Casual Leave', pct: casualPct, color: '#6ee7d0' },
+            { type: 'Sick Leave', pct: sickPct, color: '#9b8cff' },
+            { type: 'Earned Leave', pct: earnedPct, color: '#fcd34d' },
+            { type: 'Other', pct: otherPct, color: '#93c5fd' },
+          ]
+        : [],
+      taskThroughput: [],
+      ratingDistribution: [],
+      scheduledReports: [],
+    };
+  }, [backend, pendingRequests, approvedRequests, rejectedRequests, liveAttendanceTrend]);
 
   // Drawers & Modals State
   const [selectedEmployee, setSelectedEmployee] = useState(null);
@@ -215,11 +324,20 @@ function ManagerAppContent() {
       apiClient.get('/v1/leaves').catch(() => null),
       apiClient.get('/v1/attendance/regularizations').catch(() => null),
       apiClient.get(`/v1/attendance?fromDate=${todayKey}&toDate=${todayKey}`).catch(() => null),
+      apiClient.get('/v1/tasks').catch(() => null),
     ])
-      .then(([empRes, leaveRes, regRes, attRes]) => {
+      .then(([empRes, leaveRes, regRes, attRes, taskRes]) => {
         const dbEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
         const dbLeaves = Array.isArray(leaveRes?.data) ? leaveRes.data : [];
         const dbAtt = Array.isArray(attRes?.data) ? attRes.data : [];
+        const dbTasks = Array.isArray(taskRes?.data) ? taskRes.data : [];
+        const overdue = dbTasks.filter((t) => {
+          const st = String(t.status || '').toLowerCase();
+          if (st === 'done' || st === 'completed') return false;
+          const due = t.dueDate || t.due_date;
+          return Boolean(due && String(due).slice(0, 10) < todayKey);
+        }).length;
+        setTasksOverdueCount(overdue);
         const attByEmp = new Map(dbAtt.map((a) => [a.employeeId, a]));
         const approvedLeaveToday = new Set(
           dbLeaves
@@ -242,21 +360,40 @@ function ManagerAppContent() {
             const flags = [];
             if (att?.notes) flags.push(att.notes);
 
+            const workMins = Number(att?.workMinutes || 0);
+            const hoursDecimal = workMins > 0 ? Math.round((workMins / 60) * 100) / 100 : 0;
+            const hoursWorked =
+              workMins > 0
+                ? `${Math.floor(workMins / 60)}h ${String(workMins % 60).padStart(2, '0')}m`
+                : '0h 00m';
+
             return {
               id: e.id,
               name: e.name,
-              role: e.designation || e.role,
+              role: e.designation || e.role || 'Employee',
               orgRole:
                 e.role === 'HR' || e.role === 'HR_ADMIN'
                   ? 'HR'
                   : e.role === 'TEAM_LEAD'
                   ? 'Team Lead'
-                  : undefined,
-              department: e.department,
-              email: e.work_email,
+                  : e.role === 'MANAGER'
+                  ? 'Manager'
+                  : 'Employee',
+              department: e.department || 'General',
+              email: e.work_email || e.email || '',
+              phone: e.phone || e.profile?.mobile || '—',
+              joinDate: e.joining_date || '—',
+              tenure: e.profile?.tenure || '—',
+              reporting: e.profile?.reporting || 'Direct',
+              state: e.profile?.state || '',
               location: att?.location?.address || e.location || '',
               punchIn: att?.checkIn || null,
               punchOut: att?.checkOut || null,
+              hoursDecimal,
+              hoursWorked,
+              goalsProgress: Number(e.profile?.goalsProgress ?? 0),
+              performanceRating: Number(e.profile?.performanceRating ?? 0),
+              last1on1: e.profile?.last1on1 || '—',
               workMode: isRemote ? 'WFH' : 'Office',
               status: derivedStatus,
               flags,
@@ -620,7 +757,7 @@ function ManagerAppContent() {
 
         {/* 3. Nested Page Routing View */}
         <main className="w-full min-w-0 flex-1">
-          <ErrorBoundary>
+          <ErrorBoundary key={location.pathname} resetKey={location.pathname}>
             <Routes>
               <Route index element={<Navigate to="/manager/dashboard" replace />} />
               <Route
@@ -628,6 +765,7 @@ function ManagerAppContent() {
                 element={
                   <Overview
                     kpis={kpis}
+                    tasksOverdueCount={backend ? tasksOverdueCount : 4}
                     pendingRequests={pendingRequests}
                     approvedRequests={approvedRequests}
                     onApprove={handleApproveRequest}
@@ -635,62 +773,68 @@ function ManagerAppContent() {
                     onNavigate={handleNavigate}
                     onSelectEmployee={(emp) => setSelectedEmployee(emp)}
                     employees={employees}
-                    attendanceTrend={attendanceTrendData}
+                    attendanceTrend={liveAttendanceTrend}
                     onPingEmployee={handlePingEmployee}
                   />
                 }
               />
               <Route
                 path="notifications"
-                element={<Notifications onNavigate={handleNavigate} />}
+                element={<ModuleAccessGuard module="Notifications" fallbackPath="/manager/dashboard"><Notifications onNavigate={handleNavigate} /></ModuleAccessGuard>}
               />
               <Route
                 path="attendance"
                 element={
-                  <Attendance
-                    employees={employees}
-                    onSelectEmployee={(emp) => setSelectedEmployee(emp)}
-                    regularisationRequests={regularisationRequests}
-                    onApproveRegularisation={handleApproveRequest}
-                    onRejectRegularisation={handleRejectRequest}
-                    onExportCsv={handleExportAttendanceCsv}
-                    onTriggerToast={triggerToast}
-                    searchQuery={searchQuery}
-                  />
+                  <ModuleAccessGuard module="Attendance" fallbackPath="/manager/dashboard">
+                    <Attendance
+                      employees={employees}
+                      onSelectEmployee={(emp) => setSelectedEmployee(emp)}
+                      regularisationRequests={regularisationRequests}
+                      onApproveRegularisation={handleApproveRequest}
+                      onRejectRegularisation={handleRejectRequest}
+                      onExportCsv={handleExportAttendanceCsv}
+                      onTriggerToast={triggerToast}
+                      searchQuery={searchQuery}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route
                 path="leave"
                 element={
-                  <LeaveRequests
-                    pendingLeaves={pendingLeaves}
-                    approvedLeaves={approvedRequests.filter(isLeaveRequestItem)}
-                    rejectedLeaves={rejectedRequests.filter(isLeaveRequestItem)}
-                    onApproveLeave={handleApproveRequest}
-                    onRejectLeave={handleRejectRequest}
-                    calendarDays={calendarDaysNov2026}
-                    onSelectEmployee={(emp) => setSelectedEmployee(emp)}
-                    employees={employees}
-                    onTriggerToast={triggerToast}
-                  />
+                  <ModuleAccessGuard module="Leaves" fallbackPath="/manager/dashboard">
+                    <LeaveRequests
+                      pendingLeaves={pendingLeaves}
+                      approvedLeaves={approvedRequests.filter(isLeaveRequestItem)}
+                      rejectedLeaves={rejectedRequests.filter(isLeaveRequestItem)}
+                      onApproveLeave={handleApproveRequest}
+                      onRejectLeave={handleRejectRequest}
+                      calendarDays={backend ? undefined : calendarDaysNov2026}
+                      onSelectEmployee={(emp) => setSelectedEmployee(emp)}
+                      employees={employees}
+                      onTriggerToast={triggerToast}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route
                 path="team"
                 element={
-                  <Team
-                    employees={displayedEmployees}
-                    onSelectEmployee={(emp) => setSelectedEmployee(emp)}
-                    teamLife={initialTeamLife}
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    onTriggerToast={triggerToast}
-                    pendingRequests={pendingRequests}
-                    approvedRequests={approvedRequests}
-                    onApprove={handleApproveRequest}
-                    onReject={handleRejectRequest}
-                    onNavigate={handleNavigate}
-                  />
+                  <ModuleAccessGuard module="Employees" fallbackPath="/manager/dashboard">
+                    <Team
+                      employees={displayedEmployees}
+                      onSelectEmployee={(emp) => setSelectedEmployee(emp)}
+                      teamLife={liveTeamLife}
+                      searchQuery={searchQuery}
+                      onSearchChange={setSearchQuery}
+                      onTriggerToast={triggerToast}
+                      pendingRequests={pendingRequests}
+                      approvedRequests={approvedRequests}
+                      onApprove={handleApproveRequest}
+                      onReject={handleRejectRequest}
+                      onNavigate={handleNavigate}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route
@@ -703,7 +847,7 @@ function ManagerAppContent() {
               />
               <Route
                 path="performance"
-                element={<Performance employees={employees} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Performance" fallbackPath="/manager/dashboard"><Performance employees={employees} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
               <Route
                 path="tasks"
@@ -721,18 +865,20 @@ function ManagerAppContent() {
               />
               <Route
                 path="announcements"
-                element={<Announcements employees={employees} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Announcements" fallbackPath="/manager/dashboard"><Announcements employees={employees} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
               <Route
                 path="reports"
                 element={
-                  <Reports
-                    reportData={reportAnalyticsData}
-                    employees={employees}
-                    onExportCsv={handleExportAttendanceCsv}
-                    onExportPdf={() => window.print()}
-                    onTriggerToast={triggerToast}
-                  />
+                  <ModuleAccessGuard module="Reports & Audits" fallbackPath="/manager/dashboard">
+                    <Reports
+                      reportData={liveReportData}
+                      employees={employees}
+                      onExportCsv={handleExportAttendanceCsv}
+                      onExportPdf={() => window.print()}
+                      onTriggerToast={triggerToast}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route
@@ -740,23 +886,26 @@ function ManagerAppContent() {
                 element={<Profile onTriggerToast={triggerToast} onNavigate={handleNavigate} />}
               />
               <Route path="mytasks" element={<MyTasks onTriggerToast={triggerToast} />} />
-              <Route path="payslips" element={<MyPayslips onTriggerToast={triggerToast} />} />
-              <Route path="myleave" element={<MyLeaveAttendance onTriggerToast={triggerToast} />} />
+              <Route path="payslips" element={<ModuleAccessGuard module="Payroll" fallbackPath="/manager/dashboard"><MyPayslips onTriggerToast={triggerToast} /></ModuleAccessGuard>} />
+              <Route path="myleave" element={<ModuleAccessGuard module="Leaves" fallbackPath="/manager/dashboard"><MyLeaveAttendance onTriggerToast={triggerToast} /></ModuleAccessGuard>} />
+              <Route path="holidays" element={<CompanyHolidayCalendar />} />
               <Route
                 path="settings"
                 element={
-                  <Settings
-                    onTriggerToast={triggerToast}
-                    onSendTestNotification={() => {
-                      addNotification({
-                        title: 'System Test Notification',
-                        detail: 'Notification channels and bell drawer delivery verified.',
-                        category: 'System',
-                        time: 'Just now',
-                        unread: true,
-                      });
-                    }}
-                  />
+                  <ModuleAccessGuard module="Settings" fallbackPath="/manager/dashboard">
+                    <Settings
+                      onTriggerToast={triggerToast}
+                      onSendTestNotification={() => {
+                        addNotification({
+                          title: 'System Test Notification',
+                          detail: 'Notification channels and bell drawer delivery verified.',
+                          category: 'System',
+                          time: 'Just now',
+                          unread: true,
+                        });
+                      }}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route path="*" element={<Navigate to="/manager/dashboard" replace />} />

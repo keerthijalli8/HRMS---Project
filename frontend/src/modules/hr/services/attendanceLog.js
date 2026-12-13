@@ -1,4 +1,5 @@
 import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { normalizeGpsLocation } from '../../../services/gps.js';
 import { employeeData } from '../data/mockData.js';
 import { loadEmployees } from './employeeStore.js';
 import { isHolidayDate, getHolidayByDate } from './holidayStore.js';
@@ -70,28 +71,13 @@ export async function syncAttendanceFromApi(dateKey = null) {
         ? serverBreaks
         : (Array.isArray(existingRec?.breaks) ? existingRec.breaks : []);
       const serverLoc = r.location && typeof r.location === "object" ? r.location : null;
-      const normalizeLoc = (raw) => {
-        if (!raw || typeof raw !== "object") return null;
-        const lat = raw.lat ?? raw.latitude ?? null;
-        const lon = raw.lon ?? raw.lng ?? raw.longitude ?? null;
-        if (lat == null && lon == null && !raw.label && !raw.address) return null;
-        return {
-          ...raw,
-          lat,
-          lon,
-          lng: lon,
-          label: raw.label || raw.address || (lat != null && lon != null ? `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}` : "Office"),
-          shared: raw.shared ?? Boolean(lat != null && lon != null),
-        };
-      };
       const resolvedInLoc =
-        normalizeLoc(serverLoc?.checkInLocation || serverLoc) ||
+        normalizeGpsLocation(r.checkInLocation || serverLoc?.checkInLocation || serverLoc, { workMode: mode === "wfh" ? "Work from home" : "Office" }) ||
         existingRec?.sessions?.[0]?.inLoc ||
         existingRec?.inLoc ||
         null;
       const resolvedOutLoc =
-        normalizeLoc(serverLoc?.checkOutLocation) ||
-        (outIso ? normalizeLoc(serverLoc) : null) ||
+        normalizeGpsLocation(r.checkOutLocation || serverLoc?.checkOutLocation, { workMode: mode === "wfh" ? "Work from home" : "Office" }) ||
         existingRec?.sessions?.[0]?.outLoc ||
         existingRec?.outLoc ||
         null;
@@ -1174,6 +1160,7 @@ export function checkIn(user, {
           checkIn: hhmm,
           workMode: record.mode,
           location: loc,
+          checkInLocation: loc,
         })
         .catch((err) => console.warn("Failed to save HR check-in to PostgreSQL:", err));
     }
@@ -1262,6 +1249,7 @@ export function checkOut(user, {
           checkOut: hhmm,
           notes: reason || undefined,
           location: loc,
+          checkOutLocation: loc,
         })
         .catch((err) => console.warn("Failed to save HR check-out to PostgreSQL:", err));
     }

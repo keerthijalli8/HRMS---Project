@@ -881,14 +881,17 @@ export function StoreProvider({ children }) {
     () => (backend ? [] : INITIAL_PENDING_REQUESTS)
   );
 
-  const [
-    notifications,
-    setNotifications,
-    getNotifications,
-  ] = useStoredState(
-    'notifications',
-    () => (backend ? [] : INITIAL_NOTIFICATIONS)
-  );
+  const [notifications, setNotificationsState] = useState([]);
+  const notificationsRef = useRef([]);
+  const setNotifications = useCallback((updater) => {
+    setNotificationsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      const normalized = Array.isArray(next) ? next : [];
+      notificationsRef.current = normalized;
+      return normalized;
+    });
+  }, []);
+  const getNotifications = useCallback(() => notificationsRef.current, []);
 
   // ==========================================================
   // DERIVED USER & SOFTWARE DATA
@@ -1198,115 +1201,44 @@ export function StoreProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    const isAnnVisible = (ann, nowMs = Date.now()) => {
-      if (!ann) return false;
-      const st = String(ann.status || 'Published').toLowerCase();
-      if (st === 'draft' || st === 'drafts' || st === 'archived') return false;
-      if (st === 'scheduled' && ann.publishAt) {
-        const ts = Date.parse(ann.publishAt);
-        return !Number.isNaN(ts) && ts <= nowMs;
-      }
-      return true;
-    };
-
-    const mergeRemoteNotifications = (serverNotifs, serverAnns) => {
-      setNotifications((previous) => {
-        const prevById = new Map((Array.isArray(previous) ? previous : []).map((p) => [String(p.id), p]));
-        const seenRemote = seenRemoteNotifIdsRef.current;
-
-        const mappedServer = (Array.isArray(serverNotifs) ? serverNotifs : []).map((n) => {
-          const id = String(n.id);
-          const rawCat = String(n.category || n.type || 'system').toLowerCase();
-          const prev = prevById.get(id);
-          return {
-            id,
-            title: n.title,
-            message: n.message || n.desc || '',
-            time: (n.createdAt || '').slice(0, 10) || 'Just now',
-            type:
-              rawCat === 'announcement' || n.meta?.announcementId
-                ? 'announcement'
-                : rawCat === 'security' || rawCat === 'audit'
-                ? 'security'
-                : rawCat === 'ticket' || rawCat === 'helpdesk'
-                ? 'ticket'
-                : 'system',
-            unread: prev ? prev.unread : !n.isRead,
-            targetPage: 'dashboard',
-            announcementId: n.meta?.announcementId ? String(n.meta.announcementId) : undefined,
-            createdAt: n.createdAt || '',
-          };
-        });
-
-        const coveredAnnIds = new Set(
-          mappedServer.map((n) => n.announcementId).filter(Boolean).map(String)
-        );
-
-        const mappedAnns = (Array.isArray(serverAnns) ? serverAnns : [])
-          .filter((a) => isAnnVisible(a))
-          .filter((a) => !coveredAnnIds.has(String(a.id)))
-          .map((a) => {
-            const id = `ANN_NOTIF_${a.id}`;
-            const prev = prevById.get(id);
-            const ts = a.publishAt || a.createdAt || '';
-            return {
-              id,
-              announcementId: String(a.id),
-              title: a.title || 'Announcement',
-              message: a.message || a.content || a.description || '',
-              time: (typeof ts === 'string' ? ts.slice(0, 10) : '') || 'Announcement',
-              type: 'announcement',
-              unread: prev ? prev.unread : true,
-              targetPage: 'dashboard',
-              createdAt: ts,
-            };
-          });
-
-        const incoming = [...mappedServer, ...mappedAnns].filter((item) => {
-          if (seenRemote.has(item.id) && !prevById.has(item.id)) return false;
-          seenRemote.add(item.id);
-          return true;
-        });
-
-        const incomingIds = new Set(incoming.map((item) => String(item.id)));
-        const localOnly = (Array.isArray(previous) ? previous : []).filter(
-          (item) =>
-            !String(item.id).startsWith('NOTIF_') &&
-            !String(item.id).startsWith('ANN_NOTIF_') &&
-            !incomingIds.has(String(item.id))
-        );
-
-        return [...incoming, ...localOnly];
+    const mergeRemoteNotifications = (serverNotifs) => {
+      const mappedServer = (Array.isArray(serverNotifs) ? serverNotifs : []).map((n) => {
+        const id = String(n.id);
+        const rawCat = String(n.category || n.type || 'system').toLowerCase();
+        return {
+          id,
+          title: n.title,
+          message: n.message || n.desc || '',
+          time: (n.createdAt || '').slice(0, 10) || 'Just now',
+          type:
+            rawCat === 'announcement' || n.meta?.announcementId
+              ? 'announcement'
+              : rawCat === 'security' || rawCat === 'audit'
+              ? 'security'
+              : rawCat === 'ticket' || rawCat === 'helpdesk'
+              ? 'ticket'
+              : 'system',
+          unread: !n.isRead,
+          targetPage: 'dashboard',
+          announcementId: n.meta?.announcementId ? String(n.meta.announcementId) : undefined,
+          createdAt: n.createdAt || '',
+        };
       });
+      setNotifications(mappedServer);
     };
 
     const hydrateItAdminFromApi = () => {
       const token = getStoredToken();
       if (!token || token.startsWith('hrms-test-only:')) {
-        try {
-          const demoAnns = [
-            ...(JSON.parse(localStorage.getItem('hrms_mgr_announcements_v1') || '[]') || []),
-            ...(JSON.parse(localStorage.getItem('hrms_announcements_v1') || '[]') || []),
-            ...(JSON.parse(localStorage.getItem('hrms_emp_announcements') || '[]') || []),
-          ];
-          const byId = new Map();
-          demoAnns.forEach((a) => {
-            if (a && a.id && !byId.has(String(a.id))) byId.set(String(a.id), a);
-          });
-          if (byId.size) {
-            mergeRemoteNotifications([], Array.from(byId.values()));
-          }
-        } catch {
-          // ignore localStorage parse error
-        }
+        setNotifications([]);
         return Promise.resolve();
       }
       return Promise.all([
-        apiClient.get('/v1/employees'),
-        apiClient.get('/v1/support/tickets'),
-        apiClient.get('/v1/audit-logs'),
-        apiClient.get('/v1/it/assets'),
-        apiClient.get('/v1/it/software'),
+        apiClient.get('/v1/employees').catch(() => null),
+        apiClient.get('/v1/support/tickets').catch(() => null),
+        apiClient.get('/v1/audit-logs').catch(() => null),
+        apiClient.get('/v1/it/assets').catch(() => null),
+        apiClient.get('/v1/it/software').catch(() => null),
         apiClient.get('/v1/documents').catch(() => null),
         apiClient.get('/v1/integrations').catch(() => null),
         apiClient.get('/v1/notifications').catch(() => null),
@@ -1397,8 +1329,7 @@ export function StoreProvider({ children }) {
             setIntegrations(intRes.data);
           }
           const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
-          const dbAnns = Array.isArray(annRes?.data) ? annRes.data : [];
-          mergeRemoteNotifications(dbNotifs, dbAnns);
+          mergeRemoteNotifications(dbNotifs);
         })
         .catch(() => {});
     };

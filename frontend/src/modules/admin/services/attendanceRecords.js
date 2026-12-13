@@ -1,4 +1,5 @@
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { normalizeGpsLocation } from "../../../services/gps.js";
 
 const ATTENDANCE_RECORDS_KEY = "hrms-attendance-records-v2";
 
@@ -24,6 +25,14 @@ export async function syncAttendanceRecordsFromApi() {
           durationMs: Math.max(0, Number(b.durationSeconds || 0) * 1000),
         }));
       const hasServerBreakData = serverBreaks.length > 0 || Boolean(openServerBreak);
+      const resolvedInLoc =
+        normalizeGpsLocation(r.checkInLocation || r.location?.checkInLocation || r.location, { workMode: r.workMode || prev.workMode || "office" }) ||
+        prev.checkInLocation ||
+        null;
+      const resolvedOutLoc =
+        normalizeGpsLocation(r.checkOutLocation || r.location?.checkOutLocation, { workMode: r.workMode || prev.workMode || "office" }) ||
+        prev.checkOutLocation ||
+        null;
       return {
         ...prev,
         id: r.id,
@@ -36,6 +45,8 @@ export async function syncAttendanceRecordsFromApi() {
         notes: r.notes || prev.notes || "",
         breakMinutes: r.breakMinutes || prev.breakMinutes || 0,
         location: r.location && Object.keys(r.location).length ? r.location : (prev.location || {}),
+        checkInLocation: resolvedInLoc,
+        checkOutLocation: resolvedOutLoc,
         breaks: hasServerBreakData ? completedServerBreaks : (prev.breaks || []),
         activeBreakStart: hasServerBreakData
           ? (openServerBreak ? (openServerBreak.startIso || openServerBreak.start) : null)

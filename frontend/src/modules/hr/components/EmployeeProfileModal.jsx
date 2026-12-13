@@ -6,6 +6,7 @@ import { StatusPill } from './StatusPill.jsx';
 import { formatDate, formatCurrency } from '../utils/format.js';
 import { renderValue, formatAddress, formatEmergencyContact } from '../utils/renderValue.js';
 import { fetchDocuments, getDocumentDownloadUrl } from '../services/documentService.js';
+import RestrictionsHistoryTab from '../../../components/restrictions/RestrictionsHistoryTab.jsx';
 
 export const EmployeeProfileModal = ({
   employee,
@@ -76,7 +77,8 @@ export const EmployeeProfileModal = ({
     { id: "address", label: "Address", icon: "map-pin" },
     { id: "emergency", label: "Emergency Contact", icon: "phone" },
     { id: "salary", label: "Bank & Salary", icon: "credit-card" },
-    { id: "documents", label: `Documents (${allDocuments.length})`, icon: "file-text" }
+    { id: "documents", label: `Documents (${allDocuments.length})`, icon: "file-text" },
+    { id: "restrictions", label: "Restrictions History", icon: "shield" }
   ];
 
   return typeof document !== "undefined" && createPortal(
@@ -524,6 +526,14 @@ export const EmployeeProfileModal = ({
                 </div>
               )}
             </div>
+          )}
+
+          {/* 8. RESTRICTIONS HISTORY (HR Read-Only) */}
+          {activeTab === "restrictions" && (
+            <RestrictionsHistoryTab
+              employeeId={employee.id || employee.employeeId}
+              canManage={false}
+            />
           )}
         </div>
 

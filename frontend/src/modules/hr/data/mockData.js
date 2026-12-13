@@ -29,7 +29,7 @@ export const navItems = [
   { id: "reports", path: "/reports", label: "Reports & Analytics", icon: "bar-chart-2" },
   { id: "audit-logs", path: "/audit-logs", label: "Audit Logs", icon: "shield", hrOnly: true },
   { id: "announcements", path: "/announcements", label: "Announcements", icon: "megaphone" },
-  { id: "notifications", path: "/notifications", label: "Notifications", icon: "bell", badge: 6 },
+  { id: "notifications", path: "/notifications", label: "Notifications", icon: "bell" },
   { id: "hr-settings", path: "/hr-settings", label: "HR Settings", icon: "settings" }
 ];
 

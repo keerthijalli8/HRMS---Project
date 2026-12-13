@@ -185,23 +185,63 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 12px;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  border-radius: 16px;
+  background: var(--card-bg, var(--surface));
   box-shadow: var(--card-shadow);
 }
 
 .mod-admin .dashboard-welcome-eyebrow {
   display: block;
-  margin-bottom: 2px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  margin-bottom: 3px;
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+.mod-admin .dashboard-welcome-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mod-admin .dashboard-quick-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mod-admin .dashboard-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.mod-admin .dashboard-quick-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mod-admin .dashboard-quick-pill svg {
+  color: var(--accent);
 }
 
 .mod-admin .admin-main-content .dashboard-welcome-card h2 {
@@ -1522,23 +1562,23 @@ html.light .mod-admin .global-search-dropdown {
 .mod-admin .dashboard-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .mod-admin .dashboard-kpi-data-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .mod-admin .dashboard-module-detail {
   width: 100%;
   min-height: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
   scroll-margin-top: 20px;
@@ -1557,8 +1597,8 @@ html.light .mod-admin .global-search-dropdown {
   height: 100%;
   min-height: 0;
   flex-direction: column;
-  gap: 7px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 14px 16px;
   border: 0;
   border-radius: inherit;
   color: var(--ink);
@@ -1790,10 +1830,10 @@ html.light .mod-admin .global-search-dropdown {
 }
 
 .mod-admin .dashboard-recent-activity {
-  margin-bottom: 8px;
-  padding: 10px 12px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
@@ -1806,14 +1846,15 @@ html.light .mod-admin .global-search-dropdown {
 .mod-admin .dashboard-activity-view-all {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
+  min-height: 26px;
+  gap: 5px;
+  padding: 3px 8px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
   color: var(--accent);
   background: var(--surface2);
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1911,14 +1952,14 @@ html.light .mod-admin .global-search-dropdown {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  min-height: 58px;
-  padding: 8px 12px;
+  min-height: 68px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-left: 3px solid color-mix(in srgb, var(--kpi-accent) 78%, transparent);
-  border-radius: 12px;
+  border-radius: 15px;
   background: var(--card-bg);
   color: var(--ink);
   text-align: left;

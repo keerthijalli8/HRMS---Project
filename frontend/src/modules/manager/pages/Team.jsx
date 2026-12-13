@@ -10,6 +10,7 @@ import TeamCard from '../components/team/TeamCard';
 import TeamDetailView from '../components/team/TeamDetailView';
 import OrgHierarchyPanel from '../components/OrgHierarchyPanel';
 import { getAllTeamsWithStats, getTeamWithMembers } from '../data/teams';
+import { hasBackendSession } from '../../../api/index.js';
 import {
   Search,
   Cake,
@@ -84,22 +85,37 @@ export default function Team({
     setSearchParams(next);
   };
 
-  const stateTabs = [
-    { id: 'All', label: 'All States' },
-    { id: 'Karnataka', label: 'Karnataka' },
-    { id: 'Telangana', label: 'Telangana' },
-    { id: 'Maharashtra', label: 'Maharashtra' },
-  ];
+  const backend = hasBackendSession();
+  const stateTabs = useMemo(() => {
+    if (!backend) {
+      return [
+        { id: 'All', label: 'All States' },
+        { id: 'Karnataka', label: 'Karnataka' },
+        { id: 'Telangana', label: 'Telangana' },
+        { id: 'Maharashtra', label: 'Maharashtra' },
+      ];
+    }
+    const states = Array.from(new Set(employees.map((e) => e.state).filter(Boolean)));
+    return [{ id: 'All', label: 'All States' }, ...states.map((s) => ({ id: s, label: s }))];
+  }, [backend, employees]);
 
-  const deptTabs = [
-    { id: 'All', label: 'All Pods', count: allTeams.length },
-    { id: 'Human Resources', label: 'HR' },
-    { id: 'Engineering', label: 'Engineering' },
-    { id: 'Platform', label: 'Platform' },
-    { id: 'Quality Assurance', label: 'QA' },
-    { id: 'Product Design', label: 'Design' },
-    { id: 'Data & BI', label: 'Data' },
-  ];
+  const deptTabs = useMemo(() => {
+    if (!backend) {
+      return [
+        { id: 'All', label: 'All Pods', count: allTeams.length },
+        { id: 'Human Resources', label: 'HR' },
+        { id: 'Engineering', label: 'Engineering' },
+        { id: 'Platform', label: 'Platform' },
+        { id: 'Quality Assurance', label: 'QA' },
+        { id: 'Product Design', label: 'Design' },
+        { id: 'Data & BI', label: 'Data' },
+      ];
+    }
+    return [
+      { id: 'All', label: 'All Pods', count: allTeams.length },
+      ...allTeams.map((t) => ({ id: t.department, label: t.shortName, count: t.stats.total })),
+    ];
+  }, [backend, allTeams]);
 
   const roleTabs = [
     { id: 'All', label: 'All Roles' },
@@ -238,6 +254,26 @@ export default function Team({
           </div>
         </div>
       ) : viewMode === 'changes' ? (
+        backend ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+            <Card
+              title="Open Vacancies & Headcount Requisitions"
+              subtitle="Live requisitions from database"
+            >
+              <div className="py-10 text-center text-[13px] text-muted">
+                No open requisitions recorded in database.
+              </div>
+            </Card>
+            <Card
+              title="Workforce Changes & Promotions"
+              subtitle="Role transitions, promotions, and probation confirmations"
+            >
+              <div className="py-10 text-center text-[13px] text-muted">
+                No workforce changes recorded in database.
+              </div>
+            </Card>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
           {/* Card 1: Open Headcount Requisitions */}
           <Card
@@ -375,14 +411,15 @@ export default function Team({
             </div>
           </Card>
         </div>
+        )
       ) : viewMode === 'teams' ? (
         <div className="standard-grid-2col w-full">
           {/* Left Column (grid-col-span-1): Teams Grid & Department Filter */}
           <div className="grid-col-span-1 flex flex-col gap-4">
             <Card
               dataW="team-pods"
-              title="Engineering Teams & Pods"
-              subtitle="6 functional teams under Lokesh Kumar · Click a team to view team details"
+              title="Teams & Pods"
+              subtitle={`${allTeams.length} functional ${allTeams.length === 1 ? 'team' : 'teams'} · Click a team to view details`}
               headerAction={
                 <Tabs
                   tabs={deptTabs}
@@ -442,7 +479,7 @@ export default function Team({
             <Card
               dataW="team-distribution"
               title="Pod Capacity & Allocation"
-              subtitle="Headcount and active presence across all 6 teams"
+              subtitle={`Headcount and active presence across ${allTeams.length} ${allTeams.length === 1 ? 'team' : 'teams'}`}
             >
               <div className="flex flex-col divide-y divide-dashed divide-line text-[12.5px]">
                 {allTeams.map((t) => (
@@ -490,21 +527,25 @@ export default function Team({
                     <Cake size={14} />
                     <span>Upcoming Birthdays</span>
                   </div>
-                  {teamLife.birthdays.map((b, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
-                      <div className="flex flex-col">
-                        <span className="font-medium text-ink">{b.name}</span>
-                        <span className="text-muted text-[11px] font-mono">{b.date}</span>
+                  {(teamLife?.birthdays || []).length === 0 ? (
+                    <span className="text-[11.5px] text-muted italic">No upcoming birthdays</span>
+                  ) : (
+                    (teamLife?.birthdays || []).map((b, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
+                        <div className="flex flex-col">
+                          <span className="font-medium text-ink">{b.name}</span>
+                          <span className="text-muted text-[11px] font-mono">{b.date}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onTriggerToast && onTriggerToast(`Birthday greeting sent to ${b.name}! 🎉`)}
+                          className="px-2 py-0.5 rounded bg-accent/20 hover:bg-accent hover:text-on-accent text-accent text-[10.5px] font-bold border border-accent/30 transition-all active:scale-95"
+                        >
+                          Wish 🎉
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onTriggerToast && onTriggerToast(`Birthday greeting sent to ${b.name}! 🎂`)}
-                        className="px-2 py-0.5 rounded bg-accent/20 hover:bg-accent hover:text-on-accent text-accent text-[10.5px] font-bold border border-accent/30 transition-all active:scale-95"
-                      >
-                        Wish 🎉
-                      </button>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
 
                 <div className="p-3 rounded-xl bg-surface2/50 border border-line flex flex-col gap-2">
@@ -512,21 +553,25 @@ export default function Team({
                     <Award size={14} />
                     <span>Work Anniversaries</span>
                   </div>
-                  {teamLife.anniversaries.map((a, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
-                      <div className="flex flex-col">
-                        <span className="font-medium text-ink">{a.name}</span>
-                        <span className="text-muted text-[11px] font-mono">{a.date} ({a.years})</span>
+                  {(teamLife?.anniversaries || []).length === 0 ? (
+                    <span className="text-[11.5px] text-muted italic">No upcoming anniversaries</span>
+                  ) : (
+                    (teamLife?.anniversaries || []).map((a, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
+                        <div className="flex flex-col">
+                          <span className="font-medium text-ink">{a.name}</span>
+                          <span className="text-muted text-[11px] font-mono">{a.date} ({a.years})</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onTriggerToast && onTriggerToast(`Congratulated ${a.name} on ${a.years}! 🏆`)}
+                          className="px-2 py-0.5 rounded bg-accent2/20 hover:bg-accent2 hover:text-white text-accent2 text-[10.5px] font-bold border border-accent2/30 transition-all active:scale-95"
+                        >
+                          Congratulate 🏆
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onTriggerToast && onTriggerToast(`Congratulated ${a.name} on ${a.years}! 🏆`)}
-                        className="px-2 py-0.5 rounded bg-accent2/20 hover:bg-accent2 hover:text-white text-accent2 text-[10.5px] font-bold border border-accent2/30 transition-all active:scale-95"
-                      >
-                        Congratulate 🏆
-                      </button>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -537,28 +582,34 @@ export default function Team({
                     <AlertTriangle size={13} />
                     Probation Confirmation Due
                   </span>
-                  <span className="text-[11px] font-mono text-warn">9 days left</span>
+                  <span className="text-[11px] font-mono text-warn">
+                    {(teamLife?.probationsDue || []).length} due
+                  </span>
                 </div>
-                {teamLife.probationsDue.map((p, idx) => (
-                  <div key={idx} className="flex items-center justify-between text-[12.5px] pt-1">
-                    <span className="font-bold text-ink">
-                      {p.name} ({p.role})
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted text-[11px]">Due {p.dueDate}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const emp = employees.find(e => e.name === p.name);
-                          if (emp) onSelectEmployee(emp);
-                        }}
-                        className="px-2 py-0.5 rounded bg-warn text-black text-[10.5px] font-bold hover:brightness-110 active:scale-95 transition-all"
-                      >
-                        Open Review
-                      </button>
+                {(teamLife?.probationsDue || []).length === 0 ? (
+                  <span className="text-[11.5px] text-muted italic">No probation confirmations due.</span>
+                ) : (
+                  (teamLife?.probationsDue || []).map((p, idx) => (
+                    <div key={idx} className="flex items-center justify-between text-[12.5px] pt-1">
+                      <span className="font-bold text-ink">
+                        {p.name} ({p.role})
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted text-[11px]">Due {p.dueDate}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const emp = employees.find(e => e.name === p.name);
+                            if (emp) onSelectEmployee(emp);
+                          }}
+                          className="px-2 py-0.5 rounded bg-warn text-black text-[10.5px] font-bold hover:brightness-110 active:scale-95 transition-all"
+                        >
+                          Open Review
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
 
               {/* Open Hiring Requests */}
@@ -568,22 +619,28 @@ export default function Team({
                     <Briefcase size={13} />
                     Open Hiring Requisitions
                   </span>
-                  <span className="text-[11px] text-accent font-semibold">2 Active</span>
+                  <span className="text-[11px] text-accent font-semibold">
+                    {(teamLife?.openHiring || []).length} Active
+                  </span>
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  {teamLife.openHiring.map((h, idx) => (
-                    <div
-                      key={idx}
-                      className="p-2.5 rounded-lg bg-surface2/30 border border-line flex items-center justify-between text-[12px]"
-                    >
-                      <div className="flex flex-col">
-                        <span className="font-bold text-ink">{h.role}</span>
-                        <span className="text-muted text-[11px]">{h.stage}</span>
+                  {(teamLife?.openHiring || []).length === 0 ? (
+                    <span className="text-[11.5px] text-muted italic">No open hiring requisitions.</span>
+                  ) : (
+                    (teamLife?.openHiring || []).map((h, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 rounded-lg bg-surface2/30 border border-line flex items-center justify-between text-[12px]"
+                      >
+                        <div className="flex flex-col">
+                          <span className="font-bold text-ink">{h.role}</span>
+                          <span className="text-muted text-[11px]">{h.stage}</span>
+                        </div>
+                        <Tag>{h.applicants} candidates</Tag>
                       </div>
-                      <Tag>{h.applicants} candidates</Tag>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -592,13 +649,13 @@ export default function Team({
                 <div className="flex items-center justify-between text-[12px]">
                   <span className="text-muted flex items-center gap-1.5 font-medium">
                     <GraduationCap size={14} className="text-accent" />
-                    {teamLife.trainingProgress.title}
+                    {teamLife?.trainingProgress?.title || 'Compliance Training'}
                   </span>
                   <span className="font-mono font-bold text-ink">
-                    {teamLife.trainingProgress.completed} / {teamLife.trainingProgress.total} (84%)
+                    {teamLife?.trainingProgress?.completed ?? 0} / {teamLife?.trainingProgress?.total ?? employees.length} ({teamLife?.trainingProgress?.percentage ?? 0}%)
                   </span>
                 </div>
-                <Progress value={teamLife.trainingProgress.percentage} max={100} height={7} />
+                <Progress value={teamLife?.trainingProgress?.percentage ?? 0} max={100} height={7} />
               </div>
             </Card>
           </div>

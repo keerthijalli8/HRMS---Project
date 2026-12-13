@@ -5,13 +5,33 @@ import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useNotifications } from '../context/NotificationContext.jsx';
+import { usePermissions } from '../../../auth/AuthContext.jsx';
 import { BrandLogo } from '../../../components/BrandLogo.jsx';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
 import { NAV_GROUPS } from '../config/navigation.js';
 
+const EMP_ITEM_PERMISSION_MAP = {
+  '/employee/dashboard': 'Dashboard',
+  '/employee/notifications': 'Notifications',
+  '/employee/attendance': 'Attendance',
+  '/employee/leave': 'Leaves',
+  '/employee/finance/payroll': 'Payroll',
+  '/employee/performance': 'Performance',
+  '/employee/settings': 'Settings',
+};
+
 export function Rail({ className = '', isOpen = false, onClose }) {
   const { unreadCount } = useNotifications();
+  const { canAccessModule } = usePermissions();
   const closeBtnRef = useRef(null);
+
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => {
+      const mod = EMP_ITEM_PERMISSION_MAP[item.to];
+      return !mod || canAccessModule(mod);
+    }),
+  })).filter((group) => group.items.length > 0);
 
   useEffect(() => {
     if (isOpen) {
@@ -20,7 +40,7 @@ export function Rail({ className = '', isOpen = false, onClose }) {
   }, [isOpen]);
 
   const getBadgeValue = (key) => {
-    if (key === 'notifs') return unreadCount > 99 ? '99+' : unreadCount;
+    if (key === 'notifs') return unreadCount > 0 ? unreadCount : null;
     if (key === 'tasks') return 5; // 5 pending tasks
     return null;
   };
@@ -48,7 +68,7 @@ export function Rail({ className = '', isOpen = false, onClose }) {
           aria-label="Main Navigation"
           className="flex-1 overflow-y-auto space-y-3 lg:space-y-4 px-2 py-1"
         >
-          {NAV_GROUPS.map((group, groupIdx) => (
+          {visibleGroups.map((group, groupIdx) => (
             <div key={group.label} className="space-y-1">
               {groupIdx > 0 && (
                 <div className="hidden md:block lg:hidden border-t border-line/30 mx-2 my-1.5" />
@@ -133,7 +153,7 @@ export function Rail({ className = '', isOpen = false, onClose }) {
               aria-label="Mobile Navigation Links"
               className="flex-1 overflow-y-auto overscroll-contain space-y-4 px-3 py-3"
             >
-              {NAV_GROUPS.map((group) => (
+              {visibleGroups.map((group) => (
                 <div key={group.label} className="space-y-1">
                   <div className="px-3 text-[11px] uppercase font-bold tracking-wider text-muted/70 mb-1">
                     {group.label}

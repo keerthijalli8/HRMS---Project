@@ -23,8 +23,12 @@ export default function LineChart({
   const chartHeight = height - paddingTop - paddingBottom;
 
   const points = data.map((d, index) => {
-    const x = paddingLeft + (index / (data.length - 1)) * chartWidth;
-    const normY = Math.min(1, Math.max(0, (d.rate - yMin) / (yMax - yMin)));
+    const x =
+      data.length === 1
+        ? paddingLeft + chartWidth / 2
+        : paddingLeft + (index / (data.length - 1)) * chartWidth;
+    const span = yMax - yMin || 1;
+    const normY = Math.min(1, Math.max(0, (d.rate - yMin) / span));
     const y = paddingTop + chartHeight - normY * chartHeight;
     return { x, y, ...d };
   });

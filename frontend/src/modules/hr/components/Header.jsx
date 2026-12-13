@@ -7,9 +7,10 @@ import { ProfileAvatar } from './ProfileAvatar.jsx';
 import { ProfilePanel } from './ProfilePanel.jsx';
 import { useProfile } from '../context/ProfileContext.jsx';
 import { useAttendance } from '../context/AttendanceContext.jsx';
-import { getUnreadCountForUser, subscribeNotifications } from '../services/notificationStore.js';
 import { getCurrentLocation } from '../services/geoLocation.js';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
+import { NotificationBellButton } from '../../../components/NotificationBellDrawer.jsx';
+import { resolveNotificationRoute } from '../../../services/notificationsService.js';
 
 // Helper to format milliseconds into HH:MM:SS (worked time)
 function formatDuration(ms) {
@@ -62,14 +63,6 @@ export const Header = ({
 
   const [profilePanelOpen, setProfilePanelOpen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(() => getUnreadCountForUser(activeUser));
-
-  useEffect(() => {
-    const unsub = subscribeNotifications(() => {
-      setUnreadCount(getUnreadCountForUser(activeUser));
-    });
-    return unsub;
-  }, [activeUser]);
 
   const activeItem = navItems.find(n =>
     n.id === currentRoute ||
@@ -247,25 +240,15 @@ export const Header = ({
 
           {renderAttendanceControls()}
 
-          <button
-            type="button"
-            data-touch="compact"
-            onClick={() => onNavigate("notifications")}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface2 border border-line flex items-center justify-center text-muted hover:text-ink hover:border-accent/60 transition-colors cursor-pointer shrink-0"
-            title={`Notifications (${unreadCount} unread)`}
-            aria-label={`Notifications (${unreadCount} unread)`}
-          >
-            <Icon name="bell" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span
-              className={`absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full font-bold text-[9px] flex items-center justify-center shadow-md tabular-nums ${
-                unreadCount > 0
-                  ? "bg-accent2 text-white"
-                  : "bg-surface2 text-muted border border-line"
-              }`}
-            >
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          </button>
+          <NotificationBellButton
+            iconSize={16}
+            onViewAll={() => onNavigate("notifications")}
+            onOpenNotification={(notif) => {
+              const path = resolveNotificationRoute(notif, 'HR');
+              const slug = path.replace(/^\/hr\/?/, '') || 'notifications';
+              onNavigate(slug);
+            }}
+          />
 
           <ProfileAvatar
             profile={activeUser}

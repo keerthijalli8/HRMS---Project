@@ -10,6 +10,7 @@ import { PayslipModal } from './components/PayslipModal.jsx';
 import { Toast } from './components/Toast.jsx';
 import { ProfileProvider, useProfile } from './context/ProfileContext.jsx';
 import { AttendanceProvider } from './context/AttendanceContext.jsx';
+import { ModuleAccessGuard } from '../../auth/ModuleAccessGuard.jsx';
 import { logEvent } from './services/auditService.js';
 import { subscribeLiveSync } from '../../services/liveSync.js';
 import { syncEmployeesFromApi } from './services/employeeStore.js';
@@ -306,25 +307,25 @@ function HrShell() {
 
               <Route
                 path="employee-management"
-                element={<EmployeeManagement currentUser={currentUser} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Employees" fallbackPath="/hr/dashboard"><EmployeeManagement currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
               <Route path="employees" element={<Navigate to="/hr/employee-management" replace />} />
 
-              <Route path="recruitment" element={<Recruitment currentUser={currentUser} onTriggerToast={triggerToast} />} />
+              <Route path="recruitment" element={<ModuleAccessGuard module="Employees" fallbackPath="/hr/dashboard"><Recruitment currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>} />
               <Route path="hiring" element={<Navigate to="/hr/recruitment" replace />} />
 
-              <Route path="offboarding" element={<Offboarding onTriggerToast={triggerToast} />} />
+              <Route path="offboarding" element={<ModuleAccessGuard module="Employees" fallbackPath="/hr/dashboard"><Offboarding onTriggerToast={triggerToast} /></ModuleAccessGuard>} />
               <Route path="exit" element={<Navigate to="/hr/offboarding" replace />} />
 
               <Route
                 path="teams/*"
-                element={<TeamsView currentUser={currentUser} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Employees" fallbackPath="/hr/dashboard"><TeamsView currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
               <Route path="team/*" element={<Navigate to="/hr/teams" replace />} />
 
               <Route
                 path="attendance/*"
-                element={<AttendanceView currentUser={currentUser} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Attendance" fallbackPath="/hr/dashboard"><AttendanceView currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
               <Route path="my-attendance" element={<Navigate to="/hr/attendance" replace />} />
               <Route path="attendance-desk" element={<Navigate to="/hr/attendance" replace />} />
@@ -339,12 +340,14 @@ function HrShell() {
               <Route
                 path="leave"
                 element={
-                  <LeaveView
-                    currentUser={currentUser}
-                    selectedCalDay={selectedCalDay}
-                    setSelectedCalDay={setSelectedCalDay}
-                    onTriggerToast={triggerToast}
-                  />
+                  <ModuleAccessGuard module="Leaves" fallbackPath="/hr/dashboard">
+                    <LeaveView
+                      currentUser={currentUser}
+                      selectedCalDay={selectedCalDay}
+                      setSelectedCalDay={setSelectedCalDay}
+                      onTriggerToast={triggerToast}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route path="holidays" element={<Navigate to="/hr/leave?tab=holidays" replace />} />
@@ -352,25 +355,29 @@ function HrShell() {
               <Route
                 path="lop"
                 element={
-                  <LopView
-                    currentUser={currentUser}
-                    onTriggerToast={triggerToast}
-                    setCurrentRoute={navigateTo}
-                  />
+                  <ModuleAccessGuard module="Payroll" fallbackPath="/hr/dashboard">
+                    <LopView
+                      currentUser={currentUser}
+                      onTriggerToast={triggerToast}
+                      setCurrentRoute={navigateTo}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
 
               <Route
                 path="payroll"
                 element={
-                  <PayrollView
-                    currentUser={currentUser}
-                    salaryUnlocked={salaryUnlocked}
-                    setSalaryUnlocked={setSalaryUnlocked}
-                    setPayslipModal={setPayslipModal}
-                    onTriggerToast={triggerToast}
-                    setCurrentRoute={navigateTo}
-                  />
+                  <ModuleAccessGuard module="Payroll" fallbackPath="/hr/dashboard">
+                    <PayrollView
+                      currentUser={currentUser}
+                      salaryUnlocked={salaryUnlocked}
+                      setSalaryUnlocked={setSalaryUnlocked}
+                      setPayslipModal={setPayslipModal}
+                      onTriggerToast={triggerToast}
+                      setCurrentRoute={navigateTo}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route path="payroll/bonus" element={<Navigate to="/hr/benefits-allowances?tab=bonus" replace />} />
@@ -378,22 +385,24 @@ function HrShell() {
               <Route
                 path="benefits-allowances"
                 element={
-                  <BenefitsView
-                    currentUser={currentUser}
-                    onTriggerToast={triggerToast}
-                    setCurrentRoute={navigateTo}
-                    onNavigate={navigateTo}
-                  />
+                  <ModuleAccessGuard module="Payroll" fallbackPath="/hr/dashboard">
+                    <BenefitsView
+                      currentUser={currentUser}
+                      onTriggerToast={triggerToast}
+                      setCurrentRoute={navigateTo}
+                      onNavigate={navigateTo}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route path="benefits" element={<Navigate to="/hr/benefits-allowances" replace />} />
               <Route path="bonus" element={<Navigate to="/hr/benefits-allowances?tab=bonus" replace />} />
 
-              <Route path="onboarding" element={<OnboardingView onTriggerToast={triggerToast} />} />
+              <Route path="onboarding" element={<ModuleAccessGuard module="Employees" fallbackPath="/hr/dashboard"><OnboardingView onTriggerToast={triggerToast} /></ModuleAccessGuard>} />
 
               <Route
                 path="performance"
-                element={<PerformanceView currentUser={currentUser} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Performance" fallbackPath="/hr/dashboard"><PerformanceView currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
 
               <Route
@@ -403,45 +412,51 @@ function HrShell() {
 
               <Route
                 path="reports"
-                element={<ReportsView currentUser={currentUser} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Reports & Audits" fallbackPath="/hr/dashboard"><ReportsView currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
 
               <Route
                 path="approvals"
                 element={
-                  <ApprovalsView
-                    currentUser={currentUser}
-                    setCurrentRoute={navigateTo}
-                    onTriggerToast={triggerToast}
-                  />
+                  <ModuleAccessGuard module="Leaves" fallbackPath="/hr/dashboard">
+                    <ApprovalsView
+                      currentUser={currentUser}
+                      setCurrentRoute={navigateTo}
+                      onTriggerToast={triggerToast}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
 
               <Route
                 path="announcements"
                 element={
-                  <AnnouncementsView
-                    currentUser={currentUser}
-                    onTriggerToast={triggerToast}
-                    setCurrentRoute={navigateTo}
-                  />
+                  <ModuleAccessGuard module="Announcements" fallbackPath="/hr/dashboard">
+                    <AnnouncementsView
+                      currentUser={currentUser}
+                      onTriggerToast={triggerToast}
+                      setCurrentRoute={navigateTo}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
 
               <Route
                 path="notifications"
                 element={
-                  <NotificationsView
-                    currentUser={currentUser}
-                    onTriggerToast={triggerToast}
-                    setCurrentRoute={navigateTo}
-                  />
+                  <ModuleAccessGuard module="Notifications" fallbackPath="/hr/dashboard">
+                    <NotificationsView
+                      currentUser={currentUser}
+                      onTriggerToast={triggerToast}
+                      setCurrentRoute={navigateTo}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
 
               <Route
                 path="hr-settings"
-                element={<SettingsView currentUser={currentUser} onTriggerToast={triggerToast} />}
+                element={<ModuleAccessGuard module="Settings" fallbackPath="/hr/dashboard"><SettingsView currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
               <Route path="settings" element={<Navigate to="/hr/hr-settings" replace />} />
               <Route path="hrsettings" element={<Navigate to="/hr/hr-settings" replace />} />
@@ -449,11 +464,13 @@ function HrShell() {
               <Route
                 path="audit-logs"
                 element={
-                  <AuditLogsView
-                    currentUser={currentUser}
-                    setCurrentRoute={navigateTo}
-                    onTriggerToast={triggerToast}
-                  />
+                  <ModuleAccessGuard module="Reports & Audits" fallbackPath="/hr/dashboard">
+                    <AuditLogsView
+                      currentUser={currentUser}
+                      setCurrentRoute={navigateTo}
+                      onTriggerToast={triggerToast}
+                    />
+                  </ModuleAccessGuard>
                 }
               />
               <Route path="audit" element={<Navigate to="/hr/audit-logs" replace />} />

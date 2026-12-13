@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { KPITile } from '../components/KPITile.jsx';
 import { LeaveCalendar } from '../components/LeaveCalendar.jsx';
-import { HolidayCalendarPanel } from '../components/HolidayCalendarPanel.jsx';
+import CompanyHolidayCalendar from '../../../components/CompanyHolidayCalendar.jsx';
 import { loadHolidays, syncHolidaysFromApi } from '../services/holidayStore.js';
 import { PendingLeaveApprovals } from '../components/leave/PendingLeaveApprovals.jsx';
 import { loadLeaveRequests, getEmployeeLeaveBalance, canUserApproveLeave, subscribeLeave, syncLeavesFromApi } from '../services/leaveService.js';
@@ -426,10 +426,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
           aria-labelledby="tab-leave-holidays"
           className="animate-fade-in"
         >
-          <HolidayCalendarPanel
-            currentUser={currentUser}
-            onTriggerToast={onTriggerToast}
-          />
+          <CompanyHolidayCalendar />
         </div>
       )}
 

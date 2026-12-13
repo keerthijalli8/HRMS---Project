@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
+import {
+  PERMISSION_MODULES as modules,
+  DATA_SCOPES as scopes,
+  normalizeDisplayRole,
+  makeDefaultPermissions as makeDefault,
+  normalizePermissionState,
+  notifyPermissionsUpdated,
+} from "../../../auth/permissions.js";
 import {
   Check,
   ChevronDown,
@@ -13,162 +22,7 @@ import { readEmployeeRecords } from "../services/employeeRecords";
 import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
 
-const modules = [
-  ["Dashboard", ["View Dashboard"]],
-  ["Employees", ["View Employees", "Add Employee", "Edit Employee", "Delete Employee", "Export Employee Data"]],
-  ["Departments", ["View Departments", "Create Department", "Edit Department", "Delete Department", "Add Employees", "Assign Department Manager"]],
-  ["Attendance", ["View Attendance", "Edit Attendance", "Approve Attendance", "Export Attendance Reports"]],
-  ["Leaves", ["View Leave Requests", "Apply for Leave", "Approve Leave", "Reject Leave", "Manage Leave Policies"]],
-  ["Payroll", ["View Payroll", "Edit Salary Details", "Process Payroll", "Approve Payroll", "Generate Payslips", "Export Payroll Reports", "View Experience", "Edit Experience", "Configure Experience Slabs", "Edit Salary Components", "Manage Salary Structures", "Approve Salary Revisions"]],
-  ["Performance", ["View Performance", "Create Review", "Edit Review", "Approve Review", "Export Performance Reports"]],
-  ["Notifications", ["View Notifications", "Send Notifications", "Manage Preferences"]],
-  ["Announcements", ["View Announcements", "Create Announcement", "Edit Announcement", "Publish Announcement", "Delete Announcement"]],
-  ["Reports & Audits", ["View Reports", "Export Reports", "View Audit History"]],
-  ["Settings", ["View Settings", "Edit Organization Settings"]],
-  ["Company Branding", ["View Company Branding", "Apply Theme Across Company", "Edit Company Branding", "Change Theme Colours", "Upload Company Logo", "Manage Theme Presets", "Reset Theme to Default"]],
-  ["Organization Profile", ["View Organization Profile", "Edit Organization Profile"]],
-  ["HR Configuration", ["View HR Configuration", "Edit HR Configuration"]],
-  ["Workflow Management", ["View Workflow Dashboard", "View Approval Workflows", "Create Approval Workflows", "Edit Approval Workflows", "Manage Approvers", "Manage Escalation Rules", "View Approval History", "Export Workflow Reports"]],
-  ["Integrations", ["View Integrations", "Manage Integrations"]],
-];
-
-const scopes = [
-  "All Organization Data",
-  "Assigned Department Only",
-  "Assigned Team Only",
-  "Own Records Only",
-  "Custom Scope",
-  "All Organization Workflows",
-  "Assigned Department Workflows",
-  "Assigned Team Workflows",
-  "Only Assigned Approval Requests",
-  "Custom Department Scope",
-];
-
-const defaultRoleAccess = {
-  "Organization Admin": "all",
-  "HR Manager": ["Dashboard", "Employees", "Departments", "Attendance", "Leaves", "Performance", "Notifications", "Announcements", "Reports & Audits", "Organization Profile", "HR Configuration"],
-  "Department Manager": ["Dashboard", "Employees", "Departments", "Attendance", "Leaves", "Notifications", "Reports & Audits"],
-  "Team Leader": ["Dashboard", "Employees", "Attendance", "Leaves", "Notifications"],
-  "Payroll Admin": ["Dashboard", "Employees", "Payroll", "Reports & Audits"],
-  Manager: ["Dashboard", "Employees", "Departments", "Attendance", "Leaves", "Performance", "Notifications", "Reports & Audits"],
-  Employee: ["Dashboard", "Attendance", "Leaves", "Notifications", "Announcements"],
-};
-
-const viewActions = [
-  "View Dashboard",
-  "View Employees",
-  "View Departments",
-  "View Attendance",
-  "View Leave Requests",
-  "Apply for Leave",
-  "View Payroll",
-  "View Performance",
-  "View Notifications",
-  "View Announcements",
-  "View Reports",
-  "View Organization Profile",
-  "View HR Configuration",
-  "View Workflow Dashboard",
-  "View Approval Workflows",
-  "View Approval History",
-  "View Integrations",
-];
-
 const keyFor = (type, id) => "hrms-permissions-" + type + "-" + id;
-
-const ADMIN_ROLE_ALIASES = new Set([
-  "ADMIN",
-  "ADMINISTRATOR",
-  "ORGANIZATION ADMIN",
-  "SYSTEM ADMINISTRATOR",
-  "COMPANY ADMIN",
-  "ADMINISTRATION",
-  "HR_ADMIN",
-  "HR ADMIN",
-  "SUPER_ADMIN",
-  "SUPER ADMIN",
-]);
-
-const normalizeRole = (role) => {
-  const raw = String(role || "").trim();
-  const upper = raw.toUpperCase();
-  if (ADMIN_ROLE_ALIASES.has(upper)) return "Organization Admin";
-  if (upper === "HR" || upper === "HR MANAGER") return "HR Manager";
-  if (upper === "TEAM_LEAD" || upper === "TEAM LEAD" || upper === "TEAM LEADER") return "Team Leader";
-  if (upper === "MANAGER") return "Manager";
-  return raw;
-};
-
-function makeDefault(role) {
-  const roleName = normalizeRole(role);
-  const access = defaultRoleAccess[roleName] || [];
-
-  const modulesState = Object.fromEntries(
-    modules.map(([name]) => [
-      name,
-      access === "all" || access.includes(name),
-    ]),
-  );
-
-  const actionsState = Object.fromEntries(
-    modules.map(([name, actions]) => [
-      name,
-      Object.fromEntries(
-        actions.map((action) => [
-          action,
-          modulesState[name] &&
-            (access === "all" || viewActions.includes(action)),
-        ]),
-      ),
-    ]),
-  );
-
-  return {
-    modules: modulesState,
-    actions: actionsState,
-    scope:
-      roleName === "Employee"
-        ? "Only Assigned Approval Requests"
-        : roleName === "Department Manager" || roleName === "Manager"
-          ? "Assigned Department Workflows"
-          : "All Organization Workflows",
-    customDepartments: [],
-  };
-}
-
-function normalizePermissionState(raw, role) {
-  const fallback = makeDefault(role);
-  const source = raw && typeof raw === "object" ? raw : {};
-
-  return {
-    modules: Object.fromEntries(
-      modules.map(([name]) => [
-        name,
-        typeof source.modules?.[name] === "boolean"
-          ? source.modules[name]
-          : fallback.modules[name],
-      ]),
-    ),
-    actions: Object.fromEntries(
-      modules.map(([name, actions]) => [
-        name,
-        Object.fromEntries(
-          actions.map((action) => [
-            action,
-            typeof source.actions?.[name]?.[action] === "boolean"
-              ? source.actions[name][action]
-              : fallback.actions[name][action],
-          ]),
-        ),
-      ]),
-    ),
-    scope: scopes.includes(source.scope) ? source.scope : fallback.scope,
-    customDepartments: Array.isArray(source.customDepartments)
-      ? source.customDepartments
-      : [],
-  };
-}
 
 function loadLocalPermission(targetType, targetId, role) {
   try {
@@ -218,6 +72,7 @@ function PermissionActions({
 }
 
 export default function Permissions() {
+  const { refreshPermissions } = useAuth();
   const [employees] = useState(() => readEmployeeRecords());
 
   const roles = useMemo(
@@ -230,7 +85,10 @@ export default function Permissions() {
         "Payroll Admin",
         "Manager",
         "Employee",
-        ...employees.map((employee) => employee.role).filter(Boolean),
+        "IT Admin",
+        ...employees
+          .map((employee) => normalizeDisplayRole(employee.role))
+          .filter(Boolean),
       ]),
     ],
     [employees],
@@ -407,10 +265,12 @@ export default function Permissions() {
           roleKey,
           permissions: permissionState,
         });
-        setNotice("Permissions saved to database.");
+        setNotice("Permissions saved to database and applied across roles.");
       } else {
-        setNotice("Permissions saved locally.");
+        setNotice("Permissions saved locally and applied.");
       }
+      notifyPermissionsUpdated({ targetType, targetId });
+      refreshPermissions?.();
     } catch {
       setNotice("Unable to save permissions.");
     }

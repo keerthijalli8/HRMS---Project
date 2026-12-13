@@ -12,9 +12,11 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.attendance_gps import apply_punch_locations, resolve_record_locations
 from app.core.config import settings
 from app.core.database import get_db, ping_db
 from app.routers.v1.leaves import _notify_leave_applicants, _notify_leave_decision
+from app.services.restrictions_service import get_checkin_eligibility
 from app.core.security import (
     HR_ROLES,
     LEADERSHIP_ROLES,
@@ -764,12 +766,7 @@ def get_attendance(
         except Exception:
             breaks = []
         active_break = next((b for b in reversed(breaks) if isinstance(b, dict) and not b.get("end")), None)
-        try:
-            location = json.loads(getattr(a, "location_json", None) or "{}")
-            if not isinstance(location, dict):
-                location = {}
-        except Exception:
-            location = {}
+        check_in_loc, check_out_loc, unified_loc = resolve_record_locations(a)
         data.append(
             {
                 "id": a.id,
@@ -783,7 +780,11 @@ def get_attendance(
                 "break_minutes": a.break_minutes,
                 "breaks": breaks,
                 "activeBreak": active_break,
-                "location": location,
+                "location": unified_loc,
+                "checkInLocation": check_in_loc or None,
+                "checkOutLocation": check_out_loc or None,
+                "check_in_location": check_in_loc or None,
+                "check_out_location": check_out_loc or None,
                 "created_at": a.created_at,
                 "employee_name": e.name if e else None,
                 "department": e.department if e else None,
@@ -806,6 +807,15 @@ async def post_attendance(
         raise AppError(status.HTTP_400_BAD_REQUEST, "Invalid attendance date.")
 
     access = get_employee_access_status(db, user.employee_id)
+    eligibility = get_checkin_eligibility(db, user.employee_id)
+    if not eligibility.allowed:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            eligibility.message,
+            code=eligibility.code,
+            extra={"until": eligibility.until.isoformat() if eligibility.until else None, "access": access},
+        )
+
     if not access["canCheckIn"] or not access["canCheckOut"]:
         code = "EMPLOYEE_SUSPENDED" if access["status"] == "SUSPENDED" else "EMPLOYEE_ACCESS_RESTRICTED"
         msg = (
@@ -832,6 +842,10 @@ async def post_attendance(
     ).first()
 
     incoming_loc = body.get("location") if isinstance(body.get("location"), dict) else None
+    explicit_in_loc = body.get("checkInLocation") if isinstance(body.get("checkInLocation"), dict) else None
+    explicit_out_loc = body.get("checkOutLocation") if isinstance(body.get("checkOutLocation"), dict) else None
+    is_check_out_punch = bool(body.get("checkOut"))
+    is_check_in_punch = bool(body.get("checkIn")) and not is_check_out_punch
 
     if existing:
         if body.get("checkIn") and not existing.check_in:
@@ -851,48 +865,55 @@ async def post_attendance(
                 existing.break_minutes = int(body.get("breakMinutes") or 0)
             except Exception:
                 pass
-        if incoming_loc:
-            try:
-                merged_loc = json.loads(existing.location_json or "{}")
-                if not isinstance(merged_loc, dict):
-                    merged_loc = {}
-            except Exception:
-                merged_loc = {}
-            if body.get("checkOut"):
-                merged_loc["checkOutLocation"] = incoming_loc
-                if not merged_loc:
-                    merged_loc.update(incoming_loc)
-            else:
-                merged_loc.update(incoming_loc)
-                merged_loc["checkInLocation"] = incoming_loc
-            existing.location_json = json.dumps(merged_loc)
+        apply_punch_locations(
+            existing,
+            incoming_loc,
+            explicit_check_in=explicit_in_loc,
+            explicit_check_out=explicit_out_loc,
+            is_check_in=is_check_in_punch,
+            is_check_out=is_check_out_punch,
+        )
         db.commit()
-        return {"success": True, "id": existing.id, "updated": True}
-
-    initial_loc: dict[str, Any] = {}
-    if incoming_loc:
-        initial_loc = dict(incoming_loc)
-        if body.get("checkIn") and "checkInLocation" not in initial_loc:
-            initial_loc["checkInLocation"] = incoming_loc
-        if body.get("checkOut") and "checkOutLocation" not in initial_loc:
-            initial_loc["checkOutLocation"] = incoming_loc
+        check_in_loc, check_out_loc, unified_loc = resolve_record_locations(existing)
+        return {
+            "success": True,
+            "id": existing.id,
+            "updated": True,
+            "checkInLocation": check_in_loc or None,
+            "checkOutLocation": check_out_loc or None,
+            "location": unified_loc,
+        }
 
     att_id = _gen_id("att")
-    db.add(
-        AttendanceRecord(
-            id=att_id,
-            employee_id=user.employee_id,
-            work_date=date_str,
-            check_in=body.get("checkIn"),
-            check_out=body.get("checkOut"),
-            work_mode=body.get("workMode") or "office",
-            status=body.get("status") or "Present",
-            notes=body.get("notes"),
-            location_json=json.dumps(initial_loc),
-        )
+    new_rec = AttendanceRecord(
+        id=att_id,
+        employee_id=user.employee_id,
+        work_date=date_str,
+        check_in=body.get("checkIn"),
+        check_out=body.get("checkOut"),
+        work_mode=body.get("workMode") or "office",
+        status=body.get("status") or "Present",
+        notes=body.get("notes"),
     )
+    apply_punch_locations(
+        new_rec,
+        incoming_loc,
+        explicit_check_in=explicit_in_loc,
+        explicit_check_out=explicit_out_loc,
+        is_check_in=is_check_in_punch or bool(body.get("checkIn")),
+        is_check_out=is_check_out_punch,
+    )
+    db.add(new_rec)
     db.commit()
-    return {"success": True, "id": att_id, "updated": False}
+    check_in_loc, check_out_loc, unified_loc = resolve_record_locations(new_rec)
+    return {
+        "success": True,
+        "id": att_id,
+        "updated": False,
+        "checkInLocation": check_in_loc or None,
+        "checkOutLocation": check_out_loc or None,
+        "location": unified_loc,
+    }
 
 
 @router.get("/leaves")

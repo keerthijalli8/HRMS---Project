@@ -56,7 +56,8 @@ export default function LeaveRequests({
   const [rejectionReason, setRejectionReason] = useState('');
 
   // Manager Personal Leave State
-  const [managerLeaves, setManagerLeaves] = useState(() => hasBackendSession() ? [] : [
+  const backend = hasBackendSession();
+  const [managerLeaves, setManagerLeaves] = useState(() => backend ? [] : [
     {
       id: 'MGR-LV-101',
       type: 'Privilege Leave',
@@ -110,7 +111,7 @@ export default function LeaveRequests({
     },
   ]);
   const [managerBalances, setManagerBalances] = useState(() =>
-    hasBackendSession()
+    backend
       ? null
       : {
           earned: { remaining: 14, total: 18, used: 4 },
@@ -120,7 +121,7 @@ export default function LeaveRequests({
   );
 
   useEffect(() => {
-    if (!hasBackendSession()) return undefined;
+    if (!backend) return undefined;
     let active = true;
     Promise.all([
       leaveService.getRequests(),
@@ -138,7 +139,7 @@ export default function LeaveRequests({
     return () => {
       active = false;
     };
-  }, []);
+  }, [backend]);
 
   const [managerFilterTab, setManagerFilterTab] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
 

@@ -17,39 +17,47 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .mod-admin .employees-header-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .mod-admin .employee-add-button {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 11px 14px;
-  border: 1px solid rgba(91, 220, 180, 0.3);
-  border-radius: 10px;
-  background: rgba(48, 192, 143, 0.14);
-  color: var(--accent);
+  justify-content: center;
+  min-height: 28px;
+  gap: 5px;
+  padding: 4px 11px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent, #ffffff);
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, filter 0.18s ease;
 }
 
 .mod-admin .employee-add-button:hover {
-  background: rgba(48, 192, 143, 0.24);
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 48%, transparent);
 }
 
 .mod-admin .employees-eyebrow {
   display: block;
-  margin-bottom: 9px;
+  margin-bottom: 6px;
   color: var(--accent);
   font-size: 10px;
   font-weight: 800;
@@ -57,7 +65,7 @@
 }
 
 .mod-admin .employees-header h1 {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   color: var(--ink);
   font-family: var(--font-primary);
   font-size: 24px;
@@ -70,17 +78,26 @@
 }
 
 .mod-admin .employees-total-badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 12px 16px;
-  border: 1px solid rgba(91, 220, 180, 0.2);
-  border-radius: 12px;
-  background: rgba(48, 192, 143, 0.08);
+  min-height: 28px;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.16s ease;
+}
+
+.mod-admin .employees-total-badge:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
 }
 
 /* =========================================
@@ -88,128 +105,185 @@
 ========================================= */
 
 .mod-admin .employee-overview-heading {
-  margin-bottom: 18px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .mod-admin .employee-overview-heading h2 {
-  margin: 0 0 7px;
-  color: #effffb;
+  margin: 0 0 3px;
+  color: var(--ink);
   font-family: var(--font-primary);
-  font-size: 20px;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .mod-admin .employee-overview-heading p {
   margin: 0;
-  color: #8da9a3;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mod-admin .employee-role-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .mod-admin .employee-role-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  min-height: 205px;
-  padding: 22px;
-  border: 1px solid rgba(147, 190, 178, 0.16);
-  border-radius: 17px;
-  background: rgba(255, 255, 255, 0.045);
+  align-items: stretch;
+  justify-content: space-between;
+  min-height: 148px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card-bg, var(--surface));
+  box-shadow: var(--card-shadow);
   color: inherit;
   text-align: left;
   font-family: inherit;
   cursor: pointer;
-  transition: transform 0.2s ease, border-color 0.2s ease,
-    background 0.2s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .mod-admin .employee-role-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(91, 220, 180, 0.4);
-  background: rgba(255, 255, 255, 0.075);
+  transform: translateY(-2px);
+  background: var(--card-bg, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 14px 28px -18px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.mod-admin .employee-role-card-top,
+.mod-admin .employee-role-card-copy,
+.mod-admin .employee-role-card-bottom,
+.mod-admin .employee-workmode-meta,
+.mod-admin .employee-workmode-card-action {
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .mod-admin .employee-role-card:focus-visible,
 .mod-admin .hr-category-button:focus-visible,
 .mod-admin .employee-view-button:focus-visible {
-  outline: 2px solid #65dcb1;
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mod-admin .employee-role-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .mod-admin .employee-role-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 17px;
-  border-radius: 13px;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 0;
+  border-radius: 11px;
+  flex-shrink: 0;
 }
 
-.mod-admin .employee-role-icon.manager {
-  color: #75baff;
-  background: rgba(64, 151, 255, 0.14);
-}
-
-.mod-admin .employee-role-icon.hr {
-  color: #c2a0ff;
-  background: rgba(160, 111, 255, 0.14);
-}
-
-.mod-admin .employee-role-icon.leader {
-  color: #ffbd75;
-  background: rgba(255, 165, 72, 0.14);
-}
-
-.mod-admin .employee-role-icon.employee {
-  color: #64e5b2;
-  background: rgba(57, 213, 154, 0.14);
-}
-
-.mod-admin .employee-role-card-content h3 {
-  margin: 0 0 7px;
-  color: var(--ink);
-  font-size: 17px;
-}
-
-.mod-admin .employee-role-card-content p {
-  max-width: 360px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.mod-admin .employee-role-card-footer {
-  display: flex;
+.mod-admin .employee-role-count-pill {
+  display: inline-flex;
   align-items: baseline;
-  gap: 8px;
-  margin-top: 20px;
-}
-
-.mod-admin .employee-role-card-footer strong {
-  color: var(--ink);
-  font-size: 25px;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.mod-admin .employee-role-card-footer span {
+.mod-admin .employee-role-count-pill strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mod-admin .employee-role-icon.manager {
+  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.13);
+}
+
+.mod-admin .employee-role-icon.hr {
+  color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.13);
+}
+
+.mod-admin .employee-role-icon.leader {
+  color: #d97706;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.mod-admin .employee-role-icon.employee {
+  color: #059669;
+  background: rgba(16, 185, 129, 0.13);
+}
+
+.mod-admin .employee-role-icon.all {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.mod-admin .employee-role-card-copy {
+  flex: 1;
+}
+
+.mod-admin .employee-role-card-copy h3 {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mod-admin .employee-role-card-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mod-admin .employee-role-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+.mod-admin .employee-role-card-bottom > span:first-child {
   color: var(--muted);
   font-size: 11px;
+  font-weight: 500;
 }
 
 .mod-admin .employee-role-arrow {
-  position: absolute;
-  right: 22px;
-  bottom: 24px;
+  position: static;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
+  transition: transform 0.18s ease;
+}
+
+.mod-admin .employee-role-card:hover .employee-role-arrow {
+  transform: translateX(3px);
 }
 
 /* =========================================
@@ -275,14 +349,14 @@
 
 .mod-admin .employee-details-top h2 {
   margin: 0 0 2px;
-  color: #effffb;
+  color: var(--ink);
   font-family: var(--font-primary);
   font-size: 19px;
 }
 
 .mod-admin .employee-details-top p {
   margin: 0;
-  color: #8da9a3;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -295,28 +369,30 @@
 }
 
 .mod-admin .hr-category-section h3 {
-  margin: 0 0 13px;
-  color: #eafaf5;
-  font-size: 14px;
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 13.5px;
 }
 
 .mod-admin .hr-category-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .mod-admin .hr-category-button {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid rgba(147, 190, 178, 0.17);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #a9c5bb;
+  min-height: 28px;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--muted);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 600;
   cursor: pointer;
   transition: 0.2s ease;
 }
@@ -327,18 +403,19 @@
   justify-content: center;
   min-width: 21px;
   height: 21px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #d8eee5;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
   font-size: 10px;
+  font-weight: 700;
 }
 
 .mod-admin .hr-category-button:hover,
 .mod-admin .hr-category-button.active {
-  border-color: rgba(91, 220, 180, 0.45);
-  background: rgba(48, 192, 143, 0.12);
-  color: #75e5bc;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
 }
 
 /* =========================================
@@ -373,10 +450,10 @@
   gap: 8px;
   width: min(100%, 240px);
   padding: 7px 10px;
-  border: 1px solid rgba(147, 190, 178, 0.18);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #8da9a3;
+  background: var(--input-bg);
+  color: var(--muted);
 }
 
 .mod-admin .employee-search-box input {
@@ -384,13 +461,13 @@
   border: none;
   outline: none;
   background: transparent;
-  color: #e8f4f1;
+  color: var(--ink);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mod-admin .employee-search-box input::placeholder {
-  color: #718f86;
+  color: var(--muted);
 }
 
 .mod-admin .employee-workmode-filter {
@@ -402,27 +479,27 @@
   background: var(--input-bg);
   color: var(--ink);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mod-admin .employee-workmode-filter:focus-visible {
-  outline: 2px solid #65dcb1;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 .mod-admin .employee-export-button {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 28px;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid rgba(91, 220, 180, 0.25);
-  border-radius: 10px;
-  background: rgba(48, 192, 143, 0.1);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -432,9 +509,9 @@
 
 .mod-admin .employee-table-card {
   overflow: hidden;
-  border: 1px solid rgba(147, 190, 178, 0.16);
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card-bg, var(--surface));
 }
 
 .mod-admin .employee-table-wrapper {
@@ -450,24 +527,24 @@
 }
 
 .mod-admin .employee-table thead {
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface2);
 }
 
 .mod-admin .employee-table th {
-  padding: 16px 14px;
-  border-bottom: 1px solid rgba(147, 190, 178, 0.16);
-  color: #82a99a;
-  font-size: 10px;
-  font-weight: 800;
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .mod-admin .employee-table td {
-  padding: 16px 14px;
-  border-bottom: 1px solid rgba(147, 190, 178, 0.1);
-  color: #c4dbd2;
-  font-size: 11px;
+  padding: 13px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  color: var(--ink);
+  font-size: 12.5px;
   vertical-align: middle;
 }
 
@@ -542,13 +619,14 @@
 }
 
 .mod-admin .employee-view-button {
-  padding: 7px 13px;
+  min-height: 24px;
+  padding: 3px 9px;
   border: 1px solid rgba(91, 220, 180, 0.25);
-  border-radius: 8px;
+  border-radius: 7px;
   background: rgba(48, 192, 143, 0.09);
   color: var(--accent);
   font-family: inherit;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -711,28 +789,30 @@
 
 .mod-admin .employee-profile-edit,
 .mod-admin .employee-profile-cancel {
-  padding: 10px 16px;
+  min-height: 28px;
+  padding: 4px 11px;
   border: 1px solid rgba(147, 190, 178, 0.2);
-  border-radius: 9px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.05);
   color: #d4e8df;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
 .mod-admin .employee-profile-delete {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  min-height: 28px;
+  gap: 5px;
   margin-right: auto;
-  padding: 10px 16px;
+  padding: 4px 11px;
   border: 1px solid rgba(253, 164, 175, 0.35);
-  border-radius: 9px;
+  border-radius: 8px;
   background: rgba(253, 164, 175, 0.12);
   color: var(--bad, #fda4af);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -743,14 +823,15 @@
 
 .mod-admin .employee-profile-done {
   display: block;
-  margin: 22px 0 0 auto;
-  padding: 10px 20px;
+  min-height: 28px;
+  margin: 18px 0 0 auto;
+  padding: 4px 14px;
   border: none;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #168e69;
   color: white;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -801,8 +882,9 @@
     min-height: 42px;
   }
 
+  .mod-admin .employee-add-button,
   .mod-admin .employee-export-button {
-    min-height: 42px;
+    min-height: 32px;
   }
 
   .mod-admin .employee-workmode-card {
@@ -842,10 +924,9 @@
 /* Clickable Total Employees badge */
 .mod-admin .employees-total-badge {
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
   font: inherit;
-  color: inherit;
-  transition: 0.25s ease;
+  transition: 0.2s ease;
 }
 
 .mod-admin .employees-total-badge:hover {
@@ -853,84 +934,103 @@
   border-color: #62e6c1;
 }
 
-/* WORK MODE SUMMARY */
+/* WORK MODE / WORKFORCE SUMMARY */
 
 .mod-admin .employee-workmode-summary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin: -12px 0 28px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
 }
 
 .mod-admin .employee-workmode-card {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   width: 100%;
-  padding: 18px 20px;
-  border: 1px solid rgba(147, 190, 178, 0.16);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+  background: var(--card-bg, var(--surface));
+  box-shadow: var(--card-shadow);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.2s ease, border-color 0.2s ease,
-    background 0.2s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .mod-admin .employee-workmode-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(91, 220, 180, 0.4);
-  background: rgba(255, 255, 255, 0.075);
+  background: var(--card-bg, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 14px 28px -18px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .mod-admin .employee-workmode-card:focus-visible {
-  outline: 2px solid #65dcb1;
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .mod-admin .employee-workmode-icon {
   display: flex;
-  flex: 0 0 42px;
+  flex: 0 0 38px;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.mod-admin .employee-workmode-icon.total {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .mod-admin .employee-workmode-icon.office {
-  background: rgba(64, 151, 255, 0.14);
-  color: #75baff;
+  background: rgba(59, 130, 246, 0.13);
+  color: #3b82f6;
 }
 
 .mod-admin .employee-workmode-icon.hybrid {
-  background: rgba(57, 213, 154, 0.14);
-  color: #64e5b2;
+  background: rgba(16, 185, 129, 0.13);
+  color: #059669;
+}
+
+.mod-admin .employee-workmode-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .mod-admin .employee-workmode-card span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .mod-admin .employee-workmode-card strong {
   display: block;
-  margin-top: 5px;
+  margin-top: 2px;
   color: var(--ink);
-  font-size: 23px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .mod-admin .employee-workmode-card .employee-workmode-card-action {
   margin-left: auto;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
+  transition: transform 0.18s ease;
+}
+
+.mod-admin .employee-workmode-card:hover .employee-workmode-card-action {
+  transform: translateX(2px);
 }
 
 .mod-admin .employee-workmode-details {
@@ -1002,118 +1102,37 @@
   border-color: #62e6c1;
 }
 
+@media (max-width: 960px) {
+  .mod-admin .employee-workmode-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 650px) {
   .mod-admin .employee-workmode-summary {
     grid-template-columns: 1fr;
   }
 }
 
-/* Keep employee KPI cards compact and balanced. */
-.mod-admin .employees-page .employee-summary-card {
-  min-height: 82px;
-  padding: 13px 15px;
-  gap: 12px;
-}
-
-.mod-admin .employees-page .employee-summary-icon {
-  width: 38px;
-  height: 38px;
-}
-
-.mod-admin .employees-page .employee-summary-card h2 {
-  margin: 3px 0;
-  font-size: 22px;
-}
-
-.mod-admin .employees-page .employee-summary-card span {
-  font-size: 11px;
-}
-
-.mod-admin .employees-page .employee-summary-card p {
-  font-size: 10px;
-}
-
+/* Keep employee overview grid cleanly proportional across viewports. */
 .mod-admin .employees-page .employee-role-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 
 .mod-admin .employees-page .employee-role-card {
-  min-height: 150px;
-  padding: 15px;
-  border-radius: 14px;
+  min-height: 148px;
+  padding: 16px 18px 14px;
+  border-radius: 16px;
 }
 
-.mod-admin .employees-page .employee-role-icon {
-  width: 38px;
-  height: 38px;
-  margin-bottom: 10px;
-  border-radius: 10px;
-}
-
-.mod-admin .employees-page .employee-role-card-content h3 {
-  margin-bottom: 5px;
-  font-size: 14px;
-}
-
-.mod-admin .employees-page .employee-role-card-content p {
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.mod-admin .employees-page .employee-role-card-footer {
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.mod-admin .employees-page .employee-role-card-footer strong {
-  font-size: 21px;
-}
-
-.mod-admin .employees-page .employee-role-card-footer span,
-.mod-admin .employees-page .employee-role-arrow {
-  font-size: 10px;
-}
-
-.mod-admin .employees-page .employee-role-arrow {
-  right: 15px;
-  bottom: 15px;
-}
-
-.mod-admin .employees-page .employee-workmode-summary {
-  gap: 14px;
-  margin-bottom: 20px;
-}
-
-.mod-admin .employees-page .employee-workmode-card {
-  gap: 10px;
-  padding: 13px 15px;
-  border-radius: 13px;
-}
-
-.mod-admin .employees-page .employee-workmode-icon {
-  flex-basis: 36px;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-}
-
-.mod-admin .employees-page .employee-workmode-card span {
-  font-size: 11px;
-}
-
-.mod-admin .employees-page .employee-workmode-card strong {
-  margin-top: 3px;
-  font-size: 20px;
-}
-
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .mod-admin .employees-page .employee-role-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   .mod-admin .employees-page .employee-role-grid {
     grid-template-columns: 1fr;
   }

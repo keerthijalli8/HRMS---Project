@@ -44,7 +44,8 @@ import {
   getScopedTeamMembers,
   getScopedApprovals,
   getScopedTasks,
-  canAccessProject
+  canAccessProject,
+  isHighLevelRole
 } from '../utils/dataScope.js';
 
 // ============================================================
@@ -631,7 +632,7 @@ export const TeamLeadProvider = ({
           getScopedTeamMembers(
             user,
             safeArray(members)
-          );
+          ).filter((member) => !isHighLevelRole(member));
 
         const personalBalance =
           await leaveService.getMyLeaveBalance(user);
@@ -866,7 +867,7 @@ export const TeamLeadProvider = ({
       getScopedTeamMembers(
         user,
         safeArray(members)
-      );
+      ).filter((member) => !isHighLevelRole(member));
 
     const [
       approvalRecords,

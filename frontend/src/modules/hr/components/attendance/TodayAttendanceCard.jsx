@@ -5,6 +5,7 @@ import { CheckInOutButton } from './CheckInOutButton.jsx';
 import { formatDisplayDate, getTodayDateKey } from '../../services/attendanceLog.js';
 import { WfhRequestModal } from '../wfo/WfhRequestModal.jsx';
 import { Icon } from '../Icon.jsx';
+import { getCurrentLocation } from '../../services/geoLocation.js';
 
 const LOC_STORAGE_PREFIX = 'hrms_attendance_area_city_v1';
 const DEFAULT_LOCATION = {
@@ -14,64 +15,20 @@ const DEFAULT_LOCATION = {
 };
 
 async function fetchAreaAndCity(fallback = DEFAULT_LOCATION) {
-  if (typeof window === 'undefined' || !('geolocation' in navigator)) {
-    return { ...fallback };
+  try {
+    const loc = await getCurrentLocation({ timeoutMs: 8000 });
+    if (loc && (loc.areaCity || loc.label || loc.address)) {
+      return {
+        ...loc,
+        areaCity: loc.areaCity || loc.label || loc.address,
+        lat: loc.latitude ?? loc.lat ?? fallback.lat,
+        lng: loc.longitude ?? loc.lng ?? fallback.lng,
+      };
+    }
+  } catch {
+    // ignore and use fallback
   }
-
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        try {
-          const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
-            latitude
-          )}&lon=${encodeURIComponent(longitude)}`;
-          const res = await fetch(url, {
-            headers: { Accept: 'application/json' }
-          });
-          if (!res.ok) throw new Error('Reverse geocode failed');
-
-          const data = await res.json();
-          const addr = data?.address || {};
-          const area =
-            addr.suburb ||
-            addr.neighbourhood ||
-            addr.city_district ||
-            addr.town ||
-            addr.village ||
-            '';
-          const city =
-            addr.city ||
-            addr.state_district ||
-            addr.county ||
-            addr.state ||
-            '';
-
-          const areaCity =
-            [...new Set([area, city].filter(Boolean))].join(', ') ||
-            `${latitude.toFixed(3)}, ${longitude.toFixed(3)}`;
-
-          resolve({
-            areaCity,
-            lat: latitude,
-            lng: longitude
-          });
-        } catch {
-          resolve({
-            areaCity: `${latitude.toFixed(3)}, ${longitude.toFixed(3)}`,
-            lat: latitude,
-            lng: longitude
-          });
-        }
-      },
-      () => resolve({ ...fallback }),
-      {
-        enableHighAccuracy: true,
-        timeout: 7000,
-        maximumAge: 0
-      }
-    );
-  });
+  return { ...fallback };
 }
 
 function getExternalMapUrl(loc) {

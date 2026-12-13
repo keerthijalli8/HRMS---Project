@@ -1,7 +1,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { CalendarDays, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { resolveItAdminPath } from '../../routes';
 import { BrandLogo } from '../../../../components/BrandLogo.jsx';
@@ -81,6 +81,11 @@ export const NAV_STRUCTURE = [
     id: 'help',
     label: 'Help & Support',
     icon: IconFileText,
+  },
+  {
+    id: 'calendar',
+    label: 'Company Calendar',
+    icon: CalendarDays,
   },
   {
     id: 'settings',
@@ -408,7 +413,7 @@ export function LeftRail({
                               : 'bg-surface2 text-ink border border-line'
                           }`}
                         >
-                          {badgeValue > 99 ? '99+' : badgeValue}
+                          {badgeValue}
                         </span>
                       )}
                     </>

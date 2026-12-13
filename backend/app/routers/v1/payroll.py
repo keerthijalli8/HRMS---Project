@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, HR_ROLES, authenticate, require_hr
+from app.deps import require_permission
 from app.models.core import BenefitConfig, LopRecord, PayrollRun, PayslipRecord
 
 router = APIRouter(tags=["Payroll, LOP & Benefits"])
@@ -130,7 +131,7 @@ def list_payroll_runs(_user: CurrentUser = Depends(require_hr), db: Session = De
 @router.post("/payroll/runs", status_code=status.HTTP_201_CREATED)
 def create_payroll_run(
     payload: PayrollRunCreate,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Payroll", "Process Payroll")),
     db: Session = Depends(get_db),
 ):
     run = PayrollRun(
@@ -167,7 +168,7 @@ def list_payslips(
 @router.post("/payroll/payslips", status_code=status.HTTP_201_CREATED)
 def create_payslip(
     payload: PayslipCreate,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Payroll", "Generate Payslips")),
     db: Session = Depends(get_db),
 ):
     slip = PayslipRecord(
@@ -200,7 +201,7 @@ def list_lop_records(user: CurrentUser = Depends(authenticate), db: Session = De
 @router.post("/payroll/lop", status_code=status.HTTP_201_CREATED)
 def create_lop_record(
     payload: LopCreate,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Payroll", "Edit Salary Details")),
     db: Session = Depends(get_db),
 ):
     rec = LopRecord(
@@ -226,7 +227,7 @@ def create_lop_record(
 def review_lop_record(
     lop_id: str,
     payload: LopUpdate,
-    user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_permission("Payroll", "Edit Salary Details")),
     db: Session = Depends(get_db),
 ):
     rec = db.get(LopRecord, lop_id)
@@ -255,7 +256,7 @@ def get_benefits_config(
 @router.put("/benefits")
 def save_benefits_config(
     payload: BenefitsUpdate,
-    user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_permission("Payroll", "Manage Salary Structures")),
     db: Session = Depends(get_db),
 ):
     cid = payload.companyId.strip() or "NEX-IND"

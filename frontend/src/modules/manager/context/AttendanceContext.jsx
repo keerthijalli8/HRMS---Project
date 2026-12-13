@@ -18,8 +18,7 @@ export function AttendanceProvider({ children, onTriggerToast }) {
   const [preferredWorkMode, setPreferredWorkMode] = useState('Office');
   const [checkoutConfirm, setCheckoutConfirm] = useState({
     isOpen: false,
-    earlyMin: 0,
-    isImmediate: false,
+    isEarly: false,
   });
 
   // Live timer tick every 1000ms
@@ -180,40 +179,17 @@ export function AttendanceProvider({ children, onTriggerToast }) {
     return updated;
   };
 
-  // Initiates checkout and requires reason if leaving early (before 18:15 cutoff or under 8h goal)
+  // Initiates Employee-style Check-Out drawer with GPS tracking & early-departure validation
   const requestCheckOut = () => {
     if (!today?.checkIn) return;
-    const nowStr = new Date().toLocaleTimeString('en-US', {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
+    const workedMinFromMs = Math.floor(liveNetMs / 60000);
+    const fullDayMinutes = (attendanceRules.fullDayMinHours || 8) * 60;
+    const isEarly = workedMinFromMs < fullDayMinutes;
+
+    setCheckoutConfirm({
+      isOpen: true,
+      isEarly,
     });
-    const nowMin = timeStringToMinutes(nowStr);
-    const inMin = timeStringToMinutes(today.checkIn);
-    const shiftEndMin = timeStringToMinutes(attendanceRules.shift?.endTime || '18:30');
-    const earlyCutoff = timeStringToMinutes(attendanceRules.earlyDepartureCutoffTime || '18:15');
-
-    // Calculate net worked duration so far
-    const workedMinFromMs = liveNetMs > 0 ? Math.floor(liveNetMs / 60000) : Math.max(0, nowMin - inMin);
-    const fullDayMinutes = (attendanceRules.fullDayMinHours || 8) * 60; // 480 min (8h standard work goal)
-
-    // Early departure is triggered if checking out before 18:15 OR net work hours is less than 8 hours
-    const isEarly = nowMin < earlyCutoff || workedMinFromMs < fullDayMinutes;
-
-    if (isEarly) {
-      const earlyDiff = nowMin < earlyCutoff
-        ? Math.max(1, shiftEndMin - nowMin)
-        : Math.max(1, fullDayMinutes - workedMinFromMs);
-
-      setCheckoutConfirm({
-        isOpen: true,
-        earlyMin: earlyDiff,
-        isImmediate: nowMin - inMin < 5 || workedMinFromMs < 5,
-      });
-      return;
-    }
-
-    handleCheckOut({ time: nowStr });
   };
 
   const handleUndoCheckOut = async () => {
@@ -276,15 +252,16 @@ export function AttendanceProvider({ children, onTriggerToast }) {
       <CheckoutConfirmDrawer
         isOpen={checkoutConfirm.isOpen}
         onClose={() => setCheckoutConfirm((prev) => ({ ...prev, isOpen: false }))}
-        earlyMin={checkoutConfirm.earlyMin}
-        isImmediateCheckout={checkoutConfirm.isImmediate}
-        onConfirmCheckout={(earlyReason) => {
+        today={today}
+        netSeconds={Math.floor(liveNetMs / 1000)}
+        isEarly={checkoutConfirm.isEarly}
+        onConfirmCheckout={async ({ earlyReason, gpsLocation }) => {
           const nowStr = new Date().toLocaleTimeString('en-US', {
             hour12: false,
             hour: '2-digit',
             minute: '2-digit',
           });
-          handleCheckOut({ time: nowStr, earlyReason });
+          await handleCheckOut({ time: nowStr, earlyReason, gpsLocation });
         }}
       />
     </AttendanceContext.Provider>

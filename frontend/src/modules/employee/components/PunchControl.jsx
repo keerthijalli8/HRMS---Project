@@ -2,9 +2,10 @@
 // Header and Overview punch widget with GPS location tracking, geofence validation, and live net hours.
 
 import React, { useState } from 'react';
-import { MapPin, Navigation, Compass, AlertCircle, Radio } from 'lucide-react';
+import { MapPin, Navigation, Compass, AlertCircle, Radio, ShieldAlert, Ban } from 'lucide-react';
 import { useAttendance } from '../context/AttendanceContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { useAttendanceStatus } from '../../../hooks/useAttendanceStatus.js';
 import { StatusPill } from './StatusPill.jsx';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
 import { Drawer } from './Drawer.jsx';
@@ -38,6 +39,8 @@ export function PunchControl({ compact = false, className = '' }) {
   );
 
   const { showToast } = useToast();
+  const { eligibility, refetch: refetchEligibility } = useAttendanceStatus();
+  const isBlocked = Boolean(eligibility && eligibility.allowed === false);
   const [checkOutDrawerOpen, setCheckOutDrawerOpen] = useState(false);
 
   // GPS Location state & verification drawer
@@ -50,8 +53,12 @@ export function PunchControl({ compact = false, className = '' }) {
   const isCheckedIn = !!todayData?.checkIn && !todayData?.checkOut;
   const isCheckedOut = !!todayData?.checkOut;
 
-  // Trigger GPS acquisition before check-in (enforcing 1 check-in per day policy)
+  // Trigger GPS acquisition before check-in (enforcing 1 check-in per day policy + restriction gate)
   const initiateCheckIn = async (overrideMode) => {
+    if (isBlocked) {
+      showToast(eligibility.message || 'Check-in is currently blocked.');
+      return;
+    }
     if (todayData?.checkIn) {
       showToast(
         todayData?.checkOut
@@ -93,6 +100,10 @@ export function PunchControl({ compact = false, className = '' }) {
         }
       );
     } catch (err) {
+      if (err?.status === 403 || err?.code === 'SUSPENDED' || err?.code === 'TERMINATED') {
+        await refetchEligibility();
+        setGpsCheckInDrawer(false);
+      }
       showToast(err.message || 'Check-in failed');
     }
   };
@@ -192,8 +203,15 @@ export function PunchControl({ compact = false, className = '' }) {
                 {formatTime12(nowDate)}
               </span>
             )}
-            <PrimaryButton size="sm" data-touch="compact" onClick={() => initiateCheckIn()} className="h-7 sm:h-auto whitespace-nowrap px-2.5 sm:px-3 text-[11px] sm:text-xs">
-              Check in
+            <PrimaryButton
+              size="sm"
+              data-touch="compact"
+              disabled={isBlocked}
+              onClick={() => initiateCheckIn()}
+              title={isBlocked ? `${eligibility.message}${eligibility.until ? ` (Until ${eligibility.until})` : ''}` : 'Check in'}
+              className="h-7 sm:h-auto whitespace-nowrap px-2.5 sm:px-3 text-[11px] sm:text-xs"
+            >
+              {isBlocked ? (eligibility.code === 'TERMINATED' ? 'Terminated' : 'Suspended') : 'Check in'}
             </PrimaryButton>
           </div>
         )}
@@ -300,6 +318,35 @@ export function PunchControl({ compact = false, className = '' }) {
         </div>
         <StatusPill status={evaluation.statusColor} label={evaluation.label} />
       </div>
+
+      {/* Suspension / Termination Block Banner */}
+      {isBlocked && (
+        <div
+          role="alert"
+          className={`p-3 rounded-tpl border text-xs flex items-start gap-2.5 ${
+            eligibility.code === 'TERMINATED'
+              ? 'bg-bad/10 border-bad/40 text-bad'
+              : 'bg-warn/10 border-warn/40 text-warn'
+          }`}
+        >
+          {eligibility.code === 'TERMINATED' ? (
+            <Ban className="w-4 h-4 shrink-0 mt-0.5" />
+          ) : (
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-0.5">
+            <p className="font-semibold">
+              {eligibility.code === 'TERMINATED' ? 'Check-In Blocked (Terminated)' : 'Check-In Disabled (Suspended)'}
+            </p>
+            <p className="text-ink/90 text-[11.5px]">{eligibility.message}</p>
+            {eligibility.until && (
+              <p className="text-[11px] font-mono">
+                Restriction ends after: <strong>{eligibility.until}</strong>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Recorded Check-In & Check-Out GPS Locations */}
       {(todayData?.checkInLocation || todayData?.checkOutLocation) && (
@@ -447,6 +494,16 @@ export function PunchControl({ compact = false, className = '' }) {
           >
             Punched out at {formatTime12(todayData?.checkOut)}. Day closed (1 check-in/day policy).
           </div>
+        ) : isBlocked ? (
+          <PrimaryButton
+            disabled
+            className="w-full opacity-60 cursor-not-allowed"
+            title={eligibility.message}
+          >
+            {eligibility.code === 'TERMINATED'
+              ? 'Check-In Blocked (Terminated)'
+              : `Check-In Disabled (Until ${eligibility.until || 'Notice'})`}
+          </PrimaryButton>
         ) : (
           <div className="w-full text-center py-2.5 px-3 text-[12px] text-muted border border-line rounded-tpl bg-surface2/30">
             Not checked in yet · Use <strong className="text-ink">Check in</strong> in the top header to clock in (1 check-in/day).

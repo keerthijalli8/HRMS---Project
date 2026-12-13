@@ -456,6 +456,7 @@ function Dashboard() {
         workDate: attendanceDate,
         workMode: currentEmployee.workMode || "office",
         location,
+        checkInLocation: location,
         notes: late ? "Late Arrival" : undefined,
       }).catch(() => {});
       saveAttendanceRecord(next);
@@ -607,6 +608,7 @@ function Dashboard() {
       await punchOutToApi({
         workDate: attendanceDate,
         location,
+        checkOutLocation: location,
         notes: isEarly ? reason.trim() : undefined,
       }).catch(() => {});
       saveAttendanceRecord(next);
@@ -786,12 +788,12 @@ function Dashboard() {
     return status === "Processed" ? ["approved", "processed", "finalized", "paid"].includes(runStatus) : runStatus === status.toLowerCase();
   }).length }));
   const moduleKpis = [
-    { key: "employees", target: "organizationUsage", title: "Employees", value: totalEmployees, detail: "Employee records", icon: Users, tone: "blue" },
-    { key: "attendance", target: "activeUsers", title: "Attendance", value: presentEmployees.length, detail: "Present today", icon: UserCheck, tone: "green" },
-    { key: "leave", target: "leaveManagement", title: "Leave Management", value: pendingLeaveApprovals, detail: "Pending requests", icon: CalendarDays, tone: "purple" },
-    { key: "payroll", target: "payrollSummary", title: "Payroll", value: payrollRuns.length, detail: "Recorded payroll runs", icon: Wallet, tone: "orange" },
-    { key: "performance", target: "enabledModules", title: "Performance", value: performanceRecords.length, detail: "Saved reviews", icon: CheckCircle, tone: "blue" },
-    { key: "recentActivities", target: "recentActivities", title: "Recent Activities", value: scopedAuditLogs.length, detail: "Recorded activities", icon: FileText, tone: "red" },
+    { key: "employees", target: "organizationUsage", path: "/admin/employees", title: "Employees", value: totalEmployees, detail: "Employee records", icon: Users, tone: "blue" },
+    { key: "attendance", target: "activeUsers", path: "/admin/attendance", title: "Attendance", value: presentEmployees.length, detail: "Present today", icon: UserCheck, tone: "green" },
+    { key: "leave", target: "leaveManagement", path: "/admin/leaves", title: "Leave Management", value: pendingLeaveApprovals, detail: "Pending requests", icon: CalendarDays, tone: "purple" },
+    { key: "payroll", target: "payrollSummary", path: "/admin/payroll", title: "Payroll", value: payrollRuns.length, detail: "Recorded payroll runs", icon: Wallet, tone: "orange" },
+    { key: "performance", target: "enabledModules", path: "/admin/performance", title: "Performance", value: performanceRecords.length, detail: "Saved reviews", icon: CheckCircle, tone: "blue" },
+    { key: "recentActivities", target: "recentActivities", path: "/admin/reports?section=audit", title: "Recent Activities", value: scopedAuditLogs.length, detail: "Recorded activities", icon: FileText, tone: "red" },
   ];
   const moduleDetailBlocks = {
     organizationUsage: { title: "Organization Usage", summary: `${totalEmployees} employees across ${departmentUsageRows.length} departments`, records: employeeRoleRecords, path: "/admin/reports?section=usage", icon: Users, kind: "usage" },
@@ -858,28 +860,53 @@ function Dashboard() {
 
       <div className="dashboard-header dashboard-welcome-card">
         <div>
-          <span className="dashboard-welcome-eyebrow">{now.toLocaleDateString("en-IN", {
-            timeZone: attendanceSettings.timezone,
-            weekday: "short",
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }).toUpperCase()}</span>
+          <span className="dashboard-welcome-eyebrow">
+            ADMINISTRATION · WORKFORCE OVERVIEW
+          </span>
           <h2>{greeting}, {firstName}</h2>
         </div>
 
-        <div className="dashboard-date">
-          <CalendarDays size={16} />
+        <div className="dashboard-welcome-actions">
+          <div className="dashboard-quick-links" aria-label="Quick navigation">
+            <button
+              type="button"
+              className="dashboard-quick-pill"
+              onClick={() => navigate("/admin/employees")}
+            >
+              <Users size={14} />
+              Employees
+            </button>
+            <button
+              type="button"
+              className="dashboard-quick-pill"
+              onClick={() => navigate("/admin/payroll")}
+            >
+              <Wallet size={14} />
+              Payroll
+            </button>
+            <button
+              type="button"
+              className="dashboard-quick-pill"
+              onClick={() => navigate("/admin/reports")}
+            >
+              <FileText size={14} />
+              Reports
+            </button>
+          </div>
 
-          <span>
-            {now.toLocaleDateString("en-IN", {
-              timeZone: attendanceSettings.timezone,
-              weekday: "long",
-              day: "2-digit",
-              month: "long",
-              year: "numeric",
-            })}
-          </span>
+          <div className="dashboard-date">
+            <CalendarDays size={15} />
+
+            <span>
+              {now.toLocaleDateString("en-IN", {
+                timeZone: attendanceSettings.timezone,
+                weekday: "short",
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -891,7 +918,7 @@ function Dashboard() {
               type="button"
               className={`dashboard-stat-card tone-${kpi.tone} ${selectedModule === kpi.target ? "is-selected" : ""}`}
               key={kpi.key}
-              onClick={() => selectModule(kpi.target)}
+              onClick={() => navigate(kpi.path)}
               aria-pressed={selectedModule === kpi.target}
             >
               <span className={`dashboard-stat-icon ${kpi.tone}`} aria-hidden="true">

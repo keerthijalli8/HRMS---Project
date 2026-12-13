@@ -4,18 +4,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Calendar,
-  Clock,
-  ArrowRight,
-  CheckCircle2,
-  AlertTriangle,
-  CalendarDays,
-  FileCheck2,
-  CheckSquare,
-  MapPin
-} from 'lucide-react';
+import { Calendar, Clock, ArrowRight, CheckCircle2, AlertTriangle, CalendarDays, FileCheck2, CheckSquare, MapPin, ShieldAlert, Ban } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { useAttendanceStatus } from '../../../hooks/useAttendanceStatus.js';
 import { useAttendance } from '../context/AttendanceContext.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -46,6 +37,7 @@ import { formatCoordinates, formatDistance } from '../utils/geo.js';
 export function Overview() {
   const { user } = useAuth();
   const { todayData, nowDate } = useAttendance();
+  const { eligibility } = useAttendanceStatus();
   const { announcements, markAnnouncementRead } = useNotifications();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -232,6 +224,36 @@ export function Overview() {
               <Tag>{user?.shift || 'General 9:30 AM – 6:30 PM'}</Tag>
               {user?.managerName && <Tag>Reports to {user.managerName}</Tag>}
             </div>
+
+            {eligibility && !eligibility.allowed && (
+              <div
+                role="alert"
+                className={`mt-2 p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
+                  eligibility.code === 'TERMINATED'
+                    ? 'bg-bad/10 border-bad/40 text-bad'
+                    : 'bg-warn/10 border-warn/40 text-warn'
+                }`}
+              >
+                {eligibility.code === 'TERMINATED' ? (
+                  <Ban className="w-4 h-4 shrink-0 mt-0.5" />
+                ) : (
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-0.5">
+                  <div className="font-semibold">
+                    {eligibility.code === 'TERMINATED'
+                      ? 'Account Terminated — Attendance Blocked'
+                      : 'Account Suspended — Check-In Disabled'}
+                  </div>
+                  <div className="text-ink/90 text-[11.5px]">{eligibility.message}</div>
+                  {eligibility.until && (
+                    <div className="text-[11px] font-mono">
+                      Suspended until: <strong>{eligibility.until}</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Hero Breakdown & Quick Actions */}

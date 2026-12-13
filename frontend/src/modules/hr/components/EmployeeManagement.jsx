@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Icon } from './Icon.jsx';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { usePermissions } from '../../../auth/AuthContext.jsx';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { syncEmployeesFromApi } from '../services/employeeStore.js';
 
@@ -53,6 +54,9 @@ export function EmployeeManagement({ onTriggerToast }) {
     }
   });
 
+  const { canPerformAction } = usePermissions();
+  const canAddEmployee = canPerformAction('Employees', 'Add Employee');
+  const canEditEmployee = canPerformAction('Employees', 'Edit Employee');
   const [filterDept, setFilterDept] = useState("All");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -199,14 +203,16 @@ export function EmployeeManagement({ onTriggerToast }) {
   return (
     <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
       <div className="hr-admin-toolbar">
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg hover:brightness-105 transition cursor-pointer flex items-center gap-2"
-        >
-          <Icon name="plus" className="w-4 h-4" />
-          <span>Add New Employee</span>
-        </button>
+        {canAddEmployee && (
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg hover:brightness-105 transition cursor-pointer flex items-center gap-2"
+          >
+            <Icon name="plus" className="w-4 h-4" />
+            <span>Add New Employee</span>
+          </button>
+        )}
         <select
           value={filterDept}
           onChange={(e) => setFilterDept(e.target.value)}
@@ -254,13 +260,17 @@ export function EmployeeManagement({ onTriggerToast }) {
                     </span>
                   </td>
                   <td className="p-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEdit(emp)}
-                      className="bg-surface2 hover:bg-accent hover:text-on-accent text-ink px-3 py-1.5 rounded-lg text-[11px] font-medium transition border border-line cursor-pointer"
-                    >
-                      Edit Record
-                    </button>
+                    {canEditEmployee ? (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(emp)}
+                        className="bg-surface2 hover:bg-accent hover:text-on-accent text-ink px-3 py-1.5 rounded-lg text-[11px] font-medium transition border border-line cursor-pointer"
+                      >
+                        Edit Record
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-muted">View only</span>
+                    )}
                   </td>
                 </tr>
               ))

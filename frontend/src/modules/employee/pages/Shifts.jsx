@@ -1,8 +1,9 @@
 // src/pages/Shifts.jsx
 // Shift management module: current shift overview, weekly roster, and shift swap requests.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { useAuth } from '../../../auth/AuthContext.jsx';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Clock,
@@ -11,9 +12,7 @@ import {
   MapPin,
   Coffee,
   ShieldCheck,
-  ChevronLeft,
-  ChevronRight,
-  Plus
+  AlertCircle,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext.jsx';
 import { useAttendance } from '../context/AttendanceContext.jsx';
@@ -26,72 +25,303 @@ import { Table } from '../components/Table.jsx';
 import { INITIAL_SHIFTS } from '../data/employee.js';
 import { formatDate, formatTime12, formatDurationWithSeconds } from '../utils/format.js';
 
+const DEFAULT_SHIFT_OPTIONS = [
+  'Morning Shift (8:00 AM – 5:00 PM)',
+  'General Shift (9:30 AM – 6:30 PM)',
+  'Evening Shift (1:00 PM – 10:00 PM)',
+  'Night Shift (9:00 PM – 6:00 AM)',
+];
+
+const DEMO_COLLEAGUES = [
+  { id: 'demo-col-1', label: 'Rahul Verma (QA Lead)' },
+  { id: 'demo-col-2', label: 'Karthik Reddy (Backend Engineer)' },
+  { id: 'demo-col-3', label: 'Divya Menon (UI Designer)' },
+];
+
+function getTodayIsoDate() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function formatShiftTitle(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return 'Shift';
+  return /shift$/i.test(raw) ? raw : `${raw} Shift`;
+}
+
+function buildDynamicWeekRoster(assignedShift) {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMon = (day + 6) % 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMon);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+
+  const fmtShort = (d) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+  const fmtFull = (d) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const todayLabel = fmtShort(now);
+
+  const shiftTitle = assignedShift ? formatShiftTitle(assignedShift.name) : 'Not Assigned';
+  const shiftHours = assignedShift ? `${assignedShift.startTime} – ${assignedShift.endTime}` : '--';
+
+  const roster = dayNames.map((name, idx) => {
+    const dt = new Date(monday);
+    dt.setDate(monday.getDate() + idx);
+    const dateStr = fmtShort(dt);
+    const isWeekend = idx >= 5;
+    return {
+      day: name,
+      date: dateStr,
+      isToday: dateStr === todayLabel,
+      shift: isWeekend ? 'Weekly Off' : shiftTitle,
+      hours: isWeekend ? 'Off' : shiftHours,
+      status: isWeekend ? 'Rest Day' : (assignedShift ? 'Assigned' : 'Pending'),
+    };
+  });
+
+  return {
+    roster,
+    weekLabel: `Week of ${fmtShort(monday)} – ${fmtFull(sunday)}`,
+  };
+}
+
 export function Shifts() {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const { todayData, evaluation, nowDate } = useAttendance();
+  const backendMode = hasBackendSession();
+
   const [shiftsData, setShiftsData] = useState(() =>
-    hasBackendSession()
+    backendMode
       ? {
-          current: { name: 'Not Assigned', code: '-', timings: '-', gracePeriod: '-', workLocation: '-' },
+          current: {
+            name: 'Not Assigned',
+            code: '-',
+            timings: '-',
+            breakWindow: '60 mins (Mandatory lunch)',
+            gracePeriod: '-',
+            workLocation: '-',
+            weeklyOff: 'Sat & Sun',
+            nextShiftChange: 'No upcoming shift changes',
+          },
           roster: [],
+          weekLabel: 'Current Weekly Roster',
           swapRequests: [],
         }
-      : INITIAL_SHIFTS
+      : {
+          ...INITIAL_SHIFTS,
+          weekLabel: 'Week of 02 Nov – 08 Nov 2026 (Read-only view matching manager roster)',
+        }
   );
+  const [shiftOptions, setShiftOptions] = useState(DEFAULT_SHIFT_OPTIONS);
+  const [colleagueOptions, setColleagueOptions] = useState(() => (backendMode ? [] : DEMO_COLLEAGUES));
   const [swapDrawerOpen, setSwapDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    const syncShifts = () => {
-      if (!hasBackendSession()) return Promise.resolve();
-      return Promise.all([
-        apiClient.get('/v1/shifts/assignments'),
-        apiClient.get('/v1/shifts')
-      ])
-        .then(([assignRes, shiftsRes]) => {
-          if (!active) return;
-          const assigned = assignRes?.data?.[0]?.shift || shiftsRes?.data?.[0];
-          if (!assigned) {
-            setShiftsData({
-              current: { name: 'Not Assigned', code: '-', timings: '-', gracePeriod: '-', workLocation: '-' },
-              roster: [],
-              swapRequests: [],
-            });
-            return;
-          }
-          setShiftsData((prev) => ({
-            ...prev,
-            current: {
-              ...prev.current,
-              name: `${assigned.name} Shift`,
-              code: assigned.code,
-              timings: `${assigned.startTime} – ${assigned.endTime}`,
-              gracePeriod: `${assigned.graceMinutes} mins`,
-              workLocation: `${assigned.workMode} (Assigned)`
-            }
-          }));
-        })
-        .catch(() => {});
-    };
-
-    syncShifts();
-    const unsub = subscribeLiveSync(['shifts', 'attendance', 'state'], syncShifts);
-    return () => {
-      active = false;
-      unsub();
-    };
-  }, []);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [swapError, setSwapError] = useState('');
 
   // Swap form state
-  const [swapDate, setSwapDate] = useState('2026-11-18');
-  const [swapShift, setSwapShift] = useState('Morning Shift (8:00 AM – 5:00 PM)');
-  const [swapColleague, setSwapColleague] = useState('Rahul Verma (QA Lead)');
+  const [swapDate, setSwapDate] = useState(() => getTodayIsoDate());
+  const [swapShift, setSwapShift] = useState(DEFAULT_SHIFT_OPTIONS[0]);
+  const [swapColleagueId, setSwapColleagueId] = useState(() => (backendMode ? '' : DEMO_COLLEAGUES[0].id));
   const [swapReason, setSwapReason] = useState('');
 
-  const handleSwapSubmit = (e) => {
-    e.preventDefault();
-    if (!swapReason.trim()) {
-      showToast('Please provide a reason for the shift change.');
+  const syncShifts = useCallback(() => {
+    if (!hasBackendSession()) return Promise.resolve();
+    return Promise.all([
+      apiClient.get('/v1/shifts/assignments').catch(() => ({ data: [] })),
+      apiClient.get('/v1/shifts').catch(() => ({ data: [] })),
+      apiClient.get('/v1/shifts/swaps?mine=true').catch(() => ({ data: [] })),
+      apiClient.get('/v1/employees').catch(() => ({ data: [] })),
+    ])
+      .then(([assignRes, shiftsRes, swapsRes, empRes]) => {
+        const shiftsList = Array.isArray(shiftsRes?.data) ? shiftsRes.data : [];
+        const assigned = assignRes?.data?.[0]?.shift || shiftsList[0] || null;
+        const swaps = Array.isArray(swapsRes?.data) ? swapsRes.data : [];
+        const employees = Array.isArray(empRes?.data) ? empRes.data : [];
+
+        if (shiftsList.length > 0) {
+          const dynamicOpts = shiftsList.map((s) => `${formatShiftTitle(s.name)} (${s.startTime} – ${s.endTime})`);
+          setShiftOptions(dynamicOpts);
+          setSwapShift((prev) => (dynamicOpts.includes(prev) ? prev : dynamicOpts[0]));
+        }
+
+        const selfId = String(user?.employeeId || user?.employee_id || '').trim().toLowerCase();
+        const colleagues = employees
+          .filter((emp) => emp && emp.is_active !== 0 && String(emp.id || '').trim().toLowerCase() !== selfId)
+          .map((emp) => ({
+            id: emp.id,
+            label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ''}`,
+          }));
+        setColleagueOptions(colleagues);
+
+        const { roster, weekLabel } = buildDynamicWeekRoster(assigned);
+
+        setShiftsData({
+          current: assigned
+            ? {
+                name: formatShiftTitle(assigned.name),
+                code: assigned.code,
+                timings: `${assigned.startTime} – ${assigned.endTime}`,
+                breakWindow: '60 mins (Mandatory lunch)',
+                gracePeriod: `${assigned.graceMinutes} mins`,
+                workLocation: `${assigned.workMode} (Assigned)`,
+                weeklyOff: 'Sat & Sun',
+                nextShiftChange: 'No upcoming shift changes',
+              }
+            : {
+                name: 'Not Assigned',
+                code: '-',
+                timings: '-',
+                breakWindow: '60 mins (Mandatory lunch)',
+                gracePeriod: '-',
+                workLocation: '-',
+                weeklyOff: 'Sat & Sun',
+                nextShiftChange: 'Contact HR / Manager for shift assignment',
+              },
+          roster,
+          weekLabel,
+          swapRequests: swaps,
+        });
+      })
+      .catch(() => {});
+  }, [user?.employeeId, user?.employee_id]);
+
+  useEffect(() => {
+    syncShifts();
+    const unsub = subscribeLiveSync(['shifts', 'employees', 'attendance', 'state'], syncShifts);
+    return () => {
+      unsub();
+    };
+  }, [syncShifts]);
+
+  const openSwapDrawer = () => {
+    setSwapError('');
+    setSwapDrawerOpen(true);
+  };
+
+  const closeSwapDrawer = () => {
+    if (isSubmitting) return;
+    setSwapError('');
+    setSwapDrawerOpen(false);
+  };
+
+  const handleWithdraw = async (id) => {
+    const target = shiftsData.swapRequests.find((r) => r.id === id);
+    if (!target) return;
+
+    if (hasBackendSession() && String(id).startsWith('SHSW_')) {
+      try {
+        const res = await apiClient.post(`/v1/shifts/swaps/${encodeURIComponent(id)}/withdraw`, {});
+        const updatedRow = res?.data;
+        setShiftsData((prev) => ({
+          ...prev,
+          swapRequests: prev.swapRequests.map((r) =>
+            r.id === id ? (updatedRow || { ...r, status: 'Withdrawn' }) : r
+          ),
+        }));
+        showToast(`Shift change request ${id} withdrawn.`, {
+          undoLabel: 'Undo',
+          onUndo: async () => {
+            try {
+              const restoreRes = await apiClient.post(`/v1/shifts/swaps/${encodeURIComponent(id)}/restore`, {});
+              const restored = restoreRes?.data;
+              setShiftsData((prev) => ({
+                ...prev,
+                swapRequests: prev.swapRequests.map((r) =>
+                  r.id === id ? (restored || { ...r, status: 'Pending' }) : r
+                ),
+              }));
+              showToast(`Restored request ${id}.`);
+            } catch (err) {
+              showToast(err?.message || 'Unable to restore request.');
+            }
+          },
+        });
+      } catch (err) {
+        showToast(err?.message || 'Unable to withdraw shift request.');
+      }
+      return;
+    }
+
+    setShiftsData((prev) => ({
+      ...prev,
+      swapRequests: prev.swapRequests.filter((r) => r.id !== id),
+    }));
+    showToast(`Shift change request ${id} withdrawn.`, {
+      undoLabel: 'Undo',
+      onUndo: () => {
+        setShiftsData((prev) => ({
+          ...prev,
+          swapRequests: [target, ...prev.swapRequests.filter((r) => r.id !== target.id)],
+        }));
+      },
+    });
+  };
+
+  const handleSwapSubmit = async (e) => {
+    e?.preventDefault?.();
+    if (isSubmitting) return;
+    setSwapError('');
+
+    if (!swapDate) {
+      const msg = 'Please select a target date.';
+      setSwapError(msg);
+      showToast(msg);
+      return;
+    }
+    if (!swapShift) {
+      const msg = 'Please select a requested shift timing.';
+      setSwapError(msg);
+      showToast(msg);
+      return;
+    }
+    if (swapReason.trim().length < 3) {
+      const msg = 'Please provide a reason for the shift change (minimum 3 characters).';
+      setSwapError(msg);
+      showToast(msg);
+      return;
+    }
+
+    const selectedColleague = colleagueOptions.find((c) => c.id === swapColleagueId) || null;
+
+    if (hasBackendSession()) {
+      setIsSubmitting(true);
+      try {
+        const res = await apiClient.post('/v1/shifts/swaps', {
+          targetDate: swapDate,
+          requestedShift: swapShift,
+          currentShift: `${shiftsData.current.name} (${shiftsData.current.timings})`,
+          swapWithId: selectedColleague ? selectedColleague.id : null,
+          swapWithName: selectedColleague ? selectedColleague.label : null,
+          reason: swapReason.trim(),
+        });
+        const created = res?.data;
+        if (created) {
+          setShiftsData((prev) => ({
+            ...prev,
+            swapRequests: [created, ...prev.swapRequests.filter((r) => r.id !== created.id)],
+          }));
+        }
+        setSwapDrawerOpen(false);
+        setSwapReason('');
+        setSwapError('');
+        showToast(`Shift swap request ${created?.id || ''} submitted for review.`.trim(), {
+          undoLabel: 'Withdraw',
+          onUndo: () => {
+            if (created?.id) handleWithdraw(created.id);
+          },
+        });
+      } catch (err) {
+        const msg = err?.message || 'Unable to submit shift swap request.';
+        setSwapError(msg);
+        showToast(msg);
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
@@ -99,46 +329,30 @@ export function Shifts() {
       id: `SWP-2026-${String(shiftsData.swapRequests.length + 13).padStart(3, '0')}`,
       date: swapDate,
       requestedShift: swapShift,
-      swapWith: swapColleague || 'None (Schedule change)',
-      reason: swapReason,
+      swapWith: selectedColleague?.label || 'None (Schedule change)',
+      reason: swapReason.trim(),
       status: 'Pending',
-      appliedOn: '2026-11-06'
+      appliedOn: getTodayIsoDate(),
     };
 
-    setShiftsData(prev => ({
+    setShiftsData((prev) => ({
       ...prev,
-      swapRequests: [newReq, ...prev.swapRequests]
+      swapRequests: [newReq, ...prev.swapRequests],
     }));
 
     setSwapDrawerOpen(false);
     setSwapReason('');
+    setSwapError('');
 
     showToast(`Shift swap request ${newReq.id} submitted for review.`, {
       undoLabel: 'Withdraw',
       onUndo: () => {
-        setShiftsData(prev => ({
+        setShiftsData((prev) => ({
           ...prev,
-          swapRequests: prev.swapRequests.filter(r => r.id !== newReq.id)
+          swapRequests: prev.swapRequests.filter((r) => r.id !== newReq.id),
         }));
         showToast(`Withdrew request ${newReq.id}`);
-      }
-    });
-  };
-
-  const handleWithdraw = (id) => {
-    const target = shiftsData.swapRequests.find(r => r.id === id);
-    setShiftsData(prev => ({
-      ...prev,
-      swapRequests: prev.swapRequests.filter(r => r.id !== id)
-    }));
-    showToast(`Shift change request ${id} withdrawn.`, {
-      undoLabel: 'Undo',
-      onUndo: () => {
-        setShiftsData(prev => ({
-          ...prev,
-          swapRequests: [target, ...prev.swapRequests]
-        }));
-      }
+      },
     });
   };
 
@@ -151,7 +365,7 @@ export function Shifts() {
         title="Current Shift Overview"
         subtext="Assigned recurring shift schedule"
         action={
-          <PrimaryButton size="sm" onClick={() => setSwapDrawerOpen(true)}>
+          <PrimaryButton size="sm" onClick={openSwapDrawer}>
             <Repeat className="w-3.5 h-3.5" /> Request Swap / Change
           </PrimaryButton>
         }
@@ -224,11 +438,11 @@ export function Shifts() {
       {/* 2. WEEKLY ROSTER (Section 18) */}
       <Card
         title="Weekly Shift Roster"
-        subtext="Week of 02 Nov – 08 Nov 2026 (Read-only view matching manager roster)"
+        subtext={shiftsData.weekLabel || 'Current Weekly Shift Roster'}
       >
         <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {shiftsData.roster.map((r, idx) => {
-            const isToday = r.date === '06 Nov';
+            const isToday = r.isToday ?? r.date === '06 Nov';
             const isWeekend = r.shift === 'Weekly Off';
 
             return (
@@ -306,8 +520,9 @@ export function Shifts() {
               render: (_, row) => (
                 row.status === 'Pending' ? (
                   <button
+                    type="button"
                     onClick={() => handleWithdraw(row.id)}
-                    className="text-bad hover:underline text-xs"
+                    className="text-bad hover:underline text-xs font-medium cursor-pointer"
                   >
                     Withdraw
                   </button>
@@ -324,23 +539,33 @@ export function Shifts() {
       {/* Request Shift Swap Drawer */}
       <Drawer
         isOpen={swapDrawerOpen}
-        onClose={() => setSwapDrawerOpen(false)}
+        onClose={closeSwapDrawer}
         title="Request Shift Swap or Change"
         footer={
           <div className="flex gap-2">
-            <SecondaryButton onClick={() => setSwapDrawerOpen(false)}>
+            <SecondaryButton type="button" onClick={closeSwapDrawer} disabled={isSubmitting}>
               Cancel
             </SecondaryButton>
-            <PrimaryButton onClick={handleSwapSubmit}>
-              Submit Request
+            <PrimaryButton type="submit" form="shift-swap-form" disabled={isSubmitting}>
+              {isSubmitting ? 'Submitting...' : 'Submit Request'}
             </PrimaryButton>
           </div>
         }
       >
-        <form onSubmit={handleSwapSubmit} className="space-y-4 text-[13px]">
+        <form id="shift-swap-form" noValidate onSubmit={handleSwapSubmit} className="space-y-4 text-[13px]">
           <p className="text-muted leading-relaxed">
-            Request an alternate shift timing or propose a mutual swap with an engineering colleague.
+            Request an alternate shift timing or propose a mutual swap with a team colleague.
           </p>
+
+          {swapError && (
+            <div
+              role="alert"
+              className="p-3 rounded-tpl bg-bad/10 border border-bad/40 text-bad text-xs flex items-center gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{swapError}</span>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium text-muted mb-1">Target Date *</label>
@@ -348,7 +573,10 @@ export function Shifts() {
               type="date"
               required
               value={swapDate}
-              onChange={(e) => setSwapDate(e.target.value)}
+              onChange={(e) => {
+                setSwapDate(e.target.value);
+                if (swapError) setSwapError('');
+              }}
               className="w-full bg-surface2 border border-line rounded-tpl px-3 py-2 text-ink text-sm focus:border-accent focus:outline-none"
             />
           </div>
@@ -357,12 +585,17 @@ export function Shifts() {
             <label className="block text-xs font-medium text-muted mb-1">Requested Timing *</label>
             <select
               value={swapShift}
-              onChange={(e) => setSwapShift(e.target.value)}
+              onChange={(e) => {
+                setSwapShift(e.target.value);
+                if (swapError) setSwapError('');
+              }}
               className="w-full bg-surface2 border border-line rounded-tpl px-3 py-2 text-ink text-sm focus:border-accent focus:outline-none"
             >
-              <option value="Morning Shift (8:00 AM – 5:00 PM)">Morning Shift (8:00 AM – 5:00 PM)</option>
-              <option value="Evening Shift (1:00 PM – 10:00 PM)">Evening Shift (1:00 PM – 10:00 PM)</option>
-              <option value="Night Shift (9:00 PM – 6:00 AM)">Night Shift (9:00 PM – 6:00 AM)</option>
+              {shiftOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -371,14 +604,16 @@ export function Shifts() {
               Swap With Colleague (Optional)
             </label>
             <select
-              value={swapColleague}
-              onChange={(e) => setSwapColleague(e.target.value)}
+              value={swapColleagueId}
+              onChange={(e) => setSwapColleagueId(e.target.value)}
               className="w-full bg-surface2 border border-line rounded-tpl px-3 py-2 text-ink text-sm focus:border-accent focus:outline-none"
             >
               <option value="">None (Individual schedule change)</option>
-              <option value="Rahul Verma (QA Lead)">Rahul Verma (QA Lead)</option>
-              <option value="Karthik Reddy (Backend Engineer)">Karthik Reddy (Backend Engineer)</option>
-              <option value="Divya Menon (UI Designer)">Divya Menon (UI Designer)</option>
+              {colleagueOptions.map((col) => (
+                <option key={col.id} value={col.id}>
+                  {col.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -390,14 +625,19 @@ export function Shifts() {
               required
               rows={3}
               value={swapReason}
-              onChange={(e) => setSwapReason(e.target.value)}
+              onChange={(e) => {
+                setSwapReason(e.target.value);
+                if (swapError) setSwapError('');
+              }}
               placeholder="State reason for shifting schedule..."
               className="w-full bg-surface2 border border-line rounded-tpl px-3 py-2 text-ink text-sm focus:border-accent focus:outline-none"
             />
           </div>
 
           <div className="p-3 rounded-tpl bg-surface2/40 border border-line text-xs text-muted">
-            ℹ️ Requires confirmation by colleague and final authorization from Priya Nair.
+            {hasBackendSession()
+              ? 'ℹ️ Requires confirmation by colleague (if selected) and approval from your Reporting Manager / HR.'
+              : 'ℹ️ Requires confirmation by colleague and final authorization from Priya Nair.'}
           </div>
         </form>
       </Drawer>

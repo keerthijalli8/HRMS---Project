@@ -122,29 +122,34 @@ const PANEL_CLASS = `
 const PRIMARY_BUTTON = `
   inline-flex items-center justify-center
   gap-1.5 rounded-lg bg-accent
-  px-3 py-1.5 text-[12px]
+  px-3.5 py-2 text-[12px]
   font-body font-medium text-on-accent
+  shadow-sm cursor-pointer
   transition hover:brightness-105
+  active:scale-[0.98]
   disabled:opacity-50
 `;
 
 const SECONDARY_BUTTON = `
   inline-flex items-center justify-center
   gap-1.5 rounded-lg
-  border border-white/10
-  bg-white/[0.04]
-  px-3 py-1.5 text-[12px]
+  border border-line
+  bg-surface2
+  px-3.5 py-2 text-[12px]
   font-body font-medium text-ink
+  shadow-sm cursor-pointer
   transition
-  hover:border-[#6ee7d04d]
-  hover:bg-white/[0.07]
+  hover:border-accent/60
+  hover:bg-surface
+  active:scale-[0.98]
+  disabled:opacity-50
 `;
 
 const SMALL_ACTION = `
   inline-flex items-center justify-center
   gap-1 rounded-md px-2.5 py-1
   text-[11px] font-body font-medium
-  transition disabled:opacity-50
+  cursor-pointer transition disabled:opacity-50
 `;
 
 const SECTION_HEADING = `
@@ -498,10 +503,11 @@ const CardHeader = ({
         onClick={onAction}
         className="
           inline-flex shrink-0 items-center
-          gap-1 rounded-md py-0.5
+          gap-1 rounded-lg border border-line
+          bg-surface2 px-2.5 py-1
           font-body text-[11px] font-medium
-          text-accent transition
-          hover:underline
+          text-accent shadow-sm cursor-pointer
+          transition hover:border-accent/60 hover:bg-surface
         "
       >
         {actionLabel}
@@ -574,11 +580,11 @@ const TeamLeadDashboard = () => {
     triggerToast = () => {}
   } = contextData;
 
-  const activeTeamMembers = (backend || teamMembers.length > 0) ? teamMembers : DUMMY_TEAM_MEMBERS;
-  const activeApprovals = (backend || approvals.length > 0) ? approvals : DUMMY_APPROVALS;
-  const activeTasks = (backend || tasks.length > 0) ? tasks : DUMMY_TASKS;
-  const activeProjects = (backend || projects.length > 0) ? projects : DUMMY_PROJECTS;
-  const activeActivities = (backend || recentActivities.length > 0) ? recentActivities : DUMMY_ACTIVITIES;
+  const activeTeamMembers = backend ? teamMembers : (teamMembers.length > 0 ? teamMembers : DUMMY_TEAM_MEMBERS);
+  const activeApprovals = backend ? approvals : (approvals.length > 0 ? approvals : DUMMY_APPROVALS);
+  const activeTasks = backend ? tasks : (tasks.length > 0 ? tasks : DUMMY_TASKS);
+  const activeProjects = backend ? projects : (projects.length > 0 ? projects : DUMMY_PROJECTS);
+  const activeActivities = backend ? recentActivities : (recentActivities.length > 0 ? recentActivities : DUMMY_ACTIVITIES);
 
   const [directDecision, setDirectDecision] =
     useState(null);
@@ -983,6 +989,7 @@ const TeamLeadDashboard = () => {
   // ==========================================================
 
   const upcomingBirthdays = useMemo(() => {
+    if (backend) return [];
     const birthdays =
       upcomingBirthdaysAndHolidays.birthdays || [
         { name: 'Rahul Sharma', designation: 'Frontend Developer', date: 'Dec 12' },
@@ -997,7 +1004,7 @@ const TeamLeadDashboard = () => {
         ) || true
       )
       .slice(0, 2);
-  }, [activeTeamMembers]);
+  }, [backend, activeTeamMembers]);
 
   const [holidaySyncTick, setHolidaySyncTick] = useState(0);
 
@@ -1024,9 +1031,11 @@ const TeamLeadDashboard = () => {
             date: String(a.postedAt || '').slice(0, 10) || today,
           }))
       : [];
-    const fallbackHolidays = upcomingBirthdaysAndHolidays.holidays || [
-      { name: 'Christmas', type: 'Public Holiday', date: '2026-12-25' }
-    ];
+    const fallbackHolidays = backend
+      ? []
+      : (upcomingBirthdaysAndHolidays.holidays || [
+          { name: 'Christmas', type: 'Public Holiday', date: '2026-12-25' }
+        ]);
     const combined = [
       ...(Array.isArray(serverHolidays) ? serverHolidays : []),
       ...announcementHolidays,
@@ -1231,13 +1240,13 @@ const TeamLeadDashboard = () => {
   const attendanceBreakdown = [
     {
       label: 'In Office',
-      value: inOfficeCount || 2,
+      value: backend ? inOfficeCount : (inOfficeCount || 2),
       color: 'bg-good'
     },
 
     {
       label: 'Remote WFH',
-      value: remoteCount || 1,
+      value: backend ? remoteCount : (remoteCount || 1),
       color: 'bg-info'
     },
 
@@ -1255,7 +1264,7 @@ const TeamLeadDashboard = () => {
 
     {
       label: 'On Leave',
-      value: onLeaveCount || 1,
+      value: backend ? onLeaveCount : (onLeaveCount || 1),
       color: 'bg-accent2'
     },
 
@@ -1457,11 +1466,13 @@ const TeamLeadDashboard = () => {
             }
             className="
               w-full min-w-0 text-left
-              rounded-xl border border-white/10
-              bg-white/[0.03] p-3.5
+              rounded-xl border border-line
+              bg-surface2/70 p-3.5
+              shadow-sm cursor-pointer
               transition
-              hover:border-[#6ee7d04d]
-              hover:bg-white/[0.05]
+              hover:border-accent/60
+              hover:bg-surface2
+              active:scale-[0.99]
             "
           >
             <div className="flex items-center gap-2">
@@ -1503,7 +1514,7 @@ const TeamLeadDashboard = () => {
 
               <div className="
                 min-w-0 border-l
-                border-white/10 pl-3
+                border-line pl-3
               ">
                 <p
                   className={`${METRIC_NUMBER} text-good`}
@@ -1685,7 +1696,7 @@ const TeamLeadDashboard = () => {
                 <div>
                   <div className={`${METRIC_NUMBER} text-good`}>
                     {attendancePercentage === '—'
-                      ? '75.0%'
+                      ? (backend ? '0.0%' : '75.0%')
                       : `${attendancePercentage}%`}
                   </div>
 
@@ -1698,7 +1709,7 @@ const TeamLeadDashboard = () => {
                   font-data text-[11px]
                   font-bold text-muted tabular-nums
                 ">
-                  3/4 Present
+                  {presentToday}/{totalMembers} Present
                 </span>
               </div>
 
@@ -1760,7 +1771,7 @@ const TeamLeadDashboard = () => {
           <section className={PANEL_CLASS}>
             <CardHeader
               title="Pending Approvals"
-              subtitle={`${pendingApprovalsCount || activeApprovals.length} requests awaiting action`}
+              subtitle={`${pendingApprovalsCount} requests awaiting action`}
               actionLabel="View All"
               onAction={() =>
                 navigate('/team-lead/approvals')
@@ -1769,7 +1780,13 @@ const TeamLeadDashboard = () => {
 
             <div className="mt-1.5 flex flex-1 flex-col">
               <div className="divide-y divide-line/50">
-                {(pendingApprovals.length ? pendingApprovals : activeApprovals).slice(0, 3).map(approval => (
+                {pendingApprovals.length === 0 ? (
+                  <EmptyState
+                    icon={CheckCircle}
+                    message="All caught up — no pending team approvals."
+                  />
+                ) : (
+                  pendingApprovals.slice(0, 3).map(approval => (
                   <div
                     key={approval.id}
                     className="space-y-2 py-2.5"
@@ -1812,10 +1829,7 @@ const TeamLeadDashboard = () => {
                             action: 'approved'
                           })
                         }
-                        className={`${SMALL_ACTION} text-accent hover:brightness-110`}
-                        style={{
-                          backgroundColor: 'rgba(110,231,208,0.15)'
-                        }}
+                        className={`${SMALL_ACTION} border border-good/30 bg-good/15 text-good hover:bg-good/25`}
                       >
                         <CheckCircle size={12} />
                         Approve
@@ -1830,16 +1844,14 @@ const TeamLeadDashboard = () => {
                             action: 'rejected'
                           })
                         }
-                        className={`${SMALL_ACTION} border text-bad hover:bg-white/[0.04]`}
-                        style={{
-                          borderColor: 'rgba(253,164,175,0.20)'
-                        }}
+                        className={`${SMALL_ACTION} border border-bad/30 bg-bad/10 text-bad hover:bg-bad/20`}
                       >
                         Reject
                       </button>
                     </div>
                   </div>
-                ))}
+                ))
+                )}
               </div>
             </div>
           </section>
@@ -1860,15 +1872,30 @@ const TeamLeadDashboard = () => {
               mt-2 flex flex-1 flex-col
               justify-center min-w-0
             ">
-              <SparkLineChart
-                data={[80, 85, 90, 75, 88, 92, 85]}
-                labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}
-                height={145}
-                minVal={0}
-                maxVal={100}
-                title="Recorded Attendance"
-                unit="%"
-              />
+              {backend && weeklyAttendance.length === 0 ? (
+                <EmptyState
+                  icon={TrendingUp}
+                  message="No attendance trend records logged in the last 7 days."
+                />
+              ) : (
+                <SparkLineChart
+                  data={
+                    weeklyAttendance.length
+                      ? weeklyAttendance.map((d) => d.percentage)
+                      : [80, 85, 90, 75, 88, 92, 85]
+                  }
+                  labels={
+                    weeklyAttendance.length
+                      ? weeklyAttendance.map((d) => d.label)
+                      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                  }
+                  height={145}
+                  minVal={0}
+                  maxVal={100}
+                  title="Recorded Attendance"
+                  unit="%"
+                />
+              )}
             </div>
           </section>
 
@@ -1886,7 +1913,13 @@ const TeamLeadDashboard = () => {
 
             <div className="mt-1 flex flex-1 flex-col">
               <div className="divide-y divide-line/50">
-                {activeTeamMembers.slice(0, 3).map(member => (
+                {attendanceMembers.length === 0 ? (
+                  <EmptyState
+                    icon={Users}
+                    message="No team members assigned yet."
+                  />
+                ) : (
+                  attendanceMembers.slice(0, 3).map(member => (
                   <button
                     type="button"
                     key={getMemberId(member)}
@@ -1896,8 +1929,8 @@ const TeamLeadDashboard = () => {
                     className="
                       flex w-full flex-wrap
                       items-center justify-between
-                      gap-2 py-2.5 text-left
-                      transition hover:bg-white/[0.03]
+                      gap-2 py-2.5 px-1.5 rounded-lg text-left
+                      cursor-pointer transition hover:bg-surface2/70
                     "
                   >
                     <div className="
@@ -1929,17 +1962,11 @@ const TeamLeadDashboard = () => {
                     </div>
 
                     <div className="shrink-0">
-                      <span className="
-                        rounded-md bg-good/10
-                        px-2 py-1
-                        font-body text-[10px]
-                        font-medium text-good
-                      ">
-                        Present
-                      </span>
+                      <StatusBadge status={member.attendanceStatus} />
                     </div>
                   </button>
-                ))}
+                ))
+                )}
               </div>
             </div>
           </section>

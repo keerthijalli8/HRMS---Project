@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { formatDateLong, formatDate } from '../utils/format.js';
+import { getCurrentLocation } from '../services/geoLocation.js';
 
 const DEFAULT_LOCATION = "Hyderabad, Telangana";
 const CACHE_KEY = "hrms_location";
@@ -33,79 +34,31 @@ export const LiveClock = ({ className = "" }) => {
     return () => clearInterval(timer);
   }, []);
 
-  // 2. Browser Geolocation & Reverse Geocoding
+  // 2. Shared Unified GPS & Reverse Geocoding
   useEffect(() => {
     let isMounted = true;
-    const controller = new AbortController();
 
-    const fetchLocation = async (lat, lon) => {
-      try {
-        const res = await fetch(
-          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`,
-          { signal: controller.signal }
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const city = data.city || data.locality || "";
-          const state = data.principalSubdivision || "";
-          let locStr = DEFAULT_LOCATION;
-          if (city && state) {
-            locStr = `${city}, ${state}`;
-          } else if (city || state) {
-            locStr = city || state;
-          }
-
-          if (isMounted) {
-            setLocation(locStr);
-          }
-
-          try {
-            localStorage.setItem(
-              CACHE_KEY,
-              JSON.stringify({ location: locStr, timestamp: Date.now() })
-            );
-            window.dispatchEvent(new Event("hrms-location-updated"));
-          } catch (e) {}
-        } else {
-          if (isMounted) {
-            setLocation((prev) => (prev === "Detecting location…" ? DEFAULT_LOCATION : prev));
-          }
-        }
-      } catch (err) {
-        if (isMounted && err.name !== 'AbortError') {
+    getCurrentLocation({ timeoutMs: 8000 })
+      .then((loc) => {
+        if (!isMounted) return;
+        const locStr = loc?.areaCity || loc?.label || DEFAULT_LOCATION;
+        setLocation(locStr);
+        try {
+          localStorage.setItem(
+            CACHE_KEY,
+            JSON.stringify({ location: locStr, timestamp: Date.now() })
+          );
+          window.dispatchEvent(new Event("hrms-location-updated"));
+        } catch (e) {}
+      })
+      .catch(() => {
+        if (isMounted) {
           setLocation((prev) => (prev === "Detecting location…" ? DEFAULT_LOCATION : prev));
         }
-      }
-    };
-
-    try {
-      if (typeof navigator !== "undefined" && "geolocation" in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            if (!isMounted) return;
-            fetchLocation(position.coords.latitude, position.coords.longitude);
-          },
-          (geoErr) => {
-            if (!isMounted) return;
-            // Blocked, timed out, or unavailable: fallback to DEFAULT_LOCATION with no error UI
-            setLocation((prev) => (prev === "Detecting location…" ? DEFAULT_LOCATION : prev));
-          },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
-        );
-      } else {
-        if (isMounted) {
-          setLocation(DEFAULT_LOCATION);
-        }
-      }
-    } catch (err) {
-      if (isMounted) {
-        setLocation(DEFAULT_LOCATION);
-      }
-    }
+      });
 
     return () => {
       isMounted = false;
-      controller.abort();
     };
   }, []);
 

@@ -8,16 +8,18 @@ import Progress from '../components/Progress';
 import Tag from '../components/Tag';
 import Avatar from '../components/Avatar';
 import { Download, FileText, Check, Calendar, TrendingUp, BarChart2 } from 'lucide-react';
+import { hasBackendSession } from '../../../api/index.js';
 
 export default function Reports({
-  reportData,
-  employees,
+  reportData = {},
+  employees = [],
   onExportCsv,
   onExportPdf,
   onTriggerToast,
 }) {
+  const backend = hasBackendSession();
   const [dateRange, setDateRange] = useState('this-month');
-  const [scheduledReports, setScheduledReports] = useState(reportData.scheduledReports);
+  const [scheduledReports, setScheduledReports] = useState(reportData?.scheduledReports || []);
 
   const rangeTabs = [
     { id: 'this-month', label: 'This Month' },
@@ -41,14 +43,14 @@ export default function Reports({
   };
 
   // Segments for leave type split
-  const leaveSplitSegments = reportData.leaveTypeSplit.map((s) => ({
+  const leaveSplitSegments = (reportData?.leaveTypeSplit || []).map((s) => ({
     label: s.type,
     value: s.pct,
     color: s.color,
   }));
 
   // Segments for rating distribution
-  const ratingSegments = reportData.ratingDistribution.map((r) => ({
+  const ratingSegments = (reportData?.ratingDistribution || []).map((r) => ({
     label: r.label,
     value: r.pct,
     color: r.pct > 50 ? 'var(--good)' : r.pct > 15 ? 'var(--accent)' : 'var(--warn)',
@@ -79,9 +81,9 @@ export default function Reports({
               Monthly Attendance % Trend
             </span>
             <LineChart
-              data={reportData.attendanceTrend.map((d) => ({ day: d.month, rate: d.rate }))}
+              data={(reportData?.attendanceTrend || []).map((d) => ({ day: d.month, rate: d.rate }))}
               height={140}
-              yMin={90}
+              yMin={backend ? 0 : 90}
               yMax={100}
               unit="%"
               ariaLabel="Monthly attendance percentage trend"
@@ -92,12 +94,12 @@ export default function Reports({
           <div className="flex flex-col gap-1.5 pt-3 border-t border-line/40">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                Late Arrivals by Weekday (Nov 2026)
+                Late Arrivals by Weekday
               </span>
-              <span className="text-[11px] text-muted">Peak: Mondays (8 instances)</span>
+              {!backend && <span className="text-[11px] text-muted">Peak: Mondays (8 instances)</span>}
             </div>
             <BarChart
-              data={(reportData.lateArrivalsByDay || []).map((d) => ({
+              data={(reportData?.lateArrivalsByDay || []).map((d) => ({
                 label: d.label || d.day,
                 value: d.value ?? d.count,
               }))}
@@ -113,7 +115,11 @@ export default function Reports({
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
               Leave Type Utilization Split
             </span>
-            <SegBar segments={leaveSplitSegments} height={14} showLegend={true} />
+            {leaveSplitSegments.length > 0 ? (
+              <SegBar segments={leaveSplitSegments} height={14} showLegend={true} />
+            ) : (
+              <span className="text-[12px] text-muted italic">No leave data recorded yet.</span>
+            )}
           </div>
 
           {/* Shift Coverage Chart */}
@@ -122,20 +128,29 @@ export default function Reports({
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                 Weekly Shift Coverage & Headcount Fulfillment
               </span>
-              <span className="text-[11px] font-mono text-good font-bold">98.4% target met</span>
+              <span className="text-[11px] font-mono text-good font-bold">
+                {employees.length} active staff
+              </span>
             </div>
             <BarChart
-              data={[
-                { label: 'Mon', value: 24 },
-                { label: 'Tue', value: 24 },
-                { label: 'Wed', value: 23 },
-                { label: 'Thu', value: 24 },
-                { label: 'Fri', value: 24 },
-                { label: 'Sat', value: 6 },
-                { label: 'Sun', value: 5 },
-              ]}
+              data={
+                backend
+                  ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => ({
+                      label: d,
+                      value: employees.filter((e) => e.status === 'in-office' || e.status === 'remote').length,
+                    }))
+                  : [
+                      { label: 'Mon', value: 24 },
+                      { label: 'Tue', value: 24 },
+                      { label: 'Wed', value: 23 },
+                      { label: 'Thu', value: 24 },
+                      { label: 'Fri', value: 24 },
+                      { label: 'Sat', value: 6 },
+                      { label: 'Sun', value: 5 },
+                    ]
+              }
               height={135}
-              maxVal={25}
+              maxVal={Math.max(employees.length, 10)}
               barColor="var(--accent)"
               ariaLabel="Weekly shift coverage headcount fulfillment"
             />
@@ -205,11 +220,15 @@ export default function Reports({
           <div className="flex flex-col gap-2 pt-3 border-t border-line/40">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                Q3 Appraisal Rating Distribution
+                Appraisal Rating Distribution
               </span>
-              <span className="text-[11px] font-mono text-muted">24 Total Appraisals</span>
+              <span className="text-[11px] font-mono text-muted">{employees.length} Team Members</span>
             </div>
-            <SegBar segments={ratingSegments} height={14} showLegend={true} />
+            {ratingSegments.length > 0 ? (
+              <SegBar segments={ratingSegments} height={14} showLegend={true} />
+            ) : (
+              <span className="text-[12px] text-muted italic">No appraisal ratings recorded yet.</span>
+            )}
           </div>
 
           {/* Task Throughput & Task Completion Chart */}
@@ -218,18 +237,24 @@ export default function Reports({
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                 Task Completion Rate & Throughput
               </span>
-              <span className="text-[11px] text-good font-mono font-semibold">+18% sprint velocity · 94% completed</span>
+              {!backend && (
+                <span className="text-[11px] text-good font-mono font-semibold">+18% sprint velocity · 94% completed</span>
+              )}
             </div>
             <LineChart
-              data={[
-                { day: 'Sprint 40', rate: 88 },
-                { day: 'Sprint 41', rate: 91 },
-                { day: 'Sprint 42', rate: 89 },
-                { day: 'Sprint 43', rate: 95 },
-                { day: 'Sprint 44', rate: 94 },
-              ]}
+              data={
+                backend
+                  ? (reportData?.taskThroughput || [])
+                  : [
+                      { day: 'Sprint 40', rate: 88 },
+                      { day: 'Sprint 41', rate: 91 },
+                      { day: 'Sprint 42', rate: 89 },
+                      { day: 'Sprint 43', rate: 95 },
+                      { day: 'Sprint 44', rate: 94 },
+                    ]
+              }
               height={110}
-              yMin={80}
+              yMin={backend ? 0 : 80}
               yMax={100}
               unit="%"
               ariaLabel="Sprint task completion rate trend"

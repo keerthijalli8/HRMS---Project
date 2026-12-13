@@ -13,25 +13,38 @@ import { useManagerProfile } from '../context/ManagerProfileContext';
 import { useAttendance } from '../context/AttendanceContext';
 import { formatLiveTimer } from '../utils/attendanceEngine';
 import { getAllTeamsWithStats } from '../data/teams';
+import { hasBackendSession } from '../../../api/index.js';
 
 export default function Overview({
-  kpis,
-  pendingRequests,
+  kpis = {},
+  tasksOverdueCount = 0,
+  pendingRequests = [],
   approvedRequests = [],
   onApprove,
   onReject,
   onNavigate,
   onSelectEmployee,
-  employees,
-  attendanceTrend,
+  employees = [],
+  attendanceTrend = [],
   onPingEmployee,
 }) {
+  const backend = hasBackendSession();
   const [inboxTab, setInboxTab] = useState('all');
   const [trendRange, setTrendRange] = useState('30D');
 
   const { user, settings } = useManagerProfile();
   const { today, isCheckedIn, isCheckedOut, evaluatedToday, liveNetMs } = useAttendance();
-  const managerDisplayName = user?.preferredName || user?.name?.split(' ')?.[0] || 'Lokesh';
+  const managerDisplayName = user?.preferredName || user?.name?.split(' ')?.[0] || 'Manager';
+
+  const todayFormatted = useMemo(() => {
+    return new Date().toLocaleDateString('en-IN', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Kolkata',
+    });
+  }, []);
 
   // Live ticking clock
   const [currentTime, setCurrentTime] = useState(() => {
@@ -47,25 +60,31 @@ export default function Overview({
     return () => clearInterval(timer);
   }, []);
 
-  const trendDataMap = {
-    '7D': [
-      { day: '31 Oct', rate: 93.2 },
-      { day: '2 Nov', rate: 95.0 },
-      { day: '3 Nov', rate: 94.8 },
-      { day: '4 Nov', rate: 92.5 },
-      { day: '5 Nov', rate: 94.2 },
-      { day: '6 Nov', rate: 94.6 },
-    ],
-    '30D': attendanceTrend,
-    '90D': [
-      { day: 'Aug', rate: 92.0 },
-      { day: 'Sep W1', rate: 91.5 },
-      { day: 'Sep W3', rate: 93.8 },
-      { day: 'Oct W1', rate: 93.5 },
-      { day: 'Oct W3', rate: 95.5 },
-      { day: 'Nov W1', rate: 94.6 },
-    ],
-  };
+  const trendDataMap = backend
+    ? {
+        '7D': attendanceTrend,
+        '30D': attendanceTrend,
+        '90D': attendanceTrend,
+      }
+    : {
+        '7D': [
+          { day: '31 Oct', rate: 93.2 },
+          { day: '2 Nov', rate: 95.0 },
+          { day: '3 Nov', rate: 94.8 },
+          { day: '4 Nov', rate: 92.5 },
+          { day: '5 Nov', rate: 94.2 },
+          { day: '6 Nov', rate: 94.6 },
+        ],
+        '30D': attendanceTrend,
+        '90D': [
+          { day: 'Aug', rate: 92.0 },
+          { day: 'Sep W1', rate: 91.5 },
+          { day: 'Sep W3', rate: 93.8 },
+          { day: 'Oct W1', rate: 93.5 },
+          { day: 'Oct W3', rate: 95.5 },
+          { day: 'Nov W1', rate: 94.6 },
+        ],
+      };
 
   const activeTrendData = trendDataMap[trendRange] || attendanceTrend;
 
@@ -145,7 +164,7 @@ export default function Overview({
           <div className="flex flex-col gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted font-mono flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              Friday, 6 Nov 2026 · {currentTime} IST
+              {todayFormatted} · {currentTime} IST
             </span>
 
             <h2
@@ -208,36 +227,36 @@ export default function Overview({
         <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
           <Kpi
             label="Total employees"
-            value={kpis.totalEmployees.value}
-            delta={kpis.totalEmployees.delta}
+            value={kpis?.totalEmployees?.value ?? employees.length}
+            delta={kpis?.totalEmployees?.delta || `${employees.length} in directory`}
             onClick={() => onNavigate('team')}
           />
           <Kpi
             label="Present today"
-            value={kpis.presentToday.value}
-            delta={kpis.presentToday.delta}
+            value={kpis?.presentToday?.value ?? (inOfficeCount + remoteCount)}
+            delta={kpis?.presentToday?.delta || `${inOfficeCount} in office · ${remoteCount} remote`}
             deltaType="good"
             onClick={() => onNavigate('attendance')}
           />
           <Kpi
             label="Not punched"
-            value={kpis.notPunched.value}
-            delta={kpis.notPunched.delta}
+            value={kpis?.notPunched?.value ?? notPunchedCount}
+            delta={kpis?.notPunched?.delta || 'Requires punch follow-up'}
             deltaType="bad"
             onClick={() => onNavigate('attendance')}
           />
           <Kpi
             label="On leave"
-            value={kpis.onLeave.value}
-            delta={kpis.onLeave.delta}
+            value={kpis?.onLeave?.value ?? onLeaveCount}
+            delta={kpis?.onLeave?.delta || `${onLeaveCount} on leave`}
             deltaType="warn"
             onClick={() => onNavigate('leave')}
           />
           <Kpi
             label="Tasks overdue"
-            value={4}
-            delta="4 delayed tickets"
-            deltaType="bad"
+            value={tasksOverdueCount}
+            delta={tasksOverdueCount === 1 ? '1 delayed task' : `${tasksOverdueCount} delayed tasks`}
+            deltaType={tasksOverdueCount > 0 ? 'bad' : 'good'}
             onClick={() => onNavigate('tasks')}
           />
           <Kpi
@@ -248,8 +267,8 @@ export default function Overview({
           />
           <Kpi
             label="Avg hours"
-            value={kpis.avgHours.value}
-            delta={kpis.avgHours.delta}
+            value={kpis?.avgHours?.value ?? '0h 00m'}
+            delta={kpis?.avgHours?.delta || 'Live attendance avg'}
             deltaType="good"
           />
         </div>
@@ -377,10 +396,20 @@ export default function Overview({
           />
         }
       >
-        <LineChart data={activeTrendData} height={150} yMin={88} yMax={100} unit="%" />
+        <LineChart
+          data={activeTrendData}
+          height={150}
+          yMin={backend ? 0 : 88}
+          yMax={100}
+          unit="%"
+        />
         <div className="flex items-center justify-between text-[11px] text-muted pt-1 border-t border-line/40">
-          <span>Weekly Target: 92.0%</span>
-          <span className="text-good font-semibold font-mono">Current: 94.6% (+2.6% above goal)</span>
+          <span>Target: 92.0%</span>
+          <span className="text-good font-semibold font-mono">
+            {backend
+              ? `Current: ${employees.length > 0 ? Math.round(((inOfficeCount + remoteCount) / employees.length) * 1000) / 10 : 0}% (${inOfficeCount + remoteCount}/${employees.length} active)`
+              : 'Current: 94.6% (+2.6% above goal)'}
+          </span>
         </div>
       </Card>
 
@@ -388,12 +417,12 @@ export default function Overview({
       <Card
         dataW="comp"
         title="Teams, Pods & Status"
-        subtitle="Live capacity across 6 functional teams · Click team to view details"
+        subtitle={`Live capacity across ${allTeams.length} functional ${allTeams.length === 1 ? 'team' : 'teams'} · Click team to view details`}
         headerAction={
           <div className="flex items-center gap-2">
             <Tabs
               tabs={[
-                { id: 'pods', label: 'Teams (6)' },
+                { id: 'pods', label: `Teams (${allTeams.length})` },
                 {
                   id: 'attention',
                   label: 'Alerts',

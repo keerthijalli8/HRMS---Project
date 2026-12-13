@@ -1,5 +1,5 @@
 // Teams and Pods configuration for HRMS Manager Dashboard
-// Engineering Manager: Lokesh Kumar (24-person team across 6 functional pods)
+import { hasBackendSession } from '../../../api/index.js';
 
 export const teamsData = [
   {
@@ -130,16 +130,7 @@ export const teamsData = [
   },
 ];
 
-/**
- * Computes rich team stats given live employees list
- */
-export function getTeamWithMembers(teamId, allEmployees = []) {
-  const team = teamsData.find((t) => t.id === teamId);
-  if (!team) return null;
-
-  const members = allEmployees.filter((emp) => team.memberIds.includes(emp.id));
-
-  // Compute live presence metrics
+function buildTeamStats(team, members) {
   const total = members.length;
   const inOffice = members.filter((m) => m.status === 'in-office').length;
   const remote = members.filter((m) => m.status === 'remote').length;
@@ -147,11 +138,9 @@ export function getTeamWithMembers(teamId, allEmployees = []) {
   const notPunched = members.filter((m) => m.status === 'not-punched').length;
   const activeCount = inOffice + remote;
 
-  // Average goals progress
   const totalGoals = members.reduce((acc, m) => acc + (m.goalsProgress || 0), 0);
   const avgGoals = total > 0 ? Math.round(totalGoals / total) : 0;
 
-  // Average hours worked today
   const workedMembers = members.filter((m) => m.hoursDecimal > 0);
   const totalHours = workedMembers.reduce((acc, m) => acc + m.hoursDecimal, 0);
   const avgHoursNum = workedMembers.length > 0 ? totalHours / workedMembers.length : 0;
@@ -174,10 +163,60 @@ export function getTeamWithMembers(teamId, allEmployees = []) {
   };
 }
 
+function buildDynamicTeams(allEmployees = []) {
+  const deptMap = new Map();
+  allEmployees.forEach((emp) => {
+    const dept = String(emp.department || 'General').trim() || 'General';
+    if (!deptMap.has(dept)) deptMap.set(dept, []);
+    deptMap.get(dept).push(emp);
+  });
+
+  return Array.from(deptMap.entries()).map(([dept, members]) => {
+    const slug = dept.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'general';
+    const lead =
+      members.find((m) => m.orgRole === 'Team Lead' || /lead|manager|head/i.test(m.role || '')) ||
+      members[0];
+    const locations = Array.from(new Set(members.map((m) => m.location).filter(Boolean)));
+    const team = {
+      id: `team-${slug}`,
+      name: dept,
+      shortName: dept,
+      icon: 'Users',
+      department: dept,
+      location: locations[0] || 'HQ',
+      leadId: lead?.id || '',
+      leadName: lead?.name || 'Unassigned',
+      leadRole: lead?.role || 'Lead',
+      description: `${dept} team directory and daily attendance overview.`,
+      activeProjects: [],
+      memberIds: members.map((m) => m.id),
+    };
+    return buildTeamStats(team, members);
+  });
+}
+
+/**
+ * Computes rich team stats given live employees list
+ */
+export function getTeamWithMembers(teamId, allEmployees = []) {
+  if (hasBackendSession()) {
+    return buildDynamicTeams(allEmployees).find((t) => t.id === teamId) || null;
+  }
+
+  const team = teamsData.find((t) => t.id === teamId);
+  if (!team) return null;
+
+  const members = allEmployees.filter((emp) => team.memberIds.includes(emp.id));
+  return buildTeamStats(team, members);
+}
+
 /**
  * Returns all teams with calculated stats
  */
 export function getAllTeamsWithStats(allEmployees = []) {
+  if (hasBackendSession()) {
+    return buildDynamicTeams(allEmployees);
+  }
   return teamsData.map((team) => getTeamWithMembers(team.id, allEmployees));
 }
 

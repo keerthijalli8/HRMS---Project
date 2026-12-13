@@ -11,7 +11,8 @@ import {
 } from '../config/statutory.js';
 import { TELANGANA_HOLIDAYS_2026, getTodayIST } from '../data/mockDb.js';
 import { logEvent } from './auditService.js';
-import { addNotification, loadAllNotifications } from './notificationStore.js';
+import { addNotification } from './notificationStore.js';
+import { fetchDbNotifications } from '../../../services/notificationsService.js';
 
 // Month names in English
 const MONTH_NAMES = [
@@ -406,26 +407,27 @@ export function markStatutoryFiled({ itemId, cycleKey, referenceNo = "", user })
 /**
  * Automatically triggers in-app compliance notifications 3 days before due date and on due date
  */
-export function checkAndGenerateStatutoryNotifications(user) {
+export async function checkAndGenerateStatutoryNotifications() {
   try {
     const items = getComputedStatutoryItems();
-    const existing = loadAllNotifications();
+    const existing = await fetchDbNotifications();
 
     items.forEach((item) => {
       if (item.isFiled || item.isVariable) return;
 
-      // Check if due in 3 days or due today
       if (item.diffDays <= 3 && item.diffDays >= 0) {
-        const notifId = `NOTIF-STAT-${item.compositeKey}-${item.diffDays}d`;
-        const alreadyExists = existing.some(n => n.id === notifId || (n.statutoryKey === item.compositeKey && n.diffDays === item.diffDays));
+        const title = item.diffDays === 0
+          ? `Statutory Due Today: ${item.name}`
+          : `Statutory Due in ${item.diffDays}d: ${item.name}`;
+
+        const alreadyExists = existing.some(
+          (n) =>
+            n.title === title ||
+            (n.meta?.statutoryKey === item.compositeKey && String(n.meta?.diffDays) === String(item.diffDays))
+        );
 
         if (!alreadyExists) {
-          const title = item.diffDays === 0
-            ? `Statutory Due Today: ${item.name}`
-            : `Statutory Due in ${item.diffDays}d: ${item.name}`;
-
           addNotification({
-            id: notifId,
             title,
             desc: `Due on ${item.formattedDueDate} for ${item.coverage}. Authority: ${item.authorityShort}. Click to verify.`,
             icon: "shield",

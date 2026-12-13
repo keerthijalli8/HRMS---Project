@@ -20,6 +20,7 @@ import { SecurityActivityPage } from './components/pages/SecurityActivityPage';
 import { ITReportsPage } from './components/pages/ITReportsPage';
 import { HelpSupportPage } from './components/pages/HelpSupportPage';
 import { SystemSettingsPage } from './components/pages/SystemSettingsPage';
+import CompanyHolidayCalendar from '../../components/CompanyHolidayCalendar.jsx';
 
 function ItAdminShell() {
   useUniversalScrollLock();
@@ -97,6 +98,7 @@ function ItAdminShell() {
               <Route path="events" element={<SecurityActivityPage />} />
               <Route path="reports" element={<ITReportsPage />} />
               <Route path="help" element={<HelpSupportPage />} />
+              <Route path="calendar" element={<CompanyHolidayCalendar />} />
               <Route path="settings" element={<SystemSettingsPage />} />
               <Route path="*" element={<Navigate to="/it-admin/dashboard" replace />} />
             </Routes>

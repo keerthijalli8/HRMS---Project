@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.attendance_gps import apply_punch_locations, resolve_record_locations
 from app.core.database import get_db
 from app.core.security import (
     AppError,
@@ -32,6 +33,7 @@ from app.models.core import (
     Employee,
     Organization,
 )
+from app.services.restrictions_service import get_checkin_eligibility
 
 router = APIRouter(prefix="/attendance", tags=["Attendance & Regularization"])
 
@@ -83,6 +85,8 @@ class PunchPayload(BaseModel):
     workDate: str | None = None
     workMode: str = "office"
     location: dict[str, Any] | None = None
+    checkInLocation: dict[str, Any] | None = None
+    checkOutLocation: dict[str, Any] | None = None
     notes: str | None = None
     breakMinutes: int = 0
 
@@ -190,6 +194,7 @@ def _close_open_breaks(breaks: list[dict[str, Any]], end_iso: str) -> tuple[list
 def _serialize_attendance(r: AttendanceRecord) -> dict[str, Any]:
     breaks = _parse_breaks_list(getattr(r, "breaks_json", "[]"))
     active_break = _find_active_break(breaks)
+    check_in_loc, check_out_loc, unified_loc = resolve_record_locations(r)
     return {
         "id": r.id,
         "employeeId": r.employee_id,
@@ -202,7 +207,9 @@ def _serialize_attendance(r: AttendanceRecord) -> dict[str, Any]:
         "breakMinutes": r.break_minutes,
         "breaks": breaks,
         "activeBreak": active_break,
-        "location": json.loads(r.location_json or "{}"),
+        "location": unified_loc,
+        "checkInLocation": check_in_loc or None,
+        "checkOutLocation": check_out_loc or None,
         "createdAt": r.created_at,
     }
 
@@ -285,6 +292,14 @@ def punch_in(
     db: Session = Depends(get_db),
 ):
     _tenant_id_for_user(user)
+    eligibility = get_checkin_eligibility(db, user.employee_id)
+    if not eligibility.allowed:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            eligibility.message,
+            code=eligibility.code,
+            extra={"until": eligibility.until.isoformat() if eligibility.until else None},
+        )
     if not user.can_check_in:
         raise AppError(status.HTTP_403_FORBIDDEN, "Check-in is restricted for your account.")
 
@@ -304,10 +319,15 @@ def punch_in(
         if not rec.check_in:
             rec.check_in = now_time
         rec.work_mode = payload.workMode or rec.work_mode
-        if payload.location:
-            rec.location_json = json.dumps(payload.location)
         if payload.notes is not None:
             rec.notes = payload.notes
+        apply_punch_locations(
+            rec,
+            payload.location,
+            explicit_check_in=payload.checkInLocation,
+            explicit_check_out=payload.checkOutLocation,
+            is_check_in=True,
+        )
     else:
         rec = AttendanceRecord(
             id=f"ATT_{secrets.token_hex(4)}",
@@ -319,7 +339,13 @@ def punch_in(
             status="Present",
             notes=payload.notes,
             break_minutes=payload.breakMinutes,
-            location_json=json.dumps(payload.location or {}),
+        )
+        apply_punch_locations(
+            rec,
+            payload.location,
+            explicit_check_in=payload.checkInLocation,
+            explicit_check_out=payload.checkOutLocation,
+            is_check_in=True,
         )
         db.add(rec)
 
@@ -357,15 +383,13 @@ def punch_out(
         rec.break_minutes = payload.breakMinutes or rec.break_minutes
     if payload.notes is not None:
         rec.notes = payload.notes
-    if isinstance(payload.location, dict) and payload.location:
-        try:
-            merged_loc = json.loads(rec.location_json or "{}")
-            if not isinstance(merged_loc, dict):
-                merged_loc = {}
-        except Exception:
-            merged_loc = {}
-        merged_loc["checkOutLocation"] = payload.location
-        rec.location_json = json.dumps(merged_loc)
+    apply_punch_locations(
+        rec,
+        payload.location,
+        explicit_check_in=payload.checkInLocation,
+        explicit_check_out=payload.checkOutLocation,
+        is_check_out=True,
+    )
     db.commit()
     return {"success": True, "data": _serialize_attendance(rec)}
 

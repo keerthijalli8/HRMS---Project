@@ -18,6 +18,7 @@ import Monitoring from './pages/Monitoring/Monitoring';
 import SecurityAuditLogs from './pages/SecurityAuditLogs/SecurityAuditLogs';
 import Support from './pages/Support/Support';
 import Settings from './pages/Settings/Settings';
+import CompanyHolidayCalendar from '../../components/CompanyHolidayCalendar.jsx';
 import {
   CompanyActivation,
   CompanyDashboard,
@@ -103,6 +104,8 @@ export function SuperAdminModuleRoutes() {
           <Route path="security-audit-logs" element={<SecurityAuditLogs />} />
           <Route path="security" element={<Navigate to="/super-admin/security-audit-logs" replace />} />
           <Route path="support" element={<Support />} />
+          <Route path="calendar" element={<CompanyHolidayCalendar />} />
+          <Route path="holidays" element={<Navigate to="/super-admin/calendar" replace />} />
 
           <Route path="settings" element={<Settings />} />
           <Route path="settings/general" element={<Navigate to="/super-admin/settings?tab=general" replace />} />

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, authenticate, require_hr
+from app.deps import require_permission
 from app.models.core import Department
 
 router = APIRouter(prefix="/departments", tags=["Departments"])
@@ -57,7 +58,7 @@ def list_departments(_user: CurrentUser = Depends(authenticate), db: Session = D
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_department(
     payload: DepartmentCreate,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Departments", "Create Department")),
     db: Session = Depends(get_db),
 ):
     dept_id = f"DEPT_{secrets.token_hex(4)}"
@@ -83,7 +84,7 @@ def create_department(
 def update_department(
     dept_id: str,
     payload: DepartmentUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Departments", "Edit Department")),
     db: Session = Depends(get_db),
 ):
     dept = db.get(Department, dept_id)
@@ -106,7 +107,7 @@ def update_department(
 @router.delete("/{dept_id}")
 def delete_department(
     dept_id: str,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Departments", "Delete Department")),
     db: Session = Depends(get_db),
 ):
     dept = db.get(Department, dept_id)

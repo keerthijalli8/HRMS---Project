@@ -314,7 +314,7 @@ function connectSse() {
           if (hasRealBackendSession() && !revisionUnsupported) {
             pollServerRevision(true);
           }
-        }, 15000);
+        }, 5000);
       }
     };
   } catch {

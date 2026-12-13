@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 from typing import Any
 
+import jwt
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
     AppError,
@@ -18,10 +21,11 @@ from app.core.security import (
     ensure_tenant_access,
     get_employee_access_status,
     issue_access_token,
+    issue_refresh_token,
     resolve_employee_tenant_context,
     verify_pbkdf2_password,
 )
-from app.models.core import Employee, UserAccount
+from app.models.core import Employee, UserAccount, UserSession
 
 router = APIRouter(prefix="/auth", tags=["Auth & Access"])
 
@@ -29,6 +33,10 @@ router = APIRouter(prefix="/auth", tags=["Auth & Access"])
 class LoginRequest(BaseModel):
     identifier: str = Field(..., min_length=1, examples=["sa@company.in"])
     password: str = Field(..., min_length=1, examples=["Super@123"])
+
+
+class RefreshRequest(BaseModel):
+    refreshToken: str = Field(..., min_length=10)
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -72,10 +80,28 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     access = get_employee_access_status(db, user.employee_id)
     if not access["canLogin"]:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Account access is restricted.", {"access": access})
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            access.get("reason") or "Account access is restricted.",
+            extra={"access": access},
+            code=access.get("status") or "ACCOUNT_RESTRICTED",
+        )
 
-    token = issue_access_token(user.id, user.employee_id, user.email, user.role)
-    return {
+    emp = db.get(Employee, user.employee_id)
+    if (
+        emp
+        and (getattr(emp, "employment_status", "ACTIVE") or "ACTIVE").upper() == "TERMINATED"
+        and getattr(emp, "termination_type", None) == "MISCONDUCT"
+    ):
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Access blocked due to misconduct termination.",
+            code="TERMINATED",
+        )
+
+    tv = int(getattr(emp, "token_version", 0) or 0) if emp else 0
+    token = issue_access_token(user.id, user.employee_id, user.email, user.role, token_version=tv)
+    response: dict[str, Any] = {
         "success": True,
         "accessToken": token,
         "tokenType": "bearer",
@@ -86,6 +112,50 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
             "role": user.role,
         },
     }
+    if hasattr(db, "add") and hasattr(db, "commit"):
+        response["refreshToken"] = issue_refresh_token(
+            db, user.id, user.employee_id, user.email, user.role, token_version=tv
+        )
+        db.commit()
+    return response
+
+
+@router.post("/refresh")
+def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db)):
+    """Exchange a valid unrevoked refresh token for a fresh access token."""
+    try:
+        decoded = jwt.decode(payload.refreshToken.strip(), settings.jwt_secret, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid or expired refresh token.", code="INVALID_REFRESH_TOKEN")
+
+    if decoded.get("type") != "refresh" or not decoded.get("jti"):
+        raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token.", code="INVALID_REFRESH_TOKEN")
+
+    session_row = db.scalars(
+        select(UserSession).where(UserSession.refresh_token_jti == decoded["jti"])
+    ).first()
+    if not session_row or session_row.revoked_at is not None:
+        raise AppError(status.HTTP_401_UNAUTHORIZED, "Refresh session has been revoked.", code="SESSION_REVOKED")
+
+    emp = db.get(Employee, decoded.get("employeeId"))
+    if not emp:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Employee account not found.", code="EMPLOYEE_NOT_FOUND")
+
+    access = get_employee_access_status(db, emp.id)
+    if not access["canLogin"]:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            access.get("reason") or "Account access is restricted.",
+            extra={"access": access},
+            code=access.get("status") or "ACCOUNT_RESTRICTED",
+        )
+
+    tv = int(getattr(emp, "token_version", 0) or 0)
+    if decoded.get("tv") is not None and int(decoded["tv"]) != tv:
+        raise AppError(status.HTTP_401_UNAUTHORIZED, "Session invalidated.", code="TOKEN_REVOKED")
+
+    new_access = issue_access_token(decoded.get("userId"), emp.id, emp.work_email, emp.role, token_version=tv)
+    return {"success": True, "accessToken": new_access, "tokenType": "bearer"}
 
 
 @router.get("/me")

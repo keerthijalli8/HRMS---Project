@@ -18,6 +18,8 @@ export const SUPERADMIN_PAGE_NAMES = {
   '/super-admin/security': 'Security & Audit Logs',
   '/super-admin/security-audit-logs': 'Security & Audit Logs',
   '/super-admin/support': 'Support Management',
+  '/super-admin/calendar': 'Company Calendar',
+  '/super-admin/holidays': 'Company Calendar',
   '/super-admin/settings': 'Settings',
   '/super-admin/settings/general': 'Settings',
   '/super-admin/settings/profile': 'Settings',

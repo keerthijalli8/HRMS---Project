@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { usePermissions } from '../../../auth/AuthContext.jsx';
 import { BrandLogo } from '../../../components/BrandLogo.jsx';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
 import {
@@ -35,6 +36,7 @@ const NAV_GROUPS = [
     items: [
       { id: 'attendance', label: 'Attendance', route: '/manager/attendance', icon: Clock },
       { id: 'leave', label: 'Leave Requests', route: '/manager/leave', icon: Calendar, badgeType: 'violet', badgeKey: 'leavePending' },
+      { id: 'holidays', label: 'Company Calendar', route: '/manager/holidays', icon: CalendarDays },
       { id: 'team', label: 'Teams', route: '/manager/team', icon: Users },
       { id: 'shifts', label: 'Shifts', route: '/manager/shifts', icon: CalendarDays },
     ],
@@ -72,12 +74,35 @@ const NAV_GROUPS = [
   },
 ];
 
+const MANAGER_ITEM_PERMISSION_MAP = {
+  overview: 'Dashboard',
+  notifications: 'Notifications',
+  attendance: 'Attendance',
+  leave: 'Leaves',
+  team: 'Employees',
+  performance: 'Performance',
+  announcements: 'Announcements',
+  mypayslips: 'Payroll',
+  myleave: 'Leaves',
+  reports: 'Reports & Audits',
+  settings: 'Settings',
+};
+
 export default function Rail({
   pendingCounts = { leavePending: 0, unreadNotifs: 0 },
   mobileOpen = false,
   onClose,
 }) {
+  const { canAccessModule } = usePermissions();
   const closeBtnRef = useRef(null);
+
+  const visibleGroups = NAV_GROUPS.map((grp) => ({
+    ...grp,
+    items: grp.items.filter((item) => {
+      const mod = MANAGER_ITEM_PERMISSION_MAP[item.id];
+      return !mod || canAccessModule(mod);
+    }),
+  })).filter((grp) => grp.items.length > 0);
 
   useEffect(() => {
     if (mobileOpen) {
@@ -118,7 +143,7 @@ export default function Rail({
         className="flex flex-col gap-3 lg:gap-4 overflow-y-auto overscroll-contain px-2 lg:px-3 pb-3 flex-1 custom-scrollbar"
         aria-label={isMobileDrawer ? 'Mobile Main Menu' : 'Main Menu'}
       >
-        {NAV_GROUPS.map((grp, grpIdx) => (
+        {visibleGroups.map((grp, grpIdx) => (
           <div key={grp.group} className="flex flex-col gap-1 shrink-0">
             {!isMobileDrawer && grpIdx > 0 && (
               <div className="hidden md:block lg:hidden border-t border-line/30 mx-2 my-1" />
@@ -160,7 +185,7 @@ export default function Rail({
                         />
                         <span className={`truncate flex-1 ${!isMobileDrawer ? 'md:hidden lg:inline' : ''}`}>{item.label}</span>
 
-                        {badgeCount !== null && (item.badgeKey === 'unreadNotifs' || badgeCount > 0) && (
+                        {badgeCount !== null && badgeCount > 0 && (
                           <span
                             className={`rounded-full font-bold shrink-0 tabular-nums shadow-sm ${
                               !isMobileDrawer
@@ -174,7 +199,7 @@ export default function Rail({
                             style={badgeCount > 0 ? { backgroundColor: 'var(--accent2)' } : undefined}
                             title={`${badgeCount} unread / pending`}
                           >
-                            {badgeCount > 99 ? '99+' : badgeCount}
+                            {badgeCount}
                           </span>
                         )}
                       </>

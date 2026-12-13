@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import jwt
-from fastapi import Depends, status
+from fastapi import Depends, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -22,9 +23,11 @@ from app.models.core import (
     Employee,
     EmployeeAccessAction,
     EmployeeAccessRequest,
+    EmployeeRestriction,
     Organization,
     TenantRecord,
     UserAccount,
+    UserSession,
 )
 
 HR_ROLES = {"SUPER_ADMIN", "ADMIN", "HR_ADMIN", "HR", "MANAGER"}
@@ -39,8 +42,13 @@ def _canonical_role(role: str | None) -> str:
     return upper
 TEMPORARY_SUSPENSION = "TEMPORARY_SUSPENSION"
 PERMANENT_TERMINATION = "PERMANENT_TERMINATION"
-IST = ZoneInfo("Asia/Kolkata")
+IST = ZoneInfo(settings.company_timezone)
+COMPANY_TZ = IST
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def company_today() -> date:
+    return datetime.now(COMPANY_TZ).date()
 
 
 def verify_pbkdf2_password(password: str, stored_hash: str) -> bool:
@@ -52,12 +60,20 @@ def verify_pbkdf2_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(derived.hex(), original_hash)
 
 
+def hash_pbkdf2_password(password: str) -> str:
+    """Hash passwords using the same 16-byte hex salt + PBKDF2-SHA512 format as Node seed.js."""
+    salt = secrets.token_hex(16)
+    derived = hashlib.pbkdf2_hmac("sha512", password.encode("utf-8"), salt.encode("utf-8"), 1000, dklen=64)
+    return f"{salt}:{derived.hex()}"
+
+
 def issue_access_token(
     user_id: str,
     employee_id: str,
     email: str,
     role: str,
     expires_hours: int = 12,
+    token_version: int = 0,
 ) -> str:
     now_utc = datetime.now(timezone.utc)
     payload = {
@@ -65,20 +81,77 @@ def issue_access_token(
         "employeeId": employee_id,
         "email": email,
         "role": role,
+        "tv": int(token_version or 0),
+        "type": "access",
         "iat": int(now_utc.timestamp()),
         "exp": int((now_utc + timedelta(hours=expires_hours)).timestamp()),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
 
 
+def issue_refresh_token(
+    db: Session,
+    user_id: str,
+    employee_id: str,
+    email: str,
+    role: str,
+    token_version: int = 0,
+) -> str:
+    now_utc = datetime.now(timezone.utc)
+    expires_at = now_utc + timedelta(days=settings.refresh_token_days)
+    jti = secrets.token_hex(16)
+    db.add(
+        UserSession(
+            employee_id=employee_id,
+            refresh_token_jti=jti,
+            expires_at=expires_at,
+        )
+    )
+    payload = {
+        "userId": user_id,
+        "employeeId": employee_id,
+        "email": email,
+        "role": role,
+        "tv": int(token_version or 0),
+        "jti": jti,
+        "type": "refresh",
+        "iat": int(now_utc.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+
+
+def revoke_employee_sessions(db: Session, employee_id: str, *, bump_token_version: bool = True) -> None:
+    now_utc = datetime.now(timezone.utc)
+    active_sessions = db.scalars(
+        select(UserSession).where(
+            UserSession.employee_id == employee_id,
+            UserSession.revoked_at.is_(None),
+        )
+    ).all()
+    for sess in active_sessions:
+        sess.revoked_at = now_utc
+    if bump_token_version:
+        emp = db.get(Employee, employee_id)
+        if emp:
+            emp.token_version = int(getattr(emp, "token_version", 0) or 0) + 1
+
+
 class AppError(Exception):
     """Domain/HTTP error formatted consistently for frontend apiClient."""
 
-    def __init__(self, status_code: int, message: str, extra: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        status_code: int,
+        message: str,
+        extra: dict[str, Any] | None = None,
+        code: str | None = None,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.message = message
-        self.extra = extra or {}
+        self.extra = dict(extra or {})
+        self.code = code or self.extra.get("code") or f"HTTP_{status_code}"
 
 
 def today_ist() -> str:
@@ -195,10 +268,81 @@ def query_formatted_actions(
     return formatted
 
 
-def get_employee_access_status(db: Session, employee_id: str) -> dict[str, Any]:
+def get_employee_access_status(db: Session, employee_id: str, today_override: date | None = None) -> dict[str, Any]:
     emp = db.get(Employee, employee_id)
     if not emp:
-        raise AppError(status.HTTP_404_NOT_FOUND, "Employee ID not found.")
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee ID not found.", code="EMPLOYEE_NOT_FOUND")
+
+    today = today_override or company_today()
+    today_str = today.isoformat()
+
+    # Check new employee_restrictions + employees employment_status first (computed dynamically from dates)
+    term_restriction = db.scalars(
+        select(EmployeeRestriction)
+        .where(
+            EmployeeRestriction.employee_id == employee_id,
+            EmployeeRestriction.type == "TERMINATION",
+            EmployeeRestriction.status == "ACTIVE",
+        )
+        .order_by(EmployeeRestriction.id.desc())
+    ).first()
+
+    emp_status = (getattr(emp, "employment_status", "ACTIVE") or "ACTIVE").upper()
+    last_working = getattr(emp, "last_working_date", None)
+    if last_working is None and term_restriction is not None:
+        last_working = term_restriction.end_date or term_restriction.start_date
+
+    if (emp_status == "TERMINATED" or term_restriction is not None) and last_working is not None and today > last_working:
+        return {
+            "employeeId": employee_id,
+            "employeeName": emp.name,
+            "role": emp.role,
+            "status": "TERMINATED",
+            "canLogin": False,
+            "canCheckIn": False,
+            "canCheckOut": False,
+            "restrictionId": term_restriction.id if term_restriction else None,
+            "effectiveDate": last_working.isoformat(),
+            "lastWorkingDate": last_working.isoformat(),
+            "terminationType": getattr(emp, "termination_type", None),
+            "reason": term_restriction.reason if term_restriction else "Employment terminated",
+            "cancellationPending": False,
+        }
+
+    active_suspensions = db.scalars(
+        select(EmployeeRestriction)
+        .where(
+            EmployeeRestriction.employee_id == employee_id,
+            EmployeeRestriction.type == "SUSPENSION",
+            EmployeeRestriction.status == "ACTIVE",
+        )
+        .order_by(EmployeeRestriction.start_date.asc())
+    ).all()
+
+    matching_susp = next(
+        (
+            r
+            for r in active_suspensions
+            if r.start_date <= today and (r.end_date is None or today <= r.end_date)
+        ),
+        None,
+    )
+    if matching_susp is not None:
+        return {
+            "employeeId": employee_id,
+            "employeeName": emp.name,
+            "role": emp.role,
+            "status": "SUSPENDED",
+            "canLogin": True,
+            "canCheckIn": False,
+            "canCheckOut": False,
+            "restrictionId": matching_susp.id,
+            "startDate": matching_susp.start_date.isoformat(),
+            "endDate": matching_susp.end_date.isoformat() if matching_susp.end_date else None,
+            "isPaid": bool(matching_susp.is_paid),
+            "reason": matching_susp.reason,
+            "cancellationPending": False,
+        }
 
     actions = query_formatted_actions(db, employee_id=employee_id)
     termination = next((a for a in actions if a["effective_status"] == "TERMINATED"), None)
@@ -379,6 +523,14 @@ def authenticate(
             {"code": "ACCOUNT_LOCKED"},
         )
 
+    token_tv = decoded.get("tv")
+    if token_tv is not None and int(token_tv) != int(getattr(emp, "token_version", 0) or 0):
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED,
+            "Your session has been revoked. Please sign in again.",
+            code="TOKEN_REVOKED",
+        )
+
     access = get_employee_access_status(db, employee_id)
     if access["status"] == "TERMINATED":
         raise AppError(
@@ -414,9 +566,11 @@ def authenticate(
 
     suspension = (
         {
-            "actionId": access["actionId"],
-            "startDate": access["startDate"],
-            "endDate": access["endDate"],
+            "actionId": access.get("actionId") or access.get("restrictionId"),
+            "restrictionId": access.get("restrictionId"),
+            "startDate": access.get("startDate"),
+            "endDate": access.get("endDate"),
+            "reason": access.get("reason"),
         }
         if access["status"] == "SUSPENDED"
         else None
@@ -533,33 +687,36 @@ def get_leave_accessible_employee_ids(
     return list(db.scalars(stmt).all())
 
 
-def require_hr(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
+_READ_ONLY_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _enforce_active_for_write(request: Request, user: CurrentUser, detail: str) -> None:
+    """Allow suspended users (can_login=True) to read dashboards, but block mutating requests."""
+    if user.account_status != "ACTIVE" and request.method.upper() not in _READ_ONLY_METHODS:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            detail,
+            {"code": "ACCOUNT_RESTRICTED"},
+        )
+
+
+def require_hr(request: Request, user: CurrentUser = Depends(authenticate)) -> CurrentUser:
     if _canonical_role(user.role) not in HR_ROLES:
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Access denied. HR/Admin permissions required.",
         )
-    if user.account_status != "ACTIVE":
-        raise AppError(
-            status.HTTP_403_FORBIDDEN,
-            "Administrative access is restricted for this account.",
-            {"code": "ACCOUNT_RESTRICTED"},
-        )
+    _enforce_active_for_write(request, user, "Administrative access is restricted for this account.")
     return user
 
 
-def require_leadership(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
+def require_leadership(request: Request, user: CurrentUser = Depends(authenticate)) -> CurrentUser:
     if _canonical_role(user.role) not in LEADERSHIP_ROLES:
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Access denied. Leadership/HR permissions required.",
         )
-    if user.account_status != "ACTIVE":
-        raise AppError(
-            status.HTTP_403_FORBIDDEN,
-            "Administrative access is restricted for this account.",
-            {"code": "ACCOUNT_RESTRICTED"},
-        )
+    _enforce_active_for_write(request, user, "Administrative access is restricted for this account.")
     return user
 
 
@@ -577,18 +734,13 @@ def require_roles(*allowed_roles: str):
 
     normalized_allowed = {_canonical_role(r) for r in allowed_roles}
 
-    def _checker(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
+    def _checker(request: Request, user: CurrentUser = Depends(authenticate)) -> CurrentUser:
         if _canonical_role(user.role) not in normalized_allowed:
             raise AppError(
                 status.HTTP_403_FORBIDDEN,
                 "Insufficient permissions for this resource.",
             )
-        if user.account_status != "ACTIVE":
-            raise AppError(
-                status.HTTP_403_FORBIDDEN,
-                "Access is restricted for this account.",
-                {"code": "ACCOUNT_RESTRICTED"},
-            )
+        _enforce_active_for_write(request, user, "Access is restricted for this account.")
         return user
 
     return _checker

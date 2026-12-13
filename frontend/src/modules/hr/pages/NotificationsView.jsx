@@ -1,92 +1,69 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Check, EyeOff, X } from 'lucide-react';
 import { Icon } from '../components/Icon.jsx';
-
 import {
-  loadNotificationsForUser,
-  markAsRead,
-  markAllAsReadForUser,
-  subscribeNotifications,
-  syncNotificationsFromApi
-} from '../services/notificationStore.js';
+  resolveNotificationRoute,
+  useDbNotifications,
+} from '../../../services/notificationsService.js';
 
 export const NotificationsView = ({
-  currentUser,
   onTriggerToast,
   setCurrentRoute
 }) => {
+  const navigate = useNavigate();
+  const {
+    notifications,
+    unreadCount,
+    loading,
+    markRead,
+    markUnread,
+    markAllRead,
+    dismiss,
+  } = useDbNotifications();
 
-  const [notifications, setNotifications] = useState(
-    () => loadNotificationsForUser(currentUser)
+  const [filter, setFilter] = useState('all');
+
+  const readCount = useMemo(
+    () => notifications.filter((n) => n.isRead).length,
+    [notifications]
   );
 
-  useEffect(() => {
-
-    setNotifications(loadNotificationsForUser(currentUser));
-
-    const unsub = subscribeNotifications(() => {
-      setNotifications(
-        loadNotificationsForUser(currentUser)
-      );
-    });
-    syncNotificationsFromApi().catch(() => {});
-    return unsub;
-
-  }, [currentUser]);
-
-  const unreadCount = notifications.filter(
-    n => n.unread
-  ).length;
+  const filtered = useMemo(
+    () =>
+      notifications.filter((n) => {
+        if (filter === 'unread') return !n.isRead;
+        if (filter === 'read') return n.isRead;
+        return true;
+      }),
+    [filter, notifications]
+  );
 
   const handleMarkAll = () => {
-
-    markAllAsReadForUser(currentUser);
-
-    setNotifications(
-      loadNotificationsForUser(currentUser)
-    );
-
+    markAllRead();
     onTriggerToast?.("Marked all alerts as read");
-
   };
 
   const handleItemClick = (notif) => {
+    if (!notif.isRead) {
+      markRead(notif.id);
+    }
 
-    if (notif.unread) {
-
-      markAsRead(notif.id);
-
-      setNotifications(
-        loadNotificationsForUser(currentUser)
-      );
-
+    const resolvedPath = resolveNotificationRoute(notif, 'HR');
+    if (resolvedPath) {
+      navigate(resolvedPath);
+      return;
     }
 
     if (notif.taskId && setCurrentRoute) {
-
       setCurrentRoute("tasks");
-
-    } else if (
-      notif.type === "leave" && setCurrentRoute
-    ) {
-
+    } else if (notif.type === "leave" && setCurrentRoute) {
       setCurrentRoute("leave");
-
-    } else if (
-      notif.type === "approval" && setCurrentRoute
-    ) {
-
+    } else if (notif.type === "approval" && setCurrentRoute) {
       setCurrentRoute("approvals");
-
-    } else if (
-      (notif.type === "announcement" ||
-       notif.type === "meeting") &&
-      setCurrentRoute
-    ) {
-
+    } else if ((notif.type === "announcement" || notif.type === "meeting") && setCurrentRoute) {
       setCurrentRoute("announcements");
-
     }
-
   };
 
   return (
@@ -183,6 +160,69 @@ export const NotificationsView = ({
 
         .hr-notifications-v2 .hn-mark-all:hover {
           background: var(--surface, #23434e);
+          border-color: var(--accent, #61d8c4);
+        }
+
+        .hr-notifications-v2 .hn-mark-all:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+
+        .hr-notifications-v2 .hn-tabs {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        .hr-notifications-v2 .hn-tab {
+          display: inline-flex;
+          align-items: center;
+          padding: 6px 12px;
+          border-radius: 999px;
+          border: 1px solid var(--line, #34515b);
+          background: var(--surface2, #193440);
+          color: var(--muted, #9fb2ba);
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 150ms ease;
+        }
+
+        .hr-notifications-v2 .hn-tab:hover {
+          color: var(--ink, #e5eff0);
+          border-color: var(--accent, #61d8c4);
+        }
+
+        .hr-notifications-v2 .hn-tab.is-active {
+          background: var(--accent, #61d8c4);
+          color: var(--on-accent, #071b26);
+          border-color: var(--accent, #61d8c4);
+        }
+
+        .hr-notifications-v2 .hn-row-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          flex-shrink: 0;
+        }
+
+        .hr-notifications-v2 .hn-icon-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 28px;
+          height: 28px;
+          border-radius: 8px;
+          border: 1px solid var(--line, #34515b);
+          background: var(--surface2, #193440);
+          color: var(--muted, #9fb2ba);
+          cursor: pointer;
+          transition: all 150ms ease;
+        }
+
+        .hr-notifications-v2 .hn-icon-btn:hover {
+          color: var(--ink, #e5eff0);
           border-color: var(--accent, #61d8c4);
         }
 
@@ -389,43 +429,59 @@ export const NotificationsView = ({
             )}
 
             <span>
-
-              {unreadCount > 0
-                ? `${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}`
-                : "All caught up! No unread notifications."}
-
+              {unreadCount} unread &middot; {readCount} read &middot; {notifications.length} total
             </span>
 
           </div>
 
         </div>
 
-        {unreadCount > 0 && (
+        <button
+          type="button"
+          className="hn-mark-all"
+          onClick={handleMarkAll}
+          disabled={unreadCount === 0}
+        >
 
+          <Icon
+            name="check"
+            className="w-4 h-4"
+          />
+
+          Mark All as Read
+
+        </button>
+
+      </div>
+
+      <div className="hn-tabs" role="tablist" aria-label="Filter notifications">
+        {[
+          ['all', `All (${notifications.length})`],
+          ['unread', `Unread (${unreadCount})`],
+          ['read', `Read (${readCount})`],
+        ].map(([key, label]) => (
           <button
+            key={key}
             type="button"
-            className="hn-mark-all"
-            onClick={handleMarkAll}
+            role="tab"
+            aria-selected={filter === key}
+            className={`hn-tab${filter === key ? ' is-active' : ''}`}
+            onClick={() => setFilter(key)}
           >
-
-            <Icon
-              name="check"
-              className="w-4 h-4"
-            />
-
-            Mark All as Read
-
+            {label}
           </button>
-
-        )}
-
+        ))}
       </div>
 
       {/* Notifications list */}
 
       <div className="hn-list">
 
-        {notifications.length === 0 ? (
+        {loading && filtered.length === 0 ? (
+          <div className="hn-empty">
+            <span className="text-xs text-muted">Loading notifications...</span>
+          </div>
+        ) : filtered.length === 0 ? (
 
           <div className="hn-empty">
 
@@ -435,7 +491,7 @@ export const NotificationsView = ({
             />
 
             <span className="text-sm font-semibold text-ink">
-              No notifications
+              {filter === 'unread' ? "You're all caught up" : 'No notifications found'}
             </span>
 
             <span className="text-xs text-muted">
@@ -447,93 +503,131 @@ export const NotificationsView = ({
 
         ) : (
 
-          notifications.map(notif => (
+          filtered.map(notif => (
 
-            <button
-              type="button"
+            <div
               key={notif.id}
-              onClick={() => handleItemClick(notif)}
               className={
                 `hn-row ${
-                  notif.unread ? "hn-row-unread" : ""
+                  !notif.isRead ? "hn-row-unread" : ""
                 }`
               }
             >
 
-              <span className="hn-icon">
+              <button
+                type="button"
+                onClick={() => handleItemClick(notif)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  flex: 1,
+                  minWidth: 0,
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
 
-                <Icon
-                  name={notif.icon || "bell"}
-                  className="w-4 h-4"
-                />
+                <span className="hn-icon">
 
-              </span>
+                  <Icon
+                    name={notif.icon || "bell"}
+                    className="w-4 h-4"
+                  />
 
-              <div className="hn-content">
+                </span>
 
-                <div className="hn-item-title">
+                <div className="hn-content">
 
-                  <span className="hn-item-title-text">
-                    {notif.title}
+                  <div className="hn-item-title">
+
+                    <span className="hn-item-title-text">
+                      {notif.title}
+                    </span>
+
+                    {!notif.isRead && (
+                      <span className="hn-dot" />
+                    )}
+
+                  </div>
+
+                  <div className="hn-description">
+                    {notif.message || notif.desc}
+                  </div>
+
+                </div>
+
+                <div className="hn-meta">
+
+                  <span className="hn-time">
+                    {notif.time}
                   </span>
 
-                  {notif.unread && (
-                    <span className="hn-dot" />
+                  {notif.meta?.taskId && (
+
+                    <span className="hn-action">
+                      View Task
+                      <span>&rarr;</span>
+                    </span>
+
+                  )}
+
+                  {notif.type === "leave" && (
+
+                    <span className="hn-action">
+                      View Leave
+                      <span>&rarr;</span>
+                    </span>
+
+                  )}
+
+                  {notif.type === "approval" && (
+
+                    <span className="hn-action">
+                      Review Approval
+                      <span>&rarr;</span>
+                    </span>
+
+                  )}
+
+                  {notif.type === "announcement" && (
+
+                    <span className="hn-action">
+                      View Announcement
+                      <span>&rarr;</span>
+                    </span>
+
                   )}
 
                 </div>
 
-                <div className="hn-description">
-                  {notif.desc}
-                </div>
+              </button>
 
+              <div className="hn-row-actions">
+                <button
+                  type="button"
+                  className="hn-icon-btn"
+                  title={notif.isRead ? 'Mark as unread' : 'Mark as read'}
+                  aria-label={notif.isRead ? 'Mark as unread' : 'Mark as read'}
+                  onClick={() => (notif.isRead ? markUnread(notif.id) : markRead(notif.id))}
+                >
+                  {notif.isRead ? <EyeOff size={13} /> : <Check size={13} />}
+                </button>
+                <button
+                  type="button"
+                  className="hn-icon-btn"
+                  title="Dismiss notification"
+                  aria-label="Dismiss notification"
+                  onClick={() => dismiss(notif.id)}
+                >
+                  <X size={13} />
+                </button>
               </div>
 
-              <div className="hn-meta">
-
-                <span className="hn-time">
-                  {notif.time}
-                </span>
-
-                {notif.taskId && (
-
-                  <span className="hn-action">
-                    View Task
-                    <span>&rarr;</span>
-                  </span>
-
-                )}
-
-                {notif.type === "leave" && (
-
-                  <span className="hn-action">
-                    View Leave
-                    <span>&rarr;</span>
-                  </span>
-
-                )}
-
-                {notif.type === "approval" && (
-
-                  <span className="hn-action">
-                    Review Approval
-                    <span>&rarr;</span>
-                  </span>
-
-                )}
-
-                {notif.type === "announcement" && (
-
-                  <span className="hn-action">
-                    View Announcement
-                    <span>&rarr;</span>
-                  </span>
-
-                )}
-
-              </div>
-
-            </button>
+            </div>
 
           ))
 

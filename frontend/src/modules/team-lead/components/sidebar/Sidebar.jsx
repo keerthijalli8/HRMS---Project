@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { usePermissions } from '../../../../auth/AuthContext.jsx';
 import { BrandLogo } from '../../../../components/BrandLogo.jsx';
 import { DashboardSwitcher } from '../../../../components/DashboardSwitcher.jsx';
 import { X } from 'lucide-react';
@@ -81,6 +82,10 @@ const teamLeadNavItems = [
       {
         path: '/team-lead/team-calendar',
         label: 'Team Calendar'
+      },
+      {
+        path: '/team-lead/company-calendar',
+        label: 'Company Calendar'
       }
     ]
   },
@@ -318,12 +323,24 @@ const AttendanceNavGroup = ({ item, onNavigate, isTabletCompact = false }) => {
 // TEAM_LEAD_ONLY_NAVIGATION_V2
 // ============================================================
 
+const TL_ITEM_PERMISSION_MAP = {
+  '/team-lead/dashboard': 'Dashboard',
+  '/team-lead/team': 'Employees',
+  '/team-lead/attendance': 'Attendance',
+  '/team-lead/leave': 'Leaves',
+  '/team-lead/performance': 'Performance',
+  '/team-lead/team-reports': 'Reports & Audits',
+  '/team-lead/my-payslip': 'Payroll',
+  '/team-lead/settings': 'Settings',
+};
+
 export const Sidebar = ({
   onOpenHelpModal,
   allowedRoles = [],
   mobileOpen = false,
   onClose
 }) => {
+  const { canAccessModule } = usePermissions();
   const closeBtnRef = useRef(null);
 
   useEffect(() => {
@@ -342,7 +359,10 @@ export const Sidebar = ({
 
   const navItems =
     isAuthorizedRole
-      ? teamLeadNavItems
+      ? teamLeadNavItems.filter((item) => {
+          const mod = TL_ITEM_PERMISSION_MAP[item.path];
+          return !mod || canAccessModule(mod);
+        })
       : [];
 
   // ==========================================================

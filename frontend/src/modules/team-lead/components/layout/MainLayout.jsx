@@ -13,6 +13,7 @@ import {
 import { Sidebar } from '../sidebar/Sidebar.jsx';
 import { Header } from '../header/Header.jsx';
 import { Toast } from '../common/Toast.jsx';
+import { ErrorBoundary } from '../common/ErrorBoundary.jsx';
 import { HelpModal } from '../modals/HelpModal.jsx';
 import { TemplatesModal } from '../modals/TemplatesModal.jsx';
 
@@ -474,13 +475,15 @@ const AccountWorkspace = ({
               animate-fade-in
             ">
 
-              <Outlet
-                context={{
-                  activeRole,
-                  allowedRoles,
-                  currentUser
-                }}
-              />
+              <ErrorBoundary key={location.pathname} resetKey={location.pathname}>
+                <Outlet
+                  context={{
+                    activeRole,
+                    allowedRoles,
+                    currentUser
+                  }}
+                />
+              </ErrorBoundary>
 
             </main>
 

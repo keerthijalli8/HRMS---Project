@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { apiClient, hasBackendSession } from '../../../../api/index.js';
+import { subscribeLiveSync } from '../../../../services/liveSync.js';
 
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { useAttendance } from '../../context/AttendanceContext.jsx';
@@ -356,7 +358,8 @@ const buildCalendarEvents = ({
   context,
   attendance,
   people,
-  personal
+  personal,
+  liveHolidays = null,
 }) => {
 
   const events = [];
@@ -503,7 +506,9 @@ const buildCalendarEvents = ({
   // ==========================================================
 
   safeArray(
-    upcomingBirthdaysAndHolidays?.holidays
+    Array.isArray(liveHolidays)
+      ? liveHolidays
+      : upcomingBirthdaysAndHolidays?.holidays
   ).forEach((holiday, index) => {
 
     addEvent({
@@ -518,10 +523,11 @@ const buildCalendarEvents = ({
         'Company Holiday',
 
       description:
+        holiday.category ||
         holiday.type ||
         'Company Holiday',
 
-      startDate: holiday.date
+      startDate: holiday.holidayDate || holiday.date
 
     });
 
@@ -1137,6 +1143,31 @@ export const TeamCalendar = ({
   const [, refreshCalendar] =
     useState(0);
 
+  const [liveHolidays, setLiveHolidays] =
+    useState(null);
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const syncHolidays = () =>
+      apiClient
+        .get('/v1/holidays')
+        .then((res) => {
+          if (active && Array.isArray(res?.data)) {
+            setLiveHolidays(res.data);
+          }
+        })
+        .catch(() => {});
+    syncHolidays();
+    const unsub = subscribeLiveSync(['holidays', 'attendance', 'state'], syncHolidays, {
+      pollIntervalMs: 5000,
+    });
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, []);
+
   // ==========================================================
   // REFRESH WHEN SAVED RECORDS CHANGE
   // ==========================================================
@@ -1248,7 +1279,9 @@ export const TeamCalendar = ({
 
     people,
 
-    personal
+    personal,
+
+    liveHolidays
 
   });
 

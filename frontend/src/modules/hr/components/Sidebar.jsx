@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { usePermissions } from '../../../auth/AuthContext.jsx';
 import { Icon } from './Icon.jsx';
 import { BrandLogo } from '../../../components/BrandLogo.jsx';
 import { DashboardSwitcher } from '../../../components/DashboardSwitcher.jsx';
 import { navItems } from '../data/mockData.js';
 import { resolveHrPath } from '../routes.js';
 import { getMyTasks, subscribeTasks } from '../services/taskStore.js';
-import { getUnreadCountForUser, subscribeNotifications } from '../services/notificationStore.js';
+import { useDbNotifications } from '../../../services/notificationsService.js';
 import { getPendingCount, subscribeShifts } from '../services/shiftService.js';
 import { getPendingLopCount, subscribeLop } from '../services/lopService.js';
 import { getPendingLeaveCount, subscribeLeave } from '../services/leaveService.js';
@@ -35,7 +36,30 @@ const NAV_GROUPS = [
   }
 ];
 
+const HR_ITEM_PERMISSION_MAP = {
+  dashboard: 'Dashboard',
+  overview: 'Dashboard',
+  'employee-management': 'Employees',
+  teams: 'Employees',
+  recruitment: 'Employees',
+  onboarding: 'Employees',
+  offboarding: 'Employees',
+  attendance: 'Attendance',
+  leave: 'Leaves',
+  approvals: 'Leaves',
+  payroll: 'Payroll',
+  lop: 'Payroll',
+  'benefits-allowances': 'Payroll',
+  performance: 'Performance',
+  announcements: 'Announcements',
+  notifications: 'Notifications',
+  reports: 'Reports & Audits',
+  'audit-logs': 'Reports & Audits',
+  settings: 'Settings',
+};
+
 export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate, mobileOpen = false, onClose }) => {
+  const { canAccessModule } = usePermissions();
   const navigate = useNavigate();
   const closeBtnRef = useRef(null);
 
@@ -50,7 +74,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
     return list.filter(t => t.status === "Pending" || t.status === "In Progress").length;
   });
 
-  const [unreadCount, setUnreadCount] = useState(() => getUnreadCountForUser(currentUser));
+  const { unreadCount } = useDbNotifications();
   const [shiftsPendingCount, setShiftsPendingCount] = useState(() => getPendingCount(currentUser));
   const [lopPendingCount, setLopPendingCount] = useState(() => getPendingLopCount());
   const [leavePendingCount, setLeavePendingCount] = useState(() => getPendingLeaveCount());
@@ -59,9 +83,6 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
     const unsubTasks = subscribeTasks(() => {
       const list = getMyTasks(currentUser);
       setTaskCount(list.filter(t => t.status === "Pending" || t.status === "In Progress").length);
-    });
-    const unsubNotifs = subscribeNotifications(() => {
-      setUnreadCount(getUnreadCountForUser(currentUser));
     });
     const unsubShifts = subscribeShifts(() => {
       setShiftsPendingCount(getPendingCount(currentUser));
@@ -74,7 +95,6 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
     });
     return () => {
       unsubTasks();
-      unsubNotifs();
       unsubShifts();
       unsubLop();
       unsubLeave();
@@ -113,9 +133,11 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
         return false;
       }
       if (item.hrOnly && !isPrivileged) return false;
+      const permModule = HR_ITEM_PERMISSION_MAP[item.id];
+      if (permModule && !canAccessModule(permModule)) return false;
       return true;
     });
-  }, [currentUser]);
+  }, [currentUser, canAccessModule]);
 
   const groupedSections = useMemo(() => {
     const assignedIds = new Set();
@@ -145,7 +167,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
 
   const getBadgeForItem = (item) => {
     if (item.id === "my-tasks" || item.id === "tasks") return taskCount > 0 ? taskCount : null;
-    if (item.id === "notifications") return unreadCount > 99 ? "99+" : unreadCount;
+    if (item.id === "notifications") return unreadCount > 0 ? unreadCount : null;
     if (item.id === "shifts-roster" || item.id === "shifts") return shiftsPendingCount > 0 ? shiftsPendingCount : null;
     if (item.id === "lop") return lopPendingCount > 0 ? lopPendingCount : null;
     if (item.id === "leave") return leavePendingCount > 0 ? leavePendingCount : null;

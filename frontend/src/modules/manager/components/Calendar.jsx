@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { hasBackendSession } from '../../../api/index.js';
+import React, { useEffect, useMemo, useState } from 'react';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Avatar from './Avatar';
 import { getHolidayDetails } from '../data/holidays';
 import {
@@ -120,27 +121,55 @@ export default function Calendar({
   className = '',
 }) {
   const now = new Date();
+  const [liveHolidays, setLiveHolidays] = useState([]);
+
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const syncHolidays = () =>
+      apiClient
+        .get('/v1/holidays')
+        .then((res) => {
+          if (active && Array.isArray(res?.data)) {
+            setLiveHolidays(res.data);
+          }
+        })
+        .catch(() => {});
+    syncHolidays();
+    const unsub = subscribeLiveSync(['holidays', 'attendance', 'state'], syncHolidays, {
+      pollIntervalMs: 5000,
+    });
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, []);
+
   const emptyBackendDays = useMemo(() => {
     if (daysProp !== undefined || !hasBackendSession()) return null;
     const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const weekdaysMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const holidayByDate = new Map(
+      (liveHolidays || []).map((h) => [h.holidayDate || h.date, h.title || h.name])
+    );
     return Array.from({ length: totalDays }, (_, index) => {
       const dayNum = index + 1;
       const d = new Date(now.getFullYear(), now.getMonth(), dayNum);
       const dow = d.getDay();
+      const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
       return {
         day: dayNum,
         weekday: weekdaysMap[dow],
         isToday: dayNum === now.getDate(),
         isWeekend: dow === 0 || dow === 6,
-        holiday: null,
+        holiday: holidayByDate.get(key) || null,
         events: [],
         approvedLeave: [],
         pendingLeave: [],
         schedules: [],
       };
     });
-  }, [daysProp]);
+  }, [daysProp, liveHolidays]);
   const days = daysProp || emptyBackendDays || DUMMY_NOVEMBER_2026_DAYS;
   const [activeDay, setActiveDay] = useState(selectedDay ?? now.getDate());
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'events' | 'leaves' | 'schedules'

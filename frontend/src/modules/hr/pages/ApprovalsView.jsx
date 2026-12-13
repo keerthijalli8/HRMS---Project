@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { Icon } from '../components/Icon.jsx';
 import { KPITile } from '../components/KPITile.jsx';
 import { Avatar } from '../components/Avatar.jsx';
@@ -33,7 +35,7 @@ import {
 import { ApproveLeaveModal } from '../components/leave/ApproveLeaveModal.jsx';
 import { RejectLeaveModal } from '../components/leave/RejectLeaveModal.jsx';
 
-function buildUnifiedApprovals() {
+function buildUnifiedApprovals(shiftSwaps = []) {
   const staticOrStored = loadApprovals();
   const liveLeaves = (loadLeaveRequests() || []).map((l) => ({
     id: l.id,
@@ -76,8 +78,31 @@ function buildUnifiedApprovals() {
     reviewComments: r.comment || null,
   }));
 
+  const liveSwaps = (shiftSwaps || [])
+    .filter((s) => s && s.status !== 'Withdrawn')
+    .map((s) => ({
+      id: s.id,
+      _source: 'shift_swap',
+      type: 'Shift Changes',
+      employeeId: s.employeeId,
+      employeeName: s.requesterName || s.employeeId,
+      department: 'Shift Schedule',
+      role: s.requesterRole || 'Employee',
+      submittedDate: s.appliedOn || String(s.createdAt || '').slice(0, 10),
+      dates: s.targetDate || s.date || '',
+      title: `${s.requestedShift}${s.swapWithName ? ` (Swap: ${s.swapWithName})` : ''}`,
+      reason: s.reason || 'Shift swap / change request',
+      documentName: null,
+      status: s.status || 'Pending',
+      priority: 'Normal',
+      approverRoleNeeded: 'HR / Manager',
+      reviewedBy: s.reviewedBy || null,
+      reviewedAt: null,
+      reviewComments: s.reviewComment || null,
+    }));
+
   const byId = new Map();
-  [...liveLeaves, ...liveRegs].forEach((item) => byId.set(item.id, item));
+  [...liveLeaves, ...liveRegs, ...liveSwaps].forEach((item) => byId.set(item.id, item));
   staticOrStored.forEach((item) => {
     const isSeedId = /^APP-(LEV|WFH|ATT|DOC)-/.test(String(item.id || ''));
     if ((liveLeaves.length || liveRegs.length) && isSeedId && (item.type === 'Leave Requests' || item.type === 'Attendance Corrections')) {
@@ -89,7 +114,8 @@ function buildUnifiedApprovals() {
 }
 
 export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) => {
-  const [approvalsList, setApprovalsList] = useState(() => buildUnifiedApprovals());
+  const [shiftSwaps, setShiftSwaps] = useState([]);
+  const [approvalsList, setApprovalsList] = useState(() => buildUnifiedApprovals([]));
   const [activeCategory, setActiveCategory] = useState("All");
   const [statusFilter, setStatusFilter] = useState("Pending"); // "Pending" | "All" | "Approved" | "Rejected"
 
@@ -103,22 +129,45 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
   const [approveComment, setApproveComment] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
+  const fetchShiftSwaps = useCallback(() => {
+    if (!hasBackendSession()) return Promise.resolve([]);
+    return apiClient
+      .get('/v1/shifts/swaps')
+      .then((res) => (Array.isArray(res?.data) ? res.data : []))
+      .catch(() => []);
+  }, []);
+
   // Subscribe to live approval updates & hydrate from PostgreSQL
   useEffect(() => {
-    const refresh = () => setApprovalsList(buildUnifiedApprovals());
-    Promise.all([
-      syncLeavesFromApi().catch(() => {}),
-      syncAttendanceServiceFromApi().catch(() => {}),
-    ]).then(refresh);
-    const unsub1 = subscribeApprovals(refresh);
-    const unsub2 = subscribeLeave(refresh);
-    const unsub3 = subscribeAttendanceService(refresh);
+    let active = true;
+    const refresh = (latestSwaps) => {
+      if (!active) return;
+      const swapsToUse = Array.isArray(latestSwaps) ? latestSwaps : shiftSwaps;
+      setApprovalsList(buildUnifiedApprovals(swapsToUse));
+    };
+    const syncAll = () =>
+      Promise.all([
+        syncLeavesFromApi().catch(() => {}),
+        syncAttendanceServiceFromApi().catch(() => {}),
+        fetchShiftSwaps(),
+      ]).then(([, , swaps]) => {
+        if (!active) return;
+        setShiftSwaps(swaps);
+        refresh(swaps);
+      });
+    syncAll();
+    const unsub1 = subscribeApprovals(() => refresh());
+    const unsub2 = subscribeLeave(() => refresh());
+    const unsub3 = subscribeAttendanceService(() => refresh());
+    const unsub4 = subscribeLiveSync(['shifts', 'leaves', 'attendance', 'state'], syncAll);
     return () => {
+      active = false;
       unsub1?.();
       unsub2?.();
       unsub3?.();
+      unsub4?.();
     };
-  }, []);
+  }, [fetchShiftSwaps]);
 
   // Compute live stats
   const stats = useMemo(() => {
@@ -128,6 +177,7 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
       leavePending: pendingItems.filter(i => i.type === "Leave Requests").length,
       wfhPending: pendingItems.filter(i => i.type === "WFH Requests").length,
       attendancePending: pendingItems.filter(i => i.type === "Attendance Corrections").length,
+      shiftPending: pendingItems.filter(i => i.type === "Shift Changes").length,
       docPending: pendingItems.filter(i => i.type === "Document Verification").length
     };
   }, [approvalsList]);
@@ -235,9 +285,29 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
   };
 
   // Execute Approve (Non-leave)
-  const handleExecuteApprove = () => {
+  const handleExecuteApprove = async () => {
     if (!approveConfirmItem) return;
     setIsProcessing(true);
+
+    if (approveConfirmItem._source === 'shift_swap' || approveConfirmItem.type === 'Shift Changes') {
+      try {
+        await apiClient.post(`/v1/shifts/swaps/${encodeURIComponent(approveConfirmItem.id)}/review`, {
+          status: 'Approved',
+          comment: approveComment || undefined,
+        });
+        const latestSwaps = await fetchShiftSwaps();
+        setShiftSwaps(latestSwaps);
+        setApprovalsList(buildUnifiedApprovals(latestSwaps));
+        onTriggerToast?.(`Approved shift request ${approveConfirmItem.id} successfully!`);
+        setApproveConfirmItem(null);
+        setApproveComment("");
+      } catch (err) {
+        onTriggerToast?.(err?.message || "Failed to approve shift request");
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
 
     const res =
       approveConfirmItem._source === 'regularization' || approveConfirmItem.type === 'Attendance Corrections'
@@ -247,7 +317,7 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
 
     if (res.ok) {
       onTriggerToast?.(`Approved request ${approveConfirmItem.id} successfully!`);
-      setApprovalsList(buildUnifiedApprovals());
+      setApprovalsList(buildUnifiedApprovals(shiftSwaps));
       setApproveConfirmItem(null);
       setApproveComment("");
     } else {
@@ -256,7 +326,7 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
   };
 
   // Execute Reject
-  const handleExecuteReject = () => {
+  const handleExecuteReject = async () => {
     if (!rejectItem) return;
     if (!rejectionReason.trim()) {
       onTriggerToast?.("Please enter a specific rejection reason.");
@@ -264,6 +334,27 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
     }
 
     setIsProcessing(true);
+
+    if (rejectItem._source === 'shift_swap' || rejectItem.type === 'Shift Changes') {
+      try {
+        await apiClient.post(`/v1/shifts/swaps/${encodeURIComponent(rejectItem.id)}/review`, {
+          status: 'Rejected',
+          comment: rejectionReason.trim(),
+        });
+        const latestSwaps = await fetchShiftSwaps();
+        setShiftSwaps(latestSwaps);
+        setApprovalsList(buildUnifiedApprovals(latestSwaps));
+        onTriggerToast?.(`Shift request ${rejectItem.id} rejected.`);
+        setRejectItem(null);
+        setRejectionReason("");
+      } catch (err) {
+        onTriggerToast?.(err?.message || "Failed to reject shift request");
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
+
     const res =
       rejectItem._source === 'regularization' || rejectItem.type === 'Attendance Corrections'
         ? rejectRegularization(rejectItem.id, currentUser, rejectionReason)
@@ -272,7 +363,7 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
 
     if (res.ok) {
       onTriggerToast?.(`Request ${rejectItem.id} rejected.`);
-      setApprovalsList(buildUnifiedApprovals());
+      setApprovalsList(buildUnifiedApprovals(shiftSwaps));
       setRejectItem(null);
       setRejectionReason("");
     } else {
@@ -289,6 +380,8 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
         return "bg-purple-500/15 text-purple-400 border-purple-500/30";
       case "Attendance Corrections":
         return "bg-cyan-500/15 text-cyan-400 border-cyan-500/30";
+      case "Shift Changes":
+        return "bg-indigo-500/15 text-indigo-400 border-indigo-500/30";
       case "Document Verification":
         return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
       default:
@@ -369,6 +462,7 @@ export const ApprovalsView = ({ currentUser, setCurrentRoute, onTriggerToast }) 
             { id: "Leave Requests", label: `Leave (${stats.leavePending})` },
             { id: "WFH Requests", label: `WFH (${stats.wfhPending})` },
             { id: "Attendance Corrections", label: `Attendance (${stats.attendancePending})` },
+            { id: "Shift Changes", label: `Shift Changes (${stats.shiftPending})` },
             { id: "Document Verification", label: `Documents (${stats.docPending})` }
           ].map(cat => (
             <button

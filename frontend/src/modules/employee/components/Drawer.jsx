@@ -7,14 +7,16 @@ import { createPortal } from 'react-dom';
 export function Drawer({ isOpen, onClose, title, children, footer, maxWidth = 'max-w-[400px]', className = '' }) {
   const drawerRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (isOpen) {
       previousFocusRef.current = document.activeElement;
       document.body.style.overflow = 'hidden';
 
-      // Focus first focusable element
-      setTimeout(() => {
+      // Focus first focusable element only when the drawer transitions to open
+      const focusTimer = setTimeout(() => {
         const focusable = drawerRef.current?.querySelectorAll(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         );
@@ -26,7 +28,7 @@ export function Drawer({ isOpen, onClose, title, children, footer, maxWidth = 'm
       const handleKeyDown = (e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
-          onClose();
+          onCloseRef.current?.();
         } else if (e.key === 'Tab') {
           // Focus trap
           const focusables = drawerRef.current?.querySelectorAll(
@@ -53,12 +55,13 @@ export function Drawer({ isOpen, onClose, title, children, footer, maxWidth = 'm
 
       window.addEventListener('keydown', handleKeyDown);
       return () => {
+        clearTimeout(focusTimer);
         window.removeEventListener('keydown', handleKeyDown);
         document.body.style.overflow = '';
         previousFocusRef.current?.focus();
       };
     }
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 

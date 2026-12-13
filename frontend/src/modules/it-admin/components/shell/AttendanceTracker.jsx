@@ -9,6 +9,7 @@ import React, {
 
 import { createPortal } from 'react-dom';
 import { apiClient, getStoredToken, hasBackendSession } from '../../../../api/index.js';
+import { captureUnifiedGpsLocation, normalizeGpsLocation } from '../../../../services/gps.js';
 
 import {
   IconDownload,
@@ -481,6 +482,7 @@ function getTodayRecord(
     checkIn: null,
     checkOut: null,
     checkInLocation: null,
+    checkOutLocation: null,
     breaks: [],
     breakStart: null,
     breakEnd: null,
@@ -947,97 +949,12 @@ function validateOfficeHolidays(value) {
 // ============================================================
 
 function requestCurrentLocation() {
-  return new Promise(
-    (resolve, reject) => {
-      if (!window.isSecureContext) {
-        reject(
-          new Error(
-            'Location access requires HTTPS or localhost.'
-          )
-        );
-
-        return;
-      }
-
-      if (!navigator.geolocation) {
-        reject(
-          new Error(
-            'Your browser does not support location access.'
-          )
-        );
-
-        return;
-      }
-
-      navigator.geolocation.getCurrentPosition(
-        position => {
-          const {
-            latitude,
-            longitude,
-            accuracy
-          } = position.coords;
-
-          if (
-            !Number.isFinite(latitude) ||
-            !Number.isFinite(longitude)
-          ) {
-            reject(
-              new Error(
-                'A valid location could not be captured.'
-              )
-            );
-
-            return;
-          }
-
-          resolve({
-            latitude: Number(
-              latitude.toFixed(6)
-            ),
-
-            longitude: Number(
-              longitude.toFixed(6)
-            ),
-
-            accuracy: Number.isFinite(
-              accuracy
-            )
-              ? Math.round(accuracy)
-              : null,
-
-            capturedAt:
-              new Date().toISOString(),
-
-            source:
-              'browser-geolocation'
-          });
-        },
-
-        error => {
-          const messages = {
-            1: 'Location permission was denied. Allow location access in your browser and try again.',
-
-            2: 'Your current location is unavailable. Enable device location services and try again.',
-
-            3: 'Location request timed out. Please try again.'
-          };
-
-          reject(
-            new Error(
-              messages[error.code] ||
-              'Unable to capture your location.'
-            )
-          );
-        },
-
-        {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 0
-        }
-      );
-    }
-  );
+  return captureUnifiedGpsLocation({
+    workMode: 'Office',
+    officeKey: 'hyderabad',
+    timeoutMs: 8000,
+    allowFallback: true,
+  });
 }
 
 // ============================================================
@@ -2865,6 +2782,14 @@ function AttendanceTrackerContent({
               : [];
             const resolvedBreaks =
               serverBreaks.length > 0 ? serverBreaks : existing.breaks || [];
+            const resolvedInLoc = normalizeGpsLocation(
+              r.checkInLocation || r.location?.checkInLocation || r.location,
+              { workMode: r.workMode || 'Office' }
+            );
+            const resolvedOutLoc = normalizeGpsLocation(
+              r.checkOutLocation || r.location?.checkOutLocation,
+              { workMode: r.workMode || 'Office' }
+            );
             next = replaceRecord(next, {
               ...existing,
               date: workDate,
@@ -2872,6 +2797,8 @@ function AttendanceTrackerContent({
               source: 'backend-db',
               checkIn: existing.source === 'local-check-in' && existing.checkIn ? existing.checkIn : checkInIso,
               checkOut: existing.checkOut || checkOutIso,
+              checkInLocation: existing.checkInLocation || resolvedInLoc || null,
+              checkOutLocation: existing.checkOutLocation || resolvedOutLoc || null,
               breaks: resolvedBreaks,
               breakStart: resolvedBreaks[0]?.start || null,
               breakEnd: resolvedBreaks[resolvedBreaks.length - 1]?.end || null,
@@ -2965,7 +2892,9 @@ function AttendanceTrackerContent({
           checkOut: null,
           workMode: 'office',
           status: 'Present',
-          notes: location?.address || 'IT Admin Portal Check-In'
+          notes: location?.address || 'IT Admin Portal Check-In',
+          location,
+          checkInLocation: location,
         });
       }
 
@@ -3173,6 +3102,13 @@ function AttendanceTrackerContent({
 
     if (!activeSnapshot) return;
 
+    let checkOutLocation = null;
+    try {
+      checkOutLocation = await requestCurrentLocation();
+    } catch {
+      checkOutLocation = null;
+    }
+
     if (hasBackendSession()) {
       try {
         await apiClient.post('/hrms/attendance', {
@@ -3183,7 +3119,9 @@ function AttendanceTrackerContent({
           checkOut: formatLocalHMS(new Date(timestamp)),
           workMode: 'office',
           status: 'Present',
-          notes: 'IT Admin Portal Check-Out'
+          notes: checkOutLocation?.address || 'IT Admin Portal Check-Out',
+          location: checkOutLocation || undefined,
+          checkOutLocation: checkOutLocation || undefined,
         });
       } catch (err) {
         toast(err.message || 'Failed to save check-out to database.');
@@ -3218,6 +3156,8 @@ function AttendanceTrackerContent({
             ...record,
 
             checkOut: timestamp,
+
+            checkOutLocation: checkOutLocation || record.checkOutLocation || null,
 
             breaks,
 

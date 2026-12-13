@@ -42,7 +42,8 @@ export default function Shifts({ employees = [], onTriggerToast }) {
       Promise.all([
         apiClient.get('/v1/shifts/assignments').catch(() => ({ data: [] })),
         apiClient.get('/v1/shifts').catch(() => ({ data: [] })),
-      ]).then(([assignRes]) => {
+        apiClient.get('/v1/shifts/swaps').catch(() => ({ data: [] })),
+      ]).then(([assignRes, _shiftsRes, swapsRes]) => {
         if (!active) return;
         const assigns = Array.isArray(assignRes?.data) ? assignRes.data : [];
         setRoster(
@@ -53,6 +54,8 @@ export default function Shifts({ employees = [], onTriggerToast }) {
             shifts: a.shifts || {},
           }))
         );
+        const swaps = Array.isArray(swapsRes?.data) ? swapsRes.data : [];
+        setShiftRequests(swaps.filter((s) => s.status !== 'Withdrawn'));
       });
     syncShifts();
     const unsub = subscribeLiveSync(['shifts', 'employees', 'state'], syncShifts);
@@ -183,10 +186,26 @@ export default function Shifts({ employees = [], onTriggerToast }) {
   };
 
   // Shift Request Approval / Rejection
-  const handleApproveRequest = (reqId) => {
+  const handleApproveRequest = async (reqId) => {
     const req = shiftRequests.find((r) => r.id === reqId);
     if (!req) return;
     const prev = [...shiftRequests];
+
+    if (hasBackendSession() && String(reqId).startsWith('SHSW_')) {
+      try {
+        const res = await apiClient.post(`/v1/shifts/swaps/${encodeURIComponent(reqId)}/review`, {
+          status: 'Approved',
+        });
+        const updated = res?.data;
+        setShiftRequests((curr) =>
+          curr.map((r) => (r.id === reqId ? (updated || { ...r, status: 'Approved' }) : r))
+        );
+        notify(`Approved ${req.type} request for ${req.requesterName}`);
+      } catch (err) {
+        notify(err?.message || 'Unable to approve shift swap request.');
+      }
+      return;
+    }
 
     setShiftRequests(
       shiftRequests.map((r) => (r.id === reqId ? { ...r, status: 'Approved' } : r))
@@ -197,10 +216,26 @@ export default function Shifts({ employees = [], onTriggerToast }) {
     );
   };
 
-  const handleRejectRequest = (reqId) => {
+  const handleRejectRequest = async (reqId) => {
     const req = shiftRequests.find((r) => r.id === reqId);
     if (!req) return;
     const prev = [...shiftRequests];
+
+    if (hasBackendSession() && String(reqId).startsWith('SHSW_')) {
+      try {
+        const res = await apiClient.post(`/v1/shifts/swaps/${encodeURIComponent(reqId)}/review`, {
+          status: 'Rejected',
+        });
+        const updated = res?.data;
+        setShiftRequests((curr) =>
+          curr.map((r) => (r.id === reqId ? (updated || { ...r, status: 'Rejected' }) : r))
+        );
+        notify(`Rejected ${req.type} request for ${req.requesterName}`);
+      } catch (err) {
+        notify(err?.message || 'Unable to reject shift swap request.');
+      }
+      return;
+    }
 
     setShiftRequests(
       shiftRequests.map((r) => (r.id === reqId ? { ...r, status: 'Rejected' } : r))

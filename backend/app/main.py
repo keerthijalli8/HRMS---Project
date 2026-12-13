@@ -12,6 +12,7 @@ from app.core.live_sync import infer_topics_from_path, live_sync_broker
 from app.core.security import AppError
 from app.routers.compat_hrms import router as compat_hrms_router
 from app.routers.compat_state import router as compat_state_router
+from app.routers.restrictions import router as restrictions_router
 from app.routers.v1 import router as v1_router
 
 
@@ -50,24 +51,40 @@ def create_app() -> FastAPI:
 
     @application.exception_handler(AppError)
     async def app_error_handler(_request: Request, exc: AppError):
-        payload = {"success": False, "error": exc.message, **exc.extra}
+        payload = {
+            "success": False,
+            "code": exc.code,
+            "message": exc.message,
+            "error": exc.message,
+            **exc.extra,
+        }
         return JSONResponse(status_code=exc.status_code, content=payload)
 
     @application.exception_handler(HTTPException)
     async def http_error_handler(_request: Request, exc: HTTPException):
+        msg = str(exc.detail)
         return JSONResponse(
             status_code=exc.status_code,
-            content={"success": False, "error": str(exc.detail)},
+            content={"success": False, "code": f"HTTP_{exc.status_code}", "message": msg, "error": msg},
         )
 
     @application.exception_handler(RequestValidationError)
     async def validation_error_handler(_request: Request, exc: RequestValidationError):
+        errors = exc.errors()
+        first_msg = errors[0].get("msg", "Invalid request payload.") if errors else "Invalid request payload."
         return JSONResponse(
             status_code=422,
-            content={"success": False, "error": "Invalid request payload.", "details": exc.errors()},
+            content={
+                "success": False,
+                "code": "VALIDATION_ERROR",
+                "message": first_msg,
+                "error": first_msg,
+                "details": errors,
+            },
         )
 
     application.include_router(v1_router)
+    application.include_router(restrictions_router)
     application.include_router(compat_hrms_router)
     application.include_router(compat_state_router)
 

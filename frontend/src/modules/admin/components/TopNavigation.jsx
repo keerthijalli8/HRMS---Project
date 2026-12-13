@@ -6,9 +6,9 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import { DashboardSwitcher } from "../../../components/DashboardSwitcher.jsx";
+import { NotificationBellButton } from "../../../components/NotificationBellDrawer.jsx";
 import { readAdminProfile } from "../services/adminProfile";
 import { searchAdminData } from "../services/globalSearch";
-import useAdminNotifications from "../hooks/useAdminNotifications";
 import { formatNotificationDate } from "../services/adminNotifications";
 import LogoutButton from "./LogoutButton";
 
@@ -115,14 +115,7 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [profile, setProfile] = useState(readAdminProfile);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [notificationFilter, setNotificationFilter] = useState("All");
-  const notifications = useAdminNotifications();
   const results = useMemo(() => groups.flatMap((group) => group.items), [groups]);
-  const shownNotifications = useMemo(() => notifications.notifications
-    .filter((notification) => notificationFilter === "All"
-      || (notificationFilter === "Read" ? notification.isRead : !notification.isRead))
-    .slice(0, 6), [notificationFilter, notifications.notifications]);
 
   useEffect(() => {
     const refreshProfile = () => setProfile(readAdminProfile());
@@ -143,7 +136,6 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
       ) {
         setIsSearchOpen(false);
         setIsProfileOpen(false);
-        setIsNotificationOpen(false);
       }
     };
     const handleEscape = (event) => {
@@ -156,7 +148,6 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
       if (event.key === "Escape") {
         setIsSearchOpen(false);
         setIsProfileOpen(false);
-        setIsNotificationOpen(false);
         setMobileSearchOpen(false);
       }
     };
@@ -223,15 +214,6 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
     }
   };
 
-  const openNotification = (notification) => {
-    notifications.setRead(notification, true);
-    setIsNotificationOpen(false);
-    navigate(notification.path);
-  };
-  const openNotificationsPage = () => {
-    setIsNotificationOpen(false);
-    navigate("/admin/notifications");
-  };
   const rawAuthName = typeof authUser?.name === "string" && authUser.name.trim() ? authUser.name.trim() : "";
   const profileName = rawAuthName || (typeof profile.name === "string" && profile.name.trim() ? profile.name.trim() : "Admin User");
   const initials = profileName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
@@ -316,39 +298,17 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
           window.setTimeout(() => searchInputRef.current?.focus(), 0);
         }}><Search size={16} /></button>
         <div className="topnav-popover-anchor">
-          <button type="button" data-touch="compact" className={`topnav-icon-button${isNotificationOpen ? " is-open" : ""}`} aria-label={`Notifications, ${notifications.unreadCount} unread`} aria-expanded={isNotificationOpen} onClick={() => {
-            setIsNotificationOpen((open) => !open);
-            setIsProfileOpen(false);
-            setIsSearchOpen(false);
-          }}>
-            <Bell size={19} />
-            <span className={`topnav-notification-count${notifications.unreadCount === 0 ? " is-zero" : ""}`}>
-              {notifications.unreadCount > 99 ? "99+" : notifications.unreadCount}
-            </span>
-          </button>
-          {isNotificationOpen && <section className="topnav-popover topnav-notification-popover" aria-label="Notifications">
-            <div className="topnav-popover-heading">
-              <div><h2>Notifications</h2><p>{notifications.unreadCount} unread</p></div>
-              <button type="button" onClick={notifications.markAllRead} disabled={!notifications.unreadCount}>Mark all as read</button>
-            </div>
-            {notifications.error && <p className="topnav-notification-error" role="alert">{notifications.error}</p>}
-            <div className="topnav-notification-filters" role="tablist" aria-label="Notification filter">
-              {["All", "Unread", "Read"].map((filter) => <button type="button" role="tab" aria-selected={notificationFilter === filter} className={notificationFilter === filter ? "active" : ""} key={filter} onClick={() => setNotificationFilter(filter)}>{filter}</button>)}
-            </div>
-            <NotificationItems
-              items={shownNotifications}
-              onOpen={openNotification}
-              onRead={notifications.setRead}
-              onDismiss={notifications.dismiss}
-            />
-            <p className="topnav-notification-note">Based on saved browser records and bundled demo data. Not a real-time feed.</p>
-            <button type="button" className="topnav-view-all" onClick={openNotificationsPage}>View All Notifications</button>
-          </section>}
+          <NotificationBellButton
+            iconSize={19}
+            onBeforeOpen={() => {
+              setIsProfileOpen(false);
+              setIsSearchOpen(false);
+            }}
+          />
         </div>
         <div className="topnav-popover-anchor">
           <button type="button" data-touch="compact" className="topnav-profile-button" aria-label={`Profile menu for ${profileName}`} title={profileName} aria-expanded={isProfileOpen} onClick={() => {
             setIsProfileOpen((open) => !open);
-            setIsNotificationOpen(false);
             setIsSearchOpen(false);
           }}>
             <span className="topnav-avatar">{profile.photo ? <img src={profile.photo} alt="" /> : initials}</span>

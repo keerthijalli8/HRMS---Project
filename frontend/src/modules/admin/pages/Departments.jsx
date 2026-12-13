@@ -98,26 +98,28 @@ export default function Departments() {
   return (
     <div className="departments-page">
       <header className="departments-header">
-        <div />
+        <div>
+          <p>Organize teams, department managers, and workforce distribution.</p>
+        </div>
         <div className="departments-header-actions">
           <button type="button" className="department-add-btn secondary" onClick={exportDepartments}>
-            <Download size={17} /> Export CSV
+            <Download size={14} /> Export CSV
           </button>
           <button type="button" className="department-add-btn" onClick={() => navigate("/admin/departments/add")}>
-            <Building2 size={18} /> Add Department
+            <Building2 size={14} /> Add Department
           </button>
         </div>
       </header>
 
       <div className="department-stats">
-        <Summary label="Total Departments" value={dataset.departments.length} icon={<Building2 size={22} />} onClick={() => navigate("/admin/departments/records?filter=totalDepartments")} />
-        <Summary label="Active Departments" value={activeDepartments} icon={<Building2 size={22} />} onClick={() => navigate("/admin/departments/records?filter=activeDepartments")} />
-        <Summary label="Total Employees" value={dataset.employees.length} icon={<Users size={22} />} onClick={() => navigate("/admin/departments/records?filter=totalEmployees")} />
+        <Summary label="Total Departments" value={dataset.departments.length} icon={<Building2 size={18} />} onClick={() => navigate("/admin/departments/records?filter=totalDepartments")} />
+        <Summary label="Active Departments" value={activeDepartments} icon={<Building2 size={18} />} onClick={() => navigate("/admin/departments/records?filter=activeDepartments")} />
+        <Summary label="Total Employees" value={dataset.employees.length} icon={<Users size={18} />} onClick={() => navigate("/admin/departments/records?filter=totalEmployees")} />
       </div>
 
       <section className="department-content">
         <div className="department-toolbar">
-          <div><h3>Company departments</h3></div>
+          <div><h3>Company Departments</h3></div>
           <select className="department-filter-select" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Filter department status">
             <option value="All">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option>
           </select>
@@ -131,8 +133,19 @@ export default function Departments() {
                 key={department.id || department.name}
                 onClick={() => navigate(`/admin/departments/records?filter=department&departmentId=${encodeURIComponent(department.id || department.name)}`)}
               >
-                <div className="org-department-heading"><span className="department-stat-icon"><Building2 size={21} /></span><span><strong>{department.name}</strong><small>{department.manager?.name || "Manager not assigned"}</small></span><ChevronRight size={18} /></div>
-                <div className="org-department-metrics"><span><strong>{department.employeeCount}</strong><small>Employees</small></span><span><strong>{department.hrCount}</strong><small>HR members</small></span><span><strong>{department.teamLeaderCount}</strong><small>Team Leaders</small></span></div>
+                <div className="org-department-heading">
+                  <span className="org-dept-badge-icon"><Building2 size={17} /></span>
+                  <div className="org-dept-title-wrap">
+                    <strong>{department.name}</strong>
+                    <small>{department.manager?.name || "Manager not assigned"}</small>
+                  </div>
+                  <ChevronRight size={16} className="org-dept-chevron" />
+                </div>
+                <div className="org-department-metrics">
+                  <div><strong>{department.employeeCount}</strong><small>Employees</small></div>
+                  <div><strong>{department.hrCount}</strong><small>HR</small></div>
+                  <div><strong>{department.teamLeaderCount}</strong><small>Team Leads</small></div>
+                </div>
                 <div className="org-department-card-footer">
                   <span className={`department-status ${String(department.status).toLowerCase() === "active" ? "status-active" : "status-inactive"}`}>{department.status}</span>
                   <div className="department-actions" onClick={(event) => event.stopPropagation()}>
@@ -149,7 +162,7 @@ export default function Departments() {
                         managerId: department.managerId || department.manager?.id || "",
                       })}
                     >
-                      <Pencil size={14} />
+                      <Pencil size={13} />
                     </button>
                     <button
                       type="button"
@@ -158,7 +171,7 @@ export default function Departments() {
                       aria-label={`Delete ${department.name}`}
                       onClick={(event) => handleDeleteDepartment(event, department)}
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>

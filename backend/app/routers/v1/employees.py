@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -18,9 +18,12 @@ from app.core.security import (
     AppError,
     CurrentUser,
     authenticate,
+    hash_pbkdf2_password,
+    require_hr,
     require_roles,
     require_tenant_context,
 )
+from app.deps import require_permission
 from app.models.core import Employee, Organization, UserAccount
 
 VALID_SYSTEM_ROLES = {
@@ -63,6 +66,7 @@ class EmployeeCreate(BaseModel):
     phone: str | None = None
     workMode: str = "office"
     joiningDate: str | None = None
+    password: str | None = None
     profile: dict[str, Any] | None = None
 
 
@@ -166,19 +170,37 @@ def get_employee(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_employee(
     payload: EmployeeCreate,
-    user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
+    user: CurrentUser = Depends(require_permission("Employees", "Add Employee")),
     db: Session = Depends(get_db),
 ):
     organization_id = _creation_organization_id(user)
     emp_id = (payload.id or f"EMP-{secrets.randbelow(8000) + 2000}").strip()
+    work_email = payload.workEmail.strip().lower()
+    normalized_role = _normalize_system_role(payload.role, user)
+
+    if isinstance(db, Session):
+        existing_emp = db.scalars(
+            select(Employee).where(
+                or_(
+                    func.lower(Employee.id) == emp_id.lower(),
+                    func.lower(Employee.work_email) == work_email,
+                )
+            )
+        ).first()
+        if existing_emp:
+            raise AppError(
+                status.HTTP_409_CONFLICT,
+                f"Employee already exists with ID '{existing_emp.id}' or email '{existing_emp.work_email}'.",
+            )
+
     emp = Employee(
         id=emp_id,
         name=payload.name.strip(),
-        work_email=payload.workEmail.strip().lower(),
+        work_email=work_email,
         department=payload.department.strip(),
         designation=payload.designation.strip(),
-        role=_normalize_system_role(payload.role, user),
-        phone=payload.phone,
+        role=normalized_role,
+        phone=payload.phone.strip() if payload.phone else None,
         work_mode=payload.workMode.strip().lower(),
         joining_date=payload.joiningDate,
         profile_json=json.dumps(payload.profile or {}),
@@ -187,6 +209,33 @@ def create_employee(
         organization_id=organization_id,
     )
     db.add(emp)
+    if isinstance(db, Session):
+        db.flush()
+        existing_user = db.scalars(
+            select(UserAccount).where(
+                or_(
+                    UserAccount.employee_id == emp_id,
+                    func.lower(UserAccount.email) == work_email,
+                )
+            )
+        ).first()
+    else:
+        existing_user = True
+    if not existing_user:
+        initial_password = (payload.password or "").strip() or "Employee@123"
+        db.add(
+            UserAccount(
+                id=f"usr-{secrets.token_hex(6)}",
+                employee_id=emp_id,
+                email=work_email,
+                password_hash=hash_pbkdf2_password(initial_password),
+                role=normalized_role,
+                face_login_policy="OPTIONAL",
+                failed_face_attempts=0,
+                is_locked=0,
+            )
+        )
+
     try:
         db.commit()
     except IntegrityError as exc:
@@ -200,7 +249,7 @@ def create_employee(
 def update_employee(
     employee_id: str,
     payload: EmployeeUpdate,
-    user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
+    user: CurrentUser = Depends(require_permission("Employees", "Edit Employee")),
     db: Session = Depends(get_db),
 ):
     emp = _employee_for_user(db, employee_id, user)
@@ -241,7 +290,7 @@ def update_employee(
 @router.delete("/{employee_id}")
 def deactivate_employee(
     employee_id: str,
-    user: CurrentUser = Depends(require_roles(*HR_ROLES, "IT_ADMIN")),
+    user: CurrentUser = Depends(require_permission("Employees", "Delete Employee")),
     db: Session = Depends(get_db),
 ):
     emp = _employee_for_user(db, employee_id, user)

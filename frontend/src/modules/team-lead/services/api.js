@@ -1,4 +1,10 @@
 import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
+import { normalizeGpsLocation } from '../../../services/gps.js';
+import {
+  fetchDbNotifications,
+  markAllDbNotificationsRead,
+  setDbNotificationRead,
+} from '../../../services/notificationsService.js';
 import { notifyLeaveUpdated } from '../../employee/services/leaveService.js';
 import {
   prepareAttendanceCorrection,
@@ -1277,19 +1283,28 @@ export const syncTeamLeadFromApi = async (user = null) => {
     const empDeptMap = new Map(dbEmployees.map((e) => [e.id, e.department || 'Engineering']));
 
     const leadId = user?.employeeId || '';
-    const mergedMembers = dbEmployees.map((e) => ({
-      id: e.id,
-      employeeId: e.id,
-      name: e.name,
-      email: e.work_email,
-      department: e.department,
-      dept: e.department,
-      role: e.designation || e.role,
-      designation: e.designation || e.role,
-      teamLeadId: e.profile?.teamLeaderId || e.profile?.teamLeadId || leadId,
-      managerId: e.profile?.managerId || leadId,
-      status: e.is_active ? 'Active' : 'Inactive',
-    }));
+    const SUBORDINATE_ROLES = new Set(['EMPLOYEE', 'STAFF', 'TEAM_MEMBER', 'ASSOCIATE', 'INTERN']);
+    const mergedMembers = dbEmployees
+      .filter((e) => {
+        const sysRole = String(e.role || 'EMPLOYEE').trim().toUpperCase();
+        if (!SUBORDINATE_ROLES.has(sysRole)) return false;
+        if (leadId && String(e.id || '').toLowerCase() === String(leadId).toLowerCase()) return false;
+        return true;
+      })
+      .map((e) => ({
+        id: e.id,
+        employeeId: e.id,
+        name: e.name,
+        email: e.work_email,
+        department: e.department,
+        dept: e.department,
+        systemRole: String(e.role || 'EMPLOYEE').trim().toUpperCase(),
+        role: e.designation || e.role,
+        designation: e.designation || e.role,
+        teamLeadId: e.profile?.teamLeaderId || e.profile?.teamLeadId || leadId,
+        managerId: e.profile?.managerId || leadId,
+        status: e.is_active ? 'Active' : 'Inactive',
+      }));
     writeStorage(STORAGE_KEYS.MEMBERS, mergedMembers);
     writeStorage(STORAGE_KEYS.MEMBERS_INITIALIZED, true);
 
@@ -1329,26 +1344,13 @@ export const syncTeamLeadFromApi = async (user = null) => {
         ? Date.parse(toIso(a.workDate, openServerBreak.startIso || openServerBreak.start) || '') || existingRec?.breakStartTime || Date.now()
         : (serverBreaks.length > 0 ? null : (existingRec?.breakStartTime || null));
       const serverLoc = a.location && typeof a.location === 'object' ? a.location : null;
-      const normalizeLoc = (raw) => {
-        if (!raw || typeof raw !== 'object') return null;
-        const lat = raw.lat ?? raw.latitude ?? null;
-        const lng = raw.lng ?? raw.lon ?? raw.longitude ?? null;
-        if (lat == null && lng == null && !raw.label && !raw.address) return null;
-        return {
-          ...raw,
-          lat,
-          lng,
-          latitude: lat,
-          longitude: lng,
-          label: raw.label || raw.address || (lat != null && lng != null ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Office'),
-        };
-      };
+      const modeLabel = modeRaw === 'wfh' || modeRaw === 'remote' ? 'Work from home' : 'Office';
       const resolvedCheckInLoc =
-        normalizeLoc(serverLoc?.checkInLocation || serverLoc) ||
+        normalizeGpsLocation(a.checkInLocation || serverLoc?.checkInLocation || serverLoc, { workMode: modeLabel }) ||
         existingRec?.checkInLocation ||
         null;
       const resolvedCheckOutLoc =
-        normalizeLoc(serverLoc?.checkOutLocation) ||
+        normalizeGpsLocation(a.checkOutLocation || serverLoc?.checkOutLocation, { workMode: modeLabel }) ||
         existingRec?.checkOutLocation ||
         null;
       const recObj = {
@@ -6316,11 +6318,24 @@ const saveNotificationReadIds = (user, ids) => {
 export const notificationService = {
   async getNotifications(
     user = currentTeamLead,
+  ) {
+    requireAuthorizedUser(user);
+    if (!hasBackendSession()) return [];
+    const dbItems = await fetchDbNotifications({ force: true });
+    return dbItems.map((n) => ({
+      ...n,
+      body: n.message,
+      postedAt: n.createdAt,
+      read: n.isRead,
+    }));
+  },
+
+  async _legacyGetNotifications(
+    user = currentTeamLead,
     members = getTeamMemberRecords(),
     tasks = [],
     approvals = []
   ) {
-    requireAuthorizedUser(user);
 
     const scopedMembers =
       getScopedTeamMembers(
@@ -6637,15 +6652,29 @@ export const notificationService = {
   },
 
   async markAsRead(notificationId, user) {
-
-    return this.markAllAsRead(
-      [notificationId],
-      user
-    );
-
+    requireAuthorizedUser(user);
+    await setDbNotificationRead(notificationId, true);
+    return {
+      success: true,
+      count: 1,
+      notificationId: String(notificationId),
+      notificationIds: [String(notificationId)],
+    };
   },
 
   async markAllAsRead(notificationIds, user) {
+    requireAuthorizedUser(user);
+    await markAllDbNotificationsRead();
+    const ids = safeArray(notificationIds).map(String);
+    return {
+      success: true,
+      count: ids.length,
+      notificationId: ids[0],
+      notificationIds: ids,
+    };
+  },
+
+  async _legacyMarkAllAsRead(notificationIds, user) {
 
     requireAuthorizedUser(user);
 
@@ -6698,6 +6727,20 @@ export const notificationService = {
 
 
   async addNotification(notification) {
+    if (!hasBackendSession()) return null;
+    const res = await apiClient.post('/v1/notifications', {
+      employeeId: notification?.recipientId || notification?.employeeId || 'all',
+      category: notification?.type || notification?.category || 'system',
+      icon: notification?.icon || 'bell',
+      title: notification?.title || 'Notification',
+      message: notification?.body || notification?.message || notification?.title || '',
+      meta: notification?.meta || {},
+    });
+    await fetchDbNotifications({ force: true });
+    return res?.data || null;
+  },
+
+  async _legacyAddNotification(notification) {
     const events = getStoredList(
       STORAGE_KEYS.NOTIFICATION_EVENTS
     );

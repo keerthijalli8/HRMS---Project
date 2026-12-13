@@ -88,22 +88,19 @@
   color: var(--muted);
 }
 
-.mod-admin .admin-main-content [class*="card"],
-.mod-admin .admin-main-content [class*="panel"],
-.mod-admin .admin-main-content [class*="summary-box"],
-.mod-admin .admin-main-content [class*="punch-details"],
-.mod-admin .admin-main-content [class*="punch-counts"] > div,
-.mod-admin .admin-main-content [class*="history-item"],
-.mod-admin .admin-main-content [class*="role-card"] {
+.mod-admin .admin-main-content :is([class*="card"], [class*="panel"], [class*="summary-box"], [class*="punch-details"], [class*="history-item"], [class*="role-card"]):not([class*="card-"]):not([class*="panel-"]),
+.mod-admin .admin-main-content :is(.module-metric-card, .document-stat-card, .summary-card, .branding-preview-card),
+.mod-admin .admin-main-content [class*="punch-counts"] > div {
   border-color: var(--line);
-  border-radius: 20px;
+  border-radius: 18px;
   background-color: var(--card-bg, rgba(17, 38, 47, 0.72));
   box-shadow: var(--card-shadow, 0 16px 38px -27px rgba(0, 0, 0, 0.88));
   backdrop-filter: blur(18px) saturate(135%);
   -webkit-backdrop-filter: blur(18px) saturate(135%);
 }
 
-.mod-admin .admin-main-content [class*="card"]:hover {
+.mod-admin .admin-main-content [class*="card"]:not([class*="card-"]):hover,
+.mod-admin .admin-main-content :is(.module-metric-card, .document-stat-card, .summary-card):hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
@@ -180,10 +177,15 @@
 /* Consistent compact KPI sizing across HRMS modules. */
 .mod-admin .admin-main-content .dashboard-stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
 }
 
-.mod-admin .admin-main-content :is( .attendance-summary-cards, .department-stats, .leaves-stats, .documents-stats, .payroll-stats, .ann-kpi-grid, .module-metrics, .support-metrics, .automation-payroll-primary .automation-payroll-kpis .kpis, .payroll-kpi-grid, .module-kpi-grid ) {
+.mod-admin .admin-main-content .department-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mod-admin .admin-main-content :is( .attendance-summary-cards, .leaves-stats, .documents-stats, .payroll-stats, .ann-kpi-grid, .module-metrics, .support-metrics, .automation-payroll-primary .automation-payroll-kpis .kpis, .payroll-kpi-grid, .module-kpi-grid ) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
@@ -192,9 +194,9 @@
 .mod-admin .admin-main-content .payroll-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 
 .mod-admin .admin-main-content .dashboard-stat-card {
-  min-height: 58px;
-  padding: 8px 12px;
-  border-radius: 12px;
+  min-height: 68px;
+  padding: 12px 14px;
+  border-radius: 15px;
 }
 
 .mod-admin .admin-main-content :is( .attendance-summary-card, .department-stat-card, .leaves-stat-card, .document-stat-card, .payroll-stat-card, .payroll-metric-card, .ann-kpi-card, .module-metric-card, .automation-payroll-primary .automation-payroll-kpis .kpi-card ) {
@@ -262,8 +264,8 @@
     flex-direction: column;
   }
 
-  .mod-admin .admin-main-content [class*="card"],
-.mod-admin .admin-main-content [class*="panel"] {
+  .mod-admin .admin-main-content [class*="card"]:not([class*="card-"]),
+.mod-admin .admin-main-content [class*="panel"]:not([class*="panel-"]) {
     border-radius: 16px;
   }
 }

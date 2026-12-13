@@ -18,13 +18,15 @@ from app.core.security import (
     AppError,
     CurrentUser,
     HR_ROLES,
+    LEADERSHIP_ROLES,
     authenticate,
     get_leave_accessible_employee_ids,
     is_valid_iso_date,
     require_hr,
     require_leadership,
     require_verified_tenant_context,
-) 
+)
+from app.deps import assert_permission, require_permission
 from app.models.core import (
     Employee,
     LeaveRequest,
@@ -341,7 +343,7 @@ def get_leave_balances(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def apply_leave(
     payload: LeaveApplyPayload,
-    user: CurrentUser = Depends(authenticate),
+    user: CurrentUser = Depends(require_permission("Leaves", "Apply for Leave")),
     db: Session = Depends(get_db),
 ):
     require_verified_tenant_context(db, user)
@@ -417,9 +419,16 @@ def apply_leave(
 def review_leave(
     leave_id: str,
     payload: LeaveReviewPayload,
-    user: CurrentUser = Depends(require_leadership),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    next_status = payload.status.strip().title()
+    if next_status not in {"Approved", "Rejected", "Revoked"}:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "status must be Approved, Rejected, or Revoked.")
+    if isinstance(db, Session):
+        required_action = "Approve Leave" if next_status == "Approved" else "Reject Leave"
+        assert_permission(db, user, "Leaves", required_action)
+
     employee_ids = get_leave_accessible_employee_ids(db, user)
     stmt = select(LeaveRequest).where(LeaveRequest.id == leave_id)
     if employee_ids is not None:
@@ -433,9 +442,6 @@ def review_leave(
             "You cannot review your own leave request.",
             {"code": "SELF_REVIEW_FORBIDDEN"},
         )
-    next_status = payload.status.strip().title()
-    if next_status not in {"Approved", "Rejected", "Revoked"}:
-        raise AppError(status.HTTP_400_BAD_REQUEST, "status must be Approved, Rejected, or Revoked.")
     if leave.status == next_status and leave.reviewed_by == user.employee_id:
         emp = db.get(Employee, leave.employee_id)
         reviewer = db.get(Employee, user.employee_id)
@@ -544,7 +550,7 @@ def withdraw_leave(
 def update_leave(
     leave_id: str,
     payload: LeaveUpdatePayload,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Leaves", "Manage Leave Policies")),
     db: Session = Depends(get_db),
 ):
     leave = db.get(LeaveRequest, leave_id)
@@ -587,7 +593,7 @@ def update_leave(
 @router.delete("/{leave_id}")
 def delete_leave(
     leave_id: str,
-    _user: CurrentUser = Depends(require_hr),
+    _user: CurrentUser = Depends(require_permission("Leaves", "Manage Leave Policies")),
     db: Session = Depends(get_db),
 ):
     leave = db.get(LeaveRequest, leave_id)

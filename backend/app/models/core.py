@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
+    Boolean,
     CheckConstraint,
+    Date,
+    DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     Text,
+    func,
     text,
 )
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -44,6 +52,10 @@ class Employee(Base):
     work_mode: Mapped[str] = mapped_column(Text, nullable=False, default="office")
     joining_date: Mapped[str | None] = mapped_column(Text, nullable=True)
     profile_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    employment_status: Mapped[str] = mapped_column(Text, nullable=False, default="ACTIVE")
+    last_working_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    termination_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
     organization_id: Mapped[str | None] = mapped_column(
         String,
@@ -76,10 +88,8 @@ class UserAccount(Base):
     created_at: Mapped[str] = mapped_column(
         Text,
         nullable=False,
-        server_default=text(
-            "to_char((CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text), "
-            "'YYYY-MM-DD HH24:MI:SS'::text)"
-        ),
+        default=utc_now_str,
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
 class Department(Base):
@@ -114,6 +124,10 @@ class AttendanceRecord(Base):
     break_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     breaks_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     location_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    check_in_location_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    check_out_location_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    day_status: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payroll_deduction: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
@@ -164,6 +178,8 @@ class Holiday(Base):
     holiday_date: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(Text, nullable=False, default="Public")
     location: Mapped[str] = mapped_column(Text, nullable=False, default="All Locations")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
@@ -469,6 +485,30 @@ class AttendanceRegularization(Base):
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
+class ShiftSwapRequest(Base):
+    __tablename__ = "shift_swap_requests"
+    __table_args__ = (
+        Index("idx_shift_swap_emp_status", "employee_id", "status"),
+        {"schema": "workforce"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    requester_role: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_date: Mapped[str] = mapped_column(Text, nullable=False)
+    current_shift: Mapped[str | None] = mapped_column(Text, nullable=True)
+    requested_shift: Mapped[str] = mapped_column(Text, nullable=False)
+    swap_with_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    swap_with_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    applied_on: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
 # ============================================================
 # STEP 3: TASKS, NOTIFICATIONS, SUPPORT TICKETS, AUDIT LOGS
 # ============================================================
@@ -510,6 +550,20 @@ class NotificationItem(Base):
     is_read: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class NotificationReadState(Base):
+    __tablename__ = "notification_reads"
+    __table_args__ = (
+        Index("idx_notif_read_emp", "employee_id", "notification_id", unique=True),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    notification_id: Mapped[str] = mapped_column(Text, nullable=False)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    is_read: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_dismissed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
 class SupportTicket(Base):
@@ -905,3 +959,120 @@ class TimesheetEntry(Base):
     reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+# ============================================================
+# EMPLOYEE SUSPENSION & TERMINATION MODULE MODELS
+# ============================================================
+
+
+def _utc_now_dt() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class EmployeeRestriction(Base):
+    __tablename__ = "employee_restrictions"
+    __table_args__ = (
+        CheckConstraint("type IN ('SUSPENSION', 'TERMINATION')", name="ck_emp_restr_type"),
+        CheckConstraint("status IN ('ACTIVE', 'REVOKED', 'COMPLETED')", name="ck_emp_restr_status"),
+        CheckConstraint("end_date IS NULL OR end_date >= start_date", name="ck_emp_restr_date_order"),
+        CheckConstraint("length(trim(reason)) >= 10", name="ck_emp_restr_reason_len"),
+        Index("idx_employee_restrictions_emp_status_dates", "employee_id", "status", "start_date", "end_date"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    employee_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("core.employees.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    is_paid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="ACTIVE")
+    created_by: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("core.employees.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    revoked_by: Mapped[str | None] = mapped_column(
+        Text,
+        ForeignKey("core.employees.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utc_now_dt,
+        server_default=func.now(),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utc_now_dt,
+        onupdate=_utc_now_dt,
+        server_default=func.now(),
+    )
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    __table_args__ = (Index("idx_audit_logs_entity", "entity_type", "entity_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    actor_id: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_type: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_id: Mapped[str] = mapped_column(Text, nullable=False)
+    old_value: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON().with_variant(postgresql.JSONB(astext_type=Text()), "postgresql"),
+        nullable=True,
+    )
+    new_value: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON().with_variant(postgresql.JSONB(astext_type=Text()), "postgresql"),
+        nullable=True,
+    )
+    ip_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utc_now_dt,
+        server_default=func.now(),
+    )
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+    __table_args__ = (Index("idx_user_sessions_emp", "employee_id", "revoked_at"),)
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    employee_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("core.employees.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    refresh_token_jti: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utc_now_dt,
+        server_default=func.now(),
+    )

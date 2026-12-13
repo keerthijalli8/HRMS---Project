@@ -2324,8 +2324,8 @@ export function AttendanceRecords() {
       <section className="attendance-records-card">
         <div className="attendance-records-header">
           <div>
-            <h2>{attendanceFilterLabels[validFilter]}</h2>
-            <p>{records.length} matching attendance record{records.length === 1 ? "" : "s"}</p>
+            <h2>Records Summary</h2>
+            <p>{records.length} matching record{records.length === 1 ? "" : "s"}</p>
           </div>
         </div>
 
