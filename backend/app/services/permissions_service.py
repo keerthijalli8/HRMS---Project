@@ -44,7 +44,7 @@ VALID_SCOPES: set[str] = {
 
 DEFAULT_ROLE_MODULES: dict[str, str | list[str]] = {
     "Organization Admin": "all",
-    "IT Admin": ["Dashboard", "Employees", "Notifications", "Reports & Audits", "Settings", "Integrations"],
+    "IT Admin": ["Dashboard", "Employees", "Attendance", "Leaves", "Notifications", "Reports & Audits", "Settings", "Integrations"],
     "HR Manager": [
         "Dashboard", "Employees", "Departments", "Attendance", "Leaves", "Payroll",
         "Performance", "Notifications", "Announcements", "Reports & Audits",
@@ -130,6 +130,8 @@ DEFAULT_ROLE_ACTIONS: dict[str, dict[str, list[str]]] = {
     "IT Admin": {
         "Dashboard": ["View Dashboard"],
         "Employees": ["View Employees", "Add Employee", "Edit Employee", "Delete Employee", "Export Employee Data"],
+        "Attendance": ["View Attendance"],
+        "Leaves": ["View Leave Requests", "Apply for Leave"],
         "Notifications": ["View Notifications", "Send Notifications", "Manage Preferences"],
         "Reports & Audits": ["View Reports", "Export Reports", "View Audit History"],
         "Settings": ["View Settings", "Edit Organization Settings"],

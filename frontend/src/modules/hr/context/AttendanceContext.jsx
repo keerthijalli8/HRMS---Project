@@ -213,7 +213,7 @@ export const AttendanceProvider = ({ children }) => {
     let resolvedLocation = location;
     if (!resolvedLocation || !resolvedLocation.shared) {
       try {
-        const locRes = await getCurrentLocation({ timeoutMs: 4000 });
+        const locRes = await getCurrentLocation();
         if (locRes?.ok) resolvedLocation = locRes;
       } catch {}
     }
@@ -253,7 +253,7 @@ export const AttendanceProvider = ({ children }) => {
     let resolvedLocation = location;
     if (!resolvedLocation || !resolvedLocation.shared) {
       try {
-        const locRes = await getCurrentLocation({ timeoutMs: 4000 });
+        const locRes = await getCurrentLocation();
         if (locRes?.ok) resolvedLocation = locRes;
       } catch {}
     }

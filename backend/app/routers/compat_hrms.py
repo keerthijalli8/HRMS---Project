@@ -199,7 +199,7 @@ def get_employees(user: CurrentUser = Depends(authenticate), db: Session = Depen
             Organization.tenant_id == tenant_id
         )
     rows = db.scalars(stmt.order_by(Employee.name.asc())).all()
-    data = [_row_to_emp(e) for e in rows]
+    data = [_row_to_emp(e) for e in rows if getattr(e, "is_active", 1) != 0]
     return {"count": len(data), "data": data}
 
 

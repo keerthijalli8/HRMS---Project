@@ -6,7 +6,7 @@ import json
 import secrets
 from typing import Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -145,13 +145,22 @@ def _creation_organization_id(user: CurrentUser) -> str:
 
 
 @router.get("")
-def list_employees(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+def list_employees(
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+    includeInactive: bool = Query(default=False),
+):
     tenant_id = _tenant_scope(user)
     stmt = select(Employee)
     if tenant_id is not None:
         stmt = stmt.join(Employee.organization).where(Organization.tenant_id == tenant_id)
     rows = db.scalars(stmt.order_by(Employee.name.asc())).all()
-    items = [_serialize_employee(e) for e in rows]
+    show_inactive = includeInactive if isinstance(includeInactive, bool) else False
+    items = [
+        _serialize_employee(e)
+        for e in rows
+        if show_inactive or getattr(e, "is_active", 1) != 0
+    ]
     return {"count": len(items), "data": items}
 
 
@@ -296,6 +305,14 @@ def deactivate_employee(
     emp = _employee_for_user(db, employee_id, user)
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, "Employee not found.")
+    if emp.id.strip().lower() == (user.employee_id or "").strip().lower():
+        raise AppError(status.HTTP_400_BAD_REQUEST, "You cannot delete your own account.")
     emp.is_active = 0
+    if isinstance(db, Session):
+        user_account = db.scalars(
+            select(UserAccount).where(UserAccount.employee_id == emp.id)
+        ).first()
+        if user_account:
+            user_account.is_locked = 1
     db.commit()
     return {"success": True, "id": emp.id}

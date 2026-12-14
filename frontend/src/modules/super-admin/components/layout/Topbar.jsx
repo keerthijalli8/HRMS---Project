@@ -17,6 +17,7 @@ import { useAuth } from "../../../../auth/AuthContext.jsx";
 import { useTheme } from "../../../../context/ThemeContext.jsx";
 import { DashboardSwitcher } from "../../../../components/DashboardSwitcher.jsx";
 import { NotificationBellButton } from "../../../../components/NotificationBellDrawer.jsx";
+import { HeaderGpsPunchButton } from "../../../../components/HeaderGpsPunchButton.jsx";
 import { hasBackendSession } from "../../../../api/index.js";
 import { SUPERADMIN_PAGE_NAMES } from "../../routes";
 import { buildSearchRegistry, matchesSearch } from "../../utils/globalSearchRegistry";
@@ -347,6 +348,7 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
           )}
         </div>
 
+        <HeaderGpsPunchButton />
         <div className="topbar-action-wrap topbar-notification-wrap">
           <NotificationBellButton
             iconSize={17}

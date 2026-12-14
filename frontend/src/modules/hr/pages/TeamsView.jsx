@@ -248,6 +248,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
         <TeamsErrorBoundary onBack={() => navigateTo("/teams")}>
           <DepartmentEmployeesPage
             departmentId={routeState.departmentId}
+            currentUser={currentUser}
             currentUserRole={currentUserRole}
             onBack={() => navigateTo("/teams?tab=employees")}
             onNavigate={(url) => navigateTo(url)}
@@ -256,6 +257,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
             }
             onAddEmployee={undefined} // ఇక్కడ కూడా కావాలంటే హ్యాండిల్ చేయొచ్చు
             onEditEmployee={handleEditEmployee}
+            onTriggerToast={onTriggerToast}
           />
         </TeamsErrorBoundary>
 
@@ -315,6 +317,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
             tl={tl}
             mainTl={mainTl}
             employees={subordinates}
+            currentUser={currentUser}
             currentUserRole={currentUserRole}
             onBack={() => navigateTo("/teams?tab=my-team")}
             onNavigate={(url) => navigateTo(url)}
@@ -323,6 +326,7 @@ export function TeamsView({ currentUser, onTriggerToast }) {
             }
             onAddMember={undefined}
             onEditEmployee={handleEditEmployee}
+            onTriggerToast={onTriggerToast}
           />
         </TeamsErrorBoundary>
 

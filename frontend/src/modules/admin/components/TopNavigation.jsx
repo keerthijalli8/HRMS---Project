@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import { DashboardSwitcher } from "../../../components/DashboardSwitcher.jsx";
 import { NotificationBellButton } from "../../../components/NotificationBellDrawer.jsx";
+import { HeaderGpsPunchButton } from "../../../components/HeaderGpsPunchButton.jsx";
 import { readAdminProfile } from "../services/adminProfile";
 import { searchAdminData } from "../services/globalSearch";
 import { formatNotificationDate } from "../services/adminNotifications";
@@ -297,6 +298,7 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
           setMobileSearchOpen((open) => !open);
           window.setTimeout(() => searchInputRef.current?.focus(), 0);
         }}><Search size={16} /></button>
+        <HeaderGpsPunchButton />
         <div className="topnav-popover-anchor">
           <NotificationBellButton
             iconSize={19}

@@ -57,6 +57,7 @@ def perm_env():
             ("HR-01", "Hannah HR", "hr@company.in", "HR", "HR Manager"),
             ("MGR-01", "Mark Manager", "manager@company.in", "MANAGER", "Department Manager"),
             ("TL-01", "Terry Lead", "tl@company.in", "TEAM_LEAD", "Team Leader"),
+            ("IT-01", "Ian IT", "it@company.in", "IT_ADMIN", "IT Administrator"),
             ("EMP-01", "Evan Employee", "emp1@company.in", "EMPLOYEE", "Software Engineer"),
             ("EMP-02", "Eva Employee", "emp2@company.in", "EMPLOYEE", "QA Engineer"),
         ]
@@ -113,6 +114,7 @@ def perm_env():
         "HR": _headers("HR-01", "hr@company.in", "HR"),
         "MANAGER": _headers("MGR-01", "manager@company.in", "MANAGER"),
         "TEAM_LEAD": _headers("TL-01", "tl@company.in", "TEAM_LEAD"),
+        "IT_ADMIN": _headers("IT-01", "it@company.in", "IT_ADMIN"),
         "EMP1": _headers("EMP-01", "emp1@company.in", "EMPLOYEE"),
         "EMP2": _headers("EMP-02", "emp2@company.in", "EMPLOYEE"),
     }
@@ -241,3 +243,99 @@ def test_team_lead_leave_approval_respects_admin_revocation(perm_env):
     )
     assert res.status_code == 403
     assert res.json()["code"] == "PERMISSION_DENIED"
+
+
+def test_it_admin_can_apply_casual_and_annual_leave(perm_env):
+    client, tokens = perm_env
+
+    res_casual = client.post(
+        "/api/v1/leaves",
+        json={
+            "leaveType": "Casual Leave",
+            "startDate": "2026-12-15",
+            "endDate": "2026-12-15",
+            "days": 1,
+            "reason": "IT Admin portal leave request",
+        },
+        headers=tokens["IT_ADMIN"],
+    )
+    assert res_casual.status_code == 201
+    assert res_casual.json()["balances"]["casual"]["used"] == 1.0
+
+    res_annual = client.post(
+        "/api/v1/leaves",
+        json={
+            "leaveType": "Annual Leave",
+            "startDate": "2026-12-18",
+            "endDate": "2026-12-19",
+            "days": 2,
+            "reason": "IT Admin portal leave request",
+        },
+        headers=tokens["IT_ADMIN"],
+    )
+    assert res_annual.status_code == 201
+    assert res_annual.json()["balances"]["earned"]["used"] == 2.0
+
+
+def test_hr_delete_employee_hides_from_default_list_and_blocks_self_delete(perm_env):
+    client, tokens = perm_env
+
+    self_del = client.delete("/api/v1/employees/HR-01", headers=tokens["HR"])
+    assert self_del.status_code == 400
+
+    del_res = client.delete("/api/v1/employees/EMP-02", headers=tokens["HR"])
+    assert del_res.status_code == 200
+    assert del_res.json()["success"] is True
+
+    active_ids = [row["id"] for row in client.get("/api/v1/employees", headers=tokens["HR"]).json()["data"]]
+    assert "EMP-02" not in active_ids
+
+    all_ids = [
+        row["id"]
+        for row in client.get("/api/v1/employees?includeInactive=true", headers=tokens["HR"]).json()["data"]
+    ]
+    assert "EMP-02" in all_ids
+
+
+def test_hr_recruitment_pipeline_job_applicant_stage_and_close(perm_env):
+    client, tokens = perm_env
+
+    job_res = client.post(
+        "/api/v1/recruitment/jobs",
+        json={
+            "title": "Backend Engineer",
+            "department": "Engineering",
+            "location": "Hyderabad",
+            "employmentType": "Full-Time",
+            "openings": 2,
+        },
+        headers=tokens["HR"],
+    )
+    assert job_res.status_code == 201
+    job_id = job_res.json()["id"]
+
+    app_res = client.post(
+        "/api/v1/recruitment/applicants",
+        json={
+            "jobId": job_id,
+            "fullName": "Kiran Candidate",
+            "email": "kiran.cand@technomold.in",
+            "stage": "Applied",
+        },
+        headers=tokens["HR"],
+    )
+    assert app_res.status_code == 201
+    app_id = app_res.json()["id"]
+
+    patch_res = client.patch(
+        f"/api/v1/recruitment/applicants/{app_id}",
+        json={"stage": "Interview"},
+        headers=tokens["HR"],
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["stage"] == "Interview"
+
+    close_res = client.delete(f"/api/v1/recruitment/jobs/{job_id}", headers=tokens["HR"])
+    assert close_res.status_code == 200
+    jobs_after = client.get("/api/v1/recruitment/jobs", headers=tokens["HR"]).json()["data"]
+    assert all(j["id"] != job_id for j in jobs_after)

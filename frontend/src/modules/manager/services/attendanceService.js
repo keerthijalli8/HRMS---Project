@@ -248,29 +248,10 @@ export const attendanceService = {
       time ||
       `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    // Acquire GPS fast with 800ms fallback to keep check-in instant
+    // Acquire real device GPS location (hyderabad / DEFAULT_OFFICE_KEY fallback if unavailable)
     let capturedGps = gpsLocation;
     if (!capturedGps) {
-      try {
-        capturedGps = await Promise.race([
-          acquireDeviceLocation('bengaluru'),
-          new Promise((resolve) => setTimeout(() => resolve(null), 800)),
-        ]);
-      } catch {
-        capturedGps = null;
-      }
-      if (!capturedGps) {
-        capturedGps = {
-          lat: 12.9716,
-          lng: 77.5946,
-          accuracy: 10,
-          timestamp: new Date().toISOString(),
-          source: 'device_gps',
-          address: 'Technomold HQ · Bengaluru Office',
-          geofence: { isInside: true, distanceMeters: 45 },
-          isSimulated: true,
-        };
-      }
+      capturedGps = await acquireDeviceLocation('hyderabad');
     }
 
     // Check geofence mismatch
@@ -441,7 +422,7 @@ export const attendanceService = {
       today.activeBreak = null;
     }
 
-    const capturedGps = gpsLocation || (await acquireDeviceLocation('bengaluru'));
+    const capturedGps = gpsLocation || (await acquireDeviceLocation('hyderabad'));
 
     today.checkOut = currentOutTime;
     today.punchOutGps = capturedGps;

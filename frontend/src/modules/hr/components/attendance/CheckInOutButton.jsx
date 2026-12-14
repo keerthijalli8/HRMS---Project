@@ -30,7 +30,7 @@ export const CheckInOutButton = ({
     setIsLocating(true);
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 6000 });
+      const locRes = await getCurrentLocation();
       if (locRes && locRes.ok) {
         location = locRes;
       }
@@ -61,7 +61,7 @@ export const CheckInOutButton = ({
     setIsLocating(true);
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 6000 });
+      const locRes = await getCurrentLocation();
       if (locRes && locRes.ok) {
         location = locRes;
       }
@@ -83,7 +83,7 @@ export const CheckInOutButton = ({
     setIsLocating(true);
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 6000 });
+      const locRes = await getCurrentLocation();
       if (locRes && locRes.ok) {
         location = locRes;
       }

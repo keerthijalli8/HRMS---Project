@@ -39,17 +39,21 @@ export const EmployeeDetailPage = ({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const handleDeleteConfirm = () => {
-    if (!employeeId) return;
+  const handleDeleteConfirm = async () => {
+    if (!employeeId || isDeleting) return;
     setIsDeleting(true);
-    const res = deleteEmployee(employeeId, viewerUser);
-    setIsDeleting(false);
-    setIsDeleteModalOpen(false);
-    if (res.ok) {
-      if (onTriggerToast) onTriggerToast(res.message);
-      if (onBack) onBack();
-    } else {
-      if (onTriggerToast) onTriggerToast(res.error || "Failed to delete employee.");
+    try {
+      const res = await deleteEmployee(employeeId, viewerUser);
+      if (res?.ok) {
+        setIsDeleteModalOpen(false);
+        if (onTriggerToast) onTriggerToast(res.message);
+        if (onBack) onBack();
+      } else {
+        setIsDeleteModalOpen(false);
+        if (onTriggerToast) onTriggerToast(res?.error || "Failed to delete employee.");
+      }
+    } finally {
+      setIsDeleting(false);
     }
   };
 

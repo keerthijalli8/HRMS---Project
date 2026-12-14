@@ -853,12 +853,27 @@ export function deactivateEmployee(employeeId) {
   return { ok: true, message: `Deactivated ${emp.name}.` };
 }
 
-export function deleteEmployee(employeeId, currentUser) {
+export async function deleteEmployee(employeeId, currentUser) {
   const list = loadAllEmployees();
   const idx = list.findIndex(e => e.id === employeeId || e.employeeId === employeeId);
   if (idx === -1) return { ok: false, error: "Employee not found." };
 
   const emp = list[idx];
+  const targetId = emp.id || emp.employeeId || employeeId;
+
+  if (hasBackendSession()) {
+    try {
+      await apiClient.delete(`/v1/employees/${encodeURIComponent(targetId)}`);
+    } catch (err) {
+      if (err?.status !== 404) {
+        return {
+          ok: false,
+          error: err?.data?.message || err?.message || "Failed to delete employee from database.",
+        };
+      }
+    }
+  }
+
   const nextList = list.filter((_, i) => i !== idx);
 
   const fallbackManagerId = "EMP-1042";
@@ -870,6 +885,21 @@ export function deleteEmployee(employeeId, currentUser) {
   });
 
   saveAllEmployees(nextList);
+
+  try {
+    const rawNexora = localStorage.getItem("nexora_employees");
+    if (rawNexora) {
+      const parsedNexora = JSON.parse(rawNexora);
+      if (Array.isArray(parsedNexora)) {
+        localStorage.setItem(
+          "nexora_employees",
+          JSON.stringify(parsedNexora.filter((e) => e.id !== targetId))
+        );
+      }
+    }
+    window.dispatchEvent(new Event("hrms_employees_updated"));
+    window.dispatchEvent(new Event("hrms-employees-updated"));
+  } catch (e) {}
 
   try {
     logEvent({
@@ -884,7 +914,11 @@ export function deleteEmployee(employeeId, currentUser) {
     });
   } catch (e) {}
 
-  return { ok: true, employee: emp, message: `Permanently removed employee record for ${emp.name}.` };
+  if (hasBackendSession()) {
+    syncEmployeesFromApi().catch(() => {});
+  }
+
+  return { ok: true, employee: emp, message: `Deleted employee record for ${emp.name}.` };
 }
 
 // Fixed addDepartment function to safely handle both string arguments and options objects

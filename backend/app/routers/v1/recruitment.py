@@ -101,7 +101,41 @@ def create_job(
     )
     db.add(job)
     db.commit()
-    return {"success": True, "id": job.id}
+    return {
+        "success": True,
+        "id": job.id,
+        "data": {
+            "id": job.id,
+            "title": job.title,
+            "dept": job.department,
+            "department": job.department,
+            "location": job.location,
+            "type": job.employment_type,
+            "employmentType": job.employment_type,
+            "openings": job.openings,
+            "status": "Active" if job.status == "OPEN" else job.status,
+            "createdAt": job.created_at,
+        },
+    }
+
+
+@router.delete("/recruitment/jobs/{job_id}")
+def close_job(
+    job_id: str,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    job = db.get(JobPosting, job_id)
+    if not job:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Job posting not found.")
+    linked_applicants = db.scalars(
+        select(JobApplicant).where(JobApplicant.job_id == job_id)
+    ).all()
+    for applicant in linked_applicants:
+        db.delete(applicant)
+    db.delete(job)
+    db.commit()
+    return {"success": True, "id": job_id}
 
 
 @router.get("/recruitment/applicants")
@@ -152,7 +186,24 @@ def create_applicant(
     )
     db.add(applicant)
     db.commit()
-    return {"success": True, "id": applicant.id}
+    return {
+        "success": True,
+        "id": applicant.id,
+        "data": {
+            "id": applicant.id,
+            "jobId": applicant.job_id,
+            "name": applicant.full_name,
+            "fullName": applicant.full_name,
+            "role": applicant.role_title or "",
+            "email": applicant.email,
+            "phone": applicant.phone,
+            "rating": applicant.rating or "4.5/5",
+            "expectedCtc": applicant.expected_ctc or "",
+            "stage": applicant.stage,
+            "notes": applicant.notes,
+            "createdAt": applicant.created_at,
+        },
+    }
 
 
 @router.patch("/recruitment/applicants/{applicant_id}")

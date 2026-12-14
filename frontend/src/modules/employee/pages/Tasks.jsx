@@ -32,6 +32,23 @@ import { formatDate } from '../utils/format.js';
 
 const STATUS_COLUMNS = ['To do', 'In progress', 'In review', 'Done'];
 
+function getAssignedByName(task) {
+  if (task?.assignedBy && typeof task.assignedBy === 'object') {
+    return task.assignedBy.name || 'Manager';
+  }
+  return task?.assignedByName || (typeof task?.assignedBy === 'string' ? task.assignedBy : '') || 'Manager';
+}
+
+function getDueNote(task) {
+  if (typeof task?.dueNote === 'string' && task.dueNote.trim()) {
+    return task.dueNote;
+  }
+  if (task?.dueDate) {
+    return `Due ${String(task.dueDate).slice(0, 10)}`;
+  }
+  return 'No deadline';
+}
+
 export function Tasks() {
   const { showToast } = useToast();
 
@@ -151,22 +168,37 @@ export function Tasks() {
 
   // Filter tasks
   const filteredTasks = tasks.filter(t => {
-    if (searchQuery && !t.title.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    if (statusFilter !== 'All' && t.status.toLowerCase() !== statusFilter.toLowerCase()) return false;
-    if (priorityFilter !== 'All' && t.priority.toLowerCase() !== priorityFilter.toLowerCase()) return false;
-    if (dueThisWeekOnly && !t.dueNote.toLowerCase().includes('today') && !t.dueNote.toLowerCase().includes('tomorrow') && !t.dueNote.toLowerCase().includes('week')) return false;
+    const title = (t.title || '').toLowerCase();
+    const status = (t.status || '').toLowerCase();
+    const priority = (t.priority || '').toLowerCase();
+    const dueNote = getDueNote(t).toLowerCase();
+    if (searchQuery && !title.includes(searchQuery.toLowerCase())) return false;
+    if (statusFilter !== 'All' && status !== statusFilter.toLowerCase()) return false;
+    if (priorityFilter !== 'All' && priority !== priorityFilter.toLowerCase()) return false;
+    if (dueThisWeekOnly && !dueNote.includes('today') && !dueNote.includes('tomorrow') && !dueNote.includes('week')) return false;
     return true;
   });
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const inProgressCount = tasks.filter(t => String(t.status || '').toLowerCase() === 'in progress').length;
+  const inReviewCount = tasks.filter(t => String(t.status || '').toLowerCase() === 'in review').length;
+  const doneCount = tasks.filter(t => String(t.status || '').toLowerCase() === 'done').length;
+  const overdueCount = tasks.filter(t => {
+    const st = String(t.status || '').toLowerCase();
+    if (st === 'done') return false;
+    if (String(t.dueNote || '').toLowerCase().includes('overdue')) return true;
+    return Boolean(t.dueDate && String(t.dueDate).slice(0, 10) < todayIso);
+  }).length;
 
   return (
     <div className="space-y-6">
       {/* 1. TASKSUM TILES (Section 14) */}
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-[var(--gap)]">
-        <KpiTile label="Assigned Tasks" value="12" delta="Total" subtext="active queue" icon={CheckSquare} />
-        <KpiTile label="In Progress" value="4" delta="Active now" isPositive={true} subtext="sprint focus" icon={Clock} />
-        <KpiTile label="In Review" value="2" delta="Manager review" subtext="awaiting check" icon={User} />
-        <KpiTile label="Overdue" value="1" delta="Action required" isPositive={false} subtext="deadline passed" icon={AlertCircle} />
-        <KpiTile label="Completed" value="5" delta="This week" isPositive={true} subtext="great velocity" icon={CheckCircle2} />
+        <KpiTile label="Assigned Tasks" value={String(tasks.length)} delta="Total" subtext="active queue" icon={CheckSquare} />
+        <KpiTile label="In Progress" value={String(inProgressCount)} delta="Active now" isPositive={true} subtext="sprint focus" icon={Clock} />
+        <KpiTile label="In Review" value={String(inReviewCount)} delta="Manager review" subtext="awaiting check" icon={User} />
+        <KpiTile label="Overdue" value={String(overdueCount)} delta="Action required" isPositive={false} subtext="deadline passed" icon={AlertCircle} />
+        <KpiTile label="Completed" value={String(doneCount)} delta="This week" isPositive={true} subtext="great velocity" icon={CheckCircle2} />
       </div>
 
       {/* 2. FILTER & VIEW BAR */}
@@ -281,7 +313,7 @@ export function Tasks() {
                         >
                           {task.priority}
                         </Tag>
-                        <Avatar name={task.assignedBy.name} size={22} alt={task.assignedBy.name} />
+                        <Avatar name={getAssignedByName(task)} size={22} alt={getAssignedByName(task)} />
                       </div>
 
                       <h4 className="font-medium text-[13px] text-ink leading-snug line-clamp-2">
@@ -292,16 +324,16 @@ export function Tasks() {
                         <div className="flex justify-between text-[11px] text-muted">
                           <span
                             className={
-                              task.dueNote.includes('today') || task.dueNote.includes('tomorrow')
+                              getDueNote(task).toLowerCase().includes('today') || getDueNote(task).toLowerCase().includes('tomorrow')
                                 ? 'text-warn font-semibold'
                                 : ''
                             }
                           >
-                            {task.dueNote}
+                            {getDueNote(task)}
                           </span>
-                          <span className="font-mono">{task.progress}%</span>
+                          <span className="font-mono">{task.progress ?? 0}%</span>
                         </div>
-                        <Progress value={task.progress} max={100} height={4} />
+                        <Progress value={task.progress ?? 0} max={100} height={4} />
                       </div>
 
                       {/* Accessible Move To selector */}
@@ -350,8 +382,8 @@ export function Tasks() {
                   <div className="space-y-1">
                     <span className="font-semibold text-ink block">{title}</span>
                     <div className="flex items-center gap-1.5 text-xs text-muted">
-                      <Avatar name={row.assignedBy.name} size={18} />
-                      <span>{row.assignedBy.name}</span>
+                      <Avatar name={getAssignedByName(row)} size={18} />
+                      <span>{getAssignedByName(row)}</span>
                     </div>
                   </div>
                 )
@@ -371,8 +403,8 @@ export function Tasks() {
                 render: (date, row) => (
                   <div className="text-xs">
                     <span className="text-ink font-mono block">{formatDate(date)}</span>
-                    <span className={row.dueNote.includes('today') ? 'text-warn font-semibold' : 'text-muted'}>
-                      {row.dueNote}
+                    <span className={getDueNote(row).toLowerCase().includes('today') ? 'text-warn font-semibold' : 'text-muted'}>
+                      {getDueNote(row)}
                     </span>
                   </div>
                 )
@@ -428,7 +460,7 @@ export function Tasks() {
                   {selectedTask.priority}
                 </Tag>
                 <span className="text-xs text-muted">
-                  Assigned by {selectedTask.assignedBy.name}
+                  Assigned by {getAssignedByName(selectedTask)}
                 </span>
               </div>
             </div>

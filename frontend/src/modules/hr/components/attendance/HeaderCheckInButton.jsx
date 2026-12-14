@@ -29,7 +29,7 @@ export const HeaderCheckInButton = ({ onTriggerToast, className = "" }) => {
     setIsLoading(true);
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 3000 });
+      const locRes = await getCurrentLocation();
       if (locRes && locRes.ok) location = locRes;
     } catch (err) {}
 
@@ -60,7 +60,7 @@ export const HeaderCheckInButton = ({ onTriggerToast, className = "" }) => {
     setIsLoading(true);
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 3000 });
+      const locRes = await getCurrentLocation();
       if (locRes && locRes.ok) location = locRes;
     } catch (err) {}
 
@@ -81,7 +81,7 @@ export const HeaderCheckInButton = ({ onTriggerToast, className = "" }) => {
 
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 3000 });
+      const locRes = await getCurrentLocation();
       if (locRes && locRes.ok) location = locRes;
     } catch (err) {}
 

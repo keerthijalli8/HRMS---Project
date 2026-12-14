@@ -39,7 +39,9 @@ export async function syncEmployeesFromApi() {
   try {
     const res = await apiClient.get("/v1/employees");
     const rows = Array.isArray(res?.data) ? res.data : [];
-    const mapped = rows.map(normalizeBackendToHrEmployee);
+    const mapped = rows
+      .filter((row) => row && row.is_active !== 0)
+      .map(normalizeBackendToHrEmployee);
     saveEmployeesToStorage(mapped);
     return mapped;
   } catch (e) {

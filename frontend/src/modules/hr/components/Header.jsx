@@ -86,7 +86,7 @@ export const Header = ({
     setIsLocating(true);
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 5000 });
+      const locRes = await getCurrentLocation();
       if (locRes?.ok) location = locRes;
     } catch {}
     const res = await checkIn({ mode: 'office', location });
@@ -114,7 +114,7 @@ export const Header = ({
     setIsLocating(true);
     let location = null;
     try {
-      const locRes = await getCurrentLocation({ timeoutMs: 5000 });
+      const locRes = await getCurrentLocation();
       if (locRes?.ok) location = locRes;
     } catch {}
     const res = await checkOut({ location });

@@ -1,10 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Icon } from '../Icon.jsx';
 import { TeamBreadcrumbs } from './TeamBreadcrumbs.jsx';
 import { EmployeeCard } from './EmployeeCard.jsx';
 import { EmployeeTable } from './EmployeeTable.jsx';
 import { EmployeeFilters } from './EmployeeFilters.jsx';
-import { getDepartmentEmployees, isHRorAdmin, deleteEmployee } from '../../services/teamService.js';
+import { getDepartmentEmployees, isHRorAdmin, deleteEmployee, subscribeTeamStore } from '../../services/teamService.js';
 import { formatNumber } from '../../utils/format.js';
 import { ConfirmDeleteEmployeeModal } from './ConfirmDeleteEmployeeModal.jsx';
 
@@ -33,17 +33,25 @@ export const DepartmentEmployeesPage = ({
   const [selectedIds, setSelectedIds] = useState([]);
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [storeRevision, setStoreRevision] = useState(0);
 
-  const handleConfirmDelete = () => {
-    if (!employeeToDelete) return;
+  useEffect(() => {
+    return subscribeTeamStore(() => setStoreRevision((r) => r + 1));
+  }, []);
+
+  const handleConfirmDelete = async () => {
+    if (!employeeToDelete || isDeleting) return;
     setIsDeleting(true);
-    const res = deleteEmployee(employeeToDelete.id, currentUser);
-    setIsDeleting(false);
-    setEmployeeToDelete(null);
-    if (res.ok) {
-      if (onTriggerToast) onTriggerToast(res.message);
-    } else {
-      if (onTriggerToast) onTriggerToast(res.error || "Failed to delete employee.");
+    try {
+      const res = await deleteEmployee(employeeToDelete.id, currentUser);
+      setEmployeeToDelete(null);
+      if (res?.ok) {
+        if (onTriggerToast) onTriggerToast(res.message);
+      } else {
+        if (onTriggerToast) onTriggerToast(res?.error || "Failed to delete employee.");
+      }
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -54,7 +62,7 @@ export const DepartmentEmployeesPage = ({
       page,
       12
     );
-  }, [departmentId, search, designation, experienceBand, employmentType, workMode, status, sort, page]);
+  }, [departmentId, search, designation, experienceBand, employmentType, workMode, status, sort, page, storeRevision]);
 
   const canEdit = useMemo(() => isHRorAdmin(currentUser), [currentUser]);
 

@@ -70,7 +70,7 @@ def _bucket_for_type(leave_type: str) -> str:
     low = (leave_type or "").lower()
     if "sick" in low or "medical" in low:
         return "sick"
-    if "earned" in low or "privilege" in low:
+    if "earned" in low or "privilege" in low or "annual" in low:
         return "earned"
     return "casual"
 

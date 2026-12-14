@@ -19,6 +19,8 @@ export default function TLEmployeesPage({
   onSelectEmployee,
   onAddMember,
   onEditEmployee,
+  currentUser,
+  onTriggerToast,
 }) {
   const [viewMode, setViewMode] = useState("grid");
   const [filters, setFilters] = useState({
@@ -30,12 +32,20 @@ export default function TLEmployeesPage({
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const handleConfirmDelete = () => {
-    if (!employeeToDelete) return;
+  const handleConfirmDelete = async () => {
+    if (!employeeToDelete || isDeleting) return;
     setIsDeleting(true);
-    deleteEmployee(employeeToDelete.id);
-    setIsDeleting(false);
-    setEmployeeToDelete(null);
+    try {
+      const res = await deleteEmployee(employeeToDelete.id, currentUser);
+      setEmployeeToDelete(null);
+      if (res?.ok) {
+        onTriggerToast?.(res.message);
+      } else {
+        onTriggerToast?.(res?.error || "Failed to delete employee.");
+      }
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const breadcrumbs = useMemo(() => {

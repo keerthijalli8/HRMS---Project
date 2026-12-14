@@ -35,7 +35,7 @@ export const DATA_SCOPES = [
 
 export const DEFAULT_ROLE_MODULES = {
   'Organization Admin': 'all',
-  'IT Admin': ['Dashboard', 'Employees', 'Notifications', 'Reports & Audits', 'Settings', 'Integrations'],
+  'IT Admin': ['Dashboard', 'Employees', 'Attendance', 'Leaves', 'Notifications', 'Reports & Audits', 'Settings', 'Integrations'],
   'HR Manager': [
     'Dashboard', 'Employees', 'Departments', 'Attendance', 'Leaves', 'Payroll',
     'Performance', 'Notifications', 'Announcements', 'Reports & Audits',
@@ -121,6 +121,8 @@ export const DEFAULT_ROLE_ACTIONS = {
   'IT Admin': {
     Dashboard: ['View Dashboard'],
     Employees: ['View Employees', 'Add Employee', 'Edit Employee', 'Delete Employee', 'Export Employee Data'],
+    Attendance: ['View Attendance'],
+    Leaves: ['View Leave Requests', 'Apply for Leave'],
     Notifications: ['View Notifications', 'Send Notifications', 'Manage Preferences'],
     'Reports & Audits': ['View Reports', 'Export Reports', 'View Audit History'],
     Settings: ['View Settings', 'Edit Organization Settings'],

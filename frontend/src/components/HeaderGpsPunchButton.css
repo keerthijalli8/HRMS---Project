@@ -1,0 +1,141 @@
+/* Compact header GPS location & Check-In/Check-Out widget for Admin and Super Admin topbars */
+
+.hrms-header-gps-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.hrms-header-gps-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  max-width: 170px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line, var(--border-color, rgba(148, 163, 184, 0.3)));
+  background: var(--surface2, var(--surface, rgba(148, 163, 184, 0.12)));
+  color: var(--ink, var(--text-primary, #0f172a));
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.hrms-header-gps-pill:hover {
+  border-color: var(--accent, #0f766e);
+}
+
+.hrms-header-gps-pill svg {
+  flex-shrink: 0;
+  color: var(--accent, #0f766e);
+}
+
+.hrms-header-gps-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hrms-header-gps-punch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--accent, #0f766e);
+  color: var(--on-accent, #ffffff);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.16s ease, transform 0.12s ease;
+}
+
+.hrms-header-gps-punch-btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.hrms-header-gps-punch-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.hrms-header-gps-punch-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.hrms-header-gps-punch-btn.is-checked-in {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.hrms-header-gps-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hrms-header-gps-toast {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 950;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line, rgba(148, 163, 184, 0.3));
+  background: var(--surface, #ffffff);
+  color: var(--ink, #0f172a);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+}
+
+.hrms-header-gps-toast.is-error {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #dc2626;
+}
+
+.hrms-header-gps-spin {
+  animation: hrms-gps-spin 1s linear infinite;
+}
+
+@keyframes hrms-gps-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .hrms-header-gps-pill {
+    max-width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .hrms-header-gps-pill-text {
+    display: none;
+  }
+}

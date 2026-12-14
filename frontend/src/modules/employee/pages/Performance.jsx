@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   Target,
@@ -45,6 +45,12 @@ export function Performance() {
           currentScore: 0,
           rating: 'Not Rated',
           cycle: 'Current Cycle',
+          summary: {
+            completionRate: 0,
+            openGoals: 0,
+            feedbackCount: 0,
+            nextReviewDate: '20 Nov 2026',
+          },
           goals: [],
           feedback: [],
           reviewCycle: {
@@ -54,7 +60,8 @@ export function Performance() {
             managerNotes: '',
             status: 'Not Started',
           },
-          ratingHistory: [],
+          history: [],
+          milestones: [],
         }
       : INITIAL_PERFORMANCE
   );
@@ -68,7 +75,7 @@ export function Performance() {
   const [goalKeyResults, setGoalKeyResults] = useState('');
 
   // Peer Feedback Form
-  const [peerName, setPeerName] = useState('');
+  const [peerName, setPeerName] = useState('Divya Menon (UI Designer)');
   const [feedbackType, setFeedbackType] = useState('Appreciation');
   const [feedbackText, setFeedbackText] = useState('');
 
@@ -92,17 +99,69 @@ export function Performance() {
           const latest = rows[0];
           if (!active) return;
           if (!latest) {
-            setPerfData((prev) => ({ ...prev, goals: [], feedback: [], ratingHistory: [] }));
+            setPerfData((prev) => ({
+              ...prev,
+              goals: [],
+              feedback: [],
+              history: [],
+              milestones: [],
+            }));
             return;
           }
+          const latestGoals = Array.isArray(latest.goals) ? latest.goals : [];
+          const latestFeedback = Array.isArray(latest.feedback) ? latest.feedback : [];
+          const latestSelfReview =
+            latest.selfReview && typeof latest.selfReview === 'object' ? latest.selfReview : null;
+          if (latestSelfReview) {
+            if (latestSelfReview.competencyScores) {
+              setCompetencyScores((prev) => ({ ...prev, ...latestSelfReview.competencyScores }));
+            }
+            if (typeof latestSelfReview.achievements === 'string') {
+              setReviewAchievements(latestSelfReview.achievements);
+            }
+            if (typeof latestSelfReview.challenges === 'string') {
+              setReviewChallenges(latestSelfReview.challenges);
+            }
+            if (typeof latestSelfReview.developmentGoals === 'string') {
+              setReviewDevGoals(latestSelfReview.developmentGoals);
+            }
+            if (latestSelfReview.submittedAt) {
+              setReviewLocked(true);
+            }
+          }
+          const avgCompletion = latestGoals.length
+            ? Math.round(
+                latestGoals.reduce((sum, g) => sum + Number(g?.progress || 0), 0) /
+                  latestGoals.length
+              )
+            : 0;
           setPerfData((prev) => ({
             ...prev,
             currentScore: latest.overallScore ?? prev.currentScore,
             rating: latest.rating || prev.rating,
             cycle: latest.cycle || prev.cycle,
-            goals: Array.isArray(latest.goals) ? latest.goals : [],
-            feedback: Array.isArray(latest.feedback) ? latest.feedback : [],
-            ratingHistory: rows.map((r) => ({ cycle: r.cycle, score: Number(r.overallScore || 0) })),
+            summary: {
+              ...(prev.summary || {}),
+              completionRate: avgCompletion,
+              openGoals: latestGoals.filter((g) => String(g?.status || '').toLowerCase() !== 'completed').length,
+              feedbackCount: latestFeedback.length,
+              nextReviewDate: prev.summary?.nextReviewDate || '20 Nov 2026',
+            },
+            goals: latestGoals,
+            feedback: latestFeedback,
+            history: rows.map((r) => {
+              const rGoals = Array.isArray(r.goals) ? r.goals : [];
+              const rAvg = rGoals.length
+                ? Math.round(rGoals.reduce((sum, g) => sum + Number(g?.progress || 0), 0) / rGoals.length)
+                : 0;
+              return {
+                cycle: r.cycle || 'Current Cycle',
+                rating: Number(r.overallScore ?? r.rating ?? 0) || 0,
+                goalsAchieved: rAvg,
+                managerComment: r.selfReview?.managerNotes || r.status || 'In review',
+              };
+            }),
+            milestones: Array.isArray(prev.milestones) ? prev.milestones : [],
           }));
         })
         .catch(() => {});
@@ -206,20 +265,36 @@ export function Performance() {
     });
   };
 
+  const goals = Array.isArray(perfData?.goals) ? perfData.goals : [];
+  const feedback = Array.isArray(perfData?.feedback) ? perfData.feedback : [];
+  const history = Array.isArray(perfData?.history) ? perfData.history : [];
+  const milestones = Array.isArray(perfData?.milestones) ? perfData.milestones : [];
+
+  const computedCompletionRate =
+    perfData?.summary?.completionRate ??
+    (goals.length
+      ? Math.round(goals.reduce((sum, g) => sum + Number(g?.progress || 0), 0) / goals.length)
+      : 0);
+  const computedOpenGoals = perfData?.summary?.openGoals ?? goals.length;
+  const computedFeedbackCount = perfData?.summary?.feedbackCount ?? feedback.length;
+
   // 6 cycle rating history data for LineChart
-  const lineChartData = perfData.history.slice(0, 6).reverse().map(h => ({
-    label: h.cycle.replace(' FY', '\n'),
-    value: h.rating
-  }));
+  const lineChartData = history
+    .slice(0, 6)
+    .reverse()
+    .map((h) => ({
+      label: String(h?.cycle || '').replace(' FY', '\n'),
+      value: Number(h?.rating ?? h?.score ?? 0) || 0,
+    }));
 
   return (
     <div className="space-y-6">
       {/* 1. SUMMARY TILES (Section 19) */}
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-[var(--gap)]">
-        <KpiTile label="Goal Completion" value={`${perfData.summary.completionRate}%`} delta="On track" isPositive={true} subtext="Q3 targets" icon={Target} />
-        <KpiTile label="Open OKR Goals" value={perfData.summary.openGoals} delta="4 assigned" subtext="2 due soon" icon={CheckCircle2} />
-        <KpiTile label="Feedback Received" value={perfData.summary.feedbackCount} delta="3 peers, 3 manager" isPositive={true} subtext="positive trend" icon={MessageSquare} />
-        <KpiTile label="Next Review Due" value="20 Nov" delta="14 days left" isPositive={true} subtext="Q3 Self Assessment" icon={Award} />
+        <KpiTile label="Goal Completion" value={`${computedCompletionRate}%`} delta={goals.length ? 'Active' : 'No goals yet'} isPositive={true} subtext={perfData?.cycle || 'Current cycle'} icon={Target} />
+        <KpiTile label="Open OKR Goals" value={computedOpenGoals} delta={`${goals.length} assigned`} subtext="OKR tracker" icon={CheckCircle2} />
+        <KpiTile label="Feedback Received" value={computedFeedbackCount} delta={`${feedback.length} total`} isPositive={true} subtext="360° feedback" icon={MessageSquare} />
+        <KpiTile label="Next Review Due" value={perfData?.summary?.nextReviewDate || '20 Nov'} delta="Current cycle" isPositive={true} subtext="Self Assessment" icon={Award} />
       </div>
 
       {/* 2. TAB NAVIGATION */}
@@ -261,8 +336,15 @@ export function Performance() {
       {/* TAB 1: GOALS & OKRS */}
       {currentTab === 'goals' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {perfData.goals.map((goal) => (
+          {goals.length === 0 ? (
+            <Card title="My Goals & OKRs" subtext="Personal and team OKRs assigned for this cycle">
+              <div className="py-8 text-center text-xs text-muted">
+                No OKR goals added yet. Click &ldquo;+ Add My Goal&rdquo; to create your first goal.
+              </div>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {goals.map((goal) => (
               <Card
                 key={goal.id}
                 title={goal.title}
@@ -293,7 +375,8 @@ export function Performance() {
                 </div>
               </Card>
             ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -301,33 +384,39 @@ export function Performance() {
       {currentTab === 'feedback' && (
         <Card title="Feedback & Recognition" subtext="Chronological praise and coaching received from team members">
           <div className="space-y-4">
-            {perfData.feedback.map((fb) => (
-              <div
-                key={fb.id}
-                className="p-4 rounded-tpl border border-line bg-surface2/30 space-y-2 text-xs"
-              >
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <Avatar name={fb.giver} size={28} />
-                    <div>
-                      <span className="font-semibold text-ink text-sm block">{fb.giver}</span>
-                      <span className="text-muted text-[11px]">{fb.giverRole}</span>
+            {feedback.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted">
+                No 360° feedback entries yet. Click &ldquo;Give Peer Feedback&rdquo; to share feedback.
+              </div>
+            ) : (
+              feedback.map((fb) => (
+                <div
+                  key={fb.id}
+                  className="p-4 rounded-tpl border border-line bg-surface2/30 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={fb.giver || 'Team Member'} size={28} />
+                      <div>
+                        <span className="font-semibold text-ink text-sm block">{fb.giver || 'Team Member'}</span>
+                        <span className="text-muted text-[11px]">{fb.giverRole || 'Colleague'}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Tag color={fb.type === 'Appreciation' ? 'good' : fb.type === 'Coaching' ? 'info' : 'warn'}>
+                        {fb.type || 'Feedback'}
+                      </Tag>
+                      <span className="text-muted font-mono text-[11px]">{fb.date || ''}</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Tag color={fb.type === 'Appreciation' ? 'good' : fb.type === 'Coaching' ? 'info' : 'warn'}>
-                      {fb.type}
-                    </Tag>
-                    <span className="text-muted font-mono text-[11px]">{fb.date}</span>
-                  </div>
+                  <p className="text-muted text-[13px] leading-relaxed pt-1">
+                    "{fb.content || ''}"
+                  </p>
                 </div>
-
-                <p className="text-muted text-[13px] leading-relaxed pt-1">
-                  "{fb.content}"
-                </p>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </Card>
       )}
@@ -490,40 +579,46 @@ export function Performance() {
                   key: 'rating',
                   render: (r) => (
                     <span className="font-display font-bold text-accent text-sm">
-                      ★ {r.toFixed(1)} / 5.0
+                      ★ {Number(r ?? 0).toFixed(1)} / 5.0
                     </span>
                   )
                 },
                 {
                   header: 'Goals Achieved',
                   key: 'goalsAchieved',
-                  render: (g) => <span className="font-mono text-ink">{g}%</span>
+                  render: (g) => <span className="font-mono text-ink">{Number(g ?? 0)}%</span>
                 },
                 {
                   header: 'Manager Comments',
                   key: 'managerComment',
-                  render: (comm) => <span className="text-muted text-xs">{comm}</span>
+                  render: (comm) => <span className="text-muted text-xs">{comm || '—'}</span>
                 }
               ]}
-              data={perfData.history}
+              data={history}
             />
           </Card>
 
           {/* Milestones & Promotions */}
           <Card title="Career Milestones & Recognition">
             <div className="space-y-3">
-              {perfData.milestones.map((m, idx) => (
-                <div
-                  key={idx}
-                  className="p-3 rounded-tpl border border-line bg-surface2/30 flex items-center justify-between text-xs"
-                >
-                  <div className="space-y-0.5">
-                    <span className="font-semibold text-ink text-sm block">{m.title}</span>
-                    <span className="text-muted">{m.note}</span>
-                  </div>
-                  <Tag color="accent">{m.year}</Tag>
+              {milestones.length === 0 ? (
+                <div className="py-6 text-center text-xs text-muted">
+                  No career milestones recorded yet.
                 </div>
-              ))}
+              ) : (
+                milestones.map((m, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-tpl border border-line bg-surface2/30 flex items-center justify-between text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <span className="font-semibold text-ink text-sm block">{m.title}</span>
+                      <span className="text-muted">{m.note}</span>
+                    </div>
+                    <Tag color="accent">{m.year}</Tag>
+                  </div>
+                ))
+              )}
             </div>
           </Card>
         </div>

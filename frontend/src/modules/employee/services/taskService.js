@@ -7,17 +7,50 @@ import { authService } from './authService.js';
 
 const STORAGE_TASKS_KEY = 'hrms_emp_tasks';
 
+function computeDueNote(dueDateStr) {
+  if (!dueDateStr) return 'No deadline';
+  const parsed = new Date(`${String(dueDateStr).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return String(dueDateStr);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((parsed.getTime() - today.getTime()) / 86400000);
+  if (diffDays === 0) return 'Due today';
+  if (diffDays === 1) return 'Due tomorrow';
+  if (diffDays > 1 && diffDays <= 7) return `Due in ${diffDays} days`;
+  if (diffDays > 7) return `Due ${String(dueDateStr).slice(0, 10)}`;
+  if (diffDays === -1) return 'Overdue by 1 day';
+  return `Overdue by ${Math.abs(diffDays)} days`;
+}
+
+function normalizeAssignedBy(t, meta) {
+  if (meta?.assignedBy && typeof meta.assignedBy === 'object' && meta.assignedBy.name) {
+    return meta.assignedBy;
+  }
+  const name =
+    t.assignedByName ||
+    (typeof meta?.assignedBy === 'string' && meta.assignedBy.trim()) ||
+    (typeof t.assignedBy === 'string' && t.assignedBy.trim()) ||
+    'Manager';
+  return {
+    id: (typeof t.assignedBy === 'string' && t.assignedBy) || meta?.assignedById || 'MANAGER',
+    name,
+  };
+}
+
 function mapServerTaskToUi(t) {
   const meta = t.meta && typeof t.meta === 'object' ? t.meta : {};
+  const dueDate = t.dueDate || meta.dueDate || '';
   return {
     ...meta,
     id: t.id,
-    title: t.title,
+    title: t.title || 'Untitled Task',
     description: t.description || '',
     priority: t.priority || 'Medium',
     status: t.status || 'To do',
     progress: Number(t.progress ?? 0),
-    dueDate: t.dueDate || '',
+    dueDate,
+    dueNote: meta.dueNote || computeDueNote(dueDate),
+    assignedBy: normalizeAssignedBy(t, meta),
     waitingForManager: Boolean(t.waitingForManager),
     checklist: Array.isArray(t.checklist) ? t.checklist : [],
     comments: Array.isArray(t.comments) ? t.comments : [],

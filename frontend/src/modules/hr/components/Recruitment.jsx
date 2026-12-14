@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { Icon } from './Icon.jsx';
 import { logEvent } from '../services/auditService.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
+import { syncEmployeesFromApi, generateNextEmployeeId } from '../services/employeeStore.js';
 import {
   calculateSalaryBreakup,
   buildOfferPDF,
@@ -32,6 +35,21 @@ const STAGES = ["Applied", "Screening", "Interview", "Offer", "Offer Generated",
 const ADD_STAGES = ["Applied", "Screening", "Interview", "Offer", "Hired"];
 const OFFER_STATUSES = ["Generated", "Sent", "Accepted", "Declined", "Expired"];
 const DEPARTMENTS = ["Engineering", "Product & Design", "HR & Operations", "Sales & Marketing"];
+
+const STAGE_NEXT_STEP = {
+  Applied: "Screening",
+  Screening: "Interview",
+  Interview: "Offer",
+  "Offer Accepted": "Hired",
+};
+
+const PIPELINE_COLUMNS = [
+  { key: "Applied", label: "Applied", stages: ["Applied"] },
+  { key: "Screening", label: "Screening", stages: ["Screening"] },
+  { key: "Interview", label: "Interview", stages: ["Interview"] },
+  { key: "Offer", label: "Offer Stage", stages: ["Offer", "Offer Generated", "Offer Sent", "Offer Accepted", "Offer Declined", "Offer Expired"] },
+  { key: "Hired", label: "Hired", stages: ["Hired"] },
+];
 
 const STAGE_FOR_OFFER = {
   Generated: "Offer Generated",
@@ -93,7 +111,10 @@ const blankOfferForm = () => {
 
 export function Recruitment({ currentUser, onTriggerToast }) {
   const backend = hasBackendSession();
-  const [activeTab, setActiveTab] = useState("jobs");
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("candidates");
+  const [pipelineView, setPipelineView] = useState("board"); // "board" | "table"
+  const [stageFilter, setStageFilter] = useState("All");
 
   const [jobs, setJobs] = useState(() => {
     if (backend) return [];
@@ -129,25 +150,59 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [hireTarget, setHireTarget] = useState(null);
+  const [hireForm, setHireForm] = useState({
+    id: "",
+    name: "",
+    workEmail: "",
+    department: "Engineering",
+    designation: "",
+    phone: "",
+    joiningDate: todayISO(),
+    password: "Employee@123",
+    role: "EMPLOYEE",
+  });
+  const [isActivating, setIsActivating] = useState(false);
+  const [activatedCredentials, setActivatedCredentials] = useState(null);
 
   const [jobForm, setJobForm] = useState({ title: "", dept: "Engineering", type: "Full-Time", location: "Hyderabad", openings: 1 });
-  const [candidateForm, setCandidateForm] = useState({ name: "", role: "", email: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
+  const [candidateForm, setCandidateForm] = useState({ jobId: "", name: "", role: "", email: "", phone: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
   const [offerForm, setOfferForm] = useState(blankOfferForm);
+
+  const persistRemoteState = (key, value) => {
+    if (!hasBackendSession()) return;
+    apiClient.put(`/state/${encodeURIComponent(key)}`, { value }).catch(() => {});
+  };
 
   useEffect(() => {
     if (!hasBackendSession()) return;
     let active = true;
-    Promise.all([
-      apiClient.get('/v1/recruitment/jobs'),
-      apiClient.get('/v1/recruitment/applicants')
-    ])
-      .then(([jobsRes, appsRes]) => {
-        if (!active) return;
-        if (Array.isArray(jobsRes?.data)) setJobs(jobsRes.data);
-        if (Array.isArray(appsRes?.data)) setCandidates(appsRes.data);
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncRecruitment = () =>
+      Promise.all([
+        apiClient.get('/v1/recruitment/jobs'),
+        apiClient.get('/v1/recruitment/applicants'),
+        apiClient.get('/state/').catch(() => ({ data: {} })),
+      ])
+        .then(([jobsRes, appsRes, stateRes]) => {
+          if (!active) return;
+          if (Array.isArray(jobsRes?.data)) setJobs(jobsRes.data);
+          if (Array.isArray(appsRes?.data)) setCandidates(appsRes.data);
+          const rawOffers = stateRes?.data?.nexora_offer_letters;
+          if (rawOffers) {
+            try {
+              const parsed = typeof rawOffers === 'string' ? JSON.parse(rawOffers) : rawOffers;
+              if (Array.isArray(parsed)) setOffers(parsed.map(normalizeOffer));
+            } catch {}
+          }
+        })
+        .catch(() => {});
+
+    syncRecruitment();
+    const unsub = subscribeLiveSync(['recruitment', 'state'], syncRecruitment);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => { localStorage.setItem('nexora_jobs', JSON.stringify(jobs)); }, [jobs]);
@@ -187,6 +242,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       const updatedList = [onboardingRecord, ...filtered];
       
       localStorage.setItem("hrms_registered_users", JSON.stringify(updatedList));
+      persistRemoteState("hrms_registered_users", updatedList);
       window.dispatchEvent(new Event("hrms-users-updated"));
     } catch (err) {
       console.error("Failed to sync candidate to onboarding:", err);
@@ -198,6 +254,26 @@ export function Recruitment({ currentUser, onTriggerToast }) {
 
   const handleCreateJob = async (e) => {
     e.preventDefault();
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.post('/v1/recruitment/jobs', {
+          title: jobForm.title.trim(),
+          department: jobForm.dept,
+          location: jobForm.location,
+          employmentType: jobForm.type,
+          openings: Number(jobForm.openings) || 1,
+        });
+        const createdJob = res?.data || { id: res?.id || nextId("JOB", jobs), ...jobForm, status: "Active" };
+        setJobs(prev => [createdJob, ...prev]);
+        audit({ action: "post_job", description: `Posted job ${createdJob.title} (${createdJob.id})` });
+        setIsJobModalOpen(false);
+        setJobForm({ title: "", dept: "Engineering", type: "Full-Time", location: "Hyderabad", openings: 1 });
+        onTriggerToast?.("New job opening saved to database.");
+      } catch (err) {
+        onTriggerToast?.(err?.data?.message || err?.message || "Failed to post job opening.");
+      }
+      return;
+    }
     const tempId = nextId("JOB", jobs);
     const newJob = { id: tempId, ...jobForm, status: "Active" };
     setJobs(prev => [newJob, ...prev]);
@@ -206,28 +282,147 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     onTriggerToast?.("New job opening posted successfully.");
   };
 
-  const handleCloseJob = (job) => {
+  const handleCloseJob = async (job) => {
     if (!window.confirm(`Close and permanently remove "${job.title}" (${job.id})?`)) return;
+    if (hasBackendSession() && String(job.id).startsWith('JOB_')) {
+      try {
+        await apiClient.delete(`/v1/recruitment/jobs/${encodeURIComponent(job.id)}`);
+      } catch (err) {
+        onTriggerToast?.(err?.data?.message || err?.message || "Failed to close job opening.");
+        return;
+      }
+    }
     setJobs(prev => prev.filter(j => j.id !== job.id));
+    setCandidates(prev => prev.filter(c => c.jobId !== job.id));
     onTriggerToast?.(`Job opening "${job.title}" (${job.id}) closed & removed.`);
+  };
+
+  const handleOpenCandidateModal = () => {
+    const firstJob = jobs[0];
+    setCandidateForm({
+      jobId: firstJob?.id || "",
+      name: "",
+      role: firstJob?.title || "",
+      email: "",
+      phone: "",
+      stage: "Applied",
+      rating: "4.5/5",
+      expectedCtc: "",
+    });
+    setIsCandidateModalOpen(true);
   };
 
   const handleCreateCandidate = async (e) => {
     e.preventDefault();
+    if (hasBackendSession()) {
+      let targetJobId = candidateForm.jobId || jobs[0]?.id;
+      if (!targetJobId) {
+        onTriggerToast?.("Post at least one Job Opening before adding candidates.");
+        setIsCandidateModalOpen(false);
+        setActiveTab("jobs");
+        setIsJobModalOpen(true);
+        return;
+      }
+      try {
+        const res = await apiClient.post('/v1/recruitment/applicants', {
+          jobId: targetJobId,
+          fullName: candidateForm.name.trim(),
+          email: candidateForm.email.trim().toLowerCase(),
+          phone: candidateForm.phone.trim() || undefined,
+          roleTitle: candidateForm.role.trim() || undefined,
+          rating: candidateForm.rating,
+          expectedCtc: candidateForm.expectedCtc.trim() || undefined,
+          stage: candidateForm.stage,
+        });
+        const newCand = res?.data || { id: res?.id || nextId("CAND", candidates), ...candidateForm, jobId: targetJobId };
+        setCandidates(prev => [newCand, ...prev]);
+        audit({ action: "add_candidate", description: `Added candidate ${newCand.name} (${newCand.id})` });
+        setIsCandidateModalOpen(false);
+        setCandidateForm({ jobId: "", name: "", role: "", email: "", phone: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
+        onTriggerToast?.("Candidate added to pipeline.");
+      } catch (err) {
+        onTriggerToast?.(err?.data?.message || err?.message || "Failed to add candidate.");
+      }
+      return;
+    }
     const tempId = nextId("CAND", candidates);
     const newCand = { id: tempId, ...candidateForm };
     setCandidates(prev => [newCand, ...prev]);
     setIsCandidateModalOpen(false);
-    setCandidateForm({ name: "", role: "", email: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
+    setCandidateForm({ jobId: "", name: "", role: "", email: "", phone: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
     onTriggerToast?.("Candidate added successfully.");
   };
 
   const handleStageChange = async (cand, stage) => {
+    if (hasBackendSession() && String(cand.id).startsWith('APP_')) {
+      try {
+        await apiClient.patch(`/v1/recruitment/applicants/${encodeURIComponent(cand.id)}`, { stage });
+      } catch (err) {
+        onTriggerToast?.(err?.data?.message || err?.message || "Failed to update candidate stage.");
+        return;
+      }
+    }
     setCandidates(prev => prev.map(c => c.id === cand.id ? { ...c, stage } : c));
     onTriggerToast?.(`${cand.name} moved to "${stage}".`);
   };
 
-  const latestOfferFor = (candId) => offers.find(o => o.candidateId === candId);
+  const latestOfferFor = (candId, email = "") =>
+    offers.find(o => (candId && o.candidateId === candId) || (email && o.email?.toLowerCase() === email.toLowerCase()));
+
+  const openHireModal = (cand) => {
+    const matchedOffer = latestOfferFor(cand.id, cand.email);
+    const matchedJob = jobs.find(j => j.id === cand.jobId || j.title === cand.role);
+    setHireTarget(cand);
+    setHireForm({
+      id: generateNextEmployeeId(),
+      name: cand.name || "",
+      workEmail: (cand.email || "").toLowerCase(),
+      department: matchedOffer?.department || matchedJob?.dept || matchedJob?.department || "Engineering",
+      designation: matchedOffer?.position || cand.role || "Software Engineer",
+      phone: cand.phone || "",
+      joiningDate: matchedOffer?.joiningDate || todayISO(),
+      password: "Employee@123",
+      role: "EMPLOYEE",
+    });
+  };
+
+  const handleActivateEmployee = async (e) => {
+    e.preventDefault();
+    if (!hireTarget || isActivating) return;
+    setIsActivating(true);
+    try {
+      if (hasBackendSession()) {
+        await apiClient.post('/v1/employees', {
+          id: hireForm.id.trim().toUpperCase(),
+          name: hireForm.name.trim(),
+          workEmail: hireForm.workEmail.trim().toLowerCase(),
+          department: hireForm.department,
+          designation: hireForm.designation.trim(),
+          role: hireForm.role,
+          phone: hireForm.phone.trim() || undefined,
+          joiningDate: hireForm.joiningDate || undefined,
+          password: hireForm.password.trim() || "Employee@123",
+          profile: { type: "Full-Time", status: "Active" },
+        });
+        await handleStageChange(hireTarget, "Hired");
+        syncEmployeesFromApi().catch(() => {});
+      } else {
+        setCandidates(prev => prev.map(c => c.id === hireTarget.id ? { ...c, stage: "Hired" } : c));
+      }
+      setActivatedCredentials({
+        id: hireForm.id.trim().toUpperCase(),
+        name: hireForm.name.trim(),
+        email: hireForm.workEmail.trim().toLowerCase(),
+        password: hireForm.password.trim() || "Employee@123",
+      });
+      setHireTarget(null);
+      onTriggerToast?.(`${hireForm.name} activated as ${hireForm.id.trim().toUpperCase()}!`);
+    } catch (err) {
+      onTriggerToast?.(err?.data?.message || err?.message || "Failed to create employee record.");
+    } finally {
+      setIsActivating(false);
+    }
+  };
 
   const openOfferForm = (cand = null) => {
     const base = blankOfferForm();
@@ -264,9 +459,12 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       sentOn: ""
     };
 
-    setOffers([newOffer, ...offers]);
+    const nextOffers = [newOffer, ...offers];
+    setOffers(nextOffers);
+    persistRemoteState("nexora_offer_letters", nextOffers);
     if (newOffer.candidateId) {
-      setCandidates(prev => prev.map(c => c.id === newOffer.candidateId ? { ...c, stage: STAGE_FOR_OFFER.Generated } : c));
+      const targetCand = candidates.find(c => c.id === newOffer.candidateId);
+      if (targetCand) handleStageChange(targetCand, STAGE_FOR_OFFER.Generated);
     }
 
     // Push to Onboarding along with Document Upload Link
@@ -289,11 +487,14 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   };
 
   const handleUpdateOfferStatus = (offer, newStatus) => {
-    setOffers(prev => prev.map(o => o.id === offer.id
+    const nextOffers = offers.map(o => o.id === offer.id
       ? { ...o, status: newStatus, sentOn: newStatus === "Sent" ? todayISO() : o.sentOn }
-      : o));
+      : o);
+    setOffers(nextOffers);
+    persistRemoteState("nexora_offer_letters", nextOffers);
     if (offer.candidateId) {
-      setCandidates(prev => prev.map(c => c.id === offer.candidateId ? { ...c, stage: STAGE_FOR_OFFER[newStatus] } : c));
+      const targetCand = candidates.find(c => c.id === offer.candidateId);
+      if (targetCand) handleStageChange(targetCand, STAGE_FOR_OFFER[newStatus]);
     }
 
     syncToOnboarding({ ...offer, status: newStatus });
@@ -323,8 +524,61 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   const formBreakup = calculateSalaryBreakup(offerForm.salary);
   const today = todayISO();
 
+  const pipelineCounts = useMemo(() => ({
+    openings: jobs.length,
+    screening: candidates.filter(c => ["Applied", "Screening"].includes(c.stage)).length,
+    interview: candidates.filter(c => c.stage === "Interview").length,
+    offers: candidates.filter(c => String(c.stage || "").startsWith("Offer")).length,
+    hired: candidates.filter(c => c.stage === "Hired" || c.stage === "Offer Accepted").length,
+  }), [jobs, candidates]);
+
+  const filteredCandidates = useMemo(() => {
+    if (stageFilter === "All") return candidates;
+    return candidates.filter(c => c.stage === stageFilter);
+  }, [candidates, stageFilter]);
+
   return (
     <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
+      {/* HIRING PIPELINE OVERVIEW BAR */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {[
+          { step: "1. Requisitions", label: "Job Openings", count: pipelineCounts.openings, onClick: () => setActiveTab("jobs"), active: activeTab === "jobs" },
+          { step: "2. Screening", label: "Applied & Screen", count: pipelineCounts.screening, onClick: () => { setActiveTab("candidates"); setStageFilter("All"); }, active: activeTab === "candidates" && stageFilter === "All" },
+          { step: "3. Interview", label: "In Interview", count: pipelineCounts.interview, onClick: () => { setActiveTab("candidates"); setStageFilter("Interview"); }, active: activeTab === "candidates" && stageFilter === "Interview" },
+          { step: "4. Offer", label: "Offer Pipeline", count: pipelineCounts.offers, onClick: () => setActiveTab("offers"), active: activeTab === "offers" },
+          { step: "5. Onboarding", label: "KYC & Activation", count: pipelineCounts.hired, onClick: () => navigate("/hr/onboarding"), active: false },
+        ].map((item) => (
+          <button
+            key={item.step}
+            type="button"
+            onClick={item.onClick}
+            className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+              item.active
+                ? "border-accent bg-accent/10"
+                : "border-line bg-surface/70 hover:border-accent/50"
+            }`}
+          >
+            <div className="text-[10px] font-bold uppercase tracking-wider text-accent">{item.step}</div>
+            <div className="flex items-baseline justify-between mt-1">
+              <span className="text-xs font-semibold text-ink">{item.label}</span>
+              <span className="text-base font-num font-bold text-ink">{item.count}</span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {activatedCredentials && (
+        <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <strong className="text-good block">Employee Account Activated — Ready to Login</strong>
+            <span className="text-ink">
+              {activatedCredentials.name} · ID: <strong>{activatedCredentials.id}</strong> · Email: <strong>{activatedCredentials.email}</strong> · Password: <strong>{activatedCredentials.password}</strong>
+            </span>
+          </div>
+          <button type="button" onClick={() => setActivatedCredentials(null)} className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-muted hover:text-ink cursor-pointer">Dismiss</button>
+        </div>
+      )}
+
       <div className="hr-admin-toolbar">
         {activeTab === "jobs" && (
           <button type="button" onClick={() => setIsJobModalOpen(true)} className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg cursor-pointer flex items-center gap-1.5 hover:brightness-105 transition">
@@ -332,9 +586,15 @@ export function Recruitment({ currentUser, onTriggerToast }) {
           </button>
         )}
         {activeTab === "candidates" && (
-          <button type="button" onClick={() => setIsCandidateModalOpen(true)} className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg cursor-pointer flex items-center gap-1.5 hover:brightness-105 transition">
-            <Icon name="users" className="w-4 h-4" /><span>+ Add Candidate</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex bg-surface2/70 p-0.5 rounded-xl border border-line text-xs">
+              <button type="button" onClick={() => setPipelineView("board")} className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer ${pipelineView === "board" ? "bg-accent text-on-accent" : "text-muted hover:text-ink"}`}>Board</button>
+              <button type="button" onClick={() => setPipelineView("table")} className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer ${pipelineView === "table" ? "bg-accent text-on-accent" : "text-muted hover:text-ink"}`}>Table</button>
+            </div>
+            <button type="button" onClick={handleOpenCandidateModal} className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg cursor-pointer flex items-center gap-1.5 hover:brightness-105 transition">
+              <Icon name="users" className="w-4 h-4" /><span>+ Add Candidate</span>
+            </button>
+          </div>
         )}
         {activeTab === "offers" && (
           <button type="button" onClick={() => openOfferForm()} className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg cursor-pointer flex items-center gap-1.5 hover:brightness-105 transition">
@@ -380,7 +640,93 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       )}
 
       {/* TAB 2: CANDIDATES */}
-      {activeTab === "candidates" && (
+      {activeTab === "candidates" && pipelineView === "board" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 items-start">
+          {PIPELINE_COLUMNS.map(col => {
+            const colCandidates = candidates.filter(c => col.stages.includes(c.stage));
+            return (
+              <div key={col.key} className="glass-card !p-3 border border-line/80 rounded-2xl flex flex-col gap-2.5 min-h-[260px]">
+                <div className="flex items-center justify-between pb-2 border-b border-line/50">
+                  <span className="text-xs font-bold text-ink">{col.label}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-surface2 text-[10px] font-num font-bold text-accent">{colCandidates.length}</span>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  {colCandidates.length === 0 ? (
+                    <div className="py-8 text-center text-[11px] text-muted/70">No candidates</div>
+                  ) : (
+                    colCandidates.map(c => {
+                      const offer = latestOfferFor(c.id, c.email);
+                      const nextStage = STAGE_NEXT_STEP[c.stage];
+                      return (
+                        <div key={c.id} className="p-3 rounded-xl border border-line bg-surface2/50 space-y-2 text-xs">
+                          <div>
+                            <div className="font-bold text-ink truncate">{c.name}</div>
+                            <div className="text-[11px] text-muted truncate">{c.role || "Applicant"}</div>
+                            <div className="text-[10.5px] text-muted truncate">{c.email}</div>
+                          </div>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${stageBadge(c.stage)}`}>{c.stage}</span>
+                            <span className="text-[10.5px] font-num font-semibold text-accent">{c.rating}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 pt-1 border-t border-line/40">
+                            {nextStage && (
+                              <button
+                                type="button"
+                                onClick={() => handleStageChange(c, nextStage)}
+                                className="flex-1 px-2 py-1 rounded-lg bg-accent/15 text-accent border border-accent/30 hover:bg-accent hover:text-on-accent text-[10.5px] font-semibold transition cursor-pointer"
+                              >
+                                Move → {nextStage}
+                              </button>
+                            )}
+                            {c.stage === "Offer" && !offer && (
+                              <button
+                                type="button"
+                                onClick={() => openOfferForm(c)}
+                                className="flex-1 px-2 py-1 rounded-lg bg-accent text-on-accent text-[10.5px] font-semibold cursor-pointer"
+                              >
+                                Generate Offer
+                              </button>
+                            )}
+                            {offer && (
+                              <button
+                                type="button"
+                                onClick={() => openPreview(offer)}
+                                className="px-2 py-1 rounded-lg bg-surface2 border border-line text-accent text-[10.5px] font-semibold cursor-pointer"
+                              >
+                                Offer PDF
+                              </button>
+                            )}
+                            {["Offer Generated", "Offer Sent"].includes(c.stage) && offer && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOfferStatus(offer, "Accepted")}
+                                className="px-2 py-1 rounded-lg bg-emerald-500/15 text-good border border-emerald-500/30 text-[10.5px] font-semibold cursor-pointer"
+                              >
+                                Mark Accepted
+                              </button>
+                            )}
+                            {["Offer Accepted", "Hired"].includes(c.stage) && (
+                              <button
+                                type="button"
+                                onClick={() => openHireModal(c)}
+                                className="w-full px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10.5px] font-semibold hover:brightness-110 cursor-pointer"
+                              >
+                                {c.stage === "Hired" ? "Create Login Account" : "Hire & Activate Employee"}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === "candidates" && pipelineView === "table" && (
         <div className="glass-card border border-line/80 rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface2/60 border-b border-line text-muted uppercase text-[10px] font-semibold">
@@ -389,12 +735,14 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                 <th className="p-4">Applied Role</th>
                 <th className="p-4">Stage</th>
                 <th className="p-4">Rating</th>
-                <th className="p-4 text-right">Offer</th>
+                <th className="p-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line/40">
-              {candidates.map(c => {
-                const offer = latestOfferFor(c.id);
+              {filteredCandidates.length === 0 ? (
+                <tr><td colSpan={5} className="p-8 text-center text-muted">No candidates in this stage. Click &ldquo;+ Add Candidate&rdquo; to add one.</td></tr>
+              ) : filteredCandidates.map(c => {
+                const offer = latestOfferFor(c.id, c.email);
                 return (
                   <tr key={c.id} className="hover:bg-surface2/30">
                     <td className="p-4"><span className="font-semibold text-ink block">{c.name}</span><span className="text-[11px] text-muted">{c.id} • {c.email}</span></td>
@@ -415,6 +763,9 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                       )}
                       {c.stage === "Offer" && (
                         <button type="button" onClick={() => openOfferForm(c)} className="px-3 py-1 rounded-lg bg-accent text-on-accent font-semibold cursor-pointer hover:brightness-105">Generate Offer Letter</button>
+                      )}
+                      {["Offer Accepted", "Hired"].includes(c.stage) && (
+                        <button type="button" onClick={() => openHireModal(c)} className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer hover:brightness-110">Activate Employee</button>
                       )}
                     </td>
                   </tr>
@@ -533,13 +884,41 @@ export function Recruitment({ currentUser, onTriggerToast }) {
               <button type="button" onClick={() => setIsCandidateModalOpen(false)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>
             </div>
             <form onSubmit={handleCreateCandidate} className="p-5 space-y-3.5 text-xs">
+              {jobs.length > 0 && (
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Job Opening *</label>
+                  <select
+                    required
+                    value={candidateForm.jobId}
+                    onChange={(e) => {
+                      const selected = jobs.find(j => j.id === e.target.value);
+                      setCandidateForm({
+                        ...candidateForm,
+                        jobId: e.target.value,
+                        role: selected?.title || candidateForm.role,
+                      });
+                    }}
+                    className={inputCls}
+                  >
+                    {jobs.map(j => (
+                      <option key={j.id} value={j.id}>{j.title} ({j.dept})</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block font-semibold text-muted mb-1">Candidate Name *</label>
                 <input type="text" required placeholder="e.g. Ananya Reddy" value={candidateForm.name} onChange={(e) => setCandidateForm({ ...candidateForm, name: e.target.value })} className={inputCls} />
               </div>
-              <div>
-                <label className="block font-semibold text-muted mb-1">Email *</label>
-                <input type="email" required placeholder="ananya@example.com" value={candidateForm.email} onChange={(e) => setCandidateForm({ ...candidateForm, email: e.target.value })} className={inputCls} />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Email *</label>
+                  <input type="email" required placeholder="ananya@example.com" value={candidateForm.email} onChange={(e) => setCandidateForm({ ...candidateForm, email: e.target.value })} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Phone</label>
+                  <input type="text" placeholder="+91 98765 43210" value={candidateForm.phone} onChange={(e) => setCandidateForm({ ...candidateForm, phone: e.target.value })} className={inputCls} />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -675,6 +1054,69 @@ export function Recruitment({ currentUser, onTriggerToast }) {
               <div className="flex justify-end gap-2 pt-3 border-t border-line">
                 <button type="button" onClick={() => setIsOfferModalOpen(false)} className="bg-surface2 text-ink px-4 py-2 rounded-xl font-semibold border border-line cursor-pointer">Cancel</button>
                 <button type="submit" className="bg-accent text-on-accent px-4 py-2 rounded-xl font-semibold cursor-pointer">Generate Offer & Push to Onboarding</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ACTIVATE HIRED EMPLOYEE IN POSTGRESQL */}
+      {hireTarget && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+          <div className="glass-card hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-md overflow-hidden font-sans">
+            <div className="bg-surface2/80 border-b border-line p-4 flex justify-between items-center">
+              <h3 className="font-semibold text-sm text-ink font-display">Activate Employee & Create Login</h3>
+              <button type="button" onClick={() => setHireTarget(null)} className="text-muted hover:text-ink text-lg font-bold cursor-pointer">×</button>
+            </div>
+            <form onSubmit={handleActivateEmployee} className="p-5 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Employee ID *</label>
+                  <input type="text" required value={hireForm.id} onChange={(e) => setHireForm({ ...hireForm, id: e.target.value })} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block font-semibold text-muted mb-1">System Role *</label>
+                  <select value={hireForm.role} onChange={(e) => setHireForm({ ...hireForm, role: e.target.value })} className={inputCls}>
+                    <option value="EMPLOYEE">Employee</option>
+                    <option value="TEAM_LEAD">Team Lead</option>
+                    <option value="MANAGER">Manager</option>
+                    <option value="HR">HR</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-muted mb-1">Full Name *</label>
+                <input type="text" required value={hireForm.name} onChange={(e) => setHireForm({ ...hireForm, name: e.target.value })} className={inputCls} />
+              </div>
+              <div>
+                <label className="block font-semibold text-muted mb-1">Work / Login Email *</label>
+                <input type="email" required value={hireForm.workEmail} onChange={(e) => setHireForm({ ...hireForm, workEmail: e.target.value })} className={inputCls} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Department *</label>
+                  <input type="text" required value={hireForm.department} onChange={(e) => setHireForm({ ...hireForm, department: e.target.value })} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Designation *</label>
+                  <input type="text" required value={hireForm.designation} onChange={(e) => setHireForm({ ...hireForm, designation: e.target.value })} className={inputCls} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Joining Date</label>
+                  <input type="date" value={hireForm.joiningDate} onChange={(e) => setHireForm({ ...hireForm, joiningDate: e.target.value })} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Initial Password *</label>
+                  <input type="text" required value={hireForm.password} onChange={(e) => setHireForm({ ...hireForm, password: e.target.value })} className={inputCls} />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-line">
+                <button type="button" onClick={() => setHireTarget(null)} className="bg-surface2 text-ink px-4 py-2 rounded-xl font-semibold border border-line cursor-pointer">Cancel</button>
+                <button type="submit" disabled={isActivating} className="bg-emerald-600 text-white px-4 py-2 rounded-xl font-semibold cursor-pointer disabled:opacity-60">
+                  {isActivating ? "Creating..." : "Create Employee & Account"}
+                </button>
               </div>
             </form>
           </div>

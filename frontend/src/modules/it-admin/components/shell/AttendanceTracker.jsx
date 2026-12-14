@@ -9,6 +9,7 @@ import React, {
 
 import { createPortal } from 'react-dom';
 import { apiClient, getStoredToken, hasBackendSession } from '../../../../api/index.js';
+import { subscribeLiveSync } from '../../../../services/liveSync.js';
 import { captureUnifiedGpsLocation, normalizeGpsLocation } from '../../../../services/gps.js';
 
 import {
@@ -1074,6 +1075,12 @@ function AttendanceHistoryModal({
   const [holidayName, setHolidayName] =
     useState('');
 
+  const [isSubmittingLeave, setIsSubmittingLeave] =
+    useState(false);
+
+  const [leaveFeedback, setLeaveFeedback] =
+    useState(null);
+
   const closeButtonRef = useRef(null);
 
   const recordsByDate = useMemo(
@@ -1320,7 +1327,7 @@ function AttendanceHistoryModal({
     }
   };
 
-  const submitLeaveRequest = event => {
+  const submitLeaveRequest = async event => {
     event.preventDefault();
 
     if (
@@ -1328,16 +1335,48 @@ function AttendanceHistoryModal({
       !leaveEndDate ||
       leaveStartDate > leaveEndDate
     ) {
+      setLeaveFeedback({
+        type: 'error',
+        message: 'Select a valid leave date range.'
+      });
       return;
     }
 
-    onCreateLeaveRequest({
-      leaveType,
+    if (chargeableLeaveDays === 0) {
+      setLeaveFeedback({
+        type: 'error',
+        message: 'Selected dates fall on weekends or holidays (0 working days).'
+      });
+      return;
+    }
 
-      startDate: leaveStartDate,
-
-      endDate: leaveEndDate
-    });
+    setIsSubmittingLeave(true);
+    setLeaveFeedback(null);
+    try {
+      const res = await onCreateLeaveRequest({
+        leaveType,
+        startDate: leaveStartDate,
+        endDate: leaveEndDate
+      });
+      if (res && res.ok === false) {
+        setLeaveFeedback({
+          type: 'error',
+          message: res.error || 'Unable to submit leave request.'
+        });
+      } else {
+        setLeaveFeedback({
+          type: 'success',
+          message: `${leaveType} leave request submitted.`
+        });
+      }
+    } catch (err) {
+      setLeaveFeedback({
+        type: 'error',
+        message: err?.message || 'Unable to submit leave request.'
+      });
+    } finally {
+      setIsSubmittingLeave(false);
+    }
   };
 
   const submitOfficeHoliday = event => {
@@ -1937,7 +1976,7 @@ function AttendanceHistoryModal({
                 </h3>
 
                 <span className="text-[10px] text-muted">
-                  Local approval workflow
+                  {hasBackendSession() ? 'Synced with PostgreSQL' : 'Local approval workflow'}
                 </span>
 
               </div>
@@ -2062,16 +2101,29 @@ function AttendanceHistoryModal({
                   <button
                     type="submit"
                     disabled={
-                      chargeableLeaveDays === 0
+                      chargeableLeaveDays === 0 || isSubmittingLeave
                     }
-                    className="rounded-md border border-accent/40 bg-accent/10 px-2 py-2 text-xs font-semibold text-accent hover:bg-accent/20 disabled:opacity-40"
+                    className="rounded-md border border-accent/40 bg-accent/10 px-2 py-2 text-xs font-semibold text-accent hover:bg-accent/20 disabled:opacity-40 cursor-pointer"
                   >
-                    Submit Request
+                    {isSubmittingLeave ? 'Submitting...' : 'Submit Request'}
                   </button>
 
                 </div>
 
               </form>
+
+              {leaveFeedback && (
+                <div
+                  role="status"
+                  className={`mt-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                    leaveFeedback.type === 'error'
+                      ? 'border-rose-400/40 bg-rose-500/10 text-rose-200'
+                      : 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
+                  }`}
+                >
+                  {leaveFeedback.message}
+                </div>
+              )}
 
               {/* LEAVE REQUESTS AND APPROVALS */}
 
@@ -2138,7 +2190,7 @@ function AttendanceHistoryModal({
                       </div>
 
                       {request.status ===
-                        'pending' && (
+                        'pending' && !hasBackendSession() && (
 
                         <div className="flex shrink-0 gap-1.5">
 
@@ -2168,6 +2220,12 @@ function AttendanceHistoryModal({
 
                         </div>
 
+                      )}
+
+                      {request.status === 'pending' && hasBackendSession() && (
+                        <span className="text-[11px] font-medium text-amber-300">
+                          Awaiting approval
+                        </span>
                       )}
 
                     </div>
@@ -2816,6 +2874,80 @@ function AttendanceTrackerContent({
   }, [userKey, attendance.ready]);
 
   // ==========================================================
+  // SYNC IT ADMIN LEAVES, BALANCES & HOLIDAYS FROM POSTGRESQL
+  // ==========================================================
+
+  const syncLeavesAndHolidaysFromApi = useCallback(async () => {
+    if (!hasBackendSession() || !leave.ready || !holidays.ready) return;
+    const empId = currentUser?.employeeId || currentUser?.id;
+    const normalizeLeaveCategory = rawType => {
+      const low = String(rawType || '').toLowerCase();
+      if (low.includes('sick') || low.includes('medical')) return 'Sick';
+      if (low.includes('annual') || low.includes('earned') || low.includes('privilege')) return 'Annual';
+      return 'Casual';
+    };
+
+    try {
+      const [leavesRes, balancesRes, holidaysRes] = await Promise.all([
+        apiClient.get(empId ? `/v1/leaves?employeeId=${encodeURIComponent(empId)}` : '/v1/leaves').catch(() => null),
+        apiClient.get('/v1/leaves/balances').catch(() => null),
+        apiClient.get('/v1/holidays').catch(() => null),
+      ]);
+
+      if (holidaysRes && Array.isArray(holidaysRes.data)) {
+        const mappedHols = holidaysRes.data
+          .map(h => ({
+            id: h.id || `${h.holidayDate || h.date}-${h.title || h.name}`,
+            date: String(h.holidayDate || h.date || '').slice(0, 10),
+            name: String(h.title || h.name || h.festivalName || 'Holiday').trim(),
+          }))
+          .filter(h => /^\d{4}-\d{2}-\d{2}$/.test(h.date) && h.name);
+        holidays.update(() => mappedHols);
+      }
+
+      if (leavesRes || balancesRes) {
+        const ownRequests = Array.isArray(leavesRes?.data)
+          ? leavesRes.data
+              .filter(r => !empId || String(r.employeeId || '').toUpperCase() === String(empId).toUpperCase())
+              .map(r => ({
+                id: r.id,
+                leaveType: normalizeLeaveCategory(r.leaveType),
+                startDate: r.startDate || r.fromDate,
+                endDate: r.endDate || r.toDate,
+                chargedDays: Number(r.days ?? r.daysCount ?? 1),
+                status: String(r.status || 'Pending').toLowerCase(),
+                createdAt: r.createdAt || new Date().toISOString(),
+              }))
+          : null;
+
+        const apiBal = balancesRes?.data;
+        const nextBalances = apiBal
+          ? {
+              Casual: Math.max(0, Number(apiBal.casual?.available ?? DEFAULT_LEAVE_BALANCES.Casual)),
+              Sick: Math.max(0, Number(apiBal.sick?.available ?? DEFAULT_LEAVE_BALANCES.Sick)),
+              Annual: Math.max(0, Number(apiBal.earned?.available ?? DEFAULT_LEAVE_BALANCES.Annual)),
+            }
+          : null;
+
+        leave.update(current => ({
+          balances: nextBalances || current.balances,
+          requests: ownRequests || current.requests,
+        }));
+      }
+    } catch {
+      // keep current state on transient sync error
+    }
+  }, [currentUser?.employeeId, currentUser?.id, holidays.ready, leave.ready]);
+
+  useEffect(() => {
+    syncLeavesAndHolidaysFromApi();
+    const unsub = subscribeLiveSync(['leaves', 'holidays'], () => {
+      syncLeavesAndHolidaysFromApi();
+    });
+    return unsub;
+  }, [syncLeavesAndHolidaysFromApi]);
+
+  // ==========================================================
   // CHECK IN WITH LOCATION
   // ==========================================================
 
@@ -3209,19 +3341,15 @@ function AttendanceTrackerContent({
       !endDate ||
       startDate > endDate
     ) {
-      toast(
-        'Choose a valid leave type and date range.'
-      );
-
-      return;
+      const msg = 'Choose a valid leave type and date range.';
+      toast(msg);
+      return { ok: false, error: msg };
     }
 
     if (!leave.ready) {
-      toast(
-        'Leave data is unavailable.'
-      );
-
-      return;
+      const msg = 'Leave data is unavailable.';
+      toast(msg);
+      return { ok: false, error: msg };
     }
 
     const chargeableDates =
@@ -3232,11 +3360,9 @@ function AttendanceTrackerContent({
       );
 
     if (!chargeableDates.length) {
-      toast(
-        'Choose a date range containing at least one working day.'
-      );
-
-      return;
+      const msg = 'Choose a date range containing at least one working day.';
+      toast(msg);
+      return { ok: false, error: msg };
     }
 
     const hasExistingOverlap = leave.valueRef.current.requests.some(
@@ -3246,11 +3372,13 @@ function AttendanceTrackerContent({
         startDate <= request.endDate
     );
     if (hasExistingOverlap) {
-      toast('This request overlaps an existing pending or approved leave request.');
-      return;
+      const msg = 'This request overlaps an existing pending or approved leave request.';
+      toast(msg);
+      return { ok: false, error: msg };
     }
 
     let backendLeaveId;
+    let backendBalances = null;
     if (hasBackendSession()) {
       try {
         const response = await apiClient.post('/v1/leaves', {
@@ -3264,9 +3392,11 @@ function AttendanceTrackerContent({
           throw new Error('Leave API did not confirm the request.');
         }
         backendLeaveId = response.data.id;
+        backendBalances = response.balances || null;
       } catch (error) {
-        toast(error?.message || 'Unable to submit leave request.');
-        return;
+        const msg = error?.message || 'Unable to submit leave request.';
+        toast(msg);
+        return { ok: false, error: msg };
       }
     }
 
@@ -3303,37 +3433,51 @@ function AttendanceTrackerContent({
 
           endDate,
 
+          chargedDays: chargeableDates.length,
+
           status: 'pending',
 
           createdAt:
             new Date().toISOString()
         };
 
-        return {
-          ...current,
+        const nextBalances = backendBalances
+          ? {
+              Casual: Math.max(0, Number(backendBalances.casual?.available ?? current.balances.Casual)),
+              Sick: Math.max(0, Number(backendBalances.sick?.available ?? current.balances.Sick)),
+              Annual: Math.max(0, Number(backendBalances.earned?.available ?? current.balances.Annual)),
+            }
+          : current.balances;
 
+        return {
+          balances: nextBalances,
           requests: [
             request,
-            ...current.requests
+            ...current.requests.filter(r => r.id !== request.id)
           ]
         };
       }
     );
 
     if (validationError) {
-      toast(backendLeaveId
+      const msg = backendLeaveId
         ? 'Leave was submitted, but the local view could not be updated. Refresh to reload it.'
-        : validationError);
-      return;
+        : validationError;
+      toast(msg);
+      return { ok: Boolean(backendLeaveId), error: msg };
     }
 
     if (saved) {
       toast(
         `${leaveType} leave request submitted.`
       );
+      return { ok: true, id: backendLeaveId };
     } else if (backendLeaveId) {
-      toast('Leave was submitted, but the local view could not be updated. Refresh to reload it.');
+      const msg = 'Leave was submitted, but the local view could not be updated. Refresh to reload it.';
+      toast(msg);
+      return { ok: true, id: backendLeaveId };
     }
+    return { ok: false, error: 'Unable to save leave request.' };
   };
 
   // ==========================================================

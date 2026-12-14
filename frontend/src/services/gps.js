@@ -381,11 +381,12 @@ export async function captureUnifiedGpsLocation({
   }
 
   let position;
+  const highAccTimeout = Math.min(Math.max(Number(timeoutMs) || 6000, 4500), 6000);
   try {
     position = await requestBrowserPosition({
       enableHighAccuracy: highAccuracy,
-      timeout: Math.min(timeoutMs, 8000),
-      maximumAge: 0,
+      timeout: highAccTimeout,
+      maximumAge: 15000,
     });
   } catch (err) {
     const canRetry = err?.code === 2 || err?.code === 3;
@@ -393,8 +394,8 @@ export async function captureUnifiedGpsLocation({
       try {
         position = await requestBrowserPosition({
           enableHighAccuracy: false,
-          timeout: 4500,
-          maximumAge: 60000,
+          timeout: 8000,
+          maximumAge: 120000,
         });
       } catch (retryErr) {
         err = retryErr;
