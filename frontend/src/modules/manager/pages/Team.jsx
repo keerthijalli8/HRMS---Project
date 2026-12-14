@@ -179,7 +179,7 @@ export default function Team({
   }
 
   return (
-    <div className="flex flex-col gap-5 w-full">
+    <div className="flex flex-col gap-3 w-full">
       {/* Top View Mode Switcher Pill Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-line/40 select-none">
         <div className="flex items-center gap-2 flex-wrap">
@@ -258,7 +258,6 @@ export default function Team({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
             <Card
               title="Open Vacancies & Headcount Requisitions"
-              subtitle="Live requisitions from database"
             >
               <div className="py-10 text-center text-[13px] text-muted">
                 No open requisitions recorded in database.
@@ -266,7 +265,6 @@ export default function Team({
             </Card>
             <Card
               title="Workforce Changes & Promotions"
-              subtitle="Role transitions, promotions, and probation confirmations"
             >
               <div className="py-10 text-center text-[13px] text-muted">
                 No workforce changes recorded in database.
@@ -278,7 +276,6 @@ export default function Team({
           {/* Card 1: Open Headcount Requisitions */}
           <Card
             title="Open Engineering Vacancies & Headcount Requisitions"
-            subtitle="Department staffing roadmap · Q4 FY26–27 approved headcount"
             action={
               <button
                 type="button"
@@ -356,7 +353,6 @@ export default function Team({
           {/* Card 2: Workforce Changes & Growth */}
           <Card
             title="Workforce Changes & Promotions"
-            subtitle="Confirmed role transitions, internal promotions and probation conversions"
           >
             <div className="flex flex-col gap-3">
               {[
@@ -518,7 +514,6 @@ export default function Team({
             <Card
               dataW="life"
               title="Team life & milestones"
-              subtitle="Celebrations, onboarding, and probation reviews"
             >
               {/* Birthdays & Anniversaries */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -765,7 +760,6 @@ export default function Team({
             <Card
               dataW="life"
               title="Team life & milestones"
-              subtitle="Celebrations, onboarding, and probation reviews"
             >
               {/* Birthdays & Anniversaries */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

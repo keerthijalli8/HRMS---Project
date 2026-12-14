@@ -78,21 +78,21 @@ import {
 const ROUTE_TO_META = {
   '/manager/dashboard': { id: 'overview', title: 'Overview' },
   '/manager/notifications': { id: 'notifications', title: 'Notifications' },
-  '/manager/attendance': { id: 'attendance', title: 'Team attendance' },
-  '/manager/leave': { id: 'leave', title: 'Leave requests' },
+  '/manager/attendance': { id: 'attendance', title: 'Attendance' },
+  '/manager/leave': { id: 'leave', title: 'Leave Requests' },
   '/manager/holidays': { id: 'holidays', title: 'Company Calendar' },
   '/manager/team': { id: 'team', title: 'Teams' },
-  '/manager/shifts': { id: 'shifts', title: 'Shifts & Rota' },
-  '/manager/projects': { id: 'projects', title: 'Projects & Initiatives' },
+  '/manager/shifts': { id: 'shifts', title: 'Shifts' },
+  '/manager/projects': { id: 'projects', title: 'Projects' },
   '/manager/performance': { id: 'performance', title: 'Performance' },
   '/manager/tasks': { id: 'tasks', title: 'Tasks & Workload' },
-  '/manager/meetings': { id: 'meetings', title: 'Meetings & Calendar' },
+  '/manager/meetings': { id: 'meetings', title: 'Meetings' },
   '/manager/announcements': { id: 'announcements', title: 'Announcements' },
-  '/manager/reports': { id: 'reports', title: 'Reports and analytics' },
-  '/manager/profile': { id: 'profile', title: 'My profile' },
+  '/manager/reports': { id: 'reports', title: 'Reports' },
+  '/manager/profile': { id: 'profile', title: 'Profile' },
   '/manager/settings': { id: 'settings', title: 'Settings' },
-  '/manager/mytasks': { id: 'mytasks', title: 'My Tasks (Personal)' },
-  '/manager/payslips': { id: 'mypayslips', title: 'My Payslips & Compensation' },
+  '/manager/mytasks': { id: 'mytasks', title: 'My Tasks' },
+  '/manager/payslips': { id: 'mypayslips', title: 'My Payslips' },
   '/manager/myleave': { id: 'myleave', title: 'My Leave & Attendance' },
 };
 
@@ -719,7 +719,7 @@ function ManagerAppContent() {
       />
 
       {/* 2. Main Workspace Layout */}
-      <div className="flex-1 min-w-0 flex flex-col px-3 sm:px-5 md:px-6 lg:px-8 py-2 md:py-2.5 gap-3">
+      <div className="flex-1 min-w-0 flex flex-col px-3 sm:px-5 md:px-6 lg:px-8 py-2 md:py-2.5 gap-2">
         <Header
           pageTitle={pageTitle}
           searchQuery={searchQuery}

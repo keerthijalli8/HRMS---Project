@@ -61,7 +61,7 @@ export default function CertificationDrawer({
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#06141c] border border-line font-mono text-[12px] text-muted leading-relaxed">
+          <div className="p-4 rounded-xl bg-surface2 border border-line font-mono text-[12px] text-muted leading-relaxed">
             [ENCRYPTED ATTESTATION PREVIEW]
             <br />
             Credential Verification Hash: 0x9f4a8b23c109e

@@ -5,18 +5,21 @@ export default function Card({
   subtitle,
   children,
   headerAction,
+  action,
   className = '',
   dataW,
   style = {},
 }) {
+  const resolvedHeaderAction = headerAction ?? action;
+
   return (
     <div
       data-w={dataW}
       className={`glass-card ${className}`}
       style={style}
     >
-      {(title || subtitle || headerAction) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-line/40">
+      {(title || subtitle || resolvedHeaderAction) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-line/30">
           <div className="flex flex-col gap-0.5 min-w-0">
             {title && (
               <h2 className="text-[18px] font-display font-semibold text-ink tracking-tight flex items-center gap-2">
@@ -29,9 +32,9 @@ export default function Card({
               </span>
             )}
           </div>
-          {headerAction && (
+          {resolvedHeaderAction && (
             <div className="flex items-center gap-2 shrink-0">
-              {headerAction}
+              {resolvedHeaderAction}
             </div>
           )}
         </div>

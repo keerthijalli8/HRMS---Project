@@ -4,17 +4,33 @@ from __future__ import annotations
 
 import json
 import secrets
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, LEADERSHIP_ROLES, authenticate
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    LEADERSHIP_ROLES,
+    authenticate,
+    company_today,
+    get_task_team_employee_ids,
+    require_verified_tenant_context,
+)
 from app.deps import assert_permission
-from app.models.core import Employee, PerformanceReview
+from app.models.core import (
+    Employee,
+    Organization,
+    PerformanceKpi,
+    PerformanceReview,
+    TenantRecord,
+    utc_now_str,
+)
 
 router = APIRouter(prefix="/performance", tags=["Performance & OKRs"])
 
@@ -41,6 +57,27 @@ class PerformanceUpdate(BaseModel):
     status: str | None = None
 
 
+class PerformanceKpiCreate(BaseModel):
+    employeeId: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    targetValue: float = Field(gt=0, allow_inf_nan=False)
+    actualValue: float = Field(default=0, ge=0, allow_inf_nan=False)
+    unit: str = Field(default="", max_length=40)
+    evaluationPeriod: str = Field(min_length=1, max_length=80)
+    dueDate: date
+
+
+class PerformanceKpiUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    targetValue: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    actualValue: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    unit: str | None = Field(default=None, max_length=40)
+    evaluationPeriod: str | None = Field(default=None, min_length=1, max_length=80)
+    dueDate: date | None = None
+
+
 def _serialize_perf(r: PerformanceReview) -> dict[str, Any]:
     return {
         "id": r.id,
@@ -59,6 +96,84 @@ def _serialize_perf(r: PerformanceReview) -> dict[str, Any]:
     }
 
 
+def _performance_employee_ids(db: Session, user: CurrentUser) -> set[str]:
+    role = (user.role or "").strip().upper()
+    if role == "SUPER_ADMIN":
+        stmt = select(Employee.id).where(
+            Employee.is_active == 1,
+            func.upper(Employee.employment_status) == "ACTIVE",
+        )
+        return set(db.scalars(stmt).all())
+
+    tenant_id = require_verified_tenant_context(db, user)
+    stmt = (
+        select(Employee.id)
+        .join(Organization, Employee.organization_id == Organization.id)
+        .join(TenantRecord, Organization.tenant_id == TenantRecord.id)
+        .where(
+            Organization.tenant_id == tenant_id,
+            func.lower(func.trim(Organization.status)) == "active",
+            func.lower(func.trim(TenantRecord.status)) == "active",
+            Employee.is_active == 1,
+            func.upper(Employee.employment_status) == "ACTIVE",
+        )
+    )
+    if role == "MANAGER":
+        accessible_ids = set(get_task_team_employee_ids(db, user))
+        accessible_ids.add(user.employee_id)
+        return set(db.scalars(stmt.where(Employee.id.in_(accessible_ids))).all()) if accessible_ids else set()
+    if role == "TEAM_LEAD":
+        accessible_ids = set(get_task_team_employee_ids(db, user))
+        accessible_ids.add(user.employee_id)
+        return set(db.scalars(stmt.where(Employee.id.in_(accessible_ids))).all()) if accessible_ids else set()
+    if role not in {"ADMIN", "HR", "HR_ADMIN"}:
+        stmt = stmt.where(Employee.id == user.employee_id)
+    return set(db.scalars(stmt).all())
+
+
+def _serialize_kpi(kpi: PerformanceKpi, employee: Employee) -> dict[str, Any]:
+    progress = round((kpi.actual_value / kpi.target_value) * 100, 1) if kpi.target_value > 0 else 0
+    if progress >= 100:
+        kpi_status = "Achieved"
+    elif kpi.due_date < company_today().isoformat():
+        kpi_status = "Overdue"
+    else:
+        kpi_status = "In Progress"
+    return {
+        "id": kpi.id,
+        "employeeId": kpi.employee_id,
+        "employeeName": employee.name,
+        "department": employee.department,
+        "name": kpi.name,
+        "description": kpi.description or "",
+        "targetValue": kpi.target_value,
+        "actualValue": kpi.actual_value,
+        "progressPercentage": progress,
+        "evaluationPeriod": kpi.evaluation_period,
+        "dueDate": kpi.due_date,
+        "unit": kpi.unit,
+        "status": kpi_status,
+        "createdBy": kpi.created_by,
+        "createdAt": kpi.created_at,
+        "updatedAt": kpi.updated_at,
+    }
+
+
+def _get_scoped_kpi(db: Session, user: CurrentUser, kpi_id: str) -> tuple[PerformanceKpi, Employee]:
+    accessible_ids = _performance_employee_ids(db, user)
+    row = db.execute(
+        select(PerformanceKpi, Employee)
+        .join(Employee, Employee.id == PerformanceKpi.employee_id)
+        .where(
+            PerformanceKpi.id == kpi_id,
+            PerformanceKpi.employee_id.in_(accessible_ids),
+        )
+    ).first()
+    if not row:
+        raise AppError(status.HTTP_404_NOT_FOUND, "KPI record not found.")
+    return row
+
+
 @router.get("")
 def list_performance_reviews(
     employeeId: str | None = Query(default=None),
@@ -75,6 +190,149 @@ def list_performance_reviews(
     rows = db.scalars(stmt.order_by(PerformanceReview.created_at.desc())).all()
     items = [_serialize_perf(r) for r in rows]
     return {"count": len(items), "data": items}
+
+
+@router.get("/kpis")
+def list_performance_kpis(
+    employeeId: str | None = Query(default=None),
+    department: str | None = Query(default=None),
+    evaluationPeriod: str | None = Query(default=None),
+    statusFilter: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    assert_permission(db, user, "Performance", "View Performance", allow_suspended_read=True)
+    accessible_ids = _performance_employee_ids(db, user)
+    if not accessible_ids:
+        return {"count": 0, "data": [], "periods": []}
+
+    periods = db.scalars(
+        select(PerformanceKpi.evaluation_period)
+        .where(PerformanceKpi.employee_id.in_(accessible_ids))
+        .distinct()
+        .order_by(PerformanceKpi.evaluation_period.asc())
+    ).all()
+
+    stmt = (
+        select(PerformanceKpi, Employee)
+        .join(Employee, Employee.id == PerformanceKpi.employee_id)
+        .where(PerformanceKpi.employee_id.in_(accessible_ids))
+    )
+    if employeeId:
+        stmt = stmt.where(PerformanceKpi.employee_id == employeeId.strip())
+    if department:
+        stmt = stmt.where(func.lower(Employee.department) == department.strip().lower())
+    if evaluationPeriod:
+        stmt = stmt.where(PerformanceKpi.evaluation_period == evaluationPeriod.strip())
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        stmt = stmt.where(
+            func.lower(PerformanceKpi.name).like(term.lower())
+            | func.lower(Employee.name).like(term.lower())
+            | func.lower(Employee.id).like(term.lower())
+        )
+
+    items = [
+        _serialize_kpi(kpi, employee)
+        for kpi, employee in db.execute(
+            stmt.order_by(PerformanceKpi.due_date.asc(), PerformanceKpi.created_at.desc())
+        ).all()
+    ]
+    if statusFilter:
+        normalized_status = statusFilter.strip().casefold()
+        items = [item for item in items if item["status"].casefold() == normalized_status]
+    return {"count": len(items), "data": items, "periods": list(periods)}
+
+
+@router.post("/kpis", status_code=status.HTTP_201_CREATED)
+def create_performance_kpi(
+    payload: PerformanceKpiCreate,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    assert_permission(db, user, "Performance", "Create Review")
+    employee_id = payload.employeeId.strip()
+    if not employee_id or not payload.name.strip() or not payload.evaluationPeriod.strip():
+        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Employee, KPI name, and evaluation period are required.")
+    accessible_ids = _performance_employee_ids(db, user)
+    if employee_id not in accessible_ids:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Employee is outside your authorized performance scope.")
+    employee = db.get(Employee, employee_id)
+    if not employee:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee not found.")
+
+    now = utc_now_str()
+    kpi = PerformanceKpi(
+        id=f"KPI_{secrets.token_hex(6)}",
+        employee_id=employee_id,
+        name=payload.name.strip(),
+        description=payload.description.strip() if payload.description else None,
+        target_value=payload.targetValue,
+        actual_value=payload.actualValue,
+        unit=payload.unit.strip(),
+        evaluation_period=payload.evaluationPeriod.strip(),
+        due_date=payload.dueDate.isoformat(),
+        created_by=user.employee_id,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(kpi)
+    db.commit()
+    db.refresh(kpi)
+    return {"success": True, "data": _serialize_kpi(kpi, employee)}
+
+
+@router.patch("/kpis/{kpi_id}")
+def update_performance_kpi(
+    kpi_id: str,
+    payload: PerformanceKpiUpdate,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    assert_permission(db, user, "Performance", "View Performance", allow_suspended_read=True)
+    kpi, employee = _get_scoped_kpi(db, user, kpi_id)
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "At least one KPI field must be provided.")
+    if any(value is None for field, value in changes.items() if field != "description"):
+        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "KPI fields cannot be null.")
+    if (
+        ("name" in changes and not changes["name"].strip())
+        or ("evaluationPeriod" in changes and not changes["evaluationPeriod"].strip())
+    ):
+        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "KPI name and evaluation period cannot be empty.")
+
+    if kpi.employee_id == user.employee_id and user.role.strip().upper() not in LEADERSHIP_ROLES:
+        if set(changes) != {"actualValue"}:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Employees may update only their own KPI achievement.")
+        assert_permission(db, user, "Performance", "View Performance")
+    else:
+        assert_permission(db, user, "Performance", "Edit Review")
+
+    field_map = {
+        "name": "name",
+        "description": "description",
+        "targetValue": "target_value",
+        "actualValue": "actual_value",
+        "unit": "unit",
+        "evaluationPeriod": "evaluation_period",
+        "dueDate": "due_date",
+    }
+    for field, value in changes.items():
+        setattr(kpi, field_map[field], value.isoformat() if field == "dueDate" and value else value)
+    if "name" in changes:
+        kpi.name = kpi.name.strip()
+    if "description" in changes and kpi.description:
+        kpi.description = kpi.description.strip()
+    if "unit" in changes:
+        kpi.unit = kpi.unit.strip()
+    if "evaluationPeriod" in changes:
+        kpi.evaluation_period = kpi.evaluation_period.strip()
+    kpi.updated_at = utc_now_str()
+    db.commit()
+    db.refresh(kpi)
+    return {"success": True, "data": _serialize_kpi(kpi, employee)}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

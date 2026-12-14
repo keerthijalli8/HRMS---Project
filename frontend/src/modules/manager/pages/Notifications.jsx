@@ -58,14 +58,9 @@ export default function Notifications({ onNavigate }) {
   ].filter((g) => g.items.length > 0);
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Subtitle & Actions Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-[12.5px] text-muted">
-          Live database notifications synced to your account
-        </p>
-
-        {unreadCount > 0 && (
+    <div className="flex flex-col gap-3 w-full">
+      {unreadCount > 0 && (
+        <div className="flex items-center justify-end flex-wrap gap-3">
           <button
             type="button"
             onClick={markAllAsRead}
@@ -74,16 +69,15 @@ export default function Notifications({ onNavigate }) {
             <CheckCheck size={14} />
             <span>Mark all as read</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Grid: 2 equal columns, widget notif spans 2 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card
           id="notif"
-          title="Notifications"
           className="col-span-1 md:col-span-2"
-          action={
+          headerAction={
             <span className="text-[11px] font-mono text-muted tabular-nums">
               {unreadCount} unread · {readCount} read · {notifications.length} total
             </span>

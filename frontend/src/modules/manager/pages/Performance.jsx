@@ -9,18 +9,15 @@ import Avatar from '../components/Avatar';
 import StatusPill from '../components/StatusPill';
 import Tag from '../components/Tag';
 import Progress from '../components/Progress';
-import Sparkline from '../components/Sparkline';
 import FormField from '../components/FormField';
 import Select from '../components/Select';
 import Textarea from '../components/Textarea';
 import RatingPills from '../components/RatingPills';
 import PersonSelect from '../components/PersonSelect';
+import SearchEmployeeSelect from '../components/SearchEmployeeSelect';
 import {
-  performanceSummary,
   companyObjectives,
   initialGoals,
-  initialKpis,
-  kpiHistoricalData,
   evaluationCycleInfo,
   competenciesConfig,
   teamEvaluationStatuses,
@@ -38,7 +35,6 @@ import {
   X,
   Edit2,
   Trash2,
-  Download,
   AlertCircle,
   Clock,
   ArrowRight,
@@ -154,12 +150,175 @@ export default function Performance({ employees = [], onTriggerToast }) {
   const [goalErrors, setGoalErrors] = useState({});
 
   // KPIs State
-  const [kpiList, setKpiList] = useState(() => (backend ? [] : initialKpis));
-  const [selectedKpiId, setSelectedKpiId] = useState('KPI-1');
-  const [kpiRange, setKpiRange] = useState('30D'); // '30D' | 'Quarter' | 'Year'
-  const [isUpdateKpiOpen, setIsUpdateKpiOpen] = useState(false);
-  const [kpiUpdateVal, setKpiUpdateVal] = useState('');
-  const [kpiUpdateNote, setKpiUpdateNote] = useState('');
+  const [kpiList, setKpiList] = useState([]);
+  const [kpiPeriods, setKpiPeriods] = useState([]);
+  const [kpiLoading, setKpiLoading] = useState(backend);
+  const [kpiError, setKpiError] = useState('');
+  const [kpiRefresh, setKpiRefresh] = useState(0);
+  const [kpiSearch, setKpiSearch] = useState('');
+  const [kpiFilters, setKpiFilters] = useState({
+    employeeId: '',
+    department: '',
+    status: '',
+    evaluationPeriod: '',
+  });
+  const [isKpiEditorOpen, setIsKpiEditorOpen] = useState(false);
+  const [editingKpi, setEditingKpi] = useState(null);
+  const [kpiForm, setKpiForm] = useState({
+    employeeId: '',
+    name: '',
+    description: '',
+    targetValue: '',
+    actualValue: '0',
+    unit: '',
+    evaluationPeriod: '',
+    dueDate: '',
+  });
+  const [kpiEmployees, setKpiEmployees] = useState([]);
+  const [kpiEmployeesLoading, setKpiEmployeesLoading] = useState(false);
+  const [kpiEmployeesError, setKpiEmployeesError] = useState('');
+  const [kpiEmployeesRetry, setKpiEmployeesRetry] = useState(0);
+  const [kpiSaving, setKpiSaving] = useState(false);
+  const [kpiEditorError, setKpiEditorError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    if (!backend) {
+      setKpiList([]);
+      setKpiPeriods([]);
+      setKpiLoading(false);
+      setKpiError('');
+      return () => {
+        active = false;
+      };
+    }
+
+    const syncKpis = () => {
+      const params = new URLSearchParams();
+      if (kpiFilters.employeeId) params.set('employeeId', kpiFilters.employeeId);
+      if (kpiFilters.department) params.set('department', kpiFilters.department);
+      if (kpiFilters.status) params.set('statusFilter', kpiFilters.status);
+      if (kpiFilters.evaluationPeriod) params.set('evaluationPeriod', kpiFilters.evaluationPeriod);
+      if (kpiSearch.trim()) params.set('search', kpiSearch.trim());
+      const query = params.toString();
+      setKpiLoading(true);
+      setKpiError('');
+      return apiClient
+        .get(`/v1/performance/kpis${query ? `?${query}` : ''}`)
+        .then((res) => {
+          if (!active) return;
+          if (!Array.isArray(res?.data)) {
+            throw new Error('The KPI service returned an invalid response.');
+          }
+          setKpiList(res.data);
+          setKpiPeriods(Array.isArray(res.periods) ? res.periods : []);
+        })
+        .catch((error) => {
+          if (active) setKpiError(error?.message || 'Could not load KPI records.');
+        })
+        .finally(() => {
+          if (active) setKpiLoading(false);
+        });
+    };
+
+    syncKpis();
+    const unsubscribe = subscribeLiveSync(['performance', 'state'], syncKpis);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [backend, kpiFilters, kpiRefresh, kpiSearch]);
+
+  useEffect(() => {
+    if (!backend) return undefined;
+    let active = true;
+    setKpiEmployees([]);
+    setKpiEmployeesError('');
+    setKpiEmployeesLoading(true);
+    apiClient
+      .get('/v1/employees?taskAssignees=true')
+      .then((res) => {
+        if (!active) return;
+        if (!Array.isArray(res?.data)) {
+          throw new Error('The employee directory returned an invalid response.');
+        }
+        setKpiEmployees(res.data);
+        if (!res.data.length) {
+          setKpiEmployeesError('No eligible employees are available in your authorized scope.');
+        }
+      })
+      .catch((error) => {
+        if (active) setKpiEmployeesError(error?.message || 'Could not load eligible employees.');
+      })
+      .finally(() => {
+        if (active) setKpiEmployeesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [backend, kpiEmployeesRetry]);
+
+  const openNewKpiEditor = () => {
+    setEditingKpi(null);
+    setKpiEditorError('');
+    setKpiForm({
+      employeeId: '',
+      name: '',
+      description: '',
+      targetValue: '',
+      actualValue: '0',
+      unit: '',
+      evaluationPeriod: '',
+      dueDate: '',
+    });
+    setIsKpiEditorOpen(true);
+  };
+
+  const openEditKpiEditor = (kpi) => {
+    setEditingKpi(kpi);
+    setKpiEditorError('');
+    setKpiForm({
+      employeeId: kpi.employeeId,
+      name: kpi.name,
+      description: kpi.description || '',
+      targetValue: String(kpi.targetValue),
+      actualValue: String(kpi.actualValue),
+      unit: kpi.unit || '',
+      evaluationPeriod: kpi.evaluationPeriod,
+      dueDate: kpi.dueDate,
+    });
+    setIsKpiEditorOpen(true);
+  };
+
+  const handleSaveKpi = async (event) => {
+    event?.preventDefault();
+    if (!backend || kpiSaving) return;
+    setKpiEditorError('');
+    setKpiSaving(true);
+    const payload = {
+      ...(editingKpi ? {} : { employeeId: kpiForm.employeeId }),
+      name: kpiForm.name.trim(),
+      description: kpiForm.description.trim() || null,
+      targetValue: Number(kpiForm.targetValue),
+      actualValue: Number(kpiForm.actualValue),
+      unit: kpiForm.unit.trim(),
+      evaluationPeriod: kpiForm.evaluationPeriod.trim(),
+      dueDate: kpiForm.dueDate,
+    };
+    try {
+      const response = editingKpi
+        ? await apiClient.patch(`/v1/performance/kpis/${encodeURIComponent(editingKpi.id)}`, payload)
+        : await apiClient.post('/v1/performance/kpis', payload);
+      if (!response?.data?.id) throw new Error('The KPI record was not saved by the backend.');
+      setIsKpiEditorOpen(false);
+      setKpiRefresh((value) => value + 1);
+      notify(editingKpi ? 'KPI updated successfully.' : 'KPI created and assigned successfully.');
+    } catch (error) {
+      setKpiEditorError(error?.message || 'Could not save the KPI record.');
+    } finally {
+      setKpiSaving(false);
+    }
+  };
 
   // Evaluation State
   const [evalStatuses, setEvalStatuses] = useState(() => (backend ? [] : teamEvaluationStatuses));
@@ -200,6 +359,14 @@ export default function Performance({ employees = [], onTriggerToast }) {
     if (selectedPerson !== 'all' && g.employeeId !== selectedPerson) return false;
     return true;
   });
+  const goalOnTrackCount = goals.filter((goal) => String(goal.status || '').toLowerCase().includes('track')).length;
+  const averageGoalProgress = goals.length
+    ? Math.round(goals.reduce((total, goal) => total + Number(goal.progress || 0), 0) / goals.length)
+    : 0;
+  const kpisOnTrackCount = kpiList.filter((item) => item.status === 'Achieved' || item.status === 'In Progress').length;
+  const reviewsPending = evalStatuses.filter(
+    (review) => !['completed', 'approved'].includes(String(review.status || '').toLowerCase())
+  ).length;
 
   // Calculate live weight sum for target employee
   const currentWeightSum = goals
@@ -286,42 +453,6 @@ export default function Performance({ employees = [], onTriggerToast }) {
     notify('Employee goal approved', () => setGoals(prev));
   };
 
-  // ----------------- KPI LOGIC -----------------
-  const activeKpi = kpiList.find((k) => k.id === selectedKpiId) || kpiList[0];
-  const chartPoints =
-    kpiHistoricalData[selectedKpiId]?.[kpiRange] ||
-    kpiHistoricalData['KPI-1']?.[kpiRange] || [
-      { date: 'W1', value: 55 },
-      { date: 'W2', value: 60 },
-      { date: 'W3', value: 64 },
-      { date: 'W4', value: 62 },
-    ];
-
-  const handleUpdateKpiSubmit = () => {
-    if (!kpiUpdateVal) return;
-    const prev = [...kpiList];
-    const num = parseFloat(kpiUpdateVal);
-    setKpiList(
-      kpiList.map((k) =>
-        k.id === selectedKpiId
-          ? {
-              ...k,
-              actual: num,
-              achievement: Math.round((num / (k.target || 1)) * 100),
-              trend: [...k.trend.slice(1), num],
-              lastUpdated: 'Today',
-            }
-          : k
-      )
-    );
-    setIsUpdateKpiOpen(false);
-    setKpiUpdateVal('');
-    setKpiUpdateNote('');
-    notify(`Updated actual for ${activeKpi.name} to ${num} ${activeKpi.unit}`, () =>
-      setKpiList(prev)
-    );
-  };
-
   // ----------------- EVALUATION LOGIC -----------------
   const computeOverallRating = () => {
     let totalScore = 0;
@@ -382,14 +513,10 @@ export default function Performance({ employees = [], onTriggerToast }) {
   };
 
   return (
-    <div className="flex flex-col gap-5 w-full">
+    <div className="flex flex-col gap-3 w-full">
       {/* Controls Strip with Subtitle and Person Selector */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-[12.5px] text-muted">
-          Goals, metrics, competency reviews and growth timelines
-        </p>
-
-        <div className="flex items-center gap-3 ml-auto">
+      <div className="flex items-center justify-end flex-wrap gap-3">
+        <div className="flex items-center gap-3">
           <PersonSelect
             employees={employees}
             selectedPerson={selectedPerson}
@@ -403,38 +530,37 @@ export default function Performance({ employees = [], onTriggerToast }) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
         <Kpi
           label="Team Goal Completion"
-          value={`${performanceSummary.teamGoalCompletion}%`}
-          change="Q3 FY26–27"
-          sublabel="16 of 24 on track"
-          trend="up"
+          value={`${averageGoalProgress}%`}
+          change={`${goals.length} goal${goals.length === 1 ? '' : 's'}`}
+          sublabel={`${goalOnTrackCount} of ${goals.length} on track`}
+          trend={averageGoalProgress >= 75 ? 'up' : 'neutral'}
         />
         <Kpi
           label="KPIs on Track"
-          value={`${performanceSummary.kpisOnTrackCount} of ${performanceSummary.kpisTotalCount}`}
-          change="8 Engineering metrics"
-          sublabel="1 at risk, 1 behind"
+          value={`${kpisOnTrackCount} of ${kpiList.length}`}
+          change={`${kpiList.filter((item) => item.status === 'Overdue').length} overdue`}
+          sublabel={`${kpiList.length} KPI record${kpiList.length === 1 ? '' : 's'}`}
           trend="neutral"
         />
         <Kpi
           label="Reviews Pending"
-          value={performanceSummary.reviewsPending}
-          change="Due 20 Nov 2026"
-          sublabel="5 manager reviews left"
+          value={reviewsPending}
+          change={`${evalStatuses.length} review record${evalStatuses.length === 1 ? '' : 's'}`}
+          sublabel={`${Math.max(0, evalStatuses.length - reviewsPending)} completed`}
           trend="warn"
         />
         <Kpi
           label="Feedback Given"
-          value={performanceSummary.feedbackGivenQuarter}
-          change="This quarter"
-          sublabel="14 total interactions"
-          trend="up"
+          value={feedbacks.length}
+          change="Feedback records"
+          sublabel={`${feedbacks.length} total`}
+          trend="neutral"
         />
       </div>
 
       {/* Role Tier Performance Overview (HRs · Team Leads · Employees) */}
       <Card
         title="Performance Under Manager · HRs, Team Leads & Employees"
-        subtitle="Q3 FY26–27 goal progress, appraisal ratings, and 1:1 cadence grouped by role tier"
         headerAction={
           <div className="flex items-center gap-1.5 flex-wrap">
             {[
@@ -464,11 +590,17 @@ export default function Performance({ employees = [], onTriggerToast }) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {employees
             .filter((e) => e.orgRole === selectedRoleTier)
-            .map((emp) => (
-              <div
-                key={emp.id}
-                className="p-3 rounded-xl bg-surface2/40 border border-line hover:border-accent/60 transition-colors flex flex-col gap-2"
-              >
+            .map((emp) => {
+              const employeeGoals = goals.filter((goal) => goal.employeeId === emp.id);
+              const goalProgress = employeeGoals.length
+                ? Math.round(employeeGoals.reduce((total, goal) => total + Number(goal.progress || 0), 0) / employeeGoals.length)
+                : 0;
+              const employeeReview = evalStatuses.find((review) => review.employeeId === emp.id);
+              return (
+                <div
+                  key={emp.id}
+                  className="p-3 rounded-xl bg-surface2/40 border border-line hover:border-accent/60 transition-colors flex flex-col gap-2"
+                >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Avatar name={emp.name} size={32} />
@@ -483,19 +615,19 @@ export default function Performance({ employees = [], onTriggerToast }) {
                   </div>
                   <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[11px] font-mono font-bold text-accent flex items-center gap-1 shrink-0">
                     <Star size={11} className="fill-accent text-accent" />
-                    <span>{emp.performanceRating || '4.3'}</span>
+                    <span>{emp.performanceRating || employeeReview?.rating || '—'}</span>
                   </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-muted">OKR Progress</span>
-                    <span className="font-mono font-bold text-ink">{emp.goalsProgress}%</span>
+                    <span className="font-mono font-bold text-ink">{goalProgress}%</span>
                   </div>
                   <Progress
-                    value={emp.goalsProgress || 0}
+                    value={goalProgress}
                     max={100}
-                    variant={emp.goalsProgress < 75 ? 'warn' : 'normal'}
+                    variant={goalProgress < 75 ? 'warn' : 'normal'}
                     height={5}
                   />
                 </div>
@@ -504,8 +636,9 @@ export default function Performance({ employees = [], onTriggerToast }) {
                   <span>Last 1:1: {emp.last1on1 || '—'}</span>
                   <span className="font-mono">{emp.reporting} report</span>
                 </div>
-              </div>
-            ))}
+                </div>
+              );
+            })}
         </div>
       </Card>
 
@@ -546,7 +679,7 @@ export default function Performance({ employees = [], onTriggerToast }) {
             id="goals"
             title="Team & Employee Goals"
             className="col-span-1 md:col-span-2"
-            action={
+            headerAction={
               <div className="flex items-center gap-2">
                 {/* Group by toggle */}
                 <div className="flex items-center bg-surface2 rounded-lg p-0.5 border border-line text-[11px] font-semibold">
@@ -712,207 +845,203 @@ export default function Performance({ employees = [], onTriggerToast }) {
       {/* 4.2 SUBVIEW: KPIS */}
       {/* ======================================================== */}
       {activeTab === 'kpis' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+            {[
+              { label: 'Total KPIs', value: kpiList.length },
+              { label: 'Achieved KPIs', value: kpiList.filter((item) => item.status === 'Achieved').length },
+              { label: 'In Progress KPIs', value: kpiList.filter((item) => item.status === 'In Progress').length },
+              { label: 'Overdue KPIs', value: kpiList.filter((item) => item.status === 'Overdue').length },
+              {
+                label: 'Overall KPI Achievement',
+                value: `${kpiList.length
+                  ? Math.round(kpiList.reduce((total, item) => total + Number(item.progressPercentage || 0), 0) / kpiList.length)
+                  : 0}%`,
+              },
+            ].map((metric) => (
+              <div key={metric.label} className="min-h-[82px] rounded-xl border border-line bg-surface2/40 px-3 py-2.5">
+                <div className="text-[10px] font-mono font-semibold uppercase tracking-wide text-muted">{metric.label}</div>
+                <div className="mt-1 text-[20px] font-display font-bold tabular-nums text-ink">{metric.value}</div>
+              </div>
+            ))}
+          </div>
+
           <Card
             id="kpi"
-            title="Engineering Key Performance Indicators"
-            className="col-span-1 md:col-span-2"
-            action={
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsUpdateKpiOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent text-on-accent text-[12px] font-bold shadow-sm hover:opacity-90"
-                >
-                  <Edit2 size={13} />
-                  <span>Update KPI actual</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => notify('Exported KPI report to CSV')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface2 text-muted hover:text-ink border border-line text-[12px] font-semibold"
-                >
-                  <Download size={13} />
-                  <span>Export CSV</span>
-                </button>
-              </div>
+            title="KPI Register"
+            headerAction={
+              <button
+                type="button"
+                onClick={openNewKpiEditor}
+                disabled={!backend}
+                className="flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-[12px] font-bold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Plus size={14} />
+                <span>Create KPI</span>
+              </button>
             }
           >
-            <div className="flex flex-col gap-6">
-              {/* KPI Table */}
-              <div className="overflow-x-auto w-full rounded-xl border border-line bg-surface/30">
-                <table className="w-full border-collapse text-left min-w-[700px]">
-                  <thead>
-                    <tr className="border-b border-line bg-surface2/50 text-[11px] font-bold uppercase tracking-wider text-muted font-mono">
-                      <th className="py-2.5 px-3">KPI Name</th>
-                      <th className="py-2.5 px-3">Owner</th>
-                      <th className="py-2.5 px-3 text-right">Target</th>
-                      <th className="py-2.5 px-3 text-right">Actual</th>
-                      <th className="py-2.5 px-3 text-center w-28">Achievement</th>
-                      <th className="py-2.5 px-3 text-center">Trend</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Last Updated</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line/30 text-[12.5px]">
-                    {kpiList.map((kpi) => {
-                      const isSelected = selectedKpiId === kpi.id;
-                      return (
-                        <tr
-                          key={kpi.id}
-                          onClick={() => setSelectedKpiId(kpi.id)}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-surface2/90 border-l-2 border-accent' : 'hover:bg-surface2/40'
-                          }`}
-                        >
-                          <td className="py-3 px-3 font-semibold text-ink flex items-center gap-2">
-                            <span>{kpi.name}</span>
-                          </td>
-                          <td className="py-3 px-3 text-muted">{kpi.owner}</td>
-                          <td className="py-3 px-3 text-right font-mono font-bold text-ink">
-                            {kpi.target} {kpi.unit}
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono font-bold text-accent">
-                            {kpi.actual} {kpi.unit}
-                          </td>
-                          <td className="py-3 px-3 text-center">
-                            <div className="flex flex-col items-center gap-1">
-                              <span className="text-[11px] font-mono text-ink">
-                                {kpi.achievement}%
-                              </span>
-                              <div className="w-20 h-1.5 rounded-full bg-surface2 overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${
-                                    kpi.achievement < 75
-                                      ? 'bg-bad'
-                                      : kpi.achievement < 90
-                                      ? 'bg-warn'
-                                      : 'bg-accent'
-                                  }`}
-                                  style={{ width: `${Math.min(kpi.achievement, 100)}%` }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3 text-center">
-                            <Sparkline
-                              data={kpi.trend}
-                              width={70}
-                              height={20}
-                              strokeColor={
-                                kpi.status === 'Behind'
-                                  ? 'var(--bad)'
-                                  : kpi.status === 'At risk'
-                                  ? 'var(--warn)'
-                                  : 'var(--accent)'
-                              }
-                            />
-                          </td>
-                          <td className="py-3 px-3">
-                            <StatusPill
-                              status={
-                                kpi.status === 'On track'
-                                  ? 'good'
-                                  : kpi.status === 'At risk'
-                                  ? 'warn'
-                                  : 'bad'
-                              }
-                              label={kpi.status}
-                            />
-                          </td>
-                          <td className="py-3 px-3 text-muted text-[11px] font-mono">
-                            {kpi.lastUpdated}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Line Chart Card for selected KPI */}
-              <div className="p-4 rounded-2xl bg-surface2/30 border border-line flex flex-col gap-3">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div>
-                    <h4 className="font-display font-bold text-[14px] text-ink">
-                      Trend Analysis: {activeKpi.name}
-                    </h4>
-                    <p className="text-[11.5px] text-muted">
-                      Target: {activeKpi.target} {activeKpi.unit} · Current: {activeKpi.actual}{' '}
-                      {activeKpi.unit}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1 bg-surface2 p-1 rounded-lg border border-line text-[11px] font-semibold">
-                    {['30D', 'Quarter', 'Year'].map((range) => (
-                      <button
-                        key={range}
-                        type="button"
-                        onClick={() => setKpiRange(range)}
-                        className={`px-2.5 py-1 rounded-md transition-colors ${
-                          kpiRange === range ? 'bg-accent text-on-accent' : 'text-muted'
-                        }`}
-                      >
-                        {range}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* SVG Line Chart */}
-                <div
-                  role="img"
-                  aria-label={`Historical trend chart for ${activeKpi.name} over ${kpiRange}`}
-                  className="w-full h-44 relative pt-2"
+            <div className="flex flex-wrap items-end gap-2">
+              <FormField label="Search employee or KPI" id="kpi-search" className="min-w-[220px] flex-1">
+                <input
+                  id="kpi-search"
+                  type="search"
+                  value={kpiSearch}
+                  onChange={(event) => setKpiSearch(event.target.value)}
+                  placeholder="Search by name, employee ID, or KPI"
+                  className="w-full rounded-xl border border-line bg-surface2 px-3 py-2 text-[12px] text-ink outline-none focus:border-accent"
+                />
+              </FormField>
+              <FormField label="Employee" id="kpi-employee-filter" className="min-w-[220px] flex-1">
+                <SearchEmployeeSelect
+                  employees={kpiEmployees}
+                  value={kpiFilters.employeeId}
+                  onChange={(employeeId) => setKpiFilters((current) => ({ ...current, employeeId }))}
+                  clearable
+                  showChevron={false}
+                  placeholder="Search by Employee Name or ID"
+                  emptyMessage="No employees in your authorized scope."
+                />
+              </FormField>
+              <FormField label="Department" id="kpi-department-filter" className="min-w-[150px] flex-1">
+                <select
+                  id="kpi-department-filter"
+                  value={kpiFilters.department}
+                  onChange={(event) => setKpiFilters((current) => ({ ...current, department: event.target.value }))}
+                  className="w-full rounded-xl border border-line bg-surface2 px-3 py-2 text-[12px] text-ink outline-none focus:border-accent"
                 >
-                  <svg className="w-full h-full overflow-visible" viewBox="0 0 500 140">
-                    <line x1="0" y1="20" x2="500" y2="20" stroke="var(--line)" strokeDasharray="4 4" strokeWidth="0.8" />
-                    <line x1="0" y1="65" x2="500" y2="65" stroke="var(--line)" strokeDasharray="4 4" strokeWidth="0.8" />
-                    <line x1="0" y1="110" x2="500" y2="110" stroke="var(--line)" strokeDasharray="4 4" strokeWidth="0.8" />
+                  <option value="">All departments</option>
+                  {[...new Set(kpiEmployees.map((employee) => employee.department).filter(Boolean))]
+                    .sort()
+                    .map((department) => <option key={department} value={department}>{department}</option>)}
+                </select>
+              </FormField>
+              <FormField label="Status" id="kpi-status-filter" className="min-w-[140px] flex-1">
+                <select
+                  id="kpi-status-filter"
+                  value={kpiFilters.status}
+                  onChange={(event) => setKpiFilters((current) => ({ ...current, status: event.target.value }))}
+                  className="w-full rounded-xl border border-line bg-surface2 px-3 py-2 text-[12px] text-ink outline-none focus:border-accent"
+                >
+                  <option value="">All statuses</option>
+                  <option value="Achieved">Achieved</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Overdue">Overdue</option>
+                </select>
+              </FormField>
+              <FormField label="Evaluation period" id="kpi-period-filter" className="min-w-[150px] flex-1">
+                <select
+                  id="kpi-period-filter"
+                  value={kpiFilters.evaluationPeriod}
+                  onChange={(event) => setKpiFilters((current) => ({ ...current, evaluationPeriod: event.target.value }))}
+                  className="w-full rounded-xl border border-line bg-surface2 px-3 py-2 text-[12px] text-ink outline-none focus:border-accent"
+                >
+                  <option value="">All periods</option>
+                  {kpiPeriods.map((period) => <option key={period} value={period}>{period}</option>)}
+                </select>
+              </FormField>
+            </div>
 
-                    {chartPoints.map((pt, idx) => {
-                      const minVal = Math.min(...chartPoints.map((p) => p.value));
-                      const maxVal = Math.max(...chartPoints.map((p) => p.value));
-                      const range = maxVal - minVal === 0 ? 1 : maxVal - minVal;
-                      const x = 30 + (idx / (chartPoints.length - 1)) * 440;
-                      const y = 120 - ((pt.value - minVal) / range) * 90;
-                      const isLast = idx === chartPoints.length - 1;
-
-                      return (
-                        <g key={pt.date}>
-                          {idx > 0 && (
-                            <line
-                              x1={30 + ((idx - 1) / (chartPoints.length - 1)) * 440}
-                              y1={120 - ((chartPoints[idx - 1].value - minVal) / range) * 90}
-                              x2={x}
-                              y2={y}
-                              stroke="var(--accent)"
-                              strokeWidth="2.4"
-                              strokeLinecap="round"
-                            />
-                          )}
-                          <circle cx={x} cy={y} r={isLast ? '5' : '3.5'} fill="var(--accent)" />
-                          <text x={x} y="138" textAnchor="middle" fontSize="10" fill="var(--muted)">
-                            {pt.date}
-                          </text>
-                          {isLast && (
-                            <text
-                              x={x}
-                              y={y - 10}
-                              textAnchor="middle"
-                              fontSize="11"
-                              fontWeight="bold"
-                              fill="var(--ink)"
-                            >
-                              {pt.value} {activeKpi.unit}
-                            </text>
-                          )}
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
+            {kpiEmployeesError && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-[12px] text-bad">
+                <span>{kpiEmployeesError}</span>
+                <button type="button" onClick={() => setKpiEmployeesRetry((value) => value + 1)} className="font-semibold underline">
+                  Retry employee search
+                </button>
               </div>
+            )}
+
+            {kpiError && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-[12px] text-bad">
+                <span>{kpiError}</span>
+                <button type="button" onClick={() => setKpiRefresh((value) => value + 1)} className="font-semibold underline">
+                  Retry
+                </button>
+              </div>
+            )}
+
+            <div className="overflow-x-auto rounded-xl border border-line bg-surface/30">
+              <table className="w-full min-w-[1150px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-line bg-surface2/50 text-[10px] font-bold uppercase tracking-wide text-muted">
+                    <th className="px-3 py-2.5">Employee</th>
+                    <th className="px-3 py-2.5">Employee ID</th>
+                    <th className="px-3 py-2.5">Department</th>
+                    <th className="px-3 py-2.5">KPI Name</th>
+                    <th className="px-3 py-2.5 text-right">Target Value</th>
+                    <th className="px-3 py-2.5 text-right">Actual Achievement</th>
+                    <th className="px-3 py-2.5">Progress</th>
+                    <th className="px-3 py-2.5">Evaluation Period</th>
+                    <th className="px-3 py-2.5">Due Date</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/30 text-[12px]">
+                  {kpiList.map((kpi) => (
+                    <tr key={kpi.id} className="hover:bg-surface2/30">
+                      <td className="px-3 py-2.5 font-semibold text-ink">{kpi.employeeName}</td>
+                      <td className="px-3 py-2.5 font-mono text-muted">{kpi.employeeId}</td>
+                      <td className="px-3 py-2.5 text-muted">{kpi.department}</td>
+                      <td className="px-3 py-2.5 font-semibold text-ink">{kpi.name}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-ink">
+                        {Number(kpi.targetValue).toLocaleString()} {kpi.unit}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-semibold text-accent">
+                        {Number(kpi.actualValue).toLocaleString()} {kpi.unit}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex min-w-[100px] flex-col gap-1">
+                          <span className="font-mono text-ink">{Number(kpi.progressPercentage || 0)}%</span>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-surface2">
+                            <div
+                              className="h-full rounded-full bg-accent"
+                              style={{ width: `${Math.max(0, Math.min(Number(kpi.progressPercentage || 0), 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-muted">{kpi.evaluationPeriod}</td>
+                      <td className="px-3 py-2.5 font-mono text-muted">{kpi.dueDate}</td>
+                      <td className="px-3 py-2.5">
+                        <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
+                          kpi.status === 'Achieved'
+                            ? 'border-good/30 bg-good/10 text-good'
+                            : kpi.status === 'Overdue'
+                              ? 'border-bad/30 bg-bad/10 text-bad'
+                              : 'border-accent/30 bg-accent/10 text-accent'
+                        }`}>
+                          {kpi.status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditKpiEditor(kpi)}
+                          aria-label={`Edit KPI ${kpi.name}`}
+                          className="rounded-lg border border-line bg-surface2 p-1.5 text-muted hover:text-ink"
+                        >
+                          <Edit2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!kpiLoading && !kpiError && !kpiList.length && (
+                    <tr>
+                      <td colSpan={11} className="px-4 py-8 text-center text-[12px] text-muted">
+                        {backend ? 'No KPI records match the selected filters.' : 'Sign in with an authorized account to load KPI records.'}
+                      </td>
+                    </tr>
+                  )}
+                  {kpiLoading && (
+                    <tr>
+                      <td colSpan={11} className="px-4 py-8 text-center text-[12px] text-muted" role="status">
+                        Loading KPI records…
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </Card>
         </div>
@@ -1730,57 +1859,151 @@ export default function Performance({ employees = [], onTriggerToast }) {
         </div>
       </Drawer>
 
-      {/* DRAWERS: Update KPI Actual */}
+      {/* DRAWERS: Create or edit KPI */}
       <Drawer
-        isOpen={isUpdateKpiOpen}
-        onClose={() => setIsUpdateKpiOpen(false)}
-        title={`Update KPI: ${activeKpi?.name}`}
-        width="440px"
+        isOpen={isKpiEditorOpen}
+        onClose={() => setIsKpiEditorOpen(false)}
+        title={editingKpi ? `Edit KPI: ${editingKpi.name}` : 'Create KPI'}
+        width="480px"
       >
-        <div className="flex flex-col gap-4">
-          <p className="text-[12.5px] text-muted">
-            Target: <strong className="text-ink">{activeKpi?.target} {activeKpi?.unit}</strong> · Current Actual: <strong className="text-accent">{activeKpi?.actual} {activeKpi?.unit}</strong>
-          </p>
+        <form onSubmit={handleSaveKpi} className="flex flex-col gap-4">
+          {!editingKpi ? (
+            <FormField label="Employee" id="kpi-employee" required>
+              <SearchEmployeeSelect
+                employees={kpiEmployees}
+                value={kpiForm.employeeId}
+                onChange={(employeeId) => setKpiForm((current) => ({ ...current, employeeId }))}
+                loading={kpiEmployeesLoading}
+                disabled={kpiEmployeesLoading}
+                clearable
+                showChevron={false}
+                placeholder="Search by Employee Name or ID"
+                emptyMessage="No eligible employees are available in your authorized scope."
+              />
+              {kpiEmployeesError && (
+                <div role="alert" className="mt-1 flex items-center justify-between gap-2 text-[11.5px] text-bad">
+                  <span>{kpiEmployeesError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setKpiEmployeesRetry((value) => value + 1)}
+                    className="font-semibold underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+            </FormField>
+          ) : (
+            <div className="rounded-xl border border-line bg-surface2/40 px-3 py-2">
+              <div className="text-[11px] text-muted">Assigned employee</div>
+              <div className="text-[13px] font-semibold text-ink">
+                {editingKpi.employeeName} <span className="font-mono font-normal text-muted">({editingKpi.employeeId})</span>
+              </div>
+            </div>
+          )}
 
-          <FormField label="New Actual Value" id="kpi-new-val" required>
+          <FormField label="KPI Name" id="kpi-name" required>
             <input
-              id="kpi-new-val"
-              type="number"
-              step="any"
-              value={kpiUpdateVal}
-              onChange={(e) => setKpiUpdateVal(e.target.value)}
-              placeholder={`Enter numeric actual in ${activeKpi?.unit}`}
-              className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line focus:border-accent outline-none font-mono"
+              id="kpi-name"
+              type="text"
+              maxLength={200}
+              required
+              value={kpiForm.name}
+              onChange={(event) => setKpiForm((current) => ({ ...current, name: event.target.value }))}
+              className="w-full rounded-xl border border-line bg-surface2 px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
             />
           </FormField>
-
-          <FormField label="Update Note" id="kpi-note">
-            <Textarea
-              id="kpi-note"
-              value={kpiUpdateNote}
-              onChange={(e) => setKpiUpdateNote(e.target.value)}
-              placeholder="e.g. Sprint 44 closed with 64 story points burned down..."
+          <FormField label="Description" id="kpi-description">
+            <textarea
+              id="kpi-description"
               rows={2}
+              value={kpiForm.description}
+              onChange={(event) => setKpiForm((current) => ({ ...current, description: event.target.value }))}
+              className="w-full resize-y rounded-xl border border-line bg-surface2 px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
             />
           </FormField>
-
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-line mt-2">
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Target Value" id="kpi-target" required>
+              <input
+                id="kpi-target"
+                type="number"
+                min="0.000001"
+                step="any"
+                required
+                value={kpiForm.targetValue}
+                onChange={(event) => setKpiForm((current) => ({ ...current, targetValue: event.target.value }))}
+                className="w-full rounded-xl border border-line bg-surface2 px-3.5 py-2 font-mono text-[13px] text-ink outline-none focus:border-accent"
+              />
+            </FormField>
+            <FormField label="Actual Achievement" id="kpi-actual" required>
+              <input
+                id="kpi-actual"
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={kpiForm.actualValue}
+                onChange={(event) => setKpiForm((current) => ({ ...current, actualValue: event.target.value }))}
+                className="w-full rounded-xl border border-line bg-surface2 px-3.5 py-2 font-mono text-[13px] text-ink outline-none focus:border-accent"
+              />
+            </FormField>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Unit" id="kpi-unit">
+              <input
+                id="kpi-unit"
+                type="text"
+                maxLength={40}
+                value={kpiForm.unit}
+                onChange={(event) => setKpiForm((current) => ({ ...current, unit: event.target.value }))}
+                className="w-full rounded-xl border border-line bg-surface2 px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
+              />
+            </FormField>
+            <FormField label="Evaluation Period" id="kpi-period" required>
+              <input
+                id="kpi-period"
+                type="text"
+                maxLength={80}
+                required
+                value={kpiForm.evaluationPeriod}
+                onChange={(event) => setKpiForm((current) => ({ ...current, evaluationPeriod: event.target.value }))}
+                placeholder="e.g. Q3 FY2026"
+                className="w-full rounded-xl border border-line bg-surface2 px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
+              />
+            </FormField>
+          </div>
+          <FormField label="Due Date" id="kpi-due-date" required>
+            <input
+              id="kpi-due-date"
+              type="date"
+              required
+              value={kpiForm.dueDate}
+              onChange={(event) => setKpiForm((current) => ({ ...current, dueDate: event.target.value }))}
+              className="w-full rounded-xl border border-line bg-surface2 px-3.5 py-2 font-mono text-[13px] text-ink outline-none focus:border-accent"
+            />
+          </FormField>
+          {kpiEditorError && (
+            <div role="alert" className="rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-[12px] text-bad">
+              {kpiEditorError}
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
             <button
               type="button"
-              onClick={() => setIsUpdateKpiOpen(false)}
-              className="px-3.5 py-2 rounded-xl bg-surface2 text-muted border border-line text-[12.5px] font-semibold"
+              onClick={() => setIsKpiEditorOpen(false)}
+              className="rounded-xl border border-line bg-surface2 px-3.5 py-2 text-[12px] font-semibold text-muted hover:text-ink"
             >
               Cancel
             </button>
             <button
-              type="button"
-              onClick={handleUpdateKpiSubmit}
-              className="px-4 py-2 rounded-xl bg-accent text-on-accent text-[12.5px] font-bold shadow-sm hover:opacity-90"
+              type="submit"
+              disabled={kpiSaving || (!editingKpi && !kpiForm.employeeId)}
+              className="rounded-xl bg-accent px-4 py-2 text-[12px] font-bold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Save Update
+              {kpiSaving ? 'Saving…' : editingKpi ? 'Save KPI' : 'Create KPI'}
             </button>
           </div>
-        </div>
+        </form>
       </Drawer>
 
       {/* DRAWERS: View Past Review Detail */}

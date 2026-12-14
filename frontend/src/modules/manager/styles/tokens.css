@@ -2,6 +2,8 @@
   --bg: #06141c;
   --surface: rgba(255, 255, 255, 0.07);
   --surface2: rgba(255, 255, 255, 0.10);
+  --card-bg: var(--surface);
+  --drawer-bg: var(--bg);
   --ink: #ecfbf8;
   --muted: #9db9bb;
   --line: rgba(255, 255, 255, 0.15);
@@ -22,8 +24,8 @@
   --font-data: var(--font-primary);
 
   --radius: 22px;
-  --pad: 20px;
-  --gap: 20px;
+  --pad: 16px;
+  --gap: 12px;
   --rail: 236px;
   --h-weight: 700;
   --card-border: 1px solid var(--line);

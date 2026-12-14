@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
@@ -8,11 +8,8 @@ import Select from '../components/Select';
 import Textarea from '../components/Textarea';
 import Tag from '../components/Tag';
 import Avatar from '../components/Avatar';
-import StatusPill from '../components/StatusPill';
 import AvatarStack from '../components/AvatarStack';
-import { initialMeetings, meetingTypes } from '../data/meetings';
-import { calendarDaysNov2026 } from '../data/manager';
-import { getHolidayDetails } from '../data/holidays';
+import { meetingTypes } from '../data/meetings';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -23,32 +20,97 @@ import {
   X,
   AlertTriangle,
   ExternalLink,
-  ChevronLeft,
-  ChevronRight,
   ListTodo,
 } from 'lucide-react';
 
-export default function Meetings({ employees = [], onTriggerToast, onNavigate }) {
-  const [meetings, setMeetings] = useState(() => (hasBackendSession() ? [] : initialMeetings));
+function formatMeetingDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return value || '';
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  }).format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
+}
+
+function getTodayInIst() {
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const parts = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function createScheduleForm() {
+  return {
+    title: '',
+    type: 'Team sync',
+    date: getTodayInIst(),
+    startTime: '11:00',
+    endTime: '12:00',
+    attendeeIds: [],
+    location: '',
+    link: '',
+    agenda: '',
+    recurrence: 'None',
+    reminder: '10 min before',
+  };
+}
+
+function mapServerMeeting(meeting) {
+  const meta = meeting.meta && typeof meeting.meta === 'object' ? meeting.meta : {};
+  return {
+    ...meta,
+    id: meeting.id,
+    title: meeting.title || '',
+    type: meeting.type || 'Team sync',
+    date: meeting.date || '',
+    dateFormatted: formatMeetingDate(meeting.date),
+    startTime: meeting.startTime || '',
+    endTime: meeting.endTime || '',
+    location: meeting.location || '',
+    link: meeting.link || '',
+    agenda: meeting.agenda || '',
+    notes: meeting.notes || '',
+    status: meeting.status || 'Upcoming',
+    organizerId: meeting.organizerId || '',
+    organizerName: meeting.organizerName || 'Manager',
+    recurrence: meeting.recurrence || meta.recurrence || 'None',
+    timeZone: meeting.timeZone || meta.timeZone || 'Asia/Kolkata',
+    attendees: Array.isArray(meeting.attendees) ? meeting.attendees : [],
+    actionItems: Array.isArray(meta.actionItems) ? meta.actionItems : [],
+  };
+}
+
+function timeToMinutes(value) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
+  if (match) return Number(match[1]) * 60 + Number(match[2]);
+  const twelveHourMatch = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)$/i.exec(String(value || '').trim());
+  if (!twelveHourMatch) return null;
+  const hour = Number(twelveHourMatch[1]) % 12 + (twelveHourMatch[3].toUpperCase() === 'PM' ? 12 : 0);
+  return hour * 60 + Number(twelveHourMatch[2]);
+}
+
+export default function Meetings({ onTriggerToast, onNavigate }) {
+  const [meetings, setMeetings] = useState([]);
+  const [meetingLoadError, setMeetingLoadError] = useState('');
   const [calView, setCalView] = useState('month'); // 'month' | 'week'
-  const [selectedDay, setSelectedDay] = useState('2026-11-06');
+  const [selectedDay, setSelectedDay] = useState(getTodayInIst);
   const [activeListTab, setActiveListTab] = useState('Upcoming'); // 'Upcoming' | 'Past' | 'Cancelled'
 
   // Schedule Meeting Drawer State
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
-  const [scheduleForm, setScheduleForm] = useState({
-    title: '',
-    type: 'Team sync',
-    date: '2026-11-06',
-    startTime: '11:00 AM',
-    endTime: '12:00 PM',
-    attendeeIds: ['EMP-001', 'EMP-003', 'EMP-005'],
-    location: 'Meeting Room 4B / Google Meet',
-    link: 'https://meet.google.com/xyz-monsoon-eng',
-    agenda: '',
-    recurrence: 'None',
-    reminder: '10 min before',
-  });
+  const [scheduleForm, setScheduleForm] = useState(createScheduleForm);
+  const [meetingEmployees, setMeetingEmployees] = useState([]);
+  const [isLoadingEmployees, setIsLoadingEmployees] = useState(false);
+  const [employeeLoadError, setEmployeeLoadError] = useState('');
+  const [scheduleError, setScheduleError] = useState('');
+  const [isScheduling, setIsScheduling] = useState(false);
+  const schedulingRef = useRef(false);
   const [scheduleConflict, setScheduleConflict] = useState(null);
 
   // Meeting Detail Drawer State
@@ -58,84 +120,81 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
   // Reschedule Meeting Drawer State
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [rescheduleForm, setRescheduleForm] = useState({
-    date: '2026-11-06',
-    startTime: '10:00 AM',
-    endTime: '11:00 AM',
+    date: getTodayInIst(),
+    startTime: '10:00',
+    endTime: '11:00',
     reason: '',
   });
   const [rescheduleConflict, setRescheduleConflict] = useState(null);
 
+  const refreshMeetings = useCallback(async () => {
+    if (!hasBackendSession()) return [];
+    const res = await apiClient.get('/v1/meetings');
+    if (!Array.isArray(res?.data)) {
+      throw new Error('The meetings API returned an invalid response.');
+    }
+    const rows = res.data.map(mapServerMeeting);
+    setMeetings(rows);
+    setMeetingLoadError('');
+    return rows;
+  }, []);
+
   useEffect(() => {
     let active = true;
     const syncMeetings = () => {
-      if (!hasBackendSession()) return Promise.resolve();
-      return apiClient
-        .get('/v1/meetings')
-        .then((res) => {
-          if (!active || !Array.isArray(res?.data)) return;
-          setMeetings(
-            res.data.map((m) => ({
-              ...(m.meta || {}),
-              id: m.id,
-              title: m.title,
-              type: m.type || 'Team sync',
-              date: m.date,
-              dateFormatted: m.date,
-              startTime: m.startTime || '10:00 AM',
-              endTime: m.endTime || '11:00 AM',
-              location: m.location || '',
-              link: m.link || '',
-              agenda: m.agenda || '',
-              notes: m.notes || '',
-              status: m.status || 'Upcoming',
-              attendees: Array.isArray(m.attendees) ? m.attendees : [],
-            }))
-          );
-        })
-        .catch(() => {});
+      refreshMeetings().catch((error) => {
+        if (active) setMeetingLoadError(error?.message || 'Could not load scheduled meetings.');
+      });
     };
 
     syncMeetings();
-    const unsub = subscribeLiveSync(['all', 'state'], syncMeetings);
+    const unsub = subscribeLiveSync(['meetings', 'all', 'state'], syncMeetings);
     return () => {
       active = false;
       unsub();
     };
-  }, []);
+  }, [refreshMeetings]);
+
+  useEffect(() => {
+    if (!isScheduleOpen) return undefined;
+    let active = true;
+    setMeetingEmployees([]);
+    setEmployeeLoadError('');
+
+    if (!hasBackendSession()) {
+      setEmployeeLoadError('Sign in with your manager account to load eligible employees.');
+      return () => {
+        active = false;
+      };
+    }
+
+    setIsLoadingEmployees(true);
+    apiClient.get('/v1/employees?taskAssignees=true')
+      .then((res) => {
+        if (!active) return;
+        if (!Array.isArray(res?.data)) {
+          throw new Error('The employee directory returned an invalid response.');
+        }
+        const employeesById = new Map(res.data.map((employee) => [employee.id, employee]));
+        setMeetingEmployees([...employeesById.values()]);
+        if (!employeesById.size) {
+          setEmployeeLoadError('No active employees are available in your authorized scope.');
+        }
+      })
+      .catch((error) => {
+        if (active) setEmployeeLoadError(error?.message || 'Could not load eligible employees.');
+      })
+      .finally(() => {
+        if (active) setIsLoadingEmployees(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isScheduleOpen]);
 
   const notify = (msg, undoFn) => {
     if (onTriggerToast) onTriggerToast(msg, undoFn);
-  };
-
-  // Check attendee and calendar conflicts
-  const checkAttendeeConflict = (attendeeIds = [], date) => {
-    const dayNum = parseInt(date.split('-')[2], 10);
-    const calDay = calendarDaysNov2026.find((d) => d.day === dayNum);
-
-    // 1. Holiday conflict
-    if (calDay?.holiday) {
-      return `Selected date is an official company holiday: ${calDay.holiday} (Office Closed).`;
-    }
-
-    // 2. Specific employee leaves
-    if (attendeeIds.includes('EMP-007') && date === '2026-11-09') {
-      return 'Karthik Iyer has approved Sick Leave on 9 Nov 2026.';
-    }
-    if (attendeeIds.includes('EMP-003') && date === '2026-11-10') {
-      return 'Sneha Reddy has approved Casual Leave on 10 Nov 2026.';
-    }
-
-    // 3. Check attendee names against approved leaves on this day
-    if (calDay && calDay.approvedLeave?.length > 0) {
-      for (const attendeeId of attendeeIds) {
-        const emp = employees.find((e) => e.id === attendeeId);
-        if (emp?.name && calDay.approvedLeave.some((l) => l.includes(emp.name))) {
-          return `${emp.name} has approved leave on this date.`;
-        }
-      }
-    }
-
-    return null;
   };
 
   const handleOpenReschedule = (m) => {
@@ -143,166 +202,170 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
     setSelectedMeeting(null); // Close detail drawer if open so drawers don't overlap
     setRescheduleTarget(m);
     setRescheduleForm({
-      date: m.date || '2026-11-06',
-      startTime: m.startTime || '10:00 AM',
-      endTime: m.endTime || '11:00 AM',
+      date: m.date || getTodayInIst(),
+      startTime: m.startTime || '10:00',
+      endTime: m.endTime || '11:00',
       reason: m.rescheduleNote || '',
     });
     setRescheduleConflict(null);
   };
 
-  const handleConfirmReschedule = (force = false) => {
+  const handleConfirmReschedule = async () => {
     if (!rescheduleTarget) return;
 
     if (!rescheduleForm.date || !rescheduleForm.startTime || !rescheduleForm.endTime) {
       notify('Please specify both date and time for rescheduling.');
       return;
     }
-
-    const attendeeIds = (rescheduleTarget.attendees || []).map((a) => a.id);
-    const conflict = checkAttendeeConflict(attendeeIds, rescheduleForm.date);
-    if (conflict && !force) {
-      setRescheduleConflict(conflict);
+    if (rescheduleForm.date < getTodayInIst()) {
+      notify('Meeting date cannot be in the past (IST).');
+      return;
+    }
+    const startMinutes = timeToMinutes(rescheduleForm.startTime);
+    const endMinutes = timeToMinutes(rescheduleForm.endTime);
+    if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
+      notify('End time must be later than start time (IST).');
       return;
     }
 
-    // Convert date string e.g. "2026-11-09" to "9 Nov 2026"
+    // Convert the ISO date to a readable date for the confirmation message.
     const dateObj = new Date(rescheduleForm.date + 'T00:00:00');
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const formattedDate = !isNaN(dateObj.getTime())
       ? `${dateObj.getDate()} ${months[dateObj.getMonth()]} ${dateObj.getFullYear()}`
       : rescheduleForm.date;
 
-    const updated = {
-      ...rescheduleTarget,
-      date: rescheduleForm.date,
-      dateFormatted: formattedDate,
-      startTime: rescheduleForm.startTime,
-      endTime: rescheduleForm.endTime,
-      rescheduleNote: rescheduleForm.reason || undefined,
-    };
-
-    const prev = [...meetings];
-    setMeetings((prevMeetings) =>
-      prevMeetings.map((m) => (m.id === updated.id ? updated : m))
-    );
-    const token = getStoredToken();
-    if (token && !token.startsWith('hrms-test-only:') && String(updated.id).startsWith('MTG_')) {
-      apiClient.patch(`/v1/meetings/${encodeURIComponent(updated.id)}`, {
-        title: updated.title,
-        type: updated.type,
-        date: updated.date,
-        startTime: updated.startTime,
-        endTime: updated.endTime,
-        location: updated.location,
-        link: updated.link,
-        agenda: updated.agenda,
-        notes: updated.notes || updated.rescheduleNote || '',
-        status: updated.status,
-        attendees: updated.attendees || [],
-      }).catch(() => {});
+    try {
+      const response = await apiClient.patch(`/v1/meetings/${encodeURIComponent(rescheduleTarget.id)}`, {
+        title: rescheduleTarget.title,
+        type: rescheduleTarget.type,
+        date: rescheduleForm.date,
+        startTime: rescheduleForm.startTime,
+        endTime: rescheduleForm.endTime,
+        location: rescheduleTarget.location,
+        link: rescheduleTarget.link,
+        agenda: rescheduleTarget.agenda,
+        notes: rescheduleForm.reason || rescheduleTarget.notes || '',
+        status: rescheduleTarget.status,
+        attendees: rescheduleTarget.attendees || [],
+        recurrence: rescheduleTarget.recurrence || 'None',
+      });
+      if (!response?.data?.id) throw new Error('The rescheduled meeting was not confirmed by the server.');
+      const updated = mapServerMeeting(response.data);
+      setMeetings((current) => current.map((meeting) => meeting.id === updated.id ? updated : meeting));
+      setSelectedDay(rescheduleForm.date);
+      setRescheduleTarget(null);
+      setRescheduleConflict(null);
+      notify(`Rescheduled "${updated.title}" to ${formattedDate} (${updated.startTime} – ${updated.endTime})`);
+    } catch (error) {
+      notify(error?.message || 'Could not reschedule the meeting.');
     }
-
-    // Move calendar selection to the newly scheduled date
-    setSelectedDay(rescheduleForm.date);
-
-    setRescheduleTarget(null);
-    setRescheduleConflict(null);
-    notify(
-      `Rescheduled "${updated.title}" to ${formattedDate} (${updated.startTime} – ${updated.endTime})`,
-      () => setMeetings(prev)
-    );
   };
 
   // Submit Schedule Meeting
   const handleScheduleSubmit = async () => {
-    if (!scheduleForm.title.trim()) return;
-
-    const conflict = checkAttendeeConflict(scheduleForm.attendeeIds, scheduleForm.date);
-    if (conflict) {
-      setScheduleConflict(conflict);
+    if (schedulingRef.current) return;
+    setScheduleError('');
+    if (!hasBackendSession()) {
+      setScheduleError('Sign in with an authenticated manager account to schedule meetings.');
+      return;
+    }
+    if (!scheduleForm.title.trim() || !scheduleForm.type.trim() || !scheduleForm.date) {
+      setScheduleError('Meeting title, type, and date are required.');
+      return;
+    }
+    if (scheduleForm.date < getTodayInIst()) {
+      setScheduleError('Meeting date cannot be in the past (IST).');
+      return;
+    }
+    const startMinutes = timeToMinutes(scheduleForm.startTime);
+    const endMinutes = timeToMinutes(scheduleForm.endTime);
+    if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
+      setScheduleError('End time must be later than start time (IST).');
+      return;
+    }
+    if (!scheduleForm.location.trim() && !scheduleForm.link.trim()) {
+      setScheduleError('Enter a meeting location or video link.');
+      return;
+    }
+    if (isLoadingEmployees || employeeLoadError || !meetingEmployees.length) {
+      setScheduleError(employeeLoadError || 'Wait for eligible employees to load before scheduling.');
       return;
     }
 
-    const attendeesList = scheduleForm.attendeeIds.map((id) => {
-      const emp = employees.find((e) => e.id === id);
-      return {
-        id,
-        name: emp?.name || 'Engineer',
-        avatar: emp?.avatar || emp?.name?.slice(0, 2).toUpperCase() || 'EN',
-        rsvp: 'Pending',
-      };
-    });
-
-    const newMeeting = {
-      id: `MEET-${Date.now()}`,
-      title: scheduleForm.title,
-      type: scheduleForm.type,
-      date: scheduleForm.date,
-      dateFormatted: scheduleForm.date,
-      startTime: scheduleForm.startTime,
-      endTime: scheduleForm.endTime,
-      location: scheduleForm.location,
-      link: scheduleForm.link,
-      agenda: scheduleForm.agenda,
-      attendees: attendeesList,
-      status: 'Upcoming',
-      notes: '',
-      actionItems: [],
-      attachments: [],
-    };
-
-    const token = getStoredToken();
-    if (token && !token.startsWith('hrms-test-only:')) {
-      try {
-        const res = await apiClient.post('/v1/meetings', {
-          title: newMeeting.title,
-          type: newMeeting.type,
-          date: newMeeting.date,
-          startTime: newMeeting.startTime,
-          endTime: newMeeting.endTime,
-          location: newMeeting.location,
-          link: newMeeting.link,
-          agenda: newMeeting.agenda,
-          notes: newMeeting.notes,
-          status: newMeeting.status,
-          attendees: attendeesList,
-        });
-        if (res?.id) newMeeting.id = res.id;
-      } catch (err) {
-        notify(err?.message || 'Saved locally; meeting API unavailable.');
+    const fieldValue = scheduleForm.location.trim();
+    const link = scheduleForm.link.trim() || (/^https?:\/\//i.test(fieldValue) ? fieldValue : '');
+    const location = link === fieldValue ? '' : fieldValue;
+    schedulingRef.current = true;
+    setIsScheduling(true);
+    try {
+      const response = await apiClient.post('/v1/meetings', {
+        title: scheduleForm.title.trim(),
+        type: scheduleForm.type,
+        date: scheduleForm.date,
+        startTime: scheduleForm.startTime,
+        endTime: scheduleForm.endTime,
+        location,
+        link,
+        agenda: scheduleForm.agenda.trim(),
+        status: 'Upcoming',
+        recurrence: scheduleForm.recurrence,
+        meta: { timeZone: 'Asia/Kolkata' },
+      });
+      const saved = response?.data;
+      if (!response?.id || saved?.id !== response.id) {
+        throw new Error('The meeting was not confirmed as saved by the server.');
       }
-    }
 
-    const prev = [...meetings];
-    setMeetings([newMeeting, ...meetings]);
-    setIsScheduleOpen(false);
-    setScheduleConflict(null);
-    notify(`Scheduled: "${newMeeting.title}" with ${attendeesList.length} attendees`, () =>
-      setMeetings(prev)
-    );
+      const newMeeting = mapServerMeeting(saved);
+      setMeetings((current) => [newMeeting, ...current.filter((meeting) => meeting.id !== newMeeting.id)]);
+      setSelectedDay(newMeeting.date);
+      setIsScheduleOpen(false);
+      setScheduleConflict(null);
+      setScheduleForm(createScheduleForm());
+      notify('Meeting scheduled successfully');
+      try {
+        await refreshMeetings();
+      } catch (error) {
+        setMeetingLoadError(error?.message || 'Meeting was saved, but the meeting list could not be refreshed.');
+      }
+    } catch (error) {
+      const message = error?.message || 'Could not schedule the meeting.';
+      setScheduleError(message);
+      notify(message);
+    } finally {
+      schedulingRef.current = false;
+      setIsScheduling(false);
+    }
   };
 
   // Cancel Meeting
-  const handleCancelMeeting = (meetId) => {
-    const prev = [...meetings];
+  const handleCancelMeeting = async (meetId) => {
     const target = meetings.find((m) => m.id === meetId);
-    setMeetings(
-      meetings.map((m) => (m.id === meetId ? { ...m, status: 'Cancelled' } : m))
-    );
-    const token = getStoredToken();
-    if (token && !token.startsWith('hrms-test-only:') && target && String(meetId).startsWith('MTG_')) {
-      apiClient.patch(`/v1/meetings/${encodeURIComponent(meetId)}`, {
+    if (!target) return;
+    try {
+      const response = await apiClient.patch(`/v1/meetings/${encodeURIComponent(meetId)}`, {
         title: target.title,
-        type: target.type || 'Team sync',
+        type: target.type,
         date: target.date,
         startTime: target.startTime,
         endTime: target.endTime,
+        location: target.location || '',
+        link: target.link || '',
+        agenda: target.agenda || '',
+        notes: target.notes || '',
         status: 'Cancelled',
         attendees: target.attendees || [],
-      }).catch(() => {});
+        recurrence: target.recurrence || 'None',
+        meta: target.meta || {},
+      });
+      if (!response?.data?.id) throw new Error('The cancelled meeting was not confirmed by the server.');
+      const updated = mapServerMeeting(response.data);
+      setMeetings((current) => current.map((meeting) => meeting.id === updated.id ? updated : meeting));
+      notify(`Cancelled meeting: ${target.title}`);
+    } catch (error) {
+      notify(error?.message || 'Could not cancel the meeting.');
     }
-    notify(`Cancelled meeting: ${target?.title}`, () => setMeetings(prev));
   };
 
   // Filter meetings for selected day
@@ -311,27 +374,27 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
   // Filter list tab
   const listMeetings = meetings.filter((m) => m.status === activeListTab);
 
-  // 30 days of November 2026 (starts on Sunday, Nov 1)
-  const calendarDays = Array.from({ length: 30 }, (_, i) => {
-    const dayNum = i + 1;
-    const dateStr = `2026-11-${dayNum < 10 ? '0' : ''}${dayNum}`;
+  const [calendarYear, calendarMonth] = selectedDay.split('-').map(Number);
+  const monthDate = new Date(calendarYear, calendarMonth - 1, 1);
+  const calendarDaysCount = new Date(calendarYear, calendarMonth, 0).getDate();
+  const calendarOffset = monthDate.getDay();
+  const monthLabel = monthDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const calendarDays = Array.from({ length: calendarOffset + calendarDaysCount }, (_, index) => {
+    if (index < calendarOffset) return null;
+    const dayNum = index - calendarOffset + 1;
+    const dateStr = `${calendarYear}-${String(calendarMonth).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
     const dayMeetingsCount = meetings.filter((m) => m.date === dateStr).length;
     return {
       dayNum,
       dateStr,
-      isToday: dateStr === '2026-11-06',
+      isToday: dateStr === getTodayInIst(),
       meetingsCount: dayMeetingsCount,
     };
   });
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Controls Strip with Subtitle and Schedule Button */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-[12.5px] text-muted">
-          Engineering sprint syncs, 1:1 check-ins, agenda action items and calendar
-        </p>
-
+    <div className="flex flex-col gap-3 w-full">
+      <div className="flex items-center justify-end flex-wrap gap-3">
         <button
           type="button"
           onClick={() => {
@@ -344,13 +407,25 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
           <span>Schedule meeting</span>
         </button>
       </div>
+      {meetingLoadError && (
+        <div className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-[12px] flex items-center justify-between gap-3">
+          <span>{meetingLoadError}</span>
+          <button
+            type="button"
+            onClick={() => refreshMeetings().catch((error) => setMeetingLoadError(error?.message || 'Could not load scheduled meetings.'))}
+            className="font-bold underline"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Grid: 2 equal columns, widgets meetcal and meetlist */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Widget: meetcal (spans 2) */}
         <Card
           id="meetcal"
-          title="Team Calendar (November 2026)"
+          title={`Team Calendar (${monthLabel})`}
           className="col-span-1 md:col-span-2"
           action={
             <div className="flex items-center gap-2">
@@ -389,7 +464,8 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
                 </div>
               ))}
 
-              {calendarDays.map((d) => {
+              {calendarDays.map((d, index) => {
+                if (!d) return <div key={`calendar-spacer-${index}`} aria-hidden="true" />;
                 const isSelected = selectedDay === d.dateStr;
 
                 return (
@@ -427,121 +503,38 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
               })}
             </div>
 
-            {/* Selected day info box with dashed border: Meetings, Department Events, Leaves & Schedules */}
-            {(() => {
-              const currentDayNum = parseInt(selectedDay.split('-')[2], 10);
-              const currentCalDay = calendarDaysNov2026.find((d) => d.day === currentDayNum);
-              const dayEvents = currentCalDay?.events || [];
-              const dayApprovedLeaves = currentCalDay?.approvedLeave || [];
-              const dayPendingLeaves = currentCalDay?.pendingLeave || [];
-              const daySchedules = currentCalDay?.schedules || [];
-
-              return (
-                <div className="p-3.5 rounded-xl border border-dashed border-line bg-surface/50 flex flex-col gap-3">
-                  <div className="flex items-center justify-between text-[12px] pb-2 border-b border-line/40">
-                    <span className="font-bold text-ink flex items-center gap-2">
-                      <span>Schedule for: <span className="text-accent font-mono">{selectedDay}</span></span>
-                      {currentCalDay?.holiday && (
-                        <span className="text-[11px] text-warn font-semibold bg-warn/10 px-2 py-0.5 rounded border border-warn/30">
-                          ★ {currentCalDay.holiday}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-muted font-mono">
-                      {dayMeetings.length} meeting{dayMeetings.length !== 1 ? 's' : ''}
-                    </span>
-                  </div>
-
-                  {/* Holiday Reason Card */}
-                  {currentCalDay?.holiday && (() => {
-                    const h = getHolidayDetails(currentCalDay.holiday);
-                    return (
-                      <div className="p-3 rounded-lg bg-warn/10 border border-warn/30 text-[12px] flex flex-col gap-1">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="font-bold text-ink">★ {h.name}</span>
-                          <span className="text-[10px] font-mono font-bold bg-warn text-black px-1.5 py-0.2 rounded uppercase">
-                            {h.status}
-                          </span>
-                        </div>
-                        <p className="text-ink/90 text-[11.5px] leading-relaxed mt-0.5">
-                          <strong className="text-warn">Reason for Holiday:</strong> {h.reason}
-                        </p>
+            <div className="p-3.5 rounded-xl border border-dashed border-line bg-surface/50 flex flex-col gap-3">
+              <div className="flex items-center justify-between text-[12px] pb-2 border-b border-line/40">
+                <span className="font-bold text-ink">
+                  Schedule for: <span className="text-accent font-mono">{selectedDay}</span>
+                </span>
+                <span className="text-muted font-mono">
+                  {dayMeetings.length} meeting{dayMeetings.length !== 1 ? 's' : ''}
+                </span>
+              </div>
+              {dayMeetings.length === 0 ? (
+                <p className="text-[12px] text-muted italic">No team meetings scheduled on this day.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {dayMeetings.map((meeting) => (
+                    <div
+                      key={meeting.id}
+                      onClick={() => setSelectedMeeting(meeting)}
+                      className="p-2.5 rounded-lg bg-surface2/60 border border-line hover:border-accent cursor-pointer transition-all flex items-center justify-between gap-3 text-[12px]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-2 h-2 rounded-full bg-accent shrink-0" />
+                        <span className="font-semibold text-ink truncate">{meeting.title}</span>
+                        <Tag>{meeting.type}</Tag>
                       </div>
-                    );
-                  })()}
-
-                  {/* Department Events on this day */}
-                  {dayEvents.length > 0 && (
-                    <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-info/10 border border-info/30 text-[12px]">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-info font-mono">
-                        🏢 Department Events ({dayEvents.length})
+                      <span className="font-mono text-muted shrink-0">
+                        {meeting.startTime} – {meeting.endTime} IST
                       </span>
-                      {dayEvents.map((evt, eIdx) => (
-                        <div key={eIdx} className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-ink">{evt.title}</span>
-                          <span className="text-[11px] font-mono text-muted">{evt.time}</span>
-                        </div>
-                      ))}
                     </div>
-                  )}
-
-                  {/* Team Leaves on this day */}
-                  {(dayApprovedLeaves.length > 0 || dayPendingLeaves.length > 0) && (
-                    <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-accent2/10 border border-accent2/30 text-[12px]">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-accent2 font-mono">
-                        🌴 Team Leaves Active ({dayApprovedLeaves.length + dayPendingLeaves.length})
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {dayApprovedLeaves.map((name, lIdx) => (
-                          <span key={`l-${lIdx}`} className="px-2 py-0.5 rounded bg-surface2 text-ink border border-line text-[11px]">
-                            {name}
-                          </span>
-                        ))}
-                        {dayPendingLeaves.map((name, lIdx) => (
-                          <span key={`p-${lIdx}`} className="px-2 py-0.5 rounded bg-warn/10 text-warn border border-warn/30 text-[11px]">
-                            {name} (Pending)
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Shift Rota & Schedules on this day */}
-                  {daySchedules.length > 0 && (
-                    <div className="flex items-center justify-between p-2 rounded-lg bg-surface2/40 border border-line text-[11.5px]">
-                      <span className="font-semibold text-ink">{daySchedules[0].shift}</span>
-                      {daySchedules[0].onCall && (
-                        <span className="text-good font-mono font-medium">On-Call: {daySchedules[0].onCall}</span>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Meetings List */}
-                  {dayMeetings.length === 0 ? (
-                    <p className="text-[12px] text-muted italic">
-                      No team meetings scheduled on this day.
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      {dayMeetings.map((m) => (
-                        <div
-                          key={m.id}
-                          onClick={() => setSelectedMeeting(m)}
-                          className="p-2.5 rounded-lg bg-surface2/60 border border-line hover:border-accent cursor-pointer transition-all flex items-center justify-between gap-3 text-[12px]"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-2 h-2 rounded-full bg-accent shrink-0" />
-                            <span className="font-semibold text-ink truncate">{m.title}</span>
-                            <Tag variant="default">{m.type}</Tag>
-                          </div>
-                          <span className="font-mono text-muted shrink-0">{m.startTime} – {m.endTime}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  ))}
                 </div>
-              );
-            })()}
+              )}
+            </div>
           </div>
         </Card>
 
@@ -589,13 +582,13 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
                         <h4 className="font-bold text-[13.5px] text-ink truncate">
                           {m.title}
                         </h4>
-                        <Tag variant="default">{m.type}</Tag>
+                        <Tag>{m.type}</Tag>
                       </div>
 
                       <div className="flex items-center gap-3 mt-1 text-[11.5px] text-muted">
                         <span className="flex items-center gap-1 font-mono">
                           <Clock size={12} />
-                          {m.dateFormatted} · {m.startTime} – {m.endTime}
+                          {m.dateFormatted} · {m.startTime} – {m.endTime} IST
                         </span>
                         <span className="flex items-center gap-1 truncate">
                           <MapPin size={12} />
@@ -610,6 +603,12 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
                           {m.attendees.filter((a) => a.rsvp === 'Pending').length} Pending
                         </span>
                       </div>
+                      <div className="mt-2 text-[11px] text-muted truncate">
+                        Scheduled by {m.organizerName} · Recurrence: {m.recurrence} · Status: {m.status}
+                      </div>
+                      {m.agenda && (
+                        <p className="mt-1 text-[11.5px] text-ink/80 line-clamp-2">{m.agenda}</p>
+                      )}
                     </div>
                   </div>
 
@@ -685,7 +684,10 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
               id="meet-title"
               type="text"
               value={scheduleForm.title}
-              onChange={(e) => setScheduleForm({ ...scheduleForm, title: e.target.value })}
+              onChange={(e) => {
+                setScheduleForm({ ...scheduleForm, title: e.target.value });
+                setScheduleError('');
+              }}
               placeholder="e.g. Sprint 44 Architecture Sync"
               className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line focus:border-accent outline-none"
             />
@@ -696,7 +698,10 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
               <Select
                 id="meet-type"
                 value={scheduleForm.type}
-                onChange={(e) => setScheduleForm({ ...scheduleForm, type: e.target.value })}
+                onChange={(e) => {
+                  setScheduleForm({ ...scheduleForm, type: e.target.value });
+                  setScheduleError('');
+                }}
                 options={meetingTypes}
               />
             </FormField>
@@ -704,51 +709,82 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
               <Select
                 id="meet-rec"
                 value={scheduleForm.recurrence}
-                onChange={(e) => setScheduleForm({ ...scheduleForm, recurrence: e.target.value })}
+                onChange={(e) => {
+                  setScheduleForm({ ...scheduleForm, recurrence: e.target.value });
+                  setScheduleError('');
+                }}
                 options={['None', 'Weekly', 'Fortnightly', 'Monthly']}
               />
             </FormField>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <FormField label="Date" id="meet-date">
+            <FormField label="Date (IST)" id="meet-date" required>
               <input
                 id="meet-date"
-                type="text"
+                type="date"
                 value={scheduleForm.date}
                 onChange={(e) => {
                   setScheduleForm({ ...scheduleForm, date: e.target.value });
                   setScheduleConflict(null);
+                  setScheduleError('');
                 }}
+                min={getTodayInIst()}
+                required
+                style={{ colorScheme: 'dark' }}
                 className="w-full bg-surface2 text-ink text-[12.5px] px-3 py-2 rounded-xl border border-line font-mono"
               />
             </FormField>
-            <FormField label="Start Time (IST)" id="meet-start">
+            <FormField label="Start Time (IST)" id="meet-start" required>
               <input
                 id="meet-start"
-                type="text"
+                type="time"
                 value={scheduleForm.startTime}
-                onChange={(e) => setScheduleForm({ ...scheduleForm, startTime: e.target.value })}
+                onChange={(e) => {
+                  setScheduleForm({ ...scheduleForm, startTime: e.target.value });
+                  setScheduleError('');
+                }}
+                required
+                style={{ colorScheme: 'dark' }}
                 className="w-full bg-surface2 text-ink text-[12.5px] px-3 py-2 rounded-xl border border-line font-mono"
               />
             </FormField>
-            <FormField label="End Time (IST)" id="meet-end">
+            <FormField label="End Time (IST)" id="meet-end" required>
               <input
                 id="meet-end"
-                type="text"
+                type="time"
                 value={scheduleForm.endTime}
-                onChange={(e) => setScheduleForm({ ...scheduleForm, endTime: e.target.value })}
+                onChange={(e) => {
+                  setScheduleForm({ ...scheduleForm, endTime: e.target.value });
+                  setScheduleError('');
+                }}
+                required
+                style={{ colorScheme: 'dark' }}
                 className="w-full bg-surface2 text-ink text-[12.5px] px-3 py-2 rounded-xl border border-line font-mono"
               />
             </FormField>
           </div>
 
-          <FormField label="Location or Video Link" id="meet-loc">
+          <div className="p-3 rounded-xl bg-surface2/50 border border-line text-[12px] text-muted">
+            {isLoadingEmployees
+              ? 'Loading active employees in your authorized scope...'
+              : employeeLoadError || `${meetingEmployees.length} active employees in your authorized scope will be invited.`}
+          </div>
+          {scheduleError && (
+            <div role="alert" className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-[12px]">
+              {scheduleError}
+            </div>
+          )}
+
+          <FormField label="Location or Video Link" id="meet-loc" required>
             <input
               id="meet-loc"
               type="text"
               value={scheduleForm.location}
-              onChange={(e) => setScheduleForm({ ...scheduleForm, location: e.target.value })}
+              onChange={(e) => {
+                setScheduleForm({ ...scheduleForm, location: e.target.value });
+                setScheduleError('');
+              }}
               className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line"
             />
           </FormField>
@@ -767,6 +803,7 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
             <button
               type="button"
               onClick={() => setIsScheduleOpen(false)}
+              disabled={isScheduling}
               className="px-3.5 py-2 rounded-xl bg-surface2 text-muted border border-line text-[12.5px] font-semibold"
             >
               Cancel
@@ -774,9 +811,10 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
             <button
               type="button"
               onClick={handleScheduleSubmit}
-              className="px-4 py-2 rounded-xl bg-accent text-on-accent text-[12.5px] font-bold shadow-sm hover:opacity-90"
+              disabled={isScheduling || isLoadingEmployees || Boolean(employeeLoadError) || !meetingEmployees.length}
+              className="px-4 py-2 rounded-xl bg-accent text-on-accent text-[12.5px] font-bold shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Confirm Schedule
+              {isScheduling ? 'Scheduling...' : 'Confirm Schedule'}
             </button>
           </div>
         </div>
@@ -792,12 +830,23 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
         {selectedMeeting && (
           <div className="flex flex-col gap-4 text-[13px]">
             <div className="p-3.5 rounded-xl bg-surface2/60 border border-line flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                <Tag variant="default">{selectedMeeting.type}</Tag>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Tag>{selectedMeeting.type}</Tag>
+                <Tag color={selectedMeeting.status === 'Cancelled' ? 'bad' : 'default'}>
+                  {selectedMeeting.status}
+                </Tag>
                 <span className="font-mono text-accent font-bold">
-                  {selectedMeeting.startTime} – {selectedMeeting.endTime}
+                  {selectedMeeting.dateFormatted} · {selectedMeeting.startTime} – {selectedMeeting.endTime} IST
                 </span>
               </div>
+              <p className="text-[12px] text-muted">
+                Scheduled by {selectedMeeting.organizerName} · Recurrence: {selectedMeeting.recurrence}
+              </p>
+              {(selectedMeeting.location || selectedMeeting.link) && (
+                <p className="text-[12px] text-muted break-all">
+                  {selectedMeeting.location || selectedMeeting.link}
+                </p>
+              )}
               <p className="text-ink/90 leading-relaxed mt-1">
                 {selectedMeeting.agenda || 'Regular team engineering sync.'}
               </p>
@@ -927,7 +976,7 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
             <div className="p-3.5 rounded-xl bg-surface2/60 border border-line flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-ink text-[13px]">{rescheduleTarget.title}</span>
-                <Tag variant="default">{rescheduleTarget.type}</Tag>
+                <Tag>{rescheduleTarget.type}</Tag>
               </div>
               <div className="flex items-center gap-2 text-[11.5px] text-muted font-mono">
                 <CalendarIcon size={12} className="text-accent" />
@@ -959,8 +1008,7 @@ export default function Meetings({ employees = [], onTriggerToast, onNavigate })
                     setRescheduleForm({ ...rescheduleForm, date: e.target.value });
                     setRescheduleConflict(null);
                   }}
-                  min="2026-11-01"
-                  max="2026-11-30"
+                  min={getTodayInIst()}
                   className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line focus:border-accent outline-none font-mono"
                 />
               </FormField>

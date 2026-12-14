@@ -245,8 +245,8 @@ export default function MyPayslips({ onTriggerToast }) {
   const currentSlip = payslipHistory.find((p) => p.month === selectedMonth) || payslipHistory[0] || null;
   if (!currentSlip) {
     return (
-      <div className="flex flex-col gap-5 w-full">
-        <Card title="My Payslips & Compensation" subtitle="Official salary statements and tax compliance">
+      <div className="flex flex-col gap-3 w-full">
+        <Card>
           <div className="p-8 text-center text-muted text-sm">
             No payslips available in database yet.
           </div>
@@ -279,15 +279,8 @@ export default function MyPayslips({ onTriggerToast }) {
   };
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-[12.5px] text-muted">
-            Official Technomold salary statements, statutory deductions, and tax compliance
-          </p>
-        </div>
-
+    <div className="flex flex-col gap-3 w-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
         {/* Action Downloads Toolbar */}
         <div className="flex items-center gap-2 flex-wrap">
           <button

@@ -496,14 +496,7 @@ export default function Announcements({ employees = [], onTriggerToast }) {
   const filteredAnnouncements = announcements.filter((a) => a.status === activeTab);
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Subtitle Strip */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-[12.5px] text-muted">
-          Team-wide broadcasts, release freezes, holiday notices and acknowledgment tracking
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-3 w-full">
       {/* Grid: 2 equal columns, widgets announce-new and announce-list */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Widget: announce-new (spans 2) - Composer Card */}

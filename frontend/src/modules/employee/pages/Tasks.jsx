@@ -33,26 +33,51 @@ import { formatDate } from '../utils/format.js';
 const STATUS_COLUMNS = ['To do', 'In progress', 'In review', 'Done'];
 
 function getAssignedByName(task) {
-  if (task?.assignedBy && typeof task.assignedBy === 'object') {
-    return task.assignedBy.name || 'Manager';
-  }
-  return task?.assignedByName || (typeof task?.assignedBy === 'string' ? task.assignedBy : '') || 'Manager';
+  if (typeof task?.assignedBy === 'string') return task.assignedBy;
+  return task?.assignedBy?.name || task?.assignedByName || 'Manager';
+}
+
+function getTaskDate(value) {
+  if (!value) return null;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  const date = dateOnly
+    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+    : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function getDueNote(task) {
-  if (typeof task?.dueNote === 'string' && task.dueNote.trim()) {
-    return task.dueNote;
-  }
-  if (task?.dueDate) {
-    return `Due ${String(task.dueDate).slice(0, 10)}`;
-  }
-  return 'No deadline';
+  if (typeof task?.dueNote === 'string' && task.dueNote.trim()) return task.dueNote;
+  return task?.dueDate ? `Due ${String(task.dueDate).slice(0, 10)}` : 'No deadline';
+}
+
+function isTaskOverdue(task) {
+  if (!task?.dueDate || String(task.status || '').toLowerCase() === 'done') return false;
+  const dueDate = getTaskDate(task.dueDate);
+  if (!dueDate) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  dueDate.setHours(0, 0, 0, 0);
+  return dueDate < today;
+}
+
+function isDueThisWeek(task) {
+  const dueDate = getTaskDate(task?.dueDate);
+  if (!dueDate) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  dueDate.setHours(0, 0, 0, 0);
+  const endOfWeek = new Date(today);
+  endOfWeek.setDate(endOfWeek.getDate() + 6);
+  return dueDate >= today && dueDate <= endOfWeek;
 }
 
 export function Tasks() {
   const { showToast } = useToast();
 
   const [tasks, setTasks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -73,8 +98,20 @@ export function Tasks() {
   const [extReason, setExtReason] = useState('');
 
   const loadTasks = async () => {
-    const list = await taskService.getTasks();
-    setTasks(list);
+    try {
+      const list = await taskService.getTasks();
+      if (!Array.isArray(list)) throw new Error('The task service returned an invalid response.');
+      setTasks(list);
+      setLoadError('');
+      return true;
+    } catch (error) {
+      const message = error?.message || 'Could not load your tasks.';
+      setLoadError(message);
+      showToast(message);
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -95,7 +132,12 @@ export function Tasks() {
       await loadTasks();
 
       if (selectedTask?.id === taskId) {
-        setSelectedTask(prev => prev ? { ...prev, status: res.newStatus, waitingForManager: res.waitingForManager } : null);
+        setSelectedTask(prev => prev ? {
+          ...prev,
+          status: res.newStatus,
+          waitingForManager: res.waitingForManager,
+          progress: res.progress,
+        } : null);
       }
 
       showToast(
@@ -117,88 +159,106 @@ export function Tasks() {
   };
 
   const handleProgressChange = async (taskId, val) => {
-    setProgressVal(val);
-    await taskService.updateProgress(taskId, val);
-    await loadTasks();
-    if (selectedTask?.id === taskId) {
-      setSelectedTask(prev => prev ? { ...prev, progress: val } : null);
+    try {
+      await taskService.updateProgress(taskId, val);
+      setProgressVal(val);
+      await loadTasks();
+      if (selectedTask?.id === taskId) {
+        setSelectedTask(prev => prev ? { ...prev, progress: val } : null);
+      }
+    } catch (error) {
+      showToast(error?.message || 'Failed to update task progress.');
     }
   };
 
   const handleToggleChecklist = async (taskId, itemIdx) => {
-    await taskService.toggleChecklistItem(taskId, itemIdx);
-    await loadTasks();
-    if (selectedTask?.id === taskId) {
-      const updatedChecklist = [...selectedTask.checklist];
-      updatedChecklist[itemIdx].done = !updatedChecklist[itemIdx].done;
-      setSelectedTask(prev => prev ? { ...prev, checklist: updatedChecklist } : null);
+    try {
+      await taskService.toggleChecklistItem(taskId, itemIdx);
+      await loadTasks();
+      if (selectedTask?.id === taskId) {
+        const updatedChecklist = [...selectedTask.checklist];
+        updatedChecklist[itemIdx].done = !updatedChecklist[itemIdx].done;
+        setSelectedTask(prev => prev ? { ...prev, checklist: updatedChecklist } : null);
+      }
+    } catch (error) {
+      showToast(error?.message || 'Failed to update checklist.');
     }
   };
 
   const handleAddComment = async (e) => {
     e.preventDefault();
     if (!commentText.trim() || !selectedTask) return;
-    const added = await taskService.addComment(selectedTask.id, commentText);
-    await loadTasks();
-    setSelectedTask(prev => prev ? { ...prev, comments: [...(prev.comments || []), added] } : null);
-    setCommentText('');
-    showToast('Comment added');
+    try {
+      const added = await taskService.addComment(selectedTask.id, commentText);
+      await loadTasks();
+      setSelectedTask(prev => prev ? { ...prev, comments: [...(prev.comments || []), added] } : null);
+      setCommentText('');
+      showToast('Comment added');
+    } catch (error) {
+      showToast(error?.message || 'Failed to add comment.');
+    }
   };
 
   const handleLogTime = async (e) => {
     e.preventDefault();
     if (!logHours || !selectedTask) return;
-    const added = await taskService.logTime(selectedTask.id, logHours, logNote);
-    await loadTasks();
-    setSelectedTask(prev => prev ? { ...prev, timeLogs: [added, ...(prev.timeLogs || [])] } : null);
-    setLogHours('');
-    setLogNote('');
-    showToast(`Logged ${logHours}h on ${selectedTask.id}`);
+    try {
+      const added = await taskService.logTime(selectedTask.id, logHours, logNote);
+      await loadTasks();
+      setSelectedTask(prev => prev ? { ...prev, timeLogs: [added, ...(prev.timeLogs || [])] } : null);
+      setLogHours('');
+      setLogNote('');
+      showToast(`Logged ${logHours}h on ${selectedTask.id}`);
+    } catch (error) {
+      showToast(error?.message || 'Failed to log task time.');
+    }
   };
 
   const handleRequestExtension = async (e) => {
     e.preventDefault();
     if (!selectedTask) return;
-    await taskService.requestExtension(selectedTask.id, extDate, extReason);
-    await loadTasks();
-    setExtDrawerOpen(false);
-    setExtReason('');
-    showToast('Deadline extension request sent to Priya Nair');
+    try {
+      await taskService.requestExtension(selectedTask.id, extDate, extReason);
+      await loadTasks();
+      setExtDrawerOpen(false);
+      setExtReason('');
+      showToast('Deadline extension request sent to the manager.');
+    } catch (error) {
+      showToast(error?.message || 'Failed to request a deadline extension.');
+    }
   };
 
   // Filter tasks
   const filteredTasks = tasks.filter(t => {
-    const title = (t.title || '').toLowerCase();
-    const status = (t.status || '').toLowerCase();
-    const priority = (t.priority || '').toLowerCase();
-    const dueNote = getDueNote(t).toLowerCase();
-    if (searchQuery && !title.includes(searchQuery.toLowerCase())) return false;
-    if (statusFilter !== 'All' && status !== statusFilter.toLowerCase()) return false;
-    if (priorityFilter !== 'All' && priority !== priorityFilter.toLowerCase()) return false;
-    if (dueThisWeekOnly && !dueNote.includes('today') && !dueNote.includes('tomorrow') && !dueNote.includes('week')) return false;
+    if (searchQuery && !String(t.title || '').toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    if (statusFilter !== 'All' && String(t.status || '').toLowerCase() !== statusFilter.toLowerCase()) return false;
+    if (priorityFilter !== 'All' && String(t.priority || '').toLowerCase() !== priorityFilter.toLowerCase()) return false;
+    if (dueThisWeekOnly && !isDueThisWeek(t)) return false;
     return true;
   });
-
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const inProgressCount = tasks.filter(t => String(t.status || '').toLowerCase() === 'in progress').length;
-  const inReviewCount = tasks.filter(t => String(t.status || '').toLowerCase() === 'in review').length;
-  const doneCount = tasks.filter(t => String(t.status || '').toLowerCase() === 'done').length;
-  const overdueCount = tasks.filter(t => {
-    const st = String(t.status || '').toLowerCase();
-    if (st === 'done') return false;
-    if (String(t.dueNote || '').toLowerCase().includes('overdue')) return true;
-    return Boolean(t.dueDate && String(t.dueDate).slice(0, 10) < todayIso);
-  }).length;
+  const inProgressCount = tasks.filter((task) => String(task.status || '').toLowerCase() === 'in progress').length;
+  const inReviewCount = tasks.filter((task) => String(task.status || '').toLowerCase() === 'in review').length;
+  const overdueCount = tasks.filter(isTaskOverdue).length;
+  const completedCount = tasks.filter((task) => String(task.status || '').toLowerCase() === 'done').length;
 
   return (
     <div className="space-y-6">
+      {loadError && tasks.length > 0 && (
+        <div role="alert" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-tpl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink">
+          <span>{loadError}</span>
+          <button type="button" onClick={loadTasks} className="text-accent font-semibold hover:underline">
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* 1. TASKSUM TILES (Section 14) */}
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-[var(--gap)]">
-        <KpiTile label="Assigned Tasks" value={String(tasks.length)} delta="Total" subtext="active queue" icon={CheckSquare} />
-        <KpiTile label="In Progress" value={String(inProgressCount)} delta="Active now" isPositive={true} subtext="sprint focus" icon={Clock} />
-        <KpiTile label="In Review" value={String(inReviewCount)} delta="Manager review" subtext="awaiting check" icon={User} />
-        <KpiTile label="Overdue" value={String(overdueCount)} delta="Action required" isPositive={false} subtext="deadline passed" icon={AlertCircle} />
-        <KpiTile label="Completed" value={String(doneCount)} delta="This week" isPositive={true} subtext="great velocity" icon={CheckCircle2} />
+        <KpiTile label="Assigned Tasks" value={tasks.length} delta="Total" subtext="assigned to you" icon={CheckSquare} />
+        <KpiTile label="In Progress" value={inProgressCount} delta="Active now" isPositive={true} subtext="currently active" icon={Clock} />
+        <KpiTile label="In Review" value={inReviewCount} delta="Manager review" subtext="awaiting review" icon={User} />
+        <KpiTile label="Overdue" value={overdueCount} delta="Action required" isPositive={false} subtext="past due date" icon={AlertCircle} />
+        <KpiTile label="Completed" value={completedCount} delta="Total" isPositive={true} subtext="marked complete" icon={CheckCircle2} />
       </div>
 
       {/* 2. FILTER & VIEW BAR */}
@@ -274,7 +334,32 @@ export function Tasks() {
       </div>
 
       {/* 3. BOARD OR LIST VIEW */}
-      {viewMode === 'board' ? (
+      {isLoading ? (
+        <div role="status" className="glass-card min-h-48 flex items-center justify-center text-sm text-muted">
+          Loading your tasks...
+        </div>
+      ) : loadError && !tasks.length ? (
+        <div role="alert" className="glass-card min-h-48 flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
+          <AlertCircle className="w-8 h-8 text-warn" strokeWidth={1.5} />
+          <h3 className="font-display font-bold text-ink">Tasks are unavailable</h3>
+          <p className="max-w-md text-sm text-muted">{loadError}</p>
+          <button type="button" onClick={loadTasks} className="text-accent font-semibold hover:underline">
+            Retry
+          </button>
+        </div>
+      ) : filteredTasks.length === 0 ? (
+        <div className="glass-card min-h-48 flex flex-col items-center justify-center gap-2 px-5 py-10 text-center">
+          <CheckSquare className="w-8 h-8 text-muted/60" strokeWidth={1.5} />
+          <h3 className="font-display font-bold text-ink">
+            {tasks.length ? 'No tasks match these filters' : 'No tasks assigned yet'}
+          </h3>
+          <p className="max-w-md text-sm text-muted">
+            {tasks.length
+              ? 'Try changing your search or filters.'
+              : 'Tasks assigned to you by your manager will appear here.'}
+          </p>
+        </div>
+      ) : viewMode === 'board' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
           {STATUS_COLUMNS.map((col) => {
             const colTasks = filteredTasks.filter(t => t.status === col);
@@ -322,13 +407,7 @@ export function Tasks() {
 
                       <div className="space-y-1">
                         <div className="flex justify-between text-[11px] text-muted">
-                          <span
-                            className={
-                              getDueNote(task).toLowerCase().includes('today') || getDueNote(task).toLowerCase().includes('tomorrow')
-                                ? 'text-warn font-semibold'
-                                : ''
-                            }
-                          >
+                          <span className={isTaskOverdue(task) || /due today|due tomorrow/i.test(getDueNote(task)) ? 'text-warn font-semibold' : ''}>
                             {getDueNote(task)}
                           </span>
                           <span className="font-mono">{task.progress ?? 0}%</span>
@@ -402,8 +481,8 @@ export function Tasks() {
                 key: 'dueDate',
                 render: (date, row) => (
                   <div className="text-xs">
-                    <span className="text-ink font-mono block">{formatDate(date)}</span>
-                    <span className={getDueNote(row).toLowerCase().includes('today') ? 'text-warn font-semibold' : 'text-muted'}>
+                    <span className="text-ink font-mono block">{date ? formatDate(date) : 'No due date'}</span>
+                    <span className={isTaskOverdue(row) || /due today|due tomorrow/i.test(getDueNote(row)) ? 'text-warn font-semibold' : 'text-muted'}>
                       {getDueNote(row)}
                     </span>
                   </div>
@@ -467,7 +546,22 @@ export function Tasks() {
 
             {/* Description */}
             <div className="p-3.5 rounded-tpl bg-surface2/30 border border-line text-muted leading-relaxed">
-              {selectedTask.description}
+              {selectedTask.description || 'No description provided.'}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-tpl bg-surface2/30 border border-line p-3">
+                <span className="block text-[11px] uppercase tracking-wide text-muted">Start Date</span>
+                <span className="mt-1 block text-ink">{selectedTask.startDate ? formatDate(selectedTask.startDate) : 'Not specified'}</span>
+              </div>
+              <div className="rounded-tpl bg-surface2/30 border border-line p-3">
+                <span className="block text-[11px] uppercase tracking-wide text-muted">Due Date</span>
+                <span className="mt-1 block text-ink">{selectedTask.dueDate ? formatDate(selectedTask.dueDate) : 'No due date'}</span>
+              </div>
+              <div className="sm:col-span-2 rounded-tpl bg-surface2/30 border border-line p-3">
+                <span className="block text-[11px] uppercase tracking-wide text-muted">Linked OKR / Goal</span>
+                <span className="mt-1 block text-ink">{selectedTask.linkedGoal || 'No linked goal'}</span>
+              </div>
             </div>
 
             {/* Progress Slider (0–100) */}

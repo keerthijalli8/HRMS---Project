@@ -106,14 +106,9 @@ export default function Documents({ employees = [], onTriggerToast }) {
   };
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Controls Strip with Subtitle and Person Select */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-[12.5px] text-muted">
-          Role certifications, compliance dossiers, employee files, and permissioned audit access
-        </p>
-
-        <div className="ml-auto flex items-center gap-3 flex-wrap">
+    <div className="flex flex-col gap-3 w-full">
+      <div className="flex items-center justify-end flex-wrap gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -395,7 +390,7 @@ export default function Documents({ employees = [], onTriggerToast }) {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#06141c] border border-line min-h-[220px] font-mono text-[12px] text-ink/90 whitespace-pre-wrap leading-relaxed">
+            <div className="p-4 rounded-xl bg-surface2 border border-line min-h-[220px] font-mono text-[12px] text-ink whitespace-pre-wrap leading-relaxed">
               {previewDoc.previewContent || 'Preview rendered in encrypted viewer.'}
             </div>
 

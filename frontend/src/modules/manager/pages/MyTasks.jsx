@@ -239,15 +239,8 @@ export default function MyTasks({ onTriggerToast }) {
   const criticalTasks = tasks.filter((t) => !t.done && (t.priority === 'Critical' || t.priority === 'High')).length;
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-[12.5px] text-muted">
-            Personal deliverables, leadership responsibilities, engineering RFC reviews, and 1:1 coaching action items
-          </p>
-        </div>
-
+    <div className="flex flex-col gap-3 w-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
         <button
           type="button"
           onClick={() => setIsNewTaskDrawerOpen(true)}
@@ -443,7 +436,6 @@ export default function MyTasks({ onTriggerToast }) {
         isOpen={isNewTaskDrawerOpen}
         onClose={() => setIsNewTaskDrawerOpen(false)}
         title="Create Personal Task"
-        subtitle="Add a new action item to your personal checklist"
         width="460px"
       >
         <form onSubmit={handleCreateTaskSubmit} className="flex flex-col gap-4 text-[13px]">

@@ -325,7 +325,7 @@ export default function LeaveRequests({
             <span
               className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
                 activeView === 'team'
-                  ? 'bg-black/20 text-on-accent'
+                  ? 'bg-accent/25 text-ink'
                   : 'bg-warn/15 text-warn border border-warn/30'
               }`}
             >
@@ -348,7 +348,7 @@ export default function LeaveRequests({
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
                   activeView === 'manager'
-                    ? 'bg-black/20 text-on-accent'
+                    ? 'bg-accent/25 text-ink'
                     : 'bg-warn text-black'
                 }`}
               >
@@ -401,7 +401,6 @@ export default function LeaveRequests({
           <Card
             dataW="leaveq"
             title="Leave requests queue"
-            subtitle="Manage leaves across HRs, Team Leads & Employees"
             headerAction={
               <Tabs
                 tabs={queueTabs}
@@ -625,7 +624,7 @@ export default function LeaveRequests({
       {/* VIEW B: MANAGER PERSONAL LEAVE (ADMIN APPROVAL WORKFLOW)       */}
       {/* ============================================================== */}
       {activeView === 'manager' && (
-        <div className="flex flex-col gap-5 w-full">
+        <div className="flex flex-col gap-3 w-full">
           {/* Manager & Admin Hierarchy Info Header */}
           <div className="p-4 rounded-xl bg-surface2/60 border border-line flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -681,7 +680,6 @@ export default function LeaveRequests({
           {/* Manager Leave Applications Queue */}
           <Card
             title="My Leave Requests (Admin Approval Status)"
-            subtitle="Track your submitted leaves and review Admin approval decisions"
             action={
               <div className="flex items-center gap-1 bg-surface2 rounded-lg p-0.5 border border-line text-[11px] font-semibold">
                 {[
@@ -877,7 +875,6 @@ export default function LeaveRequests({
         <Card
           dataW="leavecal"
           title="Team Calendar: Department Events, Leaves & Schedules"
-          subtitle="Integrated visibility into company events, approved/pending leaves, and shift rotas"
         >
           <Calendar days={calendarDays} selectedDay={6} />
 

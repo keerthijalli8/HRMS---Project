@@ -392,15 +392,9 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
   ];
 
   return (
-    <div className="flex flex-col gap-5 w-full">
+    <div className="flex flex-col gap-3 w-full">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-[12.5px] text-muted">
-            Personal attendance punches, working hours, leave balances, and Admin approval workflow
-          </p>
-        </div>
-
+      <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
         <button
           type="button"
           onClick={() => setIsApplyDrawerOpen(true)}
@@ -531,7 +525,6 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
       {/* Manager Personal Leave Applications Queue (Admin Routed) */}
       <Card
         title="My Leave Requests (Admin Approval Status)"
-        subtitle="Track your submitted leaves and review decisions from Vikram Malhotra (VP Eng & HR Admin)"
         action={
           <div className="flex items-center gap-1 bg-surface2 rounded-lg p-0.5 border border-line text-[11px] font-semibold">
             {[
@@ -644,7 +637,6 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
         <Card
           id="personal-monthly-history"
           title={`Personal Attendance Monthly History · ${selectedMonth.label}`}
-          subtitle="Complete daily punch records, shift compliance, working duration, and holiday reasons"
           headerAction={
             <div className="flex items-center gap-2 flex-wrap">
               {/* Month Selector */}

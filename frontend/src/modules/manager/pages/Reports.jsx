@@ -63,7 +63,6 @@ export default function Reports({
         <Card
           dataW="rep-att"
           title="Attendance & leave analytics"
-          subtitle="Monthly consistency, weekday delay distribution, and leave utilization"
           headerAction={
             <div className="flex items-center gap-2">
               <Tabs
@@ -190,7 +189,6 @@ export default function Reports({
         <Card
           dataW="rep-perf"
           title="Performance analytics & schedules"
-          subtitle="Sprint velocity throughput, rating distributions, and automated reports"
         >
           {/* Goal completion by team member */}
           <div className="flex flex-col gap-2">

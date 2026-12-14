@@ -687,6 +687,33 @@ def get_leave_accessible_employee_ids(
     return list(db.scalars(stmt).all())
 
 
+def get_task_team_employee_ids(db: Session, user: CurrentUser) -> list[str]:
+    """Return employees in the active departments explicitly managed by this user."""
+    role = (user.role or "").strip().upper()
+    if role not in {"MANAGER", "TEAM_LEAD"}:
+        return []
+
+    tenant_id = require_verified_tenant_context(db, user)
+    stmt = (
+        select(Employee.id)
+        .join(Organization, Employee.organization_id == Organization.id)
+        .join(TenantRecord, Organization.tenant_id == TenantRecord.id)
+        .join(
+            Department,
+            func.lower(func.trim(Department.name))
+            == func.lower(func.trim(Employee.department)),
+        )
+        .where(
+            Organization.tenant_id == tenant_id,
+            Department.manager_id == user.employee_id,
+            func.lower(func.trim(Department.status)) == "active",
+            func.lower(func.trim(Organization.status)) == "active",
+            func.lower(func.trim(TenantRecord.status)) == "active",
+        )
+    )
+    return list(db.scalars(stmt).all())
+
+
 _READ_ONLY_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 

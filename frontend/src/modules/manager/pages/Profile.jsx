@@ -371,14 +371,7 @@ export default function Profile({ onTriggerToast, onNavigate }) {
   });
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Subtitle Strip */}
-      <div>
-        <p className="text-[12.5px] text-muted">
-          Manager identity, contact details, organizational records, and career credentials
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-3 w-full">
       {/* 4.1 Profile Header Card (phead, spans 2) */}
       <ProfileHeader
         profile={user}
@@ -421,7 +414,6 @@ export default function Profile({ onTriggerToast, onNavigate }) {
           <Card
             id="ppersonal"
             title="Personal & Residential Details"
-            subtitle="Editable contact and emergency records for communication"
             className="col-span-1 md:col-span-2"
           >
             <div className="flex flex-col gap-6">
@@ -724,7 +716,6 @@ export default function Profile({ onTriggerToast, onNavigate }) {
           <Card
             id="pwork"
             title="Organizational & Employment Records"
-            subtitle="Verified employment information managed centrally by HR"
             className="col-span-1 md:col-span-2"
             action={
               <button
@@ -854,7 +845,6 @@ export default function Profile({ onTriggerToast, onNavigate }) {
         <div className="flex flex-col gap-4">
           <Card
             title="My Tasks & Action Items (Personal as Manager)"
-            subtitle="Personal sprint goals, engineering RFC reviews, and leadership responsibilities"
             action={
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-mono font-bold bg-accent/15 text-accent px-2.5 py-1 rounded-full border border-accent/30">
@@ -1116,7 +1106,6 @@ export default function Profile({ onTriggerToast, onNavigate }) {
         <div className="flex flex-col gap-4">
           <Card
             title="My Personal Leave & Attendance Portal"
-            subtitle="Live punch tracking, personal leave balances, and Admin approval routing"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Card 1: Attendance Punch & Working Hours */}
@@ -1179,7 +1168,6 @@ export default function Profile({ onTriggerToast, onNavigate }) {
           <Card
             id="pteam"
             title="Team & Reporting Structure"
-            subtitle="Organizational reporting hierarchy and engineering role composition"
             className="col-span-1 md:col-span-2"
             action={
               <button
@@ -1272,7 +1260,6 @@ export default function Profile({ onTriggerToast, onNavigate }) {
           <Card
             id="pskills"
             title="Professional Skills & Certifications"
-            subtitle="Verified credentials, competencies, and language proficiencies"
             className="col-span-1 md:col-span-2"
             action={
               <button
@@ -1419,7 +1406,6 @@ export default function Profile({ onTriggerToast, onNavigate }) {
           <Card
             id="pactivity"
             title="Account & Managerial Activity Log"
-            subtitle="Audit trail of security actions, profile edits, and team approvals"
             className="col-span-1 md:col-span-2"
             action={
               <div className="flex items-center gap-1.5 bg-surface2 p-1 rounded-xl border border-line text-[11.5px] font-semibold">

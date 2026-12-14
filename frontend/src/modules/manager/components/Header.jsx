@@ -64,11 +64,11 @@ export default function Header({
 
   return (
     <header
-      className="sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-2 py-1.5 border-b border-line/30 mb-2"
+      className="sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-1.5 py-1 border-b border-line/20 mb-0"
     >
       <div
         aria-hidden="true"
-        style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}
+        style={{ backgroundColor: 'var(--surface)' }}
         className="pointer-events-none absolute inset-0 -z-10 backdrop-blur-xl"
       />
       {/* Main Title & Action Bar (matching Employee Dashboard Header) */}
@@ -105,7 +105,7 @@ export default function Header({
             ref={searchContainerRef}
             style={
               mobileSearchOpen
-                ? { backgroundColor: 'color-mix(in srgb, var(--bg) 96%, transparent)' }
+                ? { backgroundColor: 'var(--surface2)' }
                 : undefined
             }
             className={

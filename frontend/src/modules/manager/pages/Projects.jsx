@@ -7,7 +7,7 @@ import Avatar from '../components/Avatar';
 import Drawer from '../components/Drawer';
 import FormField from '../components/FormField';
 import Textarea from '../components/Textarea';
-import { initialProjects } from '../data/projects';
+import SearchEmployeeSelect from '../components/SearchEmployeeSelect';
 import {
   FolderKanban,
   AlertTriangle,
@@ -27,107 +27,8 @@ import {
   Flag,
 } from 'lucide-react';
 
-// ============================================================
-// DUMMY FALLBACK DATA
-// ============================================================
-
-const DUMMY_PROJECTS = [
-  {
-    id: 'PRJ-01',
-    code: 'HRMS',
-    title: 'HRMS SuperAdmin & Team Lead Portal',
-    pod: 'Frontend Guild',
-    lead: 'Vinay Rayapudi',
-    leadRole: 'Team Lead',
-    priority: 'High',
-    status: 'On Track',
-    health: 'on-track',
-    progress: 78,
-    startDate: '01 Oct 2026',
-    targetDate: '2026-12-30',
-    description: 'End-to-end workforce management system featuring attendance tracking, leave workflows, timesheets, and performance analytics.',
-    teamMembers: [
-      { id: 'EMP001', name: 'Rahul Sharma', avatar: 'RS', role: 'Frontend' },
-      { id: 'EMP002', name: 'Priya Verma', avatar: 'PV', role: 'Backend' }
-    ],
-    milestones: [
-      { id: 'm-1', title: 'Attendance & Biometric Sync', dueDate: '15 Nov 2026', status: 'Completed' },
-      { id: 'm-2', title: '3-Step Leave Approval SLA', dueDate: '28 Nov 2026', status: 'Completed' },
-      { id: 'm-3', title: 'Payroll & Payslip Generation', dueDate: '15 Dec 2026', status: 'In Progress' },
-      { id: 'm-4', title: 'Production Rollout', dueDate: '30 Dec 2026', status: 'Upcoming' }
-    ],
-    blockers: []
-  },
-  {
-    id: 'PRJ-02',
-    code: 'KRE',
-    title: 'Kanakadurga Real Estate Web Platform',
-    pod: 'Platform Pod',
-    lead: 'Priya Verma',
-    leadRole: 'Backend Lead',
-    priority: 'Critical',
-    status: 'At Risk',
-    health: 'at-risk',
-    progress: 55,
-    startDate: '15 Oct 2026',
-    targetDate: '2027-01-15',
-    description: 'Interactive property showcase portal for Amaravati developments with virtual tours, plot availability maps, and lead capture.',
-    teamMembers: [
-      { id: 'EMP002', name: 'Priya Verma', avatar: 'PV', role: 'Lead' },
-      { id: 'EMP003', name: 'Kiran Kumar', avatar: 'KK', role: 'UI/UX' }
-    ],
-    milestones: [
-      { id: 'm-5', title: 'UI/UX Wireframes & Branding', dueDate: '01 Nov 2026', status: 'Completed' },
-      { id: 'm-6', title: 'Interactive Map Pin Integration', dueDate: '05 Dec 2026', status: 'Blocked' },
-      { id: 'm-7', title: 'CRM Lead Webhook Sync', dueDate: '22 Dec 2026', status: 'In Progress' },
-      { id: 'm-8', title: 'Public Beta Launch', dueDate: '15 Jan 2027', status: 'Upcoming' }
-    ],
-    blockers: [
-      {
-        id: 'blk-101',
-        title: 'GIS Parcel Boundary API Rate Limiting',
-        severity: 'High',
-        reportedBy: 'Priya Verma',
-        reportedAt: 'Yesterday',
-        impact: 'Delays interactive plot selection rendering on mobile viewports.',
-        owner: 'Platform Infra Team',
-        status: 'Open'
-      }
-    ]
-  },
-  {
-    id: 'PRJ-03',
-    code: 'GATE',
-    title: 'Zero-Trust VPN & Network Telemetry',
-    pod: 'Core Backend Pod',
-    lead: 'Ananya Reddy',
-    leadRole: 'QA & SecOps Lead',
-    priority: 'Medium',
-    status: 'On Track',
-    health: 'on-track',
-    progress: 92,
-    startDate: '10 Sep 2026',
-    targetDate: '2026-12-10',
-    description: 'Enterprise WireGuard tunnel monitoring and automated SNMP switch health alerting across Hyderabad and Vijayawada offices.',
-    teamMembers: [
-      { id: 'EMP004', name: 'Ananya Reddy', avatar: 'AR', role: 'Lead' }
-    ],
-    milestones: [
-      { id: 'm-9', title: 'FortiGate & Cisco SNMP Polling', dueDate: '20 Oct 2026', status: 'Completed' },
-      { id: 'm-10', title: 'Prometheus Alertmanager Rules', dueDate: '25 Nov 2026', status: 'Completed' },
-      { id: 'm-11', title: 'Final Failover Drill', dueDate: '10 Dec 2026', status: 'In Progress' }
-    ],
-    blockers: []
-  }
-];
-
-export default function Projects({ employees = [], onTriggerToast }) {
-  const [projects, setProjects] = useState(() => {
-    if (hasBackendSession()) return [];
-    return Array.isArray(initialProjects) && initialProjects.length > 0
-      ? initialProjects
-      : DUMMY_PROJECTS;
-  });
+export default function Projects({ onTriggerToast }) {
+  const [projects, setProjects] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'on-track' | 'at-risk' | 'behind'
   const [selectedProject, setSelectedProject] = useState(null);
 
@@ -146,11 +47,50 @@ export default function Projects({ employees = [], onTriggerToast }) {
     title: '',
     code: '',
     pod: 'Frontend Guild',
-    lead: 'Rahul Sharma',
+    leadId: '',
     priority: 'High',
-    targetDate: '2026-12-30',
+    targetDate: '',
     description: '',
   });
+  const [leadEmployees, setLeadEmployees] = useState([]);
+  const [isLoadingLeads, setIsLoadingLeads] = useState(false);
+  const [leadLoadError, setLeadLoadError] = useState('');
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+
+  useEffect(() => {
+    if (!isNewProjectOpen) return undefined;
+    let active = true;
+    setLeadEmployees([]);
+    setLeadLoadError('');
+
+    if (!hasBackendSession()) {
+      setLeadLoadError('Sign in with your manager account to search eligible employees.');
+      return () => {
+        active = false;
+      };
+    }
+
+    setIsLoadingLeads(true);
+    apiClient.get('/v1/employees?taskAssignees=true')
+      .then((res) => {
+        if (!active) return;
+        if (!Array.isArray(res?.data)) {
+          throw new Error('The employee directory returned an invalid response.');
+        }
+        setLeadEmployees(res.data);
+        if (!res.data.length) setLeadLoadError('No eligible employees are available in your authorized scope.');
+      })
+      .catch((error) => {
+        if (active) setLeadLoadError(error?.message || 'Could not load eligible employees.');
+      })
+      .finally(() => {
+        if (active) setIsLoadingLeads(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isNewProjectOpen]);
 
   useEffect(() => {
     let active = true;
@@ -168,6 +108,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
               title: p.title || p.name,
               pod: p.department || 'Engineering',
               lead: p.leadName || 'Manager',
+              leadId: p.leadId || '',
               leadRole: 'Lead Engineer',
               priority: p.priority || 'Medium',
               status: p.status || 'On Track',
@@ -298,81 +239,87 @@ export default function Projects({ employees = [], onTriggerToast }) {
   // Create Project handler
   const handleCreateProject = async (e) => {
     e?.preventDefault();
-    if (!newProjectForm.title.trim()) return;
-
-    const created = {
-      id: `PRJ-${Date.now().toString().slice(-2)}`,
-      code: newProjectForm.code || newProjectForm.title.slice(0, 4).toUpperCase(),
-      title: newProjectForm.title,
-      pod: newProjectForm.pod,
-      lead: newProjectForm.lead,
-      leadRole: 'Lead Engineer',
-      priority: newProjectForm.priority,
-      status: 'On Track',
-      health: 'on-track',
-      progress: 0,
-      startDate: new Date().toISOString().slice(0, 10),
-      targetDate: newProjectForm.targetDate,
-      description: newProjectForm.description || 'Sprint initiative in progress.',
-      teamMembers: [
-        { id: 'EMP001', name: newProjectForm.lead, avatar: newProjectForm.lead.slice(0, 2).toUpperCase(), role: 'Lead' },
-      ],
-      milestones: [
-        { id: `m-${Date.now()}-1`, title: 'Technical Architecture & Scope RFC', dueDate: '12 Dec 2026', status: 'In Progress' },
-        { id: `m-${Date.now()}-2`, title: 'Staging Alpha Milestone', dueDate: newProjectForm.targetDate, status: 'Upcoming' },
-      ],
-      blockers: [],
-    };
-
-    const token = getStoredToken();
-    if (token && !token.startsWith('hrms-test-only:')) {
-      try {
-        const res = await apiClient.post('/v1/projects', {
-          code: created.code,
-          name: created.title,
-          department: created.pod,
-          description: created.description,
-          leadName: created.lead,
-          priority: created.priority,
-          status: created.status,
-          health: created.health,
-          progress: created.progress,
-          startDate: created.startDate,
-          targetDate: created.targetDate,
-          members: created.teamMembers,
-          milestones: created.milestones,
-          blockers: created.blockers,
-        });
-        if (res?.id) created.id = res.id;
-      } catch (err) {
-        notify(err?.message || 'Saved locally; project API unavailable.');
-      }
+    if (!newProjectForm.title.trim()) {
+      notify('Project title is required.');
+      return;
+    }
+    if (!hasBackendSession()) {
+      notify('Sign in with an authenticated manager account to create a project.');
+      return;
+    }
+    const lead = leadEmployees.find((employee) => employee.id === newProjectForm.leadId);
+    if (!lead) {
+      notify('Select an eligible lead engineer from the search results.');
+      return;
     }
 
-    setProjects([created, ...projects]);
-    setIsNewProjectOpen(false);
-    setNewProjectForm({
-      title: '',
-      code: '',
-      pod: 'Frontend Guild',
-      lead: 'Rahul Sharma',
-      priority: 'High',
-      targetDate: '2026-12-30',
-      description: '',
-    });
-    notify(`Created project: "${created.title}"`);
+    setIsCreatingProject(true);
+    try {
+      const code = newProjectForm.code.trim()
+        || newProjectForm.title.trim().slice(0, 4).toUpperCase();
+      const res = await apiClient.post('/v1/projects', {
+        code,
+        name: newProjectForm.title.trim(),
+        department: newProjectForm.pod,
+        description: newProjectForm.description.trim(),
+        leadId: lead.id,
+        leadName: lead.name,
+        priority: newProjectForm.priority,
+        status: 'On Track',
+        health: 'on-track',
+        progress: 0,
+        startDate: new Date().toISOString().slice(0, 10),
+        targetDate: newProjectForm.targetDate || null,
+        members: [{ id: lead.id, name: lead.name, role: 'Lead Engineer' }],
+        milestones: [],
+        blockers: [],
+      });
+      const project = res?.data;
+      if (!res?.id || project?.leadId !== lead.id) {
+        throw new Error('The project and selected lead were not confirmed by the server.');
+      }
+
+      const created = {
+        id: project.id,
+        code: project.code,
+        title: project.title || project.name,
+        pod: project.department,
+        lead: project.leadName,
+        leadId: project.leadId,
+        leadRole: 'Lead Engineer',
+        priority: project.priority,
+        status: project.status,
+        health: project.health,
+        progress: Number(project.progress ?? 0),
+        startDate: project.startDate || '',
+        targetDate: project.targetDate || '',
+        description: project.description || '',
+        teamMembers: Array.isArray(project.teamMembers) ? project.teamMembers : [],
+        milestones: Array.isArray(project.milestones) ? project.milestones : [],
+        blockers: Array.isArray(project.blockers) ? project.blockers : [],
+      };
+      setProjects((current) => [created, ...current]);
+      setIsNewProjectOpen(false);
+      setNewProjectForm({
+        title: '',
+        code: '',
+        pod: 'Frontend Guild',
+        leadId: '',
+        priority: 'High',
+        targetDate: '',
+        description: '',
+      });
+      notify(`Created project: "${created.title}"`);
+    } catch (err) {
+      notify(err?.message || 'Could not create the project.');
+    } finally {
+      setIsCreatingProject(false);
+    }
   };
 
   return (
-    <div className="flex flex-col gap-4 w-full">
-      {/* 1. Top Strip: Description & Quick Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line/40">
-        <div>
-          <p className="text-[12.5px] text-muted">
-            Track milestone delivery, sprint deadlines, technical dependencies, and active blockers.
-          </p>
-        </div>
-
+    <div className="flex flex-col gap-3 w-full">
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={() => setIsNewProjectOpen(true)}
@@ -427,7 +374,6 @@ export default function Projects({ employees = [], onTriggerToast }) {
       {/* 3. Filter Navigation & Projects Grid */}
       <Card
         title="Engineering Initiatives & Deliverables"
-        subtitle="Sprint roadmap milestones and blocker management"
         action={
           <div className="flex items-center gap-1 bg-surface2 rounded-lg p-0.5 border border-line text-[11px] font-semibold">
             {[
@@ -707,7 +653,6 @@ export default function Projects({ employees = [], onTriggerToast }) {
         isOpen={isNewProjectOpen}
         onClose={() => setIsNewProjectOpen(false)}
         title="Create New Project Initiative"
-        subtitle="Sprint Engineering Deliverables"
         width="460px"
       >
         <form onSubmit={handleCreateProject} className="flex flex-col gap-3.5 text-xs">
@@ -739,6 +684,7 @@ export default function Projects({ employees = [], onTriggerToast }) {
               <input
                 id="np-date"
                 type="date"
+                required
                 value={newProjectForm.targetDate}
                 onChange={(e) => setNewProjectForm({ ...newProjectForm, targetDate: e.target.value })}
                 className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none font-mono"
@@ -762,17 +708,23 @@ export default function Projects({ employees = [], onTriggerToast }) {
             </FormField>
 
             <FormField label="Lead Engineer" id="np-lead" required>
-              <select
-                id="np-lead"
-                value={newProjectForm.lead}
-                onChange={(e) => setNewProjectForm({ ...newProjectForm, lead: e.target.value })}
-                className="w-full bg-surface2 text-ink text-xs px-3 py-2 rounded-xl border border-line focus:border-accent outline-none font-sans"
-              >
-                <option value="Rahul Sharma">Rahul Sharma (Frontend Lead)</option>
-                <option value="Priya Verma">Priya Verma (Backend Lead)</option>
-                <option value="Kiran Kumar">Kiran Kumar (Design Lead)</option>
-                <option value="Ananya Reddy">Ananya Reddy (QA Lead)</option>
-              </select>
+              <SearchEmployeeSelect
+                value={newProjectForm.leadId}
+                employees={leadEmployees}
+                loading={isLoadingLeads}
+                disabled={isLoadingLeads || Boolean(leadLoadError)}
+                error={Boolean(leadLoadError)}
+                clearable
+                showChevron={false}
+                placeholder="Search by Employee Name or ID"
+                emptyMessage={leadLoadError || 'No matching eligible employees.'}
+                onChange={(leadId) => setNewProjectForm((current) => ({ ...current, leadId }))}
+              />
+              {leadLoadError && (
+                <p role="alert" className="mt-1 text-[11px] text-bad">
+                  {leadLoadError}
+                </p>
+              )}
             </FormField>
           </div>
 

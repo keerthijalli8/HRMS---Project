@@ -34,6 +34,17 @@ import {
 import { formatTime12, formatDuration, formatDate, getGreeting } from '../utils/format.js';
 import { formatCoordinates, formatDistance } from '../utils/geo.js';
 
+function getTodayInIst() {
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const parts = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 export function Overview() {
   const { user } = useAuth();
   const { todayData, nowDate } = useAttendance();
@@ -52,6 +63,7 @@ export function Overview() {
     compoff: { available: 0, total: 2 },
   } : INITIAL_LEAVE_BALANCES));
   const [leaveRequests, setLeaveRequests] = useState([]);
+  const [meetingsList, setMeetingsList] = useState([]);
   const [holidaysList, setHolidaysList] = useState(() => (hasSession ? [] : INITIAL_HOLIDAYS));
   const [attendanceHistory, setAttendanceHistory] = useState([]);
   const prevLeaveStatusRef = useRef(new Map());
@@ -59,11 +71,12 @@ export function Overview() {
 
   const refreshOverviewData = useCallback(
     async ({ notifyTransitions = false } = {}) => {
-      const [tasksRes, leaveRes, histRes, holRes] = await Promise.all([
+      const [tasksRes, leaveRes, histRes, holRes, meetingsRes] = await Promise.all([
         taskService.getTasks().catch(() => null),
         leaveService.getLeaveDashboardData({ delayMs: 0 }).catch(() => null),
         attendanceService.getHistory().catch(() => null),
         hasSession ? apiClient.get('/v1/holidays').catch(() => null) : Promise.resolve(null),
+        hasSession ? apiClient.get('/v1/meetings').catch(() => null) : Promise.resolve(null),
       ]);
       if (Array.isArray(tasksRes)) setTasksList(tasksRes);
       if (leaveRes?.balances) setLeaveBalances(leaveRes.balances);
@@ -90,6 +103,7 @@ export function Overview() {
         setLeaveRequests(leaveRes.requests);
       }
       if (Array.isArray(histRes)) setAttendanceHistory(histRes);
+      if (Array.isArray(meetingsRes?.data)) setMeetingsList(meetingsRes.data);
       if (Array.isArray(holRes?.data)) {
         const todayIso = new Date().toISOString().slice(0, 10);
         const mappedHols = holRes.data.map((h) => {
@@ -135,7 +149,7 @@ export function Overview() {
     };
 
     const unsubLive = subscribeLiveSync(
-      ['tasks', 'leaves', 'attendance', 'holidays', 'notifications', 'announcements', 'state'],
+      ['tasks', 'leaves', 'attendance', 'holidays', 'meetings', 'notifications', 'announcements', 'state'],
       handleSync
     );
 
@@ -180,6 +194,11 @@ export function Overview() {
 
   // Next 3 holidays
   const upcomingHolidays = holidaysList.slice(0, 3);
+  const todayInIst = getTodayInIst();
+  const upcomingMeetings = meetingsList
+    .filter((meeting) => meeting.status !== 'Cancelled' && meeting.date >= todayInIst)
+    .sort((first, second) => `${first.date} ${first.startTime}`.localeCompare(`${second.date} ${second.startTime}`))
+    .slice(0, 3);
 
   // Month attendance breakdown segments
   const holidayOffCount = holidaysList.filter((h) => String(h.date || '').startsWith(nowMonthKey)).length;
@@ -638,6 +657,47 @@ export function Overview() {
               </div>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card
+        data-w="meetings"
+        title="Upcoming Meetings"
+        subtext="Meetings scheduled for your team"
+        action={
+          <button
+            onClick={() => navigate('/employee/calendar')}
+            className="text-[12px] text-accent hover:underline flex items-center gap-1"
+          >
+            View calendar <ArrowRight className="w-3 h-3" />
+          </button>
+        }
+      >
+        <div className="space-y-3">
+          {upcomingMeetings.length ? upcomingMeetings.map((meeting) => (
+            <div key={meeting.id} className="p-3 rounded-tpl border border-line bg-surface2/40 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-semibold text-[13px] text-ink">{meeting.title}</span>
+                <StatusPill status={meeting.status || 'Upcoming'} label={meeting.status || 'Upcoming'} />
+              </div>
+              <div className="text-[11px] text-muted">
+                {meeting.type || 'Meeting'} · {formatDate(meeting.date)} · {meeting.startTime}–{meeting.endTime} IST
+              </div>
+              {(meeting.location || meeting.link) && (
+                <div className="text-[11px] text-muted break-words">
+                  {meeting.link || meeting.location}
+                </div>
+              )}
+              {meeting.agenda && (
+                <p className="text-[11px] text-muted leading-relaxed">{meeting.agenda}</p>
+              )}
+              <div className="text-[10.5px] text-muted">
+                Scheduled by {meeting.organizerName || 'Manager'} · {meeting.recurrence || 'None'}
+              </div>
+            </div>
+          )) : (
+            <p className="py-4 text-center text-[12px] text-muted">No upcoming meetings scheduled.</p>
+          )}
         </div>
       </Card>
     </div>

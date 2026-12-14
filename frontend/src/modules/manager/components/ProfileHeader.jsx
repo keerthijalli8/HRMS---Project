@@ -45,7 +45,7 @@ export default function ProfileHeader({
               onClick={onOpenPhotoUploader}
               aria-label="Change profile photo"
               title="Change profile photo"
-              className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-accent text-on-accent border-2 border-[#06141c] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform shadow-md"
+              className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-accent text-on-accent border-2 border-surface flex items-center justify-center hover:scale-105 active:scale-95 transition-transform shadow-md"
             >
               <Camera size={13} strokeWidth={2.2} />
             </button>

@@ -682,6 +682,37 @@ class PerformanceReview(Base):
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
+class PerformanceKpi(Base):
+    __tablename__ = "performance_kpis"
+    __table_args__ = (
+        Index("idx_performance_kpis_employee_period", "employee_id", "evaluation_period"),
+        CheckConstraint("target_value > 0", name="ck_performance_kpis_target_positive"),
+        CheckConstraint("actual_value >= 0", name="ck_performance_kpis_actual_nonnegative"),
+        {"schema": "talent"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    employee_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("core.employees.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_value: Mapped[float] = mapped_column(Float, nullable=False)
+    actual_value: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    unit: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    evaluation_period: Mapped[str] = mapped_column(Text, nullable=False)
+    due_date: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("core.employees.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
 class EmployeeDocument(Base):
     __tablename__ = "employee_documents"
     __table_args__ = (Index("idx_emp_docs_emp", "employee_id"),)

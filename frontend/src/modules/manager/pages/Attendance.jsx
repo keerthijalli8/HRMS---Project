@@ -253,7 +253,7 @@ export default function Attendance({
     .sort((a, b) => b.overtimeHours - a.overtimeHours);
 
   return (
-    <div className="flex flex-col gap-5 w-full">
+    <div className="flex flex-col gap-3 w-full">
       {/* Top-Level Attendance View Tabs (?view=team|mine) */}
       <div
         role="tablist"
@@ -273,7 +273,7 @@ export default function Attendance({
           }`}
         >
           <Users size={14} className={activeView === 'team' ? 'text-accent' : 'text-muted'} />
-          <span>Team attendance</span>
+          <span>Team Attendance</span>
         </button>
 
         <button
@@ -302,7 +302,7 @@ export default function Attendance({
             <Card
               dataW="attend"
               title="Team daily attendance"
-          subtitle="Real-time punch records, shifts, and hours worked today"
+
           headerAction={
             <div className="flex items-center gap-3 flex-wrap">
 
@@ -412,7 +412,7 @@ export default function Attendance({
         <Card
           dataW="regular"
           title="Attendance regularisation"
-          subtitle="Missed punches, late arrivals, and WFH requests"
+
         >
           <div className="flex flex-col divide-y divide-dashed divide-line">
             {regularisationRequests.map((req) => (

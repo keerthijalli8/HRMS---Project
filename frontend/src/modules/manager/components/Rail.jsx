@@ -242,7 +242,7 @@ export default function Rail({
             role="dialog"
             aria-modal="true"
             aria-label="Mobile Navigation"
-            style={{ backgroundColor: 'var(--drawer-bg, #071b26)' }}
+            style={{ backgroundColor: 'var(--drawer-bg, var(--surface))' }}
             className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col justify-between py-2 border-r border-line shadow-2xl overflow-hidden text-ink select-none"
           >
             {renderNavBody(true)}

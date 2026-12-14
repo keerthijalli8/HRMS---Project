@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { useAuth } from '../../../auth/AuthContext.jsx';
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import Card from '../components/Card';
 import Kpi from '../components/Kpi';
@@ -13,12 +14,10 @@ import Avatar from '../components/Avatar';
 import StatusPill from '../components/StatusPill';
 import KanbanBoard from '../components/KanbanBoard';
 import PersonSelect from '../components/PersonSelect';
+import SearchEmployeeSelect from '../components/SearchEmployeeSelect';
 import {
-  taskSummaryStats,
-  initialTasks,
   teamWorkloadList,
 } from '../data/tasks';
-import { initialGoals } from '../data/performance';
 import {
   CheckSquare,
   Plus,
@@ -40,9 +39,42 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 
+function mapServerTaskToManager(task) {
+  const assigneeName = task.assigneeName || task.assigneeId || 'Team Member';
+  const dueDate = task.dueDate || '';
+  const parsedDueDate = dueDate ? new Date(dueDate) : null;
+  const overdue = parsedDueDate && !Number.isNaN(parsedDueDate.getTime())
+    && parsedDueDate < new Date(new Date().setHours(0, 0, 0, 0))
+    && String(task.status || '').toLowerCase() !== 'done';
+  return {
+    ...(task.meta || {}),
+    id: task.id,
+    title: task.title,
+    description: task.description || '',
+    status: task.status || 'To do',
+    progress: Number(task.progress ?? 0),
+    waitingForManager: Boolean(task.waitingForManager),
+    assigneeId: task.assigneeId,
+    assigneeName,
+    assigneeAvatar: assigneeName.slice(0, 2).toUpperCase(),
+    priority: task.priority || 'Medium',
+    dueDate,
+    isOverdue: Boolean(overdue),
+    subtasks: Array.isArray(task.checklist) ? task.checklist : [],
+    comments: Array.isArray(task.comments) ? task.comments : [],
+    activity: task.meta?.activity || [
+      { action: 'Loaded from database', time: (task.createdAt || '').slice(0, 10) },
+    ],
+  };
+}
+
 export default function Tasks({ employees = [], onTriggerToast }) {
-  const [tasks, setTasks] = useState(() => (hasBackendSession() ? [] : initialTasks));
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [tasks, setTasks] = useState([]);
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
+  const toastHandlerRef = useRef(onTriggerToast);
+  toastHandlerRef.current = onTriggerToast;
 
   useEffect(() => {
     let active = true;
@@ -52,24 +84,11 @@ export default function Tasks({ employees = [], onTriggerToast }) {
         .get('/v1/tasks')
         .then((res) => {
           if (!active || !Array.isArray(res?.data)) return;
-          const dbTasks = res.data.map((t) => ({
-            ...(t.meta || {}),
-            id: t.id,
-            title: t.title,
-            description: t.description || '',
-            status: t.status || 'To do',
-            assigneeId: t.assigneeId,
-            assigneeName: t.assigneeName || t.assigneeId,
-            assigneeAvatar: (t.assigneeName || 'TM').slice(0, 2).toUpperCase(),
-            priority: t.priority || 'Medium',
-            dueDate: t.dueDate || '',
-            subtasks: t.checklist || [],
-            comments: t.comments || [],
-            activity: t.meta?.activity || [{ action: 'Loaded from database', time: (t.createdAt || '').slice(0, 10) }],
-          }));
-          setTasks(dbTasks);
+          setTasks(res.data.map(mapServerTaskToManager));
         })
-        .catch(() => {});
+        .catch((error) => {
+          if (active) toastHandlerRef.current?.(error?.message || 'Could not load sprint tasks.');
+        });
     };
 
     syncTasks();
@@ -87,15 +106,56 @@ export default function Tasks({ employees = [], onTriggerToast }) {
   const [assignForm, setAssignForm] = useState({
     title: '',
     description: '',
-    assigneeId: employees[0]?.id || 'EMP-001',
+    assigneeId: '',
     priority: 'High',
-    startDate: '6 Nov 2026',
-    dueDate: '13 Nov 2026',
-    linkedGoal: initialGoals[0]?.title || 'Platform Reliability',
+    startDate: '',
+    dueDate: '',
+    linkedGoal: '',
     checklist: [{ text: '', done: false }],
     reminder: '1 day before',
   });
   const [assignErrors, setAssignErrors] = useState({});
+  const [assignableEmployees, setAssignableEmployees] = useState([]);
+  const [isLoadingAssignees, setIsLoadingAssignees] = useState(false);
+  const [assigneeLoadError, setAssigneeLoadError] = useState('');
+  const [isAssigning, setIsAssigning] = useState(false);
+
+  useEffect(() => {
+    if (!isAssignDrawerOpen) return undefined;
+    let active = true;
+    setAssignableEmployees([]);
+    setAssigneeLoadError('');
+
+    if (!hasBackendSession()) {
+      setAssigneeLoadError(
+        user?.testOnly
+          ? 'This is a local demo session, not a backend login. Sign out and sign in with your manager account to load team employees.'
+          : 'Your backend session is missing or expired. Sign in again to load team employees.'
+      );
+      return () => {
+        active = false;
+      };
+    }
+
+    setIsLoadingAssignees(true);
+    apiClient.get('/v1/employees?taskAssignees=true')
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        setAssignableEmployees(rows);
+        if (!rows.length) setAssigneeLoadError('No active employees are assigned to your team.');
+      })
+      .catch((error) => {
+        if (active) setAssigneeLoadError(error?.message || 'Could not load team employees.');
+      })
+      .finally(() => {
+        if (active) setIsLoadingAssignees(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAssignDrawerOpen, user?.testOnly]);
 
   // Task Detail Drawer State
   const [selectedTask, setSelectedTask] = useState(null);
@@ -109,11 +169,28 @@ export default function Tasks({ employees = [], onTriggerToast }) {
   };
 
   // Move task (Kanban drag/drop or keyboard action)
-  const handleMoveTask = (taskId, targetStatus) => {
-    const prev = [...tasks];
+  const handleMoveTask = async (taskId, targetStatus) => {
     const targetTask = tasks.find((t) => t.id === taskId);
     if (!targetTask) return;
 
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.patch(`/v1/tasks/${encodeURIComponent(taskId)}`, {
+          status: targetStatus,
+          progress: targetStatus === 'Done' ? 100 : undefined,
+        });
+        if (!res?.data?.id) throw new Error('The task status was not saved by the backend.');
+        const updatedTask = mapServerTaskToManager(res?.data);
+        setTasks((current) => current.map((task) => task.id === taskId ? updatedTask : task));
+        setSelectedTask((current) => current?.id === taskId ? updatedTask : current);
+        notify(`Moved "${targetTask.title}" to ${targetStatus}`);
+      } catch (error) {
+        notify(error?.message || 'Could not update task status.');
+      }
+      return;
+    }
+
+    const prev = [...tasks];
     setTasks(
       tasks.map((t) =>
         t.id === taskId
@@ -137,84 +214,72 @@ export default function Tasks({ employees = [], onTriggerToast }) {
       `Moved "${targetTask.title}" to ${targetStatus}`,
       () => setTasks(prev)
     );
-    const token = getStoredToken();
-    if (token && !token.startsWith('hrms-test-only:') && String(taskId).startsWith('TSK_')) {
-      apiClient
-        .patch(`/v1/tasks/${encodeURIComponent(taskId)}`, {
-          status: targetStatus,
-          progress: targetStatus === 'Done' ? 100 : undefined,
-        })
-        .catch(() => {});
-    }
   };
 
   // Assign Task submit
-  const handleAssignTaskSubmit = () => {
+  const handleAssignTaskSubmit = async () => {
     if (!assignForm.title.trim()) {
-      setAssignErrors({ title: 'Task title is required' });
+      setAssignErrors((current) => ({ ...current, title: 'Task title is required' }));
+      return;
+    }
+    if (!assignForm.assigneeId) {
+      setAssignErrors((current) => ({ ...current, assigneeId: 'Select an employee before assigning.' }));
+      return;
+    }
+    if (!hasBackendSession()) {
+      setAssignErrors((current) => ({
+        ...current,
+        assigneeId: 'A backend-authenticated account is required to assign a database task.',
+      }));
       return;
     }
 
-    const assignee = employees.find((e) => e.id === assignForm.assigneeId);
-    const newTask = {
-      id: `TSK-${Date.now()}`,
-      title: assignForm.title,
-      description: assignForm.description,
-      status: 'To do',
-      assigneeId: assignForm.assigneeId,
-      assigneeName: assignee ? assignee.name : 'Team Member',
-      assigneeAvatar: assignee?.avatar || assignee?.name?.slice(0, 2).toUpperCase() || 'TM',
-      priority: assignForm.priority,
-      startDate: assignForm.startDate,
-      dueDate: assignForm.dueDate,
-      isOverdue: false,
-      linkedGoal: assignForm.linkedGoal,
-      subtasks: assignForm.checklist
-        .filter((c) => c.text.trim())
-        .map((c, i) => ({ id: `sub-${Date.now()}-${i}`, title: c.text, done: false })),
-      attachments: [],
-      comments: [],
-      activity: [{ action: `Task assigned to ${assignee?.name}`, time: 'Just now' }],
-    };
-
-    const prev = [...tasks];
-    setTasks([newTask, ...tasks]);
-    const token = getStoredToken();
-    if (token && !token.startsWith('hrms-test-only:')) {
-      apiClient
-        .post('/v1/tasks', {
-          title: newTask.title,
-          description: newTask.description,
-          assigneeId: newTask.assigneeId,
-          assigneeName: newTask.assigneeName,
-          priority: newTask.priority,
-          status: newTask.status,
-          dueDate: newTask.dueDate,
-          checklist: newTask.subtasks,
-          meta: { linkedGoal: newTask.linkedGoal, startDate: newTask.startDate, activity: newTask.activity },
-        })
-        .then((res) => {
-          if (res?.id) {
-            setTasks((curr) => curr.map((t) => (t.id === newTask.id ? { ...t, id: res.id } : t)));
-          }
-        })
-        .catch(() => {});
+    const assignee = assignableEmployees.find((employee) => employee.id === assignForm.assigneeId);
+    if (!assignee) {
+      setAssignErrors((current) => ({ ...current, assigneeId: 'Select an active member of your team.' }));
+      return;
     }
-    setIsAssignDrawerOpen(false);
-    setAssignForm({
-      title: '',
-      description: '',
-      assigneeId: employees[0]?.id || 'EMP-001',
-      priority: 'High',
-      startDate: '6 Nov 2026',
-      dueDate: '13 Nov 2026',
-      linkedGoal: initialGoals[0]?.title || 'Platform Reliability',
-      checklist: [{ text: '', done: false }],
-      reminder: '1 day before',
-    });
-    setAssignErrors({});
 
-    notify(`Task assigned to ${newTask.assigneeName}`, () => setTasks(prev));
+    setIsAssigning(true);
+    try {
+      const res = await apiClient.post('/v1/tasks', {
+        title: assignForm.title.trim(),
+        description: assignForm.description,
+        assigneeId: assignForm.assigneeId,
+        priority: assignForm.priority,
+        status: 'To do',
+        dueDate: assignForm.dueDate,
+        checklist: assignForm.checklist
+          .filter((item) => item.text.trim())
+          .map((item) => ({ title: item.text.trim(), done: false })),
+        meta: {
+          linkedGoal: assignForm.linkedGoal,
+          startDate: assignForm.startDate,
+          activity: [{ action: `Task assigned to ${assignee.name}`, time: 'Just now' }],
+        },
+      });
+      if (!res?.data?.id) throw new Error('The task was not saved by the backend.');
+      const newTask = mapServerTaskToManager(res.data);
+      setTasks((current) => [newTask, ...current]);
+      setIsAssignDrawerOpen(false);
+      setAssignForm({
+        title: '',
+        description: '',
+        assigneeId: '',
+        priority: 'High',
+        startDate: '',
+        dueDate: '',
+        linkedGoal: '',
+        checklist: [{ text: '', done: false }],
+        reminder: '1 day before',
+      });
+      setAssignErrors({});
+      notify(`Task assigned to ${newTask.assigneeName}`);
+    } catch (error) {
+      notify(error?.message || 'Could not assign the sprint task.');
+    } finally {
+      setIsAssigning(false);
+    }
   };
 
   // Add comment to task
@@ -265,15 +330,16 @@ export default function Tasks({ employees = [], onTriggerToast }) {
     if (filterPriority !== 'all' && t.priority !== filterPriority) return false;
     return true;
   });
+  const taskStats = {
+    open: tasks.filter((task) => task.status !== 'Done').length,
+    inProgress: tasks.filter((task) => task.status === 'In progress').length,
+    overdue: tasks.filter((task) => task.isOverdue).length,
+    completed: tasks.filter((task) => task.status === 'Done').length,
+  };
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Controls Strip with Subtitle and View Toggle */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-[12.5px] text-muted">
-          Sprint deliverables, Kanban board lanes, and engineer workload distribution
-        </p>
-
+    <div className="flex flex-col gap-3 w-full">
+      <div className="flex items-center justify-end flex-wrap gap-3">
         <div className="flex items-center gap-2 ml-auto">
           {/* View Toggle */}
           <div className="flex items-center bg-surface2 rounded-xl border border-line p-0.5 text-[12px] font-semibold">
@@ -360,7 +426,6 @@ export default function Tasks({ employees = [], onTriggerToast }) {
             {/* Pod Capacity Overview (2 Cols) */}
             <Card
               title="Pod-wise Capacity & Workload Allocation"
-              subtitle="Current Sprint 44 allocation across engineering pods"
               className="lg:col-span-2"
             >
               <div className="flex flex-col gap-4">
@@ -455,7 +520,6 @@ export default function Tasks({ employees = [], onTriggerToast }) {
             {/* Staffing Needs Card (1 Col) */}
             <Card
               title="Staffing Needs & Gaps"
-              subtitle="Open headcount requirements to relieve bottlenecks"
               action={
                 <Link
                   to="/manager/team?view=vacancies"
@@ -529,7 +593,6 @@ export default function Tasks({ employees = [], onTriggerToast }) {
           {/* Per-Engineer Allocation & Workload Table */}
           <Card
             title="Engineer Workload & Allocation Roster"
-            subtitle="Sprint 44 story points, weekly committed hours and utilization status"
           >
             <div className="overflow-x-auto w-full rounded-xl border border-line bg-surface/30">
               <table className="w-full border-collapse text-left min-w-[700px] text-[12.5px]">
@@ -615,30 +678,30 @@ export default function Tasks({ employees = [], onTriggerToast }) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
             <Kpi
               label="Open Tasks"
-              value={taskSummaryStats.open}
-              change="31 total"
-              sublabel="Across 24 engineers"
+              value={taskStats.open}
+              change={`${tasks.length} total`}
+              sublabel="Across your team"
               trend="neutral"
             />
             <Kpi
               label="In Progress"
-              value={taskSummaryStats.inProgress}
-              change="Active sprints"
-              sublabel="High team velocity"
+              value={taskStats.inProgress}
+              change="Active now"
+              sublabel="Currently in progress"
               trend="up"
             />
             <Kpi
               label="Tasks Overdue"
-              value={taskSummaryStats.overdue}
-              change="Needs escalation"
-              sublabel="4 delayed tickets"
+              value={taskStats.overdue}
+              change="Needs attention"
+              sublabel="Past due date"
               trend="down"
             />
             <Kpi
-              label="Completed This Week"
-              value={taskSummaryStats.completedThisWeek}
-              change="18 delivered"
-              sublabel="Sprint 44 on track"
+              label="Completed Tasks"
+              value={taskStats.completed}
+              change="Total"
+              sublabel="Marked complete"
               trend="up"
             />
           </div>
@@ -833,13 +896,35 @@ export default function Tasks({ employees = [], onTriggerToast }) {
           </FormField>
 
           <div className="grid grid-cols-2 gap-3">
-            <FormField label="Assignee" id="tsk-assignee" required>
-              <Select
-                id="tsk-assignee"
+            <FormField
+              label="Assignee"
+              id="tsk-assignee"
+              error={assignErrors.assigneeId || assigneeLoadError}
+              required
+            >
+              <SearchEmployeeSelect
                 value={assignForm.assigneeId}
-                onChange={(e) => setAssignForm({ ...assignForm, assigneeId: e.target.value })}
-                options={employees.map((e) => ({ value: e.id, label: e.name }))}
+                employees={assignableEmployees}
+                loading={isLoadingAssignees}
+                error={Boolean(assignErrors.assigneeId || assigneeLoadError)}
+                emptyMessage={assigneeLoadError || 'No matching active team employees.'}
+                onChange={(assigneeId) => {
+                  setAssignForm((current) => ({ ...current, assigneeId }));
+                  setAssignErrors((current) => ({ ...current, assigneeId: '' }));
+                }}
               />
+              {user?.testOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    navigate('/login', { replace: true });
+                  }}
+                  className="self-start text-[11px] font-semibold text-accent hover:underline"
+                >
+                  Sign out and use backend sign-in
+                </button>
+              )}
             </FormField>
 
             <FormField label="Priority" id="tsk-priority">
@@ -856,7 +941,7 @@ export default function Tasks({ employees = [], onTriggerToast }) {
             <FormField label="Start Date" id="tsk-start">
               <input
                 id="tsk-start"
-                type="text"
+                type="date"
                 value={assignForm.startDate}
                 onChange={(e) => setAssignForm({ ...assignForm, startDate: e.target.value })}
                 className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line font-mono"
@@ -865,7 +950,7 @@ export default function Tasks({ employees = [], onTriggerToast }) {
             <FormField label="Due Date" id="tsk-due">
               <input
                 id="tsk-due"
-                type="text"
+                type="date"
                 value={assignForm.dueDate}
                 onChange={(e) => setAssignForm({ ...assignForm, dueDate: e.target.value })}
                 className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line font-mono"
@@ -874,11 +959,13 @@ export default function Tasks({ employees = [], onTriggerToast }) {
           </div>
 
           <FormField label="Link to OKR / Goal" id="tsk-goal">
-            <Select
+            <input
               id="tsk-goal"
+              type="text"
               value={assignForm.linkedGoal}
+              placeholder="Optional goal or OKR title"
               onChange={(e) => setAssignForm({ ...assignForm, linkedGoal: e.target.value })}
-              options={initialGoals.map((g) => ({ value: g.title, label: g.title }))}
+              className="w-full bg-surface2 text-ink text-[13px] px-3.5 py-2 rounded-xl border border-line"
             />
           </FormField>
 
@@ -902,9 +989,10 @@ export default function Tasks({ employees = [], onTriggerToast }) {
             <button
               type="button"
               onClick={handleAssignTaskSubmit}
-              className="px-4 py-2 rounded-xl bg-accent text-on-accent text-[12.5px] font-bold shadow-sm hover:opacity-90"
+              disabled={isAssigning || isLoadingAssignees}
+              className="px-4 py-2 rounded-xl bg-accent text-on-accent text-[12.5px] font-bold shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Assign task
+              {isAssigning ? 'Assigning…' : 'Assign task'}
             </button>
           </div>
         </div>

@@ -221,54 +221,50 @@ export const attendanceService = {
     const todayKeyScoped = scopedKey(STORAGE_TODAY_KEY);
     const local = loadToday();
     if (hasBackendSession()) {
-      try {
-        const res = await apiClient.get(`/hrms/attendance?workDate=${encodeURIComponent(todayKey)}`);
-        const row = Array.isArray(res?.data) ? res.data[0] : null;
-        if (row && row.check_in) {
-          const checkInNorm = toHMS24(row.check_in);
-          const checkOutNorm = row.check_out ? toHMS24(row.check_out) : null;
-          const serverRawBreaks = Array.isArray(row.breaks) ? row.breaks : [];
-          const serverBreaks = serverRawBreaks.map((b) => ({
-            id: b.id || `brk-${Date.now()}`,
-            type: b.type || 'Break',
-            start: toHMS24(b.startIso || b.start),
-            end: b.end ? toHMS24(b.endIso || b.end) : null,
-            duration: b.duration ?? b.durationMin ?? null,
-            durationSeconds: b.durationSeconds ?? null,
-          }));
-          const mergedBreaks =
-            serverBreaks.length > 0
-              ? serverBreaks
-              : (local.date === (row.work_date || todayKey) && Array.isArray(local.breaks) ? local.breaks : []);
-          const serverInLoc = normalizeGpsLocation(
-            row.checkInLocation || row.check_in_location || row.location?.checkInLocation || row.location,
-            { workMode: row.work_mode || local.workMode || 'Office' }
-          );
-          const serverOutLoc = normalizeGpsLocation(
-            row.checkOutLocation || row.check_out_location || row.location?.checkOutLocation,
-            { workMode: row.work_mode || local.workMode || 'Office' }
-          );
-          const synced = {
-            ...local,
-            date: row.work_date || todayKey,
-            checkIn: checkInNorm,
-            checkOut: checkOutNorm,
-            workMode: row.work_mode || local.workMode || 'Office',
-            checkInLocation: serverInLoc || local.checkInLocation || null,
-            checkOutLocation: serverOutLoc || local.checkOutLocation || null,
-            inProgress: Boolean(checkInNorm && !checkOutNorm),
-            breaks: mergedBreaks,
-          };
-          save(todayKeyScoped, synced);
-          upsertHistoryFromToday(synced);
-          return synced;
-        }
-        const fresh = createFreshToday(todayKey);
-        save(todayKeyScoped, fresh);
-        return fresh;
-      } catch {
-        // Fallback to this user's own scoped local state if server is temporarily unavailable
+      const res = await apiClient.get(`/hrms/attendance?workDate=${encodeURIComponent(todayKey)}`);
+      const row = Array.isArray(res?.data) ? res.data[0] : null;
+      if (row && row.check_in) {
+        const checkInNorm = toHMS24(row.check_in);
+        const checkOutNorm = row.check_out ? toHMS24(row.check_out) : null;
+        const serverRawBreaks = Array.isArray(row.breaks) ? row.breaks : [];
+        const serverBreaks = serverRawBreaks.map((b) => ({
+          id: b.id || `brk-${Date.now()}`,
+          type: b.type || 'Break',
+          start: toHMS24(b.startIso || b.start),
+          end: b.end ? toHMS24(b.endIso || b.end) : null,
+          duration: b.duration ?? b.durationMin ?? null,
+          durationSeconds: b.durationSeconds ?? null,
+        }));
+        const mergedBreaks =
+          serverBreaks.length > 0
+            ? serverBreaks
+            : (local.date === (row.work_date || todayKey) && Array.isArray(local.breaks) ? local.breaks : []);
+        const serverInLoc = normalizeGpsLocation(
+          row.checkInLocation || row.check_in_location || row.location?.checkInLocation || row.location,
+          { workMode: row.work_mode || local.workMode || 'Office' }
+        );
+        const serverOutLoc = normalizeGpsLocation(
+          row.checkOutLocation || row.check_out_location || row.location?.checkOutLocation,
+          { workMode: row.work_mode || local.workMode || 'Office' }
+        );
+        const synced = {
+          ...local,
+          date: row.work_date || todayKey,
+          checkIn: checkInNorm,
+          checkOut: checkOutNorm,
+          workMode: row.work_mode || local.workMode || 'Office',
+          checkInLocation: serverInLoc || local.checkInLocation || null,
+          checkOutLocation: serverOutLoc || local.checkOutLocation || null,
+          inProgress: Boolean(checkInNorm && !checkOutNorm),
+          breaks: mergedBreaks,
+        };
+        save(todayKeyScoped, synced);
+        upsertHistoryFromToday(synced);
+        return synced;
       }
+      const fresh = createFreshToday(todayKey);
+      save(todayKeyScoped, fresh);
+      return fresh;
     }
     return local;
   },

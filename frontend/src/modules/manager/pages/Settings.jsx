@@ -490,9 +490,9 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
   };
 
   return (
-    <div className="flex flex-col gap-6 w-full animate-in fade-in duration-200">
+    <div className="flex flex-col gap-3 w-full animate-in fade-in duration-200">
       {/* 2-Column Responsive Layout: Left Menu (220px on >=900px) + Right Content Card */}
-      <div className="flex flex-col lg:flex-row gap-5 items-start w-full">
+      <div className="flex flex-col lg:flex-row gap-3 items-start w-full">
         {/* Settings Navigation Menu */}
         <SettingsMenu
           activeSection={activeSection}
@@ -504,7 +504,6 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
         <div className="flex-1 w-full min-w-0">
           <Card
             title={SETTINGS_SECTIONS.find((s) => s.id === activeSection)?.label || 'Settings'}
-            subtitle="Configure managerial controls, system preferences and automated workflows"
             headerAction={
               activeSection !== 'security' && (
                 <div className="flex items-center gap-2">

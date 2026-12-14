@@ -74,7 +74,8 @@ html.light .mod-employee select option:focus {
 
   .mod-employee [data-w="hello"],
   .mod-employee [data-w="kpis"],
-  .mod-employee [data-w="leavebal"] {
+  .mod-employee [data-w="leavebal"],
+  .mod-employee [data-w="meetings"] {
     grid-column: 1 / -1;
   }
 }
@@ -86,7 +87,8 @@ html.light .mod-employee select option:focus {
       "hello hello hello"
       "kpis  kpis  kpis"
       "punch mytasks leavebal"
-      "ann   ann   hol";
+      "ann   ann   hol"
+      "meetings meetings meetings";
   }
 
   .mod-employee [data-w="hello"] { grid-area: hello; }
@@ -96,6 +98,7 @@ html.light .mod-employee select option:focus {
   .mod-employee [data-w="leavebal"] { grid-area: leavebal; }
   .mod-employee [data-w="ann"] { grid-area: ann; }
   .mod-employee [data-w="hol"] { grid-area: hol; }
+  .mod-employee [data-w="meetings"] { grid-area: meetings; }
 }
 
 .mod-employee .kpi-tile {

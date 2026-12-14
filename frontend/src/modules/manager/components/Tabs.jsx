@@ -35,7 +35,7 @@ export default function Tabs({
               <span
                 className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full tabular-nums ${
                   isActive
-                    ? 'bg-black/20 text-on-accent'
+                    ? 'bg-accent/25 text-ink'
                     : 'bg-surface2 text-muted'
                 }`}
               >

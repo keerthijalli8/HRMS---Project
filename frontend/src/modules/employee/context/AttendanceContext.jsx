@@ -37,9 +37,15 @@ export function AttendanceProvider({ children }) {
       setLoading(false);
       return;
     }
-    const data = await attendanceService.getToday();
-    setTodayData(data);
-    setLoading(false);
+    try {
+      const data = await attendanceService.getToday();
+      setTodayData(data);
+    } catch (error) {
+      setTodayData(null);
+      console.error('Failed to load attendance from backend:', error);
+    } finally {
+      setLoading(false);
+    }
   }, [authEmployeeId]);
 
   useEffect(() => {
@@ -56,6 +62,12 @@ export function AttendanceProvider({ children }) {
       if (!cancelled) {
         setTodayData(data);
         setLoading(false);
+      }
+    }).catch((error) => {
+      if (!cancelled) {
+        setTodayData(null);
+        setLoading(false);
+        console.error('Failed to load attendance from backend:', error);
       }
     });
     return () => {

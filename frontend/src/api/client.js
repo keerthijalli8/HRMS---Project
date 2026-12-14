@@ -151,11 +151,12 @@ export async function handleResponse(res) {
     const isProxyUnreachable =
       res.status === 502 ||
       res.status === 503 ||
-      res.status === 504 ||
-      (res.status === 500 && !data.error);
+      res.status === 504;
 
     const fallbackMessage = isProxyUnreachable
       ? 'Backend API server is unreachable. Start the backend server and try again.'
+      : res.status === 500
+        ? 'Backend API returned an internal server error (HTTP 500).'
       : `HTTP error ${res.status}`;
 
     const error = new Error(

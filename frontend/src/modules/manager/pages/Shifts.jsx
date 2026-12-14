@@ -247,13 +247,8 @@ export default function Shifts({ employees = [], onTriggerToast }) {
   };
 
   return (
-    <div className="flex flex-col gap-5 w-full">
-      {/* Controls Strip with Subtitle and Week Switcher */}
+    <div className="flex flex-col gap-3 w-full">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-[12.5px] text-muted">
-          Weekly team shift allocation, statutory conflict validation, and swap requests
-        </p>
-
         {/* Action Controls */}
         <div className="flex items-center gap-2 ml-auto">
           {/* Week Switcher */}

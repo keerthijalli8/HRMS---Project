@@ -8,12 +8,19 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, LEADERSHIP_ROLES, authenticate, require_leadership
-from app.models.core import TaskItem
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    HR_ROLES,
+    authenticate,
+    get_task_team_employee_ids,
+    require_verified_tenant_context,
+)
+from app.models.core import Employee, NotificationItem, Organization, TaskItem
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -21,8 +28,7 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
 class TaskCreate(BaseModel):
     title: str = Field(..., min_length=1)
     description: str | None = ""
-    assigneeId: str | None = None
-    assigneeName: str | None = None
+    assigneeId: str = Field(..., min_length=1)
     priority: str = "Medium"
     status: str = "To do"
     dueDate: str | None = None
@@ -34,10 +40,9 @@ class TaskUpdate(BaseModel):
     title: str | None = None
     description: str | None = None
     assigneeId: str | None = None
-    assigneeName: str | None = None
     priority: str | None = None
     status: str | None = None
-    progress: int | None = None
+    progress: int | None = Field(default=None, ge=0, le=100)
     dueDate: str | None = None
     waitingForManager: bool | None = None
     checklist: list[dict[str, Any]] | None = None
@@ -68,6 +73,65 @@ def _serialize_task(t: TaskItem) -> dict[str, Any]:
     }
 
 
+def _is_tenant_employee(db: Session, user: CurrentUser, employee_id: str) -> bool:
+    if user.role.upper() == "SUPER_ADMIN":
+        return db.get(Employee, employee_id) is not None
+    tenant_id = require_verified_tenant_context(db, user)
+    return (
+        db.scalars(
+            select(Employee.id)
+            .join(Employee.organization)
+            .where(
+                Employee.id == employee_id,
+                Organization.tenant_id == tenant_id,
+                func.lower(func.trim(Organization.status)) == "active",
+            )
+        ).first()
+        is not None
+    )
+
+
+def _resolve_active_assignee(db: Session, user: CurrentUser, employee_id: str) -> Employee:
+    role = (user.role or "").strip().upper()
+    target_id = employee_id.strip()
+    if not target_id:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "An employee must be selected.")
+    if role not in HR_ROLES and role != "TEAM_LEAD":
+        raise AppError(status.HTTP_403_FORBIDDEN, "Only managers and HR can assign tasks.")
+
+    if role in {"MANAGER", "TEAM_LEAD"}:
+        allowed_ids = set(get_task_team_employee_ids(db, user))
+        if target_id not in allowed_ids or target_id == user.employee_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "You can assign tasks only to active members of your team.")
+    elif role != "SUPER_ADMIN" and not _is_tenant_employee(db, user, target_id):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee is not available in your organization.")
+
+    employee = db.get(Employee, target_id)
+    if (
+        not employee
+        or employee.is_active != 1
+        or (employee.employment_status or "").strip().upper() != "ACTIVE"
+    ):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Active employee not found.")
+    return employee
+
+
+def _require_task_manager_access(db: Session, task: TaskItem, user: CurrentUser) -> None:
+    role = (user.role or "").strip().upper()
+    if role == "SUPER_ADMIN":
+        return
+    if role == "MANAGER" or role == "TEAM_LEAD":
+        if task.assignee_id not in set(get_task_team_employee_ids(db, user)):
+            raise AppError(status.HTTP_403_FORBIDDEN, "Task is outside your assigned team.")
+        return
+    if role in HR_ROLES:
+        if not _is_tenant_employee(db, user, task.assignee_id):
+            raise AppError(status.HTTP_404_NOT_FOUND, "Task not found in your organization.")
+        return
+    if task.assignee_id != user.employee_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to modify this task.")
+
+
 @router.get("")
 def list_tasks(
     assigneeId: str | None = Query(default=None),
@@ -75,16 +139,31 @@ def list_tasks(
     db: Session = Depends(get_db),
 ):
     stmt = select(TaskItem)
-    if user.role.upper() in HR_ROLES or user.role.upper() == "TEAM_LEAD":
+    role = (user.role or "").strip().upper()
+    if role == "SUPER_ADMIN":
+        pass
+    elif role in {"MANAGER", "TEAM_LEAD"}:
+        team_ids = get_task_team_employee_ids(db, user)
+        stmt = stmt.where(TaskItem.assignee_id.in_(team_ids)) if team_ids else stmt.where(False)
         if assigneeId:
+            if assigneeId.strip() not in set(team_ids):
+                raise AppError(status.HTTP_403_FORBIDDEN, "Employee is outside your assigned team.")
             stmt = stmt.where(TaskItem.assignee_id == assigneeId.strip())
-    else:
+    elif role in HR_ROLES:
+        tenant_id = require_verified_tenant_context(db, user)
+        tenant_employee_ids = (
+            select(Employee.id)
+            .join(Employee.organization)
+            .where(Organization.tenant_id == tenant_id)
+        )
         stmt = stmt.where(
             or_(
-                TaskItem.assignee_id == user.employee_id,
-                TaskItem.assigned_by == user.employee_id,
+                TaskItem.assignee_id.in_(tenant_employee_ids),
+                TaskItem.assigned_by.in_(tenant_employee_ids),
             )
         )
+    else:
+        stmt = stmt.where(TaskItem.assignee_id == user.employee_id)
     rows = db.scalars(stmt.order_by(TaskItem.created_at.desc())).all()
     items = [_serialize_task(r) for r in rows]
     return {"count": len(items), "data": items}
@@ -96,14 +175,17 @@ def create_task(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    assignee = _resolve_active_assignee(db, user, payload.assigneeId)
+    task_id = f"TSK_{secrets.token_hex(4)}"
+    assigner = db.get(Employee, user.employee_id)
     task = TaskItem(
-        id=f"TSK_{secrets.token_hex(4)}",
+        id=task_id,
         title=payload.title.strip(),
         description=payload.description or "",
-        assignee_id=(payload.assigneeId or user.employee_id).strip(),
-        assignee_name=payload.assigneeName,
+        assignee_id=assignee.id,
+        assignee_name=assignee.name,
         assigned_by=user.employee_id,
-        assigned_by_name=user.email,
+        assigned_by_name=assigner.name if assigner else user.email,
         priority=payload.priority.strip(),
         status=payload.status.strip(),
         progress=0,
@@ -113,7 +195,18 @@ def create_task(
         time_logs_json="[]",
         meta_json=json.dumps(payload.meta or {}),
     )
+    notification = NotificationItem(
+        id=f"NOTIF_{secrets.token_hex(4)}",
+        employee_id=assignee.id,
+        category="task",
+        icon="check-square",
+        title="New sprint task assigned",
+        message=f'{assigner.name if assigner else user.email} assigned you "{task.title}".',
+        is_read=0,
+        meta_json=json.dumps({"taskId": task_id}),
+    )
     db.add(task)
+    db.add(notification)
     db.commit()
     return {"success": True, "id": task.id, "data": _serialize_task(task)}
 
@@ -128,26 +221,60 @@ def update_task(
     task = db.get(TaskItem, task_id)
     if not task:
         raise AppError(status.HTTP_404_NOT_FOUND, "Task not found.")
-    if (
-        user.role.upper() not in HR_ROLES
-        and user.role.upper() != "TEAM_LEAD"
-        and task.assignee_id != user.employee_id
-        and task.assigned_by != user.employee_id
-    ):
+    role = (user.role or "").strip().upper()
+    provided = payload.model_fields_set
+    is_manager = role in HR_ROLES or role in {"MANAGER", "TEAM_LEAD"}
+    if is_manager:
+        _require_task_manager_access(db, task, user)
+    elif task.assignee_id != user.employee_id:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to modify this task.")
+
+    if not is_manager:
+        employee_fields = {
+            "status",
+            "progress",
+            "waitingForManager",
+            "checklist",
+            "comments",
+            "timeLogs",
+            "meta",
+        }
+        if provided - employee_fields:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Employees may update progress only on their own tasks.")
+        if payload.status is not None and payload.status.strip().casefold() not in {
+            "to do",
+            "in progress",
+            "in review",
+        }:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Employees cannot complete or reassign tasks.")
+        if payload.waitingForManager is not None:
+            status_value = (payload.status or task.status).strip().casefold()
+            if payload.waitingForManager != (status_value == "in review"):
+                raise AppError(status.HTTP_400_BAD_REQUEST, "Review status must match the task status.")
+        if payload.meta is not None and set(payload.meta) - {"extensionRequested"}:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Employees may only request task deadline extensions.")
+
+    if payload.assigneeId is not None:
+        assignee = _resolve_active_assignee(db, user, payload.assigneeId)
+        task.assignee_id = assignee.id
+        task.assignee_name = assignee.name
 
     if payload.title is not None:
         task.title = payload.title.strip()
     if payload.description is not None:
         task.description = payload.description
-    if payload.assigneeId is not None:
-        task.assignee_id = payload.assigneeId.strip()
-    if payload.assigneeName is not None:
-        task.assignee_name = payload.assigneeName
     if payload.priority is not None:
         task.priority = payload.priority.strip()
     if payload.status is not None:
         task.status = payload.status.strip()
+        if is_manager:
+            task.waiting_for_manager = 1 if task.status.casefold() == "in review" else 0
+            if task.status.casefold() == "done":
+                task.progress = 100
+        else:
+            task.waiting_for_manager = 1 if task.status.casefold() == "in review" else 0
+            if task.waiting_for_manager:
+                task.progress = 100
     if payload.progress is not None:
         task.progress = max(0, min(100, int(payload.progress)))
     if payload.dueDate is not None:
@@ -172,12 +299,13 @@ def update_task(
 @router.delete("/{task_id}")
 def delete_task(
     task_id: str,
-    _user: CurrentUser = Depends(require_leadership),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
     task = db.get(TaskItem, task_id)
     if not task:
         raise AppError(status.HTTP_404_NOT_FOUND, "Task not found.")
+    _require_task_manager_access(db, task, user)
     db.delete(task)
     db.commit()
     return {"success": True, "id": task_id}

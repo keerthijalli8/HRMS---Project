@@ -291,7 +291,6 @@ export default function Overview({
       <Card
         dataW="inbox"
         title="Pending approvals"
-        subtitle="Review, approve, or reject team requests with one-click undo"
         headerAction={
           <Tabs
             tabs={inboxTabs}
@@ -382,7 +381,6 @@ export default function Overview({
       <Card
         dataW="trend"
         title="Attendance trend"
-        subtitle="30-day team attendance consistency rate"
         headerAction={
           <Tabs
             tabs={[

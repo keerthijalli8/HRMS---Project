@@ -18,6 +18,7 @@ from app.core.security import (
     AppError,
     CurrentUser,
     authenticate,
+    get_task_team_employee_ids,
     hash_pbkdf2_password,
     require_hr,
     require_roles,
@@ -149,13 +150,31 @@ def list_employees(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
     includeInactive: bool = Query(default=False),
+    taskAssignees: bool = Query(default=False),
 ):
     tenant_id = _tenant_scope(user)
     stmt = select(Employee)
+    if taskAssignees:
+        role = (user.role or "").strip().upper()
+        if role not in HR_ROLES and role != "TEAM_LEAD":
+            raise AppError(status.HTTP_403_FORBIDDEN, "Only managers and HR can load task assignees.")
+        stmt = stmt.where(
+            Employee.is_active == 1,
+            func.upper(func.trim(Employee.employment_status)) == "ACTIVE",
+        )
+        if role in {"MANAGER", "TEAM_LEAD"}:
+            employee_ids = [
+                employee_id
+                for employee_id in get_task_team_employee_ids(db, user)
+                if employee_id != user.employee_id
+            ]
+            if not employee_ids:
+                return {"count": 0, "data": []}
+            stmt = stmt.where(Employee.id.in_(employee_ids))
     if tenant_id is not None:
         stmt = stmt.join(Employee.organization).where(Organization.tenant_id == tenant_id)
     rows = db.scalars(stmt.order_by(Employee.name.asc())).all()
-    show_inactive = includeInactive if isinstance(includeInactive, bool) else False
+    show_inactive = includeInactive and not taskAssignees
     items = [
         _serialize_employee(e)
         for e in rows
