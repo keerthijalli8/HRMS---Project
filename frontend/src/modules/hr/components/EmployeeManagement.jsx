@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Users,
@@ -92,45 +92,77 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
     location: 'Hyderabad',
   });
 
-  const loadDirectory = useCallback(async () => {
+  const hasLoadedRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const lastSnapshotRef = useRef('');
+
+  const loadDirectory = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++requestSeqRef.current;
     if (!hasBackendSession()) {
-      setEmployees([]);
+      if (lastSnapshotRef.current !== 'empty') {
+        lastSnapshotRef.current = 'empty';
+        setEmployees([]);
+        setDepartments([]);
+      }
+      hasLoadedRef.current = true;
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent && !hasLoadedRef.current) {
+      setLoading(true);
+    }
     setError('');
     try {
       const [empRes, deptRes] = await Promise.all([
         apiClient.get('/v1/employees?includeInactive=true'),
         apiClient.get('/v1/departments').catch(() => ({ data: [] })),
       ]);
+      if (seq !== requestSeqRef.current) return;
       const rawEmps = Array.isArray(empRes?.data) ? empRes.data : [];
-      setEmployees(rawEmps.map(normalizeHrEmployee));
-      setDepartments(Array.isArray(deptRes?.data) ? deptRes.data : []);
+      const nextEmployees = rawEmps.map(normalizeHrEmployee);
+      const nextDepartments = Array.isArray(deptRes?.data) ? deptRes.data : [];
+      const snapshot = JSON.stringify({ employees: nextEmployees, departments: nextDepartments });
+      if (snapshot !== lastSnapshotRef.current) {
+        lastSnapshotRef.current = snapshot;
+        setEmployees(nextEmployees);
+        setDepartments(nextDepartments);
+      }
+      hasLoadedRef.current = true;
     } catch (err) {
-      setError(err?.message || 'Failed to load employee directory from PostgreSQL.');
+      if (seq !== requestSeqRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setError(err?.message || 'Failed to load employee directory from PostgreSQL.');
+      }
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     loadDirectory();
-    const unsub = subscribeLiveSync(['employees', 'departments', 'state'], loadDirectory);
+    const unsub = subscribeLiveSync(
+      ['employees', 'departments'],
+      () => loadDirectory({ silent: true }),
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 400 }
+    );
     return unsub;
   }, [loadDirectory]);
 
   useEffect(() => {
-    if (searchParams.get('action') === 'new' && canAddEmployee) {
+    const wantsNew = searchParams.get('action') === 'new' && canAddEmployee;
+    const statusParam = searchParams.get('status');
+    if (wantsNew) {
       handleOpenAdd();
       const next = new URLSearchParams(searchParams);
       next.delete('action');
       setSearchParams(next, { replace: true });
     }
-    const statusParam = searchParams.get('status');
-    if (statusParam) setFilterStatus(statusParam);
-  }, [searchParams]);
+    if (statusParam) {
+      setFilterStatus((prev) => (prev === statusParam ? prev : statusParam));
+    }
+  }, [searchParams, canAddEmployee]);
 
   const deptOptions = useMemo(() => {
     const names = new Set(departments.map((d) => d.name).filter(Boolean));
@@ -313,7 +345,7 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
       }
 
       setIsFormOpen(false);
-      await loadDirectory();
+      await loadDirectory({ silent: true });
       syncEmployeesFromApi().catch(() => {});
     } catch (err) {
       setFormError(err?.message || 'Unable to save employee record.');
@@ -415,7 +447,7 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
               <button
                 type="button"
                 onClick={handleOpenAdd}
-                className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                className="h-9 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-sm"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Add Employee</span>
@@ -432,7 +464,7 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
             <div className="text-[11px] font-semibold text-slate-500">Total Directory</div>
             <div className="text-xl font-bold text-slate-900 tabular-nums">{summary.total}</div>
           </div>
-          <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+          <span className="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
             <Users className="w-4 h-4" />
           </span>
         </div>
@@ -465,7 +497,7 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by name, ID, email, or designation..."
-            className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+            className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
           />
         </div>
 
@@ -610,7 +642,7 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
                                 type="button"
                                 title="Edit employee"
                                 onClick={() => handleOpenEdit(emp)}
-                                className="p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:bg-blue-50 cursor-pointer"
+                                className="p-1.5 rounded-lg border border-slate-200 text-teal-700 hover:bg-teal-50 cursor-pointer"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -926,7 +958,7 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-60 cursor-pointer"
+                  className="h-9 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Saving…' : editingEmployee ? 'Save Changes' : 'Create Employee'}
                 </button>
@@ -983,7 +1015,7 @@ export function EmployeeManagement({ currentUser, onTriggerToast }) {
                     setViewingEmployee(null);
                     handleOpenEdit(target);
                   }}
-                  className="h-9 px-4 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 cursor-pointer"
+                  className="h-9 px-4 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 cursor-pointer"
                 >
                   Edit Profile
                 </button>

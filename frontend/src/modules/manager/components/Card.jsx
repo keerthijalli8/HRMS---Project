@@ -19,10 +19,10 @@ export default function Card({
       style={style}
     >
       {(title || subtitle || resolvedHeaderAction) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-line/30">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line/80">
           <div className="flex flex-col gap-0.5 min-w-0">
             {title && (
-              <h2 className="text-[18px] font-display font-semibold text-ink tracking-tight flex items-center gap-2">
+              <h2 className="text-[16px] font-display font-semibold text-ink tracking-tight flex items-center gap-2 leading-snug">
                 {title}
               </h2>
             )}

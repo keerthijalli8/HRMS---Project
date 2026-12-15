@@ -35,8 +35,8 @@ export async function syncAnnouncementsFromApi() {
       authorName: a.createdBy || "HR Admin",
       authorRole: "HR Operations",
       authorId: a.createdBy || "EMP-1088",
-      createdAt: Date.parse(a.createdAt) || Date.now(),
-      updatedAt: Date.parse(a.createdAt) || Date.now(),
+      createdAt: Date.parse(a.createdAt || a.publishAt || "") || 0,
+      updatedAt: Date.parse(a.updatedAt || a.createdAt || a.publishAt || "") || 0,
     }));
     saveAllAnnouncements(mapped);
     return mapped;

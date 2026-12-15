@@ -752,9 +752,17 @@ export const BenefitsView = ({ currentUser, onTriggerToast, setCurrentRoute, onN
           cursor:pointer;
           text-align:left;
         }
+        .mod-hr .hr-benefits-v2 .hr-benefit-kpi:hover {
+          border-color:#5eead4;
+        }
+        .mod-hr .hr-benefits-v2 .hr-benefit-kpi:focus-visible {
+          outline:2px solid #0f766e;
+          outline-offset:2px;
+        }
         .mod-hr .hr-benefits-v2 .hr-benefit-kpi[aria-pressed="true"] {
-          border-color:var(--accent);
-          background:var(--surface2);
+          border-color:#0f766e;
+          background:#f0fdfa;
+          box-shadow:0 0 0 1px rgba(15, 118, 110, 0.18);
         }
         .mod-hr .hr-benefits-v2 .hr-benefit-btn {
           display:inline-flex;

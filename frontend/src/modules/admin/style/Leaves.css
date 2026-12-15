@@ -76,7 +76,12 @@
 
 .mod-admin .leaves-stat-card:hover {
   transform: none;
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  border-color: color-mix(in srgb, var(--kpi-accent, #0f766e) 50%, var(--line));
+}
+
+.mod-admin .leaves-stat-card:focus-visible {
+  outline: 2px solid var(--kpi-accent, #0f766e);
+  outline-offset: 2px;
 }
 
 .mod-admin .leaves-stat-icon {

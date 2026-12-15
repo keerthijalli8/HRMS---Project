@@ -14,10 +14,27 @@ let memoryCache = {
   loading: false,
   error: '',
 };
+let lastEmittedSignature = '';
+let lastEmittedLoading = false;
+let lastEmittedError = '';
 
 const listeners = new Set();
 
 function emitChange() {
+  const signature = JSON.stringify(
+    items.map((n) => [n.id, n.isRead, n.title, n.message, n.createdAt])
+  );
+  if (
+    lastEmittedSignature === signature &&
+    lastEmittedLoading === memoryCache.loading &&
+    lastEmittedError === memoryCache.error
+  ) {
+    return;
+  }
+  lastEmittedSignature = signature;
+  lastEmittedLoading = memoryCache.loading;
+  lastEmittedError = memoryCache.error;
+
   const snapshot = {
     notifications: memoryCache.items,
     unreadCount: memoryCache.items.filter((n) => !n.isRead).length,

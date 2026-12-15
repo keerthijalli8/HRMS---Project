@@ -197,7 +197,7 @@ export const Header = ({
           data-touch="compact"
           disabled={isLocating}
           onClick={handleCheckInClick}
-          className="h-9 px-3 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
+          className="h-9 px-3 rounded-lg bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
         >
           <Clock className="w-3.5 h-3.5 shrink-0" />
           <span>{isLocating ? 'Locating…' : 'Check In'}</span>
@@ -209,7 +209,7 @@ export const Header = ({
             className="hidden xl:flex px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold items-center gap-1.5 text-slate-800 select-none whitespace-nowrap"
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="font-mono font-bold text-blue-700 tabular-nums">{formattedWorked}</span>
+            <span className="font-mono font-bold text-teal-700 tabular-nums">{formattedWorked}</span>
           </div>
 
           <button
@@ -274,7 +274,7 @@ export const Header = ({
               <button
                 type="button"
                 onClick={() => onNavigate?.('dashboard')}
-                className="hover:text-blue-600 transition-colors cursor-pointer"
+                className="hover:text-teal-700 transition-colors cursor-pointer"
               >
                 HR Portal
               </button>
@@ -336,9 +336,9 @@ export const Header = ({
                         setQuickMenuOpen(false);
                         onNavigate?.(act.route);
                       }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors cursor-pointer"
                     >
-                      <ActIcon className="w-4 h-4 text-blue-600 shrink-0" />
+                      <ActIcon className="w-4 h-4 text-teal-700 shrink-0" />
                       <span>{act.label}</span>
                     </button>
                   );

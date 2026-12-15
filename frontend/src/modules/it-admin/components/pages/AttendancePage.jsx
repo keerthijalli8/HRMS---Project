@@ -309,7 +309,7 @@ export function AttendancePage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="h-9 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
@@ -357,7 +357,7 @@ export function AttendancePage() {
               type="button"
               onClick={() => setViewMode(tab.id)}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${
-                viewMode === tab.id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                viewMode === tab.id ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {tab.label}
@@ -491,7 +491,7 @@ export function AttendancePage() {
               <tbody className="divide-y divide-slate-100">
                 {paginatedRows.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50 transition">
-                    <td className="py-2.5 px-3 font-mono font-semibold text-blue-700 whitespace-nowrap">{row.employeeId}</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-teal-700 whitespace-nowrap">{row.employeeId}</td>
                     <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">{row.employeeName}</td>
                     <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">{row.department}</td>
                     <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{row.designation}</td>
@@ -506,7 +506,7 @@ export function AttendancePage() {
                         onClick={() => setHistoryEmp(row)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
                       >
-                        <History className="w-3.5 h-3.5 text-blue-600" />
+                        <History className="w-3.5 h-3.5 text-teal-700" />
                         <span>History</span>
                       </button>
                     </td>
@@ -534,7 +534,7 @@ export function AttendancePage() {
               <tbody className="divide-y divide-slate-100">
                 {paginatedRows.map((row) => (
                   <tr key={row.employeeId} className="hover:bg-slate-50 transition">
-                    <td className="py-2.5 px-3 font-mono font-semibold text-blue-700">{row.employeeId}</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-teal-700">{row.employeeId}</td>
                     <td className="py-2.5 px-3 font-semibold text-slate-900">{row.employeeName}</td>
                     <td className="py-2.5 px-3 text-slate-700">{row.department}</td>
                     <td className="py-2.5 px-3 text-slate-600">{row.designation}</td>
@@ -548,7 +548,7 @@ export function AttendancePage() {
                         onClick={() => setHistoryEmp(row)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
                       >
-                        <History className="w-3.5 h-3.5 text-blue-600" />
+                        <History className="w-3.5 h-3.5 text-teal-700" />
                         <span>History</span>
                       </button>
                     </td>

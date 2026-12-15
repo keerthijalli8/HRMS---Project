@@ -1,21 +1,13 @@
 import React from 'react';
 import { AlertCircle, Inbox, RefreshCw, ArrowUpRight, ArrowDownRight, Minus, X } from 'lucide-react';
 
-export function HrPageHeader({ eyebrow, title, subtitle, actions }) {
+export function HrPageHeader({ title, actions }) {
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-5 py-4 shadow-sm">
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-5 py-3.5 shadow-sm">
       <div className="min-w-0">
-        {eyebrow && (
-          <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 mb-0.5">
-            {eyebrow}
-          </div>
-        )}
-        <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">
+        <h2 className="text-[20px] sm:text-[22px] font-bold text-slate-900 tracking-tight truncate">
           {title}
         </h2>
-        {subtitle && (
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{subtitle}</p>
-        )}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
@@ -83,7 +75,7 @@ export function HrStatusBadge({ status }) {
   } else if (['rejected', 'inactive', 'absent', 'declined', 'expired', 'terminated', 'resigned', 'cancelled', 'overdue'].includes(low)) {
     tone = 'bg-rose-50 text-rose-700 border-rose-200';
   } else if (['open', 'offer', 'offer sent', 'offer generated', 'scheduled'].includes(low)) {
-    tone = 'bg-blue-50 text-blue-700 border-blue-200';
+    tone = 'bg-teal-50 text-teal-700 border-teal-200';
   }
 
   return (
@@ -94,12 +86,13 @@ export function HrStatusBadge({ status }) {
 }
 
 const TONE_ICON_STYLES = {
-  blue: 'bg-blue-50 text-blue-600 border-blue-100',
-  emerald: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+  teal: 'bg-teal-50 text-teal-700 border-teal-100',
+  blue: 'bg-teal-50 text-teal-700 border-teal-100',
+  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100',
   amber: 'bg-amber-50 text-amber-600 border-amber-100',
   rose: 'bg-rose-50 text-rose-600 border-rose-100',
   slate: 'bg-slate-100 text-slate-700 border-slate-200',
-  indigo: 'bg-indigo-50 text-indigo-600 border-indigo-100',
+  indigo: 'bg-teal-50 text-teal-700 border-teal-100',
 };
 
 export function HrStatCard({
@@ -107,24 +100,30 @@ export function HrStatCard({
   value,
   subtitle,
   icon: IconComp,
-  tone = 'blue',
+  tone = 'teal',
   delta = null,
   deltaLabel = 'vs prev period',
   loading = false,
   error = '',
+  active = false,
   onClick,
 }) {
   const clickable = typeof onClick === 'function';
-  const iconTone = TONE_ICON_STYLES[tone] || TONE_ICON_STYLES.blue;
+  const iconTone = TONE_ICON_STYLES[tone] || TONE_ICON_STYLES.teal;
 
   const Wrapper = clickable ? 'button' : 'div';
   return (
     <Wrapper
       type={clickable ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-left bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between gap-2.5 transition-all min-w-0 ${
+      aria-pressed={clickable ? active : undefined}
+      className={`w-full text-left bg-white border rounded-xl p-4 shadow-sm flex flex-col justify-between gap-2.5 transition-all min-w-0 ${
+        active
+          ? 'border-[#0f766e] bg-white ring-2 ring-[#0f766e]/20'
+          : 'border-slate-200'
+      } ${
         clickable
-          ? 'hover:border-blue-300 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600'
+          ? 'hover:border-teal-300 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-teal-700'
           : ''
       }`}
     >
@@ -249,7 +248,7 @@ export function HrConfirmModal({
   const confirmCls =
     confirmTone === 'danger'
       ? 'bg-rose-600 hover:bg-rose-700 text-white'
-      : 'bg-blue-600 hover:bg-blue-700 text-white';
+      : 'bg-teal-700 hover:bg-teal-800 text-white';
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">

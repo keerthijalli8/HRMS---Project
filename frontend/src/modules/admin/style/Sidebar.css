@@ -203,20 +203,21 @@
 }
 
 .mod-admin .sidebar-menu a:hover svg {
-  color: #1e3a8a;
+  color: #0f766e;
 }
 
 .mod-admin .sidebar-menu a.active,
 .mod-admin .sidebar-footer a.active {
-  border-color: rgba(37, 99, 235, 0.22);
-  background: #eff6ff;
-  color: #1e3a8a;
+  border-color: #b7e4d7;
+  background: #e8f8f2;
+  color: #0f766e;
   font-weight: 600;
   box-shadow: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .mod-admin .sidebar-menu a.active svg {
-  color: #2563eb;
+  color: #0f766e;
 }
 
 .mod-admin .sidebar-footer {
@@ -291,9 +292,9 @@
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 14px;
-    color: #1e3a8a;
-    background: #eff6ff;
-    border: 1px solid rgba(37, 99, 235, 0.25);
+    color: #0f766e;
+    background: #e8f8f2;
+    border: 1px solid #b7e4d7;
   }
 
   .mod-admin .sidebar-menu a {

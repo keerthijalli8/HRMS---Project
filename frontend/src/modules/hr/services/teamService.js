@@ -22,9 +22,14 @@ const EVENT_NAME = "hrms_team_service_updated";
 export async function syncTeamFromApi() {
   if (!hasBackendSession()) return;
   try {
+    const prevEmpsRaw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
     await syncEmployeesFromApi();
-    localStorage.setItem(DATA_VERSION_KEY, CURRENT_EMPLOYEE_DATA_VERSION);
+    const nextEmpsRaw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
+    if (localStorage.getItem(DATA_VERSION_KEY) !== CURRENT_EMPLOYEE_DATA_VERSION) {
+      localStorage.setItem(DATA_VERSION_KEY, CURRENT_EMPLOYEE_DATA_VERSION);
+    }
     const deptRes = await apiClient.get("/v1/departments").catch(() => null);
+    let deptsChanged = false;
     if (Array.isArray(deptRes?.data)) {
       const mapped = deptRes.data.map((d) => ({
         id: d.id,
@@ -36,9 +41,13 @@ export async function syncTeamFromApi() {
         managerId: d.managerId,
         icon: "briefcase",
       }));
-      localStorage.setItem(DEPARTMENTS_STORAGE_KEY, JSON.stringify(mapped));
+      const serialized = JSON.stringify(mapped);
+      if (localStorage.getItem(DEPARTMENTS_STORAGE_KEY) !== serialized) {
+        localStorage.setItem(DEPARTMENTS_STORAGE_KEY, serialized);
+        deptsChanged = true;
+      }
     }
-    if (typeof window !== "undefined") {
+    if ((prevEmpsRaw !== nextEmpsRaw || deptsChanged) && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent(EVENT_NAME));
     }
   } catch (err) {

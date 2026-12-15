@@ -5,7 +5,6 @@ import {
   Building2,
   CalendarDays,
   ChevronDown,
-  Clock3,
   FileBarChart2,
   GitBranch,
   KeyRound,
@@ -51,16 +50,6 @@ const SIDEBAR_GROUPS = [
     ],
   },
   {
-    id: "attendance-leave",
-    title: "Attendance & Leave",
-    collapsible: true,
-    items: [
-      { title: "Attendance", path: "/admin/attendance", icon: Clock3, permissionModule: "Attendance" },
-      { title: "Leaves", path: "/admin/leaves", icon: CalendarDays, permissionModule: "Leaves" },
-      { title: "Holiday Calendar", path: "/admin/calendar", icon: CalendarDays, permissionModule: "Attendance" },
-    ],
-  },
-  {
     id: "payroll-performance",
     title: "Payroll & Performance",
     collapsible: true,
@@ -77,6 +66,7 @@ const SIDEBAR_GROUPS = [
       { title: "Organization Profile", path: "/admin/organization", icon: Building2, permissionModule: "Organization Profile" },
       { title: "User Management", path: "/admin/users", icon: UserCog },
       { title: "Role Management", path: "/admin/roles", icon: ShieldCheck },
+      { title: "Holiday Calendar", path: "/admin/calendar", icon: CalendarDays, permissionModule: "Attendance" },
       { title: "Company Branding", path: "/admin/settings/branding", icon: Palette, permissionModule: "Company Branding" },
     ],
   },
@@ -125,7 +115,7 @@ function isPathInGroup(group, pathname) {
 function Sidebar({ mobileOpen = false, onClose }) {
   const location = useLocation();
   const { canAccessModule } = useAuth();
-  const { branding } = useCompanyTheme() || {};
+  const { branding, adminTheme = "light" } = useCompanyTheme() || {};
   const closeBtnRef = useRef(null);
 
   const visibleGroups = useMemo(() => {
@@ -141,7 +131,7 @@ function Sidebar({ mobileOpen = false, onClose }) {
   const [openGroups, setOpenGroups] = useState(() => {
     const initial = {};
     SIDEBAR_GROUPS.forEach((group) => {
-      initial[group.id] = !group.collapsible || group.id === "people" || group.id === "attendance-leave" || isPathInGroup(group, location.pathname);
+      initial[group.id] = !group.collapsible || group.id === "people" || isPathInGroup(group, location.pathname);
     });
     return initial;
   });
@@ -174,7 +164,12 @@ function Sidebar({ mobileOpen = false, onClose }) {
       className={`admin-sidebar d-flex flex-column${mobileOpen ? " is-mobile-open" : ""}`}
     >
       <div className="sidebar-brand">
-        <BrandLogo className="sidebar-logo" customSrc={logoUrl} alt={branding?.companyName || "Technomold IT Solutions Pvt Ltd"} />
+        <BrandLogo
+          className="sidebar-logo"
+          customSrc={logoUrl}
+          alt={branding?.companyName || "Technomold IT Solutions Pvt Ltd"}
+          forceTheme={adminTheme === "classic" ? "dark" : "light"}
+        />
         <div className="sidebar-brand-compact" title={branding?.companyName || "Technomold Admin"}>TM</div>
         <button
           ref={closeBtnRef}

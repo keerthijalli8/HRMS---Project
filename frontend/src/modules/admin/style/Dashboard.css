@@ -52,7 +52,7 @@
   border: 0;
   border-bottom: 1px solid var(--line, #e2e8f0);
   border-radius: 0;
-  background: rgba(248, 250, 252, 0.94);
+  background: #ffffff;
   box-shadow: none;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -293,17 +293,17 @@
 }
 
 .mod-admin .topnav-search:focus-within {
-  border-color: #2563eb;
+  border-color: #0f766e;
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
 }
 
 .mod-admin .topnav-search > svg {
   flex: 0 0 auto;
-  color: #2563eb;
+  color: #0f766e;
 }
 
-.mod-admin .global-search-spinner { width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid rgba(37, 99, 235, 0.25); border-top-color: #2563eb; border-radius: 50%; animation: global-search-spin 0.7s linear infinite; }
+.mod-admin .global-search-spinner { width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid rgba(15, 118, 110, 0.25); border-top-color: #0f766e; border-radius: 50%; animation: global-search-spin 0.7s linear infinite; }
 @keyframes global-search-spin { to { transform: rotate(360deg); } }
 
 .mod-admin .topnav-search input {
@@ -449,7 +449,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 50%;
-  background: #1e3a8a;
+  background: #0f766e;
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
@@ -1932,8 +1932,8 @@
 }
 
 .mod-admin .dashboard-stat-card {
-  --kpi-accent: var(--accent);
-  --kpi-bg: color-mix(in srgb, var(--accent) 14%, transparent);
+  --kpi-accent: #0f766e;
+  --kpi-bg: rgba(15, 118, 110, 0.11);
   position: relative;
   display: flex;
   flex-direction: row;
@@ -1956,8 +1956,8 @@
 }
 
 .mod-admin .dashboard-stat-card.tone-blue {
-  --kpi-accent: #60a5fa;
-  --kpi-bg: rgba(59, 130, 246, 0.15);
+  --kpi-accent: #5eead4;
+  --kpi-bg: rgba(94, 234, 212, 0.14);
 }
 
 .mod-admin .dashboard-stat-card.tone-green {
@@ -1982,8 +1982,8 @@
 
 :root[data-theme="light"] .mod-admin .dashboard-stat-card.tone-blue,
 html.light .mod-admin .dashboard-stat-card.tone-blue {
-  --kpi-accent: #1d4ed8;
-  --kpi-bg: rgba(37, 99, 235, 0.11);
+  --kpi-accent: #0f766e;
+  --kpi-bg: rgba(15, 118, 110, 0.11);
 }
 
 :root[data-theme="light"] .mod-admin .dashboard-stat-card.tone-green,
@@ -2022,7 +2022,11 @@ html.light .mod-admin .dashboard-stat-card.tone-red {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--kpi-accent) 45%, transparent), 0 14px 30px -16px color-mix(in srgb, var(--kpi-accent) 28%, transparent);
 }
 
-.mod-admin .dashboard-stat-card:focus-visible,
+.mod-admin .dashboard-stat-card:focus-visible {
+  outline: 2px solid var(--kpi-accent);
+  outline-offset: 3px;
+}
+
 .mod-admin .dashboard-activity-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

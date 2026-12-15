@@ -397,7 +397,7 @@ export const ReportsView = ({ onTriggerToast }) => {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="h-9 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
@@ -418,14 +418,14 @@ export const ReportsView = ({ onTriggerToast }) => {
               onClick={() => setCategory(rt.id)}
               className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-start gap-2.5 ${
                 active
-                  ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
-                  : 'bg-white border-slate-200 text-slate-800 hover:border-blue-300'
+                  ? 'bg-teal-700 border-teal-700 text-white shadow-sm'
+                  : 'bg-white border-slate-200 text-slate-800 hover:border-teal-300'
               }`}
             >
-              <RtIcon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-white' : 'text-blue-600'}`} />
+              <RtIcon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-white' : 'text-teal-700'}`} />
               <div className="min-w-0">
                 <div className="text-xs font-bold truncate">{rt.label}</div>
-                <div className={`text-[11px] truncate mt-0.5 ${active ? 'text-blue-100' : 'text-slate-500'}`}>
+                <div className={`text-[11px] truncate mt-0.5 ${active ? 'text-teal-100' : 'text-slate-500'}`}>
                   {rt.desc}
                 </div>
               </div>

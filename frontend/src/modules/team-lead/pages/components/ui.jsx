@@ -4,8 +4,8 @@ import { Eye, X, Search, Download, Check, Clock3, CircleAlert, ChevronLeft, Chev
 const iconMap = { eye: Eye, close: X, search: Search, download: Download, check: Check, clock: Clock3, alert: CircleAlert };
 
 export function Card({ title, sub, children, className = '', id, ...props }) {
-  return <section id={id} className={`glass-card min-w-0 p-4 sm:p-5 ${className}`} {...props}>
-    {(title || sub) && <header className="mb-4"><h2 className="font-display text-base font-bold text-ink">{title}</h2>{sub && <p className="mt-1 text-xs text-muted">{sub}</p>}</header>}
+  return <section id={id} className={`glass-card min-w-0 p-4 ${className}`} {...props}>
+    {(title || sub) && <header className="mb-3"><h2 className="font-display text-base font-bold text-ink">{title}</h2>{sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}</header>}
     {children}
   </section>;
 }

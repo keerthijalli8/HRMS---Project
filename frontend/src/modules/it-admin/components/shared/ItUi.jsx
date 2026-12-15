@@ -9,21 +9,13 @@ import {
   X,
 } from 'lucide-react';
 
-export function ItPageHeader({ eyebrow, title, subtitle, actions }) {
+export function ItPageHeader({ title, actions }) {
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-5 py-4 shadow-sm">
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-5 py-3.5 shadow-sm">
       <div className="min-w-0">
-        {eyebrow && (
-          <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700 mb-0.5">
-            {eyebrow}
-          </div>
-        )}
-        <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">
+        <h2 className="text-[20px] sm:text-[22px] font-bold text-slate-900 tracking-tight truncate">
           {title}
         </h2>
-        {subtitle && (
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{subtitle}</p>
-        )}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
@@ -108,12 +100,12 @@ export function ItStatusBadge({ status }) {
 
 const TONE_ICON_STYLES = {
   teal: 'bg-teal-50 text-teal-700 border-teal-100',
-  blue: 'bg-sky-50 text-sky-700 border-sky-100',
+  blue: 'bg-teal-50 text-teal-700 border-teal-100',
   emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100',
   amber: 'bg-amber-50 text-amber-700 border-amber-100',
   rose: 'bg-rose-50 text-rose-700 border-rose-100',
   slate: 'bg-slate-100 text-slate-600 border-slate-200',
-  indigo: 'bg-indigo-50 text-indigo-700 border-indigo-100',
+  indigo: 'bg-teal-50 text-teal-700 border-teal-100',
 };
 
 export function ItStatCard({
@@ -121,22 +113,28 @@ export function ItStatCard({
   value,
   subtitle,
   icon: IconComp,
-  tone = 'blue',
+  tone = 'teal',
   delta = null,
   statusLabel,
   loading = false,
   error = '',
+  active = false,
   onClick,
 }) {
   const clickable = typeof onClick === 'function';
-  const iconTone = TONE_ICON_STYLES[tone] || TONE_ICON_STYLES.blue;
+  const iconTone = TONE_ICON_STYLES[tone] || TONE_ICON_STYLES.teal;
   const Wrapper = clickable ? 'button' : 'div';
 
   return (
     <Wrapper
       type={clickable ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full h-full min-h-[118px] text-left bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-2 transition-all min-w-0 ${
+      aria-pressed={clickable ? active : undefined}
+      className={`w-full h-full min-h-[118px] text-left bg-white border rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-2 transition-all min-w-0 ${
+        active
+          ? 'border-[#0f766e] bg-white ring-2 ring-[#0f766e]/20'
+          : 'border-slate-200'
+      } ${
         clickable
           ? 'hover:border-teal-300 hover:shadow-md hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-teal-700'
           : ''

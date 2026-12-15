@@ -31,8 +31,8 @@ export async function syncAuditEventsFromApi() {
       description: r.summary || r.description,
       target: r.entityType ? { type: r.entityType, id: r.entityId, name: r.entityId } : null,
       metadata: r.details || {},
-      timestamp: formatKolkataTimestamp(new Date(r.createdAt || Date.now())),
-      iso: r.createdAt || new Date().toISOString(),
+      timestamp: r.createdAt ? formatKolkataTimestamp(new Date(r.createdAt)) : "",
+      iso: r.createdAt || "",
       status: r.status || "Success",
     }));
     saveAuditEvents(mapped);
@@ -341,9 +341,12 @@ export function loadAuditEvents() {
 
 export function saveAuditEvents(events) {
   try {
-    // Keep capped at MAX_EVENTS_LIMIT (drop oldest)
     const capped = events.length > MAX_EVENTS_LIMIT ? events.slice(0, MAX_EVENTS_LIMIT) : events;
-    localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(capped));
+    const serialized = JSON.stringify(capped);
+    if (localStorage.getItem(AUDIT_STORAGE_KEY) === serialized) {
+      return true;
+    }
+    localStorage.setItem(AUDIT_STORAGE_KEY, serialized);
     
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(AUDIT_EVENT_NAME));

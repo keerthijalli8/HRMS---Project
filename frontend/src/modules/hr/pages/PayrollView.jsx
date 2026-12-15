@@ -957,8 +957,8 @@ function MetricCard({
         ${CARD}
         p-4 text-left w-full
         transition-all
-        ${selected ? "ring-1 ring-accent border-accent" : ""}
-        ${onClick ? "cursor-pointer hover:border-accent/60" : ""}
+        ${selected ? "ring-1 ring-teal-600 border-teal-600 bg-teal-50/40" : ""}
+        ${onClick ? "cursor-pointer hover:border-teal-400 focus-visible:outline-2 focus-visible:outline-teal-700" : ""}
       `}
     >
       <div className="flex items-start gap-3.5">

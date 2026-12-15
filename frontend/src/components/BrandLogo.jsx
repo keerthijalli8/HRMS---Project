@@ -17,8 +17,10 @@ export function BrandLogo({
   alt = 'Technomold IT Solutions Pvt Ltd',
   className = 'block w-[var(--brand-logo-w,198px)] h-[var(--brand-logo-h,44px)] max-w-full object-contain select-none',
   style,
+  forceTheme = null,
 }) {
   const { isLight } = useTheme();
+  const resolvedIsLight = forceTheme ? forceTheme === 'light' : isLight;
 
   const isCustomUpload =
     Boolean(customSrc) &&
@@ -32,7 +34,7 @@ export function BrandLogo({
 
   return (
     <img
-      src={isLight ? '/technomold-logo-light.png' : '/technomold-logo-dark.png'}
+      src={resolvedIsLight ? '/technomold-logo-light.png' : '/technomold-logo-dark.png'}
       alt={alt}
       className={className}
       style={style}

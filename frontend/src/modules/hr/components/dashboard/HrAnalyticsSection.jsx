@@ -30,7 +30,7 @@ function SegmentedSwitch({ options, value, onChange }) {
           onClick={() => onChange(opt.key)}
           className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
             value === opt.key
-              ? 'bg-white text-blue-700 shadow-sm'
+              ? 'bg-white text-teal-700 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >

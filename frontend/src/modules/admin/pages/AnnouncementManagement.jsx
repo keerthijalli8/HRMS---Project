@@ -543,8 +543,9 @@ function AnnouncementManagement() {
   );
 }
 
-function PageHeader({ subtitle, children }) {
-  return <div className="ann-page-header"><div>{subtitle && <p>{subtitle}</p>}</div><div className="ann-header-actions">{children}</div></div>;
+function PageHeader({ children }) {
+  if (!children) return null;
+  return <div className="ann-page-header"><div /><div className="ann-header-actions">{children}</div></div>;
 }
 
 function KpiCard({ label, value, icon: Icon, color, onClick }) {

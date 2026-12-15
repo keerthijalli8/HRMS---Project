@@ -10,10 +10,10 @@
 :root[data-theme="light"] .mod-it[data-tpl="glass"],
 html.light .mod-it,
 html.light .mod-it[data-tpl="glass"] {
-  /* ENTERPRISE LIGHT PALETTE + BLUE PRIMARY ACCENT (CONSISTENT WITH HR PORTAL) */
-  --bg: #f8fafc;
+  /* ENTERPRISE WHITE PALETTE + TEAL PRIMARY ACCENT */
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface2: #f1f5f9;
+  --surface2: #f8fafc;
   --card-bg: #ffffff;
   --panel-bg: #ffffff;
   --drawer-bg: #ffffff;

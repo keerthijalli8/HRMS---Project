@@ -208,11 +208,12 @@ const AttendanceNavGroup = ({ item, onNavigate, isTabletCompact = false }) => {
           setExpanded(previous => !previous)
         }
         className={`
+          tl-nav-link
           ${menuItemClass}
           ${isTabletCompact ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''}
           ${
             isActive
-              ? 'bg-surface2 text-ink border-line shadow-sm'
+              ? 'is-active bg-surface2 text-ink border-line shadow-sm'
               : 'bg-transparent text-muted hover:text-ink hover:bg-surface2/60 border-transparent'
           }
         `}
@@ -274,6 +275,7 @@ const AttendanceNavGroup = ({ item, onNavigate, isTabletCompact = false }) => {
               aria-label={child.label}
               onClick={() => onNavigate?.()}
               className={({ isActive }) => `
+                tl-nav-link
                 flex min-h-[38px]
                 items-center gap-2
                 rounded-full border px-3.5 py-2
@@ -281,7 +283,7 @@ const AttendanceNavGroup = ({ item, onNavigate, isTabletCompact = false }) => {
                 ${isTabletCompact ? 'md:justify-center md:px-1.5 lg:justify-start lg:px-3.5' : ''}
                 ${
                   isActive
-                    ? 'border-line bg-surface2 text-ink shadow-sm'
+                    ? 'is-active border-line bg-surface2 text-ink shadow-sm'
                     : 'bg-transparent border-transparent text-muted hover:bg-surface2/60 hover:text-ink'
                 }
               `}
@@ -447,11 +449,12 @@ export const Sidebar = ({
                 aria-label={item.label}
                 onClick={() => onClose?.()}
                 className={({ isActive }) => `
+                  tl-nav-link
                   ${menuItemClass}
                   ${!isMobileDrawer ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''}
                   ${
                     isActive
-                      ? 'bg-surface2 text-ink border-line shadow-sm'
+                      ? 'is-active bg-surface2 text-ink border-line shadow-sm'
                       : 'bg-transparent text-muted hover:text-ink hover:bg-surface2/60 border-transparent'}
                 `}
                 style={menuTextStyle}
@@ -554,6 +557,7 @@ export const Sidebar = ({
     <>
       <aside
         className="
+          tl-sidebar
           hidden
           md:flex
           md:w-[72px]
@@ -595,7 +599,7 @@ export const Sidebar = ({
               backgroundColor: 'var(--drawer-bg, #071b26)',
               borderColor: 'var(--line)'
             }}
-            className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col border-r shadow-2xl overflow-hidden text-ink select-none"
+            className="tl-sidebar relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col border-r shadow-2xl overflow-hidden text-ink select-none"
           >
             {renderSidebarBody(true)}
           </aside>

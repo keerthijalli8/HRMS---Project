@@ -119,7 +119,8 @@ export const OverviewView = ({
         'audit',
         'payroll',
       ],
-      () => loadDashboard({ silent: true })
+      () => loadDashboard({ silent: true }),
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
     );
     return unsub;
   }, [loadDashboard]);
@@ -328,7 +329,7 @@ export const OverviewView = ({
     : null;
 
   return (
-    <div className="w-full min-w-0 flex flex-col gap-5 text-left">
+    <div className="w-full min-w-0 flex flex-col gap-4 text-left">
       {/* Executive Header + Date Filter Controls */}
       <HrPageHeader
         eyebrow="Workforce Command Center"
@@ -373,7 +374,7 @@ export const OverviewView = ({
               type="button"
               disabled={refreshing}
               onClick={() => loadDashboard({ silent: true })}
-              className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+              className="h-9 px-3.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-sm"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>

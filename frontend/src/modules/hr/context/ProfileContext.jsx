@@ -150,13 +150,13 @@ export const ProfileProvider = ({ children }) => {
     authLogout();
   }, [authLogout]);
 
-  const value = {
+  const value = useMemo(() => ({
     profile,
     currentUser: profile,
     updateProfile,
     logout,
     setProfile,
-  };
+  }), [profile, updateProfile, logout, setProfile]);
 
   return (
     <ProfileContext.Provider value={value}>

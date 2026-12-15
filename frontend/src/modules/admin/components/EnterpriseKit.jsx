@@ -5,13 +5,11 @@ export function useAdminToast() {
   return useToast();
 }
 
-export function PageHeader({ eyebrow, title, description, actions }) {
+export function PageHeader({ title, actions }) {
   return (
     <header className="ent-page-header">
       <div className="ent-page-header-copy">
-        {eyebrow && <span className="ent-eyebrow">{eyebrow}</span>}
         {title && <h1>{title}</h1>}
-        {description && <p>{description}</p>}
       </div>
       {actions ? <div className="ent-page-header-actions">{actions}</div> : null}
     </header>

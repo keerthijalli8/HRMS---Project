@@ -1090,11 +1090,10 @@ export const TeamLeadProvider = ({
         'payroll',
         'projects',
         'announcements',
-        'holidays',
-        'state'
+        'holidays'
       ],
       () => syncApprovalData({ syncRemote: true }),
-      { triggerOnFocus: false }
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
     );
 
     window.addEventListener(

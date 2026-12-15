@@ -60,7 +60,7 @@ export async function syncAttendanceServiceFromApi(dateKey = null) {
             requestedOut: r.correctedCheckOut || "--",
             reason: r.reason || "",
             status: r.status || "Pending",
-            createdAt: r.createdAt || new Date().toISOString(),
+            createdAt: r.createdAt || "",
             reviewedBy: r.reviewedBy || null,
             reviewedAt: null,
             comment: r.reviewComment || null,
@@ -203,7 +203,11 @@ export function loadRegularizationRequests() {
 
 export function saveRegularizationRequests(list) {
   try {
-    localStorage.setItem(REGULARIZATION_KEY, JSON.stringify(list));
+    const serialized = JSON.stringify(list);
+    if (localStorage.getItem(REGULARIZATION_KEY) === serialized) {
+      return true;
+    }
+    localStorage.setItem(REGULARIZATION_KEY, serialized);
     notifyAttendanceServiceUpdated();
     return true;
   } catch (e) {

@@ -233,7 +233,11 @@ export function loadEmployees() {
 // Saves array of employees to localStorage
 export function saveEmployeesToStorage(list) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    const serialized = JSON.stringify(list);
+    if (localStorage.getItem(STORAGE_KEY) === serialized) {
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, serialized);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { count: list.length } }));
     }

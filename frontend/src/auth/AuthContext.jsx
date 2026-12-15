@@ -91,7 +91,8 @@ export function AuthProvider({ children }) {
   const refreshPermissions = useCallback(async (targetUser = null) => {
     const activeUser = targetUser || user;
     if (!activeUser) {
-      setPermissions(makeDefaultPermissions('Employee'));
+      const defaults = makeDefaultPermissions('Employee');
+      setPermissions((prev) => (JSON.stringify(prev) === JSON.stringify(defaults) ? prev : defaults));
       return null;
     }
     const activeToken = getStoredToken();
@@ -100,7 +101,7 @@ export function AuthProvider({ children }) {
         const res = await apiClient.get('/v1/permissions/me');
         if (res?.data && typeof res.data === 'object') {
           const normalized = normalizePermissionState(res.data, activeUser.role);
-          setPermissions(normalized);
+          setPermissions((prev) => (JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized));
           return normalized;
         }
       } catch {
@@ -108,7 +109,7 @@ export function AuthProvider({ children }) {
       }
     }
     const localPerms = resolveLocalPermissions(activeUser);
-    setPermissions(localPerms);
+    setPermissions((prev) => (JSON.stringify(prev) === JSON.stringify(localPerms) ? prev : localPerms));
     return localPerms;
   }, [user]);
 
@@ -454,33 +455,48 @@ export function AuthProvider({ children }) {
     user.face_login_policy !== 'OFF'
   );
 
+  const contextValue = React.useMemo(
+    () => ({
+      user,
+      token,
+      loading,
+      pending2FA,
+      setPending2FA,
+      login,
+      refreshChallenge,
+      completeFaceLogin,
+      requestFallbackOtp,
+      completeOtpFallback,
+      logout,
+      refreshUser,
+      updateProfile,
+      updateAvatar,
+      isAuthenticated: !!user,
+      isHR,
+      needsFaceEnrollment,
+      permissions,
+      permissionScope: permissions?.scope || 'All Organization Workflows',
+      canAccessModule,
+      canPerformAction,
+      refreshPermissions,
+    }),
+    [
+      user,
+      token,
+      loading,
+      pending2FA,
+      setPending2FA,
+      isHR,
+      needsFaceEnrollment,
+      permissions,
+      canAccessModule,
+      canPerformAction,
+      refreshPermissions,
+    ]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        loading,
-        pending2FA,
-        setPending2FA,
-        login,
-        refreshChallenge,
-        completeFaceLogin,
-        requestFallbackOtp,
-        completeOtpFallback,
-        logout,
-        refreshUser,
-        updateProfile,
-        updateAvatar,
-        isAuthenticated: !!user,
-        isHR,
-        needsFaceEnrollment,
-        permissions,
-        permissionScope: permissions?.scope || 'All Organization Workflows',
-        canAccessModule,
-        canPerformAction,
-        refreshPermissions,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

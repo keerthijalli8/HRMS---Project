@@ -166,11 +166,11 @@ export default function Rail({
                     aria-label={badgeCount ? `${item.label} (${badgeCount})` : item.label}
                     onClick={() => onClose?.()}
                     className={({ isActive }) =>
-                      `relative flex items-center gap-2.5 px-[14px] py-[11px] rounded-full text-[14px] font-medium transition-all duration-150 select-none text-left min-h-[44px] lg:min-h-0 ${
+                      `mgr-nav-link relative flex items-center gap-2.5 px-[14px] py-[11px] rounded-full text-[14px] font-medium transition-all duration-150 select-none text-left min-h-[44px] lg:min-h-0 ${
                         !isMobileDrawer ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''
                       } ${
                         isActive
-                          ? 'text-ink bg-surface2 border border-line shadow-sm'
+                          ? 'is-active text-ink bg-surface2 border border-line shadow-sm'
                           : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
                       }`
                     }
@@ -223,7 +223,7 @@ export default function Rail({
   return (
     <>
       <aside
-        className="hidden md:flex md:w-[72px] lg:w-[236px] md:sticky md:top-0 md:h-[100dvh] flex-col justify-between py-4 px-0 border-r border-line/30 z-30 shrink-0"
+        className="mgr-sidebar hidden md:flex md:w-[72px] lg:w-[236px] md:sticky md:top-0 md:h-[100dvh] flex-col justify-between py-4 px-0 border-r border-line/30 z-30 shrink-0"
         aria-label="Sidebar Navigation"
       >
         {renderNavBody(false)}
@@ -243,7 +243,7 @@ export default function Rail({
             aria-modal="true"
             aria-label="Mobile Navigation"
             style={{ backgroundColor: 'var(--drawer-bg, var(--surface))' }}
-            className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col justify-between py-2 border-r border-line shadow-2xl overflow-hidden text-ink select-none"
+            className="mgr-sidebar relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col justify-between py-2 border-r border-line shadow-2xl overflow-hidden text-ink select-none"
           >
             {renderNavBody(true)}
           </aside>

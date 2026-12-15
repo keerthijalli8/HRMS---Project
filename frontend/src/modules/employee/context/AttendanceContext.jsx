@@ -39,7 +39,7 @@ export function AttendanceProvider({ children }) {
     }
     try {
       const data = await attendanceService.getToday();
-      setTodayData(data);
+      setTodayData((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
     } catch (error) {
       setTodayData(null);
       console.error('Failed to load attendance from backend:', error);
@@ -91,7 +91,11 @@ export function AttendanceProvider({ children }) {
         }
       }
     };
-    const unsubLive = subscribeLiveSync(['attendance', 'shifts', 'holidays', 'state'], refreshToday);
+    const unsubLive = subscribeLiveSync(
+      ['attendance', 'shifts', 'holidays'],
+      refreshToday,
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 400 }
+    );
     window.addEventListener('storage', handleStorage);
     return () => {
       unsubLive();

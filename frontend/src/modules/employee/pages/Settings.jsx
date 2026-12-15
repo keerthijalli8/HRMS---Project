@@ -37,6 +37,7 @@ import { Tag } from '../components/Tag.jsx';
 import { Drawer } from '../components/Drawer.jsx';
 import { hasBackendSession } from '../../../api/index.js';
 import { ThemeToggleButton } from '../../../components/ThemeToggleButton.jsx';
+import { AppearanceSettings } from '../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { settingsService, DEFAULT_SETTINGS } from '../services/settingsService.js';
 import { INITIAL_EMPLOYEE } from '../data/employee.js';
@@ -274,22 +275,7 @@ export function Settings() {
               </div>
 
               {/* Theme Switcher */}
-              <div className="p-3.5 rounded-tpl bg-surface2/50 border border-line/60 flex items-center justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <Sparkles className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-                  <div className="text-[12px]">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="font-semibold text-ink">
-                        Appearance Theme: {theme === 'light' ? 'Light' : 'Monsoon Glass Dark'}
-                      </span>
-                    </div>
-                    <p className="text-muted leading-relaxed">
-                      Switch between Dark and Light modes across all HRMS dashboards.
-                    </p>
-                  </div>
-                </div>
-                <ThemeToggleButton />
-              </div>
+              <AppearanceSettings onSaved={(_saved, msg) => showToast?.(msg)} />
 
               {/* Default Landing Page */}
               <div>

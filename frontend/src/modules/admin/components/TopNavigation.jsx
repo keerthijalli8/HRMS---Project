@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell, BriefcaseBusiness, Building2, CalendarDays, ChevronDown, Clock3,
-  FileText, HelpCircle, KeyRound, Megaphone, Menu, Search, Settings, User, Users, X,
+  FileText, HelpCircle, KeyRound, Megaphone, Menu, Palette, Search, Settings, User, Users, X,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import { DashboardSwitcher } from "../../../components/DashboardSwitcher.jsx";
 import { NotificationBellButton } from "../../../components/NotificationBellDrawer.jsx";
-import { HeaderGpsPunchButton } from "../../../components/HeaderGpsPunchButton.jsx";
 import { readAdminProfile } from "../services/adminProfile";
 import { searchAdminData } from "../services/globalSearch";
 import { formatNotificationDate } from "../services/adminNotifications";
@@ -299,7 +298,6 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
           setMobileSearchOpen((open) => !open);
           window.setTimeout(() => searchInputRef.current?.focus(), 0);
         }}><Search size={16} /></button>
-        <HeaderGpsPunchButton />
         <div className="topnav-popover-anchor">
           <NotificationBellButton
             iconSize={19}
@@ -325,6 +323,7 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
               </div>
             </div>
             <Link to="/admin/settings?tab=Profile" onClick={() => setIsProfileOpen(false)}><User size={15} /><span>My profile</span></Link>
+            <Link to="/admin/settings?tab=Appearance" onClick={() => setIsProfileOpen(false)}><Palette size={15} /><span>Appearance</span></Link>
             <Link to="/admin/settings" onClick={() => setIsProfileOpen(false)}><Settings size={15} /><span>Settings</span></Link>
             <Link to="/admin/settings?tab=Security" onClick={() => setIsProfileOpen(false)}><KeyRound size={15} /><span>Change password</span></Link>
             <Link to="/admin/help-support" onClick={() => setIsProfileOpen(false)}><HelpCircle size={15} /><span>Help &amp; support</span></Link>

@@ -9,6 +9,7 @@ export default function Kpi({
   sublabel,
   trend,
   className = '',
+  active = false,
   onClick,
 }) {
   const displayDelta = delta || change;
@@ -25,8 +26,19 @@ export default function Kpi({
   return (
     <div
       onClick={onClick}
-      className={`glass-card kpi-card justify-between transition-[border-color] duration-200 ${
-        onClick ? 'cursor-pointer hover:border-[var(--brand-logo,#e7173d)]' : ''
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-pressed={onClick ? active : undefined}
+      onKeyDown={onClick ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick(e);
+        }
+      } : undefined}
+      className={`glass-card kpi-card justify-between transition-[border-color,background-color] duration-200 ${
+        active ? 'border-accent ring-1 ring-accent/30' : ''
+      } ${
+        onClick ? 'cursor-pointer hover:border-accent focus-visible:outline-2 focus-visible:outline-accent' : ''
       } ${className}`}
       style={{
         padding: '10px 14px',

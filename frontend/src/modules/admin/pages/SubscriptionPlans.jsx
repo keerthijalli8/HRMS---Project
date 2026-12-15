@@ -277,9 +277,7 @@ export default function SubscriptionPlans() {
     <main className="module-page subscription-flow-page">
       <header className="flow-page-heading">
         <div>
-          <span className="flow-eyebrow">Organization management</span>
           <h1>Subscription Plans</h1>
-          <p>Review plans configured by Super Admin, including their saved pricing and dashboard access.</p>
         </div>
         <span className="flow-heading-icon"><CreditCard size={22} /></span>
       </header>

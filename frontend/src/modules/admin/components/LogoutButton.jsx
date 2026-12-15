@@ -3,13 +3,14 @@ import { createPortal } from "react-dom";
 import { LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
-import { useTheme } from "../../../context/ThemeContext.jsx";
+import { useCompanyTheme } from "../context/CompanyThemeContext";
 
 export default function LogoutButton({ className = "sidebar-logout" }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const { logout } = useAuth();
-  const { theme } = useTheme();
+  const { adminTheme = "light" } = useCompanyTheme() || {};
+  const isClassic = adminTheme === "classic";
   const navigate = useNavigate();
 
   const confirmLogout = () => {
@@ -29,7 +30,13 @@ export default function LogoutButton({ className = "sidebar-logout" }) {
         <span>Sign out</span>
       </button>
       {confirming && createPortal(
-        <div className="mod-admin" data-tpl="glass" data-bs-theme={theme} onPointerDown={(event) => event.stopPropagation()}>
+        <div
+          className="mod-admin"
+          data-tpl={isClassic ? "glass" : "enterprise"}
+          data-admin-theme={adminTheme}
+          data-bs-theme={isClassic ? "dark" : "light"}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
           <div className="logout-dialog-backdrop" onMouseDown={(event) => {
             if (event.target === event.currentTarget) setConfirming(false);
           }}>

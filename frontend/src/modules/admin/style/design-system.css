@@ -193,9 +193,9 @@ html.light .mod-admin {
 
 .mod-admin .sidebar-menu a.active,
 .mod-admin .sidebar-footer a.active {
-  background: var(--accent-soft, #eff6ff);
-  border-color: rgba(37, 99, 235, 0.22);
-  color: #1e3a8a;
+  background: var(--accent-soft, #e8f8f2);
+  border-color: #b7e4d7;
+  color: #0f766e;
 }
 
 .mod-admin .admin-main-content :is([class*="card"], [class*="panel"], [class*="summary-box"], [class*="punch-details"], [class*="history-item"], [class*="role-card"]):not([class*="card-"]):not([class*="panel-"]),
@@ -237,13 +237,13 @@ html.light .mod-admin {
 }
 
 .mod-admin .admin-main-content :is(.employee-id, .employee-workmode-badge.office, .status-on-leave) {
-  color: #1d4ed8;
-  background: #eff6ff;
+  color: #0f766e;
+  background: #e8f8f2;
 }
 
 .mod-admin .admin-main-content :is(.employee-category-tag, .ann-status-scheduled) {
-  color: #1e3a8a;
-  background: #e0e7ff;
+  color: #0f766e;
+  background: #f0fdfa;
 }
 
 .mod-admin .admin-main-content :is(.employee-workmode-badge.hybrid, .employee-workmode-status, .status-active, .status-present, .payroll-status.paid, .employees-total-badge, .hr-category-button.active) {
@@ -268,15 +268,15 @@ html.light .mod-admin {
 }
 
 .mod-admin .admin-main-content :is(.employee-add-button, .checkin-btn, .checkout-btn, .settings-save-btn, .department-add-btn:not(.secondary), .department-save-btn, .leave-approve-btn, .leaves-add-btn, .payroll-reference-checkin) {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: #0f766e;
+  border-color: #0f766e;
   color: #ffffff;
 }
 
 .mod-admin .admin-main-content :is(.attendance-action-btn, .payroll-action-btn, .documents-upload-btn, .module-button:not(.secondary):not(.danger)) {
-  color: #1d4ed8;
-  border-color: rgba(37, 99, 235, 0.3);
-  background: #eff6ff;
+  color: #0f766e;
+  border-color: #b7e4d7;
+  background: #e8f8f2;
 }
 
 /* Border-only hover transitions for KPI boxes across Admin modules (Dark & Light) */
@@ -340,7 +340,25 @@ html.light .mod-admin .admin-main-content :is(
   .kpi-card
 ):hover {
   transform: none;
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  border-color: color-mix(in srgb, var(--kpi-accent, #0f766e) 55%, var(--line));
+}
+
+.mod-admin .admin-main-content :is(
+  .dashboard-stat-card,
+  .attendance-summary-card,
+  .department-stat-card,
+  .leaves-stat-card,
+  .document-stat-card,
+  .payroll-stat-card,
+  .payroll-metric-card,
+  .ann-kpi-card,
+  .module-metric-card,
+  .employee-summary-card,
+  .automation-payroll-primary .automation-payroll-kpis .kpi-card,
+  .kpi-card
+):focus-visible {
+  outline: 2px solid var(--kpi-accent, #0f766e);
+  outline-offset: 2px;
 }
 
 .mod-admin .admin-main-content :is(button, .module-button, .ann-button):not(:disabled) {
@@ -421,9 +439,9 @@ html.light .mod-admin .admin-main-content :is(
   .attendance-section-nav button.active,
   .document-stat-card-active
 ) {
-  background: #eff6ff;
-  border-color: rgba(37, 99, 235, 0.35);
-  color: #1d4ed8;
+  background: #e8f8f2;
+  border-color: #b7e4d7;
+  color: #0f766e;
 }
 
 .mod-admin .admin-main-content .document-stat-card p {
@@ -438,8 +456,8 @@ html.light .mod-admin .admin-main-content :is(
 }
 
 .mod-admin .admin-main-content .payroll-tabs .tab[aria-pressed="true"] {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: #0f766e;
+  border-color: #0f766e;
   color: #ffffff;
 }
 

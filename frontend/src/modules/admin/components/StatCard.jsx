@@ -1,8 +1,9 @@
 import { ArrowUpRight, AlertCircle } from "lucide-react";
 
 const TONE_MAP = {
-  navy: { bg: "#eef2ff", color: "#1e3a8a", border: "#c7d2fe" },
-  blue: { bg: "#eff6ff", color: "#1d4ed8", border: "#bfdbfe" },
+  teal: { bg: "#f0fdfa", color: "#0f766e", border: "#99f6e4" },
+  navy: { bg: "#f0fdfa", color: "#0f766e", border: "#99f6e4" },
+  blue: { bg: "#f0fdfa", color: "#0f766e", border: "#99f6e4" },
   emerald: { bg: "#ecfdf5", color: "#047857", border: "#a7f3d0" },
   green: { bg: "#ecfdf5", color: "#047857", border: "#a7f3d0" },
   amber: { bg: "#fffbeb", color: "#b45309", border: "#fde68a" },
@@ -18,7 +19,7 @@ export default function StatCard({
   value,
   subtitle,
   icon: Icon,
-  tone = "blue",
+  tone = "teal",
   loading = false,
   error = "",
   onClick,
@@ -26,7 +27,7 @@ export default function StatCard({
   active = false,
   className = "",
 }) {
-  const palette = TONE_MAP[tone] || TONE_MAP.blue;
+  const palette = TONE_MAP[tone] || TONE_MAP.teal;
   const Tag = onClick ? "button" : "article";
 
   return (

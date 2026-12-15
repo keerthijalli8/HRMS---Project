@@ -21,24 +21,24 @@
 }
 
 .mod-admin .sidebar-menu a.active {
-  border-color: rgba(37, 99, 235, 0.22);
-  background: var(--accent-soft, #eff6ff);
-  color: var(--navy-accent, #1e3a8a);
+  border-color: #b7e4d7;
+  background: var(--accent-soft, #e8f8f2);
+  color: var(--navy-accent, #0f766e);
   font-weight: 600;
 }
 
 .mod-admin .sidebar-menu a.active svg {
-  color: var(--accent, #2563eb);
+  color: var(--accent, #0f766e);
 }
 
 .mod-admin .admin-main-content {
-  padding: 0 12px 24px;
+  padding: 0 20px 24px;
 }
 
 .mod-admin .admin-main-content :is( .dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page ) {
   width: 100%;
   min-height: 0;
-  padding: 6px 4px 16px;
+  padding: 4px 2px 14px;
   background: transparent;
   color: var(--ink, #0f172a);
   font-family: var(--font-primary);
@@ -99,9 +99,12 @@
   -webkit-backdrop-filter: none;
 }
 
-.mod-admin .admin-main-content [class*="card"]:not([class*="card-"]):hover,
-.mod-admin .admin-main-content :is(.module-metric-card, .document-stat-card, .summary-card):hover {
-  border-color: color-mix(in srgb, var(--accent, #2563eb) 38%, var(--line, #e2e8f0));
+.mod-admin .admin-main-content :is([class*="card"]:not([class*="card-"]):not([class*="stat-card"]):not([class*="kpi-card"]):not([class*="summary-card"]):not([class*="metric-card"]):hover, .document-stat-card:hover, .summary-card:hover) {
+  border-color: color-mix(in srgb, var(--accent, #0f766e) 42%, var(--line, #e2e8f0));
+}
+
+.mod-admin .admin-main-content :is(.ent-stat-card, .module-metric-card, .dashboard-stat-card, .attendance-summary-card, .department-stat-card, .leaves-stat-card, .payroll-stat-card, .payroll-metric-card, .ann-kpi-card, .kpi-card):hover {
+  border-color: color-mix(in srgb, var(--kpi-accent, #0f766e) 55%, var(--line, #e2e8f0));
 }
 
 .mod-admin .admin-main-content :is( .overview-attendance, .dashboard-calendar-card, .dashboard-activity-card, .attendance-calendar-card, .attendance-records-card, .employee-table-card, .employee-detail-card, .department-table-card, .documents-panel, .leaves-calendar-card, .payroll-table-card, .settings-card, .module-card, .module-metric-card ) {
@@ -111,9 +114,9 @@
 }
 
 .mod-admin .admin-main-content :is( .dashboard-date, .employees-total-badge, .attendance-live-time, .module-notice ) {
-  border-color: rgba(37, 99, 235, 0.2);
-  background: var(--accent-soft, #eff6ff);
-  color: var(--navy-accent, #1e3a8a);
+  border-color: #b7e4d7;
+  background: var(--accent-soft, #e8f8f2);
+  color: var(--navy-accent, #0f766e);
 }
 
 .mod-admin .admin-main-content :is(button, input, select, textarea) {
@@ -131,12 +134,18 @@
   color: #64748b;
 }
 
+.mod-admin .admin-main-content :is(input, select, textarea):focus {
+  border-color: var(--accent, #0f766e);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+  outline: none;
+}
+
 .mod-admin .admin-main-content :is( .department-add-btn, .attendance-action-btn, .documents-upload-btn, .employee-add-button, .payroll-action-btn, .module-button ) {
   border-radius: 8px;
 }
 
 .mod-admin .admin-main-content :is(.checkin-btn, .checkout-btn) {
-  background: var(--accent, #2563eb);
+  background: var(--accent, #0f766e);
   color: var(--on-accent, #ffffff);
 }
 

@@ -149,8 +149,9 @@ export function Overview() {
     };
 
     const unsubLive = subscribeLiveSync(
-      ['tasks', 'leaves', 'attendance', 'holidays', 'meetings', 'notifications', 'announcements', 'state'],
-      handleSync
+      ['tasks', 'leaves', 'attendance', 'holidays', 'meetings', 'notifications', 'announcements'],
+      handleSync,
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
     );
 
     window.addEventListener('storage', handleStorage);
@@ -215,11 +216,11 @@ export function Overview() {
       {/* 1. HERO WIDGET (data-w="hello") */}
       <section
         data-w="hello"
-        className="glass-card p-4 md:p-5 relative overflow-hidden"
+        className="glass-card p-4 relative overflow-hidden"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4 sm:gap-5 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4 items-center">
           {/* Left Hero Details */}
-          <div className="space-y-2 min-w-0">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-accent font-mono">
                 {formatDate(nowDate, { includeWeekday: true }).toUpperCase()}

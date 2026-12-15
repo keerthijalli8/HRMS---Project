@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { useCompanyTheme } from "../context/CompanyThemeContext";
 import { useTheme } from "../../../context/ThemeContext.jsx";
 import Sidebar from "../components/Sidebar";
 import TopNavigation from "../components/TopNavigation";
@@ -7,7 +8,9 @@ import "../style/AdminLayout.css";
 import "../style/Dashboard.css";
 
 function AdminLayout() {
-  const { theme } = useTheme();
+  const { adminTheme = "light" } = useCompanyTheme() || {};
+  const { theme = "light" } = useTheme();
+  const isClassic = adminTheme === "classic";
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const hamburgerRef = useRef(null);
@@ -41,8 +44,14 @@ function AdminLayout() {
   }, [mobileNavOpen]);
 
   return (
-    <div className="mod-admin" data-tpl="enterprise" data-bs-theme={theme === "dark" ? "light" : theme}>
-      <div className="admin-layout" data-bs-theme="light">
+    <div
+      className="mod-admin"
+      data-tpl="enterprise"
+      data-admin-theme={adminTheme}
+      data-theme={theme}
+      data-bs-theme={theme}
+    >
+      <div className="admin-layout" data-theme={theme} data-bs-theme={theme}>
         {mobileNavOpen && (
           <div
             className="admin-sidebar-overlay"

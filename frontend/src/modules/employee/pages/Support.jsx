@@ -149,17 +149,14 @@ export function Support() {
   return (
     <div className="space-y-6">
       {/* 1. SUPPORT HERO & HR CONTACT CARD */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        <div className="md:col-span-8 p-6 rounded-tpl glass-card flex flex-col justify-between space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <div className="md:col-span-8 p-5 rounded-tpl glass-card flex flex-col justify-between space-y-3">
           <div className="space-y-1">
-            <span className="text-xs uppercase tracking-wider text-accent font-bold font-mono">
-              EMPLOYEE ASSISTANCE & TRIAGE
-            </span>
-            <h2 className="font-display font-bold text-2xl text-ink">
+            <h2 className="font-display font-bold text-xl text-ink">
               How can HR Operations assist you today?
             </h2>
             <p className="text-muted text-xs leading-relaxed max-w-xl">
-              Submit a support inquiry regarding payroll computations, biometric regularisations, leave policies, or health benefits. Average first response time: under 4 hours.
+              Average first response time: under 4 hours.
             </p>
           </div>
 

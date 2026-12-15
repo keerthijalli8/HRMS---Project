@@ -18,6 +18,7 @@ import "./Settings.css";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import { ThemeToggleButton } from "../../../../components/ThemeToggleButton.jsx";
+import { AppearanceSettings } from "../../../../components/AppearanceSettings.jsx";
 import { useTheme } from "../../../../context/ThemeContext.jsx";
 import { useNavigation } from "../../context/NavigationContext";
 import { getSuperAdminAuthorization } from "../../utils/digitalSignature";
@@ -192,13 +193,7 @@ function GeneralSettings() {
             </select>
           </label>
         </div>
-        <div className="gs-toggle">
-          <div>
-            <strong>Appearance Theme ({theme === "light" ? "Light" : "Dark"})</strong>
-            <p>Switch between Dark and Light modes across all HRMS dashboards.</p>
-          </div>
-          <ThemeToggleButton />
-        </div>
+        <AppearanceSettings onSaved={(_saved, msg) => setMessage(msg)} />
         <div className="gs-toggle">
           <div>
             <strong>Maintenance Mode</strong>
