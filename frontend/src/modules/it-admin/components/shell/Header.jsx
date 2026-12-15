@@ -45,9 +45,6 @@ export function Header({ navOpen = false, onOpenNav, hamburgerRef }) {
             <h1 className="font-display font-semibold text-[16px] sm:text-[18px] text-ink tracking-tight min-w-0 truncate whitespace-nowrap">
               {pageTitle}
             </h1>
-            <span className="hidden xl:inline-block text-[11.5px] text-muted shrink-0">
-              IT Operations Console
-            </span>
           </div>
         </div>
 

@@ -1,741 +1,432 @@
-
-import React, { useMemo, useState, useEffect } from "react";
-import { useAttendance } from "../context/AttendanceContext.jsx";
-import { Icon } from "../components/Icon.jsx";
-import { SVGSparkChart } from "../components/SVGSparkChart.jsx";
-import { GreetingHero } from "../components/dashboard/GreetingHero.jsx";
-import { AttendanceProgressCard } from "../components/attendance/AttendanceProgressCard.jsx";
-import { MyPerformanceCard } from "../components/MyPerformanceCard.jsx";
-import { StatutoryCalendarCard } from "../components/dashboard/StatutoryCalendarCard.jsx";
-import { getEmployeePerformance } from "../data/performanceData.js";
-
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  getMyTasks,
-  getTaskStats,
-  isTaskOverdue,
-  getTaskDueNotice,
-  subscribeTasks,
-  syncTasksFromApi
-} from "../services/taskStore.js";
-import { syncTeamFromApi } from "../services/teamService.js";
-import { syncAttendanceServiceFromApi } from "../services/attendanceService.js";
-import { syncLeavesFromApi } from "../services/leaveService.js";
+  Users,
+  UserCheck,
+  UserPlus,
+  CalendarOff,
+  CheckCircle2,
+  UserX,
+  CalendarClock,
+  Briefcase,
+  GitBranch,
+  Cake,
+  Award,
+  TrendingDown,
+  RefreshCw,
+} from 'lucide-react';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
+import {
+  fetchHrDashboardData,
+  resolveDateRange,
+  computeHrKpis,
+  buildHrAnalytics,
+  buildOperationalLists,
+  getIstDateKey,
+} from '../services/hrDashboardService.js';
+import {
+  HrPageHeader,
+  HrStatCard,
+  HrErrorState,
+} from '../components/enterprise/HrUi.jsx';
+import { HrAnalyticsSection } from '../components/dashboard/HrAnalyticsSection.jsx';
+import { HrOperationalPanels } from '../components/dashboard/HrOperationalPanels.jsx';
 
-import DashboardMyTeamWidget from "../components/teams/DashboardMyTeamWidget.jsx";
+const EMPTY_SET = { status: 'ok', error: '', data: [] };
 
+const INITIAL_DASHBOARD = {
+  isBackend: false,
+  fetchedAt: '',
+  employees: EMPTY_SET,
+  departments: EMPTY_SET,
+  attendance: EMPTY_SET,
+  leaves: EMPTY_SET,
+  jobs: EMPTY_SET,
+  applicants: EMPTY_SET,
+  onboarding: EMPTY_SET,
+  offboarding: EMPTY_SET,
+  holidays: EMPTY_SET,
+  auditLogs: EMPTY_SET,
+  announcements: EMPTY_SET,
+  payrollRuns: EMPTY_SET,
+};
 
-// ============================================================
-// HR DASHBOARD OVERVIEW
-// ============================================================
+const DATE_PRESETS = [
+  { key: '7d', label: 'Last 7 Days' },
+  { key: '30d', label: 'Last 30 Days' },
+  { key: '90d', label: 'Last 3 Months' },
+  { key: '180d', label: 'Last 6 Months' },
+  { key: 'year', label: 'This Year' },
+  { key: 'custom', label: 'Custom Range' },
+];
 
 export const OverviewView = ({
   currentUser,
-  currentRoute = "overview",
   setCurrentRoute,
   onTriggerToast,
-  onNavigateToTasks
 }) => {
+  const [datePreset, setDatePreset] = useState('30d');
+  const [customStart, setCustomStart] = useState(() => {
+    const r = resolveDateRange('30d');
+    return r.startDate;
+  });
+  const [customEnd, setCustomEnd] = useState(() => getIstDateKey(new Date()));
 
-  const { todayData, historyList } = useAttendance();
+  const [data, setData] = useState(INITIAL_DASHBOARD);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const [tasks, setTasks] = useState(
-    () => getMyTasks(currentUser)
+  const range = useMemo(
+    () => resolveDateRange(datePreset, customStart, customEnd),
+    [datePreset, customStart, customEnd]
+  );
+
+  const rangeLabel = useMemo(() => {
+    if (datePreset === 'custom') return `${range.startDate} to ${range.endDate}`;
+    return DATE_PRESETS.find((p) => p.key === datePreset)?.label || 'Last 30 Days';
+  }, [datePreset, range]);
+
+  const loadDashboard = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) setLoading(true);
+      else setRefreshing(true);
+
+      try {
+        const next = await fetchHrDashboardData();
+        setData(next);
+      } catch (err) {
+        onTriggerToast?.(err?.message || 'Unable to load HR dashboard metrics.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [onTriggerToast]
   );
 
   useEffect(() => {
-    setTasks(getMyTasks(currentUser));
-    syncTasksFromApi().catch(() => {});
-    syncTeamFromApi().catch(() => {});
-    syncAttendanceServiceFromApi().catch(() => {});
-    syncLeavesFromApi().catch(() => {});
+    loadDashboard();
+    const unsub = subscribeLiveSync(
+      [
+        'employees',
+        'departments',
+        'attendance',
+        'leaves',
+        'recruitment',
+        'onboarding',
+        'offboarding',
+        'holidays',
+        'announcements',
+        'audit',
+        'payroll',
+      ],
+      () => loadDashboard({ silent: true })
+    );
+    return unsub;
+  }, [loadDashboard]);
 
-    const unsubscribe = subscribeTasks(() => {
-      setTasks(getMyTasks(currentUser));
-    });
-
-    return unsubscribe;
-  }, [currentUser]);
-
-
-  const taskStats = useMemo(
-    () => getTaskStats(tasks),
-    [tasks]
+  const kpis = useMemo(
+    () =>
+      computeHrKpis({
+        employees: data.employees.data,
+        attendance: data.attendance.data,
+        leaves: data.leaves.data,
+        jobs: data.jobs.data,
+        applicants: data.applicants.data,
+        offboarding: data.offboarding.data,
+        holidays: data.holidays.data,
+        range,
+      }),
+    [data, range]
   );
 
+  const analytics = useMemo(
+    () =>
+      buildHrAnalytics({
+        employees: data.employees.data,
+        departments: data.departments.data,
+        attendance: data.attendance.data,
+        leaves: data.leaves.data,
+        jobs: data.jobs.data,
+        applicants: data.applicants.data,
+        offboarding: data.offboarding.data,
+        range,
+      }),
+    [data, range]
+  );
 
-  const upcomingDeadlines = useMemo(() => {
-    return [...tasks]
-      .filter(task => task.status !== "Closed")
-      .sort(
-        (a, b) =>
-          new Date(a.dueDate).getTime() -
-          new Date(b.dueDate).getTime()
-      )
-      .slice(0, 5);
-  }, [tasks]);
+  const ops = useMemo(
+    () =>
+      buildOperationalLists({
+        employees: data.employees.data,
+        leaves: data.leaves.data,
+        jobs: data.jobs.data,
+        applicants: data.applicants.data,
+        holidays: data.holidays.data,
+        auditLogs: data.auditLogs.data,
+        announcements: data.announcements.data,
+        onboarding: data.onboarding.data,
+        offboarding: data.offboarding.data,
+        kpis,
+        todayKey: range.todayKey,
+      }),
+    [data, kpis, range.todayKey]
+  );
 
+  const failedEndpoints = useMemo(() => {
+    const checks = [
+      ['Employees', data.employees],
+      ['Departments', data.departments],
+      ['Attendance', data.attendance],
+      ['Leaves', data.leaves],
+      ['Recruitment Jobs', data.jobs],
+      ['Applicants', data.applicants],
+      ['Holidays', data.holidays],
+    ];
+    return checks.filter(([, ds]) => ds?.status === 'error');
+  }, [data]);
 
-  const myPerformanceRecord = useMemo(() => {
-    return getEmployeePerformance(
-      currentUser?.employeeId,
-      currentUser
-    );
-  }, [currentUser]);
-
-
-  const isPrivileged = useMemo(() => {
-    const role = String(
-      currentUser?.systemRole ||
-      currentUser?.role ||
-      ""
-    ).toLowerCase();
-
-    return (
-      role.includes("hr") ||
-      role.includes("admin") ||
-      role.includes("manager")
-    );
-  }, [currentUser]);
-
-
-  const handleTaskFilterClick = (status) => {
-    if (onNavigateToTasks) {
-      onNavigateToTasks(status);
-    } else {
-      setCurrentRoute("my-tasks");
-    }
+  const navigate = (route) => {
+    setCurrentRoute?.(route);
   };
 
-
-  const quickShortcuts = [
+  const kpiCards = [
     {
-      label: "My Attendance",
-      icon: "clock",
-      route: "attendance"
+      key: 'total-employees',
+      title: 'Total Employees',
+      value: kpis.totalEmployees,
+      subtitle: `${kpis.inactiveEmployees} inactive · all records`,
+      icon: Users,
+      tone: 'blue',
+      error: data.employees.error,
+      onClick: () => navigate('employee-management'),
     },
     {
-      label: "Teams & Org",
-      icon: "users",
-      route: "teams"
+      key: 'active-employees',
+      title: 'Active Employees',
+      value: kpis.activeEmployees,
+      subtitle: kpis.totalEmployees > 0
+        ? `${Math.round((kpis.activeEmployees / kpis.totalEmployees) * 100)}% of total headcount`
+        : 'No active staff',
+      icon: UserCheck,
+      tone: 'emerald',
+      error: data.employees.error,
+      onClick: () => navigate('employee-management?status=Active'),
     },
     {
-      label: "My Tasks",
-      icon: "check-square",
-      route: "my-tasks"
+      key: 'new-joiners',
+      title: 'New Joiners',
+      value: kpis.newJoiners,
+      subtitle: `Joined in ${rangeLabel}`,
+      delta: kpis.newJoinersDelta,
+      icon: UserPlus,
+      tone: 'indigo',
+      error: data.employees.error,
+      onClick: () => navigate('employee-management'),
     },
     {
-      label: isPrivileged ? "Run Payroll" : "My Payslips",
-      icon: "dollar-sign",
-      route: "payroll"
+      key: 'employees-on-leave',
+      title: 'Employees on Leave',
+      value: kpis.employeesOnLeave,
+      subtitle: `Approved leave (${kpis.refDate})`,
+      icon: CalendarOff,
+      tone: 'amber',
+      error: data.leaves.error,
+      onClick: () => navigate('leave'),
     },
     {
-      label: "Shifts & Roster",
-      icon: "calendar",
-      route: "shifts-roster"
+      key: 'present-today',
+      title: 'Present Today',
+      value: kpis.presentToday,
+      subtitle: `${kpis.attendanceRate}% attendance of ${kpis.eligibleCount} eligible`,
+      icon: CheckCircle2,
+      tone: 'emerald',
+      error: data.attendance.error,
+      onClick: () => navigate('attendance'),
     },
     {
-      label: "Apply Leave",
-      icon: "briefcase",
-      route: "leave"
-    }
+      key: 'absent-today',
+      title: 'Absent Today',
+      value: kpis.absentToday,
+      subtitle: kpis.isHolidayRef
+        ? 'Public Holiday (no absences)'
+        : kpis.isWeekendRef
+        ? 'Weekend (non-working day)'
+        : `${kpis.eligibleCount} eligible today`,
+      icon: UserX,
+      tone: kpis.absentToday > 0 ? 'rose' : 'slate',
+      error: data.attendance.error,
+      onClick: () => navigate('attendance'),
+    },
+    {
+      key: 'pending-leaves',
+      title: 'Pending Leave Requests',
+      value: kpis.pendingLeaveRequests,
+      subtitle: kpis.pendingLeaveRequests > 0 ? 'Requires HR/Manager review' : 'Approval queue clear',
+      icon: CalendarClock,
+      tone: kpis.pendingLeaveRequests > 0 ? 'amber' : 'slate',
+      error: data.leaves.error,
+      onClick: () => navigate('leave'),
+    },
+    {
+      key: 'open-positions',
+      title: 'Open Job Positions',
+      value: kpis.openJobPositions,
+      subtitle: `${kpis.totalJobOpenings} total open vacancies`,
+      icon: Briefcase,
+      tone: 'blue',
+      error: data.jobs.error,
+      onClick: () => navigate('recruitment'),
+    },
+    {
+      key: 'pipeline-candidates',
+      title: 'Candidates in Pipeline',
+      value: kpis.candidatesInPipeline,
+      subtitle: `${kpis.totalApplicants} total applications`,
+      icon: GitBranch,
+      tone: 'indigo',
+      error: data.applicants.error,
+      onClick: () => navigate('recruitment'),
+    },
+    {
+      key: 'upcoming-birthdays',
+      title: 'Upcoming Birthdays',
+      value: kpis.upcomingBirthdays,
+      subtitle: kpis.upcomingBirthdays > 0 ? 'Within next 30 days' : 'Next 30 days · profile DOBs',
+      icon: Cake,
+      tone: 'rose',
+      error: data.employees.error,
+      onClick: () => navigate('employee-management'),
+    },
+    {
+      key: 'upcoming-anniversaries',
+      title: 'Upcoming Anniversaries',
+      value: kpis.upcomingAnniversaries,
+      subtitle: 'Work anniversaries (next 30d)',
+      icon: Award,
+      tone: 'blue',
+      error: data.employees.error,
+      onClick: () => navigate('employee-management'),
+    },
+    {
+      key: 'attrition-rate',
+      title: 'Employee Attrition Rate',
+      value: `${kpis.attritionRate}%`,
+      subtitle: `${kpis.exitCount} exit${kpis.exitCount === 1 ? '' : 's'} in ${rangeLabel}`,
+      icon: TrendingDown,
+      tone: kpis.attritionRate > 10 ? 'rose' : 'slate',
+      error: data.offboarding.error,
+      onClick: () => navigate('offboarding'),
+    },
   ];
 
-
-  const taskPills = [
-    {
-      label: "Total",
-      count: taskStats.totalAssigned,
-      status: "All",
-      tone: "text-ink bg-surface2/80 border-line"
-    },
-    {
-      label: "Pending",
-      count: taskStats.pending,
-      status: "Pending",
-      tone: "text-muted bg-surface2/60 border-line"
-    },
-    {
-      label: "In Progress",
-      count: taskStats.inProgress,
-      status: "In Progress",
-      tone: "text-accent bg-accent/10 border-accent/30"
-    },
-    {
-      label: "Completed",
-      count: taskStats.completed,
-      status: "Completed",
-      tone: "text-good bg-good/10 border-good/30"
-    },
-    {
-      label: "Overdue",
-      count: taskStats.overdue,
-      status: "Overdue",
-      tone:
-        taskStats.overdue > 0
-          ? "text-bad bg-bad/10 border-bad/30"
-          : "text-muted bg-surface2/60 border-line"
-    }
-  ];
-
+  const syncedTime = data.fetchedAt
+    ? new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(data.fetchedAt))
+    : null;
 
   return (
-    <div className="
-      max-w-[1440px]
-      w-full min-w-0 mx-auto
-      flex flex-col gap-4
-      text-left
-    ">
-
-      {/* Dashboard-specific responsive layout.
-          Global theme remains unchanged. */}
-
-      <style>{`
-        .hr-compact-hero {
-          container-type: inline-size;
-          container-name: hr-hero;
-        }
-
-        .hr-compact-hero-grid {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 16px;
-          align-items: stretch;
-        }
-
-        .hr-compact-greeting-actions {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 8px;
-        }
-
-        .hr-compact-attendance-stats {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 8px;
-        }
-
-        .hr-compact-attendance-column {
-          min-width: 0;
-          border-top: 1px solid var(--line);
-          padding-top: 14px;
-        }
-
-        @container hr-hero (min-width: 560px) {
-          .hr-compact-greeting-actions {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-          }
-
-          .hr-compact-attendance-stats {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-          }
-        }
-
-        @container hr-hero (min-width: 940px) {
-          .hr-compact-hero-grid {
-            grid-template-columns:
-              minmax(0, 1.35fr)
-              minmax(0, 1fr);
-            gap: 18px;
-          }
-
-          .hr-compact-attendance-column {
-            border-top: none;
-            border-left: 1px solid var(--line);
-            padding-top: 0;
-            padding-left: 18px;
-          }
-        }
-
-        @container hr-hero (max-width: 340px) {
-          .hr-compact-greeting-actions {
-            grid-template-columns: minmax(0, 1fr);
-          }
-        }
-      `}</style>
-
-
-      {/* ==================================================
-          1. COMBINED WELCOME & ATTENDANCE CARD
-      ================================================== */}
-
-      <section className="
-        hr-compact-hero
-        glass-card !p-4
-        border border-line
-        rounded-[18px]
-        shadow-sm
-        w-full min-w-0
-      ">
-
-        <div className="hr-compact-hero-grid">
-
-          <div className="min-w-0">
-
-            <GreetingHero
-              currentUser={currentUser}
-              tasks={tasks}
-              historyList={historyList}
-              todayData={todayData}
-              currentRoute={currentRoute}
-              onNavigate={setCurrentRoute}
-              onNavigateToTasks={handleTaskFilterClick}
-              onTriggerToast={onTriggerToast}
-            />
-
-          </div>
-
-          <div className="hr-compact-attendance-column">
-
-            <AttendanceProgressCard
-              currentUser={currentUser}
-              onTriggerToast={onTriggerToast}
-              onNavigate={setCurrentRoute}
-            />
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      {/* ==================================================
-          2. MY PERFORMANCE
-      ================================================== */}
-
-      <MyPerformanceCard
-        record={myPerformanceRecord}
-        onViewFull={() => setCurrentRoute("performance")}
-      />
-
-
-      {/* ==================================================
-          3. TEAM HIERARCHY
-      ================================================== */}
-
-      <DashboardMyTeamWidget
-        onNavigate={(path) => {
-          setCurrentRoute(path);
-        }}
-      />
-
-
-      {/* ==================================================
-          4. TASKS, WORKFORCE & COMPLIANCE
-      ================================================== */}
-
-      <section className="
-        grid grid-cols-1
-        lg:[grid-template-columns:2fr_1fr]
-        gap-4 items-start w-full
-      ">
-
-        <div className="flex flex-col gap-4 w-full min-w-0">
-
-          {/* MY TASKS & UPCOMING DEADLINES */}
-
-          <div className="
-            glass-card !p-4 sm:!p-5
-            border border-line
-            rounded-[18px]
-            flex flex-col gap-3 h-fit
-          ">
-
-            <div className="
-              flex flex-wrap
-              items-center justify-between gap-2
-              border-b border-line/60 pb-3
-            ">
-
-              <div className="flex items-center gap-2.5">
-
-                <div className="
-                  w-8 h-8 rounded-lg
-                  bg-surface2 text-accent
-                  flex items-center justify-center
-                  shrink-0 border border-line
-                ">
-                  <Icon
-                    name="check-square"
-                    className="w-4 h-4"
-                  />
-                </div>
-
-                <div>
-                  <h3 className="
-                    font-display font-semibold
-                    text-ink text-[18px] leading-tight
-                  ">
-                    My Tasks & Upcoming Deadlines
-                  </h3>
-
-                  <p className="text-[11.5px] text-muted mt-0.5">
-                    View task status and upcoming deliverables
-                  </p>
-                </div>
-
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleTaskFilterClick("All")}
-                className="
-                  text-xs font-semibold text-accent
-                  hover:underline flex items-center
-                  gap-1 transition cursor-pointer
-                "
-              >
-                <span>Open Tasks Desk</span>
-
-                <Icon
-                  name="arrow-right"
-                  className="w-3.5 h-3.5"
-                />
-              </button>
-
-            </div>
-
-
-            {/* TASK STATUS */}
-
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-5 gap-2">
-
-              {taskPills.map(pill => (
-
-                <button
-                  key={pill.label}
-                  type="button"
-                  onClick={() => handleTaskFilterClick(pill.status)}
-                  className={`
-                    px-3 py-2 rounded-xl border
-                    flex items-center justify-between
-                    transition hover:opacity-90 cursor-pointer
-                    ${pill.tone}
-                  `}
-                >
-
-                  <span className="
-                    text-[11px]
-                    font-semibold truncate
-                  ">
-                    {pill.label}
-                  </span>
-
-                  <span className="
-                    font-data font-bold
-                    text-sm ml-1.5
-                  ">
-                    {pill.count}
-                  </span>
-
-                </button>
-
+    <div className="w-full min-w-0 flex flex-col gap-5 text-left">
+      {/* Executive Header + Date Filter Controls */}
+      <HrPageHeader
+        eyebrow="Workforce Command Center"
+        title={`Welcome back, ${currentUser?.name || 'HR Lead'}`}
+        subtitle={`Real-time PostgreSQL HR analytics across ${range.startDate} to ${range.endDate}${syncedTime ? ` · Synced ${syncedTime} IST` : ''}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Analytics Date Range"
+              value={datePreset}
+              onChange={(e) => setDatePreset(e.target.value)}
+              className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 cursor-pointer"
+            >
+              {DATE_PRESETS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
               ))}
+            </select>
 
-            </div>
-
-
-            {/* UPCOMING TASKS */}
-
-            <div className="flex flex-col gap-2">
-
-              {upcomingDeadlines.length === 0 ? (
-
-                <div className="
-                  py-6 text-center
-                  text-muted text-xs
-                  bg-surface2/20
-                  rounded-xl border border-line/40
-                ">
-                  No active task deadlines. All tasks completed!
-                </div>
-
-              ) : (
-
-                upcomingDeadlines.map(task => {
-
-                  const notice = getTaskDueNotice(task);
-                  const overdue = isTaskOverdue(task);
-
-                  return (
-                    <button
-                      key={task.id}
-                      type="button"
-                      onClick={() => handleTaskFilterClick("All")}
-                      className={`
-                        w-full text-left
-                        px-3 py-2.5 rounded-xl border
-                        flex items-center justify-between
-                        gap-3 text-xs cursor-pointer
-                        hover:border-accent transition
-
-                        ${
-                          overdue
-                            ? "bg-bad/5 border-bad/30"
-                            : "bg-surface2/20 border-line/70"
-                        }
-                      `}
-                    >
-
-                      <div className="flex items-center gap-2.5 min-w-0">
-
-                        <span className={`
-                          w-2 h-2 rounded-full shrink-0
-                          ${
-                            task.priority === "High"
-                              ? "bg-bad"
-                              : task.priority === "Medium"
-                                ? "bg-warn"
-                                : "bg-good"
-                          }
-                        `} />
-
-                        <div className="truncate">
-
-                          <div className="
-                            font-semibold text-ink
-                            truncate text-[13px]
-                          ">
-                            {task.title}
-                          </div>
-
-                          <div className="
-                            text-muted text-[11px]
-                            truncate mt-0.5
-                          ">
-
-                            <span className="
-                              font-data text-accent
-                              font-semibold
-                            ">
-                              {task.id}
-                            </span>
-
-                            {" · Assigned by "}
-
-                            {task.assignedByName}
-
-                          </div>
-
-                        </div>
-
-                      </div>
-
-
-                      <div className="
-                        flex items-center gap-3 shrink-0
-                      ">
-
-                        <div className="flex flex-col items-end">
-
-                          <span className={`
-                            font-data font-bold text-[11.5px]
-                            ${overdue ? "text-bad" : "text-ink"}
-                          `}>
-                            {task.dueDate}
-                          </span>
-
-                          {notice && (
-                            <span className={`
-                              text-[10px] font-semibold
-                              ${
-                                notice.type === "bad"
-                                  ? "text-bad"
-                                  : notice.type === "warn"
-                                    ? "text-warn"
-                                    : "text-muted"
-                              }
-                            `}>
-                              {notice.text}
-                            </span>
-                          )}
-
-                        </div>
-
-                        <span className="
-                          font-num font-semibold
-                          text-ink text-xs
-                          min-w-[32px] text-right
-                        ">
-                          {task.progress}%
-                        </span>
-
-                      </div>
-
-                    </button>
-                  );
-                })
-
-              )}
-
-            </div>
-
-          </div>
-
-
-          {/* WORKFORCE DISTRIBUTION */}
-
-          <div className="
-            glass-card !p-4 sm:!p-5
-            border border-line
-            rounded-[18px]
-            flex flex-col
-          ">
-
-            <div className="
-              flex flex-wrap items-center
-              justify-between gap-2
-              border-b border-line/60 pb-3
-            ">
-
-              <div>
-
-                <h3 className="
-                  font-display font-semibold
-                  text-ink text-[18px] leading-tight
-                ">
-                  Workforce Distribution & Trend
-                </h3>
-
-                <p className="text-[11.5px] text-muted mt-0.5">
-                  Monthly additions vs. annualized voluntary attrition
-                </p>
-
+            {datePreset === 'custom' && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  aria-label="Custom start date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+                />
+                <span className="text-xs text-slate-400">to</span>
+                <input
+                  type="date"
+                  aria-label="Custom end date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+                />
               </div>
-
-              <div className="flex items-center gap-2">
-
-                <span className="
-                  px-2.5 py-0.5 text-xs
-                  text-accent font-data font-semibold
-                  bg-surface2 border border-line rounded-lg
-                ">
-                  1,248 Active
-                </span>
-
-                <span className="
-                  px-2.5 py-0.5 text-xs
-                  text-good font-data font-semibold
-                  bg-surface2 border border-line rounded-lg
-                ">
-                  7.2% Attrition
-                </span>
-
-              </div>
-
-            </div>
-
-            <div className="mt-3">
-
-              <SVGSparkChart
-                onTriggerToast={onTriggerToast}
-              />
-
-            </div>
-
-          </div>
-
-        </div>
-
-
-        {/* STATUTORY COMPLIANCE CALENDAR */}
-
-        <div className="flex flex-col gap-4 w-full min-w-0">
-
-          <StatutoryCalendarCard
-            currentUser={currentUser}
-            onTriggerToast={onTriggerToast}
-          />
-
-        </div>
-
-      </section>
-
-
-      {/* ==================================================
-          5. ADDITIONAL QUICK SHORTCUTS
-      ================================================== */}
-
-      <section className="
-        glass-card !p-4 sm:!p-5
-        border border-line
-        rounded-[18px] w-full
-      ">
-
-        <div className="
-          flex items-center justify-between
-          border-b border-line/60 pb-3 mb-3
-        ">
-
-          <h3 className="
-            font-display font-semibold
-            text-ink text-[18px] leading-tight
-          ">
-            Quick Actions
-          </h3>
-
-          <span className="text-[11.5px] text-muted font-medium">
-            Shortcuts
-          </span>
-
-        </div>
-
-        <div className="
-          grid grid-cols-2
-          sm:grid-cols-3 lg:grid-cols-6
-          gap-2.5
-        ">
-
-          {quickShortcuts.map(item => (
+            )}
 
             <button
-              key={item.label}
               type="button"
-              onClick={() => setCurrentRoute(item.route)}
-              className="
-                min-h-[48px]
-                rounded-xl bg-surface2/50
-                hover:bg-surface2
-                border border-line/80 hover:border-accent
-                text-ink hover:text-accent
-                font-medium text-xs
-                flex items-center gap-2
-                transition cursor-pointer
-                px-3 py-2 group
-              "
+              disabled={refreshing}
+              onClick={() => loadDashboard({ silent: true })}
+              className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-sm"
             >
-
-              <div className="
-                w-7 h-7 rounded-lg
-                bg-surface text-accent
-                flex items-center justify-center
-                shrink-0 border border-line/60
-              ">
-
-                <Icon
-                  name={item.icon}
-                  className="w-4 h-4 text-accent"
-                />
-
-              </div>
-
-              <span className="
-                text-left text-[11.5px]
-                font-semibold leading-snug
-              ">
-                {item.label}
-              </span>
-
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
             </button>
+          </div>
+        }
+      />
 
-          ))}
+      {failedEndpoints.length > 0 && (
+        <HrErrorState
+          title="Some HR datasets could not be retrieved"
+          message={failedEndpoints.map(([name, ds]) => `${name}: ${ds.error}`).join(' | ')}
+          onRetry={() => loadDashboard()}
+        />
+      )}
 
-        </div>
-
+      {/* 12 Real-Time Executive KPI Cards */}
+      <section aria-label="Key HR Metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+        {kpiCards.map((card) => (
+          <HrStatCard
+            key={card.key}
+            title={card.title}
+            value={card.value}
+            subtitle={card.subtitle}
+            icon={card.icon}
+            tone={card.tone}
+            delta={card.delta}
+            loading={loading}
+            error={card.error}
+            onClick={card.onClick}
+          />
+        ))}
       </section>
 
+      {/* 6 Interactive Recharts Analytics Sections */}
+      <HrAnalyticsSection
+        analytics={analytics}
+        data={data}
+        loading={loading}
+        rangeLabel={rangeLabel}
+        onRetry={() => loadDashboard()}
+      />
+
+      {/* Operational Panels: Quick Actions, Pending Leaves, Recruitment Summary, Joiners, Events, Activities */}
+      <HrOperationalPanels
+        currentUser={currentUser}
+        ops={ops}
+        kpis={kpis}
+        loading={loading}
+        onNavigate={navigate}
+        onRefresh={loadDashboard}
+        onTriggerToast={onTriggerToast}
+      />
     </div>
   );
 };
-
-export default OverviewView;

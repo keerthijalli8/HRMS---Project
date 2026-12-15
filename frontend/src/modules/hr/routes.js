@@ -14,6 +14,9 @@ export const HR_ROUTE_PATHS = {
   exit: '/hr/offboarding',
   teams: '/hr/teams',
   team: '/hr/teams',
+  departments: '/hr/teams',
+  training: '/hr/training',
+  'training-development': '/hr/training',
   attendance: '/hr/attendance',
   'my-attendance': '/hr/attendance',
   'attendance-desk': '/hr/attendance',
@@ -50,7 +53,8 @@ export const HR_ROUTE_LABELS = {
   'employee-management': 'Employee Management',
   recruitment: 'Recruitment',
   offboarding: 'Offboarding',
-  teams: 'Teams',
+  teams: 'Departments & Teams',
+  training: 'Training & Development',
   attendance: 'Attendance',
   'shifts-roster': 'Shifts & Roster',
   leave: 'Leave Management',
@@ -103,7 +107,8 @@ export function getHrRouteKey(pathname) {
     .replace(/\/+$/, '');
 
   if (!rel || rel === 'overview' || rel === 'dashboard') return 'dashboard';
-  if (rel.startsWith('teams') || rel.startsWith('team')) return 'teams';
+  if (rel.startsWith('teams') || rel.startsWith('team') || rel === 'departments') return 'teams';
+  if (rel.startsWith('training')) return 'training';
   if (rel.startsWith('attendance') || rel === 'my-attendance' || rel === 'attendance-desk') return 'attendance';
   if (rel === 'tasks') return 'my-tasks';
   if (rel === 'employees') return 'employee-management';

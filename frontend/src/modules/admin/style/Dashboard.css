@@ -45,17 +45,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 38px;
-  padding: 4px 0;
-  margin: 0 0 6px;
+  gap: 10px;
+  min-height: 54px;
+  padding: 8px 4px;
+  margin: 0 0 12px;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 30%, transparent);
+  border-bottom: 1px solid var(--line, #e2e8f0);
   border-radius: 0;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background: rgba(248, 250, 252, 0.94);
   box-shadow: none;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .mod-admin .topnav-mobile-menu-btn {
@@ -167,12 +167,11 @@
 
 .mod-admin .topnav-search-kbd {
   flex: 0 0 auto;
-  padding: 4px 7px;
-  border: 1px solid rgba(110, 231, 208, 0.16);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  color: color-mix(in srgb, var(--muted) 86%, var(--ink));
+  padding: 3px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #f8fafc;
+  color: #475569;
   font-family: var(--font-data);
   font-size: 10px;
   font-weight: 700;
@@ -276,37 +275,35 @@
 .mod-admin .topnav-search {
   position: relative;
   display: flex;
-  width: min(100%, 192px);
-  min-width: 144px;
-  height: 34px;
-  min-height: 34px;
+  width: min(100%, 248px);
+  min-width: 170px;
+  height: 36px;
+  min-height: 36px;
   align-items: center;
   gap: 8px;
   padding: 0 8px 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--surface2) 60%, transparent);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
   box-shadow: none;
-  color: var(--muted);
+  color: #475569;
   transition:
     border-color 180ms ease,
-    background-color 180ms ease;
+    box-shadow 180ms ease;
 }
 
 .mod-admin .topnav-search:focus-within {
-  border-color: rgba(110, 231, 208, 0.58);
-  background: rgba(255, 255, 255, 0.075);
-  box-shadow:
-    0 8px 22px rgba(1, 12, 18, 0.16),
-    0 0 0 3px rgba(110, 231, 208, 0.08);
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .mod-admin .topnav-search > svg {
   flex: 0 0 auto;
-  color: var(--accent);
+  color: #2563eb;
 }
 
-.mod-admin .global-search-spinner { width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid rgba(114, 230, 193, 0.25); border-top-color: var(--accent); border-radius: 50%; animation: global-search-spin 0.7s linear infinite; }
+.mod-admin .global-search-spinner { width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid rgba(37, 99, 235, 0.25); border-top-color: #2563eb; border-radius: 50%; animation: global-search-spin 0.7s linear infinite; }
 @keyframes global-search-spin { to { transform: rotate(360deg); } }
 
 .mod-admin .topnav-search input {
@@ -452,10 +449,10 @@
   overflow: hidden;
   border: 0;
   border-radius: 50%;
-  background: #1e8e7e;
+  background: #1e3a8a;
   color: #ffffff;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .mod-admin .topnav-avatar img {
@@ -491,22 +488,11 @@
   z-index: 40;
   top: calc(100% + 10px);
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--card-bg, rgba(8, 25, 33, 0.98));
-  color: var(--ink);
-  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
-
-:root[data-theme="light"] .mod-admin .topnav-popover,
-:root[data-theme="light"] .mod-admin .global-search-dropdown,
-html.light .mod-admin .topnav-popover,
-html.light .mod-admin .global-search-dropdown {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   background: #ffffff;
-  color: #000000;
-  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.16);
+  color: #0f172a;
+  box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.16);
 }
 
 .mod-admin .global-search-dropdown {

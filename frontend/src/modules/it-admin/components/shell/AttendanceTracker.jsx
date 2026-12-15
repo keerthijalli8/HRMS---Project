@@ -2941,9 +2941,13 @@ function AttendanceTrackerContent({
 
   useEffect(() => {
     syncLeavesAndHolidaysFromApi();
-    const unsub = subscribeLiveSync(['leaves', 'holidays'], () => {
-      syncLeavesAndHolidaysFromApi();
-    });
+    const unsub = subscribeLiveSync(
+      ['leaves', 'holidays'],
+      () => {
+        syncLeavesAndHolidaysFromApi();
+      },
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
+    );
     return unsub;
   }, [syncLeavesAndHolidaysFromApi]);
 

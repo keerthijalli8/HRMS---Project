@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Icon } from './Icon.jsx';
 import { employeeData, navItems } from '../data/mockData.js';
+import { loadEmployees } from '../services/employeeStore.js';
 import { getMyTasks, getAssignedByMeTasks, getTeamTasks } from '../services/taskStore.js';
 import { loadHolidays } from '../services/holidayStore.js';
 import { logEvent } from '../services/auditService.js';
@@ -73,13 +74,15 @@ export const HeaderSearch = ({ currentUser, onNavigate, isMobile = false, classN
       return { employees: [], tasks: [], modules: [], leaves: [], totalCount: 0 };
     }
 
-    // 1. Employees filter
-    const employees = employeeData
+    // 1. Live Employees filter (synced from PostgreSQL via employeeStore)
+    const syncedEmployees = loadEmployees();
+    const searchableEmployees = Array.isArray(syncedEmployees) && syncedEmployees.length > 0 ? syncedEmployees : employeeData;
+    const employees = searchableEmployees
       .filter(emp =>
         (emp.name && emp.name.toLowerCase().includes(trimmed)) ||
         (emp.id && emp.id.toLowerCase().includes(trimmed)) ||
-        (emp.dept && emp.dept.toLowerCase().includes(trimmed)) ||
-        (emp.role && emp.role.toLowerCase().includes(trimmed)) ||
+        ((emp.dept || emp.department) && (emp.dept || emp.department).toLowerCase().includes(trimmed)) ||
+        ((emp.role || emp.designation) && (emp.role || emp.designation).toLowerCase().includes(trimmed)) ||
         (emp.email && emp.email.toLowerCase().includes(trimmed))
       )
       .slice(0, 4)
@@ -87,9 +90,9 @@ export const HeaderSearch = ({ currentUser, onNavigate, isMobile = false, classN
         type: 'employee',
         id: emp.id,
         title: emp.name,
-        subtitle: `${emp.id} · ${emp.role} (${emp.dept})`,
+        subtitle: `${emp.id} · ${emp.designation || emp.role || 'Staff'} (${emp.dept || emp.department || 'General'})`,
         icon: 'user',
-        route: 'employees',
+        route: 'employee-management',
         data: emp
       }));
 
@@ -172,6 +175,18 @@ export const HeaderSearch = ({ currentUser, onNavigate, isMobile = false, classN
         label: "Documents",
         icon: "file-text",
         keywords: "document repository verification queue approved rejected documents upload"
+      },
+      {
+        id: "training",
+        label: "Training & Development",
+        icon: "award",
+        keywords: "training learning courses posh compliance development"
+      },
+      {
+        id: "teams",
+        label: "Departments & Teams",
+        icon: "users",
+        keywords: "departments organization hierarchy teams"
       }
     ];
 

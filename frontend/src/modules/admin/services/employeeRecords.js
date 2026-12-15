@@ -44,12 +44,13 @@ function normalizeRoleForBackend(rawRole, displayRole) {
     : "EMPLOYEE";
 }
 
-export async function syncEmployeeRecordsFromApi() {
+export async function syncEmployeeRecordsFromApi({ includeInactive = false } = {}) {
   if (!hasBackendSession()) {
     return readEmployeeRecords();
   }
   try {
-    const res = await apiClient.get("/v1/employees");
+    const query = includeInactive ? "?includeInactive=true" : "";
+    const res = await apiClient.get(`/v1/employees${query}`);
     const rows = Array.isArray(res?.data) ? res.data : [];
     const mapped = rows.map(normalizeBackendEmployee);
     saveEmployeeRecords(mapped);

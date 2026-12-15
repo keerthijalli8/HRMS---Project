@@ -518,7 +518,8 @@ function Attendance({ view = "home" }) {
   const navigate = useNavigate();
   const location = useLocation();
   const restoreState = location.state?.attendanceRestore || readAttendanceRestoreState();
-  const employeeDirectory = useMemo(() => buildEmployeeDirectory(), []);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
+  const employeeDirectory = useMemo(() => buildEmployeeDirectory(), [directoryRevision]);
   const [filter, setFilter] = useKpiFilter("All");
   const [roleFilter, setRoleFilter] = useState(restoreState.roleFilter || "All");
   const [selectedAttendanceKpi, setSelectedAttendanceKpi] = useState(restoreState.selectedKpi || filter);
@@ -573,7 +574,9 @@ function Attendance({ view = "home" }) {
     const refreshAttendance = () => {
       setLiveAttendanceRecords(readAttendanceRecords());
       setPunchHistory(readPunchHistory());
+      setDirectoryRevision((n) => n + 1);
     };
+    const refreshEmployees = () => setDirectoryRevision((n) => n + 1);
     const refreshSettings = () => setAttendanceSettings(readAttendanceSettings());
     const syncRemote = () =>
       Promise.all([
@@ -585,12 +588,14 @@ function Attendance({ view = "home" }) {
       });
 
     window.addEventListener("hrms-attendance-updated", refreshAttendance);
+    window.addEventListener("hrms-employees-updated", refreshEmployees);
     window.addEventListener("hrms-attendance-settings-updated", refreshSettings);
     syncRemote();
     const unsub = subscribeLiveSync(["attendance", "employees", "shifts", "settings", "state"], syncRemote);
     return () => {
       unsub();
       window.removeEventListener("hrms-attendance-updated", refreshAttendance);
+      window.removeEventListener("hrms-employees-updated", refreshEmployees);
       window.removeEventListener("hrms-attendance-settings-updated", refreshSettings);
     };
   }, []);
@@ -2034,7 +2039,7 @@ function Attendance({ view = "home" }) {
                   const checkOutMap = locationUrl(record.checkOutLocation);
 
                   return (
-                    <tr key={record.date}>
+                    <tr key={`${record.date}-${record.employeeId}-${record.id || "row"}`}>
                       <td>{record.date}<small className="attendance-location-meta">{record.employeeName || record.employeeId}</small></td>
                       <td>{formatPunchTime(record.checkIn)}</td>
                       <td>{formatPunchTime(record.checkOut)}</td>
@@ -2224,7 +2229,8 @@ function isValidAttendanceDate(value) {
 
 export function AttendanceRecords() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const employeeDirectory = useMemo(() => buildEmployeeDirectory(), []);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
+  const employeeDirectory = useMemo(() => buildEmployeeDirectory(), [directoryRevision]);
   const [filter, setFilter] = useKpiFilter("All");
   const validFilter = Object.hasOwn(attendanceFilterLabels, filter) ? filter : "All";
   const requestedDate = searchParams.get("date") || "All";
@@ -2241,7 +2247,11 @@ export function AttendanceRecords() {
   const pageSize = 10;
 
   useEffect(() => {
-    const refreshAttendance = () => setLiveAttendanceRecords(readAttendanceRecords());
+    const refreshAttendance = () => {
+      setLiveAttendanceRecords(readAttendanceRecords());
+      setDirectoryRevision((n) => n + 1);
+    };
+    const refreshEmployees = () => setDirectoryRevision((n) => n + 1);
     const refreshSettings = () => setAttendanceSettings(readAttendanceSettings());
     const syncRemote = () =>
       Promise.all([
@@ -2253,12 +2263,14 @@ export function AttendanceRecords() {
       });
 
     window.addEventListener("hrms-attendance-updated", refreshAttendance);
+    window.addEventListener("hrms-employees-updated", refreshEmployees);
     window.addEventListener("hrms-attendance-settings-updated", refreshSettings);
     syncRemote();
     const unsub = subscribeLiveSync(["attendance", "employees", "shifts", "settings", "state"], syncRemote);
     return () => {
       unsub();
       window.removeEventListener("hrms-attendance-updated", refreshAttendance);
+      window.removeEventListener("hrms-employees-updated", refreshEmployees);
       window.removeEventListener("hrms-attendance-settings-updated", refreshSettings);
     };
   }, []);

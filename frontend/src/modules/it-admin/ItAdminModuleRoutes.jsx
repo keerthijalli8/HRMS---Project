@@ -10,6 +10,8 @@ import { Toast } from './components/shared/Toast';
 import { useUniversalScrollLock } from './utils/scrollLock';
 
 import { DashboardPage } from './components/pages/DashboardPage';
+import { AttendancePage } from './components/pages/AttendancePage';
+import { LeaveManagementPage } from './components/pages/LeaveManagementPage';
 import { UserAccountsPage } from './components/pages/UserAccountsPage';
 import { AccessManagementPage } from './components/pages/AccessManagementPage';
 import { AssetManagementPage } from './components/pages/AssetManagementPage';
@@ -60,11 +62,11 @@ function ItAdminShell() {
   return (
     <div
       style={{
-        '--rail': '232px',
+        '--rail': '248px',
       }}
       className="mod-it w-full min-h-[100dvh] bg-[var(--bg)] text-ink"
     >
-      <div className="max-w-[1680px] mx-auto min-h-[100dvh] grid grid-cols-1 md:grid-cols-[64px_minmax(0,1fr)] lg:grid-cols-[var(--rail,232px)_minmax(0,1fr)] w-full items-start">
+      <div className="w-full min-h-[100dvh] grid grid-cols-1 md:grid-cols-[64px_minmax(0,1fr)] lg:grid-cols-[var(--rail,248px)_minmax(0,1fr)] items-start">
         <LeftRail
           mobileOpen={mobileNavOpen}
           onClose={() => setMobileNavOpen(false)}
@@ -85,6 +87,9 @@ function ItAdminShell() {
             <Routes>
               <Route index element={<Navigate to="/it-admin/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="attendance" element={<AttendancePage />} />
+              <Route path="leaves" element={<LeaveManagementPage />} />
+              <Route path="leave" element={<Navigate to="/it-admin/leaves" replace />} />
               <Route path="accounts" element={<UserAccountsPage />} />
               <Route path="access" element={<AccessManagementPage />} />
               <Route path="permissions" element={<Navigate to="/it-admin/access" replace />} />

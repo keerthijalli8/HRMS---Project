@@ -7,11 +7,11 @@
   height: 100vh;
   height: 100dvh;
   flex-direction: column;
-  padding: 4px 0 10px;
+  padding: 12px 10px 14px;
   overflow: hidden;
-  border-right: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
+  border-right: 1px solid var(--line, #e2e8f0);
+  background: var(--sidebar-bg, #ffffff);
+  color: var(--ink, #0f172a);
   font-family: var(--font-body);
 }
 
@@ -130,15 +130,22 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  padding: 0 12px;
-  margin: 10px 0 4px;
-  color: var(--muted);
+  padding: 6px 10px;
+  margin: 8px 0 2px;
+  color: #64748b;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-radius: 6px;
 }
 
-.mod-admin .sidebar-section-title svg { transition: transform 160ms ease; }
+.mod-admin .sidebar-section-title:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.mod-admin .sidebar-section-title svg { transition: transform 160ms ease; flex-shrink: 0; }
 .mod-admin .sidebar-navigation-group:not(.is-open) .sidebar-section-title svg { transform: rotate(-90deg); }
 .mod-admin .sidebar-navigation-group:not(.is-open) .sidebar-menu { display: none; }
 
@@ -146,8 +153,9 @@
   min-height: 0;
   flex: 1;
   overflow-y: auto;
+  padding-right: 2px;
   scrollbar-width: thin;
-  scrollbar-color: var(--surface2) transparent;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 .mod-admin .sidebar-navigation-group:first-child .sidebar-section-title {
@@ -167,13 +175,13 @@
   min-height: 36px;
   align-items: center;
   gap: 10px;
-  padding: 7px 12px;
+  padding: 7px 10px;
   border: 1px solid transparent;
-  border-radius: 9999px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: #334155;
   font-family: var(--font-primary);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   text-decoration: none;
@@ -184,22 +192,31 @@
 .mod-admin .sidebar-footer a svg,
 .mod-admin .sidebar-logout svg {
   flex: 0 0 16px;
+  color: #64748b;
 }
 
 .mod-admin .sidebar-menu a:hover,
 .mod-admin .sidebar-footer a:hover,
 .mod-admin .sidebar-logout:hover {
-  background: color-mix(in srgb, var(--surface2) 60%, transparent);
-  color: var(--ink);
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.mod-admin .sidebar-menu a:hover svg {
+  color: #1e3a8a;
 }
 
 .mod-admin .sidebar-menu a.active,
 .mod-admin .sidebar-footer a.active {
-  border-color: var(--line);
-  background: var(--surface2);
-  color: var(--ink);
-  font-weight: 500;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border-color: rgba(37, 99, 235, 0.22);
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.mod-admin .sidebar-menu a.active svg {
+  color: #2563eb;
 }
 
 .mod-admin .sidebar-footer {
@@ -252,6 +269,14 @@
     align-items: center;
   }
 
+  .mod-admin .sidebar-section-title {
+    display: none;
+  }
+
+  .mod-admin .sidebar-navigation-group:not(.is-open) .sidebar-menu {
+    display: flex;
+  }
+
   .mod-admin .sidebar-logo {
     display: none;
   }
@@ -260,15 +285,15 @@
     display: flex;
     width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: 10px;
     align-items: center;
     justify-content: center;
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 14px;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+    color: #1e3a8a;
+    background: #eff6ff;
+    border: 1px solid rgba(37, 99, 235, 0.25);
   }
 
   .mod-admin .sidebar-menu a {
@@ -303,9 +328,9 @@
     padding: 12px 12px 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-right: 1px solid var(--line);
-    background: var(--drawer-bg, var(--bg, #071b26));
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    border-right: 1px solid var(--line, #e2e8f0);
+    background: var(--sidebar-bg, #ffffff);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
     transform: translateX(-110%);
     transition: transform 0.24s ease;
   }

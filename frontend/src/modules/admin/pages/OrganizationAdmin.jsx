@@ -130,16 +130,6 @@ export default function OrganizationAdmin({ section = "profile" }) {
             hrConfig: next.hrConfig,
           },
         });
-        if (section === "permissions" && Array.isArray(next.permissions)) {
-          await Promise.all(
-            next.permissions.map((p) =>
-              apiClient.put("/v1/permissions", {
-                roleKey: String(p.role || "EMPLOYEE").toUpperCase().replace(/\s+/g, "_"),
-                permissions: { module: p.module, actions: p.actions, scope: p.scope },
-              }).catch(() => {})
-            )
-          );
-        }
         setNotice("Saved to PostgreSQL database.");
       } catch (err) {
         setNotice(err?.message || "Saved locally; backend update failed.");
@@ -152,11 +142,36 @@ export default function OrganizationAdmin({ section = "profile" }) {
   const rows = useMemo(() => Array.isArray(store[section]) ? store[section].filter((row) => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase())) : [], [store, section, query]);
   return <div className="module-page"><header className="module-page-header"><div><p>{description}</p></div></header>{notice && <div className="module-notice"><Check size={16} />{notice}</div>}{section === "profile" && <Profile store={store} persist={persist} />}{section === "hrConfig" && <HrConfig store={store} persist={persist} />}{section === "integrations" && <Integrations rows={rows} store={store} persist={persist} />}{["users", "permissions"].includes(section) && <Collection section={section} rows={rows} query={query} setQuery={setQuery} store={store} persist={persist} showForm={showForm} setShowForm={setShowForm} />}</div>;
 }
+function normalizeLocationsList(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item || "").trim()).filter(Boolean);
+  }
+  return String(value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function formatLocationsInput(value) {
+  if (Array.isArray(value)) return value.join(", ");
+  return String(value ?? "");
+}
+
 function Profile({ store, persist }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState(store.profile);
+  const [form, setForm] = useState(() => ({
+    ...store.profile,
+    locations: formatLocationsInput(store.profile.locations),
+  }));
   const [selected, setSelected] = useState("");
   const [tenants, setTenants] = useState(readTenantRecords);
+
+  useEffect(() => {
+    setForm({
+      ...store.profile,
+      locations: formatLocationsInput(store.profile.locations),
+    });
+  }, [store.profile]);
 
   useEffect(() => {
     const refreshTenants = (event) => {
@@ -321,10 +336,7 @@ function Profile({ store, persist }) {
                   ...store,
                   profile: {
                     ...form,
-                    locations: form.locations
-                      .split(",")
-                      .map((location) => location.trim())
-                      .filter(Boolean),
+                    locations: normalizeLocationsList(form.locations),
                   },
                 })
               }
@@ -354,7 +366,7 @@ function Profile({ store, persist }) {
           <Field
             name="locations"
             label="Locations (comma separated)"
-            value={form.locations.join(", ")}
+            value={formatLocationsInput(form.locations)}
             onChange={update}
             full
           />
@@ -364,7 +376,7 @@ function Profile({ store, persist }) {
   );
 }
 function HrConfig({ store, persist }) { const [form, setForm] = useState(store.hrConfig); return <div className="module-card"><Heading title="Rules and defaults" description="Centralize attendance, shift, holiday and leave behavior." action={<button className="module-button" onClick={() => persist({ ...store, hrConfig: form })}><Save size={15} />Save configuration</button>} /><div className="module-form-grid"><SelectField label="Attendance mode" value={form.attendanceMode} options={["Biometric + web", "Web only", "Biometric only"]} onChange={(e) => setForm({ ...form, attendanceMode: e.target.value })} /><SelectField label="Leave approval" value={form.leaveApproval} options={["Reporting manager first", "HR manager only", "Two-level approval"]} onChange={(e) => setForm({ ...form, leaveApproval: e.target.value })} /><TextField label="Active shift rules" value={form.shifts.join("\n")} onChange={(e) => setForm({ ...form, shifts: e.target.value.split("\n") })} /><TextField label="Holiday calendar" value={form.holidays.join("\n")} onChange={(e) => setForm({ ...form, holidays: e.target.value.split("\n") })} /></div></div>; }
-function Integrations({ rows, store, persist }) { const toggle = (row) => persist({ ...store, integrations: store.integrations.map((item) => item.id === row.id ? { ...item, status: item.status === "Connected" ? "Not connected" : "Connected", lastSync: item.status === "Connected" ? "—" : "Just now" } : item) }); return <div className="module-card"><Heading title="Connected services" description="Credentials are represented here as configuration placeholders until a secure backend is connected." action={<button className="module-button secondary"><KeyRound size={15} />Manage credentials</button>} /><div className="module-list">{rows.map((row) => <div className="module-list-row" key={row.id}><div className="module-row-icon"><Link2 size={17} /></div><div className="module-row-main"><strong>{row.name}</strong><span>{row.category} · {row.detail}</span></div><span className={`module-status ${row.status === "Connected" ? "success" : "muted"}`}>{row.status}</span><small>Last sync: {row.lastSync}</small><button className="module-button secondary" onClick={() => toggle(row)}>{row.status === "Connected" ? "Disconnect" : "Connect"}</button></div>)}</div></div>; }
+function Integrations({ rows, store, persist }) { const navigate = useNavigate(); const toggle = (row) => persist({ ...store, integrations: store.integrations.map((item) => item.id === row.id ? { ...item, status: item.status === "Connected" ? "Not connected" : "Connected", lastSync: item.status === "Connected" ? "—" : "Just now" } : item) }); return <div className="module-card"><Heading title="Connected services" description="Credentials are configured in the Integrations workspace." action={<button type="button" className="module-button secondary" onClick={() => navigate("/admin/integrations")}><KeyRound size={15} />Manage credentials</button>} /><div className="module-list">{rows.map((row) => <div className="module-list-row" key={row.id}><div className="module-row-icon"><Link2 size={17} /></div><div className="module-row-main"><strong>{row.name}</strong><span>{row.category} · {row.detail}</span></div><span className={`module-status ${row.status === "Connected" ? "success" : "muted"}`}>{row.status}</span><small>Last sync: {row.lastSync}</small><button className="module-button secondary" onClick={() => toggle(row)}>{row.status === "Connected" ? "Disconnect" : "Connect"}</button></div>)}</div></div>; }
 function Collection({ section, rows, query, setQuery, store, persist, showForm, setShowForm }) { const labels = { users: ["Organization members", "Invite user", Mail, ["name", "email", "role", "status", "lastLogin"]], permissions: ["Role permission policies", "Add policy", ShieldCheck, ["role", "module", "actions", "scope"]], workflows: ["Approval workflows", "Create workflow", Workflow, ["name", "type", "approvers", "escalation", "status"]] }; const [title, addLabel, ActionIcon, columns] = labels[section]; const [draft, setDraft] = useState({}); const add = () => { if (!Object.values(draft).some(Boolean)) return; const extra = section === "users" ? { status: "Invited", lastLogin: "Never" } : section === "workflows" ? { status: "Draft" } : {}; persist({ ...store, [section]: [...store[section], { ...draft, ...extra, id: Date.now() }] }); setDraft({}); setShowForm(false); }; const remove = (id) => persist({ ...store, [section]: store[section].filter((row) => row.id !== id) }); const exportRows = () => downloadCsv(`${section}-records.csv`, columns.map((column) => column.replace(/([A-Z])/g, " $1")), rows.map((row) => columns.map((column) => row[column]))); return <><div className="module-card"><Heading title={title} description={`${rows.length} records configured for this organization.`} action={<div className="module-header-actions"><button className="module-button secondary" onClick={exportRows}><Download size={15} />Export CSV</button><button className="module-button" onClick={() => setShowForm(!showForm)}><Plus size={15} />{addLabel}</button></div>} />{showForm && <div className="module-inline-form"><div className="module-form-grid">{columns.filter((x) => x !== "status" && x !== "lastLogin").map((name) => <Field key={name} name={name} label={name.replace(/([A-Z])/g, " $1")} value={draft[name] || ""} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })} />)}<button className="module-button" onClick={add}><Save size={15} />Add record</button></div></div>}</div><div className="module-card module-table-wrap"><table className="module-table"><thead><tr>{columns.map((column) => <th key={column}>{column.replace(/([A-Z])/g, " $1")}</th>)}<th>Actions</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column}>{column === "status" ? <span className={`module-status ${row[column] === "Active" ? "success" : row[column] === "Draft" || row[column] === "Invited" ? "warning" : "muted"}`}>{row[column]}</span> : row[column]}</td>)}<td><button className="module-icon-button danger" title="Delete" onClick={() => remove(row.id)}><Trash2 size={16} /></button></td></tr>)}</tbody></table>{!rows.length && <div className="module-empty"><CircleAlert size={18} />No matching records found.</div>}</div></>; }
 function Heading({ title, description, action }) { return <div className="module-card-heading"><div><h2>{title}</h2><p>{description}</p></div>{action}</div>; }
 function Field({ name, label, value, onChange, full }) { return <div className={`module-form-field${full ? " full-width" : ""}`}><label>{label}</label><input className="module-input" name={name} value={value || ""} onChange={onChange} /></div>; }

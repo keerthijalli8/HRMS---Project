@@ -1,5 +1,22 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  Laptop,
+  Headphones,
+  Users,
+  RefreshCw,
+  ShieldAlert,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
+} from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { subscribeLiveSync } from '../../../../services/liveSync.js';
+import {
+  fetchItAdminOperationalData,
+  computeItDashboardKpis,
+  normalizeAssetStatus,
+} from '../../services/itAdminDataService.js';
+import { ItErrorState, ItStatusBadge } from '../shared/ItUi';
 import { Card } from '../shared/Card';
 import { Button } from '../shared/Button';
 import { StatusPill } from '../shared/StatusPill';
@@ -30,13 +47,13 @@ const TIME_ZONE = 'Asia/Kolkata';
 const DAY_MS = 86400000;
 
 const CHART_COLORS = [
-  'var(--accent)',
-  'var(--accent2)',
-  'var(--info)',
-  'var(--good)',
-  'var(--warn)',
-  'var(--bad)',
-  'var(--muted)'
+  '#0f766e',
+  '#2563eb',
+  '#0284c7',
+  '#10b981',
+  '#f59e0b',
+  '#e11d48',
+  '#64748b'
 ];
 
 const PRIORITY_ORDER = {
@@ -278,6 +295,7 @@ function ViewAllButton({ onClick, children = 'View all' }) {
 
 export function DashboardPage() {
   const {
+    currentUser,
     users = [],
     assets = [],
     tickets = [],
@@ -294,6 +312,160 @@ export function DashboardPage() {
     setDrawerPayload,
     hasPermission
   } = useStore();
+
+  const [liveData, setLiveData] = useState(null);
+  const [kpiLoading, setKpiLoading] = useState(true);
+  const [kpiRefreshing, setKpiRefreshing] = useState(false);
+  const [syncError, setSyncError] = useState('');
+
+  const liveDataRef = useRef(null);
+  const mountedRef = useRef(true);
+  const inFlightRef = useRef(false);
+  const abortControllerRef = useRef(null);
+  const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    liveDataRef.current = liveData;
+  }, [liveData]);
+
+  const loadOperationalKpis = useCallback(async ({ silent = false, manual = false } = {}) => {
+    if (inFlightRef.current) {
+      return;
+    }
+
+    inFlightRef.current = true;
+    const seq = ++requestSeqRef.current;
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const hasExistingData = liveDataRef.current !== null;
+    if (!hasExistingData && !silent) {
+      setKpiLoading(true);
+    } else if (hasExistingData || manual) {
+      setKpiRefreshing(true);
+    }
+
+    if (manual) {
+      setSyncError('');
+    }
+
+    try {
+      const next = await fetchItAdminOperationalData({ signal: controller.signal });
+      if (!mountedRef.current || controller.signal.aborted || seq !== requestSeqRef.current) {
+        return;
+      }
+
+      const erroredSets = [
+        ['IT Assets', next.assets],
+        ['Support Tickets', next.tickets],
+        ['Employees', next.employees],
+        ['Attendance', next.attendance],
+        ['Leaves', next.leaves],
+      ].filter(([, ds]) => ds?.status === 'error');
+
+      if (manual && erroredSets.length > 0) {
+        setSyncError(
+          erroredSets.map(([name, ds]) => `${name}: ${ds.error}`).join(' | ')
+        );
+      } else if (erroredSets.length === 0) {
+        setSyncError('');
+      }
+
+      setLiveData((prev) => {
+        if (!prev) return next;
+
+        const preserveIfFailed = (key) => {
+          const prevDs = prev[key];
+          const nextDs = next[key];
+          if (
+            nextDs?.status === 'error' &&
+            prevDs?.status === 'ok' &&
+            Array.isArray(prevDs.data) &&
+            prevDs.data.length > 0
+          ) {
+            return prevDs;
+          }
+          return nextDs;
+        };
+
+        const merged = {
+          ...next,
+          assets: preserveIfFailed('assets'),
+          software: preserveIfFailed('software'),
+          tickets: preserveIfFailed('tickets'),
+          employees: preserveIfFailed('employees'),
+          departments: preserveIfFailed('departments'),
+          attendance: preserveIfFailed('attendance'),
+          leaves: preserveIfFailed('leaves'),
+          holidays: preserveIfFailed('holidays'),
+          auditLogs: preserveIfFailed('auditLogs'),
+          leaveBalances: next.leaveBalances ?? prev.leaveBalances,
+          permissions: next.permissions ?? prev.permissions,
+        };
+
+        try {
+          const fingerprint = (d) =>
+            JSON.stringify({
+              isBackend: d.isBackend,
+              assets: d.assets,
+              tickets: d.tickets,
+              employees: d.employees,
+              attendance: d.attendance,
+              leaves: d.leaves,
+              holidays: d.holidays,
+            });
+          if (fingerprint(prev) === fingerprint(merged)) {
+            return prev;
+          }
+        } catch {
+          // Proceed with merged snapshot
+        }
+
+        return merged;
+      });
+    } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || err?.name === 'AbortError') {
+        return;
+      }
+      if (manual || !liveDataRef.current) {
+        setSyncError(err?.message || 'Unable to synchronize IT Administration KPIs.');
+      }
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      if (seq === requestSeqRef.current) {
+        inFlightRef.current = false;
+        if (mountedRef.current) {
+          setKpiLoading(false);
+          setKpiRefreshing(false);
+        }
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    loadOperationalKpis({ silent: false, manual: false });
+    const unsub = subscribeLiveSync(
+      ['it_assets', 'tickets', 'employees', 'attendance', 'leaves', 'holidays', 'audit'],
+      () => loadOperationalKpis({ silent: true, manual: false }),
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
+    );
+    return () => {
+      mountedRef.current = false;
+      inFlightRef.current = false;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      unsub();
+    };
+  }, [loadOperationalKpis]);
 
   const canRead = module => hasPermission(module, 'read');
   const canWrite = module => hasPermission(module, 'write');
@@ -312,7 +484,8 @@ export function DashboardPage() {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setToday(dateKey());
+      const next = dateKey();
+      setToday((prev) => (prev === next ? prev : next));
     }, 60000);
 
     return () => window.clearInterval(timer);
@@ -335,15 +508,15 @@ export function DashboardPage() {
   // ==========================================================
 
   const assignedAssets = assets.filter(
-    asset => normalize(asset.status) === 'assigned'
+    asset => normalizeAssetStatus(asset.status) === 'assigned'
   ).length;
 
   const availableAssets = assets.filter(
-    asset => normalize(asset.status) === 'in stock'
+    asset => normalizeAssetStatus(asset.status) === 'available'
   ).length;
 
   const overdueAssets = assets.filter(
-    asset => normalize(asset.status) === 'overdue return'
+    asset => normalizeAssetStatus(asset.status) === 'overdue'
   ).length;
 
   const upcomingWarranties = assets.filter(asset => {
@@ -675,126 +848,247 @@ export function DashboardPage() {
   };
 
   // ==========================================================
-  // OVERVIEW KPI CONFIGURATION (DIRECT PAGE REDIRECTS)
+  // 12 ENTERPRISE IT ADMINISTRATION KPI CARDS (POSTGRESQL BACKED)
   // ==========================================================
 
-  const primaryKPIs = [
+  const dbKpis = useMemo(
+    () =>
+      computeItDashboardKpis({
+        assets: liveData?.isBackend ? liveData.assets.data : assets,
+        tickets: liveData?.isBackend ? liveData.tickets.data : tickets,
+        pendingAccessRequests: pendingRequests,
+        employees: liveData?.isBackend ? liveData.employees.data : users,
+        attendance: liveData?.attendance?.data || [],
+        leaves: liveData?.leaves?.data || [],
+        holidays: liveData?.holidays?.data || [],
+        currentUser,
+        todayKey: today,
+      }),
+    [liveData, assets, tickets, pendingRequests, users, currentUser, today]
+  );
+
+  const failedLiveSets = useMemo(() => {
+    if (!liveData) return [];
+    const pairs = [
+      ['IT Assets', liveData.assets],
+      ['Support Tickets', liveData.tickets],
+      ['Employees', liveData.employees],
+      ['Attendance', liveData.attendance],
+      ['Leaves', liveData.leaves],
+    ];
+    return pairs.filter(([, ds]) => ds?.status === 'error');
+  }, [liveData]);
+
+  const TONE_VALUE_COLOR = {
+    teal: 'text-[#0f766e]',
+    emerald: 'text-[#0f766e]',
+    blue: 'text-[#0f766e]',
+    indigo: 'text-slate-900',
+    amber: 'text-amber-600',
+    rose: 'text-rose-600',
+    slate: 'text-slate-900',
+  };
+
+  const TONE_ICON_CHIP = {
+    teal: 'bg-teal-50 text-[#0f766e] border-teal-100',
+    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+    blue: 'bg-sky-50 text-sky-700 border-sky-100',
+    indigo: 'bg-indigo-50 text-indigo-700 border-indigo-100',
+    amber: 'bg-amber-50 text-amber-700 border-amber-100',
+    rose: 'bg-rose-50 text-rose-600 border-rose-100',
+    slate: 'bg-slate-100 text-slate-600 border-slate-200',
+  };
+
+  const primaryKpiCards = [
     {
-      id: 'users',
-      permission: 'User Profiles',
-      label: 'Total User Accounts',
-      value: users.length,
-      detail: `${activeUsers} Active · ${provisioningUsers} Provisioning`,
-      tone: 'accent',
-      icon: IconUsers,
+      id: 'total-it-employees',
+      title: 'Total IT Employees',
+      value: dbKpis.totalItEmployees,
+      subtitle: `${dbKpis.totalOrgEmployees} total active org staff`,
+      statusLabel: 'Active',
+      icon: Users,
+      tone: 'teal',
+      loading: kpiLoading,
+      error: liveData?.employees?.error,
       onClick: () => navigate('accounts'),
     },
     {
-      id: 'assets',
-      permission: 'Assets',
-      label: 'Total IT Assets',
-      value: assets.length,
-      detail: `${assignedAssets} Assigned · ${availableAssets} Available`,
-      tone: 'default',
-      icon: IconLaptop,
+      id: 'total-assets',
+      title: 'Total IT Assets',
+      value: dbKpis.totalAssets,
+      subtitle: `${dbKpis.assignedAssets} assigned · ${dbKpis.availableAssets} available`,
+      statusLabel: 'Inventory',
+      icon: Laptop,
+      tone: 'slate',
+      loading: kpiLoading,
+      error: liveData?.assets?.error,
       onClick: () => navigate('inventory'),
     },
     {
-      id: 'tickets',
-      permission: 'Helpdesk',
-      label: 'Open Support Tickets',
-      value: unresolvedTickets.length,
-      detail: `${breachedTickets.length} Recorded SLA Breaches`,
-      tone: breachedTickets.length ? 'bad' : 'good',
-      icon: IconHeadphones,
-      onClick: () => navigate('desk'),
+      id: 'active-tickets',
+      title: 'Active IT Support Tickets',
+      value: dbKpis.activeSupportTickets,
+      subtitle: `${breachedTickets.length} SLA breaches · ${criticalTickets.length} critical`,
+      statusLabel: dbKpis.activeSupportTickets > 0 ? 'Open' : 'Clear',
+      icon: Headphones,
+      tone: dbKpis.activeSupportTickets > 0 ? 'teal' : 'emerald',
+      loading: kpiLoading,
+      error: liveData?.tickets?.error,
+      onClick: () => navigate('desk?status=active'),
     },
     {
-      id: 'alerts',
-      permission: 'Security',
-      label: 'Security Alerts',
+      id: 'security-alerts',
+      title: 'Security Alerts',
       value: activeAlerts.length,
-      detail: `${criticalAlerts.length} Critical · Pending Review`,
-      tone: activeAlerts.length ? 'bad' : 'good',
-      icon: IconShield,
+      subtitle: `${criticalAlerts.length} Critical`,
+      statusLabel: activeAlerts.length > 0 ? 'Alert' : 'Clear',
+      icon: ShieldAlert,
+      tone: activeAlerts.length > 0 ? 'rose' : 'emerald',
+      loading: false,
+      error: '',
       onClick: () => navigate('events'),
     },
-  ].filter(item => canRead(item.permission));
+  ];
 
-  const secondaryMetrics = [
+  const compactKpiCards = [
     {
-      id: 'available',
-      permission: 'Assets',
-      label: 'Available / Assigned',
-      value: `${availableAssets} / ${assignedAssets}`,
-      detail: `${overdueAssets} Overdue Returns`,
-      tone: overdueAssets ? 'warn' : 'default',
-      page: 'allocate',
+      id: 'assigned-assets',
+      title: 'Assigned Assets',
+      value: dbKpis.assignedAssets,
+      subtitle: dbKpis.totalAssets > 0 ? `${percentage(dbKpis.assignedAssets, dbKpis.totalAssets)}% allocation rate` : 'No assets assigned',
+      statusLabel: 'Assigned',
+      tone: 'slate',
+      loading: kpiLoading,
+      error: liveData?.assets?.error,
+      onClick: () => navigate('inventory?status=assigned'),
     },
     {
-      id: 'requests',
-      permission: 'Security',
-      label: 'Pending Access Requests',
-      value: pendingAccessRequests.length,
-      detail: `${approvedAccessRequests} Approved`,
-      tone: pendingAccessRequests.length ? 'warn' : 'default',
-      page: 'access',
+      id: 'available-assets',
+      title: 'Available Assets',
+      value: dbKpis.availableAssets,
+      subtitle: 'Ready in stock for provisioning',
+      statusLabel: dbKpis.availableAssets > 0 ? 'Available' : 'Empty Stock',
+      tone: dbKpis.availableAssets > 0 ? 'teal' : 'slate',
+      loading: kpiLoading,
+      error: liveData?.assets?.error,
+      onClick: () => navigate('inventory?status=in+stock'),
     },
     {
-      id: 'licences',
-      permission: 'Software',
-      label: 'Software Licences',
+      id: 'maintenance-assets',
+      title: 'Assets Under Maintenance',
+      value: dbKpis.maintenanceAssets,
+      subtitle: dbKpis.maintenanceAssets > 0 ? 'In repair / servicing queue' : 'Fleet healthy',
+      statusLabel: dbKpis.maintenanceAssets > 0 ? 'Maintenance' : 'Healthy',
+      tone: dbKpis.maintenanceAssets > 0 ? 'amber' : 'slate',
+      loading: kpiLoading,
+      error: liveData?.assets?.error,
+      onClick: () => navigate('inventory?status=in+repair'),
+    },
+    {
+      id: 'pending-requests',
+      title: 'Pending IT Requests',
+      value: dbKpis.pendingItRequests,
+      subtitle: `${dbKpis.pendingAccessCount} access · open support queue`,
+      statusLabel: dbKpis.pendingItRequests > 0 ? 'Pending' : 'Up to date',
+      tone: dbKpis.pendingItRequests > 0 ? 'amber' : 'slate',
+      loading: kpiLoading,
+      error: liveData?.tickets?.error,
+      onClick: () => navigate('access'),
+    },
+    {
+      id: 'resolved-tickets',
+      title: 'Resolved Support Tickets',
+      value: dbKpis.resolvedSupportTickets,
+      subtitle: dbKpis.ticketResolutionRate !== null ? `${dbKpis.ticketResolutionRate}% resolution rate` : 'No tickets logged yet',
+      delta: dbKpis.ticketTrendDelta,
+      tone: 'teal',
+      loading: kpiLoading,
+      error: liveData?.tickets?.error,
+      onClick: () => navigate('desk?status=resolved'),
+    },
+    {
+      id: 'present-today',
+      title: 'Present Today',
+      value: dbKpis.presentToday,
+      subtitle: dbKpis.hasOrgAttendanceScope
+        ? `Checked in (${dbKpis.scopedEmployeeCount} org staff)`
+        : 'Accessible scope (own attendance)',
+      statusLabel: dbKpis.presentToday > 0 ? 'Present' : 'Not Punched',
+      tone: dbKpis.presentToday > 0 ? 'teal' : 'slate',
+      loading: kpiLoading,
+      error: liveData?.attendance?.error,
+      onClick: () => navigate('attendance'),
+    },
+    {
+      id: 'absent-today',
+      title: 'Absent Today',
+      value: dbKpis.absentToday,
+      subtitle: dbKpis.isHolidayToday
+        ? 'Public Holiday'
+        : dbKpis.isWeekendToday
+        ? 'Weekend'
+        : dbKpis.hasOrgAttendanceScope
+        ? 'No punch-in & not on leave'
+        : 'Accessible scope (own status)',
+      statusLabel: dbKpis.absentToday > 0 ? 'Absent' : 'Zero Absences',
+      tone: dbKpis.absentToday > 0 ? 'rose' : 'slate',
+      loading: kpiLoading,
+      error: liveData?.attendance?.error,
+      onClick: () => navigate('attendance'),
+    },
+    {
+      id: 'employees-on-leave',
+      title: 'Employees on Leave',
+      value: dbKpis.employeesOnLeave,
+      subtitle: `Approved leave covering ${today}`,
+      statusLabel: dbKpis.employeesOnLeave > 0 ? 'On Leave' : 'None Today',
+      tone: dbKpis.employeesOnLeave > 0 ? 'amber' : 'slate',
+      loading: kpiLoading,
+      error: liveData?.leaves?.error,
+      onClick: () => navigate('leaves?tab=current'),
+    },
+    {
+      id: 'pending-leave-requests',
+      title: 'Pending Leave Requests',
+      value: dbKpis.pendingLeaveRequests,
+      subtitle: dbKpis.hasOrgAttendanceScope ? 'Awaiting leave review' : 'Pending own leave requests',
+      statusLabel: dbKpis.pendingLeaveRequests > 0 ? 'Pending' : 'Queue Clear',
+      tone: dbKpis.pendingLeaveRequests > 0 ? 'amber' : 'slate',
+      loading: kpiLoading,
+      error: liveData?.leaves?.error,
+      onClick: () => navigate('leaves?tab=pending'),
+    },
+    {
+      id: 'software-licences',
+      title: 'Software Licences',
       value: software.length,
-      detail: `${usedLicenceSeats} / ${totalLicenceSeats} Seats Used`,
-      tone: 'default',
-      page: 'licences',
+      subtitle: `${usedLicenceSeats} / ${totalLicenceSeats} Seats Used`,
+      tone: 'slate',
+      loading: false,
+      error: '',
+      onClick: () => navigate('licences'),
     },
     {
-      id: 'renewals',
-      permission: 'Software',
-      label: 'Renewals Due',
+      id: 'renewals-due',
+      title: 'Renewals Due (30d)',
       value: renewalRecords.length,
-      detail: `${expiredLicences.length} Expired · ${expiringLicences.length} Upcoming`,
-      tone: renewalRecords.length ? 'warn' : 'good',
-      page: 'licences',
+      subtitle: `${expiredLicences.length} Expired`,
+      tone: renewalRecords.length > 0 ? 'amber' : 'teal',
+      loading: false,
+      error: '',
+      onClick: () => navigate('licences'),
     },
     {
-      id: 'resolved',
-      permission: 'Helpdesk',
-      label: 'Resolved Tickets',
-      value: resolvedTickets.length,
-      detail: `${ticketResolutionRate} Resolution Rate`,
-      tone: 'good',
-      page: 'desk',
-    },
-    {
-      id: 'sessions',
-      permission: 'Security',
-      label: 'Active Sessions',
-      value: activeSessions.length,
-      detail: `${failedLogins.length} Failed Logins`,
-      tone: failedLogins.length ? 'warn' : 'default',
-      page: 'events',
-    },
-    {
-      id: 'warranties',
-      permission: 'Assets',
-      label: 'Warranty Expiry (30d)',
-      value: upcomingWarranties.length,
-      detail: 'Due within 30 days',
-      tone: upcomingWarranties.length ? 'warn' : 'default',
-      page: 'inventory',
-    },
-    {
-      id: 'activity',
-      permission: 'Security',
-      label: 'Admin Activities',
+      id: 'admin-activities',
+      title: 'Admin Activities',
       value: adminActivities.length,
-      detail: `${events.length} Total Events`,
-      tone: 'default',
-      page: 'events',
+      subtitle: `${events.length} Total Events`,
+      tone: 'slate',
+      loading: false,
+      error: '',
+      onClick: () => navigate('events'),
     },
-  ].filter(item => canRead(item.permission));
+  ];
 
   const attentionItems = [
     canReadSecurity && activeAlerts.length > 0 && {
@@ -846,95 +1140,173 @@ export function DashboardPage() {
 
       <section
         aria-label="IT operations overview"
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-line">
-          <div>
-            <h2 className="font-display font-semibold text-[16px] text-ink">
+        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 pt-0.5">
+          <div className="min-w-0">
+            <h2 className="font-display font-semibold text-[18px] text-slate-900 tracking-tight">
               IT Operations Overview
             </h2>
-            <p className="text-[12.5px] text-muted mt-0.5">
-              Live operational telemetry across identity, hardware fleet, support desk and security.
+            <p className="text-[12.5px] text-slate-500 mt-0.5 max-w-xl leading-relaxed">
+              Real-time PostgreSQL metrics across IT assets, support tickets, workforce attendance, and leaves.
             </p>
           </div>
 
-          {quickActions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5" aria-label="Quick Actions">
-              {quickActions.map((action, idx) => {
-                const Icon = action.icon;
-                return (
-                  <Button
-                    key={action.id}
-                    variant={idx === 0 ? 'primary' : 'secondary'}
-                    size="sm"
-                    icon={Icon}
-                    title={action.description}
-                    onClick={() => openDrawer(action.id)}
-                  >
-                    {action.label}
-                  </Button>
-                );
-              })}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2 xl:max-w-[700px] xl:justify-end">
+            {quickActions.map((action, idx) => {
+              const Icon = action.icon;
+              return (
+                <Button
+                  key={action.id}
+                  variant={idx === 0 ? 'primary' : 'secondary'}
+                  size="sm"
+                  icon={Icon}
+                  title={action.description}
+                  onClick={() => openDrawer(action.id)}
+                  className={
+                    idx === 0
+                      ? '!h-9 !px-3.5 !text-[12.5px] !font-medium !rounded-lg !bg-[#0f766e] hover:!bg-[#0d645d] !text-white shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
+                      : '!h-9 !px-3 !text-[12.5px] !font-medium !rounded-lg !bg-white hover:!bg-slate-50 !text-slate-700 !border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
+                  }
+                >
+                  {action.label}
+                </Button>
+              );
+            })}
+
+            <button
+              type="button"
+              disabled={kpiRefreshing || kpiLoading}
+              aria-busy={kpiRefreshing}
+              onClick={() => loadOperationalKpis({ silent: true, manual: true })}
+              className="h-9 min-w-[122px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-medium text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors shrink-0 whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 shrink-0 ${kpiRefreshing ? 'animate-spin' : ''}`} />
+              <span>{kpiRefreshing ? 'Syncing…' : 'Refresh KPIs'}</span>
+            </button>
+          </div>
         </div>
 
-        {primaryKPIs.length || secondaryMetrics.length ? (
-          <div className="flex flex-col gap-2.5">
-            {primaryKPIs.length > 0 && (
-              <MetricStrip
-                items={primaryKPIs}
-                columnsClass={
-                  primaryKPIs.length <= 2
-                    ? 'grid-cols-1 sm:grid-cols-2'
-                    : primaryKPIs.length === 3
-                      ? 'grid-cols-1 sm:grid-cols-3'
-                      : 'grid-cols-2 lg:grid-cols-4'
-                }
-              />
-            )}
-
-            {secondaryMetrics.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 bg-surface border border-line rounded-[var(--radius)] divide-y sm:divide-y-0 sm:divide-x divide-line overflow-hidden">
-                {secondaryMetrics.map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(item.page)}
-                    className="flex flex-col justify-between gap-0.5 px-3 py-2.5 text-left hover:bg-surface2/70 transition-colors cursor-pointer min-w-0"
-                  >
-                    <span className="text-[10.5px] font-medium text-muted truncate" title={item.label}>
-                      {item.label}
-                    </span>
-                    <span
-                      className={`font-display font-bold text-[15px] tabular-nums truncate ${
-                        item.tone === 'bad'
-                          ? 'text-bad'
-                          : item.tone === 'warn'
-                            ? 'text-warn'
-                            : item.tone === 'good'
-                              ? 'text-good'
-                              : 'text-ink'
-                      }`}
-                    >
-                      {item.value}
-                    </span>
-                    <span className="text-[10.5px] text-muted truncate" title={item.detail}>
-                      {item.detail}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <Card>
-            <EmptyState
-              icon={IconShield}
-              message="Your role does not have access to the operational data sources."
-            />
-          </Card>
+        {(syncError || failedLiveSets.length > 0) && (
+          <ItErrorState
+            title="Some IT Administration feeds failed to load"
+            message={
+              syncError ||
+              failedLiveSets.map(([name, ds]) => `${name}: ${ds.error}`).join(' | ')
+            }
+            onRetry={() => loadOperationalKpis({ silent: true, manual: true })}
+          />
         )}
+
+        {/* FIRST ROW: FOUR PROMINENT ENTERPRISE KPI CARDS */}
+        <div className="border border-slate-200 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden bg-slate-200 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px">
+          {primaryKpiCards.map((card) => {
+            const IconComp = card.icon;
+            const valueColor = TONE_VALUE_COLOR[card.tone] || TONE_VALUE_COLOR.slate;
+            const iconChip = TONE_ICON_CHIP[card.tone] || TONE_ICON_CHIP.slate;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={card.onClick}
+                className="group w-full min-h-[116px] text-left bg-white hover:bg-slate-50/80 px-5 py-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer min-w-0 focus-visible:outline-2 focus-visible:outline-[#0f766e]"
+              >
+                <div className="flex items-start justify-between gap-2.5 w-full">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 leading-snug">
+                    {card.title}
+                  </span>
+                  {IconComp && (
+                    <span className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${iconChip}`}>
+                      <IconComp className="w-3.5 h-3.5" />
+                    </span>
+                  )}
+                </div>
+
+                {card.loading ? (
+                  <div className="space-y-2 py-0.5">
+                    <div className="h-[26px] w-16 rounded bg-slate-100 animate-pulse" />
+                    <div className="h-4 w-32 rounded bg-slate-100 animate-pulse" />
+                  </div>
+                ) : card.error && !card.value ? (
+                  <div className="text-xs text-rose-600 font-medium py-1">Error loading KPI</div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-2 min-h-[26px]">
+                      <span className={`font-display text-[26px] font-bold tabular-nums leading-none tracking-tight ${valueColor}`}>
+                        {card.value}
+                      </span>
+                      {card.statusLabel && <ItStatusBadge status={card.statusLabel} />}
+                    </div>
+                    {card.subtitle && (
+                      <div className="text-[12px] text-slate-500 leading-snug min-h-[16px]">
+                        {card.subtitle}
+                      </div>
+                    )}
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* SECOND ROW: COMPACT HORIZONTAL METRIC LAYOUT FOR REMAINING 12 KPIS */}
+        <div className="border border-slate-200 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden bg-slate-200 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-px">
+          {compactKpiCards.map((card) => {
+            const valueColor = TONE_VALUE_COLOR[card.tone] || TONE_VALUE_COLOR.slate;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={card.onClick}
+                className="w-full h-full min-h-[96px] text-left bg-white hover:bg-slate-50/90 px-4 py-3 flex flex-col justify-between gap-1.5 transition-colors cursor-pointer min-w-0 focus-visible:outline-2 focus-visible:outline-[#0f766e]"
+              >
+                <span className="text-[11.5px] font-semibold text-slate-600 leading-snug">
+                  {card.title}
+                </span>
+
+                {card.loading ? (
+                  <div className="space-y-1.5 py-0.5">
+                    <div className="h-5 w-12 rounded bg-slate-100 animate-pulse" />
+                    <div className="h-3.5 w-24 rounded bg-slate-100 animate-pulse" />
+                  </div>
+                ) : card.error && !card.value ? (
+                  <div className="text-[11px] text-rose-600 font-medium">Error loading KPI</div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                      <span className={`font-display text-[20px] font-bold tabular-nums leading-tight ${valueColor}`}>
+                        {card.value}
+                      </span>
+
+                      {typeof card.delta === 'number' && !Number.isNaN(card.delta) ? (
+                        <span
+                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums border ${
+                            card.delta > 0
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : card.delta < 0
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {card.delta > 0 ? <ArrowUpRight className="w-3 h-3" /> : card.delta < 0 ? <ArrowDownRight className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                          {card.delta > 0 ? `+${card.delta}%` : `${card.delta}%`}
+                        </span>
+                      ) : card.statusLabel ? (
+                        <ItStatusBadge status={card.statusLabel} />
+                      ) : null}
+                    </div>
+
+                    {card.subtitle && (
+                      <div className="text-[11px] text-slate-500 leading-snug">
+                        {card.subtitle}
+                      </div>
+                    )}
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* SECTION 2: REQUIRES ATTENTION */}

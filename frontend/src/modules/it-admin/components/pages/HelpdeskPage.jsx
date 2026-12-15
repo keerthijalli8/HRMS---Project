@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
 
 import { Card } from '../shared/Card';
@@ -446,8 +447,21 @@ export function HelpdeskPage() {
   const [pageSize, setPageSize] =
     useState(10);
 
+  const [searchParams] = useSearchParams();
   const [now, setNow] =
     useState(Date.now);
+
+  useEffect(() => {
+    const paramStatus = searchParams.get('status');
+    if (paramStatus === 'active' || paramStatus === 'open') {
+      setActiveCategory('open');
+      setStatusFilter('open');
+    } else if (paramStatus === 'resolved') {
+      setStatusFilter('resolved');
+    } else if (paramStatus) {
+      setStatusFilter(paramStatus);
+    }
+  }, [searchParams]);
 
   // ==========================================================
   // LIVE SLA CLOCK

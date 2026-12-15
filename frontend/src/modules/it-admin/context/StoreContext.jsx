@@ -13,6 +13,7 @@ import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index
 import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { getItAdminPageId, resolveItAdminPath } from '../routes.js';
+import { isOrganizationalEmployee } from '../services/itAdminDataService.js';
 
 import { INITIAL_USERS } from '../data/users';
 
@@ -75,6 +76,9 @@ const PAGE_PERMISSIONS = {
   dashboard: null,
   accounts: 'User Profiles',
   access: 'Security',
+  attendance: null,
+  leaves: null,
+  calendar: null,
   inventory: 'Assets',
   allocate: 'Assets',
   desk: 'Helpdesk',
@@ -364,6 +368,13 @@ function useStoredState(key, initialValue) {
           ? initialRef.current()
           : initialRef.current;
       const fresh = readJSON(storageKey, fallback);
+      try {
+        if (JSON.stringify(valueRef.current) === JSON.stringify(fresh)) {
+          return;
+        }
+      } catch {
+        // Proceed with update when comparison cannot be serialized
+      }
       valueRef.current = fresh;
       setValue(fresh);
     };
@@ -388,7 +399,8 @@ function useStoredState(key, initialValue) {
     };
   }, [storageKey]);
 
-  const setStoredValue = useCallback(updater => {
+  const setStoredValue = useCallback((updater, options = {}) => {
+    const { persist = true } = options;
     const previous = valueRef.current;
 
     const next =
@@ -396,17 +408,33 @@ function useStoredState(key, initialValue) {
         ? updater(previous)
         : updater;
 
+    let prevSerialized = '';
+    let nextSerialized = '';
+    try {
+      prevSerialized = JSON.stringify(previous);
+      nextSerialized = JSON.stringify(next);
+    } catch {
+      prevSerialized = '';
+      nextSerialized = '';
+    }
+
+    if (prevSerialized && prevSerialized === nextSerialized) {
+      return previous;
+    }
+
     valueRef.current = next;
 
     setValue(next);
 
-    try {
-      writeStorage(
-        storageKey,
-        JSON.stringify(next)
-      );
-    } catch (error) {
-      console.warn('Unable to persist data:', key, error);
+    if (persist) {
+      try {
+        writeStorage(
+          storageKey,
+          nextSerialized || JSON.stringify(next)
+        );
+      } catch (error) {
+        console.warn('Unable to persist data:', key, error);
+      }
     }
 
     return next;
@@ -897,19 +925,26 @@ export function StoreProvider({ children }) {
   // DERIVED USER & SOFTWARE DATA
   // ==========================================================
 
-  const users = userRecords.map(user => ({
-    ...user,
-    deviceCount: assets.filter(asset =>
-      asset.assignedTo === user.id &&
-      [
-        'assigned',
-        'overdue return',
-      ].includes(asset.status)
-    ).length,
-  }));
+  const users = useMemo(
+    () =>
+      userRecords
+        .filter(isOrganizationalEmployee)
+        .map(user => ({
+          ...user,
+          deviceCount: assets.filter(asset =>
+            asset.assignedTo === user.id &&
+            [
+              'assigned',
+              'overdue return',
+            ].includes(asset.status)
+          ).length,
+        })),
+    [userRecords, assets]
+  );
 
-  const software = softwareRecords.map(item =>
-    synchronizeSoftwareFields(item)
+  const software = useMemo(
+    () => softwareRecords.map(item => synchronizeSoftwareFields(item)),
+    [softwareRecords]
   );
 
   // ==========================================================
@@ -940,7 +975,7 @@ export function StoreProvider({ children }) {
     getMaintenanceSchedules,
   ] = useStoredState(
     'maintenance_schedules',
-    [
+    () => (backend ? [] : [
       {
         id: 'mnt-1',
         title: 'macOS Critical Security Patch Deployment',
@@ -968,7 +1003,7 @@ export function StoreProvider({ children }) {
         type: 'Hardware',
         compliancePercent: 100,
       },
-    ]
+    ])
   );
 
   const [
@@ -977,7 +1012,7 @@ export function StoreProvider({ children }) {
     getLostStolenList,
   ] = useStoredState(
     'lost_stolen_assets',
-    [
+    () => (backend ? [] : [
       {
         assetTag: 'LT-0123',
         model: 'Dell Latitude 5420',
@@ -986,7 +1021,7 @@ export function StoreProvider({ children }) {
         status: 'Remote Locked',
         notes: 'Sample lost-device tracking record.',
       },
-    ]
+    ])
   );
 
   const [
@@ -1003,7 +1038,7 @@ export function StoreProvider({ children }) {
     setTicketFeedbacks,
   ] = useStoredState(
     'ticket_feedback',
-    [
+    () => (backend ? [] : [
       {
         ticketId: 'TKT-2049',
         requester: 'Gautam Banerjee',
@@ -1022,7 +1057,7 @@ export function StoreProvider({ children }) {
         rating: 5,
         comment: 'Connectivity restored successfully.',
       },
-    ]
+    ])
   );
 
   // ==========================================================
@@ -1035,7 +1070,7 @@ export function StoreProvider({ children }) {
     getActiveSessions,
   ] = useStoredState(
     'active_sessions',
-    [
+    () => (backend ? [] : [
       {
         id: 'ses-1',
         userName: 'Aman Verma',
@@ -1081,7 +1116,7 @@ export function StoreProvider({ children }) {
         startedAt: '23 Nov 2026, 12:00 IST',
         isVpn: false,
       },
-    ]
+    ])
   );
 
   // ==========================================================
@@ -1199,6 +1234,8 @@ export function StoreProvider({ children }) {
   const toastTimerRef = useRef(null);
   const seenRemoteNotifIdsRef = useRef(new Set());
 
+  const hydratingPromiseRef = useRef(null);
+
   useEffect(() => {
     let active = true;
     const mergeRemoteNotifications = (serverNotifs) => {
@@ -1224,16 +1261,28 @@ export function StoreProvider({ children }) {
           createdAt: n.createdAt || '',
         };
       });
+      try {
+        if (JSON.stringify(notificationsRef.current) === JSON.stringify(mappedServer)) {
+          return;
+        }
+      } catch {
+        // Proceed with update
+      }
       setNotifications(mappedServer);
     };
 
     const hydrateItAdminFromApi = () => {
       const token = getStoredToken();
       if (!token || token.startsWith('hrms-test-only:')) {
-        setNotifications([]);
+        if (notificationsRef.current.length > 0) {
+          setNotifications([]);
+        }
         return Promise.resolve();
       }
-      return Promise.all([
+      if (hydratingPromiseRef.current) {
+        return hydratingPromiseRef.current;
+      }
+      const req = Promise.all([
         apiClient.get('/v1/employees').catch(() => null),
         apiClient.get('/v1/support/tickets').catch(() => null),
         apiClient.get('/v1/audit-logs').catch(() => null),
@@ -1244,106 +1293,131 @@ export function StoreProvider({ children }) {
         apiClient.get('/v1/notifications').catch(() => null),
         apiClient.get('/v1/announcements').catch(() => null),
       ])
-        .then(([empRes, ticketRes, auditRes, assetRes, swRes, docRes, intRes, notifRes, annRes]) => {
+        .then(([empRes, ticketRes, auditRes, assetRes, swRes, docRes, intRes, notifRes]) => {
           if (!active) return;
-          const dbAssets = Array.isArray(assetRes?.data) ? assetRes.data : [];
-          setAssets(
-            dbAssets.map((a) =>
-              synchronizeAssetFields(
-                {
-                  id: a.id,
-                  assetTag: a.assetTag,
-                  model: a.name,
-                  category: a.category,
-                  serialNumber: a.serialNumber || a.assetTag,
-                  assignedTo: a.assignedToId || null,
-                  assignedEmployeeName: a.assignedToName || null,
-                  status: a.status || 'available',
-                  location: a.location || 'Hyderabad',
-                  ...(a.meta || {}),
-                },
-                {}
-              )
-            )
-          );
-          const dbSw = Array.isArray(swRes?.data) ? swRes.data : [];
-          setSoftware(
-            dbSw.map((s) =>
-              synchronizeSoftwareFields({
-                id: s.id,
-                name: s.name,
-                vendor: s.vendor,
-                totalSeats: s.totalSeats,
-                usedSeats: s.usedSeats,
-                renewalDate: s.renewalDate,
-                status: s.status || 'active',
-                ...(s.meta || {}),
-              })
-            )
-          );
-          const dbEmps = Array.isArray(empRes?.data) ? empRes.data : [];
-          setUsers(
-            dbEmps.map((e) => ({
-              id: e.id,
-              employeeId: e.id,
-              name: e.name,
-              email: e.work_email,
-              department: e.department,
-              designation: e.designation,
-              role: e.role,
-              status: e.is_active ? 'active' : 'deactivated',
-              avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
-            }))
-          );
-          const dbTickets = Array.isArray(ticketRes?.data) ? ticketRes.data : [];
-          setTickets(
-            dbTickets.map((t) => ({
-              id: t.id,
-              title: t.subject,
-              category: t.category || 'IT',
-              requesterId: t.employeeId,
-              requesterName: t.employeeName || t.employeeId,
-              priority: String(t.priority || 'medium').toLowerCase(),
-              status: String(t.status || 'open').toLowerCase(),
-              assignedTo: t.assignedTo || 'IT Support',
-              description: t.description,
-              createdAt: t.createdAt,
-            }))
-          );
-          const dbEvents = Array.isArray(auditRes?.data) ? auditRes.data : [];
-          setEvents(
-            dbEvents.slice(0, 100).map((ev) => ({
-              id: ev.id,
-              action: ev.action,
-              actor: ev.actor || ev.actorId,
-              module: ev.module,
-              summary: ev.summary,
-              timestamp: ev.createdAt,
-              severity: 'info',
-            }))
-          );
+          if (Array.isArray(assetRes?.data)) {
+            setAssets(
+              assetRes.data.map((a) => {
+                const rawSt = String(a.status || 'available').trim().toLowerCase();
+                const normSt =
+                  rawSt === 'available'
+                    ? 'in stock'
+                    : ['maintenance', 'under maintenance', 'repair'].includes(rawSt)
+                    ? 'in repair'
+                    : rawSt;
+                return synchronizeAssetFields(
+                  {
+                    id: a.id,
+                    assetTag: a.assetTag,
+                    model: a.name,
+                    category: a.category,
+                    serialNumber: a.serialNumber || a.assetTag,
+                    assignedTo: a.assignedToId || null,
+                    assignedEmployeeName: a.assignedToName || null,
+                    status: normSt,
+                    location: a.location || 'Hyderabad',
+                    ...(a.meta || {}),
+                  },
+                  {}
+                );
+              }),
+              { persist: false }
+            );
+          }
+          if (Array.isArray(swRes?.data)) {
+            setSoftware(
+              swRes.data.map((s) =>
+                synchronizeSoftwareFields({
+                  id: s.id,
+                  name: s.name,
+                  vendor: s.vendor,
+                  totalSeats: s.totalSeats,
+                  usedSeats: s.usedSeats,
+                  renewalDate: s.renewalDate,
+                  status: s.status || 'active',
+                  ...(s.meta || {}),
+                })
+              ),
+              { persist: false }
+            );
+          }
+          if (Array.isArray(empRes?.data)) {
+            setUsers(
+              empRes.data.map((e) => ({
+                id: e.id,
+                employeeId: e.id,
+                name: e.name,
+                email: e.work_email,
+                department: e.department,
+                designation: e.designation,
+                role: e.role,
+                status: e.is_active ? 'active' : 'deactivated',
+                avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
+              })),
+              { persist: false }
+            );
+          }
+          if (Array.isArray(ticketRes?.data)) {
+            setTickets(
+              ticketRes.data.map((t) => ({
+                id: t.id,
+                title: t.subject,
+                category: t.category || 'IT',
+                requesterId: t.employeeId,
+                requesterName: t.employeeName || t.employeeId,
+                priority: String(t.priority || 'medium').toLowerCase(),
+                status: String(t.status || 'open').toLowerCase(),
+                assignedTo: t.assignedTo || 'IT Support',
+                description: t.description,
+                createdAt: t.createdAt,
+              })),
+              { persist: false }
+            );
+          }
+          if (Array.isArray(auditRes?.data)) {
+            setEvents(
+              auditRes.data.slice(0, 100).map((ev) => ({
+                id: ev.id,
+                action: ev.action,
+                actor: ev.actor || ev.actorId,
+                module: ev.module,
+                summary: ev.summary,
+                timestamp: ev.createdAt,
+                severity: 'info',
+              })),
+              { persist: false }
+            );
+          }
           if (Array.isArray(docRes?.data)) {
-            setDocuments(docRes.data);
+            setDocuments(docRes.data, { persist: false });
           }
           if (Array.isArray(intRes?.data)) {
-            setIntegrations(intRes.data);
+            setIntegrations(intRes.data, { persist: false });
           }
-          const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
-          mergeRemoteNotifications(dbNotifs);
+          if (Array.isArray(notifRes?.data)) {
+            mergeRemoteNotifications(notifRes.data);
+          }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (hydratingPromiseRef.current === req) {
+            hydratingPromiseRef.current = null;
+          }
+        });
+      hydratingPromiseRef.current = req;
+      return req;
     };
 
     hydrateItAdminFromApi();
     const unsub = subscribeLiveSync(
-      ['employees', 'users', 'tickets', 'it_assets', 'audit', 'notifications', 'announcements', 'holidays', 'state'],
-      hydrateItAdminFromApi
+      ['employees', 'users', 'tickets', 'it_assets', 'audit', 'notifications', 'announcements', 'holidays'],
+      hydrateItAdminFromApi,
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 400 }
     );
-    window.addEventListener('storage', hydrateItAdminFromApi);
     return () => {
       active = false;
+      hydratingPromiseRef.current = null;
       unsub();
-      window.removeEventListener('storage', hydrateItAdminFromApi);
     };
   }, []);
 
@@ -1714,8 +1788,10 @@ export function StoreProvider({ children }) {
   // ==========================================================
 
   function navigate(pageId, optionalPayload = null) {
+    const rawTarget = String(pageId || '');
+    const [basePage, queryPart] = rawTarget.split('?');
     const targetPage =
-      PAGE_ALIASES[pageId] || pageId;
+      PAGE_ALIASES[basePage] || basePage;
 
     if (
       !Object.prototype.hasOwnProperty.call(
@@ -1746,7 +1822,8 @@ export function StoreProvider({ children }) {
     setDrawerPayload(null);
     setSelectedTicketId(null);
 
-    routerNavigate(resolveItAdminPath(targetPage));
+    const routeArg = queryPart ? `${targetPage}?${queryPart}` : targetPage;
+    routerNavigate(resolveItAdminPath(routeArg));
 
     setActiveSubTab(
       optionalPayload?.subTab || 'all'

@@ -24,9 +24,6 @@ import {
 // PROFILE CONFIGURATION
 // ============================================================
 
-const HISTORY_EVENT =
-  'it-admin:open-attendance-history';
-
 const INPUT_CLASS =
   'it-input';
 
@@ -418,7 +415,6 @@ function ProfileDetailsModal({
   onSavePreferences,
   onUploadPicture,
   onRemovePicture,
-  onOpenAttendance,
   onOpenSystemSettings,
   onOpenAccessManagement,
   onClose,
@@ -1177,30 +1173,6 @@ function ProfileDetailsModal({
         </h4>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-
-          <button
-            type="button"
-            onClick={onOpenAttendance}
-            className={SECONDARY_BUTTON}
-          >
-
-            <ProfileIcon name="calendar" />
-
-            Attendance History
-
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAttendance}
-            className={SECONDARY_BUTTON}
-          >
-
-            <ProfileIcon name="leave" />
-
-            Leave Management
-
-          </button>
 
           {canReadAccess && (
 
@@ -2250,32 +2222,6 @@ function ProfileDropdownContent({
   };
 
   // ==========================================================
-  // ATTENDANCE & LEAVE HISTORY
-  //
-  // Uses the single AttendanceTracker in Header.jsx.
-  // No duplicate AttendanceTracker in the dropdown.
-  // ==========================================================
-
-  const handleAttendanceHistory = () => {
-    if (!hasActiveSession) return;
-
-    setIsOpen(false);
-
-    setActiveModal(null);
-
-    window.dispatchEvent(
-      new CustomEvent(
-        HISTORY_EVENT,
-        {
-          detail: {
-            userKey,
-          },
-        }
-      )
-    );
-  };
-
-  // ==========================================================
   // ACCESS MANAGEMENT
   // ==========================================================
 
@@ -2345,14 +2291,6 @@ function ProfileDropdownContent({
 
   const EmploymentIcon = props => (
     <ProfileIcon name="briefcase" {...props} />
-  );
-
-  const CalendarIcon = props => (
-    <ProfileIcon name="calendar" {...props} />
-  );
-
-  const LeaveIcon = props => (
-    <ProfileIcon name="leave" {...props} />
   );
 
   const SettingsIcon = props => (
@@ -2523,18 +2461,6 @@ function ProfileDropdownContent({
                 )}
 
                 <ProfileMenuItem
-                  icon={CalendarIcon}
-                  label="Attendance history"
-                  onClick={handleAttendanceHistory}
-                />
-
-                <ProfileMenuItem
-                  icon={LeaveIcon}
-                  label="Leave management"
-                  onClick={handleAttendanceHistory}
-                />
-
-                <ProfileMenuItem
                   icon={SettingsIcon}
                   label="Settings"
                   onClick={() =>
@@ -2691,7 +2617,6 @@ function ProfileDropdownContent({
           onSavePreferences={savePreferences}
           onUploadPicture={handleUploadPicture}
           onRemovePicture={handleRemovePicture}
-          onOpenAttendance={handleAttendanceHistory}
           onOpenSystemSettings={handleSystemSettings}
           onOpenAccessManagement={handleAccessManagement}
           onClose={closeProfileModal}

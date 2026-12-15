@@ -41,8 +41,8 @@ function AdminLayout() {
   }, [mobileNavOpen]);
 
   return (
-    <div className="mod-admin" data-tpl="glass" data-bs-theme={theme}>
-      <div className="admin-layout" data-bs-theme={theme}>
+    <div className="mod-admin" data-tpl="enterprise" data-bs-theme={theme === "dark" ? "light" : theme}>
+      <div className="admin-layout" data-bs-theme="light">
         {mobileNavOpen && (
           <div
             className="admin-sidebar-overlay"

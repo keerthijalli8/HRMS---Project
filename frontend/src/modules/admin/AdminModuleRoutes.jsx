@@ -1,8 +1,10 @@
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { ModuleAccessGuard } from "../../auth/ModuleAccessGuard.jsx";
 
 import { CompanyThemeProvider } from "./context/CompanyThemeContext";
 import AdminLayout from "./layouts/AdminLayout";
+import CompanyHolidayCalendar from "./components/CompanyHolidayCalendar";
 import Dashboard from "./pages/Dashboard";
 import Employees from "./pages/Employees";
 import Departments from "./pages/Departments";
@@ -35,6 +37,16 @@ import "./style/bootstrap-scoped.css";
 import "./index.css";
 import "./style/AdminDashboardTheme.css";
 import "./style/design-system.css";
+import "./style/EnterpriseAdmin.css";
+
+function Guarded({ module, children }) {
+  if (!module) return children;
+  return (
+    <ModuleAccessGuard module={module} fallbackPath="/admin/dashboard">
+      {children}
+    </ModuleAccessGuard>
+  );
+}
 
 export function AdminModuleRoutes() {
   return (
@@ -43,107 +55,116 @@ export function AdminModuleRoutes() {
         <Route element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
-          <Route path="employees" element={<Employees />} />
+          <Route path="employees" element={<Guarded module="Employees"><Employees /></Guarded>} />
           <Route
             path="employees/records"
             element={
-              <KpiRecordsRoute module="employees">
-                <Employees />
-              </KpiRecordsRoute>
+              <Guarded module="Employees">
+                <KpiRecordsRoute module="employees">
+                  <Employees />
+                </KpiRecordsRoute>
+              </Guarded>
             }
           />
-          <Route path="departments" element={<Departments />} />
-          <Route path="departments/add" element={<AddDepartment />} />
-          <Route path="departments/records" element={<DepartmentHierarchy />} />
-          <Route path="attendance" element={<Attendance />} />
+          <Route path="departments" element={<Guarded module="Departments"><Departments /></Guarded>} />
+          <Route path="departments/add" element={<Guarded module="Departments"><AddDepartment /></Guarded>} />
+          <Route path="departments/records" element={<Guarded module="Departments"><DepartmentHierarchy /></Guarded>} />
+          <Route path="attendance" element={<Guarded module="Attendance"><Attendance /></Guarded>} />
           <Route
             path="attendance/daily-report"
-            element={<Attendance view="report" />}
+            element={<Guarded module="Attendance"><Attendance view="report" /></Guarded>}
           />
           <Route
             path="attendance/daily"
-            element={<Attendance view="daily" />}
+            element={<Guarded module="Attendance"><Attendance view="daily" /></Guarded>}
           />
           <Route
             path="attendance/history"
-            element={<Attendance view="history" />}
+            element={<Guarded module="Attendance"><Attendance view="history" /></Guarded>}
           />
-          <Route path="attendance/records" element={<AttendanceRecords />} />
-          <Route path="leave" element={<Leaves />} />
-          <Route path="leaves" element={<Leaves />} />
+          <Route path="attendance/records" element={<Guarded module="Attendance"><AttendanceRecords /></Guarded>} />
+          <Route path="calendar" element={<Guarded module="Attendance"><CompanyHolidayCalendar /></Guarded>} />
+          <Route path="leave" element={<Guarded module="Leaves"><Leaves /></Guarded>} />
+          <Route path="leaves" element={<Guarded module="Leaves"><Leaves /></Guarded>} />
           <Route
             path="leaves/records"
             element={
-              <KpiRecordsRoute module="leaves">
-                <Leaves />
-              </KpiRecordsRoute>
+              <Guarded module="Leaves">
+                <KpiRecordsRoute module="leaves">
+                  <Leaves />
+                </KpiRecordsRoute>
+              </Guarded>
             }
           />
-          <Route path="payroll" element={<Payroll />} />
+          <Route path="payroll" element={<Guarded module="Payroll"><Payroll /></Guarded>} />
           <Route
             path="payroll/records"
             element={
-              <KpiRecordsRoute module="payroll">
-                <Payroll />
-              </KpiRecordsRoute>
+              <Guarded module="Payroll">
+                <KpiRecordsRoute module="payroll">
+                  <Payroll />
+                </KpiRecordsRoute>
+              </Guarded>
             }
           />
-          <Route path="settings" element={<Settings />} />
-          <Route path="settings/branding" element={<CompanyBranding />} />
-          <Route path="performance" element={<Performance />} />
-          <Route path="reports" element={<ReportsAudit />} />
-          <Route path="notifications" element={<Notifications />} />
-          <Route path="announcements" element={<AnnouncementManagement />} />
-          <Route path="announcements/new" element={<AnnouncementManagement />} />
-          <Route path="announcements/inbox" element={<AnnouncementManagement />} />
+          <Route path="settings" element={<Guarded module="Settings"><Settings /></Guarded>} />
+          <Route path="settings/branding" element={<Guarded module="Company Branding"><CompanyBranding /></Guarded>} />
+          <Route path="performance" element={<Guarded module="Performance"><Performance /></Guarded>} />
+          <Route path="reports" element={<Guarded module="Reports & Audits"><ReportsAudit /></Guarded>} />
+          <Route path="notifications" element={<Guarded module="Notifications"><Notifications /></Guarded>} />
+          <Route path="announcements" element={<Guarded module="Announcements"><AnnouncementManagement /></Guarded>} />
+          <Route path="announcements/new" element={<Guarded module="Announcements"><AnnouncementManagement /></Guarded>} />
+          <Route path="announcements/inbox" element={<Guarded module="Announcements"><AnnouncementManagement /></Guarded>} />
           <Route
             path="announcements/total"
-            element={<AnnouncementKpiRecords type="total" />}
+            element={<Guarded module="Announcements"><AnnouncementKpiRecords type="total" /></Guarded>}
           />
           <Route
             path="announcements/published"
-            element={<AnnouncementKpiRecords type="published" />}
+            element={<Guarded module="Announcements"><AnnouncementKpiRecords type="published" /></Guarded>}
           />
           <Route
             path="announcements/scheduled"
-            element={<AnnouncementKpiRecords type="scheduled" />}
+            element={<Guarded module="Announcements"><AnnouncementKpiRecords type="scheduled" /></Guarded>}
           />
           <Route
             path="announcements/drafts"
-            element={<AnnouncementKpiRecords type="drafts" />}
+            element={<Guarded module="Announcements"><AnnouncementKpiRecords type="drafts" /></Guarded>}
           />
           <Route
             path="announcements/expired"
-            element={<AnnouncementKpiRecords type="expired" />}
+            element={<Guarded module="Announcements"><AnnouncementKpiRecords type="expired" /></Guarded>}
           />
           <Route
             path="announcements/archived"
-            element={<AnnouncementKpiRecords type="archived" />}
+            element={<Guarded module="Announcements"><AnnouncementKpiRecords type="archived" /></Guarded>}
           />
           <Route
             path="announcements/:announcementId/edit"
-            element={<AnnouncementManagement />}
+            element={<Guarded module="Announcements"><AnnouncementManagement /></Guarded>}
           />
           <Route
             path="announcements/:announcementId/report"
-            element={<AnnouncementManagement />}
+            element={<Guarded module="Announcements"><AnnouncementManagement /></Guarded>}
           />
           <Route
             path="announcements/:announcementId"
-            element={<AnnouncementManagement />}
+            element={<Guarded module="Announcements"><AnnouncementManagement /></Guarded>}
           />
           <Route
             path="performance/records"
             element={
-              <KpiRecordsRoute module="performance">
-                <Performance />
-              </KpiRecordsRoute>
+              <Guarded module="Performance">
+                <KpiRecordsRoute module="performance">
+                  <Performance />
+                </KpiRecordsRoute>
+              </Guarded>
             }
           />
           <Route path="roles" element={<AdminDirectory type="roles" />} />
           <Route
             path="organization"
-            element={<OrganizationAdmin section="profile" />}
+            element={<Guarded module="Organization Profile"><OrganizationAdmin section="profile" /></Guarded>}
           />
           <Route path="organization/subscription-plans" element={<SubscriptionPlans />} />
           <Route path="organization/company-license" element={<CompanyLicense />} />
@@ -153,15 +174,18 @@ export function AdminModuleRoutes() {
             element={<OrganizationAdmin section="users" />}
           />
           <Route path="permissions" element={<Permissions />} />
-          <Route path="workflows" element={<WorkflowManagement />} />
-          <Route path="integrations" element={<Integrations />} />
+          <Route path="workflows" element={<Guarded module="Workflow Management"><WorkflowManagement /></Guarded>} />
+          <Route path="integrations" element={<Guarded module="Integrations"><Integrations /></Guarded>} />
           <Route path="help-support" element={<HelpSupport />} />
-          <Route path="hr-configuration" element={<HrConfiguration />} />
+          <Route path="support" element={<Navigate to="/admin/help-support" replace />} />
+          <Route path="support/records" element={<Navigate to="/admin/help-support" replace />} />
+          <Route path="hr-configuration" element={<Guarded module="HR Configuration"><HrConfiguration /></Guarded>} />
           <Route
             path="hr-configuration/records"
-            element={<HrConfigurationKpiRecords />}
+            element={<Guarded module="HR Configuration"><HrConfigurationKpiRecords /></Guarded>}
           />
-          <Route path="profile" element={<Settings />} />
+          <Route path="profile" element={<Guarded module="Settings"><Settings /></Guarded>} />
+          <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
         </Route>
       </Routes>
     </CompanyThemeProvider>

@@ -29,6 +29,7 @@ import { resolveHrPath, getHrRouteKey, HR_ROUTE_LABELS } from './routes.js';
 
 // Pages & Module Views
 import { OverviewView } from './pages/OverviewView.jsx';
+import { TrainingView } from './pages/TrainingView.jsx';
 import { TasksView } from './pages/TasksView.jsx';
 import { TeamsView } from './pages/TeamsView.jsx';
 import { AttendanceView } from './pages/AttendanceView.jsx';
@@ -248,30 +249,30 @@ function HrShell() {
   }, [currentRoute, currentUser]);
 
   return (
-    <div className="mod-hr w-full min-h-[100dvh] text-ink flex flex-col items-start">
-      <div className="w-full max-w-[1440px] px-3 sm:px-4 md:pl-0 md:pr-6 py-2.5 flex flex-col md:flex-row md:gap-4 lg:gap-6">
-        <Sidebar
+    <div className="mod-hr w-full min-h-[100dvh] bg-[#f8fafc] text-ink flex flex-col md:flex-row items-stretch">
+      <Sidebar
+        currentRoute={currentRoute}
+        setCurrentRoute={navigateTo}
+        currentUser={currentUser}
+        onNavigate={navigateTo}
+        onTriggerToast={triggerToast}
+        mobileOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+      />
+
+      <main className="flex-1 flex flex-col min-w-0">
+        <Header
           currentRoute={currentRoute}
-          setCurrentRoute={navigateTo}
           currentUser={currentUser}
           onNavigate={navigateTo}
+          onLogout={handleLogout}
           onTriggerToast={triggerToast}
-          mobileOpen={mobileNavOpen}
-          onClose={() => setMobileNavOpen(false)}
+          navOpen={mobileNavOpen}
+          onOpenNav={() => setMobileNavOpen(true)}
+          hamburgerRef={hamburgerRef}
         />
 
-        <main className="flex-1 flex flex-col gap-3 min-w-0">
-          <Header
-            currentRoute={currentRoute}
-            currentUser={currentUser}
-            onNavigate={navigateTo}
-            onLogout={handleLogout}
-            onTriggerToast={triggerToast}
-            navOpen={mobileNavOpen}
-            onOpenNav={() => setMobileNavOpen(true)}
-            hamburgerRef={hamburgerRef}
-          />
-
+        <div className="flex-1 w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-5 min-w-0">
           <ErrorBoundary>
             <Routes>
               <Route index element={<Navigate to="/hr/dashboard" replace />} />
@@ -322,6 +323,8 @@ function HrShell() {
                 element={<ModuleAccessGuard module="Employees" fallbackPath="/hr/dashboard"><TeamsView currentUser={currentUser} onTriggerToast={triggerToast} /></ModuleAccessGuard>}
               />
               <Route path="team/*" element={<Navigate to="/hr/teams" replace />} />
+              <Route path="departments" element={<Navigate to="/hr/teams" replace />} />
+              <Route path="training" element={<TrainingView currentUser={currentUser} onTriggerToast={triggerToast} />} />
 
               <Route
                 path="attendance/*"
@@ -502,8 +505,8 @@ function HrShell() {
               <Route path="*" element={<HrNotFound onBack={() => navigateTo("dashboard")} />} />
             </Routes>
           </ErrorBoundary>
-        </main>
-      </div>
+        </div>
+      </main>
 
       <PayslipModal
         payslipData={payslipModal}

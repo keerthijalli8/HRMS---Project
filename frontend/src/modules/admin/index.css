@@ -1,72 +1,79 @@
-.mod-admin[data-tpl="glass"] {
-  color-scheme: dark;
-  --bg: #06141c;
-  --surface: rgba(255, 255, 255, 0.07);
-  --surface2: rgba(255, 255, 255, 0.1);
-  --ink: #ecfbf8;
-  --muted: #9db9bb;
-  --line: rgba(255, 255, 255, 0.15);
-  --accent: #6ee7d0;
-  --on-accent: #032a24;
-  --accent2: #9b8cff;
-  --good: #5eead4;
-  --warn: #fcd34d;
-  --bad: #fda4af;
-  --info: #93c5fd;
+.mod-admin,
+.mod-admin[data-tpl="enterprise"],
+.mod-admin[data-tpl="glass"],
+:root[data-theme="light"] .mod-admin,
+html.light .mod-admin {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface2: #f1f5f9;
+  --card-bg: #ffffff;
+  --drawer-bg: #ffffff;
+  --input-bg: #ffffff;
+  --overlay-bg: rgba(15, 23, 42, 0.48);
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --navy: #0f172a;
+  --navy-accent: #1e3a8a;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --on-accent: #ffffff;
+  --accent2: #1e3a8a;
+  --good: #059669;
+  --good-soft: #ecfdf5;
+  --warn: #d97706;
+  --warn-soft: #fffbeb;
+  --bad: #dc2626;
+  --bad-soft: #fef2f2;
+  --info: #2563eb;
+  --info-soft: #eff6ff;
+  --sidebar-bg: #ffffff;
+  --sidebar-text: #0f172a;
+  --dashboard-bg: #f8fafc;
+  --card-border: 1px solid #e2e8f0;
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --card-shadow-hover: 0 6px 18px -6px rgba(15, 23, 42, 0.12);
+  --blur: none;
   --font-display: var(--font-primary);
   --font-body: var(--font-primary);
   --font-data: var(--font-primary);
-  --radius: 22px;
+  --radius: 12px;
   --pad: 20px;
-  --gap: 14px;
-  --rail: 236px;
+  --gap: 16px;
+  --rail: 256px;
   --h-weight: 700;
-  --card-border: 1px solid var(--line);
-  --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
-  --card-bg: rgba(17, 38, 47, 0.78);
-  --drawer-bg: #0c232d;
-  --input-bg: rgba(6, 20, 28, 0.72);
-  --overlay-bg: rgba(2, 12, 18, 0.72);
-  --blur: blur(18px) saturate(140%);
   font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--ink);
+  background: var(--dashboard-bg, #f8fafc);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
-:root[data-theme="light"] .mod-admin,
-:root[data-theme="light"] .mod-admin[data-tpl="glass"],
-html.light .mod-admin,
-html.light .mod-admin[data-tpl="glass"] {
-  color-scheme: light;
-  --bg: #f8fafc;
-  --surface: rgba(255, 255, 255, 0.92);
-  --surface2: rgba(241, 245, 249, 0.96);
-  --card-bg: rgba(255, 255, 255, 0.96);
-  --drawer-bg: #ffffff;
-  --input-bg: #ffffff;
-  --overlay-bg: rgba(15, 23, 42, 0.48);
-  --ink: #000000;
-  --muted: #1e293b;
-  --line: rgba(15, 23, 42, 0.18);
-  --accent: #0f766e;
+.mod-admin[data-theme-mode="dark"] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #0f172a;
+  --surface2: #1e293b;
+  --card-bg: #0f172a;
+  --drawer-bg: #0f172a;
+  --input-bg: #0b1120;
+  --ink: #f8fafc;
+  --muted: #94a3b8;
+  --line: rgba(148, 163, 184, 0.2);
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.14);
   --on-accent: #ffffff;
-  --accent2: #4f46e5;
-  --good: #047857;
-  --warn: #b45309;
-  --bad: #be123c;
-  --info: #0369a1;
-  --sidebar-bg: transparent;
-  --sidebar-text: #000000;
-  --dashboard-bg: #f8fafc;
-  --card-border: 1px solid rgba(15, 23, 42, 0.14);
-  --card-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.10);
-  background:
-    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
-    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
-    #f8fafc;
-  background-attachment: fixed;
-  color: var(--ink);
+  --sidebar-bg: #0f172a;
+  --sidebar-text: #f8fafc;
+  --dashboard-bg: #0b1120;
+  --card-border: 1px solid rgba(148, 163, 184, 0.2);
+  --card-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.5);
+  background: var(--dashboard-bg);
 }
 
 :where(.mod-admin) * {
@@ -77,18 +84,6 @@ html.light .mod-admin[data-tpl="glass"] {
   width: 100%;
   min-height: 100vh;
   margin: 0;
-}
-
-.mod-admin {
-  background:
-    radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
-    radial-gradient(800px 700px at 100% 10%, #3a2a7a 0, transparent 55%),
-    var(--dashboard-bg, #06141c);
-  background-attachment: fixed;
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.45;
 }
 
 .mod-admin a {
@@ -118,8 +113,8 @@ html.light .mod-admin[data-tpl="glass"] {
 
 @media (prefers-reduced-motion: reduce) {
   :where(.mod-admin) *,
-:where(.mod-admin) *::before,
-:where(.mod-admin) *::after {
+  :where(.mod-admin) *::before,
+  :where(.mod-admin) *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

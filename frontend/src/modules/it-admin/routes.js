@@ -6,6 +6,9 @@ export const IT_ADMIN_ROUTE_PATHS = {
   accounts: '/it-admin/accounts',
   access: '/it-admin/access',
   permissions: '/it-admin/access',
+  attendance: '/it-admin/attendance',
+  leaves: '/it-admin/leaves',
+  leave: '/it-admin/leaves',
   inventory: '/it-admin/inventory',
   hardwareSoftware: '/it-admin/inventory',
   'hardware-software': '/it-admin/inventory',
@@ -23,9 +26,12 @@ export const IT_ADMIN_ROUTE_PATHS = {
 export function resolveItAdminPath(target) {
   if (!target) return '/it-admin/dashboard';
   const raw = String(target).trim();
-  if (raw.startsWith('/it-admin/')) return raw;
-  const key = raw.replace(/^\/+/, '');
-  return IT_ADMIN_ROUTE_PATHS[key] || '/it-admin/dashboard';
+  const [rawPath, rawQuery] = raw.split('?');
+  const query = rawQuery ? `?${rawQuery}` : '';
+  if (rawPath.startsWith('/it-admin/')) return `${rawPath}${query}`;
+  const key = rawPath.replace(/^\/+/, '');
+  const base = IT_ADMIN_ROUTE_PATHS[key] || '/it-admin/dashboard';
+  return `${base}${query}`;
 }
 
 export function getItAdminPageId(pathname) {
@@ -37,6 +43,7 @@ export function getItAdminPageId(pathname) {
 
   if (!rel || rel === 'dashboard') return 'dashboard';
   if (rel === 'permissions') return 'access';
+  if (rel === 'leave') return 'leaves';
   if (rel === 'hardwareSoftware' || rel === 'hardware-software') return 'inventory';
   if (rel === 'licenses') return 'licences';
   if (IT_ADMIN_ROUTE_PATHS[rel]) return rel;

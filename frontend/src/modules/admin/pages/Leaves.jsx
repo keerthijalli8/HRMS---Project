@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { useCallback, useEffect, useState } from "react";
+import { apiClient, getStoredToken, hasBackendSession } from "../../../api/index.js";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Leaves.css";
 import {
@@ -16,8 +16,10 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useKpiFilter, useKpiNavigation } from "../hooks/useKpiNavigation";
-import { readEmployeeRecords } from "../services/employeeRecords";
+import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
 import { initialLeaveData } from "../data/leaveData";
+import { ConfirmationModal } from "../components/Modal";
+import { ErrorState, LoadingSkeleton, useAdminToast } from "../components/EnterpriseKit";
 
 // Convert "10 Nov 2026" into a JavaScript Date
 const parseLeaveDate = (dateString) => {
@@ -45,12 +47,16 @@ const getDateKey = (date) => {
 
 function Leaves() {
   const navigateToKpi = useKpiNavigation();
+  const { showToast } = useAdminToast();
   const [search] = useState("");
   const [filter, setFilter] = useKpiFilter("All");
   const [selectedLeave, setSelectedLeave] = useState(null);
-  const [employees] = useState(() => readEmployeeRecords());
+  const [employees, setEmployees] = useState(() => readEmployeeRecords());
   const [leaveFormModal, setLeaveFormModal] = useState(null);
   const [leaveBusy, setLeaveBusy] = useState(false);
+  const [leaveLoading, setLeaveLoading] = useState(() => hasBackendSession());
+  const [leaveError, setLeaveError] = useState("");
+  const [confirmState, setConfirmState] = useState(null);
 
   const emptyLeaveDraft = {
     id: "",
@@ -64,65 +70,78 @@ function Leaves() {
 
   const [leaveData, setLeaveData] = useState(() => {
     const backend = hasBackendSession();
+    if (backend) return [];
     try {
       const saved = localStorage.getItem("hrms-leave-requests");
-      if (!saved) return backend ? [] : initialLeaveData;
+      if (!saved) return initialLeaveData;
       const parsed = JSON.parse(saved);
       if (!Array.isArray(parsed)) throw new TypeError("Saved leave requests must be an array.");
       return parsed;
     } catch (error) {
       console.error("Unable to load saved leave requests.", error);
-      return backend ? [] : initialLeaveData;
+      return initialLeaveData;
     }
   });
 
-  useEffect(() => {
-    let active = true;
-    const reloadLeaves = () => {
-      if (hasBackendSession()) {
-        return apiClient
-          .get("/v1/leaves")
-          .then((res) => {
-            if (!active || !Array.isArray(res?.data)) return;
-            const mapped = res.data.map((r) => ({
-              id: r.id,
-              employeeId: r.employeeId,
-              name: r.employeeName || r.employeeId,
-              role: r.role || "Employee",
-              department: r.department || "Engineering",
-              leaveType: r.leaveType,
-              from: r.startDate,
-              to: r.endDate,
-              days: Number(r.days || 1),
-              reason: r.reason || "",
-              status: r.status || "Pending",
-              approvedBy: r.status === "Approved" ? (r.reviewedBy || "Admin") : null,
-              rejectedBy: r.status === "Rejected" ? (r.reviewedBy || "Admin") : null,
-              rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : "",
-              approvalDate: r.createdAt || "",
-              rejectionDate: r.createdAt || "",
-            }));
-            setLeaveData(mapped);
-          })
-          .catch(() => {});
+  const reloadLeaves = useCallback(({ silent = false } = {}) => {
+    if (hasBackendSession()) {
+      if (!silent) {
+        setLeaveLoading(true);
+        setLeaveError("");
       }
-      try {
-        const saved = localStorage.getItem("hrms-leave-requests");
-        const parsed = saved ? JSON.parse(saved) : initialLeaveData;
-        if (active && Array.isArray(parsed)) setLeaveData(parsed);
-      } catch {
-        // Ignore parse error
-      }
-      return Promise.resolve();
-    };
+      return Promise.all([
+        syncEmployeeRecordsFromApi({ includeInactive: false }).then((list) => {
+          if (Array.isArray(list)) setEmployees(list);
+        }).catch(() => {}),
+        apiClient.get("/v1/leaves").then((res) => {
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          const mapped = rows.map((r) => ({
+            id: r.id,
+            employeeId: r.employeeId,
+            name: r.employeeName || r.employeeId,
+            role: r.role || "Employee",
+            department: r.department || "Engineering",
+            leaveType: r.leaveType,
+            from: r.startDate,
+            to: r.endDate,
+            days: Number(r.days || 1),
+            reason: r.reason || "",
+            status: r.status || "Pending",
+            approvedBy: r.status === "Approved" ? (r.reviewedBy || "Admin") : null,
+            rejectedBy: r.status === "Rejected" ? (r.reviewedBy || "Admin") : null,
+            rejectionReason: r.status === "Rejected" ? (r.reviewComment || "Rejected") : "",
+            approvalDate: r.createdAt || "",
+            rejectionDate: r.createdAt || "",
+          }));
+          setLeaveData(mapped);
+          setLeaveError("");
+        }),
+      ])
+        .catch((err) => {
+          setLeaveError(err?.message || "Unable to load leave applications from server.");
+        })
+        .finally(() => {
+          setLeaveLoading(false);
+        });
+    }
+    try {
+      const saved = localStorage.getItem("hrms-leave-requests");
+      const parsed = saved ? JSON.parse(saved) : initialLeaveData;
+      if (Array.isArray(parsed)) setLeaveData(parsed);
+    } catch {
+      // Ignore parse error
+    }
+    setLeaveLoading(false);
+    return Promise.resolve();
+  }, []);
 
+  useEffect(() => {
     reloadLeaves();
-    const unsub = subscribeLiveSync(["leaves", "employees", "state"], reloadLeaves);
+    const unsub = subscribeLiveSync(["leaves", "employees", "state"], () => reloadLeaves({ silent: true }));
     return () => {
-      active = false;
       unsub();
     };
-  }, []);
+  }, [reloadLeaves]);
 
   useEffect(() => {
     localStorage.setItem("hrms-leave-requests", JSON.stringify(leaveData));
@@ -153,51 +172,65 @@ function Leaves() {
     };
   };
 
-  const handleReviewLeave = async (item, nextStatus) => {
-    const token = getStoredToken();
-    const comment = nextStatus === "Rejected"
-      ? window.prompt("Reason for rejection (optional):") || "Rejected by Admin"
-      : "Approved by Admin";
-    if (token && !token.startsWith("hrms-test-only:") && String(item.id).startsWith("LV_")) {
-      try {
-        await apiClient.patch(`/v1/leaves/${encodeURIComponent(item.id)}/review`, { status: nextStatus, comment });
-      } catch (error) {
-        console.warn("Unable to update leave review in backend:", error);
-      }
-    }
-    const nowIso = new Date().toISOString().slice(0, 10);
-    setLeaveData((current) =>
-      current.map((entry) =>
-        entry.id === item.id
-          ? {
-              ...entry,
-              status: nextStatus,
-              approvedBy: nextStatus === "Approved" ? "Admin" : null,
-              rejectedBy: nextStatus === "Rejected" ? "Admin" : null,
-              rejectionReason: nextStatus === "Rejected" ? comment : "",
-              approvalDate: nextStatus === "Approved" ? nowIso : entry.approvalDate,
-              rejectionDate: nextStatus === "Rejected" ? nowIso : entry.rejectionDate,
-            }
-          : entry
-      )
-    );
-    if (selectedLeave?.id === item.id) {
-      setSelectedLeave((prev) => prev ? { ...prev, status: nextStatus } : null);
-    }
+  const handleReviewLeave = (item, nextStatus) => {
+    setConfirmState({ type: "review", item, nextStatus });
   };
 
-  const handleDeleteLeave = async (item) => {
-    if (!window.confirm(`Delete leave request for ${item.name} (${item.from} - ${item.to})?`)) return;
+  const handleDeleteLeave = (item) => {
+    setConfirmState({ type: "delete", item });
+  };
+
+  const executeConfirmedAction = async (commentInput) => {
+    if (!confirmState) return;
+    const { type, item, nextStatus } = confirmState;
     const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:") && String(item.id).startsWith("LV_")) {
-      try {
-        await apiClient.delete(`/v1/leaves/${encodeURIComponent(item.id)}`);
-      } catch (error) {
-        console.warn("Unable to delete leave in backend:", error);
+    const isRealBackend = Boolean(token && !token.startsWith("hrms-test-only:"));
+    setLeaveBusy(true);
+    try {
+      if (type === "review") {
+        const comment =
+          commentInput ||
+          (nextStatus === "Rejected" ? "Rejected by Admin" : "Approved by Admin");
+        if (isRealBackend && String(item.id).startsWith("LV_")) {
+          await apiClient.patch(`/v1/leaves/${encodeURIComponent(item.id)}/review`, {
+            status: nextStatus,
+            comment,
+          });
+        }
+        const nowIso = new Date().toISOString().slice(0, 10);
+        setLeaveData((current) =>
+          current.map((entry) =>
+            entry.id === item.id
+              ? {
+                  ...entry,
+                  status: nextStatus,
+                  approvedBy: nextStatus === "Approved" ? "Admin" : null,
+                  rejectedBy: nextStatus === "Rejected" ? "Admin" : null,
+                  rejectionReason: nextStatus === "Rejected" ? comment : "",
+                  approvalDate: nextStatus === "Approved" ? nowIso : entry.approvalDate,
+                  rejectionDate: nextStatus === "Rejected" ? nowIso : entry.rejectionDate,
+                }
+              : entry
+          )
+        );
+        if (selectedLeave?.id === item.id) {
+          setSelectedLeave((prev) => (prev ? { ...prev, status: nextStatus } : null));
+        }
+        showToast(`Leave request ${nextStatus.toLowerCase()}.`, "success");
+      } else if (type === "delete") {
+        if (isRealBackend && String(item.id).startsWith("LV_")) {
+          await apiClient.delete(`/v1/leaves/${encodeURIComponent(item.id)}`);
+        }
+        setLeaveData((current) => current.filter((entry) => entry.id !== item.id));
+        if (selectedLeave?.id === item.id) setSelectedLeave(null);
+        showToast("Leave request deleted.", "success");
       }
+      setConfirmState(null);
+    } catch (error) {
+      showToast(error?.message || "Unable to complete leave action.", "error");
+    } finally {
+      setLeaveBusy(false);
     }
-    setLeaveData((current) => current.filter((entry) => entry.id !== item.id));
-    if (selectedLeave?.id === item.id) setSelectedLeave(null);
   };
 
   const handleSaveLeaveForm = async (event) => {
@@ -208,10 +241,16 @@ function Leaves() {
       const emp = employees.find((e) => String(e.id) === String(leaveFormModal.employeeId));
       const d1 = new Date(`${leaveFormModal.from}T00:00:00`);
       const d2 = new Date(`${leaveFormModal.to}T00:00:00`);
+      if (d2 < d1) {
+        showToast("End date must be on or after start date.", "error");
+        setLeaveBusy(false);
+        return;
+      }
       const days = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
       const token = getStoredToken();
+      const isRealBackend = Boolean(token && !token.startsWith("hrms-test-only:"));
       if (leaveFormModal.id) {
-        if (token && !token.startsWith("hrms-test-only:") && String(leaveFormModal.id).startsWith("LV_")) {
+        if (isRealBackend && String(leaveFormModal.id).startsWith("LV_")) {
           await apiClient.patch(`/v1/leaves/${encodeURIComponent(leaveFormModal.id)}`, {
             leaveType: leaveFormModal.leaveType,
             startDate: leaveFormModal.from,
@@ -219,7 +258,7 @@ function Leaves() {
             days,
             reason: leaveFormModal.reason,
             status: leaveFormModal.status,
-          }).catch(() => {});
+          });
         }
         setLeaveData((current) =>
           current.map((entry) =>
@@ -236,9 +275,10 @@ function Leaves() {
               : entry
           )
         );
+        showToast("Leave request updated.", "success");
       } else {
         let createdId = `LV-${Date.now()}`;
-        if (token && !token.startsWith("hrms-test-only:")) {
+        if (isRealBackend) {
           const res = await apiClient.post("/v1/leaves", {
             employeeId: leaveFormModal.employeeId || undefined,
             leaveType: leaveFormModal.leaveType,
@@ -246,7 +286,7 @@ function Leaves() {
             endDate: leaveFormModal.to,
             days,
             reason: leaveFormModal.reason || "Added by Admin",
-          }).catch(() => null);
+          });
           if (res?.id) createdId = res.id;
         }
         const createdEntry = {
@@ -264,8 +304,11 @@ function Leaves() {
           appliedDate: new Date().toISOString().slice(0, 10),
         };
         setLeaveData((current) => [createdEntry, ...current]);
+        showToast("Leave request created.", "success");
       }
       setLeaveFormModal(null);
+    } catch (error) {
+      showToast(error?.message || "Failed to save leave request.", "error");
     } finally {
       setLeaveBusy(false);
     }
@@ -655,6 +698,17 @@ function Leaves() {
 
         </div>
 
+        {leaveError && (
+          <ErrorState
+            title="Unable to load leave requests"
+            message={leaveError}
+            onRetry={() => reloadLeaves()}
+          />
+        )}
+
+        {leaveLoading ? (
+          <LoadingSkeleton rows={5} />
+        ) : (
         <div className="leaves-table-wrapper">
           <table className="leaves-table">
 
@@ -766,9 +820,10 @@ function Leaves() {
             </tbody>
           </table>
         </div>
+        )}
 
         <div className="leaves-table-footer">
-          Showing {filteredData.length} of {total} sample applications
+          Showing {filteredData.length} of {total} leave applications
         </div>
 
       </section>
@@ -903,6 +958,44 @@ function Leaves() {
           </section>
         </div>
       )}
+      <ConfirmationModal
+        open={Boolean(confirmState)}
+        title={
+          confirmState?.type === "delete"
+            ? "Delete Leave Request"
+            : confirmState?.nextStatus === "Approved"
+            ? "Approve Leave Request"
+            : "Reject Leave Request"
+        }
+        message={
+          confirmState?.type === "delete"
+            ? `Delete leave request for ${confirmState.item.name} (${confirmState.item.from} - ${confirmState.item.to})?`
+            : confirmState
+            ? `${confirmState.nextStatus === "Approved" ? "Approve" : "Reject"} ${confirmState.item.leaveType} for ${confirmState.item.name} (${confirmState.item.from} - ${confirmState.item.to})?`
+            : ""
+        }
+        confirmLabel={
+          confirmState?.type === "delete"
+            ? "Delete"
+            : confirmState?.nextStatus === "Approved"
+            ? "Approve"
+            : "Reject"
+        }
+        variant={
+          confirmState?.type === "delete" || confirmState?.nextStatus === "Rejected"
+            ? "danger"
+            : "primary"
+        }
+        busy={leaveBusy}
+        inputLabel={
+          confirmState?.type === "review" && confirmState?.nextStatus === "Rejected"
+            ? "Rejection reason (optional)"
+            : ""
+        }
+        inputPlaceholder="Enter reason for rejection..."
+        onConfirm={executeConfirmedAction}
+        onCancel={() => !leaveBusy && setConfirmState(null)}
+      />
     </div>
   );
 }

@@ -69,8 +69,10 @@ function NotificationItems({ items, onOpen, onRead, onDismiss }) {
 const ADMIN_PAGE_TITLES = [
   ["/admin/dashboard", "Overview"],
   ["/admin/employees", "Employees"],
+  ["/admin/departments/records", "Department Hierarchy"],
   ["/admin/departments", "Departments"],
   ["/admin/attendance", "Attendance"],
+  ["/admin/calendar", "Holiday Calendar"],
   ["/admin/leave", "Leave Requests"],
   ["/admin/leaves", "Leave Requests"],
   ["/admin/payroll", "Payroll"],
@@ -104,7 +106,6 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
   const location = useLocation();
   const { user: authUser } = useAuth();
   const pageTitle = getAdminPageTitle(location.pathname);
-  const isAttendancePage = /^\/admin\/attendance(?:\/|$)/.test(location.pathname);
   const rootRef = useRef(null);
   const searchInputRef = useRef(null);
   const [query, setQuery] = useState("");
@@ -326,7 +327,7 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
             <Link to="/admin/settings?tab=Profile" onClick={() => setIsProfileOpen(false)}><User size={15} /><span>My profile</span></Link>
             <Link to="/admin/settings" onClick={() => setIsProfileOpen(false)}><Settings size={15} /><span>Settings</span></Link>
             <Link to="/admin/settings?tab=Security" onClick={() => setIsProfileOpen(false)}><KeyRound size={15} /><span>Change password</span></Link>
-            <Link to="/admin/support" onClick={() => setIsProfileOpen(false)}><HelpCircle size={15} /><span>Help &amp; support</span></Link>
+            <Link to="/admin/help-support" onClick={() => setIsProfileOpen(false)}><HelpCircle size={15} /><span>Help &amp; support</span></Link>
             <div className="topnav-profile-divider" />
             <LogoutButton className="topnav-profile-logout" />
           </nav>}

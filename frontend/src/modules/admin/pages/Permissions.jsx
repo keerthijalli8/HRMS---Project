@@ -18,7 +18,9 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { readEmployeeRecords } from "../services/employeeRecords";
+import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
+import { ConfirmationModal } from "../components/Modal";
+import { useAdminToast } from "../components/EnterpriseKit";
 import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
 
@@ -73,7 +75,18 @@ function PermissionActions({
 
 export default function Permissions() {
   const { refreshPermissions } = useAuth();
-  const [employees] = useState(() => readEmployeeRecords());
+  const { showToast } = useAdminToast();
+  const [employees, setEmployees] = useState(() => readEmployeeRecords());
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+
+  useEffect(() => {
+    if (!getStoredToken() || getStoredToken().startsWith("hrms-test-only:")) return;
+    let active = true;
+    syncEmployeeRecordsFromApi({ includeInactive: true }).then((list) => {
+      if (active && Array.isArray(list)) setEmployees(list);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const roles = useMemo(
     () => [
@@ -238,22 +251,12 @@ export default function Permissions() {
   const reset = () =>
     setPermissionState(normalizePermissionState(null, selectedRole));
 
-  const save = async () => {
-    const targetDescription =
-      targetType === "role"
-        ? "role " + targetId
-        : selectedPerson?.name || "selected user";
+  const save = () => {
+    setConfirmSaveOpen(true);
+  };
 
-    if (
-      !window.confirm(
-        "Save permissions for " + targetDescription + "?",
-      )
-    ) {
-      return;
-    }
-
+  const executeSave = async () => {
     setLoading(true);
-
     try {
       localStorage.setItem(
         keyFor(targetType, targetId),
@@ -266,13 +269,18 @@ export default function Permissions() {
           permissions: permissionState,
         });
         setNotice("Permissions saved to database and applied across roles.");
+        showToast("Permissions saved to database.", "success");
       } else {
         setNotice("Permissions saved locally and applied.");
+        showToast("Permissions saved locally.", "success");
       }
       notifyPermissionsUpdated({ targetType, targetId });
       refreshPermissions?.();
-    } catch {
-      setNotice("Unable to save permissions.");
+      setConfirmSaveOpen(false);
+    } catch (err) {
+      const msg = err?.message || "Unable to save permissions.";
+      setNotice(msg);
+      showToast(msg, "error");
     }
 
     setLoading(false);
@@ -532,6 +540,16 @@ export default function Permissions() {
           </button>
         </aside>
       </div>
+
+      <ConfirmationModal
+        open={confirmSaveOpen}
+        title="Save Permission Policy"
+        message={`Save permissions for ${targetType === "role" ? `role ${targetId}` : selectedPerson?.name || "selected user"}?`}
+        confirmLabel="Save Permissions"
+        busy={loading}
+        onConfirm={executeSave}
+        onCancel={() => !loading && setConfirmSaveOpen(false)}
+      />
     </div>
   );
 }

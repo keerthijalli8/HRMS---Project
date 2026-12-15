@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
 import { Icon } from './Icon.jsx';
 import { logEvent } from '../services/auditService.js';
@@ -112,6 +112,7 @@ const blankOfferForm = () => {
 export function Recruitment({ currentUser, onTriggerToast }) {
   const backend = hasBackendSession();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("candidates");
   const [pipelineView, setPipelineView] = useState("board"); // "board" | "table"
   const [stageFilter, setStageFilter] = useState("All");
@@ -204,6 +205,16 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       unsub();
     };
   }, []);
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'new-job') {
+      setActiveTab('jobs');
+      setIsJobModalOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => { localStorage.setItem('nexora_jobs', JSON.stringify(jobs)); }, [jobs]);
   useEffect(() => { localStorage.setItem('nexora_candidates', JSON.stringify(candidates)); }, [candidates]);

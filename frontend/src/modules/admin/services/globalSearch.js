@@ -69,16 +69,25 @@ function searchSources() {
   const modules = [
     ["Dashboard Overview", "Organization KPIs, attendance summary and recent activity.", "/admin/dashboard", "dashboard overview kpi"],
     ["Employees", "Employee records, roles, designations and employee details.", "/admin/employees", "hr people management"],
-    ["Departments", "Department records and reporting hierarchy.", "/admin/departments", "organization people"],
+    ["Departments", "Department records and management.", "/admin/departments", "organization people"],
+    ["Department Hierarchy", "Reporting structure and department hierarchy.", "/admin/departments/records", "hierarchy reporting structure"],
     ["Attendance Management", "Attendance records, corrections and company attendance settings.", "/admin/attendance", "attendance hr"],
+    ["Holiday Calendar", "Company and public holiday calendar.", "/admin/calendar", "holidays calendar"],
     ["Leave Management", "Leave requests, approvals and leave records.", "/admin/leaves", "leave hr"],
     ["Payroll Management", "Payroll processing, employee salary records and payroll history.", "/admin/payroll", "payroll salary finance"],
-    ["Recruitment Management", "Openings, candidates and recruitment workflows.", "/admin/roles", "recruitment hiring"],
+    ["Performance Management", "Performance reviews, evaluations and goals.", "/admin/performance", "performance reviews goals"],
     ["Reports & Audit Logs", "Usage reports, administrative changes and security events.", "/admin/reports", "reports audit security logs analytics"],
+    ["Organization Profile", "Company profile, locations and license plans.", "/admin/organization", "organization profile company"],
     ["User Management", "Company users and access management.", "/admin/users", "users access administration"],
-    ["Roles & Permissions", "Roles, permissions and access configuration.", "/admin/roles", "roles permissions security"],
-    ["Company Settings", "Company profile, branding and security configuration.", "/admin/settings", "settings configuration company"],
+    ["Role Management", "Role definitions and access directory.", "/admin/roles", "roles security"],
+    ["Permissions", "Role and user permission matrix.", "/admin/permissions", "permissions rbac access"],
+    ["Workflow Management", "Approval workflows and escalation rules.", "/admin/workflows", "workflows approvals"],
+    ["Company Branding", "Theme, colors and branding configuration.", "/admin/settings/branding", "branding theme logo"],
+    ["Company Settings", "Company profile and security configuration.", "/admin/settings", "settings configuration company"],
     ["HR Configuration", "HR policies and configuration records.", "/admin/hr-configuration", "hr configuration policy"],
+    ["Announcements", "Company announcements and notifications.", "/admin/announcements", "announcements"],
+    ["Notifications", "System and approval notifications.", "/admin/notifications", "notifications alerts"],
+    ["Help & Support", "Admin support tickets and assistance.", "/admin/help-support", "help support tickets"],
   ];
   modules.forEach(([label, description, path, ...terms]) => results.push(buildResult("Modules & Settings", label, label, description, "", path, [label, description, ...terms])));
 
@@ -192,17 +201,19 @@ function searchSources() {
     ));
   });
 
-  documents.forEach((document) => {
-    results.push(buildResult(
-      "Employee Documents",
-      document.documentId || document.id,
-      `${text(document.document) || "Employee document"} · ${text(document.employee)}`,
-      `${text(document.employeeId)} · ${text(document.category)} · ${text(document.date)}`,
-      document.status,
-      `/admin/documents`,
-      [document.document, document.employee, document.employeeId, document.category, document.status, document.fileName],
-    ));
-  });
+  if (!hasBackendSession()) {
+    documents.forEach((document) => {
+      results.push(buildResult(
+        "Employee Documents",
+        document.documentId || document.id,
+        `${text(document.document) || "Employee document"} · ${text(document.employee)}`,
+        `${text(document.employeeId)} · ${text(document.category)} · ${text(document.date)}`,
+        document.status,
+        "/admin/employees",
+        [document.document, document.employee, document.employeeId, document.category, document.status, document.fileName],
+      ));
+    });
+  }
 
   announcements.forEach((announcement) => {
     const status = getAnnouncementStatus(announcement);

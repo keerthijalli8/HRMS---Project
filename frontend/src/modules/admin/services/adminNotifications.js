@@ -85,7 +85,7 @@ export function getAdminNotifications() {
       title: "Employee document submitted",
       description: `${document.employee || "An employee"} · ${document.document || "Document"} is awaiting review.`,
       timestamp: toTimestamp(document.submittedAt || document.uploadedAt || document.date),
-      path: "/admin/documents",
+      path: "/admin/employees",
       sample: true,
     }));
 

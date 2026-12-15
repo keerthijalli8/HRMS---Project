@@ -69,7 +69,9 @@ export default function HelpSupport() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const { branding, tenantId } = useCompanyTheme() || {};
-  const isAdmin = (user?.roles || [user?.role]).some((role) => role === "ADMIN");
+  const isAdmin = (user?.roles || [user?.role]).some((role) =>
+    ["ADMIN", "SUPER_ADMIN"].includes(String(role || "").trim().toUpperCase())
+  );
   const requesterId = String(user?.id || user?.employee_id || "");
   const organizationId = String(tenantId || user?.app_metadata?.tenant_id || "org-001");
   const organizationName = branding?.companyName || user?.companyName || user?.organizationName || "Organization";

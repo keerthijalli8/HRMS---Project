@@ -39,6 +39,8 @@ import { useKpiFilter, useKpiNavigation, useKpiScopedState } from "../hooks/useK
 import { downloadCsv } from "../utils/downloadCsv";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { useSearchParams } from "react-router-dom";
+import { ConfirmationModal } from "../components/Modal";
+import { useAdminToast } from "../components/EnterpriseKit";
 
 // --------------------------------------------------
 // ROLE CONFIGURATION
@@ -115,10 +117,11 @@ const getEmployeeStatus = (employee) => {
 
 function Employees() {
   const { user } = useAuth();
+  const { showToast } = useAdminToast();
   const currentSystemRole = normalizeRoleToken(user?.role) || "EMPLOYEE";
   const isAdmin = currentSystemRole === "ADMIN";
-  const canViewRestrictions = isAdmin || currentSystemRole === "HR";
-  const [searchParams] = useSearchParams();
+  const canViewRestrictions = isAdmin || currentSystemRole === "HR" || currentSystemRole === "HR_ADMIN";
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigateToKpi = useKpiNavigation();
   const [employeeData, setEmployeeData] = useState(readEmployeeRecords);
   const [isEditingEmployee, setIsEditingEmployee] = useState(false);
@@ -127,6 +130,8 @@ function Employees() {
   const [profileTab, setProfileTab] = useState("details");
   const [suspendTarget, setSuspendTarget] = useState(null);
   const [terminateTarget, setTerminateTarget] = useState(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [restrictionRefreshKey, setRestrictionRefreshKey] = useState(0);
   const [kpiFilter] = useKpiFilter();
   const [selectedRole] = useKpiScopedState(
@@ -159,8 +164,8 @@ function Employees() {
   useEffect(() => {
     let active = true;
     const syncEmployees = () =>
-      syncEmployeeRecordsFromApi().then((list) => {
-        if (active && Array.isArray(list) && list.length) {
+      syncEmployeeRecordsFromApi({ includeInactive: true }).then((list) => {
+        if (active && Array.isArray(list)) {
           setEmployeeData(list);
         } else if (active) {
           setEmployeeData(readEmployeeRecords());
@@ -173,6 +178,34 @@ function Employees() {
       unsub();
     };
   }, []);
+
+  useEffect(() => {
+    if (searchParams.get("action") === "add") {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      setSelectedEmployee(null);
+      setIsCreatingEmployee(true);
+      setIsEditingEmployee(true);
+      setEmployeeDraft({
+        id: `EMP-${Math.max(1000, ...employeeData.map((emp) => Number(String(emp.id || "").match(/(\d+)$/)?.[1] || 0))) + 1}`,
+        name: "",
+        role: "Employee",
+        designation: "",
+        department: "Engineering",
+        workMode: "Office",
+        project: "",
+        salary: "",
+        email: "",
+        phone: "",
+        joiningDate: todayIso,
+        status: "Active",
+        work: "",
+        password: "",
+      });
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("action");
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, employeeData, setSelectedEmployee]);
 
   useEffect(() => {
     saveEmployeeRecords(employeeData);
@@ -471,7 +504,7 @@ function Employees() {
     const requiredFields = ["name", "role", "designation", "department", "email"];
     if (isCreatingEmployee) requiredFields.push("id");
     if (requiredFields.some((field) => !String(employeeDraft[field] || "").trim())) {
-      alert("Please fill in Employee ID, Name, Role, Designation, Department, and Email.");
+      showToast("Please fill in Employee ID, Name, Role, Designation, Department, and Email.", "error");
       return;
     }
 
@@ -479,11 +512,11 @@ function Employees() {
       const normalizedId = employeeDraft.id.trim();
       const normalizedEmail = employeeDraft.email.trim().toLowerCase();
       if (employeeData.some((employee) => String(employee.id || "").toLowerCase() === normalizedId.toLowerCase())) {
-        alert("An employee with this ID already exists.");
+        showToast("An employee with this ID already exists.", "error");
         return;
       }
       if (employeeData.some((employee) => String(employee.email || "").trim().toLowerCase() === normalizedEmail)) {
-        alert("An employee with this email already exists.");
+        showToast("An employee with this email already exists.", "error");
         return;
       }
 
@@ -503,7 +536,7 @@ function Employees() {
             createdEmployee = normalizeBackendEmployee(res.data);
           }
         } catch (err) {
-          alert(err?.message || "Failed to create employee in database.");
+          showToast(err?.message || "Failed to create employee in database.", "error");
           return;
         }
       }
@@ -543,6 +576,18 @@ function Employees() {
     }
 
     const updatedEmployee = { ...previous, ...employeeDraft };
+    if (hasBackendSession()) {
+      try {
+        const res = await updateEmployeeInApi(updatedEmployee.id, updatedEmployee);
+        if (res?.data) {
+          Object.assign(updatedEmployee, normalizeBackendEmployee(res.data));
+        }
+      } catch (err) {
+        showToast(err?.message || "Failed to persist employee update to database.", "error");
+        return;
+      }
+    }
+
     const actor = readAdminProfile().name || "Admin User";
     try {
       recordAuditEvent({
@@ -555,18 +600,14 @@ function Employees() {
       });
     } catch (error) {
       console.error("Unable to record the employee change in audit history.", error);
-      alert("Employee changes were not applied because the audit entry could not be saved.");
-      return;
     }
 
-    updateEmployeeInApi(updatedEmployee.id, updatedEmployee).catch((err) => {
-      console.warn("Failed to persist employee update to backend:", err);
-    });
     setEmployeeData((current) => current.map((employee) =>
       employee.id === updatedEmployee.id ? updatedEmployee : employee
     ));
     setSelectedEmployee(updatedEmployee);
     setIsEditingEmployee(false);
+    showToast("Employee record updated.", "success");
   };
 
   const closeEmployeeProfile = () => {
@@ -577,10 +618,22 @@ function Employees() {
 
   const handleDeleteEmployee = () => {
     if (!selectedEmployee) return;
-    if (!window.confirm(`Delete employee ${selectedEmployee.name} (${selectedEmployee.id})?`)) {
-      return;
-    }
+    setConfirmDeleteOpen(true);
+  };
+
+  const executeDeleteEmployee = async () => {
+    if (!selectedEmployee) return;
     const target = selectedEmployee;
+    setDeleteBusy(true);
+    if (hasBackendSession()) {
+      try {
+        await deleteEmployeeInApi(target.id);
+      } catch (err) {
+        showToast(err?.message || "Failed to delete employee in database.", "error");
+        setDeleteBusy(false);
+        return;
+      }
+    }
     const actor = readAdminProfile().name || "Admin User";
     try {
       recordAuditEvent({
@@ -594,11 +647,11 @@ function Employees() {
     } catch (error) {
       console.warn("Unable to record employee deletion audit log:", error);
     }
-    deleteEmployeeInApi(target.id).catch((err) => {
-      console.warn("Failed to delete employee in backend:", err);
-    });
     setEmployeeData((current) => current.filter((employee) => employee.id !== target.id));
+    setConfirmDeleteOpen(false);
+    setDeleteBusy(false);
     closeEmployeeProfile();
+    showToast(`Deleted employee ${target.name}.`, "success");
   };
 
   // --------------------------------------------------
@@ -1593,10 +1646,21 @@ function Employees() {
         onSuccess={() => {
           setRestrictionRefreshKey((k) => k + 1);
           setProfileTab("restrictions");
-          syncEmployeeRecordsFromApi().then((list) => {
+          syncEmployeeRecordsFromApi({ includeInactive: true }).then((list) => {
             if (Array.isArray(list)) setEmployeeData(list);
           }).catch(() => {});
         }}
+      />
+
+      <ConfirmationModal
+        open={confirmDeleteOpen}
+        title="Delete Employee Record"
+        message={selectedEmployee ? `Permanently delete employee ${selectedEmployee.name} (${selectedEmployee.id})?` : ""}
+        confirmLabel="Delete Employee"
+        variant="danger"
+        busy={deleteBusy}
+        onConfirm={executeDeleteEmployee}
+        onCancel={() => !deleteBusy && setConfirmDeleteOpen(false)}
       />
 
     </div>

@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useRef,
 } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { useStore } from '../../context/StoreContext';
 import { Card } from '../shared/Card';
@@ -680,8 +681,17 @@ export function AssetManagementPage() {
   const [locationFilter, setLocationFilter] =
     useState('All');
 
+  const [searchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] =
-    useState('All');
+    useState(() => searchParams.get('status') || 'All');
+
+  useEffect(() => {
+    const paramStatus = searchParams.get('status');
+    if (paramStatus) {
+      setStatusFilter(paramStatus);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   const [conditionFilter, setConditionFilter] =
     useState('All');

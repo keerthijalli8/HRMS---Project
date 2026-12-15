@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, FileText, Pencil, Play, Printer, RefreshCw } from "lucide-react";
 import { jsPDF } from "jspdf";
-import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { apiClient, getStoredToken, hasBackendSession } from "../../../api/index.js";
 import { readEmployeeRecords, syncEmployeeRecordsFromApi } from "../services/employeeRecords";
 import { calculateSalary, SALARY_COMPONENT_KEYS, serializeSalaryStructure, validateSalaryStructure } from "../services/payrollCalculations";
 import { downloadCsv } from "../utils/downloadCsv";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
+import Modal, { ConfirmationModal } from "../components/Modal";
+import { useAdminToast } from "../components/EnterpriseKit";
 import "../style/Payroll.css";
 
 const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -70,6 +72,7 @@ function workingDaysInMonth(year, month) {
 
 export default function Payroll() {
   const navigate = useNavigate();
+  const { showToast } = useAdminToast();
   const [employees, setEmployees] = useState([]);
   const [structures, setStructures] = useState({});
   const [roleStructures, setRoleStructures] = useState({});
@@ -97,6 +100,10 @@ export default function Payroll() {
   const [payslip, setPayslip] = useState(null);
   const [draft, setDraft] = useState({});
   const [sort, setSort] = useState({ key: "employee_name", direction: "asc" });
+  const [confirmFinalizeOpen, setConfirmFinalizeOpen] = useState(false);
+  const [paymentConfirmTarget, setPaymentConfirmTarget] = useState(null);
+  const [paymentRefInput, setPaymentRefInput] = useState("");
+  const [paymentMethodInput, setPaymentMethodInput] = useState("Bank transfer");
 
   const refresh = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -105,14 +112,55 @@ export default function Payroll() {
     }
     const saved = readPayroll();
     if (hasBackendSession()) {
-      await syncEmployeeRecordsFromApi().catch(() => { });
       try {
-        const runsRes = await apiClient.get("/v1/payroll/runs");
+        await syncEmployeeRecordsFromApi();
+        const [runsRes, slipsRes] = await Promise.all([
+          apiClient.get("/v1/payroll/runs"),
+          apiClient.get("/v1/payroll/payslips").catch(() => null),
+        ]);
         if (Array.isArray(runsRes?.data)) {
-          saved.runs = runsRes.data;
-          savePayroll(saved);
+          saved.runs = runsRes.data.map((r) => ({
+            ...r,
+            pay_period: r.pay_period || r.payPeriod,
+            employee_count: r.employee_count ?? r.employeeCount ?? 0,
+            total_gross: r.total_gross ?? r.totalGross ?? 0,
+            total_deductions: r.total_deductions ?? r.totalDeductions ?? 0,
+            total_net: r.total_net ?? r.totalNet ?? 0,
+            created_at: r.created_at || r.createdAt,
+          }));
         }
-      } catch { }
+        if (Array.isArray(slipsRes?.data)) {
+          const [yr, mo] = period.slice(0, 7).split("-").map(Number);
+          const defaultWorkDays = workingDaysInMonth(yr || today.getFullYear(), mo || today.getMonth() + 1);
+          const localDetailIds = new Set((saved.details || []).map((d) => String(d.id)));
+          const mappedSlips = slipsRes.data.map((s) => ({
+            id: s.id,
+            payroll_run_id: s.payrollRunId,
+            employee_id: s.employeeId,
+            employee_name: s.employeeName || s.employeeId,
+            employee_code: s.employeeId,
+            pay_period: s.payPeriod,
+            working_days: defaultWorkDays,
+            paid_days: defaultWorkDays,
+            lop_days: 0,
+            gross_salary: Number(s.grossSalary || 0),
+            total_deductions: Number(s.totalDeductions || 0),
+            net_salary: Number(s.netSalary || 0),
+            payment_status: s.status || "Pending",
+            earnings_breakdown: s.breakdown?.earnings || {},
+            deductions_breakdown: s.breakdown?.deductions || {},
+            earnings: Object.entries(s.breakdown?.earnings || {}).map(([k, v], i) => ({ id: `${s.id}-e-${i}`, component_name: k, amount: v })),
+            deductions: Object.entries(s.breakdown?.deductions || {}).map(([k, v], i) => ({ id: `${s.id}-d-${i}`, component_name: k, amount: v })),
+          }));
+          saved.details = [
+            ...(saved.details || []).filter((d) => !mappedSlips.some((ms) => String(ms.id) === String(d.id))),
+            ...mappedSlips.filter((ms) => !localDetailIds.has(String(ms.id)) || true),
+          ];
+        }
+        savePayroll(saved);
+      } catch (err) {
+        setError(err?.message || "Unable to load payroll records from server.");
+      }
     }
     setEmployees(readEmployeeRecords().filter((employee) => String(employee.status || "active").toLowerCase() === "active"));
     setStructures(saved.structures || {});
@@ -123,12 +171,14 @@ export default function Payroll() {
     if (!silent) {
       setLoading(false);
     }
-  }, []);
+  }, [period]);
 
   const loadDetails = useCallback(async () => {
-    const run = runs.find((row) => row.pay_period === period);
+    const run = runs.find((row) => (row.pay_period || row.payPeriod || "").slice(0, 7) === period.slice(0, 7));
     if (!run) { setDetails([]); return; }
-    setDetails(readPayroll().details.filter((row) => row.payroll_run_id === run.id));
+    const allDetails = readPayroll().details || [];
+    const byRun = allDetails.filter((row) => row.payroll_run_id === run.id || (row.pay_period || "").slice(0, 7) === period.slice(0, 7));
+    setDetails(byRun);
   }, [period, runs]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -189,24 +239,26 @@ export default function Payroll() {
     const earningsRows = componentRows.filter((item) => !item.type).map((item) => { const next = { ...item }; delete next.type; return next; });
     const deductionRows = componentRows.filter((item) => item.type).map((item) => { const next = { ...item }; delete next.type; return next; });
     insertedDetails.forEach((row) => { row.earnings = earningsRows.filter((item) => item.payroll_detail_id === row.id); row.deductions = deductionRows.filter((item) => item.payroll_detail_id === row.id); });
-    savePayroll({ ...saved, runs: [...saved.runs, created], details: [...saved.details, ...insertedDetails] });
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:")) {
       const totalGross = insertedDetails.reduce((s, r) => s + Number(r.gross_salary || 0), 0);
       const totalDed = insertedDetails.reduce((s, r) => s + Number(r.total_deductions || 0), 0);
       const totalNet = insertedDetails.reduce((s, r) => s + Number(r.net_salary || 0), 0);
-      apiClient
-        .post("/v1/payroll/runs", {
+      try {
+        const res = await apiClient.post("/v1/payroll/runs", {
           payPeriod: period,
           status: "draft",
           employeeCount: insertedDetails.length,
           totalGross,
           totalDeductions: totalDed,
           totalNet,
-        })
-        .then((res) => {
-          const runId = res?.id || created.id;
-          insertedDetails.slice(0, 50).forEach((d) => {
+        });
+        const runId = res?.id || created.id;
+        created.id = runId;
+        insertedDetails.forEach((d) => { d.payroll_run_id = runId; });
+        savePayroll({ ...saved, runs: [...saved.runs, created], details: [...saved.details, ...insertedDetails] });
+        await Promise.all(
+          insertedDetails.slice(0, 50).map((d) =>
             apiClient.post("/v1/payroll/payslips", {
               payrollRunId: runId,
               employeeId: d.employee_id,
@@ -217,21 +269,39 @@ export default function Payroll() {
               netSalary: d.net_salary,
               status: "Pending",
               breakdown: { earnings: d.earnings_breakdown, deductions: d.deductions_breakdown },
-            }).catch(() => { });
-          });
-        })
-        .catch(() => { });
+            })
+          )
+        );
+      } catch (err) {
+        setError(err?.message || "Unable to persist payroll run to backend.");
+        showToast(err?.message || "Unable to persist payroll run to backend.", "error");
+        setBusy(false);
+        return;
+      }
+    } else {
+      savePayroll({ ...saved, runs: [...saved.runs, created], details: [...saved.details, ...insertedDetails] });
     }
-    setNotice("Payroll preview created. Review the employee amounts, then approve the run."); await refresh(); setBusy(false); setTab("Processing");
+    setNotice("Payroll preview created. Review the employee amounts, then approve the run.");
+    showToast("Payroll preview created.", "success");
+    await refresh();
+    setBusy(false);
+    setTab("Processing");
   };
 
-  const finalizeRun = async () => {
+  const finalizeRun = () => {
     if (!actualRun || actualRun.status === "approved" || actualRun.status === "finalized") return;
-    if (!window.confirm(`Approve and finalize payroll for ${period.slice(0, 7)}? This locks the payroll run for editing.`)) return;
+    setConfirmFinalizeOpen(true);
+  };
+
+  const executeFinalizeRun = async () => {
+    if (!actualRun) return;
     setBusy(true); setError("");
     const saved = readPayroll();
     savePayroll({ ...saved, runs: saved.runs.map((item) => item.id === run.id ? { ...item, status: "approved", approved_at: new Date().toISOString() } : item) });
-    setNotice("Payroll run approved. Payments remain pending until payment is verified."); await refresh();
+    setConfirmFinalizeOpen(false);
+    setNotice("Payroll run approved locally. Note: backend payroll run lock/approval endpoint is not yet implemented.");
+    showToast("Payroll run approved.", "success");
+    await refresh();
     setBusy(false);
   };
 
@@ -254,7 +324,7 @@ export default function Payroll() {
     const saved = readPayroll();
     savePayroll(recordRevision({ ...saved, structures: { ...saved.structures, [employeeId]: updated } }, previous, updated, "Experience updated"));
 
-    setStructures((current) => ({ ...current, [employeeId]: updated })); setNotice("Experience updated and revision history recorded."); setEditing(null); setExperienceOnly(false); await refresh();
+    setStructures((current) => ({ ...current, [employeeId]: updated }));
     setNotice("Experience updated and revision history recorded.");
     setEditing(null);
     setExperienceOnly(false);
@@ -272,7 +342,7 @@ export default function Payroll() {
     const payload = { employee_id, ...serialized };
     const saved = readPayroll();
     savePayroll(recordRevision({ ...saved, structures: { ...saved.structures, [String(employee_id)]: payload } }, previous, payload));
-    setNotice(experienceOnly ? "Experience updated and revision history recorded." : "Salary structure saved."); setEditing(null); setExperienceOnly(false); await refresh();
+    setNotice(experienceOnly ? "Experience updated and revision history recorded." : "Salary structure saved.");
     setEditing(null);
     setExperienceOnly(false);
     await refresh();
@@ -307,16 +377,30 @@ export default function Payroll() {
 
   const updatePayment = async (row, nextStatus) => {
     if (nextStatus === "Paid") {
-      if (!window.confirm("Confirm that you verified this payment against a completed bank or payment transaction?")) return;
-      const reference = window.prompt("Enter the verified transaction reference to confirm this payment:");
-      if (!reference?.trim()) return;
-      const method = window.prompt("Payment method (for example, bank transfer):", "Bank transfer");
-      const saved = readPayroll();
-      saved.payments[row.id] = { status: "Paid", transaction_reference: reference.trim(), payment_method: method || "Bank transfer", payment_date: new Date().toISOString().slice(0, 10) };
-      savePayroll(saved);
+      setPaymentRefInput("");
+      setPaymentMethodInput("Bank transfer");
+      setPaymentConfirmTarget({ row, nextStatus });
+      return;
     }
     const saved = readPayroll();
     savePayroll({ ...saved, details: saved.details.map((item) => item.id === row.id ? { ...item, payment_status: nextStatus } : item) });
+    await loadDetails();
+  };
+
+  const executePaymentConfirmation = async (event) => {
+    event.preventDefault();
+    if (!paymentConfirmTarget || !paymentRefInput.trim()) return;
+    const { row, nextStatus } = paymentConfirmTarget;
+    const saved = readPayroll();
+    saved.payments[row.id] = {
+      status: "Paid",
+      transaction_reference: paymentRefInput.trim(),
+      payment_method: paymentMethodInput.trim() || "Bank transfer",
+      payment_date: new Date().toISOString().slice(0, 10),
+    };
+    savePayroll({ ...saved, details: saved.details.map((item) => item.id === row.id ? { ...item, payment_status: nextStatus } : item) });
+    setPaymentConfirmTarget(null);
+    showToast("Payment marked as Paid.", "success");
     await loadDetails();
   };
 
@@ -365,7 +449,7 @@ export default function Payroll() {
           <div className="payroll-table-scroll"><table className="payroll-table"><thead><tr>{["Employee", "ID", "Department", "Designation", "Basic", "Gross", "Deductions", "Net", "Actions"].map((head) => <th key={head}>{head}</th>)}</tr></thead><tbody>{employees.map((employee) => { const salary = structures[String(employee.id)] || { basic_salary: employee.salary || 0 }; const amounts = calculate(salary, 1, 1); return <tr key={employee.id}><td><span className="payroll-employee"><i>{initials(employee.name)}</i><b>{employee.name}</b></span></td><td>{employee.employee_id || employee.id}</td><td>{employee.department || "—"}</td><td>{employee.designation || employee.role || "—"}</td><td>{money(salary.basic_salary)}</td><td>{money(amounts.gross)}</td><td className="payroll-deduction">{money(amounts.deductions)}</td><td className="payroll-net-salary">{money(amounts.net)}</td><td><button className="payroll-icon-action" title="Edit salary structure" onClick={() => { setDraft({ employee_id: employee.id, ...Object.fromEntries(["basic_salary", "hra", "da", "conveyance", "medical", "special_allowance", "bonus", "incentives", "pf", "esi", "professional_tax", "tds", "loan_advance", "other_deductions"].map((key) => [key, salary[key] || 0])) }); setEditing(employee); }}><Pencil size={15} /></button></td></tr>; })}{!employees.length && <tr><td colSpan="9" className="payroll-empty">No active employee records found.</td></tr>}</tbody></table></div>
         </section>
       </>}
-      {tab === "Processing" && <section className="payroll-panel"><div className="payroll-section-heading"><div><h2>Monthly payroll processing</h2><p>Build a preview for the selected pay period and approve it after review.</p>{demoMode && <span className="payroll-demo-note">DEMO DATA · Sample records are isolated and not saved to payroll storage.</span>}</div><button className="payroll-action" onClick={beginRun} disabled={busy || Boolean(actualRun)}><Play size={15} />{busy ? "Preparing…" : actualRun ? "Run already exists" : "Generate preview"}</button></div><div className="payroll-process-summary"><div><span>Pay period</span><strong>{period.slice(0, 7)}</strong></div><div><span>Eligible active employees</span><strong>{run?.employee_count || employees.length}</strong></div><div><span>Working days (Mon–Fri)</span><strong>{run?.working_days || workingDaysInMonth(Number(period.slice(0, 4)), Number(period.slice(5, 7)))}</strong></div><div><span>Run status</span><strong>{run?.status || "Not generated"}</strong></div></div><p className="payroll-note">Attendance and approved leave integration requires the corresponding Supabase tables. This preview uses the full standard working day count until those records are connected; no leave or LOP is inferred.</p>{actualRun && <div className="payroll-approval"><span>Review the preview table below before approving this run.</span><button className="payroll-action" onClick={finalizeRun} disabled={busy || ["approved", "finalized"].includes(actualRun.status)}>{["approved", "finalized"].includes(actualRun.status) ? "Approved" : "Approve and finalize"}</button></div>}</section>}
+      {tab === "Processing" && <section className="payroll-panel"><div className="payroll-section-heading"><div><h2>Monthly payroll processing</h2><p>Build a preview for the selected pay period and approve it after review.</p>{demoMode && <span className="payroll-demo-note">DEMO DATA · Sample records are isolated and not saved to payroll storage.</span>}</div><button className="payroll-action" onClick={beginRun} disabled={busy || Boolean(actualRun)}><Play size={15} />{busy ? "Preparing…" : actualRun ? "Run already exists" : "Generate preview"}</button></div><div className="payroll-process-summary"><div><span>Pay period</span><strong>{period.slice(0, 7)}</strong></div><div><span>Eligible active employees</span><strong>{run?.employee_count || employees.length}</strong></div><div><span>Working days (Mon–Fri)</span><strong>{run?.working_days || workingDaysInMonth(Number(period.slice(0, 4)), Number(period.slice(5, 7)))}</strong></div><div><span>Run status</span><strong>{run?.status || "Not generated"}</strong></div></div><p className="payroll-note">This preview uses the standard working day count until attendance and approved leave deductions are reconciled for the period.</p>{actualRun && <div className="payroll-approval"><span>Review the preview table below before approving this run.</span><button className="payroll-action" onClick={finalizeRun} disabled={busy || ["approved", "finalized"].includes(actualRun.status)}>{["approved", "finalized"].includes(actualRun.status) ? "Approved" : "Approve and finalize"}</button></div>}</section>}
       {(tab === "Processing" || tab === "History") && <section className="payroll-panel"><div className="payroll-section-heading"><div><h2>{tab === "History" ? "Payroll history and reports" : "Payroll employee table"}</h2><p>{tab === "History" ? `${displayRuns.length} payroll run${displayRuns.length === 1 ? "" : "s"} recorded.` : `${displayDetails.length} payroll details for this run.`}</p></div><button className="payroll-action secondary" onClick={exportCsv}><Download size={15} /> Export CSV</button></div>
         {tab === "History" && <div className="payroll-history-list">{displayRuns.length ? displayRuns.map((item) => <button key={item.id} className={`payroll-history-item ${item.pay_period === period ? "selected" : ""}`} onClick={() => setPeriod(item.pay_period)}><span><b>{item.pay_period?.slice(0, 7)}</b><small>{item.employee_count || 0} employees</small></span><span className={`payroll-status ${item.status}`}>{item.status}</span></button>) : <div className="payroll-empty">No payroll history yet. Generate a payroll preview to start a pay period.</div>}</div>}
         <div className="payroll-toolbar"><select value={dept} onChange={(event) => { setDept(event.target.value); setPage(1); }}><option>All departments</option>{departments.map((item) => <option key={item}>{item}</option>)}</select><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option>All statuses</option>{["Paid", "Pending", "Processing", "Failed"].map((item) => <option key={item}>{item}</option>)}</select></div>
@@ -384,5 +468,48 @@ export default function Payroll() {
     {slabEditing && <div className="payroll-modal-backdrop" role="presentation"><form className="payroll-modal experience-modal" onSubmit={(event) => { event.preventDefault(); const saved = readPayroll(); savePayroll({ ...saved, experienceSlabs: slabDraft }); setExperienceSlabs(slabDraft); setSlabEditing(false); setNotice("Experience slabs saved. Existing payroll runs were not changed."); }}><div className="payroll-section-heading"><div><h2>Configure experience slabs</h2><p>Change company policy values without rewriting historical payroll.</p></div><button type="button" className="payroll-close" onClick={() => setSlabEditing(false)}>×</button></div><div className="payroll-slab-editor">{slabDraft.map((slab, index) => <div className="payroll-slab-row" key={slab.id}><strong>{slab.label}</strong><label>Basic<input type="number" min="0" value={slab.basic_salary} onChange={(event) => setSlabDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, basic_salary: event.target.value } : item))} /></label><label>DA<input type="number" min="0" value={slab.da} onChange={(event) => setSlabDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, da: event.target.value } : item))} /></label><label>HRA<input type="number" min="0" value={slab.hra} onChange={(event) => setSlabDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hra: event.target.value } : item))} /></label><label>Active<select value={slab.active === false ? "false" : "true"} onChange={(event) => setSlabDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, active: event.target.value === "true" } : item))}><option value="true">Active</option><option value="false">Inactive</option></select></label></div>)}</div><div className="payroll-modal-actions"><button type="button" className="payroll-action secondary" onClick={() => setSlabEditing(false)}>Cancel</button><button className="payroll-action">Save slabs</button></div></form></div>}
     {tab === "Salary structures" && <section className="payroll-panel payroll-revision-panel"><div className="payroll-section-heading"><div><h2>Salary revision history</h2><p>Experience and component changes are recorded without rewriting processed payroll or payslips.</p></div></div>{revisionHistory.length ? <div className="payroll-revision-list">{revisionHistory.slice(0, 8).map((item) => <div className="payroll-revision-item" key={item.id}><strong>{item.reason}</strong><span>{item.previousExperience || "0 Months"} → {item.updatedExperience || "0 Months"}</span><small>{item.changedBy} · {new Date(item.changedAt).toLocaleString("en-IN")} · Effective {item.effectiveDate}</small></div>)}</div> : <div className="payroll-empty">No salary revisions recorded yet.</div>}</section>}
     {tab === "Salary structures" && Object.keys(roleStructures).length > 0 && <section className="payroll-panel"><div className="payroll-section-heading"><div><h2>Role salary templates</h2><p>Additional designation-based structures remain available for future employee assignment.</p></div></div><div className="payroll-table-scroll"><table className="payroll-table"><thead><tr><th>Role</th><th>Experience</th><th>Basic</th><th>Gross</th><th>Net</th><th>Actions</th></tr></thead><tbody>{Object.entries(roleStructures).map(([roleId, structure]) => { const sums = calculate(structure, 1, 1); return <tr key={roleId}><td><strong>{structure.role}</strong></td><td>{experienceLabel(structure)}</td><td>{money(structure.basic_salary)}</td><td>{money(sums.gross)}</td><td>{money(sums.net)}</td><td><button className="payroll-action secondary payroll-role-edit" onClick={() => openRoleEditor("role", roleId, structure.role, structure)}>Edit Role</button></td></tr>; })}</tbody></table></div></section>}
+    <ConfirmationModal
+      open={confirmFinalizeOpen}
+      title="Approve and Finalize Payroll"
+      message={`Approve and finalize payroll for ${period.slice(0, 7)}? This locks the payroll run for editing.`}
+      confirmLabel="Approve & Finalize"
+      busy={busy}
+      onConfirm={executeFinalizeRun}
+      onCancel={() => !busy && setConfirmFinalizeOpen(false)}
+    />
+    <Modal
+      open={Boolean(paymentConfirmTarget)}
+      title="Verify Payment Transaction"
+      subtitle={paymentConfirmTarget ? `${paymentConfirmTarget.row.employee_name} · ${money(paymentConfirmTarget.row.net_salary)}` : ""}
+      onClose={() => setPaymentConfirmTarget(null)}
+      maxWidth={440}
+    >
+      <form onSubmit={executePaymentConfirmation} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600 }}>
+          <span>Verified Transaction Reference</span>
+          <input
+            type="text"
+            required
+            placeholder="e.g. UTR / Bank Ref #"
+            value={paymentRefInput}
+            onChange={(e) => setPaymentRefInput(e.target.value)}
+            style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1" }}
+          />
+        </label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600 }}>
+          <span>Payment Method</span>
+          <input
+            type="text"
+            value={paymentMethodInput}
+            onChange={(e) => setPaymentMethodInput(e.target.value)}
+            style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1" }}
+          />
+        </label>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+          <button type="button" className="ent-btn ent-btn-secondary" onClick={() => setPaymentConfirmTarget(null)}>Cancel</button>
+          <button type="submit" className="ent-btn ent-btn-primary">Confirm Payment</button>
+        </div>
+      </form>
+    </Modal>
   </main>;
 }
