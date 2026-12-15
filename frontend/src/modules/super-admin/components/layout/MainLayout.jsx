@@ -73,15 +73,8 @@ export default function MainLayout() {
     setActivePage(pageNames[path] || "Dashboard");
   };
 
-  const { theme } = useTheme();
-  const initialTheme = theme === "light" ? "light" : (() => {
-    try {
-      const saved = localStorage.getItem("superAdminTheme");
-      return saved === "dark" || saved === "monsoon" ? saved : "monsoon";
-    } catch {
-      return "monsoon";
-    }
-  })();
+  useTheme();
+  const initialTheme = "light";
 
   return (
     <div className="mod-superadmin" data-theme={initialTheme}>

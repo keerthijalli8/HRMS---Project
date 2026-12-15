@@ -4,11 +4,11 @@
 
 .mod-hr {
   color-scheme: light;
-  background: #f8fafc;
+  background: #ffffff;
 
-  --bg: #f8fafc;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface2: #f1f5f9;
+  --surface2: #f8fafc;
   --card-bg: #ffffff;
   --input-bg: #ffffff;
   --drawer-bg: #ffffff;

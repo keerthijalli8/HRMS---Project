@@ -4,44 +4,44 @@
 ========================================= */
 
 .mod-superadmin {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg: #06141c;
-  --surface: rgba(255, 255, 255, 0.07);
-  --surface2: rgba(255, 255, 255, 0.10);
-  --ink: #ecfbf8;
-  --muted: #9db9bb;
-  --line: rgba(255, 255, 255, 0.15);
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
 
-  --accent: #6ee7d0;
-  --on-accent: #032a24;
-  --accent2: #9b8cff;
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --accent2: #0f766e;
 
-  --good: #5eead4;
-  --warn: #fcd34d;
-  --bad: #fda4af;
-  --info: #93c5fd;
+  --good: #059669;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --info: #0284c7;
 
   --font-display: var(--font-primary);
   --font-body: var(--font-primary);
   --font-data: var(--font-primary);
 
-  --radius: 22px;
+  --radius: 12px;
   --pad: 20px;
-  --gap: 20px;
+  --gap: 16px;
 
   --rail: 236px;
   --rail-collapsed: 64px;
 
-  --card-border: 1px solid var(--line);
-  --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
-  --blur: blur(18px) saturate(140%);
-  --card-bg: rgba(9, 25, 34, 0.92);
-  --drawer-bg: #0c232d;
-  --input-bg: rgba(6, 20, 28, 0.72);
-  --pill-bg: rgba(255, 255, 255, 0.08);
-  --row-hover: rgba(110, 231, 208, 0.06);
-  --overlay-bg: rgba(2, 12, 18, 0.78);
+  --card-border: 1px solid #e2e8f0;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --blur: none;
+  --card-bg: #ffffff;
+  --drawer-bg: #ffffff;
+  --input-bg: #ffffff;
+  --pill-bg: #f8fafc;
+  --row-hover: rgba(15, 118, 110, 0.04);
+  --overlay-bg: rgba(15, 23, 42, 0.48);
 }
 
 /* =========================================
@@ -68,13 +68,7 @@
   font-family: var(--font-primary);
   font-size: var(--font-base, 14px);
   line-height: 1.45;
-
-  background:
-    radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
-    radial-gradient(800px 700px at 100% 10%, #3a2a7a 0, transparent 55%),
-    #06141c;
-
-  background-attachment: fixed;
+  background: #ffffff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -927,23 +921,24 @@
   font-size: 9px;
 }
 
-.mod-superadmin[data-theme="light"] {
+.mod-superadmin[data-theme="light"],
+.mod-superadmin[data-theme="dark"] {
   color-scheme: light;
-  --bg: #f8fafc;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface2: #f1f5f9;
+  --surface2: #f8fafc;
   --card-bg: #ffffff;
   --drawer-bg: #ffffff;
   --input-bg: #ffffff;
-  --pill-bg: #f1f5f9;
+  --pill-bg: #f8fafc;
   --row-hover: rgba(15, 118, 110, 0.04);
   --overlay-bg: rgba(15, 23, 42, 0.48);
   --card-border: 1px solid #e2e8f0;
-  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   --blur: none;
-  --radius: 14px;
+  --radius: 12px;
   --ink: #0f172a;
-  --muted: #475569;
+  --muted: #64748b;
   --line: #e2e8f0;
   --accent: #0f766e;
   --on-accent: #ffffff;
@@ -952,52 +947,14 @@
   --warn: #d97706;
   --bad: #dc2626;
   --info: #0284c7;
-}
-
-.mod-superadmin[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #06141c;
-  --surface: rgba(255, 255, 255, 0.07);
-  --surface2: rgba(255, 255, 255, 0.11);
-  --card-bg: rgba(9, 25, 34, 0.92);
-  --drawer-bg: #0c232d;
-  --input-bg: rgba(6, 20, 28, 0.72);
-  --pill-bg: rgba(255, 255, 255, 0.08);
-  --row-hover: rgba(110, 231, 208, 0.06);
-  --overlay-bg: rgba(2, 12, 18, 0.78);
-  --card-border: 1px solid rgba(255, 255, 255, 0.14);
-  --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
-  --ink: #ecfbf8;
-  --muted: #9db9bb;
-  --line: rgba(255, 255, 255, 0.14);
-  --accent: #6ee7d0;
-  --on-accent: #032a24;
-  --accent2: #9b8cff;
-  --good: #5eead4;
-  --warn: #fcd34d;
-  --bad: #fda4af;
-  --info: #93c5fd;
-}
-
-.mod-superadmin[data-theme="dark"] {
-  background:
-    radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
-    radial-gradient(800px 700px at 100% 10%, #3a2a7a 0, transparent 55%),
-    #06141c;
-  background-attachment: fixed;
-}
-
-.mod-superadmin[data-theme="dark"] .topbar {
-  background: transparent;
-}
-
-.mod-superadmin[data-theme="light"] {
   color: var(--ink);
-  background: #f8fafc;
+  background: #ffffff;
 }
 
+.mod-superadmin[data-theme="dark"] .topbar,
 .mod-superadmin[data-theme="light"] .topbar {
-  background: transparent;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .mod-superadmin[data-theme="light"] .topbar-popover {

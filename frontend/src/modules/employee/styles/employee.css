@@ -52,11 +52,12 @@ html.light .mod-employee select option:focus {
 /* Responsive Sidebar Rail Width Token */
 .mod-employee {
   --rail: 236px;
+  background: #ffffff;
 }
 
 :root[data-theme="light"] .mod-employee,
 html.light .mod-employee {
-  background: #f8fafc;
+  background: #ffffff;
 }
 
 :root[data-theme="light"] .mod-employee .emp-sidebar,

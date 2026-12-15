@@ -44,9 +44,9 @@ export function applyAdminThemeToRoot(themeChoice) {
   const roots = document.querySelectorAll(".mod-admin");
   roots.forEach((root) => {
     root.dataset.adminTheme = resolved;
-    root.dataset.tpl = resolved === "classic" ? "glass" : "enterprise";
-    root.dataset.themeMode = resolved === "classic" ? "dark" : "light";
-    root.dataset.bsTheme = resolved === "classic" ? "dark" : "light";
+    root.dataset.tpl = "enterprise";
+    root.dataset.themeMode = "light";
+    root.dataset.bsTheme = "light";
   });
 }
 

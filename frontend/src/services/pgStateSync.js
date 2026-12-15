@@ -39,6 +39,7 @@ const LOCAL_ONLY_KEYS = new Set([
 
 const LOCAL_ONLY_PREFIXES = [
   'hrms_test_only_',
+  'hrms_user_theme_',
   'hrms_emp_attendance_',
   'hrms_emp_regularisations',
   'vite-',

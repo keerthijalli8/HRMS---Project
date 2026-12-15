@@ -26,37 +26,40 @@
   --font-page-heading: clamp(18px, 2.2vw, 24px);
   --font-welcome-heading: clamp(18px, 2vw, 24px);
 
-  --bg: #06141c;
+  --bg: #ffffff;
 
-  --surface: rgba(255, 255, 255, 0.07);
-  --surface2: rgba(255, 255, 255, 0.10);
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --card-bg: #ffffff;
+  --drawer-bg: #ffffff;
+  --input-bg: #ffffff;
 
-  --ink: #ecfbf8;
-  --muted: #9db9bb;
-  --line: rgba(255, 255, 255, 0.15);
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
 
-  --accent: #6ee7d0;
-  --on-accent: #032a24;
-  --accent2: #9b8cff;
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --accent2: #0f766e;
 
-  --good: #5eead4;
-  --warn: #fcd34d;
-  --bad: #fda4af;
-  --info: #93c5fd;
+  --good: #059669;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --info: #0284c7;
 
-  --radius: 16px;
+  --radius: 12px;
   --pad: 18px;
-  --gap: 14px;
+  --gap: 16px;
   --rail: 236px;
 
   --h-weight: 600;
 
-  --card-border: 1px solid rgba(255, 255, 255, 0.09);
+  --card-border: 1px solid #e2e8f0;
 
   --card-shadow:
-    0 8px 24px -14px rgba(0, 0, 0, 0.45);
+    0 1px 2px rgba(15, 23, 42, 0.04);
 
-  --blur: blur(18px) saturate(140%);
+  --blur: none;
 
   color: var(--ink);
   font-family: var(--hrms-calibri);
@@ -64,7 +67,7 @@
   font-weight: 400;
   line-height: 1.55;
   letter-spacing: 0;
-  color-scheme: dark;
+  color-scheme: light;
 
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -134,21 +137,7 @@
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
-
-  background:
-    radial-gradient(
-      900px 600px at 8% -10%,
-      #0f4a52 0,
-      transparent 60%
-    ),
-    radial-gradient(
-      800px 700px at 100% 10%,
-      #3a2a7a 0,
-      transparent 55%
-    ),
-    #06141c;
-
-  background-attachment: fixed;
+  background: #ffffff;
 }
 
 /* ============================================================
@@ -1016,14 +1005,14 @@ td {
 
 :root[data-theme="light"] :is(.team-lead-module, .team-lead-module-portal),
 html.light :is(.team-lead-module, .team-lead-module-portal) {
-  --bg: #f8fafc;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface2: #f1f5f9;
+  --surface2: #f8fafc;
   --card-bg: #ffffff;
   --drawer-bg: #ffffff;
   --input-bg: #ffffff;
   --ink: #0f172a;
-  --muted: #475569;
+  --muted: #64748b;
   --line: #e2e8f0;
 
   --accent: #0f766e;
@@ -1034,9 +1023,9 @@ html.light :is(.team-lead-module, .team-lead-module-portal) {
   --bad: #dc2626;
   --info: #0284c7;
 
-  --radius: 14px;
+  --radius: 12px;
   --card-border: 1px solid #e2e8f0;
-  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   --blur: none;
 
   color: var(--ink);
@@ -1045,7 +1034,7 @@ html.light :is(.team-lead-module, .team-lead-module-portal) {
 
 :root[data-theme="light"] .team-lead-module,
 html.light .team-lead-module {
-  background: #f8fafc;
+  background: #ffffff;
 }
 
 :root[data-theme="light"] .team-lead-module .tl-sidebar,

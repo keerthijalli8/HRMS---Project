@@ -43,10 +43,10 @@ function RootRedirect() {
 export function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-          <Routes>
+      <ToastProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <Routes>
             {/* Sole Public Entry Route: Face Login */}
             <Route path="/login" element={<Login />} />
 
@@ -136,9 +136,9 @@ export function App() {
             <Route path="/" element={<RootRedirect />} />
             <Route path="*" element={<RootRedirect />} />
           </Routes>
+          </ThemeProvider>
         </AuthProvider>
       </ToastProvider>
-      </ThemeProvider>
     </BrowserRouter>
   );
 }

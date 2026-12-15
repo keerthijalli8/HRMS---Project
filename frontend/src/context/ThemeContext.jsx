@@ -1,49 +1,69 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { API_BASE, buildHeaders, handleResponse, hasBackendSession } from '../api/client.js';
+import { runWithoutStateSync } from '../services/pgStateSync.js';
 
-const THEME_STORAGE_KEY = 'hrms_theme';
-const THEME_EXPLICIT_KEY = 'hrms_theme_user_selected';
-const SUPER_ADMIN_THEME_KEY = 'superAdminTheme';
+const USER_THEME_LOCAL_PREFIX = 'hrms_user_theme_';
+const USER_THEME_SERVER_PREFIX = 'hrms_emp_theme_';
 
 const ThemeContext = createContext({
   theme: 'light',
   isDark: false,
   isLight: true,
+  isSaving: false,
+  userKey: null,
   setTheme: () => {},
   toggleTheme: () => {},
+  saveThemePreference: async () => 'light',
 });
 
-function readStoredTheme() {
+export function normalizeTheme(value) {
+  return String(value || '').trim().toLowerCase() === 'dark' ? 'dark' : 'light';
+}
+
+export function getUserThemeKey(user) {
+  if (!user || typeof user !== 'object') return null;
+  const raw =
+    user.employeeId ||
+    user.employee_id ||
+    user.id ||
+    user.email ||
+    user.username;
+  if (!raw) return null;
+  return String(raw).trim().toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+}
+
+export function getLocalThemeStorageKey(userKey) {
+  return userKey ? `${USER_THEME_LOCAL_PREFIX}${userKey}` : null;
+}
+
+export function getServerThemeStateKey(userKey) {
+  return userKey ? `${USER_THEME_SERVER_PREFIX}${userKey}` : null;
+}
+
+function readStoredUserTheme(userKey) {
+  if (!userKey || typeof window === 'undefined') return 'light';
+  const localKey = getLocalThemeStorageKey(userKey);
+  const serverKey = getServerThemeStateKey(userKey);
   try {
-    const explicit = localStorage.getItem(THEME_EXPLICIT_KEY);
-    if (explicit === '1') {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark') {
-        return saved;
-      }
-      const saSaved = localStorage.getItem(SUPER_ADMIN_THEME_KEY);
-      if (saSaved === 'light' || saSaved === 'dark') {
-        return saSaved;
-      }
-    }
+    const localVal = localKey ? window.localStorage.getItem(localKey) : null;
+    if (localVal) return normalizeTheme(localVal);
+    const serverCached = serverKey ? window.localStorage.getItem(serverKey) : null;
+    if (serverCached) return normalizeTheme(serverCached);
   } catch {
     // Ignore storage read errors
   }
   return 'light';
 }
 
-export function applyThemeToDocument(theme) {
-  const normalized = theme === 'light' ? 'light' : 'dark';
+export function applyThemeToDocument(nextTheme = 'light') {
+  const normalized = normalizeTheme(nextTheme);
   if (typeof document === 'undefined') return;
 
   const root = document.documentElement;
   root.setAttribute('data-theme', normalized);
-  if (normalized === 'light') {
-    root.classList.remove('dark');
-    root.classList.add('light');
-  } else {
-    root.classList.remove('light');
-    root.classList.add('dark');
-  }
+  root.classList.toggle('dark', normalized === 'dark');
+  root.classList.toggle('light', normalized === 'light');
 
   const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
   if (metaColorScheme) {
@@ -52,59 +72,145 @@ export function applyThemeToDocument(theme) {
 }
 
 export function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState(readStoredTheme);
+  const auth = useAuth();
+  const user = auth?.user || null;
+  const isAuthenticated = Boolean(auth?.isAuthenticated && user);
+  const userKey = useMemo(() => (isAuthenticated ? getUserThemeKey(user) : null), [isAuthenticated, user]);
 
-  const setTheme = useCallback((nextTheme) => {
-    const resolved = typeof nextTheme === 'function' ? nextTheme(readStoredTheme()) : nextTheme;
-    const normalized = resolved === 'dark' ? 'dark' : 'light';
-    setThemeState(normalized);
-    applyThemeToDocument(normalized);
-    try {
-      localStorage.setItem(THEME_EXPLICIT_KEY, '1');
-      localStorage.setItem(THEME_STORAGE_KEY, normalized);
-      localStorage.setItem(SUPER_ADMIN_THEME_KEY, normalized);
-    } catch {
-      // Ignore storage write errors
-    }
-  }, []);
+  const [theme, setThemeState] = useState(() => readStoredUserTheme(userKey));
+  const [isSaving, setIsSaving] = useState(false);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, [setTheme]);
-
+  // Sync theme whenever the authenticated user changes (login / logout / user switch)
   useEffect(() => {
-    applyThemeToDocument(theme);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage write errors
-    }
-  }, [theme]);
+    const nextTheme = userKey ? readStoredUserTheme(userKey) : 'light';
+    setThemeState(nextTheme);
+    applyThemeToDocument(nextTheme);
 
+    if (!userKey || !hasBackendSession()) return undefined;
+
+    let active = true;
+    const serverKey = getServerThemeStateKey(userKey);
+    const localKey = getLocalThemeStorageKey(userKey);
+
+    (async () => {
+      try {
+        const headers = await buildHeaders({}, true);
+        const res = await fetch(`${API_BASE}/state`, { method: 'GET', headers });
+        const payload = await handleResponse(res);
+        const serverVal = payload?.data?.[serverKey];
+        if (!active || !serverVal) return;
+        const normalized = normalizeTheme(serverVal);
+        runWithoutStateSync(() => {
+          try {
+            if (localKey) window.localStorage.setItem(localKey, normalized);
+            if (serverKey) window.localStorage.setItem(serverKey, normalized);
+          } catch {
+            // Ignore storage write errors
+          }
+        });
+        setThemeState(normalized);
+        applyThemeToDocument(normalized);
+      } catch {
+        // Fallback to locally cached per-user preference if state endpoint is unavailable
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [userKey]);
+
+  // Listen for cross-tab or pgStateSync hydration updates for THIS user only
   useEffect(() => {
+    if (!userKey || typeof window === 'undefined') return undefined;
+    const localKey = getLocalThemeStorageKey(userKey);
+    const serverKey = getServerThemeStateKey(userKey);
+
+    const syncFromStorage = () => {
+      const next = readStoredUserTheme(userKey);
+      setThemeState(next);
+      applyThemeToDocument(next);
+    };
+
     const handleStorage = (event) => {
-      if (event.key === THEME_STORAGE_KEY && (event.newValue === 'light' || event.newValue === 'dark')) {
-        setThemeState(event.newValue);
-        applyThemeToDocument(event.newValue);
-      } else if (event.key === SUPER_ADMIN_THEME_KEY && event.newValue) {
-        const mapped = event.newValue === 'light' ? 'light' : 'dark';
-        setThemeState(mapped);
-        applyThemeToDocument(mapped);
+      if (!event?.key || event.key === localKey || event.key === serverKey) {
+        syncFromStorage();
       }
     };
+
+    const handleHydrated = (event) => {
+      const changed = event?.detail?.changedKeys;
+      if (!Array.isArray(changed) || changed.length === 0 || changed.includes(serverKey) || changed.includes(localKey)) {
+        syncFromStorage();
+      }
+    };
+
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+    window.addEventListener('hrms:state-hydrated', handleHydrated);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('hrms:state-hydrated', handleHydrated);
+    };
+  }, [userKey]);
+
+  const saveThemePreference = useCallback(async (nextTheme) => {
+    const normalized = normalizeTheme(nextTheme);
+    setIsSaving(true);
+    try {
+      const activeKey = userKey || 'guest';
+      const localKey = getLocalThemeStorageKey(activeKey);
+      const serverKey = getServerThemeStateKey(activeKey);
+
+      if (userKey && hasBackendSession()) {
+        const headers = await buildHeaders({ 'Content-Type': 'application/json' }, true);
+        const res = await fetch(`${API_BASE}/state/${encodeURIComponent(serverKey)}`, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ value: normalized }),
+        });
+        await handleResponse(res);
+      }
+
+      runWithoutStateSync(() => {
+        try {
+          if (localKey) window.localStorage.setItem(localKey, normalized);
+          if (serverKey) window.localStorage.setItem(serverKey, normalized);
+        } catch {
+          // Ignore storage write errors
+        }
+      });
+
+      setThemeState(normalized);
+      applyThemeToDocument(normalized);
+      return normalized;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [userKey]);
+
+  const setTheme = useCallback((nextTheme) => {
+    const normalized = normalizeTheme(nextTheme);
+    saveThemePreference(normalized).catch(() => {
+      // Keep UI responsive even if background sync fails during quick toggle
+    });
+  }, [saveThemePreference]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(theme === 'light' ? 'dark' : 'light');
+  }, [setTheme, theme]);
 
   const value = useMemo(
     () => ({
       theme,
       isDark: theme === 'dark',
       isLight: theme === 'light',
+      isSaving,
+      userKey,
       setTheme,
       toggleTheme,
+      saveThemePreference,
     }),
-    [theme, setTheme, toggleTheme]
+    [theme, isSaving, userKey, setTheme, toggleTheme, saveThemePreference]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

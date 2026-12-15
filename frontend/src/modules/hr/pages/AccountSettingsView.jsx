@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon.jsx';
 import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
 import { Select } from '../components/Select.jsx';
 import { ThemeToggleButton } from '../../../components/ThemeToggleButton.jsx';
+import { AppearanceSettings } from '../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 
 export const AccountSettingsView = ({ currentUser, onLogout, onTriggerToast }) => {
@@ -471,44 +472,19 @@ export const AccountSettingsView = ({ currentUser, onLogout, onTriggerToast }) =
 
       {/* ================= TAB 5: PREFERENCES ================= */}
       {activeTab === 'preferences' && (
-        <div className="max-w-xl">
+        <div className="max-w-2xl flex flex-col gap-4">
+          <AppearanceSettings onSaved={(_saved, msg) => onTriggerToast?.(msg)} />
+
           <div className="glass-card flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-line/60 pb-3">
               <div className="flex items-center gap-2">
                 <Icon name="settings" className="w-4 h-4 text-accent" />
-                <h3 className="font-display font-bold text-ink text-base">Appearance & Regional Settings</h3>
+                <h3 className="font-display font-bold text-ink text-base">Regional Settings</h3>
               </div>
               <span className="text-[11px] text-muted">India Locale</span>
             </div>
 
             <div className="flex flex-col gap-3.5 text-xs">
-              <div className="p-3 rounded-xl bg-surface2/40 border border-line flex items-center justify-between gap-3">
-                <div>
-                  <div className="font-semibold text-ink">
-                    Dashboard Theme ({activeTheme === 'light' ? 'Light' : 'Dark'})
-                  </div>
-                  <div className="text-muted text-[11px]">
-                    Syncs across Login and all HRMS dashboards
-                  </div>
-                </div>
-                <ThemeToggleButton />
-              </div>
-
-              <div>
-                <label className="text-muted block mb-1">Theme Palette</label>
-                <Select
-                  value={theme}
-                  onChange={(e) => {
-                    setTheme(e.target.value);
-                    onTriggerToast(`Theme changed to ${e.target.value}`);
-                  }}
-                >
-                  <option value="Monsoon Glass Dark">Monsoon Glass Dark (Default)</option>
-                  <option value="Slate Navy Pro">Slate Navy Pro</option>
-                  <option value="Bengaluru Aurora">Bengaluru Aurora</option>
-                </Select>
-              </div>
-
               <div>
                 <label className="text-muted block mb-1">Portal Language</label>
                 <Select

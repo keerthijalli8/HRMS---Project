@@ -1,18 +1,15 @@
 @import './tokens.css';
 
 /* Scoped Manager Dashboard styles (.mod-manager) so !important rules & grids never leak into other modules */
-.mod-manager {
-  color: var(--ink);
-  font-family: var(--font-body);
-  color-scheme: dark;
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
+.mod-manager,
 :root[data-theme="light"] .mod-manager,
 html.light .mod-manager {
+  color: var(--ink);
+  font-family: var(--font-body);
   color-scheme: light;
-  background: #f8fafc;
+  background: #ffffff;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 :root[data-theme="light"] .mod-manager .mgr-sidebar,

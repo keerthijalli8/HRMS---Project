@@ -10,6 +10,7 @@ import { CategoryCardsBar } from '../shared/CategoryCardsBar';
 import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { ThemeToggleButton } from '../../../../components/ThemeToggleButton.jsx';
+import { AppearanceSettings } from '../../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../../context/ThemeContext.jsx';
 
 import {
@@ -37,7 +38,8 @@ const SETTINGS_TABS = [
   'locations',
   'integrations',
   'notifications',
-  'backup'
+  'backup',
+  'appearance'
 ];
 
 const INPUT_CLASS = 'it-input';
@@ -336,6 +338,16 @@ export function SystemSettingsPage() {
       status: 'Policy',
       statusColor: 'sky',
       icon: IconShield
+    },
+    {
+      id: 'appearance',
+      title: 'Appearance',
+      subtext: 'Personal Light or Dark theme preference',
+      metric: 'Theme',
+      metricLabel: 'Per user',
+      status: 'Active',
+      statusColor: 'emerald',
+      icon: IconSettings
     }
   ];
 
@@ -1487,6 +1499,15 @@ export function SystemSettingsPage() {
 
           </Card>
 
+        </div>
+      )}
+
+      {/* TAB 6: APPEARANCE */}
+      {currentTab === 'appearance' && (
+        <div className="space-y-4">
+          <AppearanceSettings
+            onSaved={(_saved, msg) => showToast?.(msg)}
+          />
         </div>
       )}
 

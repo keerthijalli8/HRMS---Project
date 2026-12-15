@@ -27,17 +27,8 @@ import './styles/global.css';
 
 function ScopedPortal({ children }) {
   const { theme } = useTheme();
-  const resolvedTheme = theme === 'light' ? 'light' : (() => {
-    try {
-      const saved = localStorage.getItem('superAdminTheme');
-      return saved === 'dark' || saved === 'monsoon' ? saved : 'monsoon';
-    } catch {
-      return 'monsoon';
-    }
-  })();
-
   return (
-    <div className="mod-superadmin" data-theme={resolvedTheme}>
+    <div className="mod-superadmin" data-theme={theme}>
       {children}
     </div>
   );

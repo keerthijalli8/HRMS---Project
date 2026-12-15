@@ -345,16 +345,12 @@ export function applyCompanyBranding(branding, themeMode, adminTheme = "light") 
   if (!root) return;
 
   const isClassic = adminTheme === "classic";
-  const activeTheme = isClassic
-    ? "dark"
-    : branding.mode === "light" || themeMode === "light"
-    ? "light"
-    : "dark";
+  const activeTheme = themeMode === "dark" ? "dark" : "light";
   const c = branding.colors;
 
   root.dataset.adminTheme = isClassic ? "classic" : "light";
-  root.dataset.tpl = isClassic ? "glass" : "enterprise";
-  root.dataset.themeMode = isClassic ? "dark" : "light";
+  root.dataset.tpl = "enterprise";
+  root.dataset.themeMode = activeTheme;
 
   const colorProps = [
     "--accent",
@@ -375,11 +371,17 @@ export function applyCompanyBranding(branding, themeMode, adminTheme = "light") 
     "--link",
   ];
 
-  if (isClassic) {
+  if (isClassic || activeTheme === "dark") {
     colorProps.forEach((prop) => root.style.removeProperty(prop));
-    root.style.removeProperty("--radius");
-    root.style.removeProperty("--font-body");
-    root.style.removeProperty("font-size");
+    if (isClassic) {
+      root.style.removeProperty("--radius");
+      root.style.removeProperty("--font-body");
+      root.style.removeProperty("font-size");
+    } else {
+      root.style.setProperty("--radius", branding.borderRadius || "12px");
+      root.style.setProperty("--font-body", branding.fontFamily || "Inter");
+      root.style.fontSize = branding.fontSize || "14px";
+    }
     return;
   }
 

@@ -23,6 +23,7 @@ import {
   Check
 } from "lucide-react";
 import { useCompanyTheme } from "../context/CompanyThemeContext";
+import { AppearanceSettings } from "../../../components/AppearanceSettings.jsx";
 
 const VALID_SETTINGS_TABS = new Set([
   "Company",
@@ -554,123 +555,10 @@ function Settings() {
         );
 
       case "Appearance": {
-        const themeChoices = [
-          {
-            id: "light",
-            name: "Light Theme",
-            summary: "Enterprise light layout with crisp white surfaces and teal accents.",
-            previewBg: "#f8fafc",
-            previewSidebar: "#ffffff",
-            previewCard: "#ffffff",
-            previewBorder: "#e2e8f0",
-            previewAccent: "#0f766e",
-            previewInk: "#0f172a",
-          },
-          {
-            id: "classic",
-            name: "Classic Theme",
-            summary: "Original Monsoon Glass deep teal dashboard theme restored.",
-            previewBg: "linear-gradient(135deg, #06141c 0%, #0f4a52 60%, #1c2252 100%)",
-            previewSidebar: "#03131a",
-            previewCard: "rgba(17, 38, 47, 0.9)",
-            previewBorder: "rgba(110, 231, 208, 0.25)",
-            previewAccent: "#6ee7d0",
-            previewInk: "#ecfbf8",
-          },
-        ];
         return (
-          <>
-            <div className="settings-section-title">
-              <h2>Appearance</h2>
-              <p>Select your personal Admin Dashboard theme preference.</p>
-            </div>
-
-            <div className="settings-theme-grid" role="radiogroup" aria-label="Admin Dashboard Theme">
-              {themeChoices.map((option) => {
-                const isSelected = adminTheme === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => {
-                      setAdminTheme?.(option.id);
-                      setSavedMessage(`${option.name} applied and saved for your account.`);
-                    }}
-                    className={`settings-theme-card${isSelected ? " is-selected" : ""}`}
-                  >
-                    <div
-                      className="settings-theme-preview"
-                      style={{
-                        background: option.previewBg,
-                        borderColor: option.previewBorder,
-                      }}
-                      aria-hidden="true"
-                    >
-                      <div
-                        className="settings-theme-preview-rail"
-                        style={{
-                          background: option.previewSidebar,
-                          borderColor: option.previewBorder,
-                        }}
-                      >
-                        <span style={{ background: option.previewAccent }} />
-                        <span style={{ background: option.previewBorder }} />
-                        <span style={{ background: option.previewBorder }} />
-                      </div>
-                      <div className="settings-theme-preview-main">
-                        <div
-                          className="settings-theme-preview-topbar"
-                          style={{
-                            background: option.previewCard,
-                            borderColor: option.previewBorder,
-                          }}
-                        >
-                          <span style={{ background: option.previewInk }} />
-                          <span style={{ background: option.previewAccent }} />
-                        </div>
-                        <div className="settings-theme-preview-cards">
-                          <div
-                            style={{
-                              background: option.previewCard,
-                              borderColor: option.previewBorder,
-                            }}
-                          >
-                            <span style={{ background: option.previewAccent }} />
-                          </div>
-                          <div
-                            style={{
-                              background: option.previewCard,
-                              borderColor: option.previewBorder,
-                            }}
-                          >
-                            <span style={{ background: option.previewInk }} />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="settings-theme-card-meta">
-                      <div className="settings-theme-card-title-row">
-                        <span className="settings-theme-radio" aria-hidden="true">
-                          {isSelected && <span className="settings-theme-radio-dot" />}
-                        </span>
-                        <h3>{option.name}</h3>
-                        {isSelected && (
-                          <span className="settings-theme-active-badge">
-                            <Check size={12} aria-hidden="true" />
-                            Active
-                          </span>
-                        )}
-                      </div>
-                      <p>{option.summary}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </>
+          <AppearanceSettings
+            onSaved={(_saved, msg) => setSavedMessage(msg)}
+          />
         );
       }
 
@@ -741,14 +629,16 @@ function Settings() {
         <section className="settings-content">
           {renderContent()}
 
-          <div className="settings-save-area">
-            <span className="settings-save-message">{savedMessage}</span>
+          {activeTab !== "Appearance" && (
+            <div className="settings-save-area">
+              <span className="settings-save-message">{savedMessage}</span>
 
-            <button className="settings-save-btn" onClick={handleSave}>
-              <Save size={16} />
-              Save Settings
-            </button>
-          </div>
+              <button className="settings-save-btn" onClick={handleSave}>
+                <Save size={16} />
+                Save Settings
+              </button>
+            </div>
+          )}
         </section>
       </div>
     </div>
