@@ -6,8 +6,8 @@
 
 .mod-admin .settings-page {
   width: 100%;
-  min-height: 100vh;
-  padding: 55px;
+  min-height: 0;
+  padding: 18px 20px 28px;
   box-sizing: border-box;
   color: #eaf5f3;
   font-family: var(--font-primary);
@@ -418,57 +418,297 @@
   }
 }
 
-:root[data-theme="light"] .mod-admin .settings-page,
-html.light .mod-admin .settings-page {
-  color: #000000;
+/* THEME SELECTOR CARDS */
+
+.mod-admin .settings-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
-:root[data-theme="light"] .mod-admin .settings-eyebrow,
-html.light .mod-admin .settings-eyebrow {
+.mod-admin .settings-theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(143, 190, 180, 0.22);
+  background: rgba(5, 30, 32, 0.55);
+  color: #eaf5f3;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.mod-admin .settings-theme-card:hover {
+  border-color: #6ee7d0;
+  transform: translateY(-1px);
+}
+
+.mod-admin .settings-theme-card.is-selected {
+  border-color: #6ee7d0;
+  box-shadow: 0 0 0 2px rgba(110, 231, 208, 0.25);
+}
+
+.mod-admin .settings-theme-preview {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  height: 110px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  overflow: hidden;
+  padding: 8px;
+  gap: 8px;
+}
+
+.mod-admin .settings-theme-preview-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+
+.mod-admin .settings-theme-preview-rail span {
+  display: block;
+  height: 6px;
+  border-radius: 99px;
+}
+
+.mod-admin .settings-theme-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-admin .settings-theme-preview-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.mod-admin .settings-theme-preview-topbar span:first-child {
+  width: 44%;
+  height: 6px;
+  border-radius: 99px;
+  opacity: 0.75;
+}
+
+.mod-admin .settings-theme-preview-topbar span:last-child {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.mod-admin .settings-theme-preview-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1;
+}
+
+.mod-admin .settings-theme-preview-cards > div {
+  border-radius: 7px;
+  border: 1px solid transparent;
+  padding: 8px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.mod-admin .settings-theme-preview-cards > div span {
+  width: 60%;
+  height: 7px;
+  border-radius: 99px;
+}
+
+.mod-admin .settings-theme-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mod-admin .settings-theme-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-admin .settings-theme-radio {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #6ee7d0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mod-admin .settings-theme-radio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6ee7d0;
+}
+
+.mod-admin .settings-theme-card-title-row h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.mod-admin .settings-theme-active-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(110, 231, 208, 0.16);
+  color: #6ee7d0;
+}
+
+.mod-admin .settings-theme-card-meta p {
+  margin: 0;
+  font-size: 12px;
+  color: #9db9bb;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .mod-admin .settings-theme-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mod-admin[data-admin-theme="light"] .settings-page,
+:root[data-theme="light"] .mod-admin[data-admin-theme="light"] .settings-page {
+  color: #0f172a;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-eyebrow {
   color: #0f766e;
 }
 
-:root[data-theme="light"] .mod-admin .settings-tabs,
-:root[data-theme="light"] .mod-admin .settings-content,
-:root[data-theme="light"] .mod-admin .settings-profile-card,
-html.light .mod-admin .settings-tabs,
-html.light .mod-admin .settings-content,
-html.light .mod-admin .settings-profile-card {
-  background: rgba(255, 255, 255, 0.96);
-  border-color: rgba(15, 23, 42, 0.16);
-  color: #000000;
+.mod-admin[data-admin-theme="light"] .settings-tabs,
+.mod-admin[data-admin-theme="light"] .settings-content,
+.mod-admin[data-admin-theme="light"] .settings-profile-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
 }
 
-:root[data-theme="light"] .mod-admin .settings-tab,
-html.light .mod-admin .settings-tab {
-  color: #1e293b;
+.mod-admin[data-admin-theme="light"] .settings-section-title,
+.mod-admin[data-admin-theme="light"] .settings-profile-subheading,
+.mod-admin[data-admin-theme="light"] .settings-save-area,
+.mod-admin[data-admin-theme="light"] .settings-toggle-row {
+  border-color: #e2e8f0;
 }
 
-:root[data-theme="light"] .mod-admin .settings-tab:hover,
-html.light .mod-admin .settings-tab:hover {
-  color: #000000;
-  background: rgba(15, 118, 110, 0.08);
+.mod-admin[data-admin-theme="light"] .settings-section-title h2,
+.mod-admin[data-admin-theme="light"] .settings-profile-card h3,
+.mod-admin[data-admin-theme="light"] .settings-toggle-row h3 {
+  color: #0f172a;
 }
 
-:root[data-theme="light"] .mod-admin .settings-tab.active,
-html.light .mod-admin .settings-tab.active {
+.mod-admin[data-admin-theme="light"] .settings-section-title p,
+.mod-admin[data-admin-theme="light"] .settings-profile-card p,
+.mod-admin[data-admin-theme="light"] .settings-toggle-row p,
+.mod-admin[data-admin-theme="light"] .settings-field label {
+  color: #475569;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-field input,
+.mod-admin[data-admin-theme="light"] .settings-field select {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-field select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-tab {
+  color: #475569;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-tab:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-tab.active {
   color: #0f766e;
-  background: rgba(15, 118, 110, 0.12);
-  border-color: rgba(15, 118, 110, 0.28);
+  background: #e8f8f2;
+  border-color: #b7e4d7;
 }
 
-:root[data-theme="light"] .mod-admin .settings-profile-subheading h3,
-html.light .mod-admin .settings-profile-subheading h3 {
+.mod-admin[data-admin-theme="light"] .settings-profile-subheading h3,
+.mod-admin[data-admin-theme="light"] .settings-profile-card span {
   color: #0f766e;
 }
 
-:root[data-theme="light"] .mod-admin .settings-switch-slider,
-html.light .mod-admin .settings-switch-slider {
+.mod-admin[data-admin-theme="light"] .settings-switch-slider {
   background: #cbd5e1;
   border-color: #94a3b8;
 }
 
-:root[data-theme="light"] .mod-admin .settings-save-message,
-html.light .mod-admin .settings-save-message {
-  color: #047857;
+.mod-admin[data-admin-theme="light"] .settings-switch input:checked + .settings-switch-slider {
+  background: #0f766e;
+  border-color: #115e59;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-save-btn {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-save-btn:hover {
+  background: #115e59;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-save-message {
+  color: #059669;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-theme-card {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-theme-card:hover {
+  border-color: #b7e4d7;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-theme-card.is-selected {
+  background: #ffffff;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.16);
+}
+
+.mod-admin[data-admin-theme="light"] .settings-theme-radio {
+  border-color: #0f766e;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-theme-radio-dot {
+  background: #0f766e;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-theme-active-badge {
+  background: #e8f8f2;
+  color: #0f766e;
+}
+
+.mod-admin[data-admin-theme="light"] .settings-theme-card-meta p {
+  color: #475569;
 }

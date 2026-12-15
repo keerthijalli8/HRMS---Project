@@ -67,10 +67,10 @@ export const AnnouncementsStats = ({
             onClick={() =>
               onFilterClick?.(item.tab, item.filter)
             }
-            className={`rounded-xl border text-left cursor-pointer transition-colors ${
+            className={`rounded-xl border text-left cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-teal-700 ${
               selected
-                ? "bg-accent/10 border-accent"
-                : "bg-surface2/50 border-line hover:border-accent/50"
+                ? "bg-teal-50/80 border-teal-600 ring-1 ring-teal-500/20"
+                : "bg-surface2/50 border-line hover:border-teal-400"
             }`}
             style={{
               display: "flex",

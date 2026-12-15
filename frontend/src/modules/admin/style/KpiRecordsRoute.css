@@ -15,7 +15,7 @@
 .mod-admin .kpi-records-header span {
   display: inline-block;
   margin-bottom: 3px;
-  color: var(--accent);
+  color: var(--kpi-accent, #0f766e);
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;

@@ -51,7 +51,7 @@ export function KpiTile({
       data-clickable={isInteractive ? 'true' : undefined}
       className={`kpi-tile h-full overflow-hidden ${
         isInteractive
-          ? 'cursor-pointer select-none transition-[border-color] duration-200 hover:border-[var(--brand-logo,#e7173d)] focus-visible:outline-2 focus-visible:outline-accent group'
+          ? 'cursor-pointer select-none transition-[border-color] duration-200 hover:border-accent/70 focus-visible:outline-2 focus-visible:outline-accent group'
           : ''
       } ${className}`}
     >

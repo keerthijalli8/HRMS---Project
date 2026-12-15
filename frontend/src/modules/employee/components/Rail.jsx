@@ -50,7 +50,7 @@ export function Rail({ className = '', isOpen = false, onClose }) {
       {/* Desktop (>=1024px) & Tablet (768-1023px) Persistent Sidebar */}
       <aside
         aria-label="Sidebar Navigation"
-        className={`hidden md:flex md:w-[var(--rail)] md:sticky md:top-0 md:h-[100dvh] flex-col justify-between py-4 select-none shrink-0 border-r border-line/30 overflow-y-auto overscroll-contain ${className}`}
+        className={`emp-sidebar hidden md:flex md:w-[var(--rail)] md:sticky md:top-0 md:h-[100dvh] flex-col justify-between py-4 select-none shrink-0 border-r border-line/30 overflow-y-auto overscroll-contain ${className}`}
       >
         {/* Top Brand Section */}
         <div className="px-2 lg:px-4 py-2.5 flex items-center justify-center lg:justify-start">
@@ -90,9 +90,9 @@ export function Rail({ className = '', isOpen = false, onClose }) {
                       title={badge !== null ? `${item.label} (${badge})` : item.label}
                       aria-label={badge !== null ? `${item.label} (${badge})` : item.label}
                       className={({ isActive }) =>
-                        `relative flex items-center md:justify-center lg:justify-between md:px-2 md:min-h-[44px] lg:min-h-0 lg:px-[14px] py-[11px] rounded-tpl text-[14px] font-medium transition-all duration-150 whitespace-nowrap ${
+                        `emp-nav-link relative flex items-center md:justify-center lg:justify-between md:px-2 md:min-h-[44px] lg:min-h-0 lg:px-[14px] py-[11px] rounded-tpl text-[14px] font-medium transition-all duration-150 whitespace-nowrap ${
                           isActive
-                            ? 'bg-surface2 text-ink border border-line shadow-sm'
+                            ? 'is-active bg-surface2 text-ink border border-line shadow-sm'
                             : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
                         }`
                       }
@@ -132,7 +132,7 @@ export function Rail({ className = '', isOpen = false, onClose }) {
             aria-modal="true"
             aria-label="Mobile Navigation"
             style={{ backgroundColor: 'var(--drawer-bg, var(--card-bg, #071b26))' }}
-            className="relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col justify-between py-4 select-none border-r border-line shadow-2xl overflow-y-auto overscroll-contain text-ink"
+            className="emp-sidebar relative z-10 w-[80%] max-w-[320px] h-[100dvh] flex flex-col justify-between py-4 select-none border-r border-line shadow-2xl overflow-y-auto overscroll-contain text-ink"
           >
             {/* Brand & Close Button */}
             <div className="px-4 pb-3 border-b border-line/40 flex items-center justify-between gap-2 shrink-0">
@@ -171,9 +171,9 @@ export function Rail({ className = '', isOpen = false, onClose }) {
                           end={item.to === '/employee/dashboard'}
                           onClick={() => onClose?.()}
                           className={({ isActive }) =>
-                            `flex items-center justify-between min-h-[44px] px-[14px] py-2.5 rounded-tpl text-[14px] font-medium transition-all duration-150 ${
+                            `emp-nav-link flex items-center justify-between min-h-[44px] px-[14px] py-2.5 rounded-tpl text-[14px] font-medium transition-all duration-150 ${
                               isActive
-                                ? 'bg-surface2 text-ink border border-line shadow-sm'
+                                ? 'is-active bg-surface2 text-ink border border-line shadow-sm'
                                 : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
                             }`
                           }

@@ -184,7 +184,11 @@ export default function Payroll() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     refresh();
-    return subscribeLiveSync(["payroll", "employees", "state"], () => refresh({ silent: true }));
+    return subscribeLiveSync(
+      ["payroll", "employees"],
+      () => refresh({ silent: true }),
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
+    );
   }, [refresh]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadDetails(); }, [loadDetails]);

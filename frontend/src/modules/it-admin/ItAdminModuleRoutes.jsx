@@ -83,7 +83,7 @@ function ItAdminShell() {
             hamburgerRef={hamburgerRef}
           />
 
-          <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-5">
+          <div className="flex-1 min-w-0 px-5 sm:px-6 pt-4 pb-8">
             <Routes>
               <Route index element={<Navigate to="/it-admin/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />

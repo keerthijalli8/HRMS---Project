@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   GraduationCap,
   CheckCircle2,
@@ -39,12 +39,18 @@ export const TrainingView = ({ currentUser, onTriggerToast }) => {
     dueDate: '',
   });
 
-  const loadTraining = useCallback(async () => {
+  const hasLoadedRef = useRef(false);
+  const lastSnapshotRef = useRef('');
+
+  const loadTraining = useCallback(async ({ silent = false } = {}) => {
     if (!hasBackendSession()) {
+      hasLoadedRef.current = true;
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent && !hasLoadedRef.current) {
+      setLoading(true);
+    }
     setError('');
     try {
       const [taskRes, empRes, annRes] = await Promise.all([
@@ -66,11 +72,19 @@ export const TrainingView = ({ currentUser, onTriggerToast }) => {
         String(a.title || '').toLowerCase().includes('training')
       );
 
-      setTasks(trainingTasks);
-      setEmployees(Array.isArray(empRes?.data) ? empRes.data : []);
-      setAnnouncements(trainingAnns);
+      const nextEmployees = Array.isArray(empRes?.data) ? empRes.data : [];
+      const snapshot = JSON.stringify({ tasks: trainingTasks, employees: nextEmployees, announcements: trainingAnns });
+      if (snapshot !== lastSnapshotRef.current) {
+        lastSnapshotRef.current = snapshot;
+        setTasks(trainingTasks);
+        setEmployees(nextEmployees);
+        setAnnouncements(trainingAnns);
+      }
+      hasLoadedRef.current = true;
     } catch (err) {
-      setError(err?.message || 'Unable to load Training & Development records.');
+      if (!silent || !hasLoadedRef.current) {
+        setError(err?.message || 'Unable to load Training & Development records.');
+      }
     } finally {
       setLoading(false);
     }
@@ -78,7 +92,11 @@ export const TrainingView = ({ currentUser, onTriggerToast }) => {
 
   useEffect(() => {
     loadTraining();
-    const unsub = subscribeLiveSync(['tasks', 'employees', 'announcements'], loadTraining);
+    const unsub = subscribeLiveSync(
+      ['tasks', 'employees', 'announcements'],
+      () => loadTraining({ silent: true }),
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 400 }
+    );
     return unsub;
   }, [loadTraining]);
 
@@ -149,7 +167,7 @@ export const TrainingView = ({ currentUser, onTriggerToast }) => {
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+            className="h-9 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Assign Training</span>
@@ -348,7 +366,7 @@ export const TrainingView = ({ currentUser, onTriggerToast }) => {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer disabled:opacity-60"
+                  className="h-9 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {saving ? 'Assigning…' : 'Assign Program'}
                 </button>

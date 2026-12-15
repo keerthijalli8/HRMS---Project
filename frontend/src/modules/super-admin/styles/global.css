@@ -930,26 +930,28 @@
 .mod-superadmin[data-theme="light"] {
   color-scheme: light;
   --bg: #f8fafc;
-  --surface: rgba(255, 255, 255, 0.92);
-  --surface2: rgba(241, 245, 249, 0.96);
-  --card-bg: rgba(255, 255, 255, 0.94);
+  --surface: #ffffff;
+  --surface2: #f1f5f9;
+  --card-bg: #ffffff;
   --drawer-bg: #ffffff;
-  --input-bg: rgba(255, 255, 255, 0.96);
-  --pill-bg: rgba(15, 23, 42, 0.06);
-  --row-hover: rgba(15, 118, 110, 0.05);
+  --input-bg: #ffffff;
+  --pill-bg: #f1f5f9;
+  --row-hover: rgba(15, 118, 110, 0.04);
   --overlay-bg: rgba(15, 23, 42, 0.48);
-  --card-border: 1px solid rgba(15, 23, 42, 0.14);
-  --card-shadow: 0 16px 36px -16px rgba(15, 23, 42, 0.12);
+  --card-border: 1px solid #e2e8f0;
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --blur: none;
+  --radius: 14px;
   --ink: #0f172a;
-  --muted: #334155;
-  --line: rgba(15, 23, 42, 0.16);
+  --muted: #475569;
+  --line: #e2e8f0;
   --accent: #0f766e;
   --on-accent: #ffffff;
-  --accent2: #4f46e5;
-  --good: #047857;
-  --warn: #b45309;
-  --bad: #be123c;
-  --info: #0369a1;
+  --accent2: #0f766e;
+  --good: #059669;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --info: #0284c7;
 }
 
 .mod-superadmin[data-theme="dark"] {
@@ -991,11 +993,7 @@
 
 .mod-superadmin[data-theme="light"] {
   color: var(--ink);
-  background:
-    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
-    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
-    #f8fafc;
-  background-attachment: fixed;
+  background: #f8fafc;
 }
 
 .mod-superadmin[data-theme="light"] .topbar {
@@ -1023,13 +1021,32 @@
   color: var(--muted);
 }
 
+.mod-superadmin[data-theme="light"] .sidebar-link {
+  border-radius: 8px;
+}
+
+.mod-superadmin[data-theme="light"] .sidebar-link:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
 .mod-superadmin[data-theme="light"] .sidebar-link.active {
-  color: var(--ink);
+  background: #e8f8f2;
+  border-color: #b7e4d7;
+  color: #0f766e;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.mod-superadmin[data-theme="light"] .sidebar-link.active svg,
+.mod-superadmin[data-theme="light"] .sidebar-link.active span {
+  color: #0f766e;
 }
 
 .mod-superadmin[data-theme="light"] :is(.sa-main-kpi-card, .dash-kpi-card, .tenant-stat-card, .org-kpi, .subscription-stat-card, .plan-v3-kpi, .bill-stat-card, .mm-overview-stat, .mm-stat-card, .pu-stat-card, .ua-stat-card, .mon-metric, .sal-stat, .sup-stat-card) {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .mod-superadmin[data-theme="light"] :is(.sa-main-kpi-card, .dash-kpi-card, .tenant-stat-card, .org-kpi, .subscription-stat-card, .plan-v3-kpi, .bill-stat-card, .mm-overview-stat, .mm-stat-card, .pu-stat-card, .ua-stat-card, .mon-metric, .sal-stat, .sup-stat-card):hover {
@@ -1865,26 +1882,40 @@
   }
 }
 
-/* Remove the vertical separator between sidebar and dashboard */
+/* Remove the vertical separator between sidebar and dashboard in dark/monsoon mode */
 @media (min-width: 901px) {
-  .mod-superadmin .sidebar-wrapper,
-.mod-superadmin .sidebar,
-.mod-superadmin .main-area {
+  .mod-superadmin:not([data-theme="light"]) .sidebar-wrapper,
+  .mod-superadmin:not([data-theme="light"]) .sidebar,
+  .mod-superadmin:not([data-theme="light"]) .main-area {
     border: none !important;
     box-shadow: none !important;
     outline: none !important;
   }
 
-  .mod-superadmin .sidebar-wrapper {
+  .mod-superadmin:not([data-theme="light"]) .sidebar-wrapper {
     background: transparent !important;
   }
 
-  .mod-superadmin .sidebar {
+  .mod-superadmin:not([data-theme="light"]) .sidebar {
     background: transparent !important;
   }
 
   .mod-superadmin .main-area {
     background: transparent !important;
+  }
+
+  .mod-superadmin[data-theme="light"] .app-shell {
+    padding-left: 0;
+  }
+
+  .mod-superadmin[data-theme="light"] .sidebar-wrapper,
+  .mod-superadmin[data-theme="light"] .sidebar {
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+  }
+
+  .mod-superadmin[data-theme="light"] .sidebar {
+    padding: 12px 10px 20px;
   }
 }
 .mod-superadmin .global-save-toast {

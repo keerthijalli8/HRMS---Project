@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import "../style/Settings.css";
 import {
@@ -14,21 +14,40 @@ import {
 import {
   Building2,
   User,
+  Palette,
   Clock,
   CalendarDays,
   Bell,
   ShieldCheck,
-  Save
+  Save,
+  Check
 } from "lucide-react";
-import { ThemeToggleButton } from "../../../components/ThemeToggleButton.jsx";
-import { useTheme } from "../../../context/ThemeContext.jsx";
+import { useCompanyTheme } from "../context/CompanyThemeContext";
+
+const VALID_SETTINGS_TABS = new Set([
+  "Company",
+  "Profile",
+  "Appearance",
+  "Working Hours",
+  "Leave Policy",
+  "Notifications",
+  "Security",
+]);
 
 function Settings() {
-  const { theme } = useTheme();
+  const { adminTheme = "light", setAdminTheme } = useCompanyTheme() || {};
   const [searchParams, setSearchParams] = useSearchParams();
+  const initialTabParam = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
-    ["Profile", "Security"].includes(searchParams.get("tab")) ? searchParams.get("tab") : "Company"
+    VALID_SETTINGS_TABS.has(initialTabParam) ? initialTabParam : "Company"
   );
+
+  useEffect(() => {
+    const paramTab = searchParams.get("tab");
+    if (VALID_SETTINGS_TABS.has(paramTab)) {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams]);
   const [savedMessage, setSavedMessage] = useState("");
   const [savedAdminProfile] = useState(readAdminProfile);
   const [profilePhoto, setProfilePhoto] = useState(savedAdminProfile.photo);
@@ -68,6 +87,7 @@ function Settings() {
   const tabs = [
     { name: "Company", icon: Building2 },
     { name: "Profile", icon: User },
+    { name: "Appearance", icon: Palette },
     { name: "Working Hours", icon: Clock },
     { name: "Leave Policy", icon: CalendarDays },
     { name: "Notifications", icon: Bell },
@@ -139,6 +159,14 @@ function Settings() {
         console.error("Unable to save the admin profile.", error);
         setSavedMessage("Unable to save the admin profile in this browser.");
       }
+      return;
+    }
+
+    if (activeTab === "Appearance") {
+      setAdminTheme?.(adminTheme);
+      setSavedMessage(
+        `${adminTheme === "classic" ? "Classic Theme" : "Light Theme"} preference saved for your account.`
+      );
       return;
     }
 
@@ -525,6 +553,127 @@ function Settings() {
           </>
         );
 
+      case "Appearance": {
+        const themeChoices = [
+          {
+            id: "light",
+            name: "Light Theme",
+            summary: "Enterprise light layout with crisp white surfaces and teal accents.",
+            previewBg: "#f8fafc",
+            previewSidebar: "#ffffff",
+            previewCard: "#ffffff",
+            previewBorder: "#e2e8f0",
+            previewAccent: "#0f766e",
+            previewInk: "#0f172a",
+          },
+          {
+            id: "classic",
+            name: "Classic Theme",
+            summary: "Original Monsoon Glass deep teal dashboard theme restored.",
+            previewBg: "linear-gradient(135deg, #06141c 0%, #0f4a52 60%, #1c2252 100%)",
+            previewSidebar: "#03131a",
+            previewCard: "rgba(17, 38, 47, 0.9)",
+            previewBorder: "rgba(110, 231, 208, 0.25)",
+            previewAccent: "#6ee7d0",
+            previewInk: "#ecfbf8",
+          },
+        ];
+        return (
+          <>
+            <div className="settings-section-title">
+              <h2>Appearance</h2>
+              <p>Select your personal Admin Dashboard theme preference.</p>
+            </div>
+
+            <div className="settings-theme-grid" role="radiogroup" aria-label="Admin Dashboard Theme">
+              {themeChoices.map((option) => {
+                const isSelected = adminTheme === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => {
+                      setAdminTheme?.(option.id);
+                      setSavedMessage(`${option.name} applied and saved for your account.`);
+                    }}
+                    className={`settings-theme-card${isSelected ? " is-selected" : ""}`}
+                  >
+                    <div
+                      className="settings-theme-preview"
+                      style={{
+                        background: option.previewBg,
+                        borderColor: option.previewBorder,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="settings-theme-preview-rail"
+                        style={{
+                          background: option.previewSidebar,
+                          borderColor: option.previewBorder,
+                        }}
+                      >
+                        <span style={{ background: option.previewAccent }} />
+                        <span style={{ background: option.previewBorder }} />
+                        <span style={{ background: option.previewBorder }} />
+                      </div>
+                      <div className="settings-theme-preview-main">
+                        <div
+                          className="settings-theme-preview-topbar"
+                          style={{
+                            background: option.previewCard,
+                            borderColor: option.previewBorder,
+                          }}
+                        >
+                          <span style={{ background: option.previewInk }} />
+                          <span style={{ background: option.previewAccent }} />
+                        </div>
+                        <div className="settings-theme-preview-cards">
+                          <div
+                            style={{
+                              background: option.previewCard,
+                              borderColor: option.previewBorder,
+                            }}
+                          >
+                            <span style={{ background: option.previewAccent }} />
+                          </div>
+                          <div
+                            style={{
+                              background: option.previewCard,
+                              borderColor: option.previewBorder,
+                            }}
+                          >
+                            <span style={{ background: option.previewInk }} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="settings-theme-card-meta">
+                      <div className="settings-theme-card-title-row">
+                        <span className="settings-theme-radio" aria-hidden="true">
+                          {isSelected && <span className="settings-theme-radio-dot" />}
+                        </span>
+                        <h3>{option.name}</h3>
+                        {isSelected && (
+                          <span className="settings-theme-active-badge">
+                            <Check size={12} aria-hidden="true" />
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <p>{option.summary}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        );
+      }
+
       case "Security":
         return (
           <>
@@ -563,19 +712,6 @@ function Settings() {
 
   return (
     <div className="settings-page">
-      <header className="settings-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
-        <div>
-          <p>Manage organization preferences and administrator settings.</p>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)" }}>
-            Theme ({theme === "light" ? "Light" : "Dark"}):
-          </span>
-          <ThemeToggleButton />
-        </div>
-      </header>
-
       <div className="settings-layout">
         <aside className="settings-tabs">
           {tabs.map(tab => {
@@ -587,7 +723,7 @@ function Settings() {
                 className={`settings-tab ${activeTab === tab.name ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab(tab.name);
-                  if (["Profile", "Security"].includes(tab.name)) {
+                  if (["Profile", "Appearance", "Security"].includes(tab.name)) {
                     setSearchParams({ tab: tab.name });
                   } else {
                     setSearchParams({});

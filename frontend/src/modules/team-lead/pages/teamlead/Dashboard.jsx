@@ -1326,20 +1326,9 @@ const TeamLeadDashboard = () => {
       ==================================================== */}
 
       <section className="
-        glass-card !p-4 sm:!p-5
+        glass-card !p-4
         relative overflow-hidden !rounded-xl
       ">
-        <div
-          className="
-            pointer-events-none absolute
-            -right-20 -top-20 h-64 w-64
-            rounded-full blur-3xl
-          "
-          style={{
-            backgroundColor: 'rgba(110,231,208,0.04)'
-          }}
-        />
-
         <div className="
           relative z-10 grid items-center
           grid-cols-1 gap-4
@@ -1348,7 +1337,7 @@ const TeamLeadDashboard = () => {
 
           {/* WELCOME SECTION */}
 
-          <div className="min-w-0 space-y-2.5">
+          <div className="min-w-0 space-y-2">
             <div className="
               flex flex-wrap items-center
               gap-x-2.5 gap-y-1
@@ -1385,7 +1374,7 @@ const TeamLeadDashboard = () => {
             <h2
               className="
                 welcome-heading
-                font-display text-[clamp(20px,4.2vw,28px)]
+                font-display text-[clamp(20px,3vw,26px)]
                 font-extrabold
                 leading-tight tracking-tight
                 text-ink break-words
@@ -1398,14 +1387,6 @@ const TeamLeadDashboard = () => {
             >
               {getGreeting(now)}, {firstName || 'Vinay'}!
             </h2>
-
-            <p className="
-              max-w-2xl font-body text-[12.5px]
-              font-normal leading-relaxed
-              text-muted
-            ">
-              Here is your team's latest attendance, approvals, projects and task overview.
-            </p>
 
             <div className="
               grid grid-cols-1 min-[480px]:flex min-[480px]:flex-wrap min-[480px]:items-center

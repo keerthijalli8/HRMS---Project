@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, X } from "lucide-react";
+import { useCompanyTheme } from "../context/CompanyThemeContext";
 
 export default function Modal({
   open = false,
@@ -11,6 +12,7 @@ export default function Modal({
   footer,
   maxWidth = 540,
 }) {
+  const { adminTheme = "light" } = useCompanyTheme() || {};
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
@@ -25,6 +27,7 @@ export default function Modal({
   const content = (
     <div
       className="ent-modal-backdrop"
+      data-admin-theme={adminTheme}
       role="dialog"
       aria-modal="true"
       aria-label={title || "Dialog"}

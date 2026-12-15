@@ -350,32 +350,35 @@ export default function Dashboard() {
       ]).then(([tenRes, empRes]) => {
         if (!active) return;
         if (Array.isArray(tenRes?.data)) {
-          setTenantRecords(tenRes.data.map((t) => ({
+          const nextTenants = tenRes.data.map((t) => ({
             id: t.id,
             name: t.name,
             plan: t.planName,
             status: t.status,
             employeesCount: t.employeesCount,
             domain: t.domain,
-          })));
+          }));
+          setTenantRecords((prev) => (JSON.stringify(prev) === JSON.stringify(nextTenants) ? prev : nextTenants));
         }
         if (Array.isArray(empRes?.data)) {
-          setPlatformUsers(empRes.data.map((e) => ({
+          const nextUsers = empRes.data.map((e) => ({
             id: e.id,
             name: e.name,
             email: e.work_email,
             role: e.role || e.designation || "EMPLOYEE",
             status: e.is_active ? "Active" : "Suspended",
-            createdAt: e.created_at || new Date().toISOString(),
-          })));
+            createdAt: e.created_at || "",
+          }));
+          setPlatformUsers((prev) => (JSON.stringify(prev) === JSON.stringify(nextUsers) ? prev : nextUsers));
         }
       });
     };
 
     syncRemote();
     const unsub = subscribeLiveSync(
-      ["tenants", "organization", "platform", "billing", "employees", "users", "audit", "state"],
-      syncRemote
+      ["tenants", "organization", "platform", "billing", "employees", "users", "audit"],
+      syncRemote,
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
     );
     return () => {
       active = false;

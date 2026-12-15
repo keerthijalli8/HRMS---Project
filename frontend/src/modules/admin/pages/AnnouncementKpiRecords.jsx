@@ -166,12 +166,14 @@ export default function AnnouncementKpiRecords({ type }) {
   const pageSize = 8;
 
   useEffect(() => {
+    let hasLoaded = false;
     const refresh = () => {
-      setLoading(true);
+      if (!hasLoaded) setLoading(true);
       try {
         setAnnouncements(readAnnouncements());
         setEmployees(readEmployeeRecords());
         setError("");
+        hasLoaded = true;
       } catch (loadError) {
         setError(loadError.message || "Announcements could not be loaded.");
       } finally {
@@ -387,8 +389,9 @@ export default function AnnouncementKpiRecords({ type }) {
   );
 }
 
-function PageHeader({ subtitle, children }) {
-  return <div className="ann-page-header"><div>{subtitle && <p>{subtitle}</p>}</div><div className="ann-header-actions">{children}</div></div>;
+function PageHeader({ children }) {
+  if (!children) return null;
+  return <div className="ann-page-header"><div /><div className="ann-header-actions">{children}</div></div>;
 }
 
 function StatusBadge({ status }) {

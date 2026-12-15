@@ -124,13 +124,9 @@ export const AccountSettingsView = ({ currentUser, onLogout, onTriggerToast }) =
   ];
 
   return (
-    <div className="flex flex-col gap-5 animate-in fade-in">
-      {/* Page Title & Navigation Pills */}
-      <div className="glass-card !p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border border-line">
-        <div>
-          <p className="text-xs text-muted">Manage your authentication credentials, multi-factor settings, and preferences</p>
-        </div>
-
+    <div className="flex flex-col gap-4 animate-in fade-in">
+      {/* Navigation Pills */}
+      <div className="glass-card !p-3.5 flex flex-wrap items-center justify-between gap-3 border border-line">
         {/* Tab Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
           {tabs.map(tab => (

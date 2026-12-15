@@ -163,16 +163,23 @@ function Employees() {
 
   useEffect(() => {
     let active = true;
+    let lastSerialized = "";
     const syncEmployees = () =>
       syncEmployeeRecordsFromApi({ includeInactive: true }).then((list) => {
-        if (active && Array.isArray(list)) {
-          setEmployeeData(list);
-        } else if (active) {
-          setEmployeeData(readEmployeeRecords());
+        if (!active) return;
+        const resolved = Array.isArray(list) ? list : readEmployeeRecords();
+        const serialized = JSON.stringify(resolved);
+        if (serialized !== lastSerialized) {
+          lastSerialized = serialized;
+          setEmployeeData(resolved);
         }
       });
     syncEmployees();
-    const unsub = subscribeLiveSync(["employees", "departments", "state"], syncEmployees);
+    const unsub = subscribeLiveSync(
+      ["employees", "departments"],
+      syncEmployees,
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 400 }
+    );
     return () => {
       active = false;
       unsub();

@@ -216,8 +216,8 @@
 }
 
 .mod-admin .employee-role-icon.manager {
-  color: #3b82f6;
-  background: rgba(59, 130, 246, 0.13);
+  color: #0f766e;
+  background: #e8f8f2;
 }
 
 .mod-admin .employee-role-icon.hr {
@@ -989,8 +989,8 @@
 }
 
 .mod-admin .employee-workmode-icon.office {
-  background: rgba(59, 130, 246, 0.13);
-  color: #3b82f6;
+  background: #e8f8f2;
+  color: #0f766e;
 }
 
 .mod-admin .employee-workmode-icon.hybrid {

@@ -55,21 +55,21 @@ export function Layout({ children, title }) {
   }, []);
 
   return (
-    <div className="mod-employee min-h-[100dvh] max-w-[1640px] ml-0 mr-auto px-3 sm:px-4 md:pl-0 md:pr-6">
+    <div className="mod-employee min-h-[100dvh] max-w-[1640px] ml-0 mr-auto px-4 sm:px-6 md:pl-0 md:pr-6">
       <div className="flex flex-col md:grid md:grid-cols-[var(--rail)_minmax(0,1fr)] md:gap-4 lg:gap-6">
         <Rail
           isOpen={mobileNavOpen}
           onClose={() => setMobileNavOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 py-1.5 pb-10">
+        <main className="flex-1 min-w-0 py-2 pb-8">
           <Header
             title={title}
             navOpen={mobileNavOpen}
             onOpenNav={() => setMobileNavOpen(true)}
             hamburgerRef={hamburgerRef}
           />
-          <div className="mt-1">{children}</div>
+          <div className="mt-2">{children}</div>
         </main>
       </div>
     </div>

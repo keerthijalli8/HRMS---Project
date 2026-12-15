@@ -53,7 +53,7 @@ export function HrOperationalPanels({
   const [eventsTab, setEventsTab] = useState('all');
 
   const quickActions = [
-    { label: 'Add Employee', subtitle: 'Create new staff profile', icon: UserPlus, route: 'employee-management?action=new', tone: 'bg-blue-50 text-blue-600' },
+    { label: 'Add Employee', subtitle: 'Create new staff profile', icon: UserPlus, route: 'employee-management?action=new', tone: 'bg-teal-50 text-teal-700' },
     { label: 'Create Job Opening', subtitle: 'Post open requisition', icon: Briefcase, route: 'recruitment?action=new-job', tone: 'bg-indigo-50 text-indigo-600' },
     { label: 'Review Leave Requests', subtitle: `${kpis?.pendingLeaveRequests ?? 0} pending queue`, icon: CalendarCheck2, route: 'leave', tone: 'bg-amber-50 text-amber-600' },
     { label: 'Generate HR Report', subtitle: 'Workforce & compliance CSV', icon: BarChart3, route: 'reports', tone: 'bg-emerald-50 text-emerald-600' },
@@ -177,13 +177,13 @@ export function HrOperationalPanels({
                 key={qa.label}
                 type="button"
                 onClick={() => onNavigate?.(qa.route)}
-                className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-blue-300 hover:shadow-sm transition text-left cursor-pointer group"
+                className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-teal-300 hover:shadow-sm transition text-left cursor-pointer group"
               >
                 <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${qa.tone}`}>
                   <QaIcon className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 group-hover:text-blue-700 truncate">
+                  <div className="text-xs font-bold text-slate-900 group-hover:text-teal-700 truncate">
                     {qa.label}
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">{qa.subtitle}</div>
@@ -205,7 +205,7 @@ export function HrOperationalPanels({
             <button
               type="button"
               onClick={() => onNavigate?.('leave')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
             >
               <span>Manage All</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -312,7 +312,7 @@ export function HrOperationalPanels({
             <button
               type="button"
               onClick={() => onNavigate?.('recruitment')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
             >
               <span>Open Pipeline</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -334,7 +334,7 @@ export function HrOperationalPanels({
                 </div>
                 <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
                   <div className="text-[11px] font-medium text-slate-500">In Pipeline</div>
-                  <div className="text-lg font-bold text-blue-700 tabular-nums">{kpis?.candidatesInPipeline ?? 0}</div>
+                  <div className="text-lg font-bold text-teal-700 tabular-nums">{kpis?.candidatesInPipeline ?? 0}</div>
                 </div>
               </div>
 
@@ -357,7 +357,7 @@ export function HrOperationalPanels({
                             {job.department || job.dept} · {job.location}
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold shrink-0 tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-semibold shrink-0 tabular-nums">
                           {job.openings || 1} {(job.openings || 1) === 1 ? 'opening' : 'openings'}
                         </span>
                       </div>
@@ -397,7 +397,7 @@ export function HrOperationalPanels({
             <button
               type="button"
               onClick={() => onNavigate?.('employee-management')}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+              className="text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
             >
               Directory
             </button>
@@ -416,7 +416,7 @@ export function HrOperationalPanels({
                   className="flex items-center justify-between gap-2.5 p-2 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-teal-700 text-white font-bold text-xs flex items-center justify-center shrink-0">
                       {getInitials(emp.name)}
                     </div>
                     <div className="min-w-0">
@@ -455,7 +455,7 @@ export function HrOperationalPanels({
                 onClick={() => setEventsTab(tab.id)}
                 className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
                   eventsTab === tab.id
-                    ? 'bg-blue-50 border-blue-200 text-blue-700'
+                    ? 'bg-teal-50 border-teal-200 text-teal-700'
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -507,7 +507,7 @@ export function HrOperationalPanels({
             <button
               type="button"
               onClick={() => onNavigate?.('audit-logs')}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+              className="text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
             >
               Audit Trail
             </button>
@@ -525,7 +525,7 @@ export function HrOperationalPanels({
             <div className="space-y-2.5">
               {recentActivities.slice(0, 7).map((act) => (
                 <div key={act.id} className="flex items-start gap-2.5 pb-2.5 border-b border-slate-100 last:border-b-0 last:pb-0">
-                  <span className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-teal-700 mt-1.5 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-medium text-slate-800 leading-snug">{act.title}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5 truncate">
@@ -575,7 +575,7 @@ export function HrOperationalPanels({
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Provide detailed justification for rejection..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
             />
           </div>
         </div>

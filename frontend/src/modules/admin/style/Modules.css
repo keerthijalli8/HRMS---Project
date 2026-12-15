@@ -189,18 +189,18 @@
 
 .mod-admin .module-metric-card-clickable:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-  box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--accent) 26%, transparent);
+  border-color: color-mix(in srgb, var(--kpi-accent, #0f766e) 55%, var(--line));
+  box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--kpi-accent, #0f766e) 26%, transparent);
 }
 
 .mod-admin .module-metric-card-active {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), var(--card-shadow);
+  border-color: var(--kpi-accent, #0f766e);
+  background: color-mix(in srgb, var(--kpi-accent, #0f766e) 10%, var(--card-bg));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--kpi-accent, #0f766e) 40%, transparent), var(--card-shadow);
 }
 
 .mod-admin .module-metric-card-clickable:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--kpi-accent, #0f766e);
   outline-offset: 3px;
 }
 
@@ -221,8 +221,8 @@
   flex: 0 0 34px;
   place-items: center;
   border-radius: 11px;
-  background: rgba(110, 231, 208, 0.11);
-  color: var(--accent);
+  background: rgba(15, 118, 110, 0.11);
+  color: var(--kpi-accent, #0f766e);
 }
 
 .mod-admin .tone-violet .module-metric-icon { background: rgba(155, 140, 255, 0.13); color: var(--accent2); }

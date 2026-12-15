@@ -28,6 +28,225 @@ import {
   X,
 } from 'lucide-react';
 
+function TeamMilestonesCard({
+  teamLife,
+  employees,
+  onSelectEmployee,
+  onTriggerToast,
+  showTeamsExtras = false,
+}) {
+  const birthdays = teamLife?.birthdays || [];
+  const anniversaries = teamLife?.anniversaries || [];
+  const probations = teamLife?.probationsDue || [];
+  const openHiring = teamLife?.openHiring || [];
+  const attritionRisks = teamLife?.attritionRisks || [];
+
+  return (
+    <Card dataW="life" title="Team Life & Milestones">
+      {/* Birthdays & Work Anniversaries */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="p-3.5 rounded-xl bg-[var(--card-bg)] border border-line flex flex-col gap-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-accent/10 border border-accent/25 text-accent flex items-center justify-center shrink-0">
+                <Cake size={14} />
+              </span>
+              <span className="text-[12.5px] font-semibold text-ink truncate">
+                Upcoming Birthdays
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold tabular-nums text-muted shrink-0">
+              {birthdays.length}
+            </span>
+          </div>
+
+          {birthdays.length === 0 ? (
+            <span className="text-[12px] text-muted py-1">No upcoming birthdays</span>
+          ) : (
+            <div className="flex flex-col divide-y divide-line/60">
+              {birthdays.map((b, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 text-[12px] py-2 first:pt-0 last:pb-0">
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-semibold text-ink truncate">{b.name}</span>
+                    <span className="text-muted text-[11px] tabular-nums">{b.date}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onTriggerToast && onTriggerToast(`Birthday greeting sent to ${b.name}! 🎉`)}
+                    className="px-2.5 py-1 rounded-lg bg-accent/10 hover:bg-accent hover:text-on-accent text-accent text-[11px] font-semibold border border-accent/25 transition-all shrink-0 cursor-pointer"
+                  >
+                    Wish
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="p-3.5 rounded-xl bg-[var(--card-bg)] border border-line flex flex-col gap-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-accent/10 border border-accent/25 text-accent flex items-center justify-center shrink-0">
+                <Award size={14} />
+              </span>
+              <span className="text-[12.5px] font-semibold text-ink truncate">
+                Work Anniversaries
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold tabular-nums text-muted shrink-0">
+              {anniversaries.length}
+            </span>
+          </div>
+
+          {anniversaries.length === 0 ? (
+            <span className="text-[12px] text-muted py-1">No upcoming anniversaries</span>
+          ) : (
+            <div className="flex flex-col divide-y divide-line/60">
+              {anniversaries.map((a, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 text-[12px] py-2 first:pt-0 last:pb-0">
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-semibold text-ink truncate">{a.name}</span>
+                    <span className="text-muted text-[11px] tabular-nums">
+                      {a.date} ({a.years})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onTriggerToast && onTriggerToast(`Congratulated ${a.name} on ${a.years}! 🏆`)}
+                    className="px-2.5 py-1 rounded-lg bg-accent/10 hover:bg-accent hover:text-on-accent text-accent text-[11px] font-semibold border border-accent/25 transition-all shrink-0 cursor-pointer"
+                  >
+                    Congratulate
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Probation Confirmation Due */}
+      <div className="p-3.5 rounded-xl bg-[var(--card-bg)] border border-line flex flex-col gap-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-lg bg-warn/15 border border-warn/30 text-warn flex items-center justify-center shrink-0">
+              <AlertTriangle size={14} />
+            </span>
+            <span className="text-[12.5px] font-semibold text-ink">
+              Probation Confirmation Due
+            </span>
+          </div>
+          <span className="px-2 py-0.5 rounded-full bg-warn/15 text-warn border border-warn/30 text-[11px] font-semibold tabular-nums shrink-0">
+            {probations.length} due
+          </span>
+        </div>
+
+        {probations.length === 0 ? (
+          <span className="text-[12px] text-muted">No probation confirmations due.</span>
+        ) : (
+          <div className="flex flex-col divide-y divide-line/60">
+            {probations.map((p, idx) => (
+              <div key={idx} className="flex flex-wrap items-center justify-between gap-2 text-[12px] py-2 first:pt-0 last:pb-0">
+                <div className="flex flex-col min-w-0">
+                  <span className="font-semibold text-ink">
+                    {p.name} <span className="text-muted font-normal">({p.role})</span>
+                  </span>
+                  <span className="text-muted text-[11px] tabular-nums">Due {p.dueDate}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const emp = employees.find((e) => e.name === p.name);
+                    if (emp) onSelectEmployee(emp);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-warn text-on-accent text-[11px] font-semibold hover:brightness-105 transition-all cursor-pointer shrink-0"
+                >
+                  Open Review
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showTeamsExtras ? (
+        <>
+          {/* Open Hiring Requests */}
+          <div className="flex flex-col gap-2.5 pt-3 border-t border-line/70">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <Briefcase size={13} className="text-accent" />
+                <span>Open Hiring Requisitions</span>
+              </span>
+              <span className="text-[11.5px] text-accent font-semibold tabular-nums">
+                {openHiring.length} Active
+              </span>
+            </div>
+
+            {openHiring.length === 0 ? (
+              <span className="text-[12px] text-muted">No open hiring requisitions.</span>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {openHiring.map((h, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-lg bg-surface2/60 border border-line flex items-center justify-between gap-2 text-[12px]"
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-semibold text-ink">{h.role}</span>
+                      <span className="text-muted text-[11px]">{h.stage}</span>
+                    </div>
+                    <Tag>{h.applicants} candidates</Tag>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Mandatory Compliance Training */}
+          <div className="flex flex-col gap-2 pt-3 border-t border-line/70">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="text-muted flex items-center gap-1.5 font-medium">
+                <GraduationCap size={14} className="text-accent" />
+                <span>{teamLife?.trainingProgress?.title || 'Compliance Training'}</span>
+              </span>
+              <span className="font-semibold tabular-nums text-ink">
+                {teamLife?.trainingProgress?.completed ?? 0} / {teamLife?.trainingProgress?.total ?? employees.length} ({teamLife?.trainingProgress?.percentage ?? 0}%)
+              </span>
+            </div>
+            <Progress value={teamLife?.trainingProgress?.percentage ?? 0} max={100} height={7} />
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2 pt-3 border-t border-line/70">
+          <span className="text-[11.5px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
+            <ShieldAlert size={13} className="text-warn" />
+            <span>Attrition Risk &amp; Retention Flags</span>
+          </span>
+
+          {attritionRisks.length === 0 ? (
+            <span className="text-[12px] text-muted">No retention flags currently recorded.</span>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {attritionRisks.map((risk, idx) => (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-lg bg-surface2/60 border border-line flex items-start gap-2.5"
+                >
+                  <StatusPill status={risk.level === 'bad' ? 'behind' : 'at-risk'} />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[12.5px] font-semibold text-ink">{risk.name}</span>
+                    <span className="text-[11.5px] text-muted leading-snug">{risk.reason}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function Team({
   employees,
   onSelectEmployee,
@@ -178,62 +397,59 @@ export default function Team({
     );
   }
 
+  const viewTabs = [
+    { id: 'teams', label: 'Teams View', count: `${allTeams.length} Pods`, icon: Layers },
+    { id: 'hierarchy', label: 'Role Hierarchy', sub: 'HRs · Leads · Employees', icon: ShieldCheck },
+    { id: 'directory', label: 'All Directory', count: employees.length, icon: Users },
+    { id: 'changes', label: 'Vacancies & Workforce Changes', icon: UserPlus },
+  ];
+
   return (
-    <div className="flex flex-col gap-3 w-full">
-      {/* Top View Mode Switcher Pill Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-line/40 select-none">
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setViewMode('teams')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold transition-all border ${
-              viewMode === 'teams'
-                ? 'bg-surface2 text-ink border-line shadow-sm'
-                : 'text-muted border-transparent hover:text-ink hover:bg-surface2/60'
-            }`}
-          >
-            <Layers size={14} className={viewMode === 'teams' ? 'text-accent' : 'text-muted'} />
-            <span>Teams View ({allTeams.length} Pods)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('hierarchy')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold transition-all border ${
-              viewMode === 'hierarchy'
-                ? 'bg-surface2 text-ink border-line shadow-sm'
-                : 'text-muted border-transparent hover:text-ink hover:bg-surface2/60'
-            }`}
-          >
-            <ShieldCheck size={14} className={viewMode === 'hierarchy' ? 'text-accent' : 'text-muted'} />
-            <span>Role Hierarchy (HRs · Leads · Employees)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('directory')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold transition-all border ${
-              viewMode === 'directory'
-                ? 'bg-surface2 text-ink border-line shadow-sm'
-                : 'text-muted border-transparent hover:text-ink hover:bg-surface2/60'
-            }`}
-          >
-            <Users size={14} className={viewMode === 'directory' ? 'text-accent' : 'text-muted'} />
-            <span>All Directory ({employees.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('changes')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold transition-all border ${
-              viewMode === 'changes'
-                ? 'bg-surface2 text-ink border-line shadow-sm'
-                : 'text-muted border-transparent hover:text-ink hover:bg-surface2/60'
-            }`}
-          >
-            <UserPlus size={14} className={viewMode === 'changes' ? 'text-accent' : 'text-muted'} />
-            <span>Vacancies & Workforce Changes</span>
-          </button>
+    <div className="flex flex-col gap-4 w-full min-w-0">
+      {/* Top View Mode Switcher Tabs */}
+      <div className="w-full">
+        <div
+          role="tablist"
+          aria-label="Teams sections"
+          className="inline-flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--card-bg)] border border-line shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-x-auto scrollbar-none max-w-full"
+        >
+          {viewTabs.map((tab) => {
+            const TabIcon = tab.icon;
+            const isActive = viewMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setViewMode(tab.id)}
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-[13px] transition-all border inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  isActive
+                    ? 'mgr-tab-active bg-accent/10 text-accent border-accent/30 font-semibold'
+                    : 'text-muted border-transparent hover:text-ink hover:bg-surface2/70 font-medium'
+                }`}
+              >
+                <TabIcon size={14} className={isActive ? 'text-accent shrink-0' : 'text-muted shrink-0'} />
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums leading-none ${
+                      isActive
+                        ? 'mgr-tab-badge-active bg-accent/15 text-accent'
+                        : 'bg-surface2 text-muted'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+                {tab.sub && (
+                  <span className="hidden xl:inline text-[11px] opacity-80 font-normal">
+                    ({tab.sub})
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -409,49 +625,56 @@ export default function Team({
         </div>
         )
       ) : viewMode === 'teams' ? (
-        <div className="standard-grid-2col w-full">
-          {/* Left Column (grid-col-span-1): Teams Grid & Department Filter */}
-          <div className="grid-col-span-1 flex flex-col gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,1fr)] gap-5 items-start w-full">
+          {/* Left Column: Teams & Pods Grid + Department Filter */}
+          <div className="min-w-0 flex flex-col gap-4">
             <Card
               dataW="team-pods"
               title="Teams & Pods"
               subtitle={`${allTeams.length} functional ${allTeams.length === 1 ? 'team' : 'teams'} · Click a team to view details`}
               headerAction={
+                <span className="px-2.5 py-1 rounded-full bg-surface2 border border-line text-[11.5px] font-semibold text-ink tabular-nums">
+                  {allTeams.length} {allTeams.length === 1 ? 'Pod' : 'Pods'}
+                </span>
+              }
+            >
+              {/* Filter Tabs & Search Toolbar */}
+              <div className="flex flex-col gap-3">
                 <Tabs
                   tabs={deptTabs}
                   activeId={deptFilter}
                   onChange={setDeptFilter}
                   size="sm"
                 />
-              }
-            >
-              {/* Search teams by name or lead */}
-              <div className="relative w-full">
-                <Search
-                  size={14}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
-                />
-                <input
-                  type="text"
-                  value={internalSearch}
-                  onChange={(e) => setInternalSearch(e.target.value)}
-                  placeholder="Search team name, lead, or deliverable..."
-                  className="w-full bg-surface2 border border-line rounded-full py-1.5 pl-8 pr-8 text-[12.5px] text-ink placeholder-muted focus:outline-none focus:border-accent transition-colors"
-                />
-                {internalSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setInternalSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-1 cursor-pointer"
-                    title="Clear search"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
+
+                <div className="relative w-full">
+                  <Search
+                    size={14}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={internalSearch}
+                    onChange={(e) => setInternalSearch(e.target.value)}
+                    placeholder="Search team name, lead, or deliverable..."
+                    aria-label="Search teams"
+                    className="w-full h-9 bg-surface2/60 border border-line rounded-lg pl-9 pr-8 text-[12.5px] text-ink placeholder:text-muted/70 focus:outline-none focus:border-accent transition-colors"
+                  />
+                  {internalSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setInternalSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-1 cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Grid of Team Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch pt-1">
                 {filteredTeams.map((team) => (
                   <TeamCard
                     key={team.id}
@@ -461,7 +684,7 @@ export default function Team({
                 ))}
 
                 {filteredTeams.length === 0 && (
-                  <div className="col-span-2 py-12 text-center text-muted italic text-[13px]">
+                  <div className="md:col-span-2 py-10 text-center text-muted text-[13px] rounded-xl border border-dashed border-line">
                     No functional pods match your search filter.
                   </div>
                 )}
@@ -469,203 +692,69 @@ export default function Team({
             </Card>
           </div>
 
-          {/* Right Column (grid-col-span-1): Team Life & Milestones */}
-          <div className="grid-col-span-1 flex flex-col gap-[var(--gap)]">
-            {/* Quick Pods Summary breakdown */}
+          {/* Right Column: Pod Capacity & Allocation + Team Life & Milestones */}
+          <div className="min-w-0 flex flex-col gap-5">
+            {/* Pod Capacity & Allocation */}
             <Card
               dataW="team-distribution"
               title="Pod Capacity & Allocation"
               subtitle={`Headcount and active presence across ${allTeams.length} ${allTeams.length === 1 ? 'team' : 'teams'}`}
             >
-              <div className="flex flex-col divide-y divide-dashed divide-line text-[12.5px]">
+              <div className="flex flex-col divide-y divide-line/80 text-[13px]">
                 {allTeams.map((t) => (
-                  <div
+                  <button
                     key={t.id}
+                    type="button"
                     onClick={() => handleSelectTeam(t)}
-                    className="py-2.5 flex items-center justify-between hover:bg-surface2/30 px-2 rounded-lg cursor-pointer transition-colors group"
+                    className="w-full py-3 px-2.5 text-left flex items-center justify-between gap-4 hover:bg-surface2/60 rounded-lg cursor-pointer transition-colors group"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-2 h-2 rounded-full bg-accent shrink-0" />
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-accent shrink-0 mt-1.5" />
                       <div className="flex flex-col min-w-0">
-                        <span className="font-semibold text-ink group-hover:text-accent transition-colors truncate">
+                        <span className="font-semibold text-ink group-hover:text-accent transition-colors whitespace-normal break-words leading-snug">
                           {t.name}
                         </span>
-                        <span className="text-[11px] text-muted">
+                        <span className="text-[11.5px] text-muted whitespace-normal break-words mt-0.5">
                           Lead: {t.leadName} · {t.location}
                         </span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <div className="flex items-center gap-1.5 font-mono text-[11.5px]">
-                        <span className="text-good font-bold">{t.stats.activeCount} active</span>
+                      <div className="flex items-center gap-1.5 text-[12px] tabular-nums whitespace-nowrap">
+                        <span className="text-good font-semibold">{t.stats.activeCount} active</span>
                         <span className="text-muted">/ {t.stats.total}</span>
                       </div>
-                      <span className="text-accent group-hover:translate-x-0.5 transition-transform text-[12px] font-bold">
-                        →
-                      </span>
+                      <ChevronRight
+                        size={15}
+                        className="text-muted group-hover:text-accent group-hover:translate-x-0.5 transition-all shrink-0"
+                      />
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </Card>
 
             {/* Team Life: Birthdays, Anniversaries, Probation */}
-            <Card
-              dataW="life"
-              title="Team life & milestones"
-            >
-              {/* Birthdays & Anniversaries */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-xl bg-surface2/50 border border-line flex flex-col gap-2">
-                  <div className="flex items-center gap-1.5 text-accent text-[12px] font-semibold">
-                    <Cake size={14} />
-                    <span>Upcoming Birthdays</span>
-                  </div>
-                  {(teamLife?.birthdays || []).length === 0 ? (
-                    <span className="text-[11.5px] text-muted italic">No upcoming birthdays</span>
-                  ) : (
-                    (teamLife?.birthdays || []).map((b, idx) => (
-                      <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
-                        <div className="flex flex-col">
-                          <span className="font-medium text-ink">{b.name}</span>
-                          <span className="text-muted text-[11px] font-mono">{b.date}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onTriggerToast && onTriggerToast(`Birthday greeting sent to ${b.name}! 🎉`)}
-                          className="px-2 py-0.5 rounded bg-accent/20 hover:bg-accent hover:text-on-accent text-accent text-[10.5px] font-bold border border-accent/30 transition-all active:scale-95"
-                        >
-                          Wish 🎉
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="p-3 rounded-xl bg-surface2/50 border border-line flex flex-col gap-2">
-                  <div className="flex items-center gap-1.5 text-accent2 text-[12px] font-semibold">
-                    <Award size={14} />
-                    <span>Work Anniversaries</span>
-                  </div>
-                  {(teamLife?.anniversaries || []).length === 0 ? (
-                    <span className="text-[11.5px] text-muted italic">No upcoming anniversaries</span>
-                  ) : (
-                    (teamLife?.anniversaries || []).map((a, idx) => (
-                      <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
-                        <div className="flex flex-col">
-                          <span className="font-medium text-ink">{a.name}</span>
-                          <span className="text-muted text-[11px] font-mono">{a.date} ({a.years})</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onTriggerToast && onTriggerToast(`Congratulated ${a.name} on ${a.years}! 🏆`)}
-                          className="px-2 py-0.5 rounded bg-accent2/20 hover:bg-accent2 hover:text-white text-accent2 text-[10.5px] font-bold border border-accent2/30 transition-all active:scale-95"
-                        >
-                          Congratulate 🏆
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Probation Review Alert */}
-              <div className="p-3 rounded-xl bg-surface2/40 border border-warn/30 flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-warn flex items-center gap-1.5">
-                    <AlertTriangle size={13} />
-                    Probation Confirmation Due
-                  </span>
-                  <span className="text-[11px] font-mono text-warn">
-                    {(teamLife?.probationsDue || []).length} due
-                  </span>
-                </div>
-                {(teamLife?.probationsDue || []).length === 0 ? (
-                  <span className="text-[11.5px] text-muted italic">No probation confirmations due.</span>
-                ) : (
-                  (teamLife?.probationsDue || []).map((p, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-[12.5px] pt-1">
-                      <span className="font-bold text-ink">
-                        {p.name} ({p.role})
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted text-[11px]">Due {p.dueDate}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const emp = employees.find(e => e.name === p.name);
-                            if (emp) onSelectEmployee(emp);
-                          }}
-                          className="px-2 py-0.5 rounded bg-warn text-black text-[10.5px] font-bold hover:brightness-110 active:scale-95 transition-all"
-                        >
-                          Open Review
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Open Hiring Requests */}
-              <div className="flex flex-col gap-2 pt-2 border-t border-line/40">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                    <Briefcase size={13} />
-                    Open Hiring Requisitions
-                  </span>
-                  <span className="text-[11px] text-accent font-semibold">
-                    {(teamLife?.openHiring || []).length} Active
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  {(teamLife?.openHiring || []).length === 0 ? (
-                    <span className="text-[11.5px] text-muted italic">No open hiring requisitions.</span>
-                  ) : (
-                    (teamLife?.openHiring || []).map((h, idx) => (
-                      <div
-                        key={idx}
-                        className="p-2.5 rounded-lg bg-surface2/30 border border-line flex items-center justify-between text-[12px]"
-                      >
-                        <div className="flex flex-col">
-                          <span className="font-bold text-ink">{h.role}</span>
-                          <span className="text-muted text-[11px]">{h.stage}</span>
-                        </div>
-                        <Tag>{h.applicants} candidates</Tag>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Mandatory Compliance Training */}
-              <div className="flex flex-col gap-2 pt-2 border-t border-line/40">
-                <div className="flex items-center justify-between text-[12px]">
-                  <span className="text-muted flex items-center gap-1.5 font-medium">
-                    <GraduationCap size={14} className="text-accent" />
-                    {teamLife?.trainingProgress?.title || 'Compliance Training'}
-                  </span>
-                  <span className="font-mono font-bold text-ink">
-                    {teamLife?.trainingProgress?.completed ?? 0} / {teamLife?.trainingProgress?.total ?? employees.length} ({teamLife?.trainingProgress?.percentage ?? 0}%)
-                  </span>
-                </div>
-                <Progress value={teamLife?.trainingProgress?.percentage ?? 0} max={100} height={7} />
-              </div>
-            </Card>
+            <TeamMilestonesCard
+              teamLife={teamLife}
+              employees={employees}
+              onSelectEmployee={onSelectEmployee}
+              onTriggerToast={onTriggerToast}
+              showTeamsExtras
+            />
           </div>
         </div>
       ) : (
-        /* VIEW MODE 2: ALL EMPLOYEES FLAT DIRECTORY */
-        <div className="standard-grid-2col w-full">
-          {/* 1. Team Directory Widget (grid-col-span-1) matching Screenshot 3 */}
-          <div className="grid-col-span-1">
+        /* VIEW MODE: ALL EMPLOYEES FLAT DIRECTORY */
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,1fr)] gap-5 items-start w-full">
+          {/* 1. Team Directory Widget */}
+          <div className="min-w-0">
             <Card
               dataW="team"
               title="All Employees Directory"
               subtitle={`${filteredEmployees.length} of ${employees.length} · salaries are hidden from managers`}
             >
-              {/* Search bar inside card (as in Screenshot 3) */}
               <div className="relative w-full">
                 <Search
                   size={14}
@@ -676,7 +765,8 @@ export default function Team({
                   value={internalSearch}
                   onChange={(e) => setInternalSearch(e.target.value)}
                   placeholder="Search name, role, department or location..."
-                  className="w-full bg-surface2 border border-line rounded-full py-1.5 pl-8 pr-8 text-[12.5px] text-ink placeholder-muted focus:outline-none focus:border-accent transition-colors"
+                  aria-label="Search employee directory"
+                  className="w-full h-9 bg-surface2/60 border border-line rounded-lg pl-9 pr-8 text-[12.5px] text-ink placeholder:text-muted/70 focus:outline-none focus:border-accent transition-colors"
                 />
                 {internalSearch && (
                   <button
@@ -707,7 +797,7 @@ export default function Team({
               </div>
 
               {/* Employee List */}
-              <div className="flex flex-col divide-y divide-dashed divide-line max-h-[560px] overflow-y-auto pr-1">
+              <div className="flex flex-col divide-y divide-line/80 max-h-[560px] overflow-y-auto pr-1">
                 {filteredEmployees.map((emp) => {
                   let extraText = '';
                   if (emp.status === 'in-office' || emp.status === 'remote') {
@@ -718,18 +808,16 @@ export default function Team({
                     <div
                       key={emp.id}
                       onClick={() => onSelectEmployee(emp)}
-                      className="py-3 flex items-center justify-between gap-3 px-2 rounded-lg hover:bg-surface2/40 cursor-pointer transition-colors group"
+                      className="py-3 flex items-center justify-between gap-3 px-2 rounded-lg hover:bg-surface2/50 cursor-pointer transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <Avatar name={emp.name} size={36} />
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-[13.5px] text-ink group-hover:text-accent transition-colors truncate">
+                            <span className="font-semibold text-[13.5px] text-ink group-hover:text-accent transition-colors truncate">
                               {emp.name}
                             </span>
-                            {emp.orgRole && (
-                              <Tag>{emp.orgRole}</Tag>
-                            )}
+                            {emp.orgRole && <Tag>{emp.orgRole}</Tag>}
                             {emp.isProbation && <Tag>Probation</Tag>}
                           </div>
                           <span className="text-[11.5px] text-muted truncate">
@@ -747,7 +835,7 @@ export default function Team({
                 })}
 
                 {filteredEmployees.length === 0 && (
-                  <div className="py-12 text-center text-muted italic text-[13px]">
+                  <div className="py-10 text-center text-muted text-[13px] rounded-xl border border-dashed border-line">
                     No team members found matching your search.
                   </div>
                 )}
@@ -755,82 +843,14 @@ export default function Team({
             </Card>
           </div>
 
-          {/* 2. Team Life & Management Widget (grid-col-span-1) */}
-          <div className="grid-col-span-1 flex flex-col gap-[var(--gap)]">
-            <Card
-              dataW="life"
-              title="Team life & milestones"
-            >
-              {/* Birthdays & Anniversaries */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-xl bg-surface2/50 border border-line flex flex-col gap-2">
-                  <div className="flex items-center gap-1.5 text-accent text-[12px] font-semibold">
-                    <Cake size={14} />
-                    <span>Upcoming Birthdays</span>
-                  </div>
-                  {teamLife.birthdays.map((b, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
-                      <div className="flex flex-col">
-                        <span className="font-medium text-ink">{b.name}</span>
-                        <span className="text-muted text-[11px] font-mono">{b.date}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onTriggerToast && onTriggerToast(`Birthday greeting sent to ${b.name}! 🎂`)}
-                        className="px-2 py-0.5 rounded bg-accent/20 hover:bg-accent hover:text-on-accent text-accent text-[10.5px] font-bold border border-accent/30 transition-all active:scale-95"
-                      >
-                        Wish 🎉
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="p-3 rounded-xl bg-surface2/50 border border-line flex flex-col gap-2">
-                  <div className="flex items-center gap-1.5 text-accent2 text-[12px] font-semibold">
-                    <Award size={14} />
-                    <span>Work Anniversaries</span>
-                  </div>
-                  {teamLife.anniversaries.map((a, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-[12px] pt-1 border-t border-line/30 first:border-0 first:pt-0">
-                      <div className="flex flex-col">
-                        <span className="font-medium text-ink">{a.name}</span>
-                        <span className="text-muted text-[11px] font-mono">{a.date} ({a.years})</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onTriggerToast && onTriggerToast(`Congratulated ${a.name} on ${a.years}! 🏆`)}
-                        className="px-2 py-0.5 rounded bg-accent2/20 hover:bg-accent2 hover:text-white text-accent2 text-[10.5px] font-bold border border-accent2/30 transition-all active:scale-95"
-                      >
-                        Congratulate 🏆
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Attrition Risk Flag List */}
-              <div className="flex flex-col gap-2 pt-2 border-t border-line/40">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                  <ShieldAlert size={13} className="text-warn" />
-                  Attrition Risk & Retention Flags
-                </span>
-
-                <div className="flex flex-col gap-2">
-                  {teamLife.attritionRisks.map((risk, idx) => (
-                    <div
-                      key={idx}
-                      className="p-2.5 rounded-lg bg-surface2/50 border border-line flex items-start gap-2.5"
-                    >
-                      <StatusPill status={risk.level === 'bad' ? 'behind' : 'at-risk'} />
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-[12.5px] font-bold text-ink">{risk.name}</span>
-                        <span className="text-[11.5px] text-muted leading-snug">{risk.reason}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Card>
+          {/* 2. Team Life & Milestones Widget */}
+          <div className="min-w-0 flex flex-col gap-5">
+            <TeamMilestonesCard
+              teamLife={teamLife}
+              employees={employees}
+              onSelectEmployee={onSelectEmployee}
+              onTriggerToast={onTriggerToast}
+            />
           </div>
         </div>
       )}

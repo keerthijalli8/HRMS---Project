@@ -457,8 +457,9 @@ function ManagerAppContent() {
     safeSync();
 
     const unsubLive = subscribeLiveSync(
-      ['employees', 'departments', 'leaves', 'attendance', 'shifts', 'notifications', 'state'],
-      safeSync
+      ['employees', 'departments', 'leaves', 'attendance', 'shifts', 'notifications'],
+      safeSync,
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
     );
     const handleStorage = (e) => {
       if (
@@ -719,7 +720,7 @@ function ManagerAppContent() {
       />
 
       {/* 2. Main Workspace Layout */}
-      <div className="flex-1 min-w-0 flex flex-col px-3 sm:px-5 md:px-6 lg:px-8 py-2 md:py-2.5 gap-2">
+      <div className="flex-1 min-w-0 flex flex-col">
         <Header
           pageTitle={pageTitle}
           searchQuery={searchQuery}
@@ -756,7 +757,7 @@ function ManagerAppContent() {
         />
 
         {/* 3. Nested Page Routing View */}
-        <main className="w-full min-w-0 flex-1">
+        <main className="w-full max-w-[1600px] min-w-0 flex-1 px-4 sm:px-6 py-5">
           <ErrorBoundary key={location.pathname} resetKey={location.pathname}>
             <Routes>
               <Route index element={<Navigate to="/manager/dashboard" replace />} />

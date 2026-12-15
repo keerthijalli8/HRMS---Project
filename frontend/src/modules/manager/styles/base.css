@@ -12,11 +12,52 @@
 :root[data-theme="light"] .mod-manager,
 html.light .mod-manager {
   color-scheme: light;
-  background:
-    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
-    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
-    #f8fafc;
-  background-attachment: fixed;
+  background: #f8fafc;
+}
+
+:root[data-theme="light"] .mod-manager .mgr-sidebar,
+html.light .mod-manager .mgr-sidebar {
+  background: #ffffff;
+  border-right-color: #e2e8f0;
+}
+
+:root[data-theme="light"] .mod-manager .mgr-nav-link,
+html.light .mod-manager .mgr-nav-link {
+  border-radius: 8px;
+}
+
+:root[data-theme="light"] .mod-manager .mgr-nav-link:hover,
+html.light .mod-manager .mgr-nav-link:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .mod-manager .mgr-nav-link.is-active,
+html.light .mod-manager .mgr-nav-link.is-active {
+  background: #e8f8f2;
+  border-color: #b7e4d7;
+  color: #0f766e;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .mod-manager .mgr-nav-link.is-active svg,
+html.light .mod-manager .mgr-nav-link.is-active svg {
+  color: #0f766e;
+}
+
+:root[data-theme="light"] .mod-manager .mgr-tab-active,
+html.light .mod-manager .mgr-tab-active {
+  background: #f0fdfa;
+  border-color: #b7e4d7;
+  color: #0f766e;
+  font-weight: 600;
+}
+
+:root[data-theme="light"] .mod-manager .mgr-tab-badge-active,
+html.light .mod-manager .mgr-tab-badge-active {
+  background: #e8f8f2;
+  color: #0f766e;
 }
 
 .mod-manager * {

@@ -64,16 +64,12 @@ export default function Header({
 
   return (
     <header
-      className="sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-1.5 py-1 border-b border-line/20 mb-0"
+      style={{ backgroundColor: 'var(--surface)' }}
+      className="sticky top-0 z-30 w-full px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-2 sm:gap-3 border-b border-line"
     >
-      <div
-        aria-hidden="true"
-        style={{ backgroundColor: 'var(--surface)' }}
-        className="pointer-events-none absolute inset-0 -z-10 backdrop-blur-xl"
-      />
-      {/* Main Title & Action Bar (matching Employee Dashboard Header) */}
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+      {/* Main Title & Action Bar */}
+      <div className="flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             ref={hamburgerRef}
             type="button"
@@ -82,7 +78,7 @@ export default function Header({
             aria-label="Open navigation menu"
             aria-expanded={navOpen}
             aria-controls="mgr-mobile-nav-drawer"
-            className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition-colors shrink-0"
+            className="md:hidden w-9 h-9 -ml-1 rounded-lg flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition-colors shrink-0"
           >
             <Menu size={20} strokeWidth={2} />
           </button>
@@ -90,14 +86,14 @@ export default function Header({
           {/* Page H1 */}
           <h1
             className="font-display font-bold text-ink tracking-tight leading-tight flex-1 truncate whitespace-nowrap min-w-0"
-            style={{ fontSize: 'clamp(15px, 1.55vw, 22px)' }}
+            style={{ fontSize: 'clamp(17px, 1.5vw, 22px)' }}
           >
             {pageTitle}
           </h1>
         </div>
 
         {/* Right Controls: Switcher + Search + Punch Control + Notifications + Account */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0 flex-nowrap justify-end">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 flex-nowrap justify-end">
           <DashboardSwitcher className="hidden sm:block" />
 
           {/* Global Search Input with Live Dropdown & Keyboard Shortcut */}
@@ -138,8 +134,8 @@ export default function Header({
                 }}
                 placeholder="Search modules..."
                 aria-label="Global search input"
-                className={`w-full bg-surface2/60 border border-line rounded-full pl-8 pr-10 md:pr-12 text-[12px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent transition-colors ${
-                  mobileSearchOpen ? 'min-h-[44px] py-2' : 'py-1.5'
+                className={`w-full bg-surface2/70 border border-line rounded-lg pl-8 pr-10 md:pr-12 text-[12.5px] text-ink placeholder:text-muted/70 focus:outline-none focus:border-accent transition-colors ${
+                  mobileSearchOpen ? 'min-h-[44px] py-2' : 'h-9 py-1.5'
                 }`}
               />
 

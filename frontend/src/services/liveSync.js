@@ -1,7 +1,7 @@
 // src/services/liveSync.js
 // Unified cross-dashboard, cross-tab, and cross-session real-time synchronization engine.
 import { API_BASE, getStoredToken } from '../api/client.js';
-import { hydrateDashboardStateFromServer } from './pgStateSync.js';
+import { hydrateDashboardStateFromServer, wasRecentStateFlush } from './pgStateSync.js';
 
 const CHANNEL_NAME = 'hrms_live_sync_v1';
 const STORAGE_PING_KEY = 'hrms_live_sync_ping';
@@ -16,8 +16,11 @@ let lastStateHydrateAt = 0;
 let lastFocusSyncAt = 0;
 let revisionTimer = null;
 let sseReconnectTimer = null;
+let sseFailureCount = 0;
 let syncPausedUntil = 0;
 let consecutivePermissionErrors = 0;
+let lastLocalMutationAt = 0;
+let lastLocalMutationPath = '';
 
 function hasRealBackendSession() {
   const token = getStoredToken();
@@ -26,7 +29,12 @@ function hasRealBackendSession() {
 
 export function inferTopicsFromPath(path) {
   const p = String(path || '').toLowerCase();
-  const topics = new Set(['all', 'dashboard']);
+  const topics = new Set();
+
+  if (p.includes('/state')) {
+    topics.add('state');
+    return Array.from(topics);
+  }
 
   if (p.includes('/leave')) {
     topics.add('leaves');
@@ -116,8 +124,9 @@ export function inferTopicsFromPath(path) {
     topics.add('settings');
     topics.add('admin');
   }
-  if (p.includes('/state')) {
-    topics.add('state');
+
+  if (topics.size === 0) {
+    topics.add('all');
   }
 
   return Array.from(topics);
@@ -125,7 +134,7 @@ export function inferTopicsFromPath(path) {
 
 export function inferTopicsFromStorageKey(key) {
   const k = String(key || '').toLowerCase();
-  const topics = new Set(['state', 'dashboard']);
+  const topics = new Set();
   if (!k) {
     topics.add('all');
     return Array.from(topics);
@@ -183,6 +192,9 @@ export function inferTopicsFromStorageKey(key) {
   if (k.includes('setting') || k.includes('branding') || k.includes('workflow')) {
     topics.add('settings');
     topics.add('admin');
+  }
+  if (topics.size === 0) {
+    topics.add('state');
   }
   return Array.from(topics);
 }
@@ -262,17 +274,41 @@ function handleServerSyncPayload(payload) {
   lastKnownRevision = rev;
   if (isFirstSnapshot) return;
 
-  const changedTopics = Array.isArray(payload.changedTopics) && payload.changedTopics.length
+  const payloadPath = String(payload.path || '').toLowerCase();
+  if (payloadPath.startsWith('/api/state') || payloadPath.startsWith('/state')) {
+    // Ignore SSE self-echo caused by this tab flushing its own /api/state/bulk write,
+    // and never broadcast state writes to unrelated domain views via 'all'.
+    if (wasRecentStateFlush(3000)) return;
+    triggerStateHydrationIfNeeded(false);
+    emitSameTab(['state'], { revision: rev, reason: 'server-push', path: payload.path, remote: true });
+    return;
+  }
+
+  if (
+    payloadPath &&
+    lastLocalMutationPath &&
+    Date.now() - lastLocalMutationAt < 1500 &&
+    payloadPath.includes(lastLocalMutationPath)
+  ) {
+    return;
+  }
+
+  const rawTopics = Array.isArray(payload.changedTopics) && payload.changedTopics.length
     ? payload.changedTopics
     : Array.isArray(payload.lastTopics) && payload.lastTopics.length
     ? payload.lastTopics
     : ['all'];
 
+  // Backend broker appends 'all' and 'dashboard' to every bump; keep specific domain topics
+  // isolated so unrelated modules do not re-fetch and flicker on every background write.
+  const specificTopics = rawTopics.filter((t) => t !== 'all' && t !== 'dashboard');
+  const changedTopics = specificTopics.length ? specificTopics : rawTopics;
+
   if (changedTopics.includes('state') || changedTopics.includes('all')) {
     triggerStateHydrationIfNeeded(true);
   }
 
-  emitSameTab(changedTopics, { revision: rev, reason: 'server-push', remote: true });
+  emitSameTab(changedTopics, { revision: rev, reason: 'server-push', path: payload.path, remote: true });
 }
 
 function connectSse() {
@@ -292,10 +328,12 @@ function connectSse() {
 
     es.onopen = () => {
       sseStatus = 'open';
+      sseFailureCount = 0;
     };
 
     es.addEventListener('sync', (evt) => {
       sseStatus = 'open';
+      sseFailureCount = 0;
       try {
         const parsed = JSON.parse(evt.data);
         handleServerSyncPayload(parsed);
@@ -308,13 +346,15 @@ function connectSse() {
       es.close();
       if (eventSource === es) eventSource = null;
       sseStatus = 'error';
+      sseFailureCount += 1;
+      const delayMs = Math.min(30000, 5000 * Math.pow(2, Math.min(sseFailureCount - 1, 3)));
       if (sseReconnectTimer) window.clearTimeout(sseReconnectTimer);
       if (!revisionUnsupported) {
         sseReconnectTimer = window.setTimeout(() => {
-          if (hasRealBackendSession() && !revisionUnsupported) {
+          if (hasRealBackendSession() && !revisionUnsupported && Date.now() >= syncPausedUntil) {
             pollServerRevision(true);
           }
-        }, 5000);
+        }, delayMs);
       }
     };
   } catch {
@@ -330,9 +370,13 @@ async function pollServerRevision(force = false) {
 
   try {
     const res = await fetch(`${API_BASE}/v1/sync/revision`, { method: 'GET' });
-    if (res.status === 404) {
-      revisionUnsupported = true;
-      sseStatus = 'unsupported';
+    if (res.status === 404 || res.status === 401 || res.status === 403) {
+      if (res.status === 404) {
+        revisionUnsupported = true;
+        sseStatus = 'unsupported';
+      } else {
+        syncPausedUntil = Date.now() + 30000;
+      }
       if (sseReconnectTimer) {
         window.clearTimeout(sseReconnectTimer);
         sseReconnectTimer = null;
@@ -384,11 +428,14 @@ export function startLiveSync() {
 
   window.addEventListener('hrms:api-mutated', (evt) => {
     const path = evt?.detail?.path || '';
+    const lowerPath = String(path).toLowerCase();
+    lastLocalMutationAt = Date.now();
+    lastLocalMutationPath = lowerPath.split('?')[0];
+    if (lowerPath.startsWith('/api/state') || lowerPath.startsWith('/state')) {
+      return;
+    }
     const topics = inferTopicsFromPath(path);
     publishLiveSync(topics, { reason: 'api-mutation', path });
-    if (path.startsWith('/api/state') || path.startsWith('/state')) {
-      publishLiveSync(['state', 'dashboard'], { reason: 'api-mutation', path });
-    }
   });
 
   window.addEventListener('hrms:local-storage-mutated', (evt) => {
@@ -522,22 +569,43 @@ export function subscribeLiveSync(
   const wantsAll = wanted.has('all') || wanted.has('*');
   let debounceTimer = null;
   let lastTriggerAt = 0;
+  let inFlightPromise = null;
+  let queuedInvocation = null;
 
   const matches = (incomingTopics) => {
     if (wantsAll) return true;
     const list = normalizeTopics(incomingTopics);
-    if (list.includes('*') || list.includes('all')) return true;
+    if (list.includes('*')) return true;
+    const specificIncoming = list.filter((t) => t !== 'all' && t !== 'dashboard');
+    if (specificIncoming.length === 0 && list.includes('all')) return true;
     return list.some((t) => wanted.has(t));
+  };
+
+  const invokeOnce = (reason, payloadTopics) => {
+    if (Date.now() < syncPausedUntil) return;
+    if (inFlightPromise) {
+      queuedInvocation = { reason, payloadTopics };
+      return;
+    }
+    lastTriggerAt = Date.now();
+    inFlightPromise = Promise.resolve(callback({ reason, topics: payloadTopics }))
+      .catch(() => {})
+      .finally(() => {
+        inFlightPromise = null;
+        const next = queuedInvocation;
+        queuedInvocation = null;
+        if (next && Date.now() >= syncPausedUntil) {
+          invokeOnce(next.reason, next.payloadTopics);
+        }
+      });
   };
 
   const scheduleInvoke = (reason, payloadTopics) => {
     if (Date.now() < syncPausedUntil) return;
     if (debounceTimer) window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(() => {
-      if (Date.now() < syncPausedUntil) return;
       debounceTimer = null;
-      lastTriggerAt = Date.now();
-      Promise.resolve(callback({ reason, topics: payloadTopics })).catch(() => {});
+      invokeOnce(reason, payloadTopics);
     }, debounceMs);
   };
 

@@ -168,6 +168,10 @@ function HrShell() {
     return () => window.removeEventListener("hrms_navigate", handleNav);
   }, [navigateTo]);
 
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
+  const currentUserEmpId = currentUser?.employeeId || '';
+
   useEffect(() => {
     const HR_TOPICS = [
       "employees",
@@ -181,13 +185,12 @@ function HrShell() {
       "notifications",
       "payroll",
       "audit",
-      "state",
     ];
     syncAnnouncementsFromApi().catch(() => {});
     syncNotificationsFromApi().catch(() => {});
     return subscribeLiveSync(HR_TOPICS, ({ topics, reason }) => {
       const incoming = new Set(Array.isArray(topics) ? topics : HR_TOPICS);
-      const syncAll = reason === "focus" || reason === "poll" || incoming.has("all") || incoming.has("state");
+      const syncAll = reason === "focus" || reason === "poll" || incoming.has("all");
       const ops = [];
       if (syncAll || incoming.has("employees") || incoming.has("departments")) {
         ops.push(syncEmployeesFromApi().catch(() => {}), syncTeamFromApi().catch(() => {}));
@@ -196,7 +199,7 @@ function HrShell() {
         ops.push(syncLeavesFromApi().catch(() => {}));
       }
       if (syncAll || incoming.has("attendance") || incoming.has("shifts")) {
-        ops.push(syncAttendanceServiceFromApi().catch(() => {}), syncShiftsFromApi(currentUser).catch(() => {}));
+        ops.push(syncAttendanceServiceFromApi().catch(() => {}), syncShiftsFromApi(currentUserRef.current).catch(() => {}));
       }
       if (syncAll || incoming.has("tasks")) {
         ops.push(syncTasksFromApi().catch(() => {}));
@@ -217,8 +220,8 @@ function HrShell() {
         ops.push(syncAuditEventsFromApi().catch(() => {}));
       }
       return Promise.allSettled(ops);
-    }, { pollIntervalMs: 25000 });
-  }, [currentUser]);
+    }, { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 });
+  }, [currentUserEmpId]);
 
   const formatRouteName = (route) => {
     return HR_ROUTE_LABELS[route] || (route ? route.charAt(0).toUpperCase() + route.slice(1) : "Dashboard");
@@ -272,7 +275,7 @@ function HrShell() {
           hamburgerRef={hamburgerRef}
         />
 
-        <div className="flex-1 w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-5 min-w-0">
+        <div className="flex-1 w-full max-w-[1480px] mx-auto px-5 sm:px-6 py-4 min-w-0">
           <ErrorBoundary>
             <Routes>
               <Route index element={<Navigate to="/hr/dashboard" replace />} />

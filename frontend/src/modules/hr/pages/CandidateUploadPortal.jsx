@@ -105,7 +105,7 @@ export function CandidateUploadPortal() {
           <input type="file" onChange={e => handleFileChange('bank_proof', e)} style={{ fontSize: '12px' }} />
         </div>
 
-        <button type="submit" style={{ padding: '10px 20px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' }}>
+        <button type="submit" style={{ padding: '10px 20px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' }}>
           Submit Documents
         </button>
       </form>

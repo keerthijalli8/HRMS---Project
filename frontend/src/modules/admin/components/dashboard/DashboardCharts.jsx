@@ -16,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { ChartCard } from "../EnterpriseKit";
+import { useCompanyTheme } from "../../context/CompanyThemeContext";
 import {
   buildAttendanceTrendSeries,
   buildDepartmentDistribution,
@@ -53,6 +54,23 @@ export default function DashboardCharts({
   attendanceSettings,
   onRetry,
 }) {
+  const { adminTheme = "light" } = useCompanyTheme() || {};
+  const isClassic = adminTheme === "classic";
+  const gridStroke = isClassic ? "rgba(196, 230, 231, 0.14)" : "#e2e8f0";
+  const axisTickFill = isClassic ? "#9db9bb" : "#64748b";
+  const tooltipStyle = isClassic
+    ? {
+        backgroundColor: "#0c232d",
+        border: "1px solid rgba(110, 231, 208, 0.25)",
+        borderRadius: "10px",
+        color: "#ecfbf8",
+        fontSize: "12px",
+      }
+    : undefined;
+  const primaryBarColor = isClassic ? "#6ee7d0" : CHART_COLORS.navy;
+  const secondaryBarColor = isClassic ? "#9b8cff" : CHART_COLORS.blue;
+  const modeColors = isClassic ? ["#6ee7d0", "#9b8cff", "#5eead4"] : WORK_MODE_COLORS;
+
   const attendanceTrend = buildAttendanceTrendSeries(
     data.attendance.data,
     timeframe,
@@ -102,14 +120,14 @@ export default function DashboardCharts({
         >
           <ResponsiveContainer width="100%" height={245}>
             <AreaChart data={attendanceTrend} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Area type="monotone" dataKey="present" name="On Time" stroke={CHART_COLORS.blue} fill="#dbeafe" strokeWidth={2} />
-              <Area type="monotone" dataKey="late" name="Late" stroke={CHART_COLORS.amber} fill="#fef3c7" strokeWidth={2} />
-              <Area type="monotone" dataKey="checkedOut" name="Checked Out" stroke={CHART_COLORS.emerald} fill="#d1fae5" strokeWidth={2} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: axisTickFill }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: axisTickFill }} />
+              <Tooltip contentStyle={tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 12, color: axisTickFill }} />
+              <Area type="monotone" dataKey="present" name="On Time" stroke={secondaryBarColor} fill={isClassic ? "rgba(155, 140, 255, 0.22)" : "#dbeafe"} strokeWidth={2} />
+              <Area type="monotone" dataKey="late" name="Late" stroke={isClassic ? "#fcd34d" : CHART_COLORS.amber} fill={isClassic ? "rgba(252, 211, 77, 0.2)" : "#fef3c7"} strokeWidth={2} />
+              <Area type="monotone" dataKey="checkedOut" name="Checked Out" stroke={primaryBarColor} fill={isClassic ? "rgba(110, 231, 208, 0.22)" : "#d1fae5"} strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -126,13 +144,13 @@ export default function DashboardCharts({
         >
           <ResponsiveContainer width="100%" height={235}>
             <LineChart data={growthSeries} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line type="monotone" dataKey="headcount" name="Total Headcount" stroke={CHART_COLORS.navy} strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="joined" name="New Joiners" stroke={CHART_COLORS.blue} strokeWidth={2} dot={{ r: 3 }} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: axisTickFill }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: axisTickFill }} />
+              <Tooltip contentStyle={tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 12, color: axisTickFill }} />
+              <Line type="monotone" dataKey="headcount" name="Total Headcount" stroke={primaryBarColor} strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="joined" name="New Joiners" stroke={secondaryBarColor} strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -149,12 +167,12 @@ export default function DashboardCharts({
         >
           <ResponsiveContainer width="100%" height={235}>
             <BarChart data={deptSeries} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="department" tick={{ fontSize: 11, fill: "#64748b" }} interval={0} angle={-12} textAnchor="end" height={44} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="count" name="Active Employees" fill={CHART_COLORS.blue} radius={[6, 6, 0, 0]} maxBarSize={38} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="department" tick={{ fontSize: 11, fill: axisTickFill }} interval={0} angle={-12} textAnchor="end" height={44} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: axisTickFill }} />
+              <Tooltip contentStyle={tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 12, color: axisTickFill }} />
+              <Bar dataKey="count" name="Active Employees" fill={primaryBarColor} radius={[6, 6, 0, 0]} maxBarSize={38} />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -171,14 +189,14 @@ export default function DashboardCharts({
         >
           <ResponsiveContainer width="100%" height={235}>
             <BarChart data={leaveStats.byType} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="leaveType" tick={{ fontSize: 11, fill: "#64748b" }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="approved" name="Approved" stackId="lv" fill={CHART_COLORS.emerald} />
-              <Bar dataKey="pending" name="Pending" stackId="lv" fill={CHART_COLORS.amber} />
-              <Bar dataKey="rejected" name="Rejected" stackId="lv" fill={CHART_COLORS.rose} radius={[6, 6, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="leaveType" tick={{ fontSize: 11, fill: axisTickFill }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: axisTickFill }} />
+              <Tooltip contentStyle={tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 12, color: axisTickFill }} />
+              <Bar dataKey="approved" name="Approved" stackId="lv" fill={isClassic ? "#5eead4" : CHART_COLORS.emerald} />
+              <Bar dataKey="pending" name="Pending" stackId="lv" fill={isClassic ? "#fcd34d" : CHART_COLORS.amber} />
+              <Bar dataKey="rejected" name="Rejected" stackId="lv" fill={isClassic ? "#fda4af" : CHART_COLORS.rose} radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -195,14 +213,14 @@ export default function DashboardCharts({
         >
           <ResponsiveContainer width="100%" height={235}>
             <BarChart data={payrollSeries} margin={{ top: 8, right: 16, left: 4, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="period" tick={{ fontSize: 11, fill: "#64748b" }} />
-              <YAxis tickFormatter={formatInrShort} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip formatter={(v) => `₹${Number(v || 0).toLocaleString("en-IN")}`} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="gross" name="Gross Salary" fill={CHART_COLORS.navy} radius={[4, 4, 0, 0]} />
-              <Bar dataKey="net" name="Net Payable" fill={CHART_COLORS.blue} radius={[4, 4, 0, 0]} />
-              <Bar dataKey="deductions" name="Deductions" fill={CHART_COLORS.slate} radius={[4, 4, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="period" tick={{ fontSize: 11, fill: axisTickFill }} />
+              <YAxis tickFormatter={formatInrShort} tick={{ fontSize: 11, fill: axisTickFill }} />
+              <Tooltip contentStyle={tooltipStyle} formatter={(v) => `₹${Number(v || 0).toLocaleString("en-IN")}`} />
+              <Legend wrapperStyle={{ fontSize: 12, color: axisTickFill }} />
+              <Bar dataKey="gross" name="Gross Salary" fill={primaryBarColor} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="net" name="Net Payable" fill={secondaryBarColor} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="deductions" name="Deductions" fill={isClassic ? "#93c5fd" : CHART_COLORS.slate} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -230,11 +248,11 @@ export default function DashboardCharts({
                 paddingAngle={3}
               >
                 {workModeSeries.map((entry, index) => (
-                  <Cell key={entry.name} fill={WORK_MODE_COLORS[index % WORK_MODE_COLORS.length]} />
+                  <Cell key={entry.name} fill={modeColors[index % modeColors.length]} />
                 ))}
               </Pie>
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Tooltip contentStyle={tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 12, color: axisTickFill }} />
             </PieChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -251,12 +269,12 @@ export default function DashboardCharts({
         >
           <ResponsiveContainer width="100%" height={235}>
             <BarChart data={recruitmentData.pipeline} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="stage" tick={{ fontSize: 11, fill: "#64748b" }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="count" name="Candidates" fill={CHART_COLORS.navy} radius={[6, 6, 0, 0]} maxBarSize={40} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="stage" tick={{ fontSize: 11, fill: axisTickFill }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: axisTickFill }} />
+              <Tooltip contentStyle={tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 12, color: axisTickFill }} />
+              <Bar dataKey="count" name="Candidates" fill={primaryBarColor} radius={[6, 6, 0, 0]} maxBarSize={40} />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>

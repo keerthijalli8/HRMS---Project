@@ -83,7 +83,8 @@ export default function Dashboard() {
     loadDashboard();
     const unsub = subscribeLiveSync(
       ["employees", "departments", "attendance", "leaves", "payroll", "recruitment", "performance", "audit", "notifications", "holidays", "settings"],
-      () => loadDashboard({ silent: true })
+      () => loadDashboard({ silent: true }),
+      { pollIntervalMs: 0, triggerOnFocus: false, debounceMs: 500 }
     );
     const onSettingsUpdate = () => setAttendanceSettings(readAttendanceSettings());
     window.addEventListener("hrms-attendance-settings-updated", onSettingsUpdate);
@@ -133,7 +134,7 @@ export default function Dashboard() {
       value: kpis.totalEmployees,
       subtitle: "All registered staff records",
       icon: Users,
-      tone: "navy",
+      tone: "teal",
       error: data.employees.error,
       onClick: () => navigate("/admin/employees/records?filter=all"),
     },
@@ -163,7 +164,7 @@ export default function Dashboard() {
       value: kpis.presentToday,
       subtitle: kpis.lateToday > 0 ? `${kpis.lateToday} late check-in(s)` : `Checked in on ${kpis.dateKey}`,
       icon: Clock,
-      tone: "blue",
+      tone: "teal",
       error: data.attendance.error,
       onClick: () => navigate(`/admin/attendance/records?filter=Present&date=${encodeURIComponent(kpis.dateKey)}`),
     },
@@ -183,7 +184,7 @@ export default function Dashboard() {
       value: kpis.onLeaveToday,
       subtitle: `Approved leave on ${kpis.dateKey}`,
       icon: CalendarDays,
-      tone: "blue",
+      tone: "teal",
       error: data.leaves.error,
       onClick: () => navigate("/admin/leaves/records?filter=Approved"),
     },
@@ -203,7 +204,7 @@ export default function Dashboard() {
       value: kpis.totalDepartments,
       subtitle: "Configured organization units",
       icon: Building2,
-      tone: "navy",
+      tone: "teal",
       error: data.departments.error,
       onClick: () => navigate("/admin/departments"),
     },
@@ -213,7 +214,7 @@ export default function Dashboard() {
       value: kpis.openPositions,
       subtitle: `${kpis.activeJobCount} active job posting(s)`,
       icon: BriefcaseBusiness,
-      tone: "blue",
+      tone: "teal",
       error: data.jobs.error,
       onClick: () => setRecruitmentModalOpen(true),
     },
@@ -223,7 +224,7 @@ export default function Dashboard() {
       value: formatCurrencyInr(kpis.totalPayrollAmount),
       subtitle: `Net for ${kpis.payrollPeriodLabel}`,
       icon: Wallet,
-      tone: "navy",
+      tone: "teal",
       error: data.payrollRuns.error,
       onClick: () => navigate("/admin/payroll"),
     },

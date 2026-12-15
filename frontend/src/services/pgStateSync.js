@@ -15,7 +15,26 @@ const LOCAL_ONLY_KEYS = new Set([
   'hrms_emp_regularisations',
   'hrms_employee_profile_overrides',
   'hrms_employee_avatar_url',
-  'hrms_live_sync_ping'
+  'hrms_live_sync_ping',
+  'hrms_employees_v1',
+  'hrms_employees_data_version',
+  'hrms_custom_departments_v1',
+  'hrms_leave_requests_v1',
+  'hrms_leave_balances_v1',
+  'hrms_tasks_v1',
+  'hrms_announcements_v1',
+  'hrms_meetings_v1',
+  'hrms_holidays_v1',
+  'hrms_shifts_v1',
+  'hrms_benefits_config_v1',
+  'hrms_attendance_regularizations_v1',
+  'hrdesk_audit_v1',
+  'hrdesk_audit_settings_v1',
+  'hrms_admin_employees_v1',
+  'hrms_admin_leaves_v1',
+  'hrms_admin_payroll_v1',
+  'hrms_admin_departments_v1',
+  'hrms_admin_announcements_v1'
 ]);
 
 const LOCAL_ONLY_PREFIXES = [
@@ -30,8 +49,23 @@ let installed = false;
 let isHydrating = false;
 let flushTimer = null;
 let authInvalidated = false;
+let lastStateFlushAt = 0;
 const pendingUpserts = new Map();
 const pendingDeletes = new Set();
+
+export function wasRecentStateFlush(windowMs = 3000) {
+  return Date.now() - lastStateFlushAt < windowMs;
+}
+
+export function runWithoutStateSync(fn) {
+  const prev = isHydrating;
+  isHydrating = true;
+  try {
+    return fn();
+  } finally {
+    isHydrating = prev;
+  }
+}
 
 if (typeof window !== 'undefined') {
   window.addEventListener('hrms:auth-error', () => {
@@ -82,6 +116,7 @@ export async function flushPendingStateWrites({ keepalive = false } = {}) {
   const keysToUpsert = Object.keys(entries);
   if (keysToUpsert.length > 0) {
     try {
+      lastStateFlushAt = Date.now();
       const headers = await buildHeaders({ 'Content-Type': 'application/json' }, true);
       await fetch(`${API_BASE}/state/bulk`, {
         method: 'POST',
@@ -89,6 +124,7 @@ export async function flushPendingStateWrites({ keepalive = false } = {}) {
         body: JSON.stringify({ entries }),
         keepalive
       });
+      lastStateFlushAt = Date.now();
     } catch (err) {
       console.warn('Failed to sync dashboard state batch to PostgreSQL:', err);
     }
@@ -222,19 +258,17 @@ export function installPgStateSync() {
     const prevValue = this === window.localStorage ? origGetItem.call(this, key) : null;
     origSetItem.call(this, key, strValue);
 
-    if (this === window.localStorage && !isHydrating && key !== 'hrms_live_sync_ping') {
+    if (this === window.localStorage && !isHydrating && key !== 'hrms_live_sync_ping' && prevValue !== strValue) {
       if (isSyncableKey(key) && hasRealBackendSession()) {
         pendingDeletes.delete(key);
         pendingUpserts.set(key, strValue);
         scheduleFlush();
       }
-      if (prevValue !== strValue) {
-        window.dispatchEvent(
-          new CustomEvent('hrms:local-storage-mutated', {
-            detail: { key, action: 'set' }
-          })
-        );
-      }
+      window.dispatchEvent(
+        new CustomEvent('hrms:local-storage-mutated', {
+          detail: { key, action: 'set' }
+        })
+      );
     }
   };
 

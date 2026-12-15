@@ -358,7 +358,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                     title={mod.label}
                     className={`flex-1 flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
                       active
-                        ? 'bg-blue-600 text-white shadow-sm'
+                        ? 'bg-teal-700 text-white shadow-sm'
                         : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
                     }`}
                   >
@@ -407,7 +407,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                           onClick={() => onClose?.()}
                           className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[12px] font-medium transition-colors ${
                             childActive
-                              ? 'bg-slate-800 text-blue-400 font-semibold'
+                              ? 'bg-slate-800 text-teal-400 font-semibold'
                               : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
                           }`}
                         >
@@ -452,12 +452,12 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                 e.currentTarget.style.display = 'none';
               }}
             />
-            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-400 border border-blue-500/30 shrink-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-teal-600/20 text-teal-400 border border-teal-500/30 shrink-0">
               HR
             </span>
           </div>
           <div
-            className="flex lg:hidden w-9 h-9 rounded-lg bg-blue-600 items-center justify-center font-bold text-white text-xs shadow-sm"
+            className="flex lg:hidden w-9 h-9 rounded-lg bg-teal-700 items-center justify-center font-bold text-white text-xs shadow-sm"
             title="Technomold HR Portal"
           >
             HR
@@ -497,7 +497,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                     e.currentTarget.style.display = 'none';
                   }}
                 />
-                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-400 border border-blue-500/30">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-teal-600/20 text-teal-400 border border-teal-500/30">
                   HR
                 </span>
               </div>

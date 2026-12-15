@@ -340,15 +340,21 @@ export async function uploadCompanyBrandingAsset(file, tenantId, kind) {
   });
 }
 
-export function applyCompanyBranding(branding, themeMode) {
+export function applyCompanyBranding(branding, themeMode, adminTheme = "light") {
   const root = document.querySelector(".mod-admin");
   if (!root) return;
 
-  const activeTheme = branding.mode === "light" || themeMode === "light" ? "light" : "dark";
+  const isClassic = adminTheme === "classic";
+  const activeTheme = isClassic
+    ? "dark"
+    : branding.mode === "light" || themeMode === "light"
+    ? "light"
+    : "dark";
   const c = branding.colors;
 
-  root.dataset.tpl = "enterprise";
-  root.dataset.themeMode = activeTheme;
+  root.dataset.adminTheme = isClassic ? "classic" : "light";
+  root.dataset.tpl = isClassic ? "glass" : "enterprise";
+  root.dataset.themeMode = isClassic ? "dark" : "light";
 
   const colorProps = [
     "--accent",
@@ -368,6 +374,14 @@ export function applyCompanyBranding(branding, themeMode) {
     "--button-text",
     "--link",
   ];
+
+  if (isClassic) {
+    colorProps.forEach((prop) => root.style.removeProperty(prop));
+    root.style.removeProperty("--radius");
+    root.style.removeProperty("--font-body");
+    root.style.removeProperty("font-size");
+    return;
+  }
 
   if (activeTheme === "light" && branding.preset === "Enterprise Navy & Blue") {
     // Let enterprise light-mode CSS tokens control crisp white/navy/blue surfaces

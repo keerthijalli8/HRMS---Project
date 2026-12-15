@@ -262,18 +262,13 @@ function groupCounts(records, getter) {
 // REUSABLE DASHBOARD COMPONENTS
 // ============================================================
 
-function SectionHeading({ title, description, action }) {
+function SectionHeading({ title, action }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
       <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
         <h2 className="font-display font-semibold text-[15px] text-ink">
           {title}
         </h2>
-        {description && (
-          <span className="text-[12px] text-muted">
-            {description}
-          </span>
-        )}
       </div>
       {action}
     </div>
@@ -1134,22 +1129,19 @@ export function DashboardPage() {
   // ==========================================================
 
   return (
-    <div className="flex flex-col gap-6 w-full min-w-0 max-w-full">
+    <div className="flex flex-col gap-5 w-full min-w-0 max-w-full">
 
       {/* SECTION 1: IT OPERATIONS OVERVIEW + QUICK ACTIONS */}
 
       <section
         aria-label="IT operations overview"
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-3.5"
       >
-        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 pt-0.5">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display font-semibold text-[18px] text-slate-900 tracking-tight">
+            <h2 className="font-display font-semibold text-[20px] text-slate-900 tracking-tight">
               IT Operations Overview
             </h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5 max-w-xl leading-relaxed">
-              Real-time PostgreSQL metrics across IT assets, support tickets, workforce attendance, and leaves.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 xl:max-w-[700px] xl:justify-end">

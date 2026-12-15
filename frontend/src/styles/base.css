@@ -50,10 +50,7 @@
 
   [data-theme="light"] body,
   html.light body {
-    background:
-      radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
-      radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
-      #f8fafc;
+    background: #f8fafc;
     color: var(--ink);
   }
 

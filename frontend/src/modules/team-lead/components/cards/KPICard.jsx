@@ -97,7 +97,7 @@ export const KPICard = ({
         ${isClickable
           ? `
             cursor-pointer
-            hover:border-[var(--brand-logo,#e7173d)]
+            hover:border-accent/70
             focus-visible:outline-none
             focus-visible:ring-2
             focus-visible:ring-[#6ee7d066]

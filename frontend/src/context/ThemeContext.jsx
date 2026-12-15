@@ -1,30 +1,34 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 
 const THEME_STORAGE_KEY = 'hrms_theme';
+const THEME_EXPLICIT_KEY = 'hrms_theme_user_selected';
 const SUPER_ADMIN_THEME_KEY = 'superAdminTheme';
 
 const ThemeContext = createContext({
-  theme: 'dark',
-  isDark: true,
-  isLight: false,
+  theme: 'light',
+  isDark: false,
+  isLight: true,
   setTheme: () => {},
   toggleTheme: () => {},
 });
 
 function readStoredTheme() {
   try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') {
-      return saved;
-    }
-    const saSaved = localStorage.getItem(SUPER_ADMIN_THEME_KEY);
-    if (saSaved === 'light') {
-      return 'light';
+    const explicit = localStorage.getItem(THEME_EXPLICIT_KEY);
+    if (explicit === '1') {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'light' || saved === 'dark') {
+        return saved;
+      }
+      const saSaved = localStorage.getItem(SUPER_ADMIN_THEME_KEY);
+      if (saSaved === 'light' || saSaved === 'dark') {
+        return saSaved;
+      }
     }
   } catch {
     // Ignore storage read errors
   }
-  return 'dark';
+  return 'light';
 }
 
 export function applyThemeToDocument(theme) {
@@ -52,10 +56,11 @@ export function ThemeProvider({ children }) {
 
   const setTheme = useCallback((nextTheme) => {
     const resolved = typeof nextTheme === 'function' ? nextTheme(readStoredTheme()) : nextTheme;
-    const normalized = resolved === 'light' ? 'light' : 'dark';
+    const normalized = resolved === 'dark' ? 'dark' : 'light';
     setThemeState(normalized);
     applyThemeToDocument(normalized);
     try {
+      localStorage.setItem(THEME_EXPLICIT_KEY, '1');
       localStorage.setItem(THEME_STORAGE_KEY, normalized);
       localStorage.setItem(SUPER_ADMIN_THEME_KEY, normalized);
     } catch {
