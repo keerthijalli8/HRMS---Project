@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Headset,
   Settings,
-  CalendarDays,
   X
 } from "lucide-react";
 
@@ -39,7 +38,6 @@ const navigationItems = [
     icon: ShieldCheck
   },
   { name: "Support", path: "/super-admin/support", icon: Headset },
-  { name: "Company Calendar", path: "/super-admin/calendar", icon: CalendarDays },
   { name: "Settings", path: "/super-admin/settings/general", icon: Settings }
 ];
 

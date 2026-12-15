@@ -4,7 +4,6 @@ import {
   Search,
   ChevronDown,
   Menu,
-  CalendarDays,
   Sun,
   Check,
   UserRound,
