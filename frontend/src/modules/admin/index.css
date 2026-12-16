@@ -64,6 +64,8 @@ html.light .mod-admin {
   --sidebar-bg: #111827;
   --header-bg: #111827;
   --card-bg: #1e293b;
+  --kpi-bg: #1e293b;
+  --widget-bg: #1e293b;
   --surface-bg: #162032;
   --input-bg: #0f172a;
   --border-color: #334155;
@@ -88,13 +90,9 @@ html.light .mod-admin {
   --kpi-accent-soft: rgba(20, 184, 166, 0.16);
   --accent2: #14b8a6;
   --good: #34d399;
-  --good-soft: rgba(52, 211, 153, 0.14);
   --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, 0.14);
   --bad: #f87171;
-  --bad-soft: rgba(248, 113, 113, 0.14);
   --info: #38bdf8;
-  --info-soft: rgba(56, 189, 248, 0.14);
   --sidebar-bg: #111827;
   --sidebar-text: #f8fafc;
   --dashboard-bg: #0f172a;
@@ -152,30 +150,18 @@ html.light .mod-admin {
   }
 }
 
-/* =========================================
-   ADMIN DARK THEME SURFACES & COMPONENTS
-   ========================================= */
-
-.mod-admin[data-theme="dark"] .admin-layout,
-.mod-admin[data-theme="dark"] .admin-main-content,
-.mod-admin[data-theme="dark"] .admin-page-content,
-.mod-admin[data-theme="dark"] .module-page,
-.mod-admin[data-theme="dark"] .overview-page,
-.mod-admin[data-theme="dark"] .settings-page {
+.mod-admin[data-theme="dark"] :is(.admin-layout, .admin-main-content, .admin-page-content, .module-page, .overview-page, .settings-page) {
   background: var(--app-bg, #0f172a);
   color: var(--text-primary, #f8fafc);
 }
 
-.mod-admin[data-theme="dark"] .sidebar,
-.mod-admin[data-theme="dark"] .admin-sidebar {
+.mod-admin[data-theme="dark"] :is(.sidebar, .admin-sidebar) {
   background: var(--sidebar-bg, #111827);
   border-color: var(--border-color, #334155);
   color: var(--text-primary, #f8fafc);
 }
 
-.mod-admin[data-theme="dark"] .overview-topnav,
-.mod-admin[data-theme="dark"] .admin-topbar,
-.mod-admin[data-theme="dark"] .ent-page-header {
+.mod-admin[data-theme="dark"] :is(.overview-topnav, .admin-topbar, .ent-page-header) {
   background: var(--header-bg, #111827);
   border-color: var(--border-color, #334155);
   color: var(--text-primary, #f8fafc);
@@ -205,32 +191,18 @@ html.light .mod-admin {
   color: var(--text-primary, #f8fafc);
 }
 
-.mod-admin[data-theme="dark"] :is(
-  .ent-table-wrap table thead th,
-  .module-table thead th,
-  .admin-table thead th,
-  .overview-table thead th
-) {
+.mod-admin[data-theme="dark"] :is(.ent-table-wrap table thead th, .module-table thead th, .admin-table thead th, .overview-table thead th) {
   background: var(--surface-bg, #162032);
   color: var(--text-secondary, #cbd5e1);
   border-color: var(--border-color, #334155);
 }
 
-.mod-admin[data-theme="dark"] :is(
-  .ent-table-wrap table tbody td,
-  .module-table tbody td,
-  .admin-table tbody td,
-  .overview-table tbody td
-) {
+.mod-admin[data-theme="dark"] :is(.ent-table-wrap table tbody td, .module-table tbody td, .admin-table tbody td, .overview-table tbody td) {
   border-color: var(--border-color, #334155);
   color: var(--text-primary, #f8fafc);
 }
 
-.mod-admin[data-theme="dark"] :is(
-  .ent-table-wrap table tbody tr:hover,
-  .module-table tbody tr:hover,
-  .admin-table tbody tr:hover
-) {
+.mod-admin[data-theme="dark"] :is(.ent-table-wrap table tbody tr:hover, .module-table tbody tr:hover, .admin-table tbody tr:hover) {
   background: var(--hover-bg, #273549);
 }
 
@@ -248,35 +220,21 @@ html.light .mod-admin {
   color: var(--text-secondary, #cbd5e1);
 }
 
-.mod-admin[data-theme="dark"] .sidebar-menu a,
-.mod-admin[data-theme="dark"] .sidebar-footer a,
-.mod-admin[data-theme="dark"] .sidebar-group-toggle {
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a, .sidebar-footer a, .sidebar-group-toggle) {
   color: #cbd5e1;
 }
 
-.mod-admin[data-theme="dark"] .sidebar-menu a svg,
-.mod-admin[data-theme="dark"] .sidebar-footer a svg {
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a svg, .sidebar-footer a svg) {
   color: #94a3b8;
 }
 
-.mod-admin[data-theme="dark"] .sidebar-menu a:hover,
-.mod-admin[data-theme="dark"] .sidebar-menu a:focus-visible,
-.mod-admin[data-theme="dark"] .sidebar-footer a:hover,
-.mod-admin[data-theme="dark"] .sidebar-footer a:focus-visible,
-.mod-admin[data-theme="dark"] .sidebar-menu a.active,
-.mod-admin[data-theme="dark"] .sidebar-footer a.active,
-.mod-admin[data-theme="dark"] .sidebar-menu a.active:hover,
-.mod-admin[data-theme="dark"] .sidebar-footer a.active:hover {
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a.active, .sidebar-footer a.active, .sidebar-menu a.active:hover) {
   background: #134e4a;
   color: #ffffff;
   border: 1px solid #0f766e;
   font-weight: 600;
 }
 
-.mod-admin[data-theme="dark"] .sidebar-menu a:hover svg,
-.mod-admin[data-theme="dark"] .sidebar-menu a:focus-visible svg,
-.mod-admin[data-theme="dark"] .sidebar-footer a:hover svg,
-.mod-admin[data-theme="dark"] .sidebar-menu a.active svg,
-.mod-admin[data-theme="dark"] .sidebar-footer a.active svg {
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a.active svg, .sidebar-footer a.active svg) {
   color: #ffffff;
 }

@@ -80,6 +80,36 @@ html.light .mod-it[data-tpl="glass"] {
   -moz-osx-font-smoothing: grayscale;
 }
 
+:root[data-theme="dark"] .mod-it,
+html.dark .mod-it,
+.mod-it[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #162032;
+  --card-bg: #1e293b;
+  --panel-bg: #1e293b;
+  --drawer-bg: #1e293b;
+  --input-bg: #0f172a;
+  --glass-panel: #1e293b;
+  --glass-sidebar: #111827;
+  --sidebar-bg: #111827;
+  --header-bg: #111827;
+
+  --ink: #f8fafc;
+  --muted: #cbd5e1;
+  --line: #334155;
+  --line-strong: #475569;
+  --card-border: 1px solid #334155;
+  --card-shadow: 0 4px 16px rgba(2, 6, 23, 0.35);
+  --panel-shadow: 0 16px 36px -10px rgba(2, 6, 23, 0.55), 0 0 0 1px #334155;
+
+  --accent: #14b8a6;
+  --accent-hover: #2dd4bf;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --on-accent: #ffffff;
+  color-scheme: dark;
+}
+
 .mod-it[data-density="compact"] {
   --pad: 12px;
   --gap: 12px;
@@ -120,9 +150,9 @@ html.light .mod-it[data-tpl="glass"] {
 
 .mod-it aside[aria-label="IT Administration Navigation Sidebar"],
 .mod-it #it-mobile-nav-drawer {
-  background: #ffffff;
-  border-right: 1px solid #e2e8f0;
-  color: #334155;
+  background: var(--sidebar-bg, #ffffff);
+  border-right: 1px solid var(--line, #e2e8f0);
+  color: var(--ink, #334155);
   box-shadow: none;
 }
 
@@ -148,7 +178,7 @@ html.light .mod-it[data-tpl="glass"] {
    ============================================================ */
 
 .mod-it #main-content > header {
-  background: #ffffff;
+  background: var(--header-bg, #ffffff);
   border-bottom: 1px solid var(--line);
   color: var(--ink);
 }

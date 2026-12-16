@@ -137,7 +137,12 @@
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
-  background: #ffffff;
+  background: var(--app-bg, #ffffff);
+}
+
+:root[data-theme="dark"] .team-lead-module,
+html.dark .team-lead-module {
+  background: var(--app-bg, #0f172a);
 }
 
 /* ============================================================

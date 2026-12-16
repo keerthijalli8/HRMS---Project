@@ -258,14 +258,14 @@ export default function Dashboard() {
         description="Real-time workforce, attendance, leave, payroll, and recruitment metrics from PostgreSQL."
         actions={
           <>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600, color: "#475569" }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600, color: "var(--muted, #475569)" }}>
               <span>Date:</span>
               <input
                 type="date"
                 aria-label="Filter dashboard statistics by date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value || getDateKeyInTimezone(new Date(), timezone))}
-                style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+                style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid var(--line, #cbd5e1)", backgroundColor: "var(--input-bg, #ffffff)", color: "var(--ink, #0f172a)", fontSize: 13 }}
               />
             </label>
             <button

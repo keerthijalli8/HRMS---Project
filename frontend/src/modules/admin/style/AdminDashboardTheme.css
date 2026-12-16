@@ -158,17 +158,17 @@
 }
 
 .mod-admin .admin-main-content th {
-  color: #475569;
-  background: #f8fafc;
+  color: var(--muted, #475569);
+  background: var(--surface-bg, #f8fafc);
 }
 
 .mod-admin .admin-main-content td {
-  border-color: #f1f5f9;
-  color: #0f172a;
+  border-color: var(--line, #f1f5f9);
+  color: var(--ink, #0f172a);
 }
 
 .mod-admin .admin-main-content tr:hover td {
-  background: #f8fafc;
+  background: var(--hover-bg, #f8fafc);
 }
 
 .mod-admin .admin-main-content :is( .dashboard-calendar-header, .dashboard-activity-header, .attendance-calendar-header, .attendance-records-header, .documents-panel-header, .department-detail-header, .module-card-heading ) {

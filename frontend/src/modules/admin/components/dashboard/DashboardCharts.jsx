@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import { ChartCard } from "../EnterpriseKit";
 import { useCompanyTheme } from "../../context/CompanyThemeContext";
+import { useTheme } from "../../../../context/ThemeContext.jsx";
 import {
   buildAttendanceTrendSeries,
   buildDepartmentDistribution,
@@ -55,21 +56,23 @@ export default function DashboardCharts({
   onRetry,
 }) {
   const { adminTheme = "light" } = useCompanyTheme() || {};
+  const { isDark } = useTheme();
   const isClassic = adminTheme === "classic";
-  const gridStroke = isClassic ? "rgba(196, 230, 231, 0.14)" : "#e2e8f0";
-  const axisTickFill = isClassic ? "#9db9bb" : "#64748b";
-  const tooltipStyle = isClassic
+  const useDarkChart = isDark || isClassic;
+  const gridStroke = useDarkChart ? "rgba(148, 163, 184, 0.18)" : "#e2e8f0";
+  const axisTickFill = useDarkChart ? "#cbd5e1" : "#64748b";
+  const tooltipStyle = useDarkChart
     ? {
-        backgroundColor: "#0c232d",
-        border: "1px solid rgba(110, 231, 208, 0.25)",
+        backgroundColor: "#1e293b",
+        border: "1px solid #334155",
         borderRadius: "10px",
-        color: "#ecfbf8",
+        color: "#f8fafc",
         fontSize: "12px",
       }
     : undefined;
-  const primaryBarColor = isClassic ? "#6ee7d0" : CHART_COLORS.navy;
-  const secondaryBarColor = isClassic ? "#9b8cff" : CHART_COLORS.blue;
-  const modeColors = isClassic ? ["#6ee7d0", "#9b8cff", "#5eead4"] : WORK_MODE_COLORS;
+  const primaryBarColor = useDarkChart ? "#14b8a6" : CHART_COLORS.navy;
+  const secondaryBarColor = useDarkChart ? "#38bdf8" : CHART_COLORS.blue;
+  const modeColors = useDarkChart ? ["#14b8a6", "#38bdf8", "#a78bfa"] : WORK_MODE_COLORS;
 
   const attendanceTrend = buildAttendanceTrendSeries(
     data.attendance.data,

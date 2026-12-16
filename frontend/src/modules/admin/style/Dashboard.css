@@ -52,7 +52,7 @@
   border: 0;
   border-bottom: 1px solid var(--line, #e2e8f0);
   border-radius: 0;
-  background: var(--header-bg, var(--card-bg, #ffffff));
+  background: var(--header-bg, #ffffff);
   box-shadow: none;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -282,19 +282,19 @@
   align-items: center;
   gap: 8px;
   padding: 0 8px 0 12px;
-  border: 1px solid var(--line, #cbd5e1);
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
-  background: var(--input-bg, #ffffff);
+  background: var(--header-bg, #ffffff);
   box-shadow: none;
-  color: var(--muted, #475569);
+  color: #475569;
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease;
 }
 
 .mod-admin .topnav-search:focus-within {
-  border-color: var(--accent, #0f766e);
-  background: var(--input-bg, #ffffff);
+  border-color: #0f766e;
+  background: #ffffff;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
 }
 

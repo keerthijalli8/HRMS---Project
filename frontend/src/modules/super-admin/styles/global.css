@@ -981,10 +981,12 @@
   border-radius: 8px;
 }
 
-.mod-superadmin[data-theme="light"] .sidebar-link:hover,
-.mod-superadmin[data-theme="light"] .sidebar-link:focus-visible,
-.mod-superadmin[data-theme="light"] .sidebar-link.active,
-.mod-superadmin[data-theme="light"] .sidebar-link.active:hover {
+.mod-superadmin[data-theme="light"] .sidebar-link:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.mod-superadmin[data-theme="light"] .sidebar-link.active {
   background: #e8f8f2;
   border-color: #b7e4d7;
   color: #0f766e;
@@ -992,10 +994,6 @@
   box-shadow: none;
 }
 
-.mod-superadmin[data-theme="light"] .sidebar-link:hover svg,
-.mod-superadmin[data-theme="light"] .sidebar-link:hover span,
-.mod-superadmin[data-theme="light"] .sidebar-link:focus-visible svg,
-.mod-superadmin[data-theme="light"] .sidebar-link:focus-visible span,
 .mod-superadmin[data-theme="light"] .sidebar-link.active svg,
 .mod-superadmin[data-theme="light"] .sidebar-link.active span {
   color: #0f766e;
@@ -1014,7 +1012,6 @@
 /* =========================================
    SUPER ADMIN DARK THEME
    ========================================= */
-
 .mod-superadmin[data-theme="dark"],
 :root[data-theme="dark"] .mod-superadmin {
   color-scheme: dark;
@@ -1022,6 +1019,8 @@
   --sidebar-bg: #111827;
   --header-bg: #111827;
   --card-bg: #1e293b;
+  --kpi-bg: #1e293b;
+  --widget-bg: #1e293b;
   --surface-bg: #162032;
   --input-bg: #0f172a;
   --border-color: #334155;
@@ -1049,7 +1048,7 @@
   --card-shadow: 0 4px 16px rgba(2, 6, 23, 0.35);
 
   color: var(--ink);
-  background: #0f172a;
+  background: var(--bg);
 }
 
 .mod-superadmin[data-theme="dark"] .app-shell,
@@ -1070,9 +1069,7 @@
   border-bottom: 1px solid #334155;
 }
 
-.mod-superadmin[data-theme="dark"] .topbar-popover,
-.mod-superadmin[data-theme="dark"] .modal-card,
-.mod-superadmin[data-theme="dark"] .drawer-panel {
+.mod-superadmin[data-theme="dark"] :is(.topbar-popover, .modal-card, .drawer-panel) {
   background: #1e293b;
   border-color: #334155;
   color: #f8fafc;
@@ -1120,8 +1117,11 @@
   color: #cbd5e1;
 }
 
-.mod-superadmin[data-theme="dark"] .sidebar-link:hover,
-.mod-superadmin[data-theme="dark"] .sidebar-link:focus-visible,
+.mod-superadmin[data-theme="dark"] .sidebar-link:hover {
+  background: #273549;
+  color: #f8fafc;
+}
+
 .mod-superadmin[data-theme="dark"] .sidebar-link.active,
 .mod-superadmin[data-theme="dark"] .sidebar-link.active:hover {
   background: #134e4a;
@@ -1130,16 +1130,12 @@
   font-weight: 600;
 }
 
-.mod-superadmin[data-theme="dark"] .sidebar-link:hover svg,
-.mod-superadmin[data-theme="dark"] .sidebar-link:hover span,
-.mod-superadmin[data-theme="dark"] .sidebar-link:focus-visible svg,
-.mod-superadmin[data-theme="dark"] .sidebar-link:focus-visible span,
 .mod-superadmin[data-theme="dark"] .sidebar-link.active svg,
 .mod-superadmin[data-theme="dark"] .sidebar-link.active span {
   color: #ffffff;
 }
 
-.mod-superadmin[data-theme="dark"] :is(input, select, textarea) {
+.mod-superadmin[data-theme="dark"] :is(input, select, textarea, select option) {
   background: #0f172a;
   border-color: #334155;
   color: #f8fafc;

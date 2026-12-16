@@ -7,9 +7,16 @@ html.light .mod-manager {
   color: var(--ink);
   font-family: var(--font-body);
   color-scheme: light;
-  background: #ffffff;
+  background: var(--app-bg, #ffffff);
   min-height: 100vh;
   min-height: 100dvh;
+}
+
+:root[data-theme="dark"] .mod-manager,
+html.dark .mod-manager {
+  color: var(--text-primary, #f8fafc);
+  color-scheme: dark;
+  background: var(--app-bg, #0f172a);
 }
 
 :root[data-theme="light"] .mod-manager .mgr-sidebar,

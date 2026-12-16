@@ -632,6 +632,20 @@ export function SystemSettingsPage() {
         }
       />
 
+      {/* APPEARANCE & THEME */}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[var(--radius)] border border-line bg-[var(--surface)]">
+        <div>
+          <h3 className="text-[13.5px] font-semibold text-ink">
+            Appearance &amp; Theme ({theme === 'light' ? 'Light' : 'Dark'})
+          </h3>
+          <p className="text-[12px] text-muted mt-0.5">
+            Switch between Dark and Light modes across all HRMS dashboards.
+          </p>
+        </div>
+        <ThemeToggleButton />
+      </div>
+
       {/* CATEGORY CARDS */}
 
       <CategoryCardsBar

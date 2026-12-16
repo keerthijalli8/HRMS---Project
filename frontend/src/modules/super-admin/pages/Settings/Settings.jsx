@@ -830,6 +830,15 @@ export default function Settings() {
 
   return (
     <div className="st-page">
+      <div className="st-heading" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
+        <div>
+          <p>
+            Manage platform configuration, profile settings and security.
+          </p>
+        </div>
+        <ThemeToggleButton />
+      </div>
+
       <div className="st-tabs">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
