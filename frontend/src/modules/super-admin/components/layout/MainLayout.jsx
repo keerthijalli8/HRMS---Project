@@ -73,11 +73,10 @@ export default function MainLayout() {
     setActivePage(pageNames[path] || "Dashboard");
   };
 
-  useTheme();
-  const initialTheme = "light";
+  const { theme } = useTheme();
 
   return (
-    <div className="mod-superadmin" data-theme={initialTheme}>
+    <div className="mod-superadmin" data-theme={theme || "light"}>
       <div className="app-shell">
       <div
         className={`mobile-sidebar-overlay ${

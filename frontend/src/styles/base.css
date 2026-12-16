@@ -589,10 +589,33 @@ input[type="password"]::-ms-clear {
   .mod-it,
   .mod-admin,
   .mod-superadmin
-) :is(.glass-card, .kpi-tile, .it-card, .admin-card, .sa-card) {
-  background-color: var(--card-bg);
-  border-color: var(--border-color);
-  color: var(--text-primary);
+) :is(.glass-card, .kpi-tile, .kpi-card, .stat-card, .summary-card, .overview-card, .overview-kpi-card, .it-card, .admin-card, .sa-card, .att-card, [class*="kpi-card"], [class*="stat-card"], [class*="summary-card"]) {
+  background-color: var(--kpi-bg, #1e293b);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+  box-shadow: var(--card-shadow, 0 4px 16px rgba(2, 6, 23, 0.35));
+}
+
+/* Ensure React Portals (Modals, Drawers, Popovers outside .mod-*) also respect Dark Mode */
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.bg-white, .bg-\[\#ffffff\]) {
+  background-color: var(--card-bg, #1e293b) !important;
+  color: var(--text-primary, #f8fafc);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-\[\#f8fafc\]) {
+  background-color: var(--surface-bg, #162032) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.border-slate-200, .border-slate-300, .border-gray-200) {
+  border-color: var(--border-color, #334155) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.text-slate-900, .text-slate-800, .text-gray-900) {
+  color: var(--text-primary, #f8fafc) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.text-slate-700, .text-slate-600, .text-slate-500) {
+  color: var(--text-secondary, #cbd5e1) !important;
 }
 
 :is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
@@ -661,4 +684,118 @@ input[type="password"]::-ms-clear {
   background-color: var(--card-bg) !important;
   border-color: var(--border-color) !important;
   color: var(--text-primary) !important;
+}
+
+/* Standardized Sidebar Hover, Focus & Active Menu Styling (Light & Dark Modes across all 7 dashboards) */
+:is(:root[data-theme="light"], html.light, [data-theme="light"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(
+  nav a:hover,
+  nav a:focus-visible,
+  nav button:hover,
+  nav button:focus-visible,
+  .is-active,
+  .is-active:hover,
+  a.active,
+  a.active:hover,
+  a[aria-current="page"],
+  a[aria-current="page"]:hover,
+  [class*="bg-[#f0fdfa]"],
+  [class*="bg-[#e8f8f2]"]
+) {
+  background-color: #e8f8f2 !important;
+  color: #0f766e !important;
+  border-color: #b7e4d7 !important;
+  font-weight: 600 !important;
+}
+
+:is(:root[data-theme="light"], html.light, [data-theme="light"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(
+  nav a:hover,
+  nav a:focus-visible,
+  nav button:hover,
+  nav button:focus-visible,
+  .is-active,
+  .is-active:hover,
+  a.active,
+  a.active:hover,
+  a[aria-current="page"],
+  a[aria-current="page"]:hover,
+  [class*="bg-[#f0fdfa]"],
+  [class*="bg-[#e8f8f2]"]
+) :is(svg, span) {
+  color: #0f766e !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(nav a, nav button) {
+  color: #cbd5e1;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(
+  nav a:hover,
+  nav a:focus-visible,
+  nav button:hover,
+  nav button:focus-visible,
+  .is-active,
+  .is-active:hover,
+  a.active,
+  a.active:hover,
+  a[aria-current="page"],
+  a[aria-current="page"]:hover,
+  [class*="bg-[#f0fdfa]"],
+  [class*="bg-[#e8f8f2]"]
+) {
+  background-color: #134e4a !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+  font-weight: 600 !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(
+  nav a:hover,
+  nav a:focus-visible,
+  nav button:hover,
+  nav button:focus-visible,
+  .is-active,
+  .is-active:hover,
+  a.active,
+  a.active:hover,
+  a[aria-current="page"],
+  a[aria-current="page"]:hover,
+  [class*="bg-[#f0fdfa]"],
+  [class*="bg-[#e8f8f2]"]
+) :is(svg, span) {
+  color: #ffffff !important;
 }

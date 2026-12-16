@@ -357,7 +357,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
         const canvas = await html2canvas(pageEl, {
           scale: 2,
           useCORS: true,
-          backgroundColor: '#ffffff',
+          backgroundColor: 'var(--card-bg, #ffffff)',
         });
 
         const imgData = canvas.toDataURL('image/png');
@@ -677,7 +677,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}
@@ -783,7 +783,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}
@@ -869,7 +869,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}

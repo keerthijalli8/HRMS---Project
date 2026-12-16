@@ -205,35 +205,35 @@ html.light .mod-admin {
 .mod-admin .admin-main-content .dashboard-recent-activity,
 .mod-admin .admin-main-content .attendance-overview-kpi,
 .mod-admin .admin-main-content .kpi-records-header {
-  background: #ffffff;
-  background-color: #ffffff;
-  border-color: #e2e8f0;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  color: #0f172a;
+  background: var(--card-bg, #ffffff);
+  background-color: var(--card-bg, #ffffff);
+  border-color: var(--line, #e2e8f0);
+  box-shadow: var(--card-shadow, 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04));
+  color: var(--ink, #0f172a);
 }
 
 .mod-admin .admin-main-content :is(input, select, textarea) {
-  background-color: #ffffff;
-  color: #0f172a;
-  border-color: #cbd5e1;
+  background-color: var(--input-bg, #ffffff);
+  color: var(--ink, #0f172a);
+  border-color: var(--line, #cbd5e1);
 }
 
 .mod-admin .admin-main-content :is(input, select, textarea)::placeholder {
-  color: #64748b;
+  color: var(--muted, #64748b);
 }
 
 .mod-admin .admin-main-content select option {
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--card-bg, #ffffff);
+  color: var(--ink, #0f172a);
 }
 
 .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page, .reports-page, .announcement-page, .hr-config-page, .hr-config-records-page, .kpi-records-route) :is(h1, h2, h3, h4, strong, b, td, dd, label, .employee-name, .attendance-employee-name, .payroll-employee b, .org-person-main strong),
 .mod-admin .admin-main-content :is(.dashboard-page, .attendance-page, .employees-page, .departments-page, .documents-page, .leaves-page, .payroll-page, .settings-page, .module-page, .reports-page, .announcement-page, .hr-config-page, .hr-config-records-page, .kpi-records-route) span:not(button span):not(.topnav-avatar):not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="status"]):not([class*="icon"]):not(.employee-id):not(.employee-salary):not(.ent-badge) {
-  color: #0f172a;
+  color: var(--ink, #0f172a);
 }
 
 .mod-admin .admin-main-content :is(p, th, small, dt) {
-  color: #475569;
+  color: var(--muted, #475569);
 }
 
 .mod-admin .admin-main-content :is(.employee-id, .employee-workmode-badge.office, .status-on-leave) {

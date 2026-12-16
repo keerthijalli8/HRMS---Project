@@ -39,6 +39,8 @@ html.light,
   --sidebar-bg: #ffffff;
   --header-bg: #ffffff;
   --card-bg: #ffffff;
+  --kpi-bg: #ffffff;
+  --widget-bg: #ffffff;
   --surface-bg: #f8fafc;
   --input-bg: #ffffff;
   --border-color: #e2e8f0;
@@ -95,6 +97,8 @@ html.dark,
   --sidebar-bg: #111827;
   --header-bg: #111827;
   --card-bg: #1e293b;
+  --kpi-bg: #1e293b;
+  --widget-bg: #1e293b;
   --surface-bg: #162032;
   --input-bg: #0f172a;
   --border-color: #334155;

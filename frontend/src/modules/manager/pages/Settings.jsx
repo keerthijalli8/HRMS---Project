@@ -1046,19 +1046,6 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
                     />
                   </div>
                 </div>
-
-                {/* Theme Switcher Row */}
-                <div className="p-4 rounded-xl bg-surface/40 border border-line flex items-center justify-between gap-3">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-display font-bold text-[13.5px] text-ink">
-                      Theme
-                    </span>
-                    <span className="text-[12px] text-muted">
-                      Switch between Dark and Light modes across all HRMS dashboards
-                    </span>
-                  </div>
-                  <ThemeToggleButton />
-                </div>
               </div>
             )}
 

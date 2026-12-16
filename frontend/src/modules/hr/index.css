@@ -168,35 +168,34 @@
   outline-offset: 2px;
 }
 
-/* ================= ENTERPRISE LIGHT FORMS & INPUTS ================= */
+/* ================= ENTERPRISE FORMS & INPUTS ================= */
 .mod-hr select {
-  color-scheme: light !important;
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border: 1px solid #cbd5e1 !important;
+  background-color: var(--input-bg, #ffffff);
+  color: var(--ink, #0f172a);
+  border: 1px solid var(--line, #cbd5e1);
 }
 
 .mod-hr select option,
 .mod-hr select optgroup {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
+  background-color: var(--card-bg, #ffffff);
+  color: var(--ink, #0f172a);
 }
 
 .mod-hr select option:checked {
-  background-color: #e8f8f2 !important;
-  color: #0f766e !important;
+  background-color: var(--accent-soft, #e8f8f2);
+  color: var(--accent, #0f766e);
   font-weight: 600;
 }
 
 .mod-hr select option:hover,
 .mod-hr select option:focus {
-  background-color: #e8f8f2 !important;
-  color: #0f766e !important;
+  background-color: var(--accent-soft, #e8f8f2);
+  color: var(--accent, #0f766e);
 }
 
 .mod-hr select option:disabled {
-  color: #94a3b8 !important;
-  background-color: #f8fafc !important;
+  color: var(--muted, #94a3b8);
+  background-color: var(--surface2, #f8fafc);
 }
 
 .mod-hr input[type="date"],
@@ -204,9 +203,8 @@
 .mod-hr input[type="datetime-local"],
 .mod-hr input[type="month"],
 .mod-hr input[type="week"] {
-  color-scheme: light !important;
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--input-bg, #ffffff);
+  color: var(--ink, #0f172a);
 }
 
 .mod-hr ::-webkit-calendar-picker-indicator {
@@ -216,11 +214,11 @@
 
 .mod-hr datalist,
 .mod-hr datalist option {
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--card-bg, #ffffff);
+  color: var(--ink, #0f172a);
 }
 
-/* Harmonize legacy dark hex backgrounds inside HR content area into crisp white cards */
+/* Harmonize legacy dark hex backgrounds inside HR content area into theme surfaces */
 .mod-hr :is(
   [class*="bg-[#06141c]"],
   [class*="bg-[#061720]"],
@@ -236,9 +234,9 @@
   [class*="bg-[#132934]"],
   [class*="bg-[#142d3a]"]
 ):not(.hr-sidebar-keep-dark) {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #e2e8f0 !important;
+  background-color: var(--card-bg, #ffffff);
+  color: var(--ink, #0f172a);
+  border-color: var(--line, #e2e8f0);
 }
 
 .mod-hr :is(
@@ -375,18 +373,18 @@
 .mod-hr .att-card {
   border-radius: 12px;
   padding: 16px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--card-bg, #ffffff);
   transition: border-color 0.2s;
 }
-.mod-hr .att-card:hover { border-color: #b7e4d7; }
-.mod-hr .att-card.is-live { border-color: #0f766e; background: #ffffff; }
-.mod-hr .att-card.is-break { border-color: #fde68a; background: #fffbeb; }
-.mod-hr .att-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #e8f8f2; color: #0f766e; }
-.mod-hr .att-card.is-break .att-icon { background: #fef3c7; color: #d97706; }
-.mod-hr .att-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 600; }
-.mod-hr .att-value { font-family: var(--font-primary); font-weight: 700; font-size: 1.4rem; line-height: 1.2; color: #0f172a; font-variant-numeric: lining-nums tabular-nums; }
-.mod-hr .att-sub { font-size: 12px; color: #64748b; }
+.mod-hr .att-card:hover { border-color: var(--accent, #b7e4d7); }
+.mod-hr .att-card.is-live { border-color: var(--accent, #0f766e); background: var(--card-bg, #ffffff); }
+.mod-hr .att-card.is-break { border-color: #fde68a; background: rgba(251, 191, 36, 0.12); }
+.mod-hr .att-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft, #e8f8f2); color: var(--accent, #0f766e); }
+.mod-hr .att-card.is-break .att-icon { background: rgba(251, 191, 36, 0.18); color: #d97706; }
+.mod-hr .att-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #64748b); font-weight: 600; }
+.mod-hr .att-value { font-family: var(--font-primary); font-weight: 700; font-size: 1.4rem; line-height: 1.2; color: var(--ink, #0f172a); font-variant-numeric: lining-nums tabular-nums; }
+.mod-hr .att-sub { font-size: 12px; color: var(--muted, #64748b); }
 .mod-hr .att-btn {
   flex: 1;
   height: 48px;
@@ -427,8 +425,8 @@
   max-width: 100%;
 }
 .mod-hr .hr-admin-page .hr-admin-modal {
-  background: #ffffff !important;
-  color: #0f172a !important;
+  background: var(--card-bg, #ffffff);
+  color: var(--ink, #0f172a);
 }
 .mod-hr .hr-admin-page .hr-admin-kpi,
 .mod-hr .hr-admin-page .kpi-card {
@@ -454,9 +452,9 @@
   outline-offset: 2px;
 }
 .mod-hr .hr-admin-page .hr-admin-kpi[aria-pressed="true"] {
-  border-color: #0f766e;
-  background: #ffffff;
-  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.16);
+  border-color: var(--accent, #0f766e);
+  background: var(--card-bg, #ffffff);
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.22);
 }
 .mod-hr .hr-admin-page .hr-admin-category {
   display: flex;

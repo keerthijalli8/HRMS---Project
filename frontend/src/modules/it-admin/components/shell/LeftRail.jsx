@@ -453,8 +453,8 @@ export function LeftRail({
       <aside
         aria-label="IT Administration Navigation Sidebar"
         style={{
-          backgroundColor: '#ffffff',
-          borderColor: '#e2e8f0',
+          backgroundColor: 'var(--sidebar-bg, #ffffff)',
+          borderColor: 'var(--border-color, #e2e8f0)',
           padding: '8px 10px 16px',
         }}
         className="hidden md:flex shrink-0 flex-col md:w-[64px] lg:w-[var(--rail,248px)] sticky top-0 z-40 h-[100dvh] max-h-[100dvh] min-w-0 max-w-full overflow-hidden scrollbar-none lg:min-w-[248px] border-r border-slate-200 bg-white text-slate-700"
@@ -476,8 +476,8 @@ export function LeftRail({
             aria-modal="true"
             aria-label="Mobile IT Administration Navigation"
             style={{
-              backgroundColor: '#ffffff',
-              borderColor: '#e2e8f0',
+              backgroundColor: 'var(--sidebar-bg, #ffffff)',
+              borderColor: 'var(--border-color, #e2e8f0)',
               padding: '10px 12px 16px',
             }}
             className="relative z-10 w-[82%] max-w-[300px] h-[100dvh] flex flex-col border-r border-slate-200 bg-white shadow-2xl overflow-hidden text-slate-700 select-none"

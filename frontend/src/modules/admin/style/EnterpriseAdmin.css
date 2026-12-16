@@ -32,15 +32,15 @@
 }
 
 .mod-admin .ent-btn-secondary {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  color: #0f172a;
+  background: var(--card-bg, #ffffff);
+  border-color: var(--line, #cbd5e1);
+  color: var(--ink, #0f172a);
 }
 
 .mod-admin .ent-btn-secondary:not(:disabled):hover {
-  background: #f0fdfa;
-  border-color: #b7e4d7;
-  color: #0f766e;
+  background: var(--accent-soft, #f0fdfa);
+  border-color: var(--accent, #0f766e);
+  color: var(--accent, #0f766e);
 }
 
 .mod-admin .ent-btn-danger {
@@ -64,10 +64,10 @@
   min-height: 52px;
   padding: 12px 18px;
   margin-bottom: 16px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--card-bg, #ffffff);
+  border: 1px solid var(--line, #e2e8f0);
   border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--card-shadow, 0 1px 2px rgba(15, 23, 42, 0.04));
 }
 
 .mod-admin .ent-eyebrow {

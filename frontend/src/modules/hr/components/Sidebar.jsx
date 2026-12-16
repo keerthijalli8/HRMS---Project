@@ -438,7 +438,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
       {/* Desktop (>=1024px) & Tablet (768-1023px) White Enterprise Sidebar */}
       <aside
         aria-label="HR Navigation Sidebar"
-        style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
+        style={{ backgroundColor: 'var(--sidebar-bg, #ffffff)', borderColor: 'var(--border-color, #e2e8f0)' }}
         className="hr-sidebar-clean hidden md:flex md:w-[72px] lg:w-[var(--rail,258px)] shrink-0 md:sticky md:top-0 md:h-[100dvh] flex-col border-r z-20 overflow-hidden select-none text-slate-900"
       >
         <div
@@ -477,7 +477,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
             role="dialog"
             aria-modal="true"
             aria-label="Mobile Navigation"
-            style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
+            style={{ backgroundColor: 'var(--sidebar-bg, #ffffff)', borderColor: 'var(--border-color, #e2e8f0)' }}
             className="hr-sidebar-clean relative z-10 w-[82%] max-w-[310px] h-[100dvh] flex flex-col justify-between border-r shadow-2xl overflow-hidden text-slate-900"
           >
             <div style={{ borderColor: '#e2e8f0' }} className="h-16 flex items-center justify-between border-b shrink-0 px-4">

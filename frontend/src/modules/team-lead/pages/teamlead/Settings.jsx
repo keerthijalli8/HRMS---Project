@@ -2147,7 +2147,7 @@ const AccountSettings = ({
 
                   </div>
 
-                  <AppearanceSettings onSaved={(_saved, msg) => showToast?.(msg)} />
+                  <AppearanceSettings onSaved={(_saved, msg) => triggerToast?.(msg)} />
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
 
