@@ -8,6 +8,7 @@ export const SUPERADMIN_PAGE_NAMES = {
   '/super-admin/dashboard': 'Overview',
   '/super-admin/tenants': 'Tenant Management',
   '/super-admin/organizations': 'Organization Details',
+  '/super-admin/licenses': 'License Management',
   '/super-admin/subscriptions': 'Subscription Details',
   '/super-admin/plans': 'Plan Management',
   '/super-admin/billing': 'Billing',

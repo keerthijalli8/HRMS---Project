@@ -14,6 +14,7 @@ from app.routers.v1.health import router as health_router
 from app.routers.v1.holidays import router as holidays_router
 from app.routers.v1.it_assets import router as it_assets_router
 from app.routers.v1.leaves import router as leaves_router
+from app.routers.v1.licensing import router as licensing_router
 from app.routers.v1.notifications import router as notifications_router
 from app.routers.v1.organization import router as organization_router
 from app.routers.v1.payroll import router as payroll_router
@@ -49,6 +50,7 @@ router.include_router(documents_onboarding_router)
 router.include_router(it_assets_router)
 router.include_router(billing_router)
 router.include_router(platform_router)
+router.include_router(licensing_router)
 router.include_router(admin_ops_router)
 router.include_router(workspace_router)
 router.include_router(sync_router)

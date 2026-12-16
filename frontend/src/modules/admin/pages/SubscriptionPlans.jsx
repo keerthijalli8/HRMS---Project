@@ -1,554 +1,514 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  ArrowUpRight,
   Check,
-  CheckCircle2,
-  CircleAlert,
   CreditCard,
+  Download,
+  History,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { apiClient, getStoredToken } from "../../../api/index.js";
-import { getOrganizationAdminTenant } from "./OrganizationAdmin";
-import {
-  PLAN_CATALOG_UPDATED_EVENT,
-  PLAN_STORAGE_KEY,
-  readPlanRecords,
-} from "../../super-admin/utils/planCatalog";
-import { PLAN_DASHBOARDS } from "../../super-admin/utils/planModuleInventory";
-import {
-  TENANT_STORAGE_KEY,
-} from "../../super-admin/utils/licenseKeys";
-import {
-  createPendingSubscriptionRecord,
-  readSubscriptionRecords,
-  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
-  SUBSCRIPTION_STORAGE_KEY,
-} from "../../super-admin/utils/subscriptionRecords";
-import "../style/SubscriptionFlow.css";
-
-const ORGANIZATION_STORAGE_KEY = "hrms-organization-admin";
-const ACTIVE_TENANT_STORAGE_KEY = "hrms-active-tenant-id";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 
 const formatCurrency = (amount) =>
-  `₹${Number(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  `₹${Number(amount || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-const getConfiguredPrice = (plan, period) => {
-  const value = period === "Yearly" ? plan?.annualPrice : plan?.price;
-  return value !== null && value !== undefined && value !== "" &&
-    Number.isFinite(Number(value)) && Number(value) >= 0
-    ? Number(value)
-    : NaN;
-};
-
-const isAvailablePlan = (plan) =>
-  String(plan?.status || "").trim().toLowerCase() === "active" &&
-  plan.archived !== true &&
-  plan.isArchived !== true &&
-  !plan.archivedAt;
-
-const readCurrentTenant = () => getOrganizationAdminTenant();
-
-const readStoredSubscriptions = () => {
-  try {
-    return { records: readSubscriptionRecords(), error: "" };
-  } catch (error) {
-    console.error("Unable to load subscription records.", error);
-    return { records: [], error: "Saved subscription information could not be loaded." };
-  }
-};
-
-const getPlanFeatures = (plan) => [
-  ...(Array.isArray(plan.features)
-    ? plan.features.map((feature) =>
-        typeof feature === "string" ? feature : feature?.name
-      )
-    : []),
-  ...(Array.isArray(plan.customFeatures)
-    ? plan.customFeatures
-        .filter((feature) => feature && feature.enabled !== false)
-        .map((feature) => feature.name)
-    : []),
-].filter((feature, index, features) => feature && features.indexOf(feature) === index);
-
-const getEmployeeLimit = (plan) => {
-  const limitKeys = ["employeeLimit", "maxEmployees", "employeesLimit", "maxEmployeeCount"];
-  const key = limitKeys.find((field) => plan[field] !== undefined && plan[field] !== null && plan[field] !== "");
-  return key ? plan[key] : null;
-};
-
-const getDashboardSubmodules = (plan, dashboardId) => {
-  const configured = plan.dashboardSubmodules?.[dashboardId] || plan.submodules?.[dashboardId];
-  const values = Array.isArray(configured)
-    ? configured
-    : configured && typeof configured === "object"
-      ? Object.values(configured).flatMap((items) => Array.isArray(items) ? items : [])
-      : [];
-  return values.map((item) => typeof item === "string" ? item : item?.name).filter(Boolean);
-};
-
-const getSubscriptionPaymentLabel = (record) =>
-  record.payment === "Paid" || record.paymentVerification
-    ? "Payment Verified"
-    : record.payment || "Pending";
-
-const getRecordDate = (record) =>
-  record.startDate || record.history?.[0]?.date || "";
+const getPlanFeatures = (plan) =>
+  [
+    ...(Array.isArray(plan?.features)
+      ? plan.features.map((f) => (typeof f === "string" ? f : f?.name))
+      : []),
+    ...(Array.isArray(plan?.customFeatures)
+      ? plan.customFeatures.filter((f) => f && f.enabled !== false).map((f) => f.name)
+      : []),
+  ].filter((item, idx, arr) => item && arr.indexOf(item) === idx);
 
 export default function SubscriptionPlans() {
   const navigate = useNavigate();
-  const [plans, setPlans] = useState(readPlanRecords);
-  const [tenant, setTenant] = useState(readCurrentTenant);
-  const [subscriptionState, setSubscriptionState] = useState(readStoredSubscriptions);
-  const [selectedPlanId, setSelectedPlanId] = useState("");
   const [billingPeriod, setBillingPeriod] = useState("Monthly");
-  const [employeeCount, setEmployeeCount] = useState("");
-  const [reviewing, setReviewing] = useState(false);
+  const [plans, setPlans] = useState([]);
+  const [currentSub, setCurrentSub] = useState(null);
+  const [subHistory, setSubHistory] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [successRecord, setSuccessRecord] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const submitLock = useRef(false);
+  const [showSubModal, setShowSubModal] = useState(false);
+  const [showPaymentHistory, setShowPaymentHistory] = useState(false);
 
-  const availablePlans = useMemo(() => plans.filter(isAvailablePlan), [plans]);
-  const selectedPlan = availablePlans.find((plan) => String(plan.id) === String(selectedPlanId)) || null;
-  const rate = getConfiguredPrice(selectedPlan, billingPeriod);
-  const parsedEmployeeCount = Number(employeeCount);
-  const validEmployeeCount = Number.isInteger(parsedEmployeeCount) && parsedEmployeeCount > 0;
-  const employeeLimit = selectedPlan ? getEmployeeLimit(selectedPlan) : null;
-  const validRate = Number.isFinite(rate) && rate >= 0;
-  const total = validEmployeeCount && validRate ? parsedEmployeeCount * rate : null;
-  const currentSubscriptions = useMemo(() => {
-    if (!tenant) return [];
-    return subscriptionState.records
-      .filter((record) => record.tenantId === tenant.id || record.orgId === tenant.id)
-      .sort((left, right) => getRecordDate(right).localeCompare(getRecordDate(left)));
-  }, [subscriptionState.records, tenant]);
-
-  useEffect(() => {
-    const refresh = () => {
-      setPlans(readPlanRecords());
-      setTenant(readCurrentTenant());
-      setSubscriptionState(readStoredSubscriptions());
-    };
-    const refreshPlans = () => setPlans(readPlanRecords());
-    const refreshSubscriptions = () => setSubscriptionState(readStoredSubscriptions());
-    const onStorage = (event) => {
-      if (!event.key || [
-        PLAN_STORAGE_KEY,
-        SUBSCRIPTION_STORAGE_KEY,
-        TENANT_STORAGE_KEY,
-        ORGANIZATION_STORAGE_KEY,
-        ACTIVE_TENANT_STORAGE_KEY,
-      ].includes(event.key)) refresh();
-    };
-
-    window.addEventListener(PLAN_CATALOG_UPDATED_EVENT, refreshPlans);
-    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-    window.addEventListener("hrms:tenant-updated", refresh);
-    window.addEventListener("storage", onStorage);
-
-    const token = getStoredToken();
-    let active = true;
-    if (token && !token.startsWith("hrms-test-only:")) {
-      apiClient
-        .get("/v1/platform/plans")
-        .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-          localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(res.data));
-          setPlans(readPlanRecords());
-        })
-        .catch(() => {});
-    }
-
-    return () => {
-      active = false;
-      window.removeEventListener(PLAN_CATALOG_UPDATED_EVENT, refreshPlans);
-      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-      window.removeEventListener("hrms:tenant-updated", refresh);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
-
-  const openPlan = (plan) => {
-    setSelectedPlanId(String(plan.id));
-    setBillingPeriod("Monthly");
-    setEmployeeCount("");
-    setReviewing(false);
-    setError("");
-    setSuccessRecord(null);
-  };
-
-  const reviewSelection = (event) => {
-    event.preventDefault();
-    setError("");
-    if (!selectedPlan || !isAvailablePlan(selectedPlan)) {
-      setError("This plan is no longer available. Choose an active plan.");
+  const loadData = useCallback(async () => {
+    if (!hasBackendSession()) {
+      setLoading(false);
       return;
     }
-    if (!validEmployeeCount) {
-      setError("Enter a positive whole number of employees.");
-      return;
-    }
-    if (employeeLimit !== null && Number.isFinite(Number(employeeLimit)) &&
-        parsedEmployeeCount > Number(employeeLimit)) {
-      setError(`This plan supports up to ${Number(employeeLimit).toLocaleString("en-IN")} employees.`);
-      return;
-    }
-    if (!validRate) {
-      setError(`A valid ${billingPeriod.toLowerCase()} per-employee price is not configured for this plan.`);
-      return;
-    }
-    if (!tenant) {
-      setError("This Admin account is not linked to a saved organization. Complete the existing company license flow first.");
-      return;
-    }
-    setReviewing(true);
-  };
-
-  const confirmSelection = async () => {
-    if (submitLock.current) return;
-    submitLock.current = true;
-    setIsSubmitting(true);
+    setLoading(true);
     setError("");
     try {
-      const currentPlan = readPlanRecords().find(
-        (plan) => String(plan.id) === String(selectedPlanId)
-      );
-      const currentTenant = readCurrentTenant();
-      if (!currentPlan || !isAvailablePlan(currentPlan)) {
-        throw new Error("This plan is no longer available. Choose an active plan.");
-      }
-      if (!currentTenant) {
-        throw new Error("This Admin account is not linked to a saved organization.");
-      }
-      if (!Number.isInteger(parsedEmployeeCount) || parsedEmployeeCount < 1) {
-        throw new Error("Enter a positive whole number of employees.");
-      }
-      const currentRate = getConfiguredPrice(currentPlan, billingPeriod);
-      if (!Number.isFinite(currentRate)) {
-        throw new Error(`A valid ${billingPeriod.toLowerCase()} per-employee price is not configured for this plan.`);
-      }
-      const currentLimit = getEmployeeLimit(currentPlan);
-      if (currentLimit !== null && Number.isFinite(Number(currentLimit)) &&
-          parsedEmployeeCount > Number(currentLimit)) {
-        throw new Error(`This plan supports up to ${Number(currentLimit).toLocaleString("en-IN")} employees.`);
-      }
-
-      const sourceRequestId = `admin-selection:${currentTenant.id}:${String(currentPlan.id)}:${Date.now()}`;
-      const record = createPendingSubscriptionRecord({
-        tenantId: currentTenant.id,
-        planId: currentPlan.id,
-        planName: currentPlan.name,
-        billing: billingPeriod === "Yearly" ? "Annual" : "Monthly",
-        employeeCount: parsedEmployeeCount,
-        sourceRequestId,
-      });
-      const token = getStoredToken();
-      if (token && !token.startsWith("hrms-test-only:")) {
-        await apiClient.post("/v1/platform/subscription-requests", {
-          company: currentTenant.name || "Organization",
-          contactPerson: currentTenant.contact || "Admin",
-          email: currentTenant.email || "admin@technomold.com",
-          phone: currentTenant.phone || "0000000000",
-          address: currentTenant.address || "India",
-          employees: parsedEmployeeCount,
-          plan: currentPlan.name,
-          billing: billingPeriod === "Yearly" ? "Annual" : "Monthly",
-          perEmployeeRate: currentRate,
-          amount: parsedEmployeeCount * currentRate,
-          licenseKey: currentTenant.licenseKey || null,
-          licenseTenantId: currentTenant.id || null,
-        }).catch(() => {});
-      }
-      setTenant(currentTenant);
-      setSubscriptionState(readStoredSubscriptions());
-      setSuccessRecord(record);
-      setReviewing(false);
-    } catch (submissionError) {
-      console.error("Unable to confirm the subscription selection.", submissionError);
-      setError(submissionError.message || "Unable to save the subscription selection.");
+      const [planRes, currentRes, historyRes, payRes] = await Promise.all([
+        apiClient.get("/v1/admin/subscription-plans"),
+        apiClient.get("/v1/admin/subscriptions/current"),
+        apiClient.get("/v1/admin/subscriptions/history"),
+        apiClient.get("/v1/admin/payments/history"),
+      ]);
+      setPlans(Array.isArray(planRes?.data) ? planRes.data : []);
+      setCurrentSub(currentRes?.hasActiveSubscription ? currentRes.data : null);
+      setSubHistory(Array.isArray(historyRes?.data) ? historyRes.data : []);
+      setPayments(Array.isArray(payRes?.data) ? payRes.data : []);
+    } catch (err) {
+      setError(err?.message || "Failed to load subscription plans.");
     } finally {
-      submitLock.current = false;
-      setIsSubmitting(false);
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+    const unsub = subscribeLiveSync(["platform", "billing", "organization", "all"], () => {
+      loadData();
+    });
+    return () => {
+      if (typeof unsub === "function") unsub();
+    };
+  }, [loadData]);
+
+  const handleDownloadInvoice = async (invoiceId) => {
+    if (!invoiceId) return;
+    try {
+      const res = await apiClient.get(`/v1/admin/invoices/${encodeURIComponent(invoiceId)}`);
+      const inv = res?.data;
+      if (!inv) return;
+      const receiptText = [
+        "TECHNOMOLD HRMS - SUBSCRIPTION INVOICE",
+        "========================================",
+        `Invoice ID      : ${inv.id}`,
+        `Company         : ${inv.company}`,
+        `Plan            : ${inv.plan} (${inv.billingCycle})`,
+        `Subscription ID : ${inv.subscriptionId || "-"}`,
+        `License ID      : ${inv.licenseId || "-"}`,
+        `Invoice Date    : ${inv.invoiceDate}`,
+        `Subtotal        : ${formatCurrency(inv.amount)}`,
+        `Tax (GST)       : ${formatCurrency(inv.tax)}`,
+        `Total Paid      : ${formatCurrency(inv.paidAmount)}`,
+        `Status          : ${inv.status}`,
+        `Payment Method  : ${inv.paymentMethod || "-"}`,
+        "========================================",
+      ].join("\n");
+      const blob = new Blob([receiptText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${inv.id}.txt`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err?.message || "Unable to download invoice.");
     }
   };
 
+  const activePlanId = currentSub?.planId;
+  const upgradePlans = useMemo(
+    () => plans.filter((p) => !activePlanId || p.id !== activePlanId),
+    [plans, activePlanId]
+  );
+
   return (
-    <main className="module-page subscription-flow-page">
-      <header className="flow-page-heading">
+    <div className="p-4 md:p-6 space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1>Subscription Plans</h1>
+          <h1 className="text-xl font-bold m-0" style={{ color: "var(--text-primary)" }}>
+            Subscription &amp; Plans
+          </h1>
         </div>
-        <span className="flow-heading-icon"><CreditCard size={22} /></span>
-      </header>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPaymentHistory((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--card-bg)",
+              borderColor: "var(--border-color)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <History size={14} />
+            Payment History ({payments.length})
+          </button>
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--card-bg)",
+              borderColor: "var(--border-color)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <RefreshCw size={14} />
+            Refresh
+          </button>
+        </div>
+      </div>
 
-      {tenant && (
-        <section className="subscription-org-context" aria-label="Organization">
-          <strong>{tenant.name}</strong>
-          <span>Plan selection is saved as pending until payment is verified.</span>
-        </section>
+      {error && (
+        <div
+          className="rounded-xl border px-4 py-3 text-xs font-medium"
+          style={{
+            backgroundColor: "rgba(220, 38, 38, 0.1)",
+            borderColor: "var(--bad, #dc2626)",
+            color: "var(--bad, #dc2626)",
+          }}
+        >
+          {error}
+        </div>
       )}
 
-      {subscriptionState.error && (
-        <div className="subscription-plan-alert" role="alert">
-          <CircleAlert size={16} /> {subscriptionState.error}
-        </div>
-      )}
-
-      {!!currentSubscriptions.length && (
-        <section className="subscription-records-panel">
-          <div className="subscription-records-heading">
-            <div>
-              <h2>Organization Subscription</h2>
-              <p>Saved subscription records retain their selected price and dashboard configuration.</p>
+      {/* Active Subscription Dashboard */}
+      {currentSub && (
+        <div
+          className="rounded-2xl border p-5 space-y-4"
+          style={{
+            backgroundColor: "var(--card-bg)",
+            borderColor: "var(--border-color)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={18} style={{ color: "var(--accent-color)" }} />
+              <div>
+                <h2 className="text-base font-bold m-0" style={{ color: "var(--text-primary)" }}>
+                  Active Subscription — {currentSub.planName}
+                </h2>
+                <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Subscription ID: {currentSub.id} · License: {currentSub.licenseId} ({currentSub.maskedLicenseKey})
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="subscription-record-list">
-            {currentSubscriptions.map((record) => (
-              <article className="subscription-record-row" key={record.id}>
-                <div>
-                  <strong>{record.plan || "Plan unavailable"}</strong>
-                  <span>{record.employeeCount} employees · {record.billing === "Annual" ? "Yearly" : record.billing}</span>
-                </div>
-                <div className="subscription-record-amount">
-                  <strong>{formatCurrency(Number(record.amount) || 0)}</strong>
-                  <span>{formatCurrency(Number(record.perEmployeeRate) || 0)} / employee</span>
-                </div>
-                <div className="subscription-record-status">
-                  <span className={`subscription-state-badge ${record.status === "Active" ? "is-active" : "is-pending"}`}>
-                    {record.status || "Pending"}
-                  </span>
-                  <span className={`subscription-state-badge ${record.payment === "Paid" || record.paymentVerification ? "is-verified" : "is-pending"}`}>
-                    {getSubscriptionPaymentLabel(record)}
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {availablePlans.length ? (
-        <section className="plan-grid" aria-label="Available subscription plans">
-          {availablePlans.map((plan) => (
-            <article className="plan-card" key={String(plan.id)}>
-              <div className="plan-card-heading">
-                <h2>{plan.name}</h2>
-                <span className="subscription-plan-status">{plan.status}</span>
-              </div>
-              {plan.description && <p className="subscription-plan-description">{plan.description}</p>}
-              <div className="plan-price">
-                <strong>{Number.isFinite(getConfiguredPrice(plan, "Monthly")) ? formatCurrency(getConfiguredPrice(plan, "Monthly")) : "Not configured"}</strong>
-                <span>/ employee / month</span>
-              </div>
-              <p className="plan-annual">
-                {Number.isFinite(getConfiguredPrice(plan, "Yearly")) ? formatCurrency(getConfiguredPrice(plan, "Yearly")) : "Not configured"} / employee / year
-              </p>
-              <div className="plan-divider" />
-              <div className="subscription-plan-limits">
-                <span>Employee limit</span>
-                <strong>{getEmployeeLimit(plan) ?? "Not configured"}</strong>
-              </div>
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="plan-select"
-                onClick={() => openPlan(plan)}
+                onClick={() => setShowSubModal(true)}
+                className="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer"
+                style={{ borderColor: "var(--border-color)", color: "var(--text-primary)" }}
               >
-                View details and select <ArrowUpRight size={15} />
+                View Subscription
               </button>
-            </article>
-          ))}
-        </section>
-      ) : (
-        <div className="subscription-plan-empty">
-          <CircleAlert size={20} />
-          <div>
-            <strong>No active subscription plans are available</strong>
-            <span>Plans become available here when Super Admin publishes an active plan.</span>
+              {currentSub.invoiceId && (
+                <button
+                  type="button"
+                  onClick={() => handleDownloadInvoice(currentSub.invoiceId)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer"
+                  style={{ borderColor: "var(--border-color)", color: "var(--accent-color)" }}
+                >
+                  <Download size={13} />
+                  Download Invoice
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(`/admin/subscription/checkout/${currentSub.planId}?billing=${currentSub.billingCycle}`)
+                }
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={{ backgroundColor: "var(--accent-color)", color: "#ffffff" }}
+              >
+                Renew Subscription
+              </button>
+              {upgradePlans.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(`/admin/subscription/checkout/${upgradePlans[0].id}?billing=${billingPeriod}`)
+                  }
+                  className="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer"
+                  style={{ borderColor: "var(--accent-color)", color: "var(--accent-color)" }}
+                >
+                  Upgrade Plan
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
+            {[
+              ["Status", `${currentSub.status} (${currentSub.paymentStatus})`],
+              ["Billing Cycle", currentSub.billingCycle],
+              ["Payment Amount", formatCurrency(currentSub.totalAmount)],
+              ["Start Date", currentSub.startDate || "—"],
+              ["Expiry / Renewal", currentSub.expiryDate || "—"],
+              [
+                "Employee Seats",
+                `${currentSub.usedEmployeeSeats} used / ${currentSub.remainingEmployeeSeats} left (${currentSub.employeeLimit} max)`,
+              ],
+            ].map(([label, val]) => (
+              <div
+                key={label}
+                className="rounded-lg border p-3"
+                style={{ backgroundColor: "var(--surface-bg)", borderColor: "var(--border-color)" }}
+              >
+                <div className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                  {label}
+                </div>
+                <div className="font-semibold mt-0.5" style={{ color: "var(--text-primary)" }}>
+                  {val}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {selectedPlan && (
-        <section className="subscription-plan-details" aria-labelledby="selected-plan-title">
-          <header className="subscription-plan-details-heading">
-            <div>
-              <span className="flow-eyebrow">Plan details</span>
-              <h2 id="selected-plan-title">{selectedPlan.name}</h2>
-              {selectedPlan.description && <p>{selectedPlan.description}</p>}
-            </div>
-            <button type="button" className="subscription-plan-close" onClick={() => {
-              setSelectedPlanId("");
-              setReviewing(false);
-              setError("");
-            }} aria-label="Close plan details">
-              <X size={18} />
+      {/* Payment & Subscription History Drawer/Card */}
+      {showPaymentHistory && (
+        <div
+          className="rounded-2xl border p-5 space-y-3"
+          style={{ backgroundColor: "var(--card-bg)", borderColor: "var(--border-color)" }}
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold m-0" style={{ color: "var(--text-primary)" }}>
+              Payment &amp; Invoice History
+            </h2>
+            <button type="button" onClick={() => setShowPaymentHistory(false)} className="cursor-pointer">
+              <X size={16} />
             </button>
-          </header>
-
-          <div className="subscription-plan-detail-meta">
-            <div><span>Status</span><strong>{selectedPlan.status}</strong></div>
-            <div><span>Monthly / employee</span><strong>{Number.isFinite(getConfiguredPrice(selectedPlan, "Monthly")) ? formatCurrency(getConfiguredPrice(selectedPlan, "Monthly")) : "Not configured"}</strong></div>
-            <div><span>Yearly / employee</span><strong>{Number.isFinite(getConfiguredPrice(selectedPlan, "Yearly")) ? formatCurrency(getConfiguredPrice(selectedPlan, "Yearly")) : "Not configured"}</strong></div>
-            <div><span>Employee limit</span><strong>{employeeLimit ?? "Not configured"}</strong></div>
-            {selectedPlan.branches !== null && selectedPlan.branches !== undefined && (
-              <div><span>Branch limit</span><strong>{selectedPlan.branches}</strong></div>
-            )}
-            {selectedPlan.storage !== null && selectedPlan.storage !== undefined && (
-              <div><span>Storage limit</span><strong>{selectedPlan.storage}</strong></div>
-            )}
           </div>
+          {payments.length === 0 ? (
+            <p className="text-xs m-0" style={{ color: "var(--text-secondary)" }}>
+              No payment transactions recorded yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface-bg)" }}>
+                    <th className="p-2.5">Payment ID</th>
+                    <th className="p-2.5">Plan</th>
+                    <th className="p-2.5">Amount</th>
+                    <th className="p-2.5">Gateway</th>
+                    <th className="p-2.5">Status</th>
+                    <th className="p-2.5 text-right">Invoice</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((p) => (
+                    <tr key={p.id} className="border-b" style={{ borderColor: "var(--border-color)" }}>
+                      <td className="p-2.5 font-mono">{p.id}</td>
+                      <td className="p-2.5">{p.planName} ({p.billingCycle})</td>
+                      <td className="p-2.5 font-semibold">{formatCurrency(p.amount)}</td>
+                      <td className="p-2.5 capitalize">{p.gateway}</td>
+                      <td className="p-2.5">{p.status}</td>
+                      <td className="p-2.5 text-right">
+                        {p.invoiceId ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadInvoice(p.invoiceId)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"
+                            style={{ color: "var(--accent-color)" }}
+                          >
+                            <Download size={12} />
+                            {p.invoiceId}
+                          </button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
-          <div className="subscription-dashboard-grid">
-            {PLAN_DASHBOARDS.map((dashboard) => {
-              const isIncluded = Array.isArray(selectedPlan.selectedDashboardIds) &&
-                selectedPlan.selectedDashboardIds.includes(dashboard.id);
-              const selectedModules = isIncluded && Array.isArray(selectedPlan.dashboardModules?.[dashboard.id])
-                ? selectedPlan.dashboardModules[dashboard.id]
-                : [];
-              const submodules = isIncluded
-                ? getDashboardSubmodules(selectedPlan, dashboard.id)
-                : [];
+      {/* Available Subscription Plans from Super Admin */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold m-0" style={{ color: "var(--text-primary)" }}>
+            Available Subscription Plans
+          </h2>
+          <div
+            className="inline-flex rounded-lg border p-1 gap-1"
+            style={{ backgroundColor: "var(--surface-bg)", borderColor: "var(--border-color)" }}
+          >
+            {["Monthly", "Yearly"].map((cycle) => (
+              <button
+                key={cycle}
+                type="button"
+                onClick={() => setBillingPeriod(cycle)}
+                className="px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: billingPeriod === cycle ? "var(--card-bg)" : "transparent",
+                  color: billingPeriod === cycle ? "var(--accent-color)" : "var(--text-secondary)",
+                }}
+              >
+                {cycle} Billing
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            Loading plans from Super Admin catalog...
+          </div>
+        ) : plans.length === 0 ? (
+          <div
+            className="rounded-xl border p-6 text-center text-xs"
+            style={{
+              backgroundColor: "var(--card-bg)",
+              borderColor: "var(--border-color)",
+              color: "var(--text-secondary)",
+            }}
+          >
+            No active subscription plans are currently published by Super Admin.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {plans.map((plan) => {
+              const displayPrice = billingPeriod === "Yearly" ? plan.annualPrice : plan.price;
+              const features = getPlanFeatures(plan);
+              const modules = Array.isArray(plan.includedModules) ? plan.includedModules : [];
+              const isCurrent = currentSub?.planId === plan.id;
+
               return (
-                <article className={`subscription-dashboard-card${isIncluded ? " is-included" : " is-disabled"}`} key={dashboard.id}>
-                  <header>
-                    <strong>{dashboard.label}</strong>
-                    <span>{isIncluded ? "Included" : "Not included"}</span>
-                  </header>
-                  {isIncluded ? (
-                    selectedModules.length ? (
-                      <ul className="subscription-included-modules">
-                        {selectedModules.map((moduleKey) => {
-                          const module = dashboard.modules.find((item) =>
-                            item.route === moduleKey || item.label === moduleKey
-                          );
-                          return (
-                            <li key={moduleKey}>
-                              <Check size={14} />
-                              <span>{module?.label || moduleKey}</span>
-                            </li>
-                          );
-                        })}
+                <div
+                  key={plan.id}
+                  className="rounded-2xl border p-5 flex flex-col justify-between gap-4"
+                  style={{
+                    backgroundColor: "var(--card-bg)",
+                    borderColor: isCurrent ? "var(--accent-color)" : "var(--border-color)",
+                  }}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-bold m-0" style={{ color: "var(--text-primary)" }}>
+                          {plan.name}
+                        </h3>
+                        <p className="text-xs mt-1 mb-0" style={{ color: "var(--text-secondary)" }}>
+                          {plan.description || "Enterprise HRMS subscription plan."}
+                        </p>
+                      </div>
+                      {plan.trialDays > 0 && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                          style={{
+                            backgroundColor: "var(--accent-soft)",
+                            color: "var(--accent-color)",
+                          }}
+                        >
+                          <Sparkles size={10} />
+                          {plan.trialDays}-Day Trial
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+                        {formatCurrency(displayPrice)}
+                        <span className="text-xs font-normal ml-1" style={{ color: "var(--text-secondary)" }}>
+                          / {billingPeriod === "Yearly" ? "year" : "month"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                        Monthly: {formatCurrency(plan.price)} · Yearly: {formatCurrency(plan.annualPrice)} · Up to{" "}
+                        {plan.employeeLimit} Employees
+                      </div>
+                    </div>
+
+                    {modules.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {modules.slice(0, 6).map((mod) => (
+                          <span
+                            key={mod}
+                            className="px-2 py-0.5 rounded-full text-[11px] font-medium"
+                            style={{
+                              backgroundColor: "var(--surface-bg)",
+                              border: "1px solid var(--border-color)",
+                              color: "var(--text-primary)",
+                            }}
+                          >
+                            {mod}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {features.length > 0 && (
+                      <ul className="space-y-1.5 m-0 p-0 list-none text-xs">
+                        {features.slice(0, 6).map((feat) => (
+                          <li key={feat} className="flex items-center gap-2" style={{ color: "var(--text-secondary)" }}>
+                            <Check size={13} style={{ color: "var(--accent-color)" }} />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
                       </ul>
-                    ) : <p className="subscription-no-modules">No modules selected.</p>
-                  ) : <p className="subscription-no-modules">Dashboard access is disabled for this plan.</p>}
-                  {!!submodules.length && (
-                    <p className="subscription-no-modules">
-                      Submodules: {submodules.join(", ")}
-                    </p>
-                  )}
-                </article>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`/admin/subscription/checkout/${plan.id}?billing=${billingPeriod}`)
+                    }
+                    className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--accent-color)",
+                      color: "#ffffff",
+                    }}
+                  >
+                    <CreditCard size={14} />
+                    {isCurrent ? "Renew / Change Billing" : "Subscribe Now"}
+                  </button>
+                </div>
               );
             })}
           </div>
+        )}
+      </div>
 
-          <section className="subscription-plan-feature-list">
-            <h3>Included features</h3>
-            {getPlanFeatures(selectedPlan).length ? (
-              <ul>
-                {getPlanFeatures(selectedPlan).map((feature) => <li key={feature}><Check size={14} />{feature}</li>)}
-              </ul>
-            ) : <p>No additional plan features are configured.</p>}
-            {Array.isArray(selectedPlan.customFeatures) && selectedPlan.customFeatures.some((feature) => feature.enabled !== false && feature.description) && (
-              <div className="subscription-custom-feature-descriptions">
-                {selectedPlan.customFeatures
-                  .filter((feature) => feature.enabled !== false && feature.description)
-                  .map((feature) => <p key={feature.id || feature.name}><strong>{feature.name}:</strong> {feature.description}</p>)}
-              </div>
-            )}
-          </section>
-
-          {successRecord ? (
-            <div className="subscription-selection-success" role="status">
-              <CheckCircle2 size={22} />
-              <div>
-                <strong>Subscription selection confirmed</strong>
-                <span>{successRecord.plan} · {successRecord.employeeCount} employees · {formatCurrency(successRecord.amount)} · Pending payment verification.</span>
-                <small>No payment was processed and access remains inactive until payment is verified.</small>
-              </div>
-            </div>
-          ) : (
-            <form className="subscription-selection-form" onSubmit={reviewSelection}>
-              <h3>Select billing and employee count</h3>
-              {error && <div className="subscription-plan-alert" role="alert"><CircleAlert size={16} />{error}</div>}
-              <div className="subscription-selection-controls">
-                <label className="flow-field">
-                  Billing period
-                  <select value={billingPeriod} onChange={(event) => {
-                    setBillingPeriod(event.target.value);
-                    setReviewing(false);
-                    setError("");
-                  }}>
-                    <option value="Monthly">Monthly</option>
-                    <option value="Yearly">Yearly</option>
-                  </select>
-                </label>
-                <label className="flow-field">
-                  Employee count
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={employeeCount}
-                    onChange={(event) => {
-                      setEmployeeCount(event.target.value);
-                      setReviewing(false);
-                      setError("");
-                    }}
-                    placeholder="Enter organization employee count"
-                  />
-                </label>
-              </div>
-              <div className="subscription-selection-total">
-                <span>
-                  {billingPeriod} subscription
-                  <small>
-                    {validEmployeeCount && validRate
-                      ? `${parsedEmployeeCount.toLocaleString("en-IN")} employees × ${formatCurrency(rate)} per employee`
-                      : `Per employee: ${validRate ? formatCurrency(rate) : "price not configured"}`}
-                  </small>
-                </span>
-                <strong>{total === null ? "—" : formatCurrency(total)}</strong>
-              </div>
-              {reviewing ? (
-                <div className="subscription-selection-review">
-                  <div>
-                    <strong>Review before confirming</strong>
-                    <span>{tenant?.name || "Organization"} · {selectedPlan.name} · {billingPeriod} · {parsedEmployeeCount} employees</span>
-                    <span>{formatCurrency(rate)} / employee · Total {formatCurrency(total)}</span>
-                    <span>{selectedPlan.selectedDashboardIds?.length || 0} dashboards and their saved modules will be requested.</span>
-                  </div>
-                  <div className="subscription-review-actions">
-                    <button type="button" className="module-button secondary" onClick={() => setReviewing(false)}>Edit selection</button>
-                    <button type="button" className="flow-primary" onClick={confirmSelection} disabled={isSubmitting}>
-                      {isSubmitting ? "Saving…" : "Confirm selection"}
-                    </button>
-                  </div>
-                  <p className="flow-disclaimer">Confirmation creates a pending subscription record only. Payment must be verified separately before access is activated.</p>
-                </div>
-              ) : (
-                <button type="submit" className="flow-primary">Review subscription selection</button>
-              )}
-            </form>
-          )}
-        </section>
-      )}
-
-      {!tenant && (
-        <div className="subscription-tenant-notice">
-          <CircleAlert size={15} />
-          <span>
-            This Admin account is not linked to a saved organization. You can review plans, but confirming a selection requires the existing company license flow.
-          </span>
-          <button
-            type="button"
-            className="plan-select"
-            onClick={() => navigate(`/admin/organization/company-license${selectedPlan ? `?plan=${encodeURIComponent(selectedPlan.name)}` : ""}`)}
+      {/* View Subscription Details Modal */}
+      {showSubModal && currentSub && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            className="w-full max-w-lg rounded-2xl border p-5 space-y-4 text-xs"
+            style={{
+              backgroundColor: "var(--card-bg)",
+              borderColor: "var(--border-color)",
+              color: "var(--text-primary)",
+            }}
           >
-            Continue with company license <ArrowUpRight size={14} />
-          </button>
+            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: "var(--border-color)" }}>
+              <h3 className="text-base font-bold m-0">Subscription Details — {currentSub.id}</h3>
+              <button type="button" onClick={() => setShowSubModal(false)} className="cursor-pointer">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-2">
+              <div><strong>Plan:</strong> {currentSub.planName} ({currentSub.billingCycle})</div>
+              <div><strong>Company:</strong> {currentSub.company}</div>
+              <div><strong>License:</strong> {currentSub.licenseId} ({currentSub.maskedLicenseKey})</div>
+              <div><strong>Period:</strong> {currentSub.startDate} to {currentSub.expiryDate}</div>
+              <div><strong>Next Renewal:</strong> {currentSub.nextRenewalDate}</div>
+              <div><strong>Employee Seats:</strong> {currentSub.usedEmployeeSeats} used / {currentSub.employeeLimit} limit ({currentSub.remainingEmployeeSeats} remaining)</div>
+              <div><strong>Included Modules:</strong> {(currentSub.includedModules || []).join(", ") || "All core modules"}</div>
+            </div>
+            <div className="flex justify-end pt-3 border-t" style={{ borderColor: "var(--border-color)" }}>
+              <button
+                type="button"
+                onClick={() => setShowSubModal(false)}
+                className="px-4 py-2 rounded-lg font-semibold cursor-pointer"
+                style={{ backgroundColor: "var(--accent-color)", color: "#ffffff" }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

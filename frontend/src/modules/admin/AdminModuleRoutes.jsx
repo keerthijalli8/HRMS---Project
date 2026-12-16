@@ -29,6 +29,7 @@ import Integrations from "./pages/Integrations";
 import CompanyBranding from "./pages/CompanyBranding";
 import WorkflowManagement from "./pages/WorkflowManagement";
 import SubscriptionPlans from "./pages/SubscriptionPlans";
+import SubscriptionCheckout from "./pages/SubscriptionCheckout";
 import CompanyLicense from "./pages/CompanyLicense";
 import SubscriptionRegistration from "./pages/SubscriptionRegistration";
 import HelpSupport from "./pages/HelpSupport";
@@ -167,6 +168,8 @@ export function AdminModuleRoutes() {
             element={<Guarded module="Organization Profile"><OrganizationAdmin section="profile" /></Guarded>}
           />
           <Route path="organization/subscription-plans" element={<SubscriptionPlans />} />
+          <Route path="subscription-plans" element={<SubscriptionPlans />} />
+          <Route path="subscription/checkout/:planId" element={<SubscriptionCheckout />} />
           <Route path="organization/company-license" element={<CompanyLicense />} />
           <Route path="organization/subscription-registration" element={<SubscriptionRegistration />} />
           <Route

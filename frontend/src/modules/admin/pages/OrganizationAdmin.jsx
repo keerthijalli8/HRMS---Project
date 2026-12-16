@@ -8,6 +8,7 @@ import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
 import { downloadCsv } from "../utils/downloadCsv";
 import { readTenantRecords, TENANT_STORAGE_KEY } from "../../super-admin/utils/licenseKeys.js";
+import { OrganizationLicenseCard } from "../components/OrganizationLicenseCard.jsx";
 
 const STORAGE_KEY = "hrms-organization-admin";
 const configs = {
@@ -372,6 +373,7 @@ function Profile({ store, persist }) {
           />
         </div>
       </div>
+      <OrganizationLicenseCard />
     </>
   );
 }

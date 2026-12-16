@@ -7,6 +7,7 @@ import MainLayout from './components/layout/MainLayout';
 import Dashboard from './pages/Dashboard/Dashboard';
 import TenantManagement from './pages/TenantManagement/TenantManagement';
 import OrganizationDetails from './pages/OrganizationDetails/OrganizationDetails';
+import LicenseManagement from './pages/LicenseManagement/LicenseManagement';
 import SubscriptionDetails from './pages/SubscriptionDetails/SubscriptionDetails';
 import SubscriptionRequest from './pages/SubscriptionDetails/SubscriptionRequest';
 import PlanManagement from './pages/PlanManagement/PlanManagement';
@@ -84,6 +85,7 @@ export function SuperAdminModuleRoutes() {
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="tenants" element={<TenantManagement />} />
           <Route path="organizations" element={<OrganizationDetails />} />
+          <Route path="licenses" element={<LicenseManagement />} />
           <Route path="subscriptions" element={<SubscriptionDetails />} />
           <Route path="plans" element={<PlanManagement />} />
           <Route path="billing" element={<Billing />} />
