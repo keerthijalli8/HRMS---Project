@@ -52,9 +52,6 @@ class Settings:
         self.company_timezone: str = os.getenv("COMPANY_TIMEZONE", "Asia/Kolkata").strip() or "Asia/Kolkata"
         self.access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "720"))
         self.refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
-        self.razorpay_key_id: str = os.getenv("RAZORPAY_KEY_ID", "").strip()
-        self.razorpay_key_secret: str = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
-        self.razorpay_webhook_secret: str = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
 
     @property
     def cors_origins(self) -> list[str]:
