@@ -65,7 +65,6 @@ const SIDEBAR_GROUPS = [
     collapsible: true,
     items: [
       { title: "Organization Profile", path: "/admin/organization", icon: Building2, permissionModule: "Organization Profile" },
-      { title: "Subscription & Plans", path: "/admin/organization/subscription-plans", icon: CreditCard },
       { title: "User Management", path: "/admin/users", icon: UserCog },
       { title: "Role Management", path: "/admin/roles", icon: ShieldCheck },
       { title: "Holiday Calendar", path: "/admin/calendar", icon: CalendarDays, permissionModule: "Attendance" },

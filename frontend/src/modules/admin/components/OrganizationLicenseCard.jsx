@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Copy, Eye, EyeOff, KeyRound, ShieldCheck, X } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, LifeBuoy, ShieldCheck, X } from "lucide-react";
 import { apiClient, hasBackendSession } from "../../../api/index.js";
 
 export function OrganizationLicenseCard() {
   const navigate = useNavigate();
   const [license, setLicense] = useState(null);
+  const [subscription, setSubscription] = useState(null);
   const [usedSeats, setUsedSeats] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -21,9 +22,13 @@ export function OrganizationLicenseCard() {
     setLoading(true);
     setError("");
     try {
-      const res = await apiClient.get("/v1/admin/license");
+      const [res, subRes] = await Promise.all([
+        apiClient.get("/v1/admin/license"),
+        apiClient.get("/v1/admin/subscriptions/current").catch(() => null),
+      ]);
       setLicense(res?.assigned ? res.data : null);
       setUsedSeats(Number(res?.usedEmployeeSeats || 0));
+      setSubscription(subRes?.data || null);
     } catch (err) {
       setError(err?.message || "Unable to load organization license details.");
     } finally {
@@ -49,8 +54,8 @@ export function OrganizationLicenseCard() {
           <h2>License Information</h2>
           <p>Official license assigned to your organization by Super Admin.</p>
         </div>
-        {license && (
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {license && (
             <button
               type="button"
               className="module-button secondary"
@@ -59,15 +64,23 @@ export function OrganizationLicenseCard() {
               <ShieldCheck size={15} />
               View License Details
             </button>
-            <button
-              type="button"
-              className="module-button"
-              onClick={() => navigate("/admin/organization/subscription-plans")}
-            >
-              Manage Subscription
-            </button>
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            className="module-button"
+            onClick={() => navigate("/admin/organization/subscription-plans")}
+          >
+            Enterprise Plan
+          </button>
+          <button
+            type="button"
+            className="module-button secondary"
+            onClick={() => navigate("/admin/help-support")}
+          >
+            <LifeBuoy size={15} />
+            License Support
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -144,7 +157,9 @@ export function OrganizationLicenseCard() {
               ["License Status", license.status],
               ["Employee Limit", `${usedSeats} / ${license.allowedEmployeeCount}`],
               ["Issue Date", license.issuedAt],
-              ["Expiry Date", license.expiresAt || "No Expiry"],
+              ["Subscription Plan", subscription?.planName || license.planName || "Not Subscribed"],
+              ["Subscription Status", subscription?.status || license.subscriptionStatus || "Pending"],
+              ["Subscription Expiry", subscription?.expiryDate || license.expiresAt || "No Expiry"],
               [
                 "Remaining Validity",
                 license.remainingDays !== null && license.remainingDays !== undefined

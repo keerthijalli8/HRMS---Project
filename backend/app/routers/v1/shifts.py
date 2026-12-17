@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import secrets
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import AppError, CurrentUser, HR_ROLES, LEADERSHIP_ROLES, authenticate, is_valid_iso_date, require_hr, require_leadership, today_ist
-from app.models.core import Employee, Shift, ShiftAssignment, ShiftSwapRequest
+from app.models.core import Employee, Organization, Shift, ShiftAssignment, ShiftSwapRequest
 
 router = APIRouter(prefix="/shifts", tags=["Shifts"])
 _SWAP_TABLE_READY = False
@@ -32,6 +33,10 @@ class ShiftCreate(BaseModel):
     startTime: str = Field(..., min_length=3)
     endTime: str = Field(..., min_length=3)
     graceMinutes: int = Field(default=15, ge=0, le=120)
+    breakMinutes: int = Field(default=60, ge=0, le=240)
+    weeklyOffs: str = "Saturday, Sunday"
+    description: str = ""
+    shiftType: str = "Custom"
     workMode: str = "Office"
 
 
@@ -40,6 +45,10 @@ class ShiftUpdate(BaseModel):
     startTime: str | None = None
     endTime: str | None = None
     graceMinutes: int | None = None
+    breakMinutes: int | None = None
+    weeklyOffs: str | None = None
+    description: str | None = None
+    shiftType: str | None = None
     workMode: str | None = None
     isActive: int | None = None
 
@@ -64,14 +73,143 @@ class ShiftSwapReview(BaseModel):
     comment: str | None = None
 
 
-def _serialize_shift(s: Shift) -> dict:
+def _read_shift_meta(db: Session) -> dict[str, dict]:
+    org = db.scalars(select(Organization).order_by(Organization.created_at.asc())).first()
+    if not org:
+        return {}
+    cfg = json.loads(org.config_json or "{}")
+    meta = cfg.get("shiftMeta")
+    return meta if isinstance(meta, dict) else {}
+
+
+def _write_shift_meta(db: Session, shift_id: str, data: dict) -> None:
+    org = db.scalars(select(Organization).order_by(Organization.created_at.asc())).first()
+    if not org:
+        return
+    cfg = json.loads(org.config_json or "{}")
+    meta = cfg.get("shiftMeta") if isinstance(cfg.get("shiftMeta"), dict) else {}
+    meta[shift_id] = {**(meta.get(shift_id) or {}), **data}
+    cfg["shiftMeta"] = meta
+    org.config_json = json.dumps(cfg)
+
+
+PREDEFINED_SHIFTS = [
+    {
+        "id": "SHF_GEN",
+        "name": "General Shift",
+        "code": "GEN",
+        "startTime": "09:00",
+        "endTime": "18:00",
+        "graceMinutes": 15,
+        "breakMinutes": 60,
+        "weeklyOffs": "Saturday, Sunday",
+        "description": "Standard office shift (09:00 AM - 06:00 PM)",
+        "shiftType": "General",
+        "workMode": "Office",
+    },
+    {
+        "id": "SHF_B",
+        "name": "B Shift",
+        "code": "BSH",
+        "startTime": "14:00",
+        "endTime": "23:00",
+        "graceMinutes": 15,
+        "breakMinutes": 60,
+        "weeklyOffs": "Saturday, Sunday",
+        "description": "Afternoon shift (02:00 PM - 11:00 PM)",
+        "shiftType": "B Shift",
+        "workMode": "Office",
+    },
+    {
+        "id": "SHF_C",
+        "name": "C Shift",
+        "code": "CSH",
+        "startTime": "22:00",
+        "endTime": "07:00",
+        "graceMinutes": 15,
+        "breakMinutes": 60,
+        "weeklyOffs": "Saturday, Sunday",
+        "description": "Overnight shift (10:00 PM - 07:00 AM next day)",
+        "shiftType": "C Shift",
+        "workMode": "Office",
+    },
+]
+
+
+def _parse_hhmm_minutes(value: str | None) -> int | None:
+    try:
+        parts = str(value or "").strip().split(":")
+        if len(parts) < 2:
+            return None
+        return int(parts[0]) * 60 + int(parts[1])
+    except Exception:
+        return None
+
+
+def _compute_shift_timing(start_time: str, end_time: str, break_minutes: int) -> tuple[bool, float]:
+    start_m = _parse_hhmm_minutes(start_time)
+    end_m = _parse_hhmm_minutes(end_time)
+    if start_m is None or end_m is None:
+        return False, 8.0
+    is_overnight = end_m <= start_m
+    span_m = (end_m + 24 * 60 - start_m) if is_overnight else (end_m - start_m)
+    net_m = max(span_m - max(break_minutes, 0), 0)
+    return is_overnight, round(net_m / 60.0, 2)
+
+
+def _ensure_predefined_shifts(db: Session) -> None:
+    existing = db.scalars(select(Shift)).all()
+    existing_names = {(s.name or "").strip().lower() for s in existing}
+    existing_codes = {(s.code or "").strip().upper() for s in existing}
+    created = False
+    for spec in PREDEFINED_SHIFTS:
+        if spec["name"].lower() in existing_names or spec["code"].upper() in existing_codes:
+            continue
+        shift = Shift(
+            id=spec["id"],
+            name=spec["name"],
+            code=spec["code"],
+            start_time=spec["startTime"],
+            end_time=spec["endTime"],
+            grace_minutes=spec["graceMinutes"],
+            work_mode=spec["workMode"],
+            is_active=1,
+        )
+        db.add(shift)
+        _write_shift_meta(
+            db,
+            shift.id,
+            {
+                "breakMinutes": spec["breakMinutes"],
+                "weeklyOffs": spec["weeklyOffs"],
+                "description": spec["description"],
+                "shiftType": spec["shiftType"],
+            },
+        )
+        existing_names.add(spec["name"].lower())
+        existing_codes.add(spec["code"].upper())
+        created = True
+    if created:
+        db.commit()
+
+
+def _serialize_shift(s: Shift, meta: dict | None = None) -> dict:
+    m = meta or {}
+    break_minutes = int(m.get("breakMinutes", 60))
+    is_overnight, duration_hours = _compute_shift_timing(s.start_time, s.end_time, break_minutes)
     return {
         "id": s.id,
         "name": s.name,
         "code": s.code,
         "startTime": s.start_time,
         "endTime": s.end_time,
+        "isOvernight": is_overnight,
+        "durationHours": duration_hours,
         "graceMinutes": s.grace_minutes,
+        "breakMinutes": break_minutes,
+        "weeklyOffs": m.get("weeklyOffs", "Saturday, Sunday"),
+        "description": m.get("description", ""),
+        "shiftType": m.get("shiftType", "General" if "general" in s.name.lower() else "Custom"),
         "workMode": s.work_mode,
         "isActive": bool(s.is_active),
         "createdAt": s.created_at,
@@ -84,11 +222,13 @@ def list_shifts(
     _user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    _ensure_predefined_shifts(db)
     stmt = select(Shift)
     if not includeInactive:
         stmt = stmt.where(Shift.is_active == 1)
     rows = db.scalars(stmt.order_by(Shift.start_time.asc())).all()
-    return {"count": len(rows), "data": [_serialize_shift(s) for s in rows]}
+    meta_map = _read_shift_meta(db)
+    return {"count": len(rows), "data": [_serialize_shift(s, meta_map.get(s.id)) for s in rows]}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -97,10 +237,19 @@ def create_shift(
     _user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    clean_name = payload.name.strip()
+    clean_code = payload.code.strip().upper()
+    dup = db.scalars(
+        select(Shift).where(
+            (func.lower(Shift.name) == clean_name.lower()) | (func.upper(Shift.code) == clean_code)
+        )
+    ).first()
+    if dup:
+        raise AppError(status.HTTP_409_CONFLICT, f"Shift '{clean_name}' or code '{clean_code}' already exists.")
     shift = Shift(
         id=f"SHF_{secrets.token_hex(4)}",
-        name=payload.name.strip(),
-        code=payload.code.strip().upper(),
+        name=clean_name,
+        code=clean_code,
         start_time=payload.startTime.strip(),
         end_time=payload.endTime.strip(),
         grace_minutes=payload.graceMinutes,
@@ -108,12 +257,19 @@ def create_shift(
         is_active=1,
     )
     db.add(shift)
+    meta = {
+        "breakMinutes": payload.breakMinutes,
+        "weeklyOffs": payload.weeklyOffs.strip() or "Saturday, Sunday",
+        "description": payload.description.strip(),
+        "shiftType": payload.shiftType.strip() or "Custom",
+    }
+    _write_shift_meta(db, shift.id, meta)
     try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
         raise AppError(status.HTTP_400_BAD_REQUEST, f"Shift code already exists: {exc.orig}")
-    return {"success": True, "id": shift.id, "data": _serialize_shift(shift)}
+    return {"success": True, "id": shift.id, "data": _serialize_shift(shift, meta)}
 
 
 @router.patch("/{shift_id}")
@@ -138,8 +294,34 @@ def update_shift(
         shift.work_mode = payload.workMode.strip()
     if payload.isActive is not None:
         shift.is_active = 1 if payload.isActive else 0
+    meta_updates = {}
+    if payload.breakMinutes is not None:
+        meta_updates["breakMinutes"] = payload.breakMinutes
+    if payload.weeklyOffs is not None:
+        meta_updates["weeklyOffs"] = payload.weeklyOffs.strip()
+    if payload.description is not None:
+        meta_updates["description"] = payload.description.strip()
+    if payload.shiftType is not None:
+        meta_updates["shiftType"] = payload.shiftType.strip()
+    if meta_updates:
+        _write_shift_meta(db, shift.id, meta_updates)
     db.commit()
-    return {"success": True, "data": _serialize_shift(shift)}
+    meta_map = _read_shift_meta(db)
+    return {"success": True, "data": _serialize_shift(shift, meta_map.get(shift.id))}
+
+
+@router.delete("/{shift_id}")
+def delete_shift(
+    shift_id: str,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    shift = db.get(Shift, shift_id)
+    if not shift:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Shift not found.")
+    db.delete(shift)
+    db.commit()
+    return {"success": True, "id": shift_id}
 
 
 @router.get("/assignments")
@@ -156,6 +338,7 @@ def list_shift_assignments(
         stmt = stmt.where(ShiftAssignment.employee_id == user.employee_id)
 
     rows = db.execute(stmt.order_by(ShiftAssignment.effective_date.desc())).all()
+    meta_map = _read_shift_meta(db)
     data = [
         {
             "id": a.id,
@@ -163,7 +346,7 @@ def list_shift_assignments(
             "shiftId": a.shift_id,
             "effectiveDate": a.effective_date,
             "assignedBy": a.assigned_by,
-            "shift": _serialize_shift(s),
+            "shift": _serialize_shift(s, meta_map.get(s.id)),
             "createdAt": a.created_at,
         }
         for a, s in rows

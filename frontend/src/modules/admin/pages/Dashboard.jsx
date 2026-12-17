@@ -18,6 +18,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
+  Building2,
+  MapPin,
+  Plus,
+  Laptop,
 } from "lucide-react";
 
 import "../style/Dashboard.css";
@@ -221,6 +225,7 @@ function Dashboard() {
       };
 
   const [isCapturingLocation, setIsCapturingLocation] = useState(false);
+  const [officeLocationsCount, setOfficeLocationsCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -243,6 +248,7 @@ function Dashboard() {
           syncAuditLogFromApi().then((list) => { if (active && Array.isArray(list)) setAuditLogs(list); }),
           apiClient.get("/v1/leaves").then((res) => { if (active && Array.isArray(res?.data)) setDbLeaveRequests(res.data); }).catch(() => {}),
           apiClient.get("/v1/performance").then((res) => { if (active && Array.isArray(res?.data)) setDbPerfReviews(res.data); }).catch(() => {}),
+          apiClient.get("/v1/organization/locations").then((res) => { if (active && Array.isArray(res?.data)) setOfficeLocationsCount(res.data.length); }).catch(() => {}),
         ]).catch(() => {});
       }
       loadSettings();
@@ -347,6 +353,11 @@ function Dashboard() {
     (employee) => !presentEmployeeIds.has(employee.id) && !leaveEmployeeIds.has(employee.id)
   ).map((employee) => ({ ...employee, attendanceStatus: "Absent" }));
   const lateArrivals = presentEmployees.filter((employee) => isLateArrival(employee.checkIn, attendanceSettings));
+  const onTimeCheckIns = Math.max(0, presentEmployees.length - lateArrivals.length);
+  const wfhCount = employeeRoleRecords.filter((emp) =>
+    ["remote", "wfh", "work from home"].includes(String(emp.workMode || emp.work_mode || "").trim().toLowerCase())
+  ).length;
+  const wfoCount = Math.max(0, totalEmployees - wfhCount);
   const earlyCheckOuts = todayAttendanceRecords
     .filter((record) => record.checkOut && isEarlyCheckOut(record.checkOut, attendanceSettings))
     .map((record) => ({
@@ -867,33 +878,6 @@ function Dashboard() {
         </div>
 
         <div className="dashboard-welcome-actions">
-          <div className="dashboard-quick-links" aria-label="Quick navigation">
-            <button
-              type="button"
-              className="dashboard-quick-pill"
-              onClick={() => navigate("/admin/employees")}
-            >
-              <Users size={14} />
-              Employees
-            </button>
-            <button
-              type="button"
-              className="dashboard-quick-pill"
-              onClick={() => navigate("/admin/payroll")}
-            >
-              <Wallet size={14} />
-              Payroll
-            </button>
-            <button
-              type="button"
-              className="dashboard-quick-pill"
-              onClick={() => navigate("/admin/reports")}
-            >
-              <FileText size={14} />
-              Reports
-            </button>
-          </div>
-
           <div className="dashboard-date">
             <CalendarDays size={15} />
 

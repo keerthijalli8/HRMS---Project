@@ -75,7 +75,7 @@ export default function AdminDirectory({ type }) {
     setRecords((current) => current.filter((row) => row.id !== item.id));
   };
   return <div className="module-page">
-    <PageHeader eyebrow="HRMS / ADMINISTRATION" title={config.title} description={config.subtitle} action={<div className="module-header-actions"><button type="button" className="module-button secondary" onClick={exportRecords}><Download size={16} /> Export CSV</button><button type="button" className="module-button primary" onClick={() => { setEditingId(null); setDraft({ title: "", department: "", status: type === "roles" ? "Active" : "Open" }); setShowForm(true); }}><Plus size={16} /> {config.primary}</button></div>} />
+    <PageHeader eyebrow="HRMS / ADMINISTRATION" title={config.title} description={config.subtitle} action={<div className="module-header-actions"><button type="button" className="module-button secondary" onClick={exportRecords}><Download size={16} /> Export CSV</button>{type !== "roles" && <button type="button" className="module-button primary" onClick={() => { setEditingId(null); setDraft({ title: "", department: "", status: type === "roles" ? "Active" : "Open" }); setShowForm(true); }}><Plus size={16} /> {config.primary}</button>}</div>} />
     <div className="module-kpi-grid">
       <MetricCard label="Total records" value={records.length} detail="Show all records" icon={Icon} onClick={() => setSelectedKpi("")} active={!selectedKpi} />
       <MetricCard label="Active / open" value={records.filter((item) => ["Active", "Open", "In progress"].includes(item.status)).length} detail="Show active records" icon={ShieldCheck} onClick={() => setSelectedKpi("active")} active={selectedKpi === "active"} />
