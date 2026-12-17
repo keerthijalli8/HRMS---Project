@@ -161,6 +161,12 @@ def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db))
 @router.get("/me")
 def get_me(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     emp = db.get(Employee, user.employee_id)
+    try:
+        profile_data = json.loads((emp.profile_json if emp else None) or "{}")
+        if not isinstance(profile_data, dict):
+            profile_data = {}
+    except Exception:
+        profile_data = {}
     return {
         "success": True,
         "user": {
@@ -172,7 +178,7 @@ def get_me(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_
             "department": emp.department if emp else None,
             "designation": emp.designation if emp else None,
             "phone": emp.phone if emp else None,
-            "profile": json.loads((emp.profile_json if emp else None) or "{}"),
+            "profile": profile_data,
             "accountStatus": user.account_status,
             "canCheckIn": user.can_check_in,
             "canCheckOut": user.can_check_out,

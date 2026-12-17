@@ -447,15 +447,15 @@ def ensure_tenant_access(
     organization: Organization | None,
     tenant: TenantRecord | None,
 ) -> None:
-    if role == "SUPER_ADMIN":
+    if (role or "").strip().upper() == "SUPER_ADMIN":
         return
-    if organization and organization.status.strip().casefold() != "active":
+    if organization and (organization.status or "").strip().casefold() != "active":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Organization access is inactive.",
             {"code": "ORGANIZATION_INACTIVE"},
         )
-    if tenant and tenant.status.strip().casefold() != "active":
+    if tenant and (tenant.status or "").strip().casefold() != "active":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Tenant access is inactive.",
