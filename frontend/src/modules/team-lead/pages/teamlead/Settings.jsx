@@ -14,6 +14,7 @@ import React, {
 import { useTeamLead } from '../../context/TeamLeadContext.jsx';
 import { Avatar } from '../../components/common/Avatar.jsx';
 import { ThemeToggleButton } from '../../../../components/ThemeToggleButton.jsx';
+import { AppearanceSettings } from '../../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../../context/ThemeContext.jsx';
 
 import {
@@ -2146,29 +2147,9 @@ const AccountSettings = ({
 
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <AppearanceSettings onSaved={(_saved, msg) => triggerToast?.(msg)} />
 
-                    <div className="flex items-center justify-between gap-3 flex-wrap">
-
-                      <div>
-
-                        <span className="block text-muted">
-
-                          Theme
-
-                        </span>
-
-                        <span className="text-ink font-semibold">
-
-                          {theme === 'light' ? 'Light Mode' : 'Monsoon Glass Dark'}
-
-                        </span>
-
-                      </div>
-
-                      <ThemeToggleButton />
-
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
 
                     <div>
 

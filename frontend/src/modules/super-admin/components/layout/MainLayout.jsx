@@ -74,17 +74,9 @@ export default function MainLayout() {
   };
 
   const { theme } = useTheme();
-  const initialTheme = theme === "light" ? "light" : (() => {
-    try {
-      const saved = localStorage.getItem("superAdminTheme");
-      return saved === "dark" || saved === "monsoon" ? saved : "monsoon";
-    } catch {
-      return "monsoon";
-    }
-  })();
 
   return (
-    <div className="mod-superadmin" data-theme={initialTheme}>
+    <div className="mod-superadmin" data-theme={theme || "light"}>
       <div className="app-shell">
       <div
         className={`mobile-sidebar-overlay ${

@@ -31,8 +31,11 @@ class PlanUpsert(BaseModel):
     tier: str | None = None
     price: float = 0.0
     annualPrice: float = 0.0
+    employeeLimit: int = 50
     branches: int = 1
     storage: int = 5
+    trialDays: int = 0
+    displayOrder: int = 0
     status: str = "Active"
     description: str = ""
     features: list[Any] = Field(default_factory=list)
@@ -85,14 +88,20 @@ def _serialize_plan(p: SubscriptionPlan) -> dict[str, Any]:
         "tier": p.tier,
         "price": p.price,
         "annualPrice": p.annual_price,
+        "employeeLimit": getattr(p, "employee_limit", 50),
         "branches": p.branches,
         "storage": p.storage_gb,
+        "trialDays": getattr(p, "trial_days", 0),
+        "displayOrder": getattr(p, "display_order", 0),
+        "isArchived": bool(getattr(p, "is_archived", False)),
+        "archivedAt": getattr(p, "archived_at", None),
         "status": p.status,
         "description": p.description,
         "features": json.loads(p.features_json or "[]"),
         "dashboardModules": json.loads(p.dashboard_modules_json or "{}"),
         "customFeatures": json.loads(p.custom_features_json or "[]"),
         "createdAt": p.created_at,
+        "updatedAt": getattr(p, "updated_at", p.created_at),
     }
 
 
@@ -170,8 +179,11 @@ def create_plan(
         tier=(payload.tier or payload.name).strip(),
         price=float(payload.price or 0),
         annual_price=float(payload.annualPrice or 0),
+        employee_limit=int(payload.employeeLimit or 50),
         branches=int(payload.branches or 1),
         storage_gb=int(payload.storage or 5),
+        trial_days=int(payload.trialDays or 0),
+        display_order=int(payload.displayOrder or 0),
         status=payload.status.strip() or "Active",
         description=payload.description.strip(),
         features_json=json.dumps(payload.features),
@@ -197,8 +209,11 @@ def update_plan(
     plan.tier = (payload.tier or payload.name).strip()
     plan.price = float(payload.price or 0)
     plan.annual_price = float(payload.annualPrice or 0)
+    plan.employee_limit = int(payload.employeeLimit or plan.employee_limit or 50)
     plan.branches = int(payload.branches or 1)
     plan.storage_gb = int(payload.storage or 5)
+    plan.trial_days = int(payload.trialDays or 0)
+    plan.display_order = int(payload.displayOrder or 0)
     plan.status = payload.status.strip() or plan.status
     plan.description = payload.description.strip()
     plan.features_json = json.dumps(payload.features)

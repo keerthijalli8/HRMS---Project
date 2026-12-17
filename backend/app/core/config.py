@@ -58,6 +58,9 @@ class Settings:
         self.smtp_password: str = os.getenv("SMTP_PASSWORD", "").strip()
         self.smtp_from: str = os.getenv("SMTP_FROM", "").strip() or self.smtp_user or "hr@technomold-careers.com"
         self.smtp_use_tls: bool = os.getenv("SMTP_USE_TLS", "true").lower() != "false"
+        self.razorpay_key_id: str = os.getenv("RAZORPAY_KEY_ID", "").strip()
+        self.razorpay_key_secret: str = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+        self.razorpay_webhook_secret: str = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
 
     @property
     def cors_origins(self) -> list[str]:

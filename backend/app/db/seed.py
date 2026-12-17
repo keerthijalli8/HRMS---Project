@@ -64,6 +64,7 @@ def seed_database(db: Session | None = None) -> None:
                         department="Human Resources",
                         designation="HR Admin",
                         role="HR_ADMIN",
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="office",
                         joining_date="2023-03-15",
                         is_active=1,
@@ -75,6 +76,7 @@ def seed_database(db: Session | None = None) -> None:
                         department="Engineering",
                         designation="Engineering Manager",
                         role="MANAGER",
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="hybrid",
                         joining_date="2022-06-01",
                         is_active=1,
@@ -86,6 +88,7 @@ def seed_database(db: Session | None = None) -> None:
                         department="Engineering",
                         designation="Software Engineer",
                         role="EMPLOYEE",
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="office",
                         joining_date="2024-02-01",
                         is_active=1,
@@ -159,11 +162,14 @@ def seed_database(db: Session | None = None) -> None:
                         department=emp_dept,
                         designation=emp_desig,
                         role=emp_role,
+                        organization_id=None if emp_role == "SUPER_ADMIN" else "ORG-TECHNOMOLD",
                         work_mode="office",
                         joining_date="2024-01-15",
                         is_active=1,
                     )
                 )
+            elif existing_emp.organization_id is None and existing_emp.role != "SUPER_ADMIN":
+                existing_emp.organization_id = "ORG-TECHNOMOLD"
             existing_usr = session.get(UserAccount, usr_id) or session.scalars(
                 select(UserAccount).where(func.lower(UserAccount.email) == emp_email.lower())
             ).first()
@@ -250,12 +256,15 @@ def seed_database(db: Session | None = None) -> None:
                 ]
             )
 
-        org_count = session.scalar(select(func.count()).select_from(Organization)) or 0
-        if org_count == 0:
-            session.add(
-                Organization(
-                    id="ORG-TECHNOMOLD",
-                    name="Technomold IT Solutions",
+        existing_org = session.get(Organization, "ORG-TECHNOMOLD")
+        if not existing_org:
+            org_count = session.scalar(select(func.count()).select_from(Organization)) or 0
+            if org_count == 0:
+                session.add(
+                    Organization(
+                        id="ORG-TECHNOMOLD",
+                        tenant_id="TEN-TECHNOMOLD",
+                        name="Technomold IT Solutions",
                     tagline="Enterprise IT Services",
                     domain="technomold.in",
                     plan_name="Enterprise",
@@ -271,6 +280,8 @@ def seed_database(db: Session | None = None) -> None:
                     ),
                 )
             )
+        elif existing_org.tenant_id is None:
+            existing_org.tenant_id = "TEN-TECHNOMOLD"
 
         job_count = session.scalar(select(func.count()).select_from(JobPosting)) or 0
         if job_count == 0:

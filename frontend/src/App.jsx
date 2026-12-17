@@ -9,7 +9,6 @@ import { getHomeRouteForRoles } from './auth/roles.js';
 import { Layout } from './modules/auth/components/layout/Layout.jsx';
 
 import { Login } from './modules/auth/pages/Login.jsx';
-import { Careers } from './pages/Careers.jsx';
 import { FaceEnrollment } from './modules/auth/pages/FaceEnrollment.jsx';
 import { AdminDashboard } from './modules/auth/pages/AdminDashboard.jsx';
 import { ManagerModuleRoutes } from './modules/manager/ManagerModuleRoutes.jsx';
@@ -44,13 +43,12 @@ function RootRedirect() {
 export function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-          <Routes>
-            {/* Public Entry Routes */}
+      <ToastProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <Routes>
+            {/* Sole Public Entry Route: Face Login */}
             <Route path="/login" element={<Login />} />
-            <Route path="/careers" element={<Careers />} />
 
             {/* Protected Face Enrollment Onboarding */}
             <Route
@@ -138,9 +136,9 @@ export function App() {
             <Route path="/" element={<RootRedirect />} />
             <Route path="*" element={<RootRedirect />} />
           </Routes>
+          </ThemeProvider>
         </AuthProvider>
       </ToastProvider>
-      </ThemeProvider>
     </BrowserRouter>
   );
 }

@@ -5,40 +5,44 @@
    ============================================================ */
 
 .mod-it,
-.mod-it[data-tpl="glass"] {
-  /* DARK ENTERPRISE PALETTE (TEAL ACCENT PRESERVED) */
-  --bg: #0b1419;
-  --surface: #111d24;
-  --surface2: #17262f;
-  --card-bg: #111d24;
-  --panel-bg: #0f1b22;
-  --drawer-bg: #0f1b22;
-  --input-bg: #0d181e;
+.mod-it[data-tpl="glass"],
+:root[data-theme="light"] .mod-it,
+:root[data-theme="light"] .mod-it[data-tpl="glass"],
+html.light .mod-it,
+html.light .mod-it[data-tpl="glass"] {
+  /* ENTERPRISE WHITE PALETTE + TEAL PRIMARY ACCENT */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --card-bg: #ffffff;
+  --panel-bg: #ffffff;
+  --drawer-bg: #ffffff;
+  --input-bg: #ffffff;
 
-  --glass-panel: #0f1b22;
-  --glass-sidebar: #0e1920;
+  --glass-panel: #ffffff;
+  --glass-sidebar: #ffffff;
 
   /* TYPOGRAPHY COLORS */
-  --ink: #edf3f5;
-  --muted: #8fa3ad;
+  --ink: #0f172a;
+  --muted: #64748b;
 
   /* BORDERS */
-  --line: rgba(148, 178, 191, 0.16);
-  --line-strong: rgba(148, 178, 191, 0.28);
-  --card-border: 1px solid var(--line);
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --card-border: 1px solid #e2e8f0;
 
-  /* BRAND & ACCENT (TEAL PRIMARY) */
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-soft: rgba(45, 212, 191, 0.12);
-  --on-accent: #042f2e;
-  --accent2: #818cf8;
+  /* BRAND & ACCENT (TEAL PRIMARY + SOFT BLUE SECONDARY) */
+  --accent: #0f766e;
+  --accent-hover: #0d645d;
+  --accent-soft: #f0fdfa;
+  --on-accent: #ffffff;
+  --accent2: #2563eb;
 
   /* SEMANTIC STATUS */
-  --good: #34d399;
-  --warn: #fbbf24;
-  --bad: #f87171;
-  --info: #38bdf8;
+  --good: #059669;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --info: #0284c7;
 
   /* TYPOGRAPHY */
   --font-display: var(--font-primary);
@@ -49,19 +53,19 @@
   --h-weight: 600;
 
   /* ENTERPRISE GEOMETRY & SPACING */
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 10px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 12px;
   --pad: 16px;
   --gap: 16px;
-  --rail: 232px;
+  --rail: 248px;
 
   /* SUBTLE ELEVATION */
-  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
-  --panel-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--line);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --panel-shadow: 0 16px 36px -10px rgba(15, 23, 42, 0.14), 0 0 0 1px #e2e8f0;
   --blur: none;
 
-  color-scheme: dark;
+  color-scheme: light;
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--bg);
@@ -71,57 +75,44 @@
   line-height: var(--base-line-height);
   overflow-x: clip;
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 178, 191, 0.25) transparent;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] .mod-it,
+html.dark .mod-it,
+.mod-it[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #162032;
+  --card-bg: #1e293b;
+  --panel-bg: #1e293b;
+  --drawer-bg: #1e293b;
+  --input-bg: #0f172a;
+  --glass-panel: #1e293b;
+  --glass-sidebar: #111827;
+  --sidebar-bg: #111827;
+  --header-bg: #111827;
+
+  --ink: #f8fafc;
+  --muted: #cbd5e1;
+  --line: #334155;
+  --line-strong: #475569;
+  --card-border: 1px solid #334155;
+  --card-shadow: 0 4px 16px rgba(2, 6, 23, 0.35);
+  --panel-shadow: 0 16px 36px -10px rgba(2, 6, 23, 0.55), 0 0 0 1px #334155;
+
+  --accent: #14b8a6;
+  --accent-hover: #2dd4bf;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --on-accent: #ffffff;
+  color-scheme: dark;
 }
 
 .mod-it[data-density="compact"] {
   --pad: 12px;
   --gap: 12px;
-}
-
-/* ============================================================
-   LIGHT THEME (.mod-it)
-   ============================================================ */
-
-:root[data-theme="light"] .mod-it,
-:root[data-theme="light"] .mod-it[data-tpl="glass"],
-html.light .mod-it,
-html.light .mod-it[data-tpl="glass"] {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface2: #f1f5f9;
-  --card-bg: #ffffff;
-  --panel-bg: #ffffff;
-  --drawer-bg: #ffffff;
-  --input-bg: #ffffff;
-  --glass-panel: #ffffff;
-  --glass-sidebar: #ffffff;
-
-  --ink: #0f172a;
-  --muted: #475569;
-
-  --line: #e2e8f0;
-  --line-strong: #cbd5e1;
-  --card-border: 1px solid #e2e8f0;
-
-  --accent: #0f766e;
-  --accent-hover: #0d9488;
-  --accent-soft: rgba(15, 118, 110, 0.08);
-  --on-accent: #ffffff;
-  --accent2: #4f46e5;
-
-  --good: #059669;
-  --warn: #d97706;
-  --bad: #dc2626;
-  --info: #0284c7;
-
-  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --panel-shadow: 0 16px 36px -10px rgba(15, 23, 42, 0.14), 0 0 0 1px #e2e8f0;
-
-  color-scheme: light;
-  background: var(--bg);
 }
 
 /* ============================================================
@@ -157,23 +148,29 @@ html.light .mod-it[data-tpl="glass"] {
    SIDEBAR NAVIGATION
    ============================================================ */
 
-.mod-it aside[aria-label="IT Administration Navigation Sidebar"] {
-  background: var(--glass-sidebar);
-  border-right: 1px solid var(--line);
+.mod-it aside[aria-label="IT Administration Navigation Sidebar"],
+.mod-it #it-mobile-nav-drawer {
+  background: var(--sidebar-bg, #ffffff);
+  border-right: 1px solid var(--line, #e2e8f0);
+  color: var(--ink, #334155);
   box-shadow: none;
 }
 
 .mod-it aside[aria-label="IT Administration Navigation Sidebar"] nav a[aria-current="page"],
-.mod-it aside[aria-label="IT Administration Navigation Sidebar"] nav button[aria-current="page"] {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
-  color: var(--accent);
+.mod-it aside[aria-label="IT Administration Navigation Sidebar"] nav button[aria-current="page"],
+.mod-it #it-mobile-nav-drawer nav a[aria-current="page"],
+.mod-it #it-mobile-nav-drawer nav button[aria-current="page"] {
+  background: #f0fdfa;
+  border-color: #ccfbf1;
+  color: #0f766e;
   font-weight: 600;
 }
 
 .mod-it aside[aria-label="IT Administration Navigation Sidebar"] nav a[aria-current="page"] svg,
-.mod-it aside[aria-label="IT Administration Navigation Sidebar"] nav button[aria-current="page"] svg {
-  color: var(--accent);
+.mod-it aside[aria-label="IT Administration Navigation Sidebar"] nav button[aria-current="page"] svg,
+.mod-it #it-mobile-nav-drawer nav a[aria-current="page"] svg,
+.mod-it #it-mobile-nav-drawer nav button[aria-current="page"] svg {
+  color: #0f766e;
 }
 
 /* ============================================================
@@ -181,7 +178,7 @@ html.light .mod-it[data-tpl="glass"] {
    ============================================================ */
 
 .mod-it #main-content > header {
-  background: var(--bg);
+  background: var(--header-bg, #ffffff);
   border-bottom: 1px solid var(--line);
   color: var(--ink);
 }
@@ -244,7 +241,7 @@ html.light .mod-it[data-tpl="glass"] {
 .mod-it input[type="date"],
 .mod-it input[type="datetime-local"],
 .mod-it input[type="time"] {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 :root[data-theme="light"] .mod-it :is(input[type="date"], input[type="datetime-local"], input[type="time"]),
@@ -379,10 +376,7 @@ html.light .mod-it :is(input[type="date"], input[type="datetime-local"], input[t
   line-height: 1.4;
 }
 
-.mod-it .text-slate-400,
-.mod-it .text-gray-400,
-.mod-it .text-slate-500,
-.mod-it .text-gray-500 {
+.mod-it :is(.text-slate-400, .text-gray-400, .text-slate-500, .text-gray-500) {
   color: var(--muted) !important;
 }
 

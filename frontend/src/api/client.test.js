@@ -35,11 +35,11 @@ describe('API response errors', () => {
       message: 'Backend API returned an internal server error (HTTP 500).',
       status: 500,
     });
+  });
 
-    it('does not treat a local demo login as a backend-authenticated session', () => {
-      localStorage.setItem(TOKEN_STORAGE_KEY, 'hrms-test-only:manager@company.in');
+  it('does not treat a local demo login as a backend-authenticated session', () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'hrms-test-only:manager@company.in');
 
-      expect(hasBackendSession()).toBe(false);
-    });
+    expect(hasBackendSession()).toBe(false);
   });
 });

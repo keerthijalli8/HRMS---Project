@@ -7,6 +7,7 @@ import MainLayout from './components/layout/MainLayout';
 import Dashboard from './pages/Dashboard/Dashboard';
 import TenantManagement from './pages/TenantManagement/TenantManagement';
 import OrganizationDetails from './pages/OrganizationDetails/OrganizationDetails';
+import LicenseManagement from './pages/LicenseManagement/LicenseManagement';
 import SubscriptionDetails from './pages/SubscriptionDetails/SubscriptionDetails';
 import SubscriptionRequest from './pages/SubscriptionDetails/SubscriptionRequest';
 import PlanManagement from './pages/PlanManagement/PlanManagement';
@@ -18,7 +19,6 @@ import Monitoring from './pages/Monitoring/Monitoring';
 import SecurityAuditLogs from './pages/SecurityAuditLogs/SecurityAuditLogs';
 import Support from './pages/Support/Support';
 import Settings from './pages/Settings/Settings';
-import CompanyHolidayCalendar from '../../components/CompanyHolidayCalendar.jsx';
 import {
   CompanyActivation,
   CompanyDashboard,
@@ -28,17 +28,8 @@ import './styles/global.css';
 
 function ScopedPortal({ children }) {
   const { theme } = useTheme();
-  const resolvedTheme = theme === 'light' ? 'light' : (() => {
-    try {
-      const saved = localStorage.getItem('superAdminTheme');
-      return saved === 'dark' || saved === 'monsoon' ? saved : 'monsoon';
-    } catch {
-      return 'monsoon';
-    }
-  })();
-
   return (
-    <div className="mod-superadmin" data-theme={resolvedTheme}>
+    <div className="mod-superadmin" data-theme={theme}>
       {children}
     </div>
   );
@@ -94,6 +85,7 @@ export function SuperAdminModuleRoutes() {
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="tenants" element={<TenantManagement />} />
           <Route path="organizations" element={<OrganizationDetails />} />
+          <Route path="licenses" element={<LicenseManagement />} />
           <Route path="subscriptions" element={<SubscriptionDetails />} />
           <Route path="plans" element={<PlanManagement />} />
           <Route path="billing" element={<Billing />} />
@@ -104,8 +96,8 @@ export function SuperAdminModuleRoutes() {
           <Route path="security-audit-logs" element={<SecurityAuditLogs />} />
           <Route path="security" element={<Navigate to="/super-admin/security-audit-logs" replace />} />
           <Route path="support" element={<Support />} />
-          <Route path="calendar" element={<CompanyHolidayCalendar />} />
-          <Route path="holidays" element={<Navigate to="/super-admin/calendar" replace />} />
+          <Route path="calendar" element={<Navigate to="/super-admin/dashboard" replace />} />
+          <Route path="holidays" element={<Navigate to="/super-admin/dashboard" replace />} />
 
           <Route path="settings" element={<Settings />} />
           <Route path="settings/general" element={<Navigate to="/super-admin/settings?tab=general" replace />} />

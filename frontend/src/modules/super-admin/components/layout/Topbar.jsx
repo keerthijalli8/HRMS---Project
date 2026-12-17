@@ -4,7 +4,6 @@ import {
   Search,
   ChevronDown,
   Menu,
-  CalendarDays,
   Sun,
   Check,
   UserRound,
@@ -80,14 +79,7 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [popover, setPopover] = useState("");
   const { theme: globalTheme, setTheme: setGlobalTheme } = useTheme();
-  const [theme, setTheme] = useState(() => {
-    if (globalTheme === "light") return "light";
-    try {
-      return localStorage.getItem("superAdminTheme") || "monsoon";
-    } catch {
-      return "monsoon";
-    }
-  });
+  const [theme, setTheme] = useState("light");
   const searchRef = useRef(null);
   const topbarRef = useRef(null);
   const companyNames = useMemo(() => {
@@ -106,12 +98,10 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
   }, []);
 
   useEffect(() => {
-    if (globalTheme === "light" && theme !== "light") {
+    if (theme !== "light") {
       setTheme("light");
-    } else if (globalTheme === "dark" && theme === "light") {
-      setTheme("monsoon");
     }
-  }, [globalTheme]);
+  }, [globalTheme, theme]);
 
   useEffect(() => {
     const rootEl = topbarRef.current?.closest('.mod-superadmin');

@@ -18,18 +18,28 @@ def build_engine(database_url: str | None = None, db_ssl: bool | None = None):
     target_url = database_url or settings.sqlalchemy_database_url
     use_ssl = settings.db_ssl if db_ssl is None else db_ssl
     connect_args: dict = {}
+    engine_kwargs: dict = {
+        "connect_args": connect_args,
+        "pool_pre_ping": True,
+        "future": True,
+    }
 
     if target_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
+        engine_kwargs["execution_options"] = {
+            "schema_translate_map": {
+                "core": None,
+                "workforce": None,
+                "payroll": None,
+                "operations": None,
+                "talent": None,
+                "it_assets": None,
+            }
+        }
     elif use_ssl:
         connect_args["sslmode"] = "require"
 
-    return create_engine(
-        target_url,
-        connect_args=connect_args,
-        pool_pre_ping=True,
-        future=True,
-    )
+    return create_engine(target_url, **engine_kwargs)
 
 
 engine = build_engine()
@@ -128,6 +138,31 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "announcements", "expires_at", "TEXT")
         _ensure_column(conn, "announcements", "meta_json", "TEXT NOT NULL DEFAULT '{}'")
         _ensure_column(conn, "company_licenses", "organization_id", "TEXT")
+        _ensure_column(conn, "company_licenses", "assigned_admin_id", "TEXT")
+        _ensure_column(conn, "company_licenses", "assigned_admin_email", "TEXT")
+        _ensure_column(conn, "company_licenses", "assigned_admin_name", "TEXT")
+        _ensure_column(conn, "company_licenses", "license_type", "TEXT NOT NULL DEFAULT 'Standard'")
+        _ensure_column(conn, "company_licenses", "allowed_employee_count", "INTEGER NOT NULL DEFAULT 50")
+        _ensure_column(conn, "company_licenses", "allowed_modules_json", "TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(conn, "company_licenses", "validity_days", "INTEGER NOT NULL DEFAULT 365")
+        _ensure_column(conn, "company_licenses", "assignment_status", "TEXT NOT NULL DEFAULT 'Unassigned'")
+        _ensure_column(conn, "company_licenses", "subscription_status", "TEXT NOT NULL DEFAULT 'Pending'")
+        _ensure_column(conn, "company_licenses", "consumed_by_subscription_id", "TEXT")
+        _ensure_column(conn, "company_licenses", "consumed_at", "TEXT")
+        _ensure_column(conn, "company_licenses", "revoked_at", "TEXT")
+        _ensure_column(conn, "company_licenses", "revoked_reason", "TEXT")
+        _ensure_column(conn, "company_licenses", "created_by", "TEXT NOT NULL DEFAULT 'Super Admin'")
+        _ensure_column(conn, "company_licenses", "updated_at", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "subscription_plans", "employee_limit", "INTEGER NOT NULL DEFAULT 50")
+        _ensure_column(conn, "subscription_plans", "trial_days", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "subscription_plans", "display_order", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "subscription_plans", "is_archived", "BOOLEAN NOT NULL DEFAULT FALSE")
+        _ensure_column(conn, "subscription_plans", "archived_at", "TEXT")
+        _ensure_column(conn, "subscription_plans", "updated_at", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "sa_invoices", "subscription_id", "TEXT")
+        _ensure_column(conn, "sa_invoices", "license_id", "TEXT")
+        _ensure_column(conn, "sa_invoices", "organization_id", "TEXT")
+        _ensure_column(conn, "sa_invoices", "billing_cycle", "TEXT NOT NULL DEFAULT 'Monthly'")
         _ensure_column(conn, "holidays", "description", "TEXT")
         _ensure_column(conn, "holidays", "department", "TEXT")
 

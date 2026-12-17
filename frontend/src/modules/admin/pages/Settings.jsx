@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import "../style/Settings.css";
 import {
@@ -14,21 +14,41 @@ import {
 import {
   Building2,
   User,
+  Palette,
   Clock,
   CalendarDays,
   Bell,
   ShieldCheck,
-  Save
+  Save,
+  Check
 } from "lucide-react";
-import { ThemeToggleButton } from "../../../components/ThemeToggleButton.jsx";
-import { useTheme } from "../../../context/ThemeContext.jsx";
+import { useCompanyTheme } from "../context/CompanyThemeContext";
+import { AppearanceSettings } from "../../../components/AppearanceSettings.jsx";
+
+const VALID_SETTINGS_TABS = new Set([
+  "Company",
+  "Profile",
+  "Appearance",
+  "Working Hours",
+  "Leave Policy",
+  "Notifications",
+  "Security",
+]);
 
 function Settings() {
-  const { theme } = useTheme();
+  const { adminTheme = "light", setAdminTheme } = useCompanyTheme() || {};
   const [searchParams, setSearchParams] = useSearchParams();
+  const initialTabParam = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
-    ["Profile", "Security"].includes(searchParams.get("tab")) ? searchParams.get("tab") : "Company"
+    VALID_SETTINGS_TABS.has(initialTabParam) ? initialTabParam : "Company"
   );
+
+  useEffect(() => {
+    const paramTab = searchParams.get("tab");
+    if (VALID_SETTINGS_TABS.has(paramTab)) {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams]);
   const [savedMessage, setSavedMessage] = useState("");
   const [savedAdminProfile] = useState(readAdminProfile);
   const [profilePhoto, setProfilePhoto] = useState(savedAdminProfile.photo);
@@ -68,6 +88,7 @@ function Settings() {
   const tabs = [
     { name: "Company", icon: Building2 },
     { name: "Profile", icon: User },
+    { name: "Appearance", icon: Palette },
     { name: "Working Hours", icon: Clock },
     { name: "Leave Policy", icon: CalendarDays },
     { name: "Notifications", icon: Bell },
@@ -139,6 +160,14 @@ function Settings() {
         console.error("Unable to save the admin profile.", error);
         setSavedMessage("Unable to save the admin profile in this browser.");
       }
+      return;
+    }
+
+    if (activeTab === "Appearance") {
+      setAdminTheme?.(adminTheme);
+      setSavedMessage(
+        `${adminTheme === "classic" ? "Classic Theme" : "Light Theme"} preference saved for your account.`
+      );
       return;
     }
 
@@ -525,6 +554,14 @@ function Settings() {
           </>
         );
 
+      case "Appearance": {
+        return (
+          <AppearanceSettings
+            onSaved={(_saved, msg) => setSavedMessage(msg)}
+          />
+        );
+      }
+
       case "Security":
         return (
           <>
@@ -563,19 +600,6 @@ function Settings() {
 
   return (
     <div className="settings-page">
-      <header className="settings-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
-        <div>
-          <p>Manage organization preferences and administrator settings.</p>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)" }}>
-            Theme ({theme === "light" ? "Light" : "Dark"}):
-          </span>
-          <ThemeToggleButton />
-        </div>
-      </header>
-
       <div className="settings-layout">
         <aside className="settings-tabs">
           {tabs.map(tab => {
@@ -587,7 +611,7 @@ function Settings() {
                 className={`settings-tab ${activeTab === tab.name ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab(tab.name);
-                  if (["Profile", "Security"].includes(tab.name)) {
+                  if (["Profile", "Appearance", "Security"].includes(tab.name)) {
                     setSearchParams({ tab: tab.name });
                   } else {
                     setSearchParams({});
@@ -605,14 +629,16 @@ function Settings() {
         <section className="settings-content">
           {renderContent()}
 
-          <div className="settings-save-area">
-            <span className="settings-save-message">{savedMessage}</span>
+          {activeTab !== "Appearance" && (
+            <div className="settings-save-area">
+              <span className="settings-save-message">{savedMessage}</span>
 
-            <button className="settings-save-btn" onClick={handleSave}>
-              <Save size={16} />
-              Save Settings
-            </button>
-          </div>
+              <button className="settings-save-btn" onClick={handleSave}>
+                <Save size={16} />
+                Save Settings
+              </button>
+            </div>
+          )}
         </section>
       </div>
     </div>

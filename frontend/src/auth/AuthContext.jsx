@@ -1,7 +1,12 @@
 // src/auth/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiClient, authApi, getStoredToken, setStoredToken } from '../api/index.js';
-import { pinStoredTokenToTab, getTokenExpirationMs } from '../api/client.js';
+import {
+  pinStoredTokenToTab,
+  getTokenExpirationMs,
+  getStoredRefreshToken,
+  setStoredRefreshToken,
+} from '../api/client.js';
 import {
   hydrateDashboardStateFromServer,
   flushPendingStateWrites,
@@ -57,7 +62,7 @@ export function normalizeUser(rawUser) {
   const faceEnrolled = Boolean(
     rawUser.face_enrolled !== undefined ? rawUser.face_enrolled : rawUser.faceEnrolled
   );
-  const faceLoginPolicy = rawUser.face_login_policy || rawUser.faceLoginPolicy || 'OPTIONAL';
+  const faceLoginPolicy = rawUser.face_login_policy || rawUser.faceLoginPolicy || 'OFF';
   const roles = normalizeRoles(rawUser);
   const primaryRole = getHighestPriorityRole(roles);
 
@@ -135,7 +140,23 @@ export function AuthProvider({ children }) {
     }, 5000);
 
     async function loadUser() {
-      if (!token) {
+      let activeToken = token;
+      if (!activeToken) {
+        const refreshTok = getStoredRefreshToken();
+        if (refreshTok) {
+          try {
+            const refreshed = await authApi.refresh(refreshTok);
+            if (refreshed?.accessToken) {
+              setStoredToken(refreshed.accessToken);
+              activeToken = refreshed.accessToken;
+              if (active) setToken(refreshed.accessToken);
+            }
+          } catch {
+            setStoredRefreshToken(null);
+          }
+        }
+      }
+      if (!activeToken) {
         if (active) {
           setUser(null);
           setLoading(false);
@@ -147,13 +168,31 @@ export function AuthProvider({ children }) {
         return;
       }
       try {
-        const res = await authApi.getMe();
-        pinStoredTokenToTab(token);
+        let res;
+        try {
+          res = await authApi.getMe();
+        } catch (firstErr) {
+          const refreshTok = getStoredRefreshToken();
+          if (firstErr?.status === 401 && refreshTok) {
+            const refreshed = await authApi.refresh(refreshTok);
+            if (refreshed?.accessToken) {
+              setStoredToken(refreshed.accessToken);
+              if (active) setToken(refreshed.accessToken);
+              res = await authApi.getMe();
+            } else {
+              throw firstErr;
+            }
+          } else {
+            throw firstErr;
+          }
+        }
+        pinStoredTokenToTab(activeToken);
         await hydrateDashboardStateFromServer();
         if (active) setUser(normalizeUser(res.user));
       } catch (err) {
         console.warn('Session expired or invalid:', err);
         setStoredToken(null);
+        setStoredRefreshToken(null);
         if (active) {
           setToken(null);
           setUser(null);
@@ -173,6 +212,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handleAuthError = () => {
       setStoredToken(null);
+      setStoredRefreshToken(null);
       setToken(null);
       setUser(null);
       if (typeof window !== 'undefined') {
@@ -225,9 +265,13 @@ export function AuthProvider({ children }) {
   const applyAuthenticatedSession = async (res) => {
     const normalized = normalizeUser(res.user);
     clearEmployeeCachedStorage();
-    if (res.token) {
-      setStoredToken(res.token);
-      setToken(res.token);
+    const nextToken = res.accessToken || res.token;
+    if (nextToken) {
+      setStoredToken(nextToken);
+      setToken(nextToken);
+    }
+    if (res.refreshToken) {
+      setStoredRefreshToken(res.refreshToken);
     }
     await hydrateDashboardStateFromServer();
     setUser(normalized);
@@ -261,7 +305,7 @@ export function AuthProvider({ children }) {
       };
     }
 
-    if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
+    if (res.status === 'AUTHENTICATED' || ((res.accessToken || res.token) && res.user)) {
       const normalized = await applyAuthenticatedSession(res);
       return {
         requiresFace: false,
@@ -298,7 +342,7 @@ export function AuthProvider({ children }) {
       frames,
       skipFace: skip
     });
-    if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
+    if (res.status === 'AUTHENTICATED' || ((res.accessToken || res.token) && res.user)) {
       const normalized = await applyAuthenticatedSession(res);
       return { ...res, user: normalized };
     }
@@ -318,7 +362,7 @@ export function AuthProvider({ children }) {
       otpSessionId,
       otpCode
     });
-    if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
+    if (res.status === 'AUTHENTICATED' || ((res.accessToken || res.token) && res.user)) {
       const normalized = await applyAuthenticatedSession(res);
       return { ...res, user: normalized };
     }
@@ -329,6 +373,7 @@ export function AuthProvider({ children }) {
     flushPendingStateWrites({ keepalive: true });
     clearEmployeeCachedStorage();
     setStoredToken(null);
+    setStoredRefreshToken(null);
     setToken(null);
     setUser(null);
     setPending2FA(null);

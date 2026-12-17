@@ -12,13 +12,13 @@ import {
   Layers,
   Receipt,
   Puzzle,
+  KeyRound,
   Users,
   ChartNoAxesCombined,
   Activity,
   ShieldCheck,
   Headset,
   Settings,
-  CalendarDays,
   X
 } from "lucide-react";
 
@@ -26,6 +26,7 @@ const navigationItems = [
   { name: "Dashboard", path: "/super-admin/dashboard", icon: LayoutDashboard },
   { name: "Tenant Management", path: "/super-admin/tenants", icon: Building2 },
   { name: "Organization Details", path: "/super-admin/organizations", icon: Building },
+  { name: "License Management", path: "/super-admin/licenses", icon: KeyRound },
   { name: "Subscription Details", path: "/super-admin/subscriptions", icon: CreditCard },
   { name: "Plan Management", path: "/super-admin/plans", icon: Layers },
   { name: "Billing", path: "/super-admin/billing", icon: Receipt },
@@ -39,7 +40,6 @@ const navigationItems = [
     icon: ShieldCheck
   },
   { name: "Support", path: "/super-admin/support", icon: Headset },
-  { name: "Company Calendar", path: "/super-admin/calendar", icon: CalendarDays },
   { name: "Settings", path: "/super-admin/settings/general", icon: Settings }
 ];
 

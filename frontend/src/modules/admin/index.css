@@ -1,72 +1,106 @@
-.mod-admin[data-tpl="glass"] {
-  color-scheme: dark;
-  --bg: #06141c;
-  --surface: rgba(255, 255, 255, 0.07);
-  --surface2: rgba(255, 255, 255, 0.1);
-  --ink: #ecfbf8;
-  --muted: #9db9bb;
-  --line: rgba(255, 255, 255, 0.15);
-  --accent: #6ee7d0;
-  --on-accent: #032a24;
-  --accent2: #9b8cff;
-  --good: #5eead4;
-  --warn: #fcd34d;
-  --bad: #fda4af;
-  --info: #93c5fd;
+.mod-admin,
+.mod-admin:not([data-admin-theme="classic"]),
+.mod-admin[data-tpl="enterprise"],
+.mod-admin[data-admin-theme="classic"],
+:root .mod-admin[data-admin-theme="classic"],
+:root[data-theme="light"] .mod-admin,
+html.light .mod-admin {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --card-bg: #ffffff;
+  --drawer-bg: #ffffff;
+  --input-bg: #ffffff;
+  --overlay-bg: rgba(15, 23, 42, 0.48);
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --navy: #0f172a;
+  --navy-accent: #0f766e;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #e8f8f2;
+  --kpi-accent: #0f766e;
+  --kpi-accent-soft: #f0fdfa;
+  --on-accent: #ffffff;
+  --accent2: #0f766e;
+  --good: #059669;
+  --good-soft: #ecfdf5;
+  --warn: #d97706;
+  --warn-soft: #fffbeb;
+  --bad: #dc2626;
+  --bad-soft: #fef2f2;
+  --info: #0284c7;
+  --info-soft: #f0f9ff;
+  --sidebar-bg: #ffffff;
+  --sidebar-text: #0f172a;
+  --dashboard-bg: #ffffff;
+  --card-border: 1px solid #e2e8f0;
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --card-shadow-hover: 0 6px 18px -6px rgba(15, 23, 42, 0.10);
+  --blur: none;
   --font-display: var(--font-primary);
   --font-body: var(--font-primary);
   --font-data: var(--font-primary);
-  --radius: 22px;
+  --radius: 12px;
   --pad: 20px;
-  --gap: 14px;
-  --rail: 236px;
+  --gap: 16px;
+  --rail: 256px;
   --h-weight: 700;
-  --card-border: 1px solid var(--line);
-  --card-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
-  --card-bg: rgba(17, 38, 47, 0.78);
-  --drawer-bg: #0c232d;
-  --input-bg: rgba(6, 20, 28, 0.72);
-  --overlay-bg: rgba(2, 12, 18, 0.72);
-  --blur: blur(18px) saturate(140%);
   font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--ink);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
-:root[data-theme="light"] .mod-admin,
-:root[data-theme="light"] .mod-admin[data-tpl="glass"],
-html.light .mod-admin,
-html.light .mod-admin[data-tpl="glass"] {
-  color-scheme: light;
-  --bg: #f8fafc;
-  --surface: rgba(255, 255, 255, 0.92);
-  --surface2: rgba(241, 245, 249, 0.96);
-  --card-bg: rgba(255, 255, 255, 0.96);
-  --drawer-bg: #ffffff;
-  --input-bg: #ffffff;
-  --overlay-bg: rgba(15, 23, 42, 0.48);
-  --ink: #000000;
-  --muted: #1e293b;
-  --line: rgba(15, 23, 42, 0.18);
-  --accent: #0f766e;
-  --on-accent: #ffffff;
-  --accent2: #4f46e5;
-  --good: #047857;
-  --warn: #b45309;
-  --bad: #be123c;
-  --info: #0369a1;
-  --sidebar-bg: transparent;
-  --sidebar-text: #000000;
-  --dashboard-bg: #f8fafc;
-  --card-border: 1px solid rgba(15, 23, 42, 0.14);
-  --card-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.10);
-  background:
-    radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
-    radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
-    #f8fafc;
-  background-attachment: fixed;
+.mod-admin[data-theme="dark"],
+:root[data-theme="dark"] .mod-admin {
+  color-scheme: dark;
+  --app-bg: #0f172a;
+  --sidebar-bg: #111827;
+  --header-bg: #111827;
+  --card-bg: #1e293b;
+  --kpi-bg: #1e293b;
+  --widget-bg: #1e293b;
+  --surface-bg: #162032;
+  --input-bg: #0f172a;
+  --border-color: #334155;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --accent-color: #14b8a6;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --hover-bg: #273549;
+
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #162032;
+  --card-bg: #1e293b;
+  --drawer-bg: #1e293b;
+  --input-bg: #0f172a;
+  --ink: #f8fafc;
+  --muted: #cbd5e1;
+  --line: #334155;
+  --accent: #14b8a6;
+  --accent-hover: #2dd4bf;
+  --kpi-accent: #14b8a6;
+  --kpi-accent-soft: rgba(20, 184, 166, 0.16);
+  --accent2: #14b8a6;
+  --good: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --info: #38bdf8;
+  --sidebar-bg: #111827;
+  --sidebar-text: #f8fafc;
+  --dashboard-bg: #0f172a;
+  --card-border: 1px solid #334155;
+  --card-shadow: 0 4px 16px rgba(2, 6, 23, 0.35);
+
   color: var(--ink);
+  background: var(--bg);
 }
 
 :where(.mod-admin) * {
@@ -77,18 +111,7 @@ html.light .mod-admin[data-tpl="glass"] {
   width: 100%;
   min-height: 100vh;
   margin: 0;
-}
-
-.mod-admin {
-  background:
-    radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
-    radial-gradient(800px 700px at 100% 10%, #3a2a7a 0, transparent 55%),
-    var(--dashboard-bg, #06141c);
-  background-attachment: fixed;
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.45;
+  accent-color: var(--accent, #0f766e);
 }
 
 .mod-admin a {
@@ -118,11 +141,100 @@ html.light .mod-admin[data-tpl="glass"] {
 
 @media (prefers-reduced-motion: reduce) {
   :where(.mod-admin) *,
-:where(.mod-admin) *::before,
-:where(.mod-admin) *::after {
+  :where(.mod-admin) *::before,
+  :where(.mod-admin) *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.mod-admin[data-theme="dark"] :is(.admin-layout, .admin-main-content, .admin-page-content, .module-page, .overview-page, .settings-page) {
+  background: var(--app-bg, #0f172a);
+  color: var(--text-primary, #f8fafc);
+}
+
+.mod-admin[data-theme="dark"] :is(.sidebar, .admin-sidebar) {
+  background: var(--sidebar-bg, #111827);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+}
+
+.mod-admin[data-theme="dark"] :is(.overview-topnav, .admin-topbar, .ent-page-header) {
+  background: var(--header-bg, #111827);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+}
+
+.mod-admin[data-theme="dark"] :is(
+  .admin-card,
+  .overview-card,
+  .overview-kpi-card,
+  .kpi-card,
+  .module-card,
+  .module-metric-card,
+  .ent-card,
+  .ent-kpi-card,
+  .ent-filter-bar,
+  .ent-table-card,
+  .ent-section-card,
+  .settings-tabs,
+  .settings-content,
+  .settings-profile-card,
+  .settings-notification-item,
+  .modal-content,
+  .dropdown-menu
+) {
+  background: var(--card-bg, #1e293b);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+}
+
+.mod-admin[data-theme="dark"] :is(.ent-table-wrap table thead th, .module-table thead th, .admin-table thead th, .overview-table thead th) {
+  background: var(--surface-bg, #162032);
+  color: var(--text-secondary, #cbd5e1);
+  border-color: var(--border-color, #334155);
+}
+
+.mod-admin[data-theme="dark"] :is(.ent-table-wrap table tbody td, .module-table tbody td, .admin-table tbody td, .overview-table tbody td) {
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+}
+
+.mod-admin[data-theme="dark"] :is(.ent-table-wrap table tbody tr:hover, .module-table tbody tr:hover, .admin-table tbody tr:hover) {
+  background: var(--hover-bg, #273549);
+}
+
+.mod-admin[data-theme="dark"] :is(input, select, textarea, .module-input, .module-select, .module-textarea, .ent-input, .ent-select) {
+  background: var(--input-bg, #0f172a);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+}
+
+.mod-admin[data-theme="dark"] :is(h1, h2, h3, h4, h5, strong, label, .ent-page-header-copy h1, .ent-page-header-copy h2) {
+  color: var(--text-primary, #f8fafc);
+}
+
+.mod-admin[data-theme="dark"] :is(p, small, .ent-page-header-copy p, .settings-section-title p) {
+  color: var(--text-secondary, #cbd5e1);
+}
+
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a, .sidebar-footer a, .sidebar-group-toggle) {
+  color: #cbd5e1;
+}
+
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a svg, .sidebar-footer a svg) {
+  color: #94a3b8;
+}
+
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a.active, .sidebar-footer a.active, .sidebar-menu a.active:hover) {
+  background: #134e4a;
+  color: #ffffff;
+  border: 1px solid #0f766e;
+  font-weight: 600;
+}
+
+.mod-admin[data-theme="dark"] :is(.sidebar-menu a.active svg, .sidebar-footer a.active svg) {
+  color: #ffffff;
 }
