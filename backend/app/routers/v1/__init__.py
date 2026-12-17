@@ -15,6 +15,7 @@ from app.routers.v1.holidays import router as holidays_router
 from app.routers.v1.it_assets import router as it_assets_router
 from app.routers.v1.leaves import router as leaves_router
 from app.routers.v1.notifications import router as notifications_router
+from app.routers.v1.offer_release import router as offer_release_router
 from app.routers.v1.organization import router as organization_router
 from app.routers.v1.payroll import router as payroll_router
 from app.routers.v1.performance import router as performance_router
@@ -34,6 +35,7 @@ router.include_router(employees_router)
 router.include_router(departments_router)
 router.include_router(organization_router)
 router.include_router(recruitment_router)
+router.include_router(offer_release_router)
 router.include_router(settings_router)
 router.include_router(attendance_router)
 router.include_router(shifts_router)

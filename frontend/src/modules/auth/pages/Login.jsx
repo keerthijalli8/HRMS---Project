@@ -1,6 +1,6 @@
 // src/modules/auth/pages/Login.jsx
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
@@ -1507,7 +1507,13 @@ export function Login() {
           <span className="login-desc">Technomold Face Attendance &middot; v2.6.4</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
+          <Link
+            to="/careers"
+            className="inline-flex items-center gap-1.5 login-ink font-semibold hover:underline rounded px-1"
+          >
+            <span>Open Positions / Careers</span>
+          </Link>
           <a
             href="mailto:support@technomold.in"
             className="inline-flex items-center gap-1.5 login-ink font-semibold hover:underline rounded px-1"

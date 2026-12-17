@@ -519,6 +519,8 @@ export function saveEmployee(formData, isEdit = false, originalId = null) {
           ...(employeeRecord.rawRole ? { role: employeeRecord.rawRole } : {}),
           phone: employeeRecord.mobile || undefined,
           joiningDate: employeeRecord.joined || undefined,
+          sendCredentialsEmail: true,
+          loginUrl: typeof window !== "undefined" ? `${window.location.origin}/login` : undefined,
           profile: profilePayload,
         });
     apiCall.catch((err) => console.warn("Failed to sync employee to PostgreSQL:", err));

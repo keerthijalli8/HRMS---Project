@@ -60,6 +60,7 @@ export function EmployeeManagement({ onTriggerToast }) {
   const [filterDept, setFilterDept] = useState("All");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [createdCredentials, setCreatedCredentials] = useState(null);
 
   const [formData, setFormData] = useState({
     id: "",
@@ -71,7 +72,8 @@ export function EmployeeManagement({ onTriggerToast }) {
     employmentType: "Full-Time",
     joinDate: "",
     status: "Active",
-    manager: ""
+    manager: "",
+    password: "Employee@123"
   });
 
   useEffect(() => {
@@ -131,7 +133,8 @@ export function EmployeeManagement({ onTriggerToast }) {
       employmentType: "Full-Time",
       joinDate: new Date().toISOString().split('T')[0],
       status: "Active",
-      manager: ""
+      manager: "",
+      password: "Employee@123"
     });
     setIsModalOpen(true);
   };
@@ -163,24 +166,46 @@ export function EmployeeManagement({ onTriggerToast }) {
             },
           });
         } else {
-          await apiClient.post('/v1/employees', {
+          const initialPassword = (formData.password || "").trim() || "Employee@123";
+          const cleanEmail = formData.email.trim().toLowerCase();
+          const createRes = await apiClient.post('/v1/employees', {
             id: formData.id.trim().toUpperCase(),
             name: formData.name.trim(),
-            workEmail: formData.email.trim().toLowerCase(),
+            workEmail: cleanEmail,
             department: formData.department,
             designation: formData.role.trim(),
             role: 'EMPLOYEE',
             phone: formData.phone || undefined,
             joiningDate: formData.joinDate || undefined,
+            password: initialPassword,
+            sendCredentialsEmail: true,
+            loginUrl: `${window.location.origin}/login`,
             profile: {
               type: formData.employmentType,
               mgr: formData.manager,
               status: formData.status,
             },
           });
+          syncEmployeesFromApi().catch(() => { });
+          setCreatedCredentials({
+            id: formData.id.trim().toUpperCase(),
+            name: formData.name.trim(),
+            email: cleanEmail,
+            password: initialPassword,
+            emailSent: Boolean(createRes?.emailSent),
+            mailtoUrl: createRes?.mailtoUrl || "",
+            emailMessage: createRes?.emailMessage || "",
+          });
+          onTriggerToast?.(
+            createRes?.emailSent
+              ? `Created ${formData.name} & emailed login credentials to ${cleanEmail}.`
+              : `Created ${formData.name} in PostgreSQL.`
+          );
         }
-        syncEmployeesFromApi().catch(() => { });
-        onTriggerToast?.(editingId ? `Updated ${formData.name} in PostgreSQL.` : `Created ${formData.name} in PostgreSQL.`);
+        if (editingId) {
+          syncEmployeesFromApi().catch(() => { });
+          onTriggerToast?.(`Updated ${formData.name} in PostgreSQL.`);
+        }
       } catch (err) {
         onTriggerToast?.(err?.message || 'Unable to save employee to PostgreSQL.');
         return;
@@ -225,6 +250,36 @@ export function EmployeeManagement({ onTriggerToast }) {
           <option value="Sales & Marketing">Sales & Marketing</option>
         </select>
       </div>
+
+      {createdCredentials && (
+        <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <strong className="text-good block">
+              Employee Account Created —{" "}
+              {createdCredentials.emailSent
+                ? `Credentials Emailed to ${createdCredentials.email}`
+                : "Ready to Login"}
+            </strong>
+            <span className="text-ink">
+              {createdCredentials.name} · ID: <strong>{createdCredentials.id}</strong> · Email: <strong>{createdCredentials.email}</strong> · Password: <strong>{createdCredentials.password}</strong>
+            </span>
+            {!createdCredentials.emailSent && createdCredentials.emailMessage && (
+              <span className="block text-[11px] text-muted mt-0.5">{createdCredentials.emailMessage}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!createdCredentials.emailSent && createdCredentials.mailtoUrl && (
+              <a
+                href={createdCredentials.mailtoUrl}
+                className="px-3 py-1 rounded-lg bg-accent text-on-accent font-semibold cursor-pointer"
+              >
+                Send Credentials via Mail App ↗
+              </a>
+            )}
+            <button type="button" onClick={() => setCreatedCredentials(null)} className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-muted hover:text-ink cursor-pointer">Dismiss</button>
+          </div>
+        </div>
+      )}
 
       {/* Employee Records Table (Glass Card style) */}
       <div className="glass-card !p-0 border border-line rounded-xl overflow-x-auto w-full">
@@ -436,6 +491,22 @@ export function EmployeeManagement({ onTriggerToast }) {
                   </select>
                 </div>
               </div>
+
+              {!editingId && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-muted mb-1">Initial Login Password *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.password ?? "Employee@123"}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className="w-full bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+                  />
+                  <span className="block text-[10.5px] text-muted mt-1">
+                    Credentials are automatically sent to the employee&apos;s email when the record is created.
+                  </span>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-4 border-t border-line">
                 <button

@@ -25,7 +25,8 @@ from app.core.security import (
     require_tenant_context,
 )
 from app.deps import require_permission
-from app.models.core import Employee, Organization, UserAccount
+from app.models.core import Employee, NotificationItem, Organization, UserAccount
+from app.services.email_delivery import send_employee_credentials_email
 
 VALID_SYSTEM_ROLES = {
     "EMPLOYEE",
@@ -69,6 +70,8 @@ class EmployeeCreate(BaseModel):
     joiningDate: str | None = None
     password: str | None = None
     profile: dict[str, Any] | None = None
+    sendCredentialsEmail: bool = True
+    loginUrl: str | None = None
 
 
 class EmployeeUpdate(BaseModel):
@@ -249,8 +252,10 @@ def create_employee(
         ).first()
     else:
         existing_user = True
+    created_initial_password: str | None = None
     if not existing_user:
         initial_password = (payload.password or "").strip() or "Employee@123"
+        created_initial_password = initial_password
         db.add(
             UserAccount(
                 id=f"usr-{secrets.token_hex(6)}",
@@ -263,6 +268,20 @@ def create_employee(
                 is_locked=0,
             )
         )
+        db.add(
+            NotificationItem(
+                id=f"notif_{secrets.token_hex(5)}",
+                employee_id=emp_id,
+                category="system",
+                icon="user-check",
+                title=f"Welcome to TechnoMold HRMS ({emp_id})",
+                message=(
+                    f"Your employee login account ({work_email}) has been activated for {payload.designation.strip()} ({payload.department.strip()})."
+                ),
+                is_read=0,
+                meta_json=json.dumps({"employeeId": emp_id, "tenantId": organization_id}),
+            )
+        )
 
     try:
         db.commit()
@@ -270,7 +289,110 @@ def create_employee(
         db.rollback()
         raise AppError(status.HTTP_400_BAD_REQUEST, f"Employee already exists or invalid data: {exc.orig}")
 
-    return {"success": True, "id": emp_id, "data": _serialize_employee(emp)}
+    email_result: dict[str, Any] = {
+        "emailStatus": "skipped",
+        "emailSent": False,
+        "mailtoUrl": None,
+        "emailMessage": None,
+    }
+    if created_initial_password and payload.sendCredentialsEmail:
+        sent_meta = send_employee_credentials_email(
+            to_email=work_email,
+            employee_id=emp_id,
+            employee_name=payload.name.strip(),
+            department=payload.department.strip(),
+            designation=payload.designation.strip(),
+            role=normalized_role,
+            initial_password=created_initial_password,
+            joining_date=payload.joiningDate,
+            login_url=payload.loginUrl,
+        )
+        email_result = {
+            "emailStatus": sent_meta.get("emailStatus"),
+            "emailSent": bool(sent_meta.get("emailSent")),
+            "mailtoUrl": sent_meta.get("mailtoUrl"),
+            "emailMessage": sent_meta.get("message"),
+        }
+
+    return {
+        "success": True,
+        "id": emp_id,
+        "data": _serialize_employee(emp),
+        **email_result,
+    }
+
+
+class SendCredentialsPayload(BaseModel):
+    password: str | None = None
+    loginUrl: str | None = None
+    role: str | None = None
+
+
+@router.post("/{employee_id}/send-credentials")
+def send_or_reset_employee_credentials(
+    employee_id: str,
+    payload: SendCredentialsPayload,
+    user: CurrentUser = Depends(require_permission("Employees", "Edit Employee")),
+    db: Session = Depends(get_db),
+):
+    emp = _employee_for_user(db, employee_id, user)
+    if not emp:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee not found.")
+
+    initial_password = (payload.password or "").strip() or "Employee@123"
+    normalized_role = _normalize_system_role(payload.role, user) if payload.role else (emp.role or "EMPLOYEE")
+    emp.is_active = 1
+    emp.role = normalized_role
+
+    user_account = db.scalars(
+        select(UserAccount).where(
+            or_(
+                func.lower(UserAccount.employee_id) == emp.id.lower(),
+                func.lower(UserAccount.email) == emp.work_email.lower(),
+            )
+        )
+    ).first()
+    if user_account:
+        user_account.password_hash = hash_pbkdf2_password(initial_password)
+        user_account.role = normalized_role
+        user_account.is_locked = 0
+        user_account.failed_face_attempts = 0
+    else:
+        db.add(
+            UserAccount(
+                id=f"usr-{secrets.token_hex(6)}",
+                employee_id=emp.id,
+                email=emp.work_email.lower(),
+                password_hash=hash_pbkdf2_password(initial_password),
+                role=normalized_role,
+                face_login_policy="OPTIONAL",
+                failed_face_attempts=0,
+                is_locked=0,
+            )
+        )
+
+    db.commit()
+
+    sent_meta = send_employee_credentials_email(
+        to_email=emp.work_email,
+        employee_id=emp.id,
+        employee_name=emp.name,
+        department=emp.department,
+        designation=emp.designation,
+        role=normalized_role,
+        initial_password=initial_password,
+        joining_date=emp.joining_date,
+        login_url=payload.loginUrl,
+    )
+    return {
+        "success": True,
+        "id": emp.id,
+        "data": _serialize_employee(emp),
+        "emailStatus": sent_meta.get("emailStatus"),
+        "emailSent": bool(sent_meta.get("emailSent")),
+        "mailtoUrl": sent_meta.get("mailtoUrl"),
+        "emailMessage": sent_meta.get("message"),
+    }
 
 
 @router.patch("/{employee_id}")

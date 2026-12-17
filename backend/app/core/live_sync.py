@@ -44,7 +44,7 @@ def infer_topics_from_path(path: str) -> list[str]:
         topics.update({"billing", "tenants", "organization"})
     if "/performance" in p:
         topics.update({"performance"})
-    if "/recruitment" in p:
+    if "/recruitment" in p or "/careers" in p:
         topics.update({"recruitment", "employees"})
     if "/document" in p or "/onboarding" in p or "/offboarding" in p:
         topics.update({"documents", "employees"})

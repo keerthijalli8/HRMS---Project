@@ -72,6 +72,15 @@ export function Documents() {
   };
 
   const handleDownload = (doc) => {
+    const pdfDataUrl = doc?.meta?.pdfDataUrl;
+    if (typeof pdfDataUrl === 'string' && pdfDataUrl.startsWith('data:')) {
+      const a = document.createElement('a');
+      a.href = pdfDataUrl;
+      a.download = doc.name?.toLowerCase().endsWith('.pdf') ? doc.name : `${doc.name || 'Offer_Letter'}.pdf`;
+      a.click();
+      showToast(`Downloaded ${doc.name}`);
+      return;
+    }
     const dummyBlob = new Blob([`HRMS OFFICIAL ARCHIVE\nDocument: ${doc.name}\nCategory: ${doc.category}\nStatus: ${doc.status}`], { type: 'text/plain' });
     const url = URL.createObjectURL(dummyBlob);
     const a = document.createElement('a');
@@ -255,16 +264,24 @@ export function Documents() {
               </div>
             </div>
 
-            {/* Document Mock Preview Frame */}
-            <div className="p-8 rounded-tpl bg-surface2/20 border border-dashed border-line text-center space-y-3">
-              <FileText className="w-12 h-12 text-accent mx-auto" strokeWidth={1.5} />
-              <div className="space-y-1">
-                <h4 className="font-semibold text-ink text-sm">{previewDoc.name}</h4>
-                <p className="text-muted text-[11px]">
-                  Encrypted binary preview rendered in sandbox memory.
-                </p>
+            {/* Document Preview Frame */}
+            {previewDoc?.meta?.pdfDataUrl ? (
+              <iframe
+                title={`Preview ${previewDoc.name}`}
+                src={previewDoc.meta.pdfDataUrl}
+                className="w-full h-[62vh] rounded-tpl border border-line bg-white"
+              />
+            ) : (
+              <div className="p-8 rounded-tpl bg-surface2/20 border border-dashed border-line text-center space-y-3">
+                <FileText className="w-12 h-12 text-accent mx-auto" strokeWidth={1.5} />
+                <div className="space-y-1">
+                  <h4 className="font-semibold text-ink text-sm">{previewDoc.name}</h4>
+                  <p className="text-muted text-[11px]">
+                    Encrypted binary preview rendered in sandbox memory.
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="p-3 rounded-tpl bg-surface2/20 border border-line text-[11px] text-muted">
               Security Notice: This document access has been logged with timestamp and device fingerprint.

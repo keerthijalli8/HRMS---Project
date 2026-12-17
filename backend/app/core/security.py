@@ -37,7 +37,18 @@ IT_TICKET_ROLES = HR_ROLES | {"IT_ADMIN"}
 
 def _canonical_role(role: str | None) -> str:
     upper = (role or "EMPLOYEE").strip().upper()
-    if upper in {"ADMINISTRATION", "ORGANIZATION ADMIN", "ORGANIZATION_ADMIN", "SYSTEM ADMINISTRATOR", "COMPANY ADMIN", "ADMINISTRATOR"}:
+    if upper in {
+        "ADMINISTRATION",
+        "ORGANIZATION ADMIN",
+        "ORGANIZATION_ADMIN",
+        "ORG_ADMIN",
+        "TENANT_ADMIN",
+        "TENANT ADMIN",
+        "SYSTEM ADMINISTRATOR",
+        "COMPANY ADMIN",
+        "COMPANY_ADMIN",
+        "ADMINISTRATOR",
+    }:
         return "ADMIN"
     return upper
 TEMPORARY_SUSPENSION = "TEMPORARY_SUSPENSION"

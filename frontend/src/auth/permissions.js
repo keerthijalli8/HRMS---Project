@@ -165,7 +165,7 @@ export function normalizeDisplayRole(rawRole) {
   const raw = String(rawRole || '').trim();
   const upper = raw.toUpperCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
   if ([
-    'SUPER ADMIN', 'ADMIN', 'ADMINISTRATOR', 'ORG ADMIN',
+    'SUPER ADMIN', 'ADMIN', 'ADMINISTRATOR', 'ORG ADMIN', 'TENANT ADMIN',
     'ORGANIZATION ADMIN', 'ADMINISTRATION', 'SYSTEM ADMINISTRATOR', 'COMPANY ADMIN',
   ].includes(upper)) {
     return 'Organization Admin';
@@ -288,7 +288,7 @@ function getCandidateRoleKeys(role, designation) {
   if (normRole === 'HR Manager') ['HR Manager', 'HR MANAGER', 'HR'].forEach(push);
   if (normRole === 'Manager' || normRole === 'Department Manager') ['Department Manager', 'DEPARTMENT MANAGER', 'Manager', 'MANAGER'].forEach(push);
   if (normRole === 'Team Leader') ['Team Leader', 'TEAM LEADER', 'TEAM_LEAD'].forEach(push);
-  if (normRole === 'Organization Admin') ['Organization Admin', 'ORGANIZATION ADMIN', 'ADMIN', 'Administration'].forEach(push);
+  if (normRole === 'Organization Admin') ['Organization Admin', 'ORGANIZATION ADMIN', 'ADMIN', 'TENANT_ADMIN', 'Administration'].forEach(push);
   if (normRole === 'Employee') ['Employee', 'EMPLOYEE'].forEach(push);
   return keys;
 }

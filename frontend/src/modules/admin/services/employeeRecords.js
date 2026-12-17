@@ -73,6 +73,8 @@ export async function createEmployeeInApi(draft) {
     workMode: String(draft.workMode || "office").toLowerCase(),
     joiningDate: draft.joiningDate || undefined,
     password: draft.password?.trim() || undefined,
+    sendCredentialsEmail: true,
+    loginUrl: typeof window !== "undefined" ? `${window.location.origin}/login` : undefined,
     profile: {
       project: draft.project || "",
       work: draft.work || "",

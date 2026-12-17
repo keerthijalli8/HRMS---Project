@@ -15,7 +15,10 @@ const LOCAL_ONLY_KEYS = new Set([
   'hrms_emp_regularisations',
   'hrms_employee_profile_overrides',
   'hrms_employee_avatar_url',
-  'hrms_live_sync_ping'
+  'hrms_live_sync_ping',
+  'hrms_employees_v1',
+  'nexora_jobs',
+  'nexora_candidates',
 ]);
 
 const LOCAL_ONLY_PREFIXES = [
@@ -223,7 +226,7 @@ export function installPgStateSync() {
     origSetItem.call(this, key, strValue);
 
     if (this === window.localStorage && !isHydrating && key !== 'hrms_live_sync_ping') {
-      if (isSyncableKey(key) && hasRealBackendSession()) {
+      if (prevValue !== strValue && isSyncableKey(key) && hasRealBackendSession()) {
         pendingDeletes.delete(key);
         pendingUpserts.set(key, strValue);
         scheduleFlush();

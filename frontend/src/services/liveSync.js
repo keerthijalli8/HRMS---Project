@@ -98,7 +98,7 @@ export function inferTopicsFromPath(path) {
   if (p.includes('/performance')) {
     topics.add('performance');
   }
-  if (p.includes('/recruitment')) {
+  if (p.includes('/recruitment') || p.includes('/careers')) {
     topics.add('recruitment');
     topics.add('employees');
   }

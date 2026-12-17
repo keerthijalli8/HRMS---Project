@@ -9,6 +9,7 @@ import { getHomeRouteForRoles } from './auth/roles.js';
 import { Layout } from './modules/auth/components/layout/Layout.jsx';
 
 import { Login } from './modules/auth/pages/Login.jsx';
+import { Careers } from './pages/Careers.jsx';
 import { FaceEnrollment } from './modules/auth/pages/FaceEnrollment.jsx';
 import { AdminDashboard } from './modules/auth/pages/AdminDashboard.jsx';
 import { ManagerModuleRoutes } from './modules/manager/ManagerModuleRoutes.jsx';
@@ -47,8 +48,9 @@ export function App() {
         <ToastProvider>
           <AuthProvider>
           <Routes>
-            {/* Sole Public Entry Route: Face Login */}
+            {/* Public Entry Routes */}
             <Route path="/login" element={<Login />} />
+            <Route path="/careers" element={<Careers />} />
 
             {/* Protected Face Enrollment Onboarding */}
             <Route

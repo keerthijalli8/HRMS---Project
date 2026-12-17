@@ -52,6 +52,12 @@ class Settings:
         self.company_timezone: str = os.getenv("COMPANY_TIMEZONE", "Asia/Kolkata").strip() or "Asia/Kolkata"
         self.access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "720"))
         self.refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
+        self.smtp_host: str = os.getenv("SMTP_HOST", "").strip()
+        self.smtp_port: int = int(os.getenv("SMTP_PORT", "587") or "587")
+        self.smtp_user: str = os.getenv("SMTP_USER", "").strip()
+        self.smtp_password: str = os.getenv("SMTP_PASSWORD", "").strip()
+        self.smtp_from: str = os.getenv("SMTP_FROM", "").strip() or self.smtp_user or "hr@technomold-careers.com"
+        self.smtp_use_tls: bool = os.getenv("SMTP_USE_TLS", "true").lower() != "false"
 
     @property
     def cors_origins(self) -> list[str]:

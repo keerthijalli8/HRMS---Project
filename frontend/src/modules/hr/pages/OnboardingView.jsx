@@ -308,8 +308,9 @@ export const OnboardingView = ({ onTriggerToast }) => {
     setIsActivating(true);
     try {
       const empId = activateForm.id.trim().toUpperCase();
+      let createRes = null;
       if (hasBackendSession()) {
-        await apiClient.post('/v1/employees', {
+        createRes = await apiClient.post('/v1/employees', {
           id: empId,
           name: activatingCand.name,
           workEmail: activateForm.workEmail.trim().toLowerCase(),
@@ -318,6 +319,8 @@ export const OnboardingView = ({ onTriggerToast }) => {
           role: 'EMPLOYEE',
           joiningDate: activatingCand.joiningDate || undefined,
           password: activateForm.password.trim() || 'Employee@123',
+          sendCredentialsEmail: true,
+          loginUrl: `${window.location.origin}/login`,
           profile: { type: 'Full-Time', status: 'Active' },
         });
         syncEmployeesFromApi().catch(() => {});
@@ -331,7 +334,11 @@ export const OnboardingView = ({ onTriggerToast }) => {
         apiClient.put('/state/hrms_registered_users', { value: updated }).catch(() => {});
       }
       setActivatingCand(null);
-      onTriggerToast?.(`Activated ${activatingCand.name} (${empId}) — login password: ${activateForm.password.trim() || 'Employee@123'}`);
+      onTriggerToast?.(
+        createRes?.emailSent
+          ? `Activated ${activatingCand.name} (${empId}) & emailed credentials to ${activateForm.workEmail.trim().toLowerCase()}!`
+          : `Activated ${activatingCand.name} (${empId}) — login password: ${activateForm.password.trim() || 'Employee@123'}`
+      );
     } catch (err) {
       onTriggerToast?.(err?.data?.message || err?.message || 'Unable to activate employee account.');
     } finally {
