@@ -94,10 +94,15 @@ def issue_access_token(
     employee_id: str,
     email: str,
     role: str,
-    expires_hours: int = 12,
+    expires_hours: int | None = None,
     token_version: int = 0,
 ) -> str:
     now_utc = datetime.now(timezone.utc)
+    ttl_minutes = (
+        int(expires_hours) * 60
+        if expires_hours is not None
+        else int(settings.access_token_minutes or 720)
+    )
     payload = {
         "userId": user_id,
         "employeeId": employee_id,
@@ -106,9 +111,9 @@ def issue_access_token(
         "tv": int(token_version or 0),
         "type": "access",
         "iat": int(now_utc.timestamp()),
-        "exp": int((now_utc + timedelta(hours=expires_hours)).timestamp()),
+        "exp": int((now_utc + timedelta(minutes=ttl_minutes)).timestamp()),
     }
-    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def issue_refresh_token(
@@ -140,7 +145,7 @@ def issue_refresh_token(
         "iat": int(now_utc.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
-    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def revoke_employee_sessions(db: Session, employee_id: str, *, bump_token_version: bool = True) -> None:
@@ -502,7 +507,7 @@ def authenticate(
 
     token = credentials.credentials.strip()
     try:
-        decoded = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+        decoded = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     except jwt.PyJWTError:
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session token.")
 

@@ -40,7 +40,10 @@ class Settings:
         self.root_dir: Path = BACKEND_ROOT
         self.port: int = int(os.getenv("PORT", "5006"))
         self.env: str = os.getenv("NODE_ENV", os.getenv("APP_ENV", "development"))
-        self.cors_origin_raw: str = os.getenv("CORS_ORIGIN", "*").strip()
+        self.frontend_url: str = os.getenv("FRONTEND_URL", "http://localhost:5174").strip() or "http://localhost:5174"
+        self.backend_url: str = os.getenv("BACKEND_URL", f"http://127.0.0.1:{self.port}").strip() or f"http://127.0.0.1:{self.port}"
+        self.cors_origin_raw: str = (os.getenv("CORS_ORIGINS") or os.getenv("CORS_ORIGIN") or "*").strip()
+        self.jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256").strip() or "HS256"
         self.jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
         if not self.jwt_secret:
             if self.env.lower() == "production":
@@ -65,7 +68,9 @@ class Settings:
             re.search(r"sslmode=(require|verify-full|verify-ca)", raw_db_url, re.IGNORECASE)
         )
         self.company_timezone: str = os.getenv("COMPANY_TIMEZONE", "Asia/Kolkata").strip() or "Asia/Kolkata"
-        self.access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "720"))
+        self.access_token_minutes: int = int(
+            os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES") or os.getenv("ACCESS_TOKEN_MINUTES") or "720"
+        )
         self.refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
         self.smtp_host: str = os.getenv("SMTP_HOST", "").strip()
         self.smtp_port: int = int(os.getenv("SMTP_PORT", "587") or "587")
@@ -81,7 +86,10 @@ class Settings:
     def cors_origins(self) -> list[str]:
         if not self.cors_origin_raw or self.cors_origin_raw == "*":
             return ["*"]
-        return [item.strip() for item in self.cors_origin_raw.split(",") if item.strip()]
+        origins = [item.strip() for item in self.cors_origin_raw.split(",") if item.strip()]
+        if self.frontend_url and self.frontend_url not in origins:
+            origins.append(self.frontend_url)
+        return origins
 
 
 settings = Settings()

@@ -7,6 +7,7 @@ import json
 import secrets
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
@@ -149,9 +150,17 @@ def seed_database(db: Session | None = None) -> None:
                 )
             elif existing_emp.organization_id is None:
                 existing_emp.organization_id = "ORG-TECHNOMOLD"
-            existing_usr = session.get(UserAccount, usr_id) or session.scalars(
-                select(UserAccount).where(func.lower(UserAccount.email) == emp_email.lower())
-            ).first()
+            existing_usr = (
+                session.get(UserAccount, usr_id)
+                or session.scalars(
+                    select(UserAccount).where(func.lower(func.trim(UserAccount.email)) == emp_email.lower())
+                ).first()
+                or session.scalars(
+                    select(UserAccount).where(
+                        UserAccount.employee_id == (existing_emp.id if existing_emp else emp_id)
+                    )
+                ).first()
+            )
             if not existing_usr:
                 target_emp_id = existing_emp.id if existing_emp else emp_id
                 session.add(
@@ -519,6 +528,9 @@ def seed_database(db: Session | None = None) -> None:
             )
 
         session.commit()
+    except IntegrityError:
+        # Safe for concurrent startup against a shared PostgreSQL database.
+        session.rollback()
     except Exception:
         session.rollback()
         raise

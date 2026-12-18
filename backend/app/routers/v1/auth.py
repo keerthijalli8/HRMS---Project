@@ -135,7 +135,11 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
 def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db)):
     """Exchange a valid unrevoked refresh token for a fresh access token."""
     try:
-        decoded = jwt.decode(payload.refreshToken.strip(), settings.jwt_secret, algorithms=["HS256"])
+        decoded = jwt.decode(
+            payload.refreshToken.strip(),
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+        )
     except jwt.PyJWTError:
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid or expired refresh token.", code="INVALID_REFRESH_TOKEN")
 
