@@ -155,12 +155,61 @@ def _serialize_license(
     include_full_key: bool = True,
     sub: OrganizationSubscription | None = None,
     payment: SubscriptionPayment | None = None,
+    tenant: TenantRecord | None = None,
+    plan: SubscriptionPlan | None = None,
 ) -> dict[str, Any]:
     masked = _mask_license_key(lic.license_key)
     effective_status = lic.status
     remaining = _days_remaining(lic.expires_at)
     if effective_status == "Active" and remaining is not None and remaining < 0:
         effective_status = "Expired"
+
+    meta = _json_dict(lic.meta_json)
+    billing_cycle = (
+        (sub.billing_cycle if sub else None)
+        or meta.get("billingCycle")
+        or meta.get("billing_cycle")
+        or "Monthly"
+    )
+    is_yearly = str(billing_cycle).strip().lower() in {"yearly", "annual", "annually"}
+    raw_fee = (
+        sub.total_amount
+        if sub and sub.total_amount is not None
+        else meta.get("licenseFee")
+        or meta.get("license_fee")
+        or meta.get("fee")
+        or meta.get("price")
+        or (
+            (plan.annual_price if is_yearly else plan.price)
+            if plan
+            else None
+        )
+    )
+    start_date = (
+        (sub.start_date if sub else None)
+        or meta.get("startDate")
+        or meta.get("start_date")
+        or lic.issued_at
+    )
+    expiry_date = (
+        (sub.expiry_date if sub else None)
+        or meta.get("expiryDate")
+        or meta.get("expiry_date")
+        or lic.expires_at
+    )
+    registered_date = (
+        meta.get("registeredDate")
+        or meta.get("registered_date")
+        or (tenant.created_at if tenant else None)
+        or lic.created_at
+    )
+    selected_dashboards = (
+        meta.get("selectedDashboards")
+        or meta.get("dashboards")
+        or []
+    )
+    if isinstance(selected_dashboards, str):
+        selected_dashboards = [d.strip() for d in selected_dashboards.split(",") if d.strip()]
 
     payload: dict[str, Any] = {
         "id": lic.id,
@@ -173,12 +222,20 @@ def _serialize_license(
         "assignedAdminId": lic.assigned_admin_id,
         "assignedAdminEmail": lic.assigned_admin_email,
         "assignedAdminName": lic.assigned_admin_name,
-        "planName": lic.plan_name,
+        "planName": (sub.plan_name if sub else None) or lic.plan_name or (tenant.plan_name if tenant else None),
         "licenseType": lic.license_type,
         "allowedEmployeeCount": lic.allowed_employee_count,
         "allowedModules": _json_list(lic.allowed_modules_json),
         "issuedAt": lic.issued_at,
+        "startDate": start_date,
         "expiresAt": lic.expires_at,
+        "expiryDate": expiry_date,
+        "renewalDate": (sub.next_renewal_date if sub else None) or expiry_date,
+        "registeredDate": registered_date,
+        "billingCycle": billing_cycle,
+        "licenseFee": raw_fee,
+        "currency": (sub.currency if sub else None) or meta.get("currency") or "INR",
+        "selectedDashboards": selected_dashboards if isinstance(selected_dashboards, list) else [],
         "validityDays": lic.validity_days,
         "remainingDays": max(0, remaining) if remaining is not None else None,
         "status": effective_status,
@@ -192,7 +249,7 @@ def _serialize_license(
         "createdBy": lic.created_by,
         "createdAt": lic.created_at,
         "updatedAt": lic.updated_at or lic.created_at,
-        "meta": _json_dict(lic.meta_json),
+        "meta": meta,
     }
     if include_full_key:
         payload["key"] = lic.license_key
@@ -626,10 +683,27 @@ def admin_get_assigned_license(
     filters.append(CompanyLicense.assigned_admin_id == user.employee_id)
     filters.append(func.lower(CompanyLicense.assigned_admin_email) == user.email.lower())
 
-    from sqlalchemy import or_
+    from sqlalchemy import and_, or_
+
     lic = db.scalars(
         stmt.where(or_(*filters)).order_by(CompanyLicense.created_at.desc())
     ).first()
+
+    if not lic:
+        company_names = {
+            name.strip().lower()
+            for name in (org.name if org else None, tenant.name if tenant else None)
+            if name and name.strip()
+        }
+        if company_names:
+            lic = db.scalars(
+                stmt.where(
+                    and_(
+                        CompanyLicense.organization_id.is_(None),
+                        func.lower(func.trim(CompanyLicense.company)).in_(company_names),
+                    )
+                ).order_by(CompanyLicense.created_at.desc())
+            ).first()
 
     if not lic:
         return {
@@ -656,10 +730,27 @@ def admin_get_assigned_license(
             .order_by(SubscriptionPayment.created_at.desc())
         ).first()
 
+    plan = None
+    if sub and sub.plan_id:
+        plan = db.get(SubscriptionPlan, sub.plan_id)
+    if not plan:
+        target_plan_name = (lic.plan_name or (tenant.plan_name if tenant else "") or "").strip()
+        if target_plan_name:
+            plan = db.scalars(
+                select(SubscriptionPlan).where(func.lower(SubscriptionPlan.name) == target_plan_name.lower())
+            ).first()
+
     return {
         "assigned": True,
         "usedEmployeeSeats": used_seats,
-        "data": _serialize_license(lic, include_full_key=True, sub=sub, payment=payment),
+        "data": _serialize_license(
+            lic,
+            include_full_key=True,
+            sub=sub,
+            payment=payment,
+            tenant=tenant,
+            plan=plan,
+        ),
     }
 
 

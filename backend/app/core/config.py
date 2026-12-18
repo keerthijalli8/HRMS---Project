@@ -13,6 +13,12 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_ROOT / ".env", override=False)
 load_dotenv(BACKEND_ROOT.parent / ".env", override=False)
 
+# If backend/.env had an empty DATABASE_URL= placeholder, allow root .env to supply it.
+if not os.getenv("DATABASE_URL", "").strip() and (BACKEND_ROOT.parent / ".env").exists():
+    _root_db_url = (dotenv_values(BACKEND_ROOT.parent / ".env").get("DATABASE_URL") or "").strip()
+    if _root_db_url:
+        os.environ["DATABASE_URL"] = _root_db_url
+
 logger = logging.getLogger(__name__)
 
 
@@ -45,6 +51,7 @@ class Settings:
         self.cors_origin_raw: str = (os.getenv("CORS_ORIGINS") or os.getenv("CORS_ORIGIN") or "*").strip()
         self.jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256").strip() or "HS256"
         self.jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
+        self.tenant_context_secret: str = os.getenv("TENANT_CONTEXT_SECRET", "").strip()
         if not self.jwt_secret:
             if self.env.lower() == "production":
                 raise RuntimeError("JWT_SECRET must be set in the environment.")
@@ -90,6 +97,19 @@ class Settings:
         if self.frontend_url and self.frontend_url not in origins:
             origins.append(self.frontend_url)
         return origins
+
+    @property
+    def database_target(self) -> str:
+        """Return a sanitized database target string (never exposing credentials)."""
+        if not self.is_postgres:
+            return f"sqlite:///{self.sqlite_fallback_path.name}"
+        from urllib.parse import urlparse
+
+        parsed = urlparse(self.sqlalchemy_database_url)
+        host = parsed.hostname or "localhost"
+        port = f":{parsed.port}" if parsed.port else ""
+        db_name = (parsed.path or "").lstrip("/") or "postgres"
+        return f"postgresql://{host}{port}/{db_name}"
 
 
 settings = Settings()

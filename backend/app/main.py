@@ -30,6 +30,7 @@ def create_app() -> FastAPI:
     async def lifespan(application: FastAPI):
         if get_db not in application.dependency_overrides and "PYTEST_CURRENT_TEST" not in os.environ:
             try:
+                logger.info("Connecting to database: %s", settings.database_target)
                 init_db()
                 seed_database()
             except Exception as exc:  # noqa: BLE001

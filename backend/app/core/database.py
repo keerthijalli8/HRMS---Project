@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+import hashlib
+import hmac
+import time
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -53,6 +56,56 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+_CACHED_PG_RLS_SECRET: bytes | None = None
+
+
+def _resolve_pg_rls_secret(db: Session) -> bytes | None:
+    global _CACHED_PG_RLS_SECRET
+    if settings.tenant_context_secret:
+        raw = settings.tenant_context_secret
+        if raw.startswith("hex:"):
+            return bytes.fromhex(raw[4:].strip())
+        return raw.encode("utf-8")
+    if _CACHED_PG_RLS_SECRET is not None:
+        return _CACHED_PG_RLS_SECRET
+    try:
+        row = db.execute(text("SELECT secret FROM security.tenant_context_secret WHERE id = 1")).scalar()
+        if row is not None:
+            _CACHED_PG_RLS_SECRET = bytes(row)
+            return _CACHED_PG_RLS_SECRET
+    except Exception:
+        db.rollback()
+    return None
+
+
+def apply_pg_rls_context(db: Session, user_id: str | None) -> bool:
+    """Set signed PostgreSQL RLS session variables when connected to an RLS-enforced Postgres DB."""
+    if not user_id:
+        return False
+    try:
+        bind = db.get_bind()
+        if bind is None or bind.dialect.name != "postgresql":
+            return False
+    except Exception:
+        return False
+
+    secret = _resolve_pg_rls_secret(db)
+    if not secret:
+        return False
+
+    ts_text = str(int(time.time()))
+    sig = hmac.new(secret, f"{user_id}|{ts_text}".encode("utf-8"), hashlib.sha256).hexdigest()
+    db.execute(
+        text(
+            "SELECT set_config('app.user_id', :uid, true), "
+            "set_config('app.context_ts', :ts, true), "
+            "set_config('app.context_sig', :sig, true)"
+        ),
+        {"uid": user_id, "ts": ts_text, "sig": sig},
+    )
+    return True
 
 
 def _ensure_column(

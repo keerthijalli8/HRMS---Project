@@ -295,3 +295,80 @@ def test_full_license_plan_checkout_and_payment_workflow():
         db.commit()
     res_adm_plans_after = client.get("/api/v1/admin/subscription-plans", headers=adm_a_headers)
     assert all(p["id"] != plan_id for p in res_adm_plans_after.json()["data"])
+
+
+def test_admin_license_company_fallback_and_tenant_isolation():
+    from app.models.core import Employee, Organization, TenantRecord, UserAccount
+
+    with TestingSession() as db:
+        db.add(TenantRecord(id="TEN_C", name="Gamma Corp", plan_name="Enterprise", status="Active"))
+        db.add(Organization(id="ORG_C", name="Gamma Corp", tagline="", tenant_id="TEN_C", status="ACTIVE"))
+        db.add(
+            Employee(
+                id="EMP_ADM_C",
+                name="Admin C",
+                work_email="admin@gamma.com",
+                department="Admin",
+                designation="Organization Admin",
+                role="ADMIN",
+                organization_id="ORG_C",
+                is_active=True,
+            )
+        )
+        db.add(
+            UserAccount(
+                id="USR_ADM_C",
+                employee_id="EMP_ADM_C",
+                email="admin@gamma.com",
+                password_hash="x:y",
+                role="ADMIN",
+            )
+        )
+        db.add(
+            SubscriptionPlan(
+                id="PLN-ENT-TEST",
+                name="Enterprise",
+                tier="Enterprise",
+                description="Enterprise plan",
+                price=349.0,
+                annual_price=3499.0,
+                employee_limit=50,
+                status="Active",
+                features_json=json.dumps(["All Modules"]),
+            )
+        )
+        db.add(
+            CompanyLicense(
+                id="LIC-TECH-001",
+                license_key="TMHR-TECH-2026-IND1-0001",
+                tenant_id="TEN-TECH-001",
+                organization_id=None,
+                company="Gamma Corp",
+                plan_name="Enterprise",
+                license_type="Enterprise",
+                allowed_employee_count=50,
+                status="Active",
+                issued_at="2026-01-01",
+                expires_at="2028-12-31",
+            )
+        )
+        db.commit()
+
+    adm_c_headers = _auth_headers("USR_ADM_C", "EMP_ADM_C", "admin@gamma.com", "ADMIN")
+    adm_b_headers = _auth_headers("USR_ADM_B", "EMP_ADM_B", "admin@beta.com", "ADMIN")
+
+    res_c = client.get("/api/v1/admin/license", headers=adm_c_headers)
+    assert res_c.status_code == 200
+    body_c = res_c.json()
+    assert body_c["assigned"] is True
+    assert body_c["data"]["id"] == "LIC-TECH-001"
+    assert body_c["data"]["startDate"] == "2026-01-01"
+    assert body_c["data"]["expiryDate"] == "2028-12-31"
+    assert body_c["data"]["planName"] == "Enterprise"
+    assert body_c["data"]["licenseFee"] == 349.0
+    assert body_c["data"]["billingCycle"] == "Monthly"
+
+    res_b = client.get("/api/v1/admin/license", headers=adm_b_headers)
+    assert res_b.status_code == 200
+    assert res_b.json()["assigned"] is False
+    assert res_b.json()["data"] is None

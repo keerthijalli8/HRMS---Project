@@ -9,11 +9,11 @@ from typing import Any
 import jwt
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import apply_pg_rls_context, get_db
 from app.core.security import (
     AppError,
     CurrentUser,
@@ -66,6 +66,27 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
                 select(UserAccount).where(UserAccount.employee_id == matched_emp.id)
             ).first()
 
+    if not user and settings.is_postgres:
+        try:
+            rls_row = db.execute(
+                text(
+                    "SELECT id, employee_id, email, password_hash, role, is_locked "
+                    "FROM security.resolve_login_account(:ident)"
+                ),
+                {"ident": ident},
+            ).fetchone()
+            if rls_row:
+                user = UserAccount(
+                    id=rls_row[0],
+                    employee_id=rls_row[1],
+                    email=rls_row[2],
+                    password_hash=rls_row[3],
+                    role=rls_row[4],
+                    is_locked=rls_row[5],
+                )
+        except Exception:
+            db.rollback()
+
     if not user or not verify_pbkdf2_password(payload.password, user.password_hash):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid credentials.")
 
@@ -76,8 +97,15 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
             {"code": "ACCOUNT_LOCKED"},
         )
 
+    apply_pg_rls_context(db, user.id)
     employee = db.get(Employee, user.employee_id)
     if not employee:
+        if settings.is_postgres:
+            raise AppError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Database row-level security blocked employee lookup. Configure TENANT_CONTEXT_SECRET or database RLS permissions.",
+                {"code": "RLS_CONTEXT_REQUIRED"},
+            )
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Employee account could not be verified.",

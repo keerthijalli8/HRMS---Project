@@ -28,6 +28,7 @@ import {
 
 import "../style/Dashboard.css";
 import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { LicenseAndPlansPanel } from "../components/LicenseAndPlansPanel.jsx";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { readAdminProfile } from "../services/adminProfile";
 import { readAuditLog, recordAuditEvent, syncAuditLogFromApi } from "../services/auditLog";
@@ -796,7 +797,6 @@ function Dashboard() {
     const status = String(employee.status || employee.accountStatus || "").toLowerCase();
     return Boolean(employee.email) && !["inactive", "deactivated", "disabled", "terminated"].includes(status);
   });
-  const enabledModules = ["Employees", "Attendance", "Leave Management", "Payroll", "Performance", "Reports & Audits", "Settings"];
   const configurationAlerts = scopedAuditLogs.filter((record) => /configuration|settings|permission|role|policy|module/i.test(`${record.action || ""} ${record.module || ""} ${record.description || ""}`));
   const leaveStatusRows = ["Approved", "Pending", "Rejected"].map((status) => ({ label: status, value: currentLeaveRecords.filter((record) => String(record.status).toLowerCase() === status.toLowerCase()).length }));
   const payrollStatusRows = ["Processed", "Pending", "Failed"].map((status) => ({ label: status, value: payrollRuns.filter((run) => {
@@ -808,13 +808,12 @@ function Dashboard() {
     { key: "attendance", target: "activeUsers", path: "/admin/attendance", title: "Attendance", value: presentEmployees.length, detail: "Present today", icon: UserCheck, tone: "green" },
     { key: "leave", target: "leaveManagement", path: "/admin/leaves", title: "Leave Management", value: pendingLeaveApprovals, detail: "Pending requests", icon: CalendarDays, tone: "purple" },
     { key: "payroll", target: "payrollSummary", path: "/admin/payroll", title: "Payroll", value: payrollRuns.length, detail: "Recorded payroll runs", icon: Wallet, tone: "orange" },
-    { key: "performance", target: "enabledModules", path: "/admin/performance", title: "Performance", value: performanceRecords.length, detail: "Saved reviews", icon: CheckCircle, tone: "blue" },
+    { key: "performance", target: "configurationAlerts", path: "/admin/performance", title: "Performance", value: performanceRecords.length, detail: "Saved reviews", icon: CheckCircle, tone: "blue" },
     { key: "recentActivities", target: "recentActivities", path: "/admin/reports?section=audit", title: "Recent Activities", value: scopedAuditLogs.length, detail: "Recorded activities", icon: FileText, tone: "red" },
   ];
   const moduleDetailBlocks = {
     organizationUsage: { title: "Organization Usage", summary: `${totalEmployees} employees across ${departmentUsageRows.length} departments`, records: employeeRoleRecords, path: "/admin/reports?section=usage", icon: Users, kind: "usage" },
     activeUsers: { title: "Active Users", summary: `${activeUsers.length} active users · ${presentEmployees.length} present today`, records: activeUsers, path: "/admin/users?filter=active", icon: UserCheck, kind: "users" },
-    enabledModules: { title: "Enabled Modules", summary: `${enabledModules.length} dashboard modules available`, records: enabledModules.map((label) => ({ label })), path: "/admin/reports?section=configuration", icon: CheckCircle, kind: "modules" },
     configurationAlerts: { title: "Configuration Alerts", summary: `${configurationAlerts.length} recorded configuration events`, records: configurationAlerts, path: "/admin/reports?section=audit", icon: FileText, kind: "alerts" },
     leaveManagement: { title: "Leave Management", summary: `${pendingLeaveApprovals} pending requests`, records: currentLeaveRecords, path: "/admin/leaves/records?filter=Pending", icon: CalendarDays, kind: "leave" },
     payrollSummary: { title: "Payroll Summary", summary: `${payrollRuns.length} recorded payroll runs`, records: payrollRuns, path: "/admin/payroll/records?filter=Monthly%20Payroll", icon: Wallet, kind: "payroll" },
@@ -835,9 +834,6 @@ function Dashboard() {
     }
     if (block.kind === "users") {
       return <div className="dashboard-detail-list">{block.records.slice(0, 5).map((record, index) => <span key={record.id || record.employeeId || index}><strong>{record.name || record.email || "User"}</strong><small>{record.role || record.designation || "Active user"}</small><em>{presentEmployees.some((item) => item.id === record.id) ? "Present" : "Active"}</em></span>)}{!block.records.length && <span className="dashboard-empty-message">No active user records available.</span>}</div>;
-    }
-    if (block.kind === "modules") {
-      return <div className="dashboard-module-chips">{block.records.map((record) => <span key={record.label}><CheckCircle size={14} />{record.label}</span>)}</div>;
     }
     if (block.kind === "alerts") {
       return <div className="dashboard-detail-list">{block.records.slice(0, 5).map((record, index) => <span key={record.id || index}><strong>{auditLabel(record)}</strong><small>{record.description || record.module || "Configuration activity"}</small><em>{record.status || "Recorded"}</em></span>)}{!block.records.length && <span className="dashboard-empty-message">No configuration alerts recorded.</span>}</div>;
@@ -943,6 +939,8 @@ function Dashboard() {
           );
         })}
       </section>
+
+      <LicenseAndPlansPanel />
 
       <section className={`dashboard-recent-activity ${selectedModule === "recentActivities" ? "is-selected" : ""}`} id="dashboard-module-recentActivities" ref={(element) => { moduleSectionRefs.current.recentActivities = element; }} aria-labelledby="dashboard-recent-activity-title">
         <div className="dashboard-section-heading">

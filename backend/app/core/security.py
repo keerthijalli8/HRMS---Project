@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import apply_pg_rls_context, get_db
 from app.models.core import (
     Department,
     Employee,
@@ -519,6 +519,9 @@ def authenticate(
         )
 
     employee_id = employee_id.strip()
+    token_user_id = decoded.get("userId")
+    if isinstance(token_user_id, str) and token_user_id.strip():
+        apply_pg_rls_context(db, token_user_id.strip())
     emp = db.get(Employee, employee_id)
     if not emp and isinstance(decoded.get("email"), str) and decoded["email"].strip():
         emp = db.scalars(

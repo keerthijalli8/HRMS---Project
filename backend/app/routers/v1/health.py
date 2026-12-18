@@ -25,6 +25,7 @@ def health_check(db: Session = Depends(get_db)):
             "service": "hrms-fastapi-backend",
             "database": {
                 "engine": "postgres" if settings.is_postgres else "sqlite",
+                "target": settings.database_target,
                 "connected": True,
                 "employees": emp_count,
                 "departments": dept_count,

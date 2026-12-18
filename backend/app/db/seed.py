@@ -6,7 +6,7 @@ import hashlib
 import json
 import secrets
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -43,6 +43,17 @@ def seed_database(db: Session | None = None) -> None:
     session = db or SessionLocal()
 
     try:
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            try:
+                existing_rls = session.execute(
+                    text("SELECT id FROM security.resolve_login_account('admin@company.in')")
+                ).fetchone()
+                if existing_rls:
+                    return
+            except Exception:
+                session.rollback()
+
         emp_count = session.scalar(select(func.count()).select_from(Employee)) or 0
         if emp_count == 0:
             session.add_all(
