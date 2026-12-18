@@ -65,12 +65,21 @@ def company_today() -> date:
 
 
 def verify_pbkdf2_password(password: str, stored_hash: str) -> bool:
-    """Verify passwords hashed with Node crypto.pbkdf2Sync(pwd, salt, 1000, 64, 'sha512')."""
-    if ":" not in (stored_hash or ""):
+    """Verify passwords hashed with PBKDF2-SHA512 (salt:hex) or bcrypt."""
+    cleaned = (stored_hash or "").strip()
+    if not cleaned:
         return False
-    salt, original_hash = stored_hash.split(":", 1)
+    if cleaned.startswith(("$2a$", "$2b$", "$2y$")):
+        try:
+            from passlib.hash import bcrypt
+            return bool(bcrypt.verify(password, cleaned))
+        except Exception:
+            return False
+    if ":" not in cleaned:
+        return False
+    salt, original_hash = cleaned.split(":", 1)
     derived = hashlib.pbkdf2_hmac("sha512", password.encode("utf-8"), salt.encode("utf-8"), 1000, dklen=64)
-    return hmac.compare_digest(derived.hex(), original_hash)
+    return hmac.compare_digest(derived.hex(), original_hash.strip().lower())
 
 
 def hash_pbkdf2_password(password: str) -> str:

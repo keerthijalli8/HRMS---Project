@@ -52,11 +52,19 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.scalars(
         select(UserAccount).where(
             or_(
-                func.lower(UserAccount.email) == ident,
-                func.lower(UserAccount.employee_id) == ident,
+                func.lower(func.trim(UserAccount.email)) == ident,
+                func.lower(func.trim(UserAccount.employee_id)) == ident,
             )
         )
     ).first()
+    if not user:
+        matched_emp = db.scalars(
+            select(Employee).where(func.lower(func.trim(Employee.work_email)) == ident)
+        ).first()
+        if matched_emp:
+            user = db.scalars(
+                select(UserAccount).where(UserAccount.employee_id == matched_emp.id)
+            ).first()
 
     if not user or not verify_pbkdf2_password(payload.password, user.password_hash):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid credentials.")

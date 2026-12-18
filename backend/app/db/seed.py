@@ -164,6 +164,8 @@ def seed_database(db: Session | None = None) -> None:
                         is_locked=0,
                     )
                 )
+            elif not (existing_usr.password_hash or "").strip():
+                existing_usr.password_hash = _hash_password(emp_pwd)
 
         dept_count = session.scalar(select(func.count()).select_from(Department)) or 0
         if dept_count == 0:
