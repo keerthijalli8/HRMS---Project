@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Bell,
-  Search,
-  ChevronDown,
-  Menu,
-  CalendarDays,
-  Sun,
-  Check,
-  UserRound,
-  Settings,
-  LogOut,
-  X,
-} from "lucide-react";
+import { Search, Menu, UserRound, Settings, LogOut, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../../auth/AuthContext.jsx";
 import { useTheme } from "../../../../context/ThemeContext.jsx";
 import { DashboardSwitcher } from "../../../../components/DashboardSwitcher.jsx";
 import { NotificationBellButton } from "../../../../components/NotificationBellDrawer.jsx";
-import { HeaderGpsPunchButton } from "../../../../components/HeaderGpsPunchButton.jsx";
 import { hasBackendSession } from "../../../../api/index.js";
 import { SUPERADMIN_PAGE_NAMES } from "../../routes";
 import { buildSearchRegistry, matchesSearch } from "../../utils/globalSearchRegistry";
@@ -179,7 +166,7 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
       .map((name) => ({
         id: `company-${name}`,
         label: name,
-        path: `/super-admin/organizations?search=${encodeURIComponent(name)}`,
+        path: `/super-admin/tenants?search=${encodeURIComponent(name)}`,
         kind: "Company",
         searchText: name,
       }));
@@ -191,22 +178,8 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
       searchText: `${tenant.name || ""} ${tenant.id || ""} ${tenant.licenseKey || tenant.license?.key || ""}`,
     }));
 
-    let users = [];
     let tickets = [];
     try {
-      const savedUsers = JSON.parse(
-        localStorage.getItem("hrms.superadmin.platformusers.v2") || "[]"
-      );
-      users = Array.isArray(savedUsers)
-        ? savedUsers
-            .map((user) => ({
-              id: `user-${user.id}`,
-              label: `${user.name || user.email} · ${user.role || "Platform user"}`,
-              path: `/super-admin/platform-users?search=${encodeURIComponent(user.name || user.email || "")}`,
-              kind: "Platform User",
-              searchText: `${user.name || ""} ${user.email || ""} ${user.role || ""}`,
-            }))
-        : [];
       const savedTickets = JSON.parse(
         localStorage.getItem("hrms_super_admin_support_v2") || "[]"
       );
@@ -221,7 +194,6 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
             }))
         : [];
     } catch {
-      users = [];
       tickets = [];
     }
 
@@ -239,7 +211,7 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
       kind: "Subscription Plan",
       searchText: `${plan.name || ""} ${plan.tier || ""}`,
     }));
-    const dynamicRecords = [...companies, ...tenants, ...users, ...tickets, ...invoices, ...plans]
+    const dynamicRecords = [...companies, ...tenants, ...tickets, ...invoices, ...plans]
       .filter((item) => matchesSearch(item, term));
     return [...pages, ...dynamicRecords].slice(0, 10);
   }, [companyNames, search]);
@@ -348,7 +320,6 @@ export default function Topbar({ onMenuClick, mobileOpen = false, hamburgerRef }
           )}
         </div>
 
-        <HeaderGpsPunchButton />
         <div className="topbar-action-wrap topbar-notification-wrap">
           <NotificationBellButton
             iconSize={17}

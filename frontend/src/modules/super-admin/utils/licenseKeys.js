@@ -6,6 +6,7 @@ export const LICENSE_STATUSES = [
   "Active",
   "Expired",
   "Suspended",
+  "Terminated",
   "Revoked",
 ];
 
@@ -103,7 +104,7 @@ export function migrateLegacyOrganizationRecords(tenants, organizations) {
       companyAddress: organization.companyAddress || organization.address || "",
       employeeCount: organization.employeeCount ?? organization.employees ?? "",
       status: organization.status || "Pending",
-      date: organization.date || organization.createdAt || todayISO(),
+      date: organization.date || organization.createdAt || "",
       plan: "",
       subscriptionStatus: "Pending Subscription",
       purchasedDashboards: [],
@@ -239,10 +240,11 @@ export function createLicenseKey(records = []) {
 
 export function getLicenseStatus(license, now = todayISO()) {
   if (!license) return "Not Issued";
-  if (license.status === "Revoked" || license.status === "Suspended") {
+  if (["Revoked", "Suspended", "Terminated"].includes(license.status)) {
     return license.status;
   }
   if (license.expiresAt && license.expiresAt < now) return "Expired";
+  if (license.status === "Active" && !license.activatedAt) return "Pending Activation";
   return license.status || "Pending Activation";
 }
 
@@ -271,6 +273,9 @@ export function validateLicenseKey(value, licenses = readLicenseRecords(), tenan
   }
   if (license.status === "Suspended") {
     return { valid: false, message: "This license is suspended. Contact your platform administrator." };
+  }
+  if (license.status === "Terminated") {
+    return { valid: false, message: "This license has been terminated. Contact your platform administrator." };
   }
   if (license.expiresAt && license.expiresAt < todayISO()) {
     return { valid: false, message: "This license has expired. Contact your platform administrator." };

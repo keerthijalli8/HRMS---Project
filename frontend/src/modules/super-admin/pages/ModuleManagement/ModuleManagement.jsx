@@ -3,29 +3,17 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Search, Plus, Power, Trash2, Pencil, Eye,
-  Layers, CheckCircle2, PowerOff, Building2,
-  ShieldCheck, History, RotateCcw, X, Save,
-  AlertCircle, Package, LayoutDashboard,
-  ArrowRight, Activity, Users, BarChart3
+  Layers, CheckCircle2, PowerOff,
+  History, RotateCcw, X, Save,
+  AlertCircle, LayoutDashboard,
+  ArrowRight, Activity, BarChart3
 } from "lucide-react";
 import "./ModuleManagement.css";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
-import {
-  readTenantRecords,
-  TENANT_RECORDS_UPDATED_EVENT,
-  TENANT_STORAGE_KEY,
-} from "../../utils/licenseKeys";
-import {
-  readSubscriptionRecords,
-  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
-  SUBSCRIPTION_STORAGE_KEY,
-} from "../../utils/subscriptionRecords";
 
 const MODULE_KEY = "hrms.superadmin.modules.v2";
-const TENANT_KEY = "hrms.superadmin.module.tenants.v2";
-const PLAN_KEY = "hrms.superadmin.module.plans.v2";
 const HISTORY_KEY = "superAdminModuleActivity";
 const LEGACY_HISTORY_KEY = "hrms.superadmin.module.history.v2";
 
@@ -43,12 +31,6 @@ const initialModules = [
   { id: 11, name: "Audit Logs", description: "System activities and security audit trail", category: "Security", status: true }
 ];
 
-const defaultPlans = [
-  { id: "starter", name: "Starter", moduleIds: [1, 3, 4, 8] },
-  { id: "professional", name: "Professional", moduleIds: [1, 2, 3, 4, 6, 7, 8, 9, 10] },
-  { id: "enterprise", name: "Enterprise", moduleIds: initialModules.map(m => m.id) }
-];
-
 const categories = [
   "Core HR", "Finance", "Workforce", "Talent",
   "Analytics", "Security", "Other"
@@ -57,12 +39,10 @@ const categories = [
 const initialModuleHistory = [
   { id: "MOD-ACT-001", action: "Module Created", target: "Recruitment", details: "Added Recruitment module", date: "2026-11-24T10:20:00", user: "Super Admin" },
   { id: "MOD-ACT-002", action: "Module Updated", target: "Payroll", details: "Updated module configuration", date: "2026-11-24T09:30:00", user: "Super Admin" },
-  { id: "MOD-ACT-003", action: "Tenant Access Enabled", target: "Acme Technologies", details: "Enabled Payroll access", date: "2026-11-23T16:15:00", user: "Super Admin" },
-  { id: "MOD-ACT-004", action: "Tenant Access Disabled", target: "Nova Systems", details: "Disabled Recruitment access", date: "2026-11-23T14:40:00", user: "Super Admin" },
   { id: "MOD-ACT-005", action: "Entitlement Updated", target: "Enterprise Plan", details: "Updated available modules", date: "2026-11-22T11:20:00", user: "Super Admin" },
   { id: "MOD-ACT-006", action: "Module Activated", target: "Attendance", details: "Activated Attendance module", date: "2026-11-22T10:10:00", user: "Super Admin" },
   { id: "MOD-ACT-007", action: "Module Updated", target: "Reports & Analytics", details: "Updated module settings", date: "2026-11-21T15:30:00", user: "Super Admin" },
-  { id: "MOD-ACT-008", action: "Tenant Access Enabled", target: "Vertex Digital", details: "Enabled Document Management", date: "2026-11-20T12:00:00", user: "Super Admin" }
+  { id: "MOD-ACT-008", action: "Module Updated", target: "Document Management", details: "Updated module settings", date: "2026-11-20T12:00:00", user: "Super Admin" }
 ];
 
 function load(key, fallback) {
@@ -95,28 +75,9 @@ function formatDate(value) {
 
 export default function ModuleManagement() {
   const [searchParams] = useSearchParams();
-  const [tenants, setTenants] = useState(readTenantRecords);
-  const [subscriptions, setSubscriptions] = useState(() => {
-    try {
-      return readSubscriptionRecords();
-    } catch (error) {
-      console.error("Unable to read subscriptions for module management.", error);
-      return [];
-    }
-  });
   const [modules, setModules] = useState(() => {
     const data = load(MODULE_KEY, initialModules);
     return Array.isArray(data) ? data : initialModules;
-  });
-
-  const [plans, setPlans] = useState(() => {
-    const data = load(PLAN_KEY, defaultPlans);
-    return Array.isArray(data) ? data : defaultPlans;
-  });
-
-  const [tenantAccess, setTenantAccess] = useState(() => {
-    const data = load(TENANT_KEY, {});
-    return data && !Array.isArray(data) ? data : {};
   });
 
   const [history, setHistory] = useState(() => {
@@ -148,35 +109,21 @@ export default function ModuleManagement() {
       if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
       return Promise.all([
         apiClient.get("/v1/platform/modules").catch(() => null),
-        apiClient.get("/v1/tenants").catch(() => null),
-      ]).then(([modRes, tenRes]) => {
+      ]).then(([modRes]) => {
         if (!active) return;
         if (Array.isArray(modRes?.data) && modRes.data.length) {
           setModules(modRes.data);
-        }
-        if (Array.isArray(tenRes?.data) && tenRes.data.length) {
-          const mapped = tenRes.data.map((t) => ({ id: t.id, name: t.name, plan: t.planName, status: t.status }));
-          setTenants(mapped);
-          const accessMap = {};
-          tenRes.data.forEach((t) => {
-            if (Array.isArray(t.modules?.enabledIds)) accessMap[t.id] = t.modules.enabledIds;
-          });
-          if (Object.keys(accessMap).length) setTenantAccess((prev) => ({ ...prev, ...accessMap }));
         }
       });
     };
 
     syncModules();
-    const unsub = subscribeLiveSync(["platform", "tenants", "state"], syncModules);
+    const unsub = subscribeLiveSync(["platform", "state"], syncModules);
     return () => {
       active = false;
       unsub();
     };
   }, []);
-  const [selectedTenant, setSelectedTenant] = useState("");
-  const [tenantSearch, setTenantSearch] = useState("");
-  const [tenantSearchOpen, setTenantSearchOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState("starter");
   const [notice, setNotice] = useState("");
   const [historySearch, setHistorySearch] = useState("");
   const [historyAction, setHistoryAction] = useState("All");
@@ -185,39 +132,10 @@ export default function ModuleManagement() {
   const [historyTo, setHistoryTo] = useState("");
 
   useEffect(() => {
-    const refreshTenants = () => setTenants(readTenantRecords());
-    const refreshSubscriptions = () => {
-      try {
-        setSubscriptions(readSubscriptionRecords());
-      } catch (error) {
-        console.error("Unable to refresh subscriptions for module management.", error);
-      }
-    };
-    const handleStorage = (event) => {
-      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
-      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
-    };
-    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
-    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
-      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!tenants.some((tenant) => tenant.id === selectedTenant)) {
-      setSelectedTenant(tenants[0]?.id || "");
-    }
-  }, [tenants, selectedTenant]);
-
-  useEffect(() => {
     const requestedTab = searchParams.get("tab");
     const requestedSearch = searchParams.get("search") || "";
     const requestedAction = searchParams.get("action") || "All";
-    if (["overview", "modules", "tenants", "plans", "history"].includes(requestedTab)) {
+    if (["overview", "modules", "history"].includes(requestedTab)) {
       setTab(requestedTab);
     }
     if (requestedTab === "history") {
@@ -231,14 +149,6 @@ export default function ModuleManagement() {
   useEffect(() => {
     localStorage.setItem(MODULE_KEY, JSON.stringify(modules));
   }, [modules]);
-
-  useEffect(() => {
-    localStorage.setItem(PLAN_KEY, JSON.stringify(plans));
-  }, [plans]);
-
-  useEffect(() => {
-    localStorage.setItem(TENANT_KEY, JSON.stringify(tenantAccess));
-  }, [tenantAccess]);
 
   useEffect(() => {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
@@ -262,76 +172,6 @@ export default function ModuleManagement() {
   const total = modules.length;
   const enabled = modules.filter(m => m.status).length;
   const disabled = total - enabled;
-
-  const getSubscribedModuleIds = (tenant) => {
-    if (!tenant) return [];
-    const subscription = subscriptions.find((record) =>
-      record.tenantId === tenant.id &&
-      record.status === "Active" &&
-      record.payment === "Paid"
-    );
-    if (!subscription) return [];
-    const entitlements = new Set([
-      ...(Array.isArray(subscription.entitlements) ? subscription.entitlements : []),
-      ...(Array.isArray(tenant.subscriptionEntitlements) ? tenant.subscriptionEntitlements : []),
-      ...(Array.isArray(tenant.enabledModules) ? tenant.enabledModules : []),
-    ]);
-    return modules
-      .filter((module) => entitlements.has(module.name) || entitlements.has(module.route))
-      .map((module) => module.id);
-  };
-
-  const getTenantModules = tenant => {
-    if (!tenant) return [];
-    const subscribedModuleIds = getSubscribedModuleIds(tenant);
-    if (Object.prototype.hasOwnProperty.call(tenantAccess, tenant.id)) {
-      return Array.isArray(tenantAccess[tenant.id])
-        ? tenantAccess[tenant.id].filter((id) => subscribedModuleIds.includes(id))
-        : [];
-    }
-
-    return subscribedModuleIds;
-  };
-
-  const getEffectiveTenantModules = tenant =>
-    modules.filter(m =>
-      m.status && getTenantModules(tenant).includes(m.id)
-    );
-
-  const currentTenant = tenants.find(t => t.id === selectedTenant);
-  const currentTenantSubscription = subscriptions.find((record) =>
-    record.tenantId === currentTenant?.id &&
-    record.status === "Active" &&
-    record.payment === "Paid"
-  );
-  const activePlan = plans.find(p => p.id === selectedPlan);
-  const matchingTenants = useMemo(() => {
-    const query = tenantSearch.trim().toLowerCase();
-    if (!query) return tenants;
-    return tenants.filter((tenant) =>
-      `${tenant.name} ${tenant.id}`.toLowerCase().includes(query)
-    );
-  }, [tenantSearch, tenants]);
-
-  useEffect(() => {
-    if (!tenantSearchOpen) return undefined;
-
-    const closeTenantSearch = (event) => {
-      if (!event.target.closest(".mm-tenant-selector")) {
-        setTenantSearchOpen(false);
-      }
-    };
-    const closeTenantSearchOnEscape = (event) => {
-      if (event.key === "Escape") setTenantSearchOpen(false);
-    };
-
-    document.addEventListener("mousedown", closeTenantSearch);
-    document.addEventListener("keydown", closeTenantSearchOnEscape);
-    return () => {
-      document.removeEventListener("mousedown", closeTenantSearch);
-      document.removeEventListener("keydown", closeTenantSearchOnEscape);
-    };
-  }, [tenantSearchOpen]);
 
   const filtered = useMemo(() => {
     const query = search.toLowerCase().trim();
@@ -437,12 +277,17 @@ export default function ModuleManagement() {
     const hasSession = Boolean(token && !token.startsWith("hrms-test-only:"));
     if (editing !== null) {
       if (hasSession && String(editing).startsWith("MOD")) {
-        await apiClient.patch(`/v1/platform/modules/${encodeURIComponent(editing)}`, {
-          name,
-          description,
-          category: form.category || "Core HR",
-          status: Boolean(form.status),
-        }).catch(() => { });
+        try {
+          await apiClient.patch(`/v1/platform/modules/${encodeURIComponent(editing)}`, {
+            name,
+            description,
+            category: form.category || "Core HR",
+            status: Boolean(form.status),
+          });
+        } catch (error) {
+          setNotice(error?.message || "Unable to update the module.");
+          return;
+        }
       }
       setModules(prev => prev.map(m =>
         m.id === editing
@@ -450,24 +295,34 @@ export default function ModuleManagement() {
           : m
       ));
       addHistory("Updated", name, "Module configuration updated");
-      setNotice("Module updated in PostgreSQL.");
+      setNotice(hasSession ? "Module updated successfully." : "Module updated locally.");
     } else {
       let id = makeId();
       if (hasSession) {
-        const res = await apiClient.post("/v1/platform/modules", {
-          name,
-          description,
-          category: form.category || "Core HR",
-          status: Boolean(form.status),
-        }).catch(() => null);
-        if (res?.id) id = res.id;
+        let res;
+        try {
+          res = await apiClient.post("/v1/platform/modules", {
+            name,
+            description,
+            category: form.category || "Core HR",
+            status: Boolean(form.status),
+          });
+        } catch (error) {
+          setNotice(error?.message || "Unable to create the module.");
+          return;
+        }
+        if (!res?.id) {
+          setNotice("The module API did not return a module ID.");
+          return;
+        }
+        id = res.id;
       }
       setModules(prev => [
         ...prev,
         { id, ...form, name, description }
       ]);
       addHistory("Created", name, "New platform module added");
-      setNotice("Module created in PostgreSQL.");
+      setNotice(hasSession ? "Module created successfully." : "Module created locally.");
     }
 
     setShowForm(false);
@@ -475,7 +330,7 @@ export default function ModuleManagement() {
     setForm({ ...blankForm });
   };
 
-  const toggleModule = module => {
+  const toggleModule = async module => {
     const nextStatus = !module.status;
 
     if (!window.confirm(
@@ -484,12 +339,17 @@ export default function ModuleManagement() {
 
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:") && String(module.id).startsWith("MOD")) {
-      apiClient.patch(`/v1/platform/modules/${encodeURIComponent(module.id)}`, {
-        name: module.name,
-        description: module.description || "",
-        category: module.category || "Core HR",
-        status: nextStatus,
-      }).catch(() => { });
+      try {
+        await apiClient.patch(`/v1/platform/modules/${encodeURIComponent(module.id)}`, {
+          name: module.name,
+          description: module.description || "",
+          category: module.category || "Core HR",
+          status: nextStatus,
+        });
+      } catch (error) {
+        setNotice(error?.message || "Unable to change the module status.");
+        return;
+      }
     }
 
     setModules(prev => prev.map(m =>
@@ -507,114 +367,26 @@ export default function ModuleManagement() {
     setNotice(`Module ${nextStatus ? "enabled" : "disabled"} successfully.`);
   };
 
-  const deleteModule = module => {
+  const deleteModule = async module => {
     if (!window.confirm(
-      `Delete "${module.name}"? This will also remove its plan and tenant assignments.`
+      `Delete "${module.name}" from the platform?`
     )) return;
 
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:") && String(module.id).startsWith("MOD")) {
-      apiClient.delete(`/v1/platform/modules/${encodeURIComponent(module.id)}`).catch(() => { });
+      try {
+        await apiClient.delete(`/v1/platform/modules/${encodeURIComponent(module.id)}`);
+      } catch (error) {
+        setNotice(error?.message || "Unable to delete the module.");
+        return;
+      }
     }
 
     setModules(prev => prev.filter(m => m.id !== module.id));
 
-    setPlans(prev => prev.map(p => ({
-      ...p,
-      moduleIds: p.moduleIds.filter(id => id !== module.id)
-    })));
-
-    setTenantAccess(prev => {
-      const updated = {};
-      Object.entries(prev).forEach(([tenantId, ids]) => {
-        updated[tenantId] = Array.isArray(ids)
-          ? ids.filter(id => id !== module.id)
-          : [];
-      });
-      return updated;
-    });
-
     addHistory("Deleted", module.name, "Module removed from platform");
     setSelected(null);
     setNotice("Module deleted successfully.");
-  };
-
-  const toggleTenantModule = module => {
-    if (!currentTenant) return;
-    if (!getSubscribedModuleIds(currentTenant).includes(module.id)) return;
-
-    const current = getTenantModules(currentTenant);
-    const next = current.includes(module.id)
-      ? current.filter(id => id !== module.id)
-      : [...current, module.id];
-
-    setTenantAccess(prev => ({
-      ...prev,
-      [selectedTenant]: next
-    }));
-
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:") && String(selectedTenant).startsWith("TEN")) {
-      apiClient.patch(`/v1/tenants/${encodeURIComponent(selectedTenant)}`, {
-        modules: { enabledIds: next },
-      }).catch(() => { });
-    }
-
-    addHistory(
-      "Tenant Access",
-      currentTenant.name,
-      `${module.name}: ${next.includes(module.id) ? "Granted" : "Revoked"}`
-    );
-
-    setNotice("Tenant module access updated.");
-  };
-
-  const resetTenantAccess = () => {
-    if (!currentTenant) return;
-
-    if (!window.confirm(
-      "Restore access to the modules included in the verified subscription?"
-    )) return;
-
-    setTenantAccess(prev => {
-      return {
-        ...prev,
-        [selectedTenant]: getSubscribedModuleIds(currentTenant),
-      };
-    });
-
-    addHistory(
-      "Tenant Access Reset",
-      currentTenant.name,
-      "Restored verified subscription entitlements"
-    );
-
-    setNotice("Tenant access restored to verified subscription entitlements.");
-  };
-
-  const togglePlanModule = module => {
-    if (!activePlan) return;
-
-    const included = activePlan.moduleIds.includes(module.id);
-
-    setPlans(prev => prev.map(p =>
-      p.id === selectedPlan
-        ? {
-          ...p,
-          moduleIds: included
-            ? p.moduleIds.filter(id => id !== module.id)
-            : [...p.moduleIds, module.id]
-        }
-        : p
-    ));
-
-    addHistory(
-      "Plan Entitlement",
-      activePlan.name,
-      `${module.name}: ${included ? "Removed" : "Included"}`
-    );
-
-    setNotice("Plan entitlement updated.");
   };
 
   const sortedHistory = useMemo(() => [...history].sort((a, b) => new Date(b.date || b.timestamp) - new Date(a.date || a.timestamp)), [history]);
@@ -636,7 +408,7 @@ export default function ModuleManagement() {
       <div className="mm-header">
         <div>
           <p>
-            Manage platform modules, tenant access and subscription entitlements.
+            Manage platform modules and their platform-wide configuration.
           </p>
         </div>
 
@@ -664,8 +436,6 @@ export default function ModuleManagement() {
         {[
           { id: "overview", name: "Overview", icon: LayoutDashboard },
           { id: "modules", name: "All Modules", icon: Layers },
-          { id: "tenants", name: "Tenant Access", icon: Building2 },
-          { id: "plans", name: "Plan Entitlements", icon: ShieldCheck },
           { id: "history", name: "Activity History", icon: History }
         ].map(item => {
           const Icon = item.icon;
@@ -725,13 +495,6 @@ export default function ModuleManagement() {
                 action: () => openModuleList("disabled"),
                 hint: "View inactive modules"
               },
-              {
-                label: "Total Tenants",
-                value: tenants.length,
-                icon: Building2,
-                action: () => setTab("tenants"),
-                hint: "Manage tenant access"
-              }
             ].map(item => {
               const Icon = item.icon;
 
@@ -847,42 +610,6 @@ export default function ModuleManagement() {
             <section className="mm-panel mm-overview-panel">
               <div className="mm-panel-title">
                 <div>
-                  <h3>Tenant Access Summary</h3>
-                  <p>Modules available to each organization</p>
-                </div>
-                <Building2 size={19} />
-              </div>
-
-              <div className="mm-overview-tenant-list">
-                {tenants.map(tenant => (
-                  <button
-                    key={tenant.id}
-                    className="mm-overview-tenant"
-                    onClick={() => {
-                      setSelectedTenant(tenant.id);
-                      setTab("tenants");
-                    }}
-                  >
-                    <div className="mm-tenant-avatar">
-                      <Building2 size={18} />
-                    </div>
-                    <div className="mm-overview-tenant-info">
-                      <strong>{tenant.name}</strong>
-                      <span>{tenant.plan} Plan</span>
-                    </div>
-                    <div className="mm-overview-tenant-count">
-                      <strong>{getEffectiveTenantModules(tenant).length}</strong>
-                      <span>Available</span>
-                    </div>
-                    <ArrowRight size={16} />
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="mm-panel mm-overview-panel">
-              <div className="mm-panel-title">
-                <div>
                   <h3>Quick Actions</h3>
                   <p>Frequently used module controls</p>
                 </div>
@@ -902,18 +629,6 @@ export default function ModuleManagement() {
                     desc: "View and update module settings",
                     icon: Layers,
                     action: () => openModuleList("all")
-                  },
-                  {
-                    title: "Tenant Access",
-                    desc: "Manage organization permissions",
-                    icon: Building2,
-                    action: () => setTab("tenants")
-                  },
-                  {
-                    title: "Plan Entitlements",
-                    desc: "Configure subscription access",
-                    icon: Package,
-                    action: () => setTab("plans")
                   }
                 ].map(item => {
                   const Icon = item.icon;
@@ -1130,7 +845,7 @@ export default function ModuleManagement() {
         </>
       )}
 
-      {tab === "tenants" && (
+      {false && tab === "tenants" && (
         <section className="mm-panel mm-section">
           <div className="mm-section-heading">
             <div>
@@ -1256,7 +971,7 @@ export default function ModuleManagement() {
         </section>
       )}
 
-      {tab === "plans" && (
+      {false && tab === "plans" && (
         <section className="mm-panel mm-section">
           <div className="mm-section-heading">
             <div>

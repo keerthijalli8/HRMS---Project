@@ -7,19 +7,14 @@ export const SUPERADMIN_PAGE_NAMES = {
   '/super-admin': 'Overview',
   '/super-admin/dashboard': 'Overview',
   '/super-admin/tenants': 'Tenant Management',
-  '/super-admin/organizations': 'Organization Details',
   '/super-admin/subscriptions': 'Subscription Details',
   '/super-admin/plans': 'Plan Management',
   '/super-admin/billing': 'Billing',
   '/super-admin/modules': 'Module Management',
-  '/super-admin/platform-users': 'Platform Users',
-  '/super-admin/analytics': 'Usage Analytics',
-  '/super-admin/monitoring': 'Monitoring',
+  '/super-admin/monitoring': 'Usage Analytics',
   '/super-admin/security': 'Security & Audit Logs',
   '/super-admin/security-audit-logs': 'Security & Audit Logs',
   '/super-admin/support': 'Support Management',
-  '/super-admin/calendar': 'Company Calendar',
-  '/super-admin/holidays': 'Company Calendar',
   '/super-admin/settings': 'Settings',
   '/super-admin/settings/general': 'Settings',
   '/super-admin/settings/profile': 'Settings',
@@ -39,9 +34,6 @@ export function resolveSuperAdminPath(target) {
   }
   if (cleaned.startsWith('/super-admin/')) {
     return `${cleaned}${query}`;
-  }
-  if (cleaned === '/users') {
-    return `/super-admin/platform-users${query}`;
   }
   if (cleaned === '/security') {
     return `/super-admin/security-audit-logs${query}`;

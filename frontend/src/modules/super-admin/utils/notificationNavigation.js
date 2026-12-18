@@ -34,11 +34,6 @@ const NOTIFICATION_DESTINATIONS = {
     params: { tab: "alerts" },
     searchParam: "search",
   },
-  platformUserCreated: {
-    path: "/super-admin/platform-users",
-    params: { status: "active", sort: "recent" },
-    searchParam: "search",
-  },
   licenseActivationPending: {
     path: "/super-admin/tenants",
     params: { view: "activation", status: "Awaiting Activation" },

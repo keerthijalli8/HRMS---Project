@@ -99,8 +99,17 @@ function GeneralSettings() {
     setMessage("");
   };
 
-  const handleSave = (event) => {
+  const handleSave = async (event) => {
     event.preventDefault();
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
+        await apiClient.put("/v1/settings/me", { settings: { superAdminSettings: settings } });
+      } catch (error) {
+        setMessage(error?.message || "Unable to save settings to the backend.");
+        return;
+      }
+    }
     try {
       localStorage.setItem("superAdminSettings", JSON.stringify(settings));
       window.dispatchEvent(new Event("superAdminSettingsUpdated"));
@@ -438,7 +447,7 @@ function ProfileSettings() {
     event.target.value = "";
   };
 
-  const persistProfile = (nextProfile, successMessage) => {
+  const persistProfile = async (nextProfile, successMessage) => {
     const cleaned = {
       ...nextProfile,
       firstName: nextProfile.firstName.trim(),
@@ -451,24 +460,17 @@ function ProfileSettings() {
       setError("First name, last name and email are required.");
       return false;
     }
-    try {
-      localStorage.setItem("superAdminProfile", JSON.stringify(cleaned));
-      localStorage.setItem("superAdminFirstName", cleaned.firstName);
-      window.dispatchEvent(new Event("superAdminProfileUpdated"));
-      setProfile(cleaned);
-      setSavedSignature(cleaned.signature || "");
-      setSaved(true);
-      setError("");
-      const token = getStoredToken();
-      if (token && !token.startsWith("hrms-test-only:")) {
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
         const fullName = `${cleaned.firstName} ${cleaned.lastName}`.trim();
-        Promise.all([
+        await Promise.all([
           apiClient.put("/v1/auth/profile", {
             name: fullName,
             phone: cleaned.phone,
             designation: cleaned.designation,
             profile: { avatarUrl: cleaned.photo || "" },
-          }).catch(() => {}),
+          }),
           apiClient.put("/v1/settings/me", {
             settings: {
               superAdminProfile: {
@@ -481,9 +483,22 @@ function ProfileSettings() {
                 signature: cleaned.signature || "",
               },
             },
-          }).catch(() => {}),
+          }),
         ]);
+      } catch (apiError) {
+        setError(apiError?.message || "Unable to save profile to the backend.");
+        setSaved(false);
+        return false;
       }
+    }
+    try {
+      localStorage.setItem("superAdminProfile", JSON.stringify(cleaned));
+      localStorage.setItem("superAdminFirstName", cleaned.firstName);
+      window.dispatchEvent(new Event("superAdminProfileUpdated"));
+      setProfile(cleaned);
+      setSavedSignature(cleaned.signature || "");
+      setSaved(true);
+      setError("");
       notifySaveSuccess(successMessage);
       return true;
     } catch {
@@ -689,8 +704,17 @@ function SecurityPreferences() {
     setMessage("");
   };
 
-  const saveSecurity = (event) => {
+  const saveSecurity = async (event) => {
     event.preventDefault();
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
+        await apiClient.put("/v1/settings/me", { settings: { superAdminSecurityPreferences: security } });
+      } catch (error) {
+        setMessage(error?.message || "Unable to save security preferences to the backend.");
+        return;
+      }
+    }
 
     try {
       localStorage.setItem(

@@ -225,9 +225,10 @@ export function AuthProvider({ children }) {
   const applyAuthenticatedSession = async (res) => {
     const normalized = normalizeUser(res.user);
     clearEmployeeCachedStorage();
-    if (res.token) {
-      setStoredToken(res.token);
-      setToken(res.token);
+    const accessToken = res.token || res.accessToken;
+    if (accessToken) {
+      setStoredToken(accessToken);
+      setToken(accessToken);
     }
     await hydrateDashboardStateFromServer();
     setUser(normalized);
@@ -261,7 +262,7 @@ export function AuthProvider({ children }) {
       };
     }
 
-    if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
+    if (res.status === 'AUTHENTICATED' || ((res.token || res.accessToken) && res.user)) {
       const normalized = await applyAuthenticatedSession(res);
       return {
         requiresFace: false,
@@ -298,7 +299,7 @@ export function AuthProvider({ children }) {
       frames,
       skipFace: skip
     });
-    if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
+    if (res.status === 'AUTHENTICATED' || ((res.token || res.accessToken) && res.user)) {
       const normalized = await applyAuthenticatedSession(res);
       return { ...res, user: normalized };
     }
@@ -318,7 +319,7 @@ export function AuthProvider({ children }) {
       otpSessionId,
       otpCode
     });
-    if (res.status === 'AUTHENTICATED' || (res.token && res.user)) {
+    if (res.status === 'AUTHENTICATED' || ((res.token || res.accessToken) && res.user)) {
       const normalized = await applyAuthenticatedSession(res);
       return { ...res, user: normalized };
     }

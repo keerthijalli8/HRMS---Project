@@ -23,13 +23,6 @@
   margin-bottom: 22px;
 }
 
-.mod-superadmin .sal-breadcrumb {
-  margin-bottom: 10px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .mod-superadmin .sal-header h1 {
   margin: 0;
   font-size: 26px;
@@ -42,6 +35,21 @@
   color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
+}
+
+.mod-superadmin .sal-table-panel {
+  min-width: 0;
+}
+
+.mod-superadmin .sal-error {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+  color: var(--bad);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .mod-superadmin .sal-export {
@@ -543,6 +551,10 @@
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
+.mod-superadmin .sal-clickable-row {
+  cursor: pointer;
+}
+
 .mod-superadmin .sal-id {
   color: var(--accent) !important;
   font-weight: 700;
@@ -584,6 +596,16 @@
 .mod-superadmin .sal-result.failed {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+
+.mod-superadmin .sal-result.warning {
+  color: #f6c453;
+  background: rgba(246, 196, 83, .16);
+}
+
+.mod-superadmin .sal-result.critical {
+  color: #ff7891;
+  background: rgba(255, 120, 145, .16);
 }
 
 .mod-superadmin .sal-view {

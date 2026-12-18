@@ -334,6 +334,29 @@ class Organization(Base):
         back_populates="organization",
     )
 
+
+class TenantBranch(Base):
+    __tablename__ = "branches"
+    __table_args__ = (
+        Index("idx_branches_tenant", "tenant_id"),
+        Index("uq_branches_tenant_code", "tenant_id", "code", unique=True),
+        {"schema": "core"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, ForeignKey("core.tenants.id", ondelete="CASCADE"), nullable=False)
+    organization_id: Mapped[str | None] = mapped_column(Text, ForeignKey("core.organizations.id", ondelete="SET NULL"), nullable=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    city: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    address: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    email: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    phone: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    manager: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    employees: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
 class JobPosting(Base):
     __tablename__ = "job_postings"
     __table_args__ = {"schema": "talent"}
@@ -598,6 +621,9 @@ class SupportTicket(Base):
     assigned_to: Mapped[str] = mapped_column(Text, nullable=False, default="HR Triage Queue")
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
     messages_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    history_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    escalation_level: Mapped[str] = mapped_column(Text, nullable=False, default="None")
+    escalation_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 

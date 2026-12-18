@@ -36,6 +36,7 @@ VALID_SYSTEM_ROLES = {
     "HR_ADMIN",
     "IT_ADMIN",
     "ADMIN",
+    "TENANT_ADMIN",
     "SUPER_ADMIN",
 }
 

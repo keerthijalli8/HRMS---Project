@@ -190,6 +190,17 @@
   margin-bottom: 19px;
 }
 
+.mod-superadmin .sup-stats-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.mod-superadmin .sup-inner-tabs {
+  margin-bottom: 14px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
 .mod-superadmin .sup-stat-card,
 .mod-superadmin .sup-panel,
 .mod-superadmin .sup-modal {
@@ -760,18 +771,23 @@
   max-height: 90vh;
   overflow-y: auto;
   padding: 24px;
+  color: var(--ink);
   background: var(--drawer-bg);
-  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
-  box-shadow: 0 25px 80px rgba(0,0,0,.4);
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+  box-shadow: var(--card-shadow, 0 25px 80px rgba(0, 0, 0, .4));
 }
 
 .mod-superadmin .sup-modal-wide {
-  width: min(760px, 100%);
+  width: min(1074px, 100%);
+  padding: 28px 34px 30px;
 }
 
 .mod-superadmin .sup-modal h2 {
-  margin: 0 35px 8px 0;
-  font-size: 21px;
+  margin: 0 35px 7px 0;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -.35px;
 }
 
 .mod-superadmin .sup-modal h3 {
@@ -781,9 +797,30 @@
 
 .mod-superadmin .sup-modal-subtitle {
   color: var(--muted);
-  margin: 0 0 20px;
+  margin: 0 0 22px;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.mod-superadmin .sup-modal-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 2px;
+}
+
+.mod-superadmin .sup-modal-title-icon {
+  display: grid;
+  flex: 0 0 56px;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-top: 1px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .mod-superadmin .sup-close {
@@ -801,10 +838,161 @@
   cursor: pointer;
 }
 
+.mod-superadmin .sup-close:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+
 .mod-superadmin .sup-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 16px;
+}
+
+.mod-superadmin .sup-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+
+.mod-superadmin .sup-field-label svg {
+  color: var(--accent);
+}
+
+.mod-superadmin .sup-autocomplete {
+  position: relative;
+  min-width: 0;
+}
+
+.mod-superadmin .sup-autocomplete-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--input-bg);
+  color: var(--muted);
+}
+
+.mod-superadmin .sup-autocomplete-input.is-open,
+.mod-superadmin .sup-autocomplete-input:focus-within {
+  border-color: var(--accent);
+}
+
+.mod-superadmin .sup-autocomplete-input input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mod-superadmin .sup-autocomplete-clear {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mod-superadmin .sup-autocomplete-clear:hover {
+  color: var(--accent);
+}
+
+.mod-superadmin .sup-autocomplete-arrow {
+  flex: 0 0 auto;
+  color: var(--muted);
+  pointer-events: none;
+  transition: transform .2s ease;
+}
+
+.mod-superadmin .sup-autocomplete-input.is-open .sup-autocomplete-arrow {
+  transform: rotate(180deg);
+}
+
+.mod-superadmin .sup-autocomplete-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 11px;
+  background: var(--drawer-bg);
+  box-shadow: var(--card-shadow, 0 18px 40px rgba(0, 0, 0, .35));
+}
+
+.mod-superadmin .sup-autocomplete-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-superadmin .sup-autocomplete-option:hover,
+.mod-superadmin .sup-autocomplete-option.is-highlighted {
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+}
+
+.mod-superadmin .sup-autocomplete-option > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mod-superadmin .sup-autocomplete-option strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-superadmin .sup-autocomplete-option small,
+.mod-superadmin .sup-autocomplete-state {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mod-superadmin .sup-autocomplete-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  color: var(--accent);
+}
+
+.mod-superadmin .sup-autocomplete-state {
+  padding: 16px 10px;
+  text-align: center;
+}
+
+.mod-superadmin .sup-autocomplete-state.is-error {
+  color: var(--bad);
+}
+
+.mod-superadmin .sup-character-count {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
 }
 
 .mod-superadmin .sup-modal label {
@@ -840,6 +1028,83 @@
 .mod-superadmin .sup-modal select:focus,
 .mod-superadmin .sup-modal textarea:focus {
   border-color: var(--accent);
+}
+
+.mod-superadmin .sup-modal .sup-autocomplete-input input {
+  display: block;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.mod-superadmin .sup-modal select option {
+  background: var(--drawer-bg);
+  color: var(--ink);
+}
+
+.mod-superadmin .sup-modal input::placeholder,
+.mod-superadmin .sup-modal textarea::placeholder {
+  color: var(--muted);
+}
+
+.mod-superadmin .sup-modal-alert {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 42%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bad) 11%, transparent);
+  color: var(--bad);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mod-superadmin .sup-modal .sup-secondary {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* Keep the approved dark ticket modal isolated from the shared light-theme
+   page-content form-control and modal-action overrides. */
+.mod-superadmin .page-content .sup-modal {
+  color: var(--ink) !important;
+  background: var(--drawer-bg) !important;
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line)) !important;
+}
+
+.mod-superadmin .page-content .sup-modal :is(input, select, textarea),
+.mod-superadmin .page-content .sup-modal .sup-autocomplete-input {
+  color: var(--ink) !important;
+  background: var(--input-bg) !important;
+  background-color: var(--input-bg) !important;
+  border-color: var(--line) !important;
+}
+
+.mod-superadmin .page-content .sup-modal :is(input, select, textarea)::placeholder {
+  color: var(--muted) !important;
+}
+
+.mod-superadmin .page-content .sup-modal :is(h2, label, .sup-field-label, .sup-autocomplete-option strong) {
+  color: var(--ink) !important;
+}
+
+.mod-superadmin .page-content .sup-modal :is(.sup-modal-subtitle, .sup-autocomplete-option small, .sup-autocomplete-state) {
+  color: var(--muted) !important;
+}
+
+.mod-superadmin .page-content .sup-modal select option {
+  background: var(--drawer-bg) !important;
+  color: var(--ink) !important;
+}
+
+.mod-superadmin .page-content .sup-modal .sup-actions .sup-secondary {
+  display: inline-flex !important;
+  border-color: var(--line) !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
 }
 
 .mod-superadmin .sup-full-field {
@@ -963,6 +1228,10 @@
 }
 
 @media (max-width: 900px) {
+  .mod-superadmin .sup-stats-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .mod-superadmin .sup-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;

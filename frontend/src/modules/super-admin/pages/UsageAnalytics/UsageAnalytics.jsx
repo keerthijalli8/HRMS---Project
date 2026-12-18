@@ -1,978 +1,743 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Activity,
+  RefreshCw,
+  Server,
+  Database,
+  HardDrive,
+  Globe,
+  LayoutDashboard,
+  Wifi,
+  Workflow,
+  AlertTriangle,
   BarChart3,
-  Building2,
+  History,
+  FileText,
   CheckCircle2,
+  Clock3,
+  Search,
+  Download,
+  ShieldCheck,
+  XCircle,
+  AlertCircle,
+  Cpu,
+  Zap,
   ChevronLeft,
   ChevronRight,
-  Database,
-  Download,
-  Gauge,
-  HardDrive,
-  LayoutDashboard,
-  Search,
-  Server,
-  Users,
-  TrendingUp,
-  AlertTriangle,
-  RefreshCw,
-  Layers3,
-  FileText,
-  Clock3,
-  Wifi,
-  ArrowUpRight,
-  Filter,
-  X
 } from "lucide-react";
 import "./UsageAnalytics.css";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
-import {
-  readTenantRecords,
-  TENANT_RECORDS_UPDATED_EVENT,
-  TENANT_STORAGE_KEY,
-} from "../../utils/licenseKeys";
-import {
-  readSubscriptionRecords,
-  SUBSCRIPTION_RECORDS_UPDATED_EVENT,
-  SUBSCRIPTION_STORAGE_KEY,
-} from "../../utils/subscriptionRecords";
 
-const usageData = [];
-const monthlyTrends = [];
-const moduleUsage = [];
-const activityData = [];
-const monitoringMetrics = [];
+const INITIAL_SERVICES = [
+  {
+    id: 1,
+    name: "Frontend Application",
+    detail: "Web application availability",
+    status: "Operational",
+    uptime: 99.9,
+    latency: 84,
+    icon: Globe,
+  },
+  {
+    id: 2,
+    name: "Backend API",
+    detail: "Application API services",
+    status: "Operational",
+    uptime: 99.8,
+    latency: 126,
+    icon: Server,
+  },
+  {
+    id: 3,
+    name: "Database",
+    detail: "Database connectivity",
+    status: "Operational",
+    uptime: 99.9,
+    latency: 42,
+    icon: Database,
+  },
+  {
+    id: 4,
+    name: "File Storage",
+    detail: "Document storage service",
+    status: "Operational",
+    uptime: 99.7,
+    latency: 68,
+    icon: HardDrive,
+  },
+];
+
+const INITIAL_APIS = [
+  {
+    id: 1,
+    endpoint: "/api/auth/login",
+    method: "POST",
+    requests: 12840,
+    latency: 112,
+    errors: 12,
+    status: "Healthy",
+  },
+  {
+    id: 2,
+    endpoint: "/api/employees",
+    method: "GET",
+    requests: 18420,
+    latency: 86,
+    errors: 8,
+    status: "Healthy",
+  },
+  {
+    id: 3,
+    endpoint: "/api/payroll/process",
+    method: "POST",
+    requests: 3420,
+    latency: 245,
+    errors: 16,
+    status: "Warning",
+  },
+  {
+    id: 4,
+    endpoint: "/api/attendance",
+    method: "GET",
+    requests: 15670,
+    latency: 95,
+    errors: 5,
+    status: "Healthy",
+  },
+  {
+    id: 5,
+    endpoint: "/api/reports",
+    method: "GET",
+    requests: 6840,
+    latency: 175,
+    errors: 9,
+    status: "Healthy",
+  },
+];
+
+const INITIAL_DATABASES = [
+  {
+    id: 1,
+    name: "Primary PostgreSQL",
+    type: "Primary Database",
+    status: "Connected",
+    connections: 42,
+    maxConnections: 100,
+    queryTime: 18,
+    storage: 68,
+  },
+  {
+    id: 2,
+    name: "Reporting Database",
+    type: "Analytics Database",
+    status: "Connected",
+    connections: 18,
+    maxConnections: 80,
+    queryTime: 32,
+    storage: 46,
+  },
+  {
+    id: 3,
+    name: "Audit Database",
+    type: "Audit Log Storage",
+    status: "Connected",
+    connections: 12,
+    maxConnections: 50,
+    queryTime: 24,
+    storage: 39,
+  },
+];
+
+const INITIAL_JOBS = [
+  {
+    id: 1,
+    name: "Daily Attendance Sync",
+    category: "Attendance",
+    schedule: "Every day, 11:30 PM",
+    lastRun: "2026-11-22T23:30:00",
+    duration: "42 sec",
+    status: "Completed",
+  },
+  {
+    id: 2,
+    name: "Payroll Calculation",
+    category: "Payroll",
+    schedule: "Monthly",
+    lastRun: "2026-11-22T18:00:00",
+    duration: "2 min 14 sec",
+    status: "Completed",
+  },
+  {
+    id: 3,
+    name: "Database Backup",
+    category: "System",
+    schedule: "Every day, 2:00 AM",
+    lastRun: "2026-11-23T02:00:00",
+    duration: "1 min 08 sec",
+    status: "Completed",
+  },
+  {
+    id: 4,
+    name: "Notification Dispatch",
+    category: "Notifications",
+    schedule: "Every 15 minutes",
+    lastRun: "2026-11-23T09:45:00",
+    duration: "18 sec",
+    status: "Running",
+  },
+  {
+    id: 5,
+    name: "Monthly Report Generation",
+    category: "Reports",
+    schedule: "Monthly",
+    lastRun: "2026-11-22T16:00:00",
+    duration: "—",
+    status: "Failed",
+  },
+];
+
+const INITIAL_INCIDENTS = [
+  {
+    id: "INC-1001",
+    title: "Payroll API response time increased",
+    service: "Backend API",
+    severity: "Medium",
+    status: "Investigating",
+    createdAt: "2026-11-23T09:20:00",
+    description: "Payroll processing endpoint exceeded the warning threshold.",
+  },
+  {
+    id: "INC-1002",
+    title: "Scheduled report job failed",
+    service: "Background Jobs",
+    severity: "High",
+    status: "Open",
+    createdAt: "2026-11-22T16:10:00",
+    description: "Monthly report generation did not complete successfully.",
+  },
+  {
+    id: "INC-1003",
+    title: "Storage latency warning",
+    service: "File Storage",
+    severity: "Low",
+    status: "Resolved",
+    createdAt: "2026-11-21T11:30:00",
+    description: "Temporary increase in document storage response time.",
+  },
+];
+
+const PERFORMANCE = [
+  { label: "06:00", cpu: 32, memory: 48, requests: 28 },
+  { label: "08:00", cpu: 46, memory: 52, requests: 42 },
+  { label: "10:00", cpu: 58, memory: 56, requests: 68 },
+  { label: "12:00", cpu: 72, memory: 61, requests: 85 },
+  { label: "14:00", cpu: 64, memory: 59, requests: 76 },
+  { label: "16:00", cpu: 55, memory: 57, requests: 62 },
+  { label: "18:00", cpu: 43, memory: 54, requests: 48 },
+];
 
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "tenants", label: "Tenant Analytics", icon: Building2 },
-  { id: "users", label: "User Analytics", icon: Users },
-  { id: "modules", label: "Module Usage", icon: Layers3 },
-  { id: "resources", label: "Storage & API", icon: Database },
-  { id: "performance", label: "Performance", icon: Gauge },
+  { id: "api", label: "API Monitoring", icon: Wifi },
+  { id: "database", label: "Database Monitoring", icon: Database },
+  { id: "jobs", label: "Background Jobs", icon: Workflow },
+  { id: "services", label: "Service Health", icon: Server },
+  { id: "incidents", label: "Incidents & Alerts", icon: AlertTriangle },
+  { id: "performance", label: "Performance", icon: BarChart3 },
+  { id: "history", label: "History", icon: History },
   { id: "reports", label: "Reports", icon: FileText },
-  { id: "history", label: "Activity History", icon: Clock3 }
 ];
 
-const number = (value) =>
-  Number(value || 0).toLocaleString("en-IN");
+const formatNumber = (value) => Number(value || 0).toLocaleString("en-IN");
 
-const percent = (used, limit) =>
-  limit > 0 ? (used / limit) * 100 : 0;
-
-const getStorageUtilization = (item) =>
-  percent(item.storage, item.storageLimit);
-
-const getApiUtilization = (item) =>
-  percent(item.apiRequests, item.apiLimit);
-
-const getQuotaUtilization = (item) =>
-  Math.max(getStorageUtilization(item), getApiUtilization(item));
-
-const formatDate = (value) => {
+function formatDate(value) {
+  if (!value) return "Not available";
   const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? "Not available"
-    : date.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-};
-
-function exportCSV(filename, headers, rows) {
-  const escapeCell = (value) => {
-    let text = String(value ?? "");
-
-    if (/^[=+\-@\t\r]/.test(text)) {
-      text = "'" + text;
-    }
-
-    return `"${text.replace(/"/g, '""')}"`;
-  };
-
-  const csv = [headers, ...rows]
-    .map((row) => row.map(escapeCell).join(","))
-    .join("\r\n");
-
-  return downloadAuthorizedCsv(filename, csv);
+  if (Number.isNaN(date.getTime())) return "Not available";
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function StatCard({
-  title,
-  value,
-  subtitle,
-  icon: Icon,
-  tone,
-  isActive = false,
-  onClick
-}) {
-  return (
-    <button
-      type="button"
-      className={`ua-stat-card ${tone || ""} ${isActive ? "is-active" : ""}`}
-      onClick={onClick}
-      aria-pressed={isActive}
-    >
-      <div className="ua-stat-top">
-        <span>{title}</span>
-        <span className="ua-stat-icon">
-          <Icon size={20} />
-        </span>
-      </div>
+function StatusBadge({ status }) {
+  const value = String(status || "Unknown");
+  const positive = ["Operational", "Healthy", "Connected", "Completed", "Resolved"];
+  const negative = ["Failed", "Critical", "High", "Open"];
+  const tone = positive.includes(value)
+    ? "good"
+    : negative.includes(value)
+    ? "bad"
+    : "warn";
 
-      <strong>{value}</strong>
-      <small>{subtitle}</small>
-    </button>
+  return (
+    <span className={`mon-badge ${tone}`}>
+      <span className="mon-badge-dot" />
+      {value}
+    </span>
   );
 }
 
-function Panel({ title, subtitle, icon: Icon, children, action }) {
-  return (
-    <section className="ua-panel">
-      <div className="ua-panel-head">
-        <div>
-          <h2>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
-        </div>
-
-        <div className="ua-panel-head-actions">
-          {action}
-          {Icon && <Icon size={19} />}
-        </div>
-      </div>
-
-      {children}
-    </section>
-  );
-}
-
-function ProgressRow({
-  label,
-  value,
-  max = 100,
-  suffix = "%",
-  warning = false,
-  onClick
-}) {
-  const width = Math.min(100, Math.max(0, percent(value, max)));
+function MetricCard({ title, value, subtitle, icon: Icon, tone = "", onClick }) {
   const Tag = onClick ? "button" : "div";
-
   return (
     <Tag
       type={onClick ? "button" : undefined}
-      className={`ua-bar-row ${onClick ? "ua-bar-row-clickable" : ""}`}
+      className={`mon-metric ${tone}`}
       onClick={onClick}
     >
-      <div>
-        <span>{label}</span>
-        <strong>
-          {number(value)}
-          {suffix}
-        </strong>
+      <div className="mon-metric-top">
+        <span>{title}</span>
+        <span className="mon-metric-icon">
+          <Icon size={20} />
+        </span>
       </div>
-
-      <div className="ua-track">
-        <div
-          className={warning ? "ua-warning-bar" : ""}
-          style={{ width: `${width}%` }}
-        />
-      </div>
+      <strong>{value}</strong>
+      <small>{subtitle}</small>
     </Tag>
   );
 }
 
-function UsageTrend({ data, field, suffix = "" }) {
-  if (!data.length) {
-    return <p className="ua-empty-message">No usage trend data is available yet.</p>;
-  }
-
-  const max = Math.max(1, ...data.map((item) => item[field]));
-
+function PanelHeading({ title, subtitle, action }) {
   return (
-    <div className="ua-chart">
-      <div className="ua-chart-bars">
-        {data.map((item) => (
-          <div className="ua-chart-column" key={item.month}>
-            <span className="ua-chart-value">
-              {number(item[field])}
-              {suffix}
-            </span>
-
-            <div className="ua-chart-track">
-              <div
-                style={{
-                  height: `${Math.max(
-                    3,
-                    percent(item[field], max)
-                  )}%`
-                }}
-              />
-            </div>
-
-            <small>{item.month}</small>
-          </div>
-        ))}
+    <div className="mon-panel-heading">
+      <div>
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
       </div>
+      {action}
     </div>
   );
 }
 
-function UsageTable({ rows, onView, detailMode = "" }) {
-  const extraHeaders = detailMode === "resources"
-    ? [
-        "Storage Allocated",
-        "Storage Utilization",
-        "API Quota",
-        "API Quota Utilization"
-      ]
-    : detailMode === "performance"
-      ? [
-          "Storage Utilization",
-          "API Response Time",
-          "Server Uptime",
-          "Error Rate",
-          "Requests Per Minute",
-          "API Quota",
-          "API Quota Utilization"
-        ]
-      : [];
-
+function EmptyState({ message }) {
   return (
-    <div className="ua-table-wrap">
-      <table className={`ua-table ${detailMode ? "ua-table-details" : ""}`}>
-        <thead>
-          <tr>
-            <th>Organization</th>
-            <th>Plan</th>
-            <th>Employees</th>
-            <th>Active Users</th>
-            <th>Storage</th>
-            <th>API Requests</th>
-            {extraHeaders.map((header) => (
-              <th key={header}>{header}</th>
-            ))}
-            <th>Activity</th>
-            <th>Action</th>
-          </tr>
-        </thead>
+    <div className="mon-empty">
+      <Search size={25} />
+      <p>{message}</p>
+    </div>
+  );
+}
 
-        <tbody>
-          {rows.map((item) => (
-            <tr key={item.id}>
-              <td>
-                <strong>{item.company}</strong>
-              </td>
-              <td>{item.plan}</td>
-              <td>{number(item.employees)}</td>
-              <td>{number(item.activeUsers)}</td>
-              <td>{item.storage.toFixed(1)} GB</td>
-              <td>{number(item.apiRequests)}</td>
-              {detailMode === "resources" && (
-                <>
-                  <td>{item.storageLimit.toFixed(1)} GB</td>
-                  <td>
-                    <span className={`ua-activity ${
-                      getStorageUtilization(item) >= 90
-                        ? "low"
-                        : getStorageUtilization(item) >= 75
-                          ? "medium"
-                          : "high"
-                    }`}>
-                      {getStorageUtilization(item).toFixed(1)}%
-                    </span>
-                  </td>
-                  <td>{number(item.apiLimit)}</td>
-                  <td>
-                    <span className={`ua-activity ${
-                      getApiUtilization(item) >= 90
-                        ? "low"
-                        : getApiUtilization(item) >= 75
-                          ? "medium"
-                          : "high"
-                    }`}>
-                      {getApiUtilization(item).toFixed(1)}%
-                    </span>
-                  </td>
-                </>
-              )}
-              {detailMode === "performance" && (
-                <>
-                  <td>
-                    <span className={`ua-activity ${
-                      getStorageUtilization(item) >= 90
-                        ? "low"
-                        : getStorageUtilization(item) >= 75
-                          ? "medium"
-                          : "high"
-                    }`}>
-                      {getStorageUtilization(item).toFixed(1)}%
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`ua-activity ${
-                      item.apiResponseTime >= 200
-                        ? "low"
-                        : item.apiResponseTime >= 180
-                          ? "medium"
-                          : "high"
-                    }`}>
-                      {item.apiResponseTime} ms
-                      {item.apiResponseTime >= 200 ? " · Slow" : ""}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`ua-activity ${
-                      item.serverUptime < 99.9
-                        ? "low"
-                        : item.serverUptime < 99.95
-                          ? "medium"
-                          : "high"
-                    }`}>
-                      {item.serverUptime.toFixed(2)}%
-                      {item.serverUptime < 99.95 ? " · Lower" : ""}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`ua-activity ${
-                      item.errorRate >= 0.5
-                        ? "low"
-                        : item.errorRate >= 0.3
-                          ? "medium"
-                          : "high"
-                    }`}>
-                      {item.errorRate.toFixed(2)}%
-                      {item.errorRate >= 0.3 ? " · High" : ""}
-                    </span>
-                  </td>
-                  <td>{number(item.requestsPerMinute)}</td>
-                  <td>{number(item.apiLimit)}</td>
-                  <td>
-                    <span className={`ua-activity ${
-                      getApiUtilization(item) >= 90
-                        ? "low"
-                        : getApiUtilization(item) >= 75
-                          ? "medium"
-                          : "high"
-                    }`}>
-                      {getApiUtilization(item).toFixed(1)}%
-                    </span>
-                  </td>
-                </>
-              )}
-              <td>
-                <span
-                  className={`ua-activity ${item.activity.toLowerCase()}`}
-                >
-                  {item.activity}
-                </span>
-              </td>
-              <td>
-                <button
-                  className="ua-small-button"
-                  type="button"
-                  onClick={() => onView(item)}
-                >
-                  View
-                  <ArrowUpRight size={14} />
-                </button>
-              </td>
-            </tr>
-          ))}
+function ProgressBar({ value, tone = "teal" }) {
+  const safeValue = Math.min(100, Math.max(0, Number(value) || 0));
+  return (
+    <div className="mon-progress">
+      <div className={`mon-progress-fill ${tone}`} style={{ width: `${safeValue}%` }} />
+    </div>
+  );
+}
 
-          {!rows.length && (
-            <tr>
-              <td colSpan={8 + extraHeaders.length} className="ua-empty">
-                No organizations found.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+function BarChart({ data, field, suffix = "%" }) {
+  return (
+    <div className="mon-chart">
+      {data.map((item) => (
+        <div className="mon-chart-column" key={item.label}>
+          <span>{item[field]}{suffix}</span>
+          <div className="mon-chart-track">
+            <div
+              className="mon-chart-fill"
+              style={{ height: `${Math.min(100, item[field])}%` }}
+            />
+          </div>
+          <small>{item.label}</small>
+        </div>
+      ))}
     </div>
   );
 }
 
 export default function UsageAnalytics() {
-  const [tenantRecords, setTenantRecords] = useState(readTenantRecords);
-  const [subscriptionRecords, setSubscriptionRecords] = useState(readSubscriptionRecords);
-  const [tab, setTab] = useState("overview");
-  const [activeKpi, setActiveKpi] = useState(null);
-  const [moduleNameFilter, setModuleNameFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [activityFilter, setActivityFilter] = useState("All");
-  const [planFilter, setPlanFilter] = useState("All");
-  const [period, setPeriod] = useState("6");
-  const [page, setPage] = useState(1);
-  const [selectedTenant, setSelectedTenant] = useState(null);
-  const [trendMetric, setTrendMetric] = useState("users");
-  const [trendCompany, setTrendCompany] = useState("All");
-  const [trendModule, setTrendModule] = useState("All");
-  const [reportCategory, setReportCategory] = useState("organizations");
-  const [reportType, setReportType] = useState("detail");
-  const [reportCompany, setReportCompany] = useState("All");
-  const [reportModule, setReportModule] = useState("All");
-  const [reportStatus, setReportStatus] = useState("All");
-  const [reportStart, setReportStart] = useState("");
-  const [reportEnd, setReportEnd] = useState("");
-  const [reportGenerated, setReportGenerated] = useState(false);
-  const [reportError, setReportError] = useState("");
-  const [historySearch, setHistorySearch] = useState("");
-  const [historyCompany, setHistoryCompany] = useState("All");
-  const [historyCategory, setHistoryCategory] = useState("All");
-  const [historySeverity, setHistorySeverity] = useState("All");
-  const [historyStart, setHistoryStart] = useState("");
-  const [historyEnd, setHistoryEnd] = useState("");
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const requestedFilter = searchParams.get("filter");
+  const requestedSearch = searchParams.get("search") || "";
+  const validTabs = TABS.map((item) => item.id);
+  const [tab, setTab] = useState(validTabs.includes(requestedTab) ? requestedTab : "overview");
+  const backend = hasBackendSession();
+  const [services, setServices] = useState(() => (backend ? [] : INITIAL_SERVICES));
+  const [apis] = useState(() => (backend ? [] : INITIAL_APIS));
+  const [databases] = useState(() => (backend ? [] : INITIAL_DATABASES));
+  const [jobs] = useState(() => (backend ? [] : INITIAL_JOBS));
+  const [incidents, setIncidents] = useState(() => (backend ? [] : INITIAL_INCIDENTS));
 
   useEffect(() => {
-    const refreshTenants = () => setTenantRecords(readTenantRecords());
-    const refreshSubscriptions = () => setSubscriptionRecords(readSubscriptionRecords());
-    const handleStorage = (event) => {
-      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
-      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
-    };
-    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
-    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
-      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-      window.removeEventListener("storage", handleStorage);
-    };
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    const t0 = performance.now();
+    apiClient
+      .get("/v1/health")
+      .then((res) => {
+        if (!active) return;
+        const latency = Math.max(1, Math.round(performance.now() - t0));
+        setServices([
+          {
+            id: 1,
+            name: "Backend API",
+            detail: "FastAPI + PostgreSQL Service",
+            status: res?.status === "ok" ? "Operational" : "Degraded",
+            uptime: 100,
+            latency,
+            icon: Server,
+          },
+        ]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
   }, []);
-  const metrics = useMemo(() => {
-    return usageData.reduce(
-      (acc, item) => {
-        acc.employees += item.employees;
-        acc.activeUsers += item.activeUsers;
-        acc.storage += item.storage;
-        acc.storageLimit += item.storageLimit;
-        acc.api += item.apiRequests;
-        acc.apiLimit += item.apiLimit;
-        acc.sessions += item.sessions;
-        return acc;
-      },
-      {
-        employees: 0,
-        activeUsers: 0,
-        storage: 0,
-        storageLimit: 0,
-        api: 0,
-        apiLimit: 0,
-        sessions: 0
-      }
-    );
-  }, []);
-  const topModule = moduleUsage.reduce((current, item) =>
-    !current || item.usage > current.usage ? item : current, null
+  const [search, setSearch] = useState(requestedSearch);
+  const [lastRefreshed, setLastRefreshed] = useState(new Date());
+  const [history, setHistory] = useState([
+    {
+      id: 1,
+      action: "Monitoring dashboard opened",
+      category: "System",
+      timestamp: new Date().toISOString(),
+    },
+  ]);
+  const [reportType, setReportType] = useState("All Services");
+  const [reportStatusFilter, setReportStatusFilter] = useState("All");
+  const [reportStart, setReportStart] = useState("");
+  const [reportEnd, setReportEnd] = useState("");
+  const [page, setPage] = useState(1);
+  const [apiStatusFilter, setApiStatusFilter] = useState("All");
+  const [apiMethodFilter, setApiMethodFilter] = useState("All");
+  const [jobCategoryFilter, setJobCategoryFilter] = useState("All");
+  const [jobStatusFilter, setJobStatusFilter] = useState("All");
+  const [serviceStatusFilter, setServiceStatusFilter] = useState("All");
+  const [incidentServiceFilter, setIncidentServiceFilter] = useState("All");
+  const [incidentSeverityFilter, setIncidentSeverityFilter] = useState("All");
+  const [incidentStatusFilter, setIncidentStatusFilter] = useState("All");
+  const [apiMetricFilter, setApiMetricFilter] = useState("All");
+  const [databaseMetricFilter, setDatabaseMetricFilter] = useState("All");
+  const [performanceMetricFilter, setPerformanceMetricFilter] = useState("All");
+  const [historyCategoryFilter, setHistoryCategoryFilter] = useState("All");
+  const [historyStart, setHistoryStart] = useState("");
+  const [historyEnd, setHistoryEnd] = useState("");
+  const [activeFilter, setActiveFilter] = useState("");
+
+  useEffect(() => {
+    const nextTab = searchParams.get("tab");
+    const filter = searchParams.get("filter");
+    if (validTabs.includes(nextTab)) setTab(nextTab);
+    setSearch(searchParams.get("search") || "");
+    setIncidentStatusFilter(filter === "resolved" ? "Resolved" : "All");
+    if (nextTab === "services" && filter === "Operational") {
+      setServiceStatusFilter("Operational");
+      setActiveFilter("System Status");
+    } else if (nextTab === "api" && filter === "response") {
+      setActiveFilter("Response Time");
+    } else if (nextTab === "database" && filter === "usage") {
+      setActiveFilter("Database Usage");
+    } else if (nextTab === "performance" && filter === "uptime") {
+      setActiveFilter("Uptime");
+    }
+  }, [searchParams]);
+
+  const operational = services.filter((item) => item.status === "Operational").length;
+  const totalRequests = apis.reduce((sum, item) => sum + item.requests, 0);
+  const totalErrors = apis.reduce((sum, item) => sum + item.errors, 0);
+  const avgLatency = Math.round(
+    apis.reduce((sum, item) => sum + item.latency, 0) / Math.max(apis.length, 1)
   );
-  const subscriptionPlanCounts = useMemo(() => {
-    const counts = new Map();
-    subscriptionRecords.forEach((record) => {
-      const plan = record.plan || "Unassigned";
-      counts.set(plan, (counts.get(plan) || 0) + 1);
-    });
-    return Array.from(counts, ([plan, count]) => ({ plan, count }));
-  }, [subscriptionRecords]);
+  const errorRate = totalRequests ? ((totalErrors / totalRequests) * 100).toFixed(2) : "0.00";
+  const activeIncidents = incidents.filter((item) => item.status !== "Resolved").length;
+  const completedJobs = jobs.filter((item) => item.status === "Completed").length;
+  const failedJobs = jobs.filter((item) => item.status === "Failed").length;
+  const averageUptime = (
+    services.reduce((sum, item) => sum + item.uptime, 0) / Math.max(services.length, 1)
+  ).toFixed(2);
 
-  const filtered = useMemo(() => {
-    const matchesKpi = (item) => {
-      switch (activeKpi?.filter) {
-        case "storage-used":
-          return getStorageUtilization(item) >= 40;
-        case "storage-allocated":
-          return item.storageLimit >= metrics.storageLimit / usageData.length;
-        case "api-requests":
-        case "performance-api-requests":
-          return item.apiRequests > metrics.api / usageData.length;
-        case "api-quota":
-          return getApiUtilization(item) >= 75;
-        case "performance-quota-utilization":
-          return getApiUtilization(item) >= 50;
-        case "performance-quota-warnings":
-          return getQuotaUtilization(item) >= 75;
-        case "performance-response-time":
-          return item.apiResponseTime >= 180;
-        case "performance-server-uptime":
-          return item.serverUptime < 99.95;
-        case "performance-error-rate":
-          return item.errorRate >= 0.3;
-        case "performance-requests-per-minute":
-          return item.requestsPerMinute >= 1000;
-        case "quota":
-          return getQuotaUtilization(item) >= 75;
-        case "activeUsers":
-          return item.activeUsers > 0;
-        case "storage":
-          return item.storage > 0;
-        case "api":
-          return item.apiRequests > 0;
-        case "employees":
-          return item.employees > 0;
-        case "sessions":
-          return item.sessions > 0;
-        case "all":
-        case undefined:
-          return true;
-        default:
-          return true;
-      }
-    };
+  const addHistory = (action, category = "System") => {
+    setHistory((previous) => [
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        action,
+        category,
+        timestamp: new Date().toISOString(),
+      },
+      ...previous,
+    ]);
+  };
 
-    const rows = usageData.filter(
-      (item) =>
-        item.company
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()) &&
-        (activityFilter === "All" ||
-          item.activity === activityFilter) &&
-        (planFilter === "All" || item.plan === planFilter) &&
-        matchesKpi(item)
+  const refresh = () => {
+    setLastRefreshed(new Date());
+    addHistory("Monitoring view refreshed", "System");
+  };
+
+  const changeTab = (nextTab, preserveFilters = false) => {
+    setTab(nextTab);
+    setSearch("");
+    setPage(1);
+    if (!preserveFilters) {
+      setActiveFilter("");
+      setApiStatusFilter("All");
+      setApiMethodFilter("All");
+      setJobCategoryFilter("All");
+      setJobStatusFilter("All");
+      setServiceStatusFilter("All");
+      setIncidentServiceFilter("All");
+      setIncidentSeverityFilter("All");
+      setIncidentStatusFilter("All");
+      setApiMetricFilter("All");
+      setDatabaseMetricFilter("All");
+      setPerformanceMetricFilter("All");
+      setHistoryCategoryFilter("All");
+      setHistoryStart("");
+      setHistoryEnd("");
+    }
+  };
+
+  const filterMonitoring = (title, nextTab, filter = {}) => {
+    setSearch("");
+    setApiStatusFilter(filter.apiStatus || "All");
+    setApiMethodFilter(filter.apiMethod || "All");
+    setJobCategoryFilter(filter.jobCategory || "All");
+    setJobStatusFilter(filter.jobStatus || "All");
+    setServiceStatusFilter(filter.serviceStatus || "All");
+    setIncidentServiceFilter(filter.incidentService || "All");
+    setIncidentSeverityFilter(filter.incidentSeverity || "All");
+    setIncidentStatusFilter(filter.incidentStatus || "All");
+    setApiMetricFilter(filter.apiMetric || "All");
+    setDatabaseMetricFilter(filter.databaseMetric || "All");
+    setPerformanceMetricFilter(filter.performanceMetric || "All");
+    changeTab(nextTab, true);
+    setActiveFilter(title);
+  };
+
+  const clearMonitoringFilter = () => {
+    setActiveFilter("");
+    setSearch("");
+    setApiStatusFilter("All");
+    setApiMethodFilter("All");
+    setJobCategoryFilter("All");
+    setJobStatusFilter("All");
+    setServiceStatusFilter("All");
+    setIncidentServiceFilter("All");
+    setIncidentSeverityFilter("All");
+    setIncidentStatusFilter("All");
+    setApiMetricFilter("All");
+    setDatabaseMetricFilter("All");
+    setPerformanceMetricFilter("All");
+    setHistoryCategoryFilter("All");
+    setHistoryStart("");
+    setHistoryEnd("");
+    setPage(1);
+  };
+
+  const resolveIncident = (incident) => {
+    if (incident.status === "Resolved") return;
+    setIncidents((previous) =>
+      previous.map((item) =>
+        item.id === incident.id ? { ...item, status: "Resolved" } : item
+      )
     );
+    addHistory(`Incident ${incident.id} marked as resolved`, "Incident");
+  };
 
-    const sortValue = (item) => {
-      switch (activeKpi?.filter) {
-        case "storage-used":
-          return item.storage;
-        case "storage-allocated":
-          return item.storageLimit;
-        case "api-requests":
-        case "performance-api-requests":
-          return item.apiRequests;
-        case "api-quota":
-        case "performance-quota-utilization":
-          return getApiUtilization(item);
-        case "performance-quota-warnings":
-        case "quota":
-          return getQuotaUtilization(item);
-        case "performance-response-time":
-          return item.apiResponseTime;
-        case "performance-server-uptime":
-          return item.serverUptime;
-        case "performance-error-rate":
-          return item.errorRate;
-        case "performance-requests-per-minute":
-          return item.requestsPerMinute;
-        default:
-          return null;
-      }
-    };
+  const filteredApis = useMemo(
+    () => apis.filter((item) =>
+      item.endpoint.toLowerCase().includes(search.toLowerCase()) &&
+      (apiStatusFilter === "All" || item.status === apiStatusFilter) &&
+      (apiMethodFilter === "All" || item.method === apiMethodFilter) &&
+      (apiMetricFilter === "All" ||
+        (apiMetricFilter === "requests" && item.requests >= totalRequests / Math.max(apis.length, 1)) ||
+        (apiMetricFilter === "latency" && item.latency >= avgLatency))
+    ),
+    [apis, search, apiStatusFilter, apiMethodFilter, apiMetricFilter, totalRequests, avgLatency]
+  );
 
-    if (activeKpi && [
-      "storage-used",
-      "storage-allocated",
-      "api-requests",
-      "api-quota",
-      "performance-api-requests",
-      "performance-quota-utilization",
-      "performance-quota-warnings",
-      "performance-response-time",
-      "performance-error-rate",
-      "performance-requests-per-minute",
-      "quota"
-    ].includes(activeKpi.filter)) {
-      rows.sort((left, right) => sortValue(right) - sortValue(left));
-    }
-    if (activeKpi?.filter === "performance-server-uptime") {
-      rows.sort((left, right) => left.serverUptime - right.serverUptime);
-    }
-
-    return rows;
-  }, [search, activityFilter, planFilter, activeKpi, metrics]);
-
-  const filteredModules = useMemo(
+  const filteredJobs = useMemo(
     () =>
-      moduleUsage.filter((item) => {
-        if (!moduleNameFilter) return true;
-        if (moduleNameFilter === "high-adoption") return item.usage >= 80;
-        return item.name === moduleNameFilter;
-      }),
-    [moduleNameFilter]
+      jobs.filter((item) =>
+        `${item.name} ${item.category} ${item.status}`.toLowerCase().includes(search.toLowerCase())
+        && (jobCategoryFilter === "All" || item.category === jobCategoryFilter)
+        && (jobStatusFilter === "All" || item.status === jobStatusFilter)
+      ),
+    [jobs, search, jobCategoryFilter, jobStatusFilter]
+  );
+
+  const filteredIncidents = useMemo(
+    () =>
+      incidents.filter((item) =>
+        `${item.title} ${item.id} ${item.severity} ${item.status}`
+          .toLowerCase()
+          .includes(search.toLowerCase()) &&
+        (incidentServiceFilter === "All" || item.service === incidentServiceFilter) &&
+        (incidentSeverityFilter === "All" || item.severity === incidentSeverityFilter) &&
+        (incidentStatusFilter === "All" ||
+          (incidentStatusFilter === "Active" ? item.status !== "Resolved" : item.status === incidentStatusFilter))
+      ),
+    [incidents, search, incidentServiceFilter, incidentSeverityFilter, incidentStatusFilter]
+  );
+
+  const filteredHistory = useMemo(
+    () =>
+      history.filter((item) =>
+        `${item.action} ${item.category}`.toLowerCase().includes(search.toLowerCase()) &&
+        (historyCategoryFilter === "All" || item.category === historyCategoryFilter) &&
+        (!historyStart || item.timestamp.slice(0, 10) >= historyStart) &&
+        (!historyEnd || item.timestamp.slice(0, 10) <= historyEnd)
+      ),
+    [history, search, historyCategoryFilter, historyStart, historyEnd]
+  );
+
+  const filteredServices = services.filter((item) =>
+    (serviceStatusFilter === "All" || item.status === serviceStatusFilter) &&
+    (activeFilter !== "Service uptime" || item.uptime >= Number(averageUptime))
+  );
+
+  const filteredDatabases = databases.filter((item) =>
+    databaseMetricFilter === "All" ||
+    (databaseMetricFilter === "connected" && item.status === "Connected") ||
+    (databaseMetricFilter === "connections" && item.connections >= databases.reduce((sum, db) => sum + db.connections, 0) / Math.max(databases.length, 1))
+  );
+
+  const filteredPerformance = PERFORMANCE.filter((item) =>
+    performanceMetricFilter === "All" ||
+    performanceMetricFilter === "latency" ||
+    (performanceMetricFilter === "cpu" && item.cpu >= 58) ||
+    (performanceMetricFilter === "memory" && item.memory >= 56) ||
+    (performanceMetricFilter === "requests" && item.requests >= 68)
+  );
+
+  const filteredPerformanceApis = apis.filter((item) =>
+    performanceMetricFilter !== "latency" || item.latency >= avgLatency
   );
 
   const reportRows = useMemo(() => {
-    let rows;
-
-    if (reportCategory === "organizations") {
-      rows = usageData.map((item) => ({
-        company: item.company,
-        module: item.module,
-        record: `${item.plan} plan usage`,
-        value: `${number(item.activeUsers)} / ${number(item.employees)} active users`,
+    const observedAt = lastRefreshed.toISOString();
+    const records = {
+      "All Services": services.map((item) => ({
+        record: item.name,
+        type: "Service Health",
         status: item.status,
-        date: item.lastActivity
-      }));
-    } else if (reportCategory === "modules") {
-      rows = moduleUsage.map((item, index) => ({
-        company: usageData[index % usageData.length].company,
-        module: item.name,
-        record: `${number(item.users)} users; ${item.usage}% adoption`,
-        value: `${item.usage}%`,
-        status: item.usage >= 80 ? "High" : item.usage >= 60 ? "Medium" : "Low",
-        date: item.lastActivity
-      }));
-    } else {
-      rows = activityData.map((item) => ({
-        company: item.company,
-        module: item.category,
-        record: item.event,
-        value: item.severity,
-        status: item.severity,
-        date: item.date
-      }));
-    }
+        date: observedAt,
+        details: `${item.detail}; uptime ${item.uptime}%; latency ${item.latency} ms`,
+      })),
+      "API Monitoring": apis.map((item) => ({
+        record: `${item.method} ${item.endpoint}`,
+        type: "API Monitoring",
+        status: item.status,
+        date: observedAt,
+        details: `${item.requests} requests; ${item.errors} errors; ${item.latency} ms latency`,
+      })),
+      "Database Monitoring": databases.map((item) => ({
+        record: item.name,
+        type: "Database Monitoring",
+        status: item.status,
+        date: observedAt,
+        details: `${item.connections}/${item.maxConnections} connections; ${item.storage}% storage`,
+      })),
+      "Background Jobs": jobs.map((item) => ({
+        record: item.name,
+        type: "Background Jobs",
+        status: item.status,
+        date: item.lastRun,
+        details: `${item.category}; ${item.schedule}; ${item.duration}`,
+      })),
+      Incidents: incidents.map((item) => ({
+        record: item.id,
+        type: "Incidents",
+        status: item.status,
+        date: item.createdAt,
+        details: `${item.title}; ${item.service}; ${item.severity}`,
+      })),
+    }[reportType] || [];
 
-    return rows.filter((item) => {
+    return records.filter((item) => {
       const date = item.date.slice(0, 10);
       return (
-        (reportCompany === "All" || item.company === reportCompany) &&
-        (reportModule === "All" || item.module === reportModule) &&
-        (reportStatus === "All" || item.status === reportStatus) &&
+        (reportStatusFilter === "All" || item.status === reportStatusFilter) &&
         (!reportStart || date >= reportStart) &&
         (!reportEnd || date <= reportEnd)
       );
     });
-  }, [
-    reportCategory,
-    reportCompany,
-    reportModule,
-    reportStatus,
-    reportStart,
-    reportEnd
-  ]);
+  }, [reportType, reportStatusFilter, reportStart, reportEnd, services, apis, databases, jobs, incidents, lastRefreshed]);
 
-  const reportDisplayRows = useMemo(() => {
-    if (reportType === "detail") return reportRows;
+  const reportStatusOptions = useMemo(() => {
+    const source = {
+      "All Services": services,
+      "API Monitoring": apis,
+      "Database Monitoring": databases,
+      "Background Jobs": jobs,
+      Incidents: incidents,
+    }[reportType] || [];
+    return [...new Set(source.map((item) => item.status))];
+  }, [reportType, services, apis, databases, jobs, incidents]);
 
-    const summary = new Map();
-    reportRows.forEach((item) => {
-      const key = `${item.company}\u0000${item.module}`;
-      const group = summary.get(key) || {
-        company: item.company,
-        module: item.module,
-        recordCount: 0
-      };
-      group.recordCount += 1;
-      summary.set(key, group);
-    });
-
-    return Array.from(summary.values()).map((item) => ({
-      company: item.company,
-      module: item.module,
-      record: `${item.recordCount} matching record${item.recordCount === 1 ? "" : "s"}`,
-      value: item.recordCount,
-      status: "Summary",
-      date:
-        reportStart || reportEnd
-          ? `${reportStart || "Any"} to ${reportEnd || "Any"}`
-          : "All dates"
-    }));
-  }, [reportRows, reportType, reportStart, reportEnd]);
-
-  const reportModules = Array.from(
-    new Set([
-      ...moduleUsage.map((item) => item.name),
-      ...activityData.map((item) => item.category)
-    ])
-  );
-
-  const filteredActivity = useMemo(() => {
-    const query = historySearch.trim().toLowerCase();
-    return activityData.filter((item) => {
-      const date = item.date.slice(0, 10);
-      return (
-        (!query ||
-          item.event.toLowerCase().includes(query) ||
-          item.company.toLowerCase().includes(query)) &&
-        (historyCompany === "All" || item.company === historyCompany) &&
-        (historyCategory === "All" || item.category === historyCategory) &&
-        (historySeverity === "All" || item.severity === historySeverity) &&
-        (!historyStart || date >= historyStart) &&
-        (!historyEnd || date <= historyEnd)
-      );
-    });
-  }, [
-    historySearch,
-    historyCompany,
-    historyCategory,
-    historySeverity,
-    historyStart,
-    historyEnd
-  ]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / 5));
-  const currentPage = Math.min(page, totalPages);
-
-  const paginated = filtered.slice(
-    (currentPage - 1) * 5,
-    currentPage * 5
-  );
-
-  const trends = useMemo(() => {
-    const company = usageData.find((item) => item.company === trendCompany);
-    const module = moduleUsage.find((item) => item.name === trendModule);
-    const aggregate =
-      trendMetric === "users"
-        ? metrics.activeUsers
-        : trendMetric === "api"
-        ? metrics.api
-        : metrics.storage;
-    const companyValue =
-      !company
-        ? aggregate
-        : trendMetric === "users"
-        ? company.activeUsers
-        : trendMetric === "api"
-        ? company.apiRequests
-        : company.storage;
-    const companyScale = aggregate ? companyValue / aggregate : 1;
-    const moduleScale = module ? module.usage / 100 : 1;
-
-    return monthlyTrends.slice(-Number(period)).map((item) => ({
-      ...item,
-      [trendMetric]:
-        trendCompany === "All" && trendModule === "All"
-          ? item[trendMetric]
-          : Math.max(1, Math.round(item[trendMetric] * companyScale * moduleScale))
-    }));
-  }, [period, trendMetric, trendCompany, trendModule, metrics]);
-
-  const resourceTrendField = [
-    "api-requests",
-    "api-quota",
-    "api"
-  ].includes(activeKpi?.filter)
-    ? "api"
-    : "storage";
-
-  const resourceTrendData = useMemo(() => {
-    if (!filtered.length) return [];
-
-    const apiTrend = resourceTrendField === "api";
-    const total = apiTrend ? metrics.api : metrics.storage;
-    const selectedTotal = filtered.reduce(
-      (sum, item) => sum + (apiTrend ? item.apiRequests : item.storage),
-      0
-    );
-    const share = total ? selectedTotal / total : 0;
-
-    return trends.map((item) => ({
-      ...item,
-      [resourceTrendField]: Math.round(item[resourceTrendField] * share)
-    }));
-  }, [filtered, metrics, resourceTrendField, trends]);
-
-  const performanceTrendData = useMemo(() => {
-    if ([
-      "performance-response-time",
-      "performance-server-uptime",
-      "performance-error-rate"
-    ].includes(activeKpi?.filter)) {
-      return trends;
+  const exportCSV = (filename, headers, rows) => {
+    const escape = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const csv = [headers, ...rows].map((row) => row.map(escape).join(",")).join("\r\n");
+    if (downloadAuthorizedCsv(filename, csv)) {
+      addHistory(`Exported ${filename}`, "Report");
     }
-    if (!filtered.length) return [];
+  };
 
-    const selectedTotal = filtered.reduce(
-      (sum, item) => sum + item.apiRequests,
-      0
-    );
-    const share = metrics.api ? selectedTotal / metrics.api : 0;
-
-    return trends.map((item) => ({
-      ...item,
-      api: Math.round(item.api * share)
-    }));
-  }, [activeKpi, filtered, metrics, trends]);
-
-  const storagePercent = percent(
-    metrics.storage,
-    metrics.storageLimit
-  );
-
-  const apiPercent = percent(metrics.api, metrics.apiLimit);
-
-  const activePercent = percent(
-    metrics.activeUsers,
-    metrics.employees
-  );
-
-  const exportOrganizations = () => {
+  const exportReport = () => {
     exportCSV(
-      "usage-analytics.csv",
-      [
-        "Organization",
-        "Employees",
-        "Storage (GB)",
-        "Activity",
-        "Plan",
-        "Active Users",
-        "API Requests",
-        "API Limit",
-        "Storage Limit (GB)",
-        "Sessions"
-      ],
-      filtered.map((item) => [
-        item.company,
-        item.employees,
-        item.storage,
-        item.activity,
-        item.plan,
-        item.activeUsers,
-        item.apiRequests,
-        item.apiLimit,
-        item.storageLimit,
-        item.sessions
+      `${reportType.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-report.csv`,
+      ["Record", "Category", "Status", "Date", "Details"],
+      reportRows.map((item) => [
+        item.record, item.type, item.status, formatDate(item.date), item.details,
       ])
     );
   };
 
-  const exportFilteredReport = () => {
-    exportCSV(
-      `analytics-${reportCategory}-${reportType}.csv`,
-      ["Date", "Organization", "Module / Category", "Record", "Value", "Status"],
-      reportDisplayRows.map((item) => [
-        item.date,
-        item.company,
-        item.module,
-        item.record,
-        item.value,
-        item.status
-      ])
-    );
-  };
-
-  const generateReport = () => {
-    if (reportStart && reportEnd && reportStart > reportEnd) {
-      setReportError("Start date must be on or before the end date.");
-      setReportGenerated(false);
-      return;
-    }
-
-    setReportError("");
-    setReportGenerated(true);
-  };
-
-  const resetFilters = () => {
-    setSearch("");
-    setActivityFilter("All");
-    setPlanFilter("All");
-    setActiveKpi(null);
-    setModuleNameFilter("");
-    setPage(1);
-  };
-
-  const openTab = (next) => {
-    setTab(next);
-    setPage(1);
-  };
-
-  const activateKpi = (title, nextTab, filter = "all") => {
-    setActiveKpi({ title, filter });
-    setModuleNameFilter("");
-    setSearch("");
-    setActivityFilter("All");
-    setPlanFilter("All");
-    openTab(nextTab);
-  };
-
-  const tenantFilters = (
-    <div className="ua-toolbar">
-      <div className="ua-search">
-        <Search size={17} />
-        <input
-          placeholder="Search organization..."
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
-      </div>
-
-      <select
-        value={planFilter}
+  const searchBox = (placeholder) => (
+    <div className="mon-search">
+      <Search size={17} />
+      <input
+        value={search}
+        aria-label={placeholder}
         onChange={(event) => {
-          setPlanFilter(event.target.value);
+          setSearch(event.target.value);
           setPage(1);
         }}
-        aria-label="Filter by plan"
-      >
-        <option value="All">All Plans</option>
-        <option value="Starter">Starter</option>
-        <option value="Professional">Professional</option>
-        <option value="Enterprise">Enterprise</option>
-      </select>
-
-      <select
-        value={activityFilter}
-        onChange={(event) => {
-          setActivityFilter(event.target.value);
-          setPage(1);
-        }}
-        aria-label="Filter by activity"
-      >
-        <option value="All">All Activity</option>
-        <option value="High">High</option>
-        <option value="Medium">Medium</option>
-        <option value="Low">Low</option>
-      </select>
-
-      <button
-        className="ua-secondary"
-        type="button"
-        onClick={resetFilters}
-      >
-        <RefreshCw size={15} />
-        Reset
-      </button>
+        placeholder={placeholder}
+      />
     </div>
   );
 
-  return (
-    <div className="ua-page">
-      <div className="ua-header">
-        <div>
-          <p>
-            Storage, API usage, active users and quota consumption.
-          </p>
-        </div>
+  const pageSize = 8;
+  const historyPages = Math.max(1, Math.ceil(filteredHistory.length / pageSize));
+  const visibleHistory = filteredHistory.slice(
+    (Math.min(page, historyPages) - 1) * pageSize,
+    Math.min(page, historyPages) * pageSize
+  );
 
-        <button
-          className="ua-button"
-          type="button"
-          onClick={exportOrganizations}
-        >
-          <Download size={17} />
-          Export Report
-        </button>
+  return (
+    <div className="mon-page">
+      <div className="mon-header">
+        <div>
+            <h1>Usage Analytics</h1>
+            <p>API/database health, background jobs and incident status.</p>
+        </div>
+        <div className="mon-header-actions">
+          <button type="button" className="mon-refresh" onClick={refresh}>
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </div>
       </div>
 
-      <div
-        className="ua-tabs"
-        role="tablist"
-        aria-label="Analytics sections"
-      >
+      <div className="mon-tabs" role="tablist" aria-label="Monitoring sections">
         {TABS.map((item) => {
           const Icon = item.icon;
-
           return (
             <button
-              key={item.id}
               type="button"
               role="tab"
               aria-selected={tab === item.id}
+              key={item.id}
               className={`sa-pill-kpi ${tab === item.id ? "active" : ""}`}
-              onClick={() => {
-                if (["resources", "performance"].includes(item.id)) {
-                  resetFilters();
-                }
-                openTab(item.id);
-              }}
+              onClick={() => changeTab(item.id)}
             >
               <Icon size={16} />
               {item.label}
@@ -981,1284 +746,555 @@ export default function UsageAnalytics() {
         })}
       </div>
 
-      {activeKpi && tab !== "performance" && (
-        <div className="ua-active-filter">
-          <span>Filtered records: <strong>{activeKpi.title}</strong></span>
-          <button type="button" onClick={resetFilters}>
-            <X size={14} />
-            Clear filter
-          </button>
+      {activeFilter && (
+        <div className="mon-active-filter">
+          <span>Showing: <strong>{activeFilter}</strong></span>
+          <button type="button" onClick={clearMonitoringFilter}>Clear filter</button>
         </div>
       )}
 
       {tab === "overview" && (
         <>
-          <div className="ua-section-heading">
+          <div className="mon-section-intro">
             <div>
-              <h2>Platform Usage Overview</h2>
-              <p>
-                Consolidated analytics across all organizations
-              </p>
+              <h2>Monitoring Overview</h2>
+              <p>Platform services, API activity, jobs and incidents at a glance.</p>
             </div>
+            <span className="mon-muted-small">
+              <Clock3 size={14} /> Refreshed {lastRefreshed.toLocaleTimeString("en-IN")}
+            </span>
           </div>
 
-          <div className="ua-stats ua-stats-four">
-            <StatCard
-              title="Total Organizations"
-              value={tenantRecords.length}
-              subtitle="Registered tenant records"
-              icon={Building2}
-              onClick={() => activateKpi("Total Organizations", "tenants")}
-            />
-            <StatCard
-              title="Active Users"
-              value={number(metrics.activeUsers)}
-              subtitle={`${activePercent.toFixed(1)}% of employees`}
-              icon={Users}
-              tone="teal"
-              onClick={() => activateKpi("Active Users", "users", "activeUsers")}
-            />
-            <StatCard
-              title="Storage Used"
-              value={`${metrics.storage.toFixed(1)} GB`}
-              subtitle={`${storagePercent.toFixed(1)}% of allocated storage`}
-              icon={HardDrive}
-              tone="purple"
-              onClick={() =>
-                activateKpi("Storage Used", "resources", "storage-used")
-              }
-            />
-            <StatCard
-              title="API Requests"
-              value={number(metrics.api)}
-              subtitle={`${apiPercent.toFixed(1)}% of API quota`}
-              icon={Wifi}
-              tone="amber"
-              onClick={() =>
-                activateKpi("API Requests", "resources", "api-requests")
-              }
-            />
+          <div className="mon-stats mon-stats-four">
+            <MetricCard title="Total Services" value={services.length} subtitle="Tracked platform services" icon={Server} onClick={() => filterMonitoring("All services", "services")} />
+            <MetricCard title="Operational" value={operational} subtitle="Services reporting healthy" icon={CheckCircle2} tone="success" onClick={() => filterMonitoring("Operational services", "services", { serviceStatus: "Operational" })} />
+            <MetricCard title="Active Incidents" value={activeIncidents} subtitle="Open or investigating" icon={AlertTriangle} tone="warning" onClick={() => filterMonitoring("Active incidents", "incidents", { incidentStatus: "Active" })} />
+            <MetricCard title="Average Uptime" value={`${averageUptime}%`} subtitle="Sample availability metric" icon={Activity} onClick={() => filterMonitoring("Service uptime", "services")} />
           </div>
 
-          <div className="ua-stats ua-stats-three">
-            <StatCard
-              title="Total Employees"
-              value={number(metrics.employees)}
-              subtitle="Across all organizations"
-              icon={Users}
-              onClick={() => activateKpi("Total Employees", "tenants", "employees")}
-            />
-            <StatCard
-              title="Recorded Sessions"
-              value={number(metrics.sessions)}
-              subtitle="Reporting period"
-              icon={Activity}
-              onClick={() => activateKpi("Recorded Sessions", "users", "sessions")}
-            />
-            <StatCard
-              title="Quota Alerts"
-              value={
-                usageData.filter(
-                  (item) =>
-                    percent(
-                      item.apiRequests,
-                      item.apiLimit
-                    ) >= 75 ||
-                    percent(
-                      item.storage,
-                      item.storageLimit
-                    ) >= 75
-                ).length
-              }
-              subtitle="Organizations at or above 75%"
-              icon={AlertTriangle}
-              tone="amber"
-              onClick={() => activateKpi("Quota Alerts", "resources", "quota")}
-            />
-          </div>
-
-          <div className="ua-grid-two">
-            <Panel
-              title="Platform Usage Trends"
-              subtitle="Monthly usage trends"
-              icon={TrendingUp}
-              action={
-                <div className="ua-inline-controls">
-                  <select
-                    value={trendCompany}
-                    onChange={(event) => setTrendCompany(event.target.value)}
-                    aria-label="Trend organization"
-                  >
-                    <option value="All">All organizations</option>
-                    {usageData.map((item) => (
-                      <option key={item.id} value={item.company}>{item.company}</option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={trendModule}
-                    onChange={(event) => setTrendModule(event.target.value)}
-                    aria-label="Trend module"
-                  >
-                    <option value="All">All modules</option>
-                    {moduleUsage.map((item) => (
-                      <option key={item.name} value={item.name}>{item.name}</option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={trendMetric}
-                    onChange={(e) =>
-                      setTrendMetric(e.target.value)
-                    }
-                    aria-label="Trend metric"
-                  >
-                    <option value="users">
-                      Active Users
-                    </option>
-                    <option value="api">
-                      API Requests
-                    </option>
-                    <option value="storage">
-                      Storage (GB)
-                    </option>
-                  </select>
-
-                  <select
-                    value={period}
-                    onChange={(e) =>
-                      setPeriod(e.target.value)
-                    }
-                    aria-label="Trend period"
-                  >
-                    <option value="3">
-                      Last 3 Months
-                    </option>
-                    <option value="6">
-                      Last 6 Months
-                    </option>
-                  </select>
-                </div>
-              }
-            >
-              <UsageTrend
-                data={trends}
-                field={trendMetric}
-                suffix={
-                  trendMetric === "storage" ? " GB" : ""
-                }
+          <div className="mon-two-columns">
+            <section className="mon-panel">
+              <PanelHeading
+                title="API Health Summary"
+                subtitle="Request volume and endpoint performance"
+                action={<button className="mon-link" onClick={() => filterMonitoring("API health", "api")}>View APIs →</button>}
               />
-            </Panel>
-
-            <Panel
-              title="Quota Consumption"
-              subtitle="Used capacity versus allocated limits"
-              icon={Gauge}
-            >
-              <ProgressRow
-                label="Storage Consumption"
-                value={Number(
-                  storagePercent.toFixed(1)
-                )}
-                warning={storagePercent >= 75}
-                onClick={() => activateKpi("Storage Consumption", "resources", "storage")}
-              />
-
-              <ProgressRow
-                label="API Quota Consumption"
-                value={Number(apiPercent.toFixed(1))}
-                warning={apiPercent >= 75}
-                onClick={() => activateKpi("API Quota Consumption", "resources", "api")}
-              />
-
-              <ProgressRow
-                label="Active User Coverage"
-                value={Number(
-                  activePercent.toFixed(1)
-                )}
-                onClick={() => activateKpi("Active User Coverage", "users", "activeUsers")}
-              />
-
-              <div className="ua-quota-note">
-                <AlertTriangle size={16} />
-                Threshold indicators highlight consumption
-                at 75% or above.
+              <div className="mon-mini-stats">
+                <div><span>Total Requests</span><strong>{formatNumber(totalRequests)}</strong></div>
+                <div><span>Average Latency</span><strong>{avgLatency} ms</strong></div>
+                <div><span>Error Rate</span><strong>{errorRate}%</strong></div>
               </div>
-            </Panel>
-          </div>
-
-          <div className="ua-grid-two">
-            <Panel
-              title="Top Modules by Usage"
-              subtitle="Adoption across HRMS modules"
-              icon={Layers3}
-              action={
-                <button
-                  className="ua-link"
-                  type="button"
-                  onClick={() => openTab("modules")}
-                >
-                  View All
-                  <ArrowUpRight size={15} />
-                </button>
-              }
-            >
-              {moduleUsage.slice(0, 5).map((item) => (
-                <ProgressRow
-                  key={item.name}
-                  label={item.name}
-                  value={item.usage}
-                  onClick={() => {
-                    setModuleNameFilter(item.name);
-                    setActiveKpi({ title: `Module: ${item.name}`, filter: "all" });
-                    openTab("modules");
-                  }}
-                />
-              ))}
-              {!moduleUsage.length && (
-                <p className="ua-empty-message">No module usage records are available.</p>
-              )}
-            </Panel>
-
-            <Panel
-              title="Organization Activity"
-              subtitle="Employee usage by organization"
-              icon={Building2}
-              action={
-                <button
-                  className="ua-link"
-                  type="button"
-                  onClick={() => openTab("tenants")}
-                >
-                  View All
-                  <ArrowUpRight size={15} />
-                </button>
-              }
-            >
-              {filtered.map((item) => (
-                <ProgressRow
-                  key={item.id}
-                  label={item.company}
-                  value={item.employees}
-                  max={Math.max(
-                    ...usageData.map((x) => x.employees)
-                  )}
-                  suffix=""
-                  onClick={() => {
-                    setSearch(item.company);
-                    setActiveKpi({ title: `Employee usage: ${item.company}`, filter: "employees" });
-                    openTab("tenants");
-                  }}
-                />
-              ))}
-            </Panel>
-          </div>
-
-          <Panel
-            title="Organization Usage Summary"
-            subtitle="Storage, users, API requests and activity by tenant"
-            icon={Building2}
-            action={
-              <button
-                className="ua-link"
-                type="button"
-                onClick={() => openTab("tenants")}
-              >
-                Manage Analytics
-                <ArrowUpRight size={15} />
-              </button>
-            }
-          >
-            <UsageTable rows={filtered} onView={setSelectedTenant} />
-          </Panel>
-
-          <div className="ua-grid-two">
-            <Panel
-              title="Subscription Distribution"
-              icon={BarChart3}
-            >
-              {subscriptionPlanCounts.map(({ plan, count }) => (
-                <ProgressRow
-                  key={plan}
-                  label={plan}
-                  value={count}
-                  max={subscriptionRecords.length}
-                  suffix=" subscriptions"
-                />
-              ))}
-              {!subscriptionPlanCounts.length && (
-                <p className="ua-empty-message">No subscription records are available.</p>
-              )}
-            </Panel>
-
-            <Panel
-              title="Recent Analytics Activity"
-              subtitle="Platform analytics events"
-              icon={Clock3}
-              action={
-                <button
-                  className="ua-link"
-                  type="button"
-                  onClick={() => openTab("history")}
-                >
-                  View All
-                  <ArrowUpRight size={15} />
-                </button>
-              }
-            >
-              <div className="ua-events">
-                {!activityData.length && (
-                  <p className="ua-empty-message">No analytics activity has been recorded.</p>
-                )}
-                {activityData.slice(0, 4).map((item) => (
-                  <div
-                    className="ua-event"
-                    key={item.id}
-                  >
-                    <span className="ua-event-icon">
-                      <Activity size={17} />
-                    </span>
-
-                    <div>
-                      <strong>{item.event}</strong>
-                      <p>{item.company}</p>
-                      <small>
-                        {formatDate(item.date)}
-                      </small>
-                    </div>
+              <div className="mon-summary-lines">
+                {apis.slice(0, 4).map((api) => (
+                  <div key={api.id}>
+                    <span>{api.endpoint}</span>
+                    <StatusBadge status={api.status} />
                   </div>
                 ))}
               </div>
-            </Panel>
-          </div>
-        </>
-      )}
+            </section>
 
-      {tab === "tenants" && (
-        <>
-          <div className="ua-section-heading">
-            <div>
-              <h2>Tenant Analytics</h2>
-              <p>
-                Organization-wise platform utilization
-              </p>
-            </div>
-          </div>
-
-          <div className="ua-stats ua-stats-three">
-            <StatCard
-              title="Total Tenants"
-              value={tenantRecords.length}
-              subtitle="Registered organizations"
-              icon={Building2}
-              onClick={() => activateKpi("Total Tenants", "tenants")}
-            />
-            <StatCard
-              title="Total Employees"
-              value={number(metrics.employees)}
-              subtitle="Across tenants"
-              icon={Users}
-              onClick={() => activateKpi("Total Employees", "tenants", "employees")}
-            />
-            <StatCard
-              title="Storage Used"
-              value={`${metrics.storage.toFixed(1)} GB`}
-              subtitle="Across tenants"
-              icon={Database}
-              onClick={() =>
-                activateKpi("Storage Used", "resources", "storage-used")
-              }
-            />
-          </div>
-
-          <Panel
-            title="Organization Usage"
-            subtitle={`Showing ${filtered.length} organizations`}
-            icon={Filter}
-          >
-            {tenantFilters}
-
-            <UsageTable
-              rows={paginated}
-              onView={setSelectedTenant}
-            />
-
-            <div className="ua-pagination">
-              <span>
-                Page {currentPage} of {totalPages}
-              </span>
-
-              <div>
-                <button
-                  type="button"
-                  disabled={currentPage <= 1}
-                  onClick={() =>
-                    setPage((p) => Math.max(1, p - 1))
-                  }
-                >
-                  <ChevronLeft size={17} />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={currentPage >= totalPages}
-                  onClick={() =>
-                    setPage((p) =>
-                      Math.min(totalPages, p + 1)
-                    )
-                  }
-                >
-                  <ChevronRight size={17} />
-                </button>
+            <section className="mon-panel">
+              <PanelHeading
+                title="Background Job Summary"
+                subtitle="Scheduled task execution"
+                action={<button className="mon-link" onClick={() => filterMonitoring("Background jobs", "jobs")}>View Jobs →</button>}
+              />
+              <div className="mon-mini-stats">
+                <div><span>Total Jobs</span><strong>{jobs.length}</strong></div>
+                <div><span>Completed</span><strong>{completedJobs}</strong></div>
+                <div><span>Failed</span><strong>{failedJobs}</strong></div>
               </div>
+              <div className="mon-summary-lines">
+                {jobs.slice(0, 4).map((job) => (
+                  <div key={job.id}>
+                    <span>{job.name}</span>
+                    <StatusBadge status={job.status} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <section className="mon-panel">
+            <PanelHeading
+              title="Service Health"
+              subtitle="Availability and response time by service"
+              action={<button className="mon-link" onClick={() => filterMonitoring("Service health", "services")}>View All →</button>}
+            />
+            <div className="mon-service-grid">
+              {services.map((service) => {
+                const Icon = service.icon;
+                return (
+                  <article className="mon-service-card" key={service.id}>
+                    <div className="mon-service-top">
+                      <div className="mon-service-icon"><Icon size={21} /></div>
+                      <StatusBadge status={service.status} />
+                    </div>
+                    <h3>{service.name}</h3>
+                    <p>{service.detail}</p>
+                    <div className="mon-service-bottom">
+                      <span>Uptime <strong>{service.uptime}%</strong></span>
+                      <span>Latency <strong>{service.latency} ms</strong></span>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-          </Panel>
+          </section>
 
-          <Panel
-            title="Employee Usage by Organization"
-            icon={BarChart3}
-          >
-            {filtered.map((item) => (
-              <ProgressRow
-                key={item.id}
-                label={item.company}
-                value={item.employees}
-                max={Math.max(
-                  ...usageData.map((x) => x.employees)
-                )}
-                suffix=""
-                onClick={() => {
-                  setSearch(item.company);
-                  setActiveKpi({ title: `Employee usage: ${item.company}`, filter: "employees" });
-                  openTab("tenants");
-                }}
-              />
-            ))}
-          </Panel>
-        </>
-      )}
-
-      {tab === "users" && (
-        <>
-          <div className="ua-stats ua-stats-three">
-            <StatCard
-              title="Total Employees"
-              value={number(metrics.employees)}
-              subtitle="Employee records"
-              icon={Users}
-              onClick={() => activateKpi("Total Employees", "tenants", "employees")}
-            />
-            <StatCard
-              title="Active Users"
-              value={number(metrics.activeUsers)}
-              subtitle="Active user count"
-              icon={CheckCircle2}
-              onClick={() => activateKpi("Active Users", "users", "activeUsers")}
-            />
-            <StatCard
-              title="Recorded Sessions"
-              value={number(metrics.sessions)}
-              subtitle="Reporting period"
-              icon={Activity}
-              onClick={() => activateKpi("Recorded Sessions", "users", "sessions")}
-            />
-          </div>
-
-          <div className="ua-grid-two">
-            <Panel
-              title="User Activity Trends"
-              subtitle="Monthly active users"
-              icon={TrendingUp}
-            >
-              <UsageTrend
-                data={trends}
-                field="users"
-              />
-            </Panel>
-
-            <Panel
-              title="Active Users by Tenant"
-              icon={Users}
-            >
-              {filtered.map((item) => (
-                <ProgressRow
-                  key={item.id}
-                  label={item.company}
-                  value={item.activeUsers}
-                  max={item.employees}
-                  suffix={` / ${item.employees}`}
-                  onClick={() => {
-                    setSearch(item.company);
-                    setActiveKpi({ title: `Active users: ${item.company}`, filter: "activeUsers" });
-                    openTab("users");
-                  }}
-                />
+          <div className="mon-two-columns">
+            <section className="mon-panel">
+              <PanelHeading title="Database Overview" subtitle="Connections and storage utilization" />
+              {databases.map((db) => (
+                <div className="mon-utilization" key={db.id}>
+                  <div><span>{db.name}</span><strong>{db.storage}% storage</strong></div>
+                  <ProgressBar value={db.storage} />
+                </div>
               ))}
-            </Panel>
+              <button className="mon-link mon-bottom-link" onClick={() => filterMonitoring("Database monitoring", "database")}>
+                Database Monitoring →
+              </button>
+            </section>
+
+            <section className="mon-panel">
+              <PanelHeading
+                title="Recent Incidents"
+                subtitle="Latest service alerts"
+                action={<button className="mon-link" onClick={() => filterMonitoring("Incident alerts", "incidents")}>View All →</button>}
+              />
+              {incidents.slice(0, 3).map((incident) => (
+                <div className="mon-incident-mini" key={incident.id}>
+                  <AlertTriangle size={17} />
+                  <div>
+                    <strong>{incident.title}</strong>
+                    <small>{incident.service}</small>
+                  </div>
+                  <StatusBadge status={incident.status} />
+                </div>
+              ))}
+            </section>
           </div>
 
-          <Panel
-            title="Filtered User Analytics Records"
-            subtitle={`Showing ${filtered.length} organizations`}
-            icon={Users}
-          >
-            <UsageTable rows={filtered} onView={setSelectedTenant} />
-          </Panel>
         </>
       )}
 
-      {tab === "modules" && (
+      {tab === "api" && (
         <>
-          <div className="ua-stats ua-stats-three">
-            <StatCard
-              title="Tracked Modules"
-              value={moduleUsage.length}
-              subtitle="Module records"
-              icon={Layers3}
-              onClick={() => {
-                setModuleNameFilter("");
-                activateKpi("Tracked Modules", "modules");
-              }}
-            />
-            <StatCard
-              title="Top Module"
-              value={topModule?.name || "—"}
-              subtitle={topModule ? "Highest recorded adoption" : "No module usage data"}
-              icon={TrendingUp}
-              onClick={() => {
-                setModuleNameFilter("Employee Management");
-                setActiveKpi({ title: "Top Module: Employee Management", filter: "all" });
-                openTab("modules");
-              }}
-            />
-            <StatCard
-              title="Top Adoption"
-              value={topModule ? `${topModule.usage}%` : "—"}
-              subtitle={topModule?.name || "No module usage data"}
-              icon={Gauge}
-              onClick={() => {
-                setModuleNameFilter("high-adoption");
-                setActiveKpi({ title: "Modules with adoption of 80% or higher", filter: "all" });
-                openTab("modules");
-              }}
-            />
+          <div className="mon-section-intro">
+            <div><h2>API Monitoring</h2><p>Endpoint traffic, latency, error rates and availability.</p></div>
           </div>
-
-          <Panel
-            title="HRMS Module Usage"
-            subtitle="Module-level adoption and engagement"
-            icon={BarChart3}
-          >
-            {filteredModules.map((item) => (
-              <ProgressRow
-                key={item.name}
-                label={item.name}
-                value={item.usage}
-                onClick={() => {
-                  setModuleNameFilter(item.name);
-                  setActiveKpi({ title: `Module: ${item.name}`, filter: "all" });
-                  openTab("modules");
-                }}
-              />
-            ))}
-            {!filteredModules.length && (
-              <p className="ua-empty-message">No module usage records are available.</p>
-            )}
-          </Panel>
-
-          <Panel
-            title="Module Analytics Details"
-            icon={Layers3}
-          >
-            <div className="ua-table-wrap">
-              <table className="ua-table">
-                <thead>
-                  <tr>
-                    <th>Module</th>
-                    <th>Usage</th>
-                    <th>Users</th>
-                    <th>Adoption</th>
-                  </tr>
-                </thead>
-
+          <div className="mon-stats">
+            <MetricCard title="Total API Requests" value={formatNumber(totalRequests)} subtitle="Across monitored endpoints" icon={Wifi} onClick={() => filterMonitoring("High-volume API endpoints", "api", { apiMetric: "requests" })} />
+            <MetricCard title="Average Response Time" value={`${avgLatency} ms`} subtitle="Mean endpoint latency" icon={Clock3} onClick={() => filterMonitoring("High-latency API endpoints", "api", { apiMetric: "latency" })} />
+            <MetricCard title="API Error Rate" value={`${errorRate}%`} subtitle={`${totalErrors} total errors`} icon={AlertCircle} tone="warning" onClick={() => filterMonitoring("API warnings", "api", { apiStatus: "Warning" })} />
+          </div>
+          <section className="mon-panel">
+            <PanelHeading title="API Endpoint Health" subtitle="Request and response metrics" />
+            <div className="mon-filter-toolbar">
+              {searchBox("Search API endpoint...")}
+              <select aria-label="Filter APIs by status" value={apiStatusFilter} onChange={(event) => setApiStatusFilter(event.target.value)}>
+                <option value="All">All API statuses</option>
+                <option value="Healthy">Healthy</option>
+                <option value="Warning">Warning</option>
+              </select>
+              <select aria-label="Filter APIs by method" value={apiMethodFilter} onChange={(event) => setApiMethodFilter(event.target.value)}>
+                <option value="All">All methods</option>
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+              </select>
+            </div>
+            <div className="mon-table-wrap">
+              <table className="mon-table">
+                <thead><tr><th>Endpoint</th><th>Method</th><th>Requests</th><th>Latency</th><th>Errors</th><th>Status</th></tr></thead>
                 <tbody>
-                  {filteredModules.map((item) => (
-                    <tr key={item.name}>
-                      <td>{item.name}</td>
-                      <td>{item.usage}%</td>
-                      <td>{number(item.users)}</td>
-                      <td>
-                        <span className="ua-activity high">
-                          Tracked
-                        </span>
-                      </td>
+                  {filteredApis.map((api) => (
+                    <tr key={api.id}>
+                      <td className="mon-strong-cell">{api.endpoint}</td>
+                      <td><span className="mon-method">{api.method}</span></td>
+                      <td>{formatNumber(api.requests)}</td>
+                      <td>{api.latency} ms</td>
+                      <td>{api.errors}</td>
+                      <td><StatusBadge status={api.status} /></td>
                     </tr>
                   ))}
+                  {!filteredApis.length && <tr><td colSpan={6}><EmptyState message="No API endpoints found." /></td></tr>}
                 </tbody>
               </table>
             </div>
-          </Panel>
+          </section>
+          <section className="mon-panel">
+            <PanelHeading title="Endpoint Request Distribution" subtitle="Relative request volume" />
+            {filteredApis.map((api) => (
+              <div className="mon-utilization" key={api.id}>
+                <div><span>{api.endpoint}</span><strong>{formatNumber(api.requests)}</strong></div>
+                <ProgressBar value={(api.requests / Math.max(...apis.map((x) => x.requests))) * 100} />
+              </div>
+            ))}
+          </section>
         </>
       )}
 
-      {tab === "resources" && (
+      {tab === "database" && (
         <>
-          <div className="ua-stats ua-stats-four">
-            <StatCard
-              title="Storage Used"
-              value={`${metrics.storage.toFixed(1)} GB`}
-              subtitle="Consumed storage"
-              icon={HardDrive}
-              isActive={activeKpi?.filter === "storage-used"}
-              onClick={() => activateKpi("Storage Used", "resources", "storage-used")}
-            />
-            <StatCard
-              title="Storage Allocated"
-              value={`${metrics.storageLimit} GB`}
-              subtitle="Total tenant quota"
-              icon={Database}
-              isActive={activeKpi?.filter === "storage-allocated"}
-              onClick={() => activateKpi("Storage Allocated", "resources", "storage-allocated")}
-            />
-            <StatCard
-              title="API Requests"
-              value={number(metrics.api)}
-              subtitle="Usage count"
-              icon={Wifi}
-              isActive={activeKpi?.filter === "api-requests"}
-              onClick={() => activateKpi("API Requests", "resources", "api-requests")}
-            />
-            <StatCard
-              title="API Quota"
-              value={number(metrics.apiLimit)}
-              subtitle="Total allocated quota"
-              icon={Server}
-              isActive={activeKpi?.filter === "api-quota"}
-              onClick={() => activateKpi("API Quota", "resources", "api-quota")}
-            />
+          <div className="mon-section-intro">
+            <div><h2>Database Monitoring</h2><p>Database connectivity, active connections and storage usage.</p></div>
           </div>
-
-          <div className="ua-grid-two">
-            <Panel
-              title="Storage Consumption by Tenant"
-              icon={HardDrive}
-            >
-              {filtered.map((item) => (
-                <ProgressRow
-                  key={item.id}
-                  label={item.company}
-                  value={item.storage}
-                  max={item.storageLimit}
-                  suffix={` / ${item.storageLimit} GB`}
-                  warning={
-                    percent(
-                      item.storage,
-                      item.storageLimit
-                    ) >= 75
-                  }
-                  onClick={() => {
-                    setSearch(item.company);
-                    setActiveKpi({ title: `Storage consumption: ${item.company}`, filter: "storage" });
-                    openTab("resources");
-                  }}
-                />
-              ))}
-            </Panel>
-
-            <Panel
-              title="API Quota by Tenant"
-              icon={Wifi}
-            >
-              {filtered.map((item) => (
-                <ProgressRow
-                  key={item.id}
-                  label={item.company}
-                  value={item.apiRequests}
-                  max={item.apiLimit}
-                  suffix={` / ${number(item.apiLimit)}`}
-                  warning={
-                    percent(
-                      item.apiRequests,
-                      item.apiLimit
-                    ) >= 75
-                  }
-                  onClick={() => {
-                    setSearch(item.company);
-                    setActiveKpi({ title: `API quota: ${item.company}`, filter: "api" });
-                    openTab("resources");
-                  }}
-                />
-              ))}
-            </Panel>
+          <div className="mon-stats">
+            <MetricCard title="Databases" value={databases.length} subtitle="Configured databases" icon={Database} onClick={() => filterMonitoring("All databases", "database", { databaseMetric: "All" })} />
+            <MetricCard title="Connected" value={databases.filter((db) => db.status === "Connected").length} subtitle="Available connections" icon={CheckCircle2} tone="success" onClick={() => filterMonitoring("Connected databases", "database", { databaseMetric: "connected" })} />
+            <MetricCard title="Active Connections" value={databases.reduce((sum, db) => sum + db.connections, 0)} subtitle="Across databases" icon={Activity} onClick={() => filterMonitoring("High-connection databases", "database", { databaseMetric: "connections" })} />
           </div>
+          <div className="mon-database-grid">
+            {filteredDatabases.map((db) => (
+              <section className="mon-panel" key={db.id}>
+                <div className="mon-db-top">
+                  <div className="mon-service-icon"><Database size={21} /></div>
+                  <StatusBadge status={db.status} />
+                </div>
+                <h3>{db.name}</h3>
+                <p className="mon-muted">{db.type}</p>
+                <div className="mon-db-metrics">
+                  <div><span>Active Connections</span><strong>{db.connections}/{db.maxConnections}</strong></div>
+                  <div><span>Average Query Time</span><strong>{db.queryTime} ms</strong></div>
+                </div>
+                <div className="mon-utilization">
+                  <div><span>Connection Utilization</span><strong>{Math.round((db.connections / db.maxConnections) * 100)}%</strong></div>
+                  <ProgressBar value={(db.connections / db.maxConnections) * 100} />
+                </div>
+                <div className="mon-utilization">
+                  <div><span>Storage Used</span><strong>{db.storage}%</strong></div>
+                  <ProgressBar value={db.storage} tone="purple" />
+                </div>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
 
-          <Panel
-            title={resourceTrendField === "api"
-              ? "API Requests Trend"
-              : "Storage Usage Trend"}
-            subtitle="Historical usage for the matching organizations"
-            icon={TrendingUp}
-          >
-            {resourceTrendData.length ? (
-              <UsageTrend
-                data={resourceTrendData}
-                field={resourceTrendField}
-                suffix={resourceTrendField === "storage" ? " GB" : ""}
-              />
-            ) : (
-              <p className="ua-empty-message">
-                No matching organizations for this filter.
-              </p>
-            )}
-          </Panel>
+      {tab === "jobs" && (
+        <>
+          <div className="mon-section-intro">
+            <div><h2>Background Jobs</h2><p>Track scheduled jobs, execution status and failures.</p></div>
+          </div>
+          <div className="mon-stats">
+            <MetricCard title="Total Jobs" value={jobs.length} subtitle="Scheduled background tasks" icon={Workflow} onClick={() => filterMonitoring("All background jobs", "jobs")} />
+            <MetricCard title="Completed Jobs" value={completedJobs} subtitle="Successful executions" icon={CheckCircle2} tone="success" onClick={() => filterMonitoring("Completed jobs", "jobs", { jobStatus: "Completed" })} />
+            <MetricCard title="Failed Jobs" value={failedJobs} subtitle="Require investigation" icon={XCircle} tone="warning" onClick={() => filterMonitoring("Failed jobs", "jobs", { jobStatus: "Failed" })} />
+          </div>
+          <section className="mon-panel">
+            <PanelHeading title="Job Execution Status" subtitle="Scheduled HRMS system operations" />
+            <div className="mon-filter-toolbar">
+              {searchBox("Search background jobs...")}
+              <select aria-label="Filter jobs by category" value={jobCategoryFilter} onChange={(event) => setJobCategoryFilter(event.target.value)}>
+                <option value="All">All job categories</option>
+                {[...new Set(jobs.map((job) => job.category))].map((category) => <option key={category}>{category}</option>)}
+              </select>
+              <select aria-label="Filter jobs by status" value={jobStatusFilter} onChange={(event) => setJobStatusFilter(event.target.value)}>
+                <option value="All">All job statuses</option>
+                {[...new Set(jobs.map((job) => job.status))].map((status) => <option key={status}>{status}</option>)}
+              </select>
+            </div>
+            <div className="mon-table-wrap">
+              <table className="mon-table">
+                <thead><tr><th>Job Name</th><th>Category</th><th>Schedule</th><th>Last Run</th><th>Duration</th><th>Status</th></tr></thead>
+                <tbody>
+                  {filteredJobs.map((job) => (
+                    <tr key={job.id}>
+                      <td className="mon-strong-cell">{job.name}</td>
+                      <td>{job.category}</td>
+                      <td>{job.schedule}</td>
+                      <td>{formatDate(job.lastRun)}</td>
+                      <td>{job.duration}</td>
+                      <td><StatusBadge status={job.status} /></td>
+                    </tr>
+                  ))}
+                  {!filteredJobs.length && <tr><td colSpan={6}><EmptyState message="No matching jobs found." /></td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
 
-          <Panel
-            title="Filtered Storage and API Records"
-            subtitle={`Showing ${filtered.length} organizations`}
-            icon={Database}
-          >
-            <UsageTable
-              rows={filtered}
-              onView={setSelectedTenant}
-              detailMode="resources"
-            />
-          </Panel>
+      {tab === "services" && (
+        <>
+          <div className="mon-section-intro">
+            <div><h2>Service Health</h2><p>Availability, uptime and response time of platform components.</p></div>
+          </div>
+          <div className="mon-stats">
+            <MetricCard title="Total Services" value={services.length} subtitle="Monitored components" icon={Server} onClick={() => filterMonitoring("All services", "services")} />
+            <MetricCard title="Operational" value={operational} subtitle="Healthy services" icon={ShieldCheck} tone="success" onClick={() => filterMonitoring("Operational services", "services", { serviceStatus: "Operational" })} />
+            <MetricCard title="Average Uptime" value={`${averageUptime}%`} subtitle="Across all services" icon={Activity} onClick={() => filterMonitoring("Service uptime", "services")} />
+          </div>
+          <div className="mon-service-grid">
+            {filteredServices.map((service) => {
+              const Icon = service.icon;
+              return (
+                <article className="mon-service-card" key={service.id}>
+                  <div className="mon-service-top">
+                    <div className="mon-service-icon"><Icon size={22} /></div>
+                    <StatusBadge status={service.status} />
+                  </div>
+                  <h3>{service.name}</h3>
+                  <p>{service.detail}</p>
+                  <div className="mon-service-bottom">
+                    <span>Uptime <strong>{service.uptime}%</strong></span>
+                    <span>Latency <strong>{service.latency} ms</strong></span>
+                  </div>
+                  <div className="mon-utilization">
+                    <div><span>Availability</span><strong>{service.uptime}%</strong></div>
+                    <ProgressBar value={service.uptime} />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {tab === "incidents" && (
+        <>
+          <div className="mon-section-intro">
+            <div><h2>Incidents & Alerts</h2><p>Track, investigate and resolve platform issues.</p></div>
+          </div>
+          <div className="mon-stats">
+            <MetricCard title="Total Incidents" value={incidents.length} subtitle="Recorded incidents" icon={AlertTriangle} onClick={() => filterMonitoring("All incidents", "incidents")} />
+            <MetricCard title="Active Incidents" value={activeIncidents} subtitle="Open or investigating" icon={AlertCircle} tone="warning" onClick={() => filterMonitoring("Active incidents", "incidents", { incidentStatus: "Active" })} />
+            <MetricCard title="Resolved" value={incidents.filter((item) => item.status === "Resolved").length} subtitle="Closed incidents" icon={CheckCircle2} tone="success" onClick={() => filterMonitoring("Resolved incidents", "incidents", { incidentStatus: "Resolved" })} />
+          </div>
+          <section className="mon-panel">
+            <PanelHeading title="Incident Management" subtitle="Review incidents and update their status" />
+            <div className="mon-filter-toolbar">
+              {searchBox("Search incidents...")}
+              <select aria-label="Filter incidents by service" value={incidentServiceFilter} onChange={(event) => setIncidentServiceFilter(event.target.value)}>
+                <option value="All">All services</option>
+                {[...new Set(incidents.map((incident) => incident.service))].map((service) => <option key={service}>{service}</option>)}
+              </select>
+              <select aria-label="Filter incidents by severity" value={incidentSeverityFilter} onChange={(event) => setIncidentSeverityFilter(event.target.value)}>
+                <option value="All">All severities</option>
+                {[...new Set(incidents.map((incident) => incident.severity))].map((severity) => <option key={severity}>{severity}</option>)}
+              </select>
+              <select aria-label="Filter incidents by status" value={incidentStatusFilter} onChange={(event) => setIncidentStatusFilter(event.target.value)}>
+                <option value="All">All incident statuses</option>
+                <option value="Active">All active</option>
+                {[...new Set(incidents.map((incident) => incident.status))].map((status) => <option key={status}>{status}</option>)}
+              </select>
+            </div>
+            <div className="mon-table-wrap">
+              <table className="mon-table">
+                <thead><tr><th>Incident ID</th><th>Incident</th><th>Service</th><th>Severity</th><th>Status</th><th>Created</th><th>Action</th></tr></thead>
+                <tbody>
+                  {filteredIncidents.map((incident) => (
+                    <tr key={incident.id}>
+                      <td className="mon-strong-cell">{incident.id}</td>
+                      <td>
+                        <strong className="mon-incident-title">{incident.title}</strong>
+                        <small className="mon-incident-desc">{incident.description}</small>
+                      </td>
+                      <td>{incident.service}</td>
+                      <td><StatusBadge status={incident.severity} /></td>
+                      <td><StatusBadge status={incident.status} /></td>
+                      <td>{formatDate(incident.createdAt)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="mon-small-button"
+                          disabled={incident.status === "Resolved"}
+                          onClick={() => resolveIncident(incident)}
+                        >
+                          {incident.status === "Resolved" ? "Resolved" : "Resolve"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!filteredIncidents.length && <tr><td colSpan={7}><EmptyState message="No matching incidents found." /></td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </>
       )}
 
       {tab === "performance" && (
         <>
-          <div className="ua-stats ua-stats-three">
-            <StatCard
-              title="API Requests"
-              value={number(metrics.api)}
-              subtitle="Request volume"
-              icon={Server}
-              isActive={activeKpi?.filter === "performance-api-requests"}
-              onClick={() =>
-                activateKpi(
-                  "API Requests",
-                  "performance",
-                  "performance-api-requests"
-                )
-              }
-            />
-            <StatCard
-              title="Quota Utilization"
-              value={`${apiPercent.toFixed(1)}%`}
-              subtitle="Across tenant limits"
-              icon={Gauge}
-              isActive={activeKpi?.filter === "performance-quota-utilization"}
-              onClick={() =>
-                activateKpi(
-                  "Quota Utilization",
-                  "performance",
-                  "performance-quota-utilization"
-                )
-              }
-            />
-            <StatCard
-              title="Quota Warnings"
-              value={
-                usageData.filter(
-                  (item) => getQuotaUtilization(item) >= 75
-                ).length
-              }
-              subtitle="75% threshold"
-              icon={AlertTriangle}
-              isActive={activeKpi?.filter === "performance-quota-warnings"}
-              onClick={() =>
-                activateKpi(
-                  "Quota Warnings",
-                  "performance",
-                  "performance-quota-warnings"
-                )
-              }
-            />
+          <div className="mon-section-intro">
+            <div><h2>Performance</h2><p>System utilization, memory consumption and request load.</p></div>
           </div>
-
-          <Panel
-            title="API Request Trend"
-            subtitle="Monthly API requests for the matching organizations"
-            icon={TrendingUp}
-          >
-            {performanceTrendData.length ? (
-              <UsageTrend
-                data={performanceTrendData}
-                field="api"
-              />
-            ) : (
-              <p className="ua-empty-message">
-                No matching organizations for this filter.
-              </p>
-            )}
-          </Panel>
-
-          <Panel
-            title="Filtered Performance Records"
-            subtitle={`Showing ${filtered.length} organizations`}
-            icon={Activity}
-          >
-            {activeKpi && (
-              <div className="ua-active-filter ua-performance-filter">
-                <span>
-                  Filtered records: <strong>{activeKpi.title}</strong>
-                </span>
-                <button type="button" onClick={resetFilters}>
-                  <X size={14} />
-                  Clear Filter
-                </button>
+          <div className="mon-stats">
+            <MetricCard title="CPU Utilization" value="58%" subtitle="Sample system load" icon={Cpu} onClick={() => filterMonitoring("High CPU readings", "performance", { performanceMetric: "cpu" })} />
+            <MetricCard title="Memory Usage" value="56%" subtitle="Sample memory utilization" icon={HardDrive} onClick={() => filterMonitoring("High memory readings", "performance", { performanceMetric: "memory" })} />
+            <MetricCard title="Average API Latency" value={`${avgLatency} ms`} subtitle="Across monitored APIs" icon={Zap} onClick={() => filterMonitoring("High-latency API details", "performance", { performanceMetric: "latency" })} />
+          </div>
+          <div className="mon-two-columns">
+            <section className="mon-panel">
+              <PanelHeading title="CPU Utilization" subtitle="Sample usage trend throughout the day" />
+              <BarChart data={filteredPerformance} field="cpu" />
+            </section>
+            <section className="mon-panel">
+              <PanelHeading title="Memory Utilization" subtitle="Sample memory usage trend" />
+              <BarChart data={filteredPerformance} field="memory" />
+            </section>
+          </div>
+          <section className="mon-panel">
+            <PanelHeading title="Request Load" subtitle="Relative request traffic over time" />
+            <BarChart data={filteredPerformance} field="requests" suffix="%" />
+          </section>
+          {performanceMetricFilter === "latency" && (
+            <section className="mon-panel">
+              <PanelHeading title="High-Latency API Details" subtitle="Endpoints at or above the current average response time" />
+              <div className="mon-table-wrap">
+                <table className="mon-table">
+                  <thead><tr><th>Endpoint</th><th>Method</th><th>Latency</th><th>Requests</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {filteredPerformanceApis.map((api) => (
+                      <tr key={api.id}>
+                        <td className="mon-strong-cell">{api.endpoint}</td>
+                        <td><span className="mon-method">{api.method}</span></td>
+                        <td>{api.latency} ms</td>
+                        <td>{formatNumber(api.requests)}</td>
+                        <td><StatusBadge status={api.status} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )}
-            <UsageTable
-              rows={filtered}
-              onView={setSelectedTenant}
-              detailMode="performance"
-            />
-          </Panel>
+            </section>
+          )}
+        </>
+      )}
 
-          <Panel
-            title="Performance Monitoring Status"
-            subtitle="Current service health indicators"
-            icon={Activity}
-          >
-            <div className="ua-monitoring">
-              <div className="ua-monitoring-head">
-                <div className="ua-overall-status">
-                  <div>
-                    <span>Overall System Status</span>
-                    <strong>Not available</strong>
-                  </div>
-                </div>
-                <span className="ua-sample-label">
-                  Live metrics unavailable
-                </span>
-              </div>
-
-              <div className="ua-monitoring-grid">
-                {monitoringMetrics.map((metric) => {
-                  const Icon = metric.icon;
-                  const isActive = activeKpi?.filter === metric.filter;
-
-                  return (
-                    <button
-                      type="button"
-                      className={`ua-monitor-card ${metric.status} ${
-                        isActive ? "is-active" : ""
-                      }`}
-                      key={metric.label}
-                      onClick={() => {
-                        if (isActive) {
-                          resetFilters();
-                        } else {
-                          activateKpi(metric.label, "performance", metric.filter);
-                        }
-                      }}
-                      aria-pressed={isActive}
-                    >
-                      <span className="ua-monitor-card-heading">
-                        <Icon size={17} />
-                        <span>{metric.label}</span>
-                      </span>
-                      <strong>{metric.value}</strong>
-                      <small>{metric.detail}</small>
-                      <span className={`ua-monitor-status ${metric.status}`}>
-                        <i />
-                        {metric.statusLabel}
-                      </span>
-                    </button>
-                  );
-                })}
-                {!monitoringMetrics.length && (
-                  <p className="ua-empty-message">No monitoring metrics are connected to this page.</p>
-                )}
-              </div>
-
-              <div className="ua-monitoring-footer">
-                {monitoringMetrics.length > 0 && (
-                  <div className="ua-status-legend" aria-label="Status legend">
-                    <span><i className="healthy" />Healthy</span>
-                    <span><i className="warning" />Warning</span>
-                    <span><i className="critical" />Critical</span>
-                  </div>
-                )}
+      {tab === "history" && (
+        <>
+          <div className="mon-section-intro">
+            <div><h2>Monitoring History</h2><p>Review actions performed in the monitoring dashboard.</p></div>
+          </div>
+          <section className="mon-panel">
+            <PanelHeading title="Activity History" subtitle={`${history.length} locally recorded actions`} />
+            <div className="mon-filter-toolbar">
+              {searchBox("Search history...")}
+              <select aria-label="Filter history by category" value={historyCategoryFilter} onChange={(event) => setHistoryCategoryFilter(event.target.value)}>
+                <option value="All">All history categories</option>
+                {[...new Set(history.map((item) => item.category))].map((category) => <option key={category}>{category}</option>)}
+              </select>
+              <input aria-label="History start date" type="date" value={historyStart} onChange={(event) => setHistoryStart(event.target.value)} />
+              <input aria-label="History end date" type="date" value={historyEnd} onChange={(event) => setHistoryEnd(event.target.value)} />
+              <button type="button" className="mon-refresh" onClick={() => {
+                setSearch("");
+                setHistoryCategoryFilter("All");
+                setHistoryStart("");
+                setHistoryEnd("");
+              }}>Reset</button>
+            </div>
+            <div className="mon-table-wrap">
+              <table className="mon-table">
+                <thead><tr><th>Date & Time</th><th>Category</th><th>Activity</th></tr></thead>
+                <tbody>
+                  {visibleHistory.map((item) => (
+                    <tr key={item.id}>
+                      <td>{formatDate(item.timestamp)}</td>
+                      <td><span className="mon-method">{item.category}</span></td>
+                      <td>{item.action}</td>
+                    </tr>
+                  ))}
+                  {!visibleHistory.length && <tr><td colSpan={3}><EmptyState message="No monitoring history found." /></td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className="mon-pagination">
+              <span>Page {Math.min(page, historyPages)} of {historyPages}</span>
+              <div>
+                <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}><ChevronLeft size={17} /></button>
+                <button disabled={page >= historyPages} onClick={() => setPage((p) => Math.min(historyPages, p + 1))}><ChevronRight size={17} /></button>
               </div>
             </div>
-          </Panel>
+          </section>
         </>
       )}
 
       {tab === "reports" && (
-        <Panel
-          title="Generate Analytics Report"
-          subtitle="Choose a report dataset, apply filters, and export the matching results."
-          icon={FileText}
-        >
-          <div className="ua-report-builder">
-            <div className="ua-report-controls">
+        <>
+          <div className="mon-section-intro">
+            <div><h2>Monitoring Reports</h2><p>Export service, API, job and incident monitoring records.</p></div>
+          </div>
+          <div className="mon-stats">
+            <MetricCard title="Monitored Services" value={services.length} subtitle="Available for reporting" icon={Server} onClick={() => { setReportType("All Services"); setReportStatusFilter("All"); setReportStart(""); setReportEnd(""); setActiveFilter("Service report records"); }} />
+            <MetricCard title="API Endpoints" value={apis.length} subtitle="Tracked API endpoints" icon={Wifi} onClick={() => { setReportType("API Monitoring"); setReportStatusFilter("All"); setReportStart(""); setReportEnd(""); setActiveFilter("API report records"); }} />
+            <MetricCard title="Recorded Incidents" value={incidents.length} subtitle="Current incident records" icon={FileText} onClick={() => { setReportType("Incidents"); setReportStatusFilter("All"); setReportStart(""); setReportEnd(""); setActiveFilter("Incident report records"); }} />
+          </div>
+          <section className="mon-panel">
+            <PanelHeading title="Generate Monitoring Report" subtitle="Filter the preview, then export the same records to CSV" />
+            <div className="mon-report-form">
               <label>
-                Report dataset
-                <select
-                  value={reportCategory}
-                  onChange={(event) => {
-                    setReportCategory(event.target.value);
-                    setReportGenerated(false);
-                  }}
-                >
-                  <option value="organizations">Organization usage</option>
-                  <option value="modules">Module usage</option>
-                  <option value="activity">Analytics activity</option>
+                Report Type
+                <select aria-label="Monitoring report type" value={reportType} onChange={(event) => {
+                  setReportType(event.target.value);
+                  setReportStatusFilter("All");
+                }}>
+                  <option>All Services</option>
+                  <option>API Monitoring</option>
+                  <option>Database Monitoring</option>
+                  <option>Background Jobs</option>
+                  <option>Incidents</option>
                 </select>
               </label>
-
-              <label>
-                Report type
-                <select
-                  value={reportType}
-                  onChange={(event) => {
-                    setReportType(event.target.value);
-                    setReportGenerated(false);
-                  }}
-                >
-                  <option value="detail">Detailed records</option>
-                  <option value="summary">Summary by organization and module</option>
-                </select>
-              </label>
-
-              <label>
-                Organization
-                <select
-                  value={reportCompany}
-                  onChange={(event) => {
-                    setReportCompany(event.target.value);
-                    setReportGenerated(false);
-                  }}
-                >
-                  <option value="All">All organizations</option>
-                  {usageData.map((item) => (
-                    <option key={item.id} value={item.company}>{item.company}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Module or category
-                <select
-                  value={reportModule}
-                  onChange={(event) => {
-                    setReportModule(event.target.value);
-                    setReportGenerated(false);
-                  }}
-                >
-                  <option value="All">All modules and categories</option>
-                  {reportModules.map((item) => (
-                    <option key={item} value={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-
               <label>
                 Status
-                <select
-                  value={reportStatus}
-                  onChange={(event) => {
-                    setReportStatus(event.target.value);
-                    setReportGenerated(false);
-                  }}
-                >
-                  <option value="All">All statuses</option>
-                  {["Active", "High", "Medium", "Low", "Warning", "Info"].map((item) => (
-                    <option key={item} value={item}>{item}</option>
+                <select aria-label="Monitoring report status" value={reportStatusFilter} onChange={(event) => setReportStatusFilter(event.target.value)}>
+                  <option value="All">All Statuses</option>
+                  {reportStatusOptions.map((status) => (
+                    <option key={status} value={status}>{status}</option>
                   ))}
                 </select>
               </label>
-
               <label>
-                Start date
-                <input
-                  type="date"
-                  value={reportStart}
-                  onChange={(event) => {
-                    setReportStart(event.target.value);
-                    setReportGenerated(false);
-                  }}
-                />
+                From
+                <input aria-label="Monitoring report start date" type="date" value={reportStart} max={reportEnd || undefined} onChange={(event) => setReportStart(event.target.value)} />
               </label>
-
               <label>
-                End date
-                <input
-                  type="date"
-                  value={reportEnd}
-                  onChange={(event) => {
-                    setReportEnd(event.target.value);
-                    setReportGenerated(false);
-                  }}
-                />
+                To
+                <input aria-label="Monitoring report end date" type="date" value={reportEnd} min={reportStart || undefined} onChange={(event) => setReportEnd(event.target.value)} />
               </label>
-            </div>
-
-            {reportError && (
-              <p className="ua-report-error" role="alert">{reportError}</p>
-            )}
-
-            <div className="ua-report-actions">
-              <button
-                className="ua-button"
-                type="button"
-                onClick={generateReport}
-              >
-                <Filter size={16} />
-                Generate Report
+              <button className="mon-secondary" type="button" onClick={() => {
+                setReportStatusFilter("All");
+                setReportStart("");
+                setReportEnd("");
+                setActiveFilter("");
+              }}>
+                Reset Filters
               </button>
-
-              <button
-                className="ua-secondary"
-                type="button"
-                onClick={exportFilteredReport}
-                disabled={!reportGenerated || reportDisplayRows.length === 0}
-              >
-                <Download size={16} />
-                Export CSV
+              <button className="mon-primary" type="button" onClick={exportReport} disabled={!reportRows.length}>
+                <Download size={17} /> Export CSV Report
               </button>
             </div>
-
-            {reportGenerated && (
-              <div className="ua-report-results">
-                <p role="status">
-                  {reportDisplayRows.length} {reportType === "detail" ? "records" : "summary rows"} generated.
-                </p>
-                <div className="ua-table-wrap">
-                  <table className="ua-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Organization</th>
-                        <th>Module / Category</th>
-                        <th>Record</th>
-                        <th>Value</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {reportDisplayRows.map((item, index) => (
-                        <tr key={`${item.company}-${item.module}-${index}`}>
-                          <td>{item.date}</td>
-                          <td>{item.company}</td>
-                          <td>{item.module}</td>
-                          <td>{item.record}</td>
-                          <td>{item.value}</td>
-                          <td>{item.status}</td>
-                        </tr>
-                      ))}
-                      {!reportDisplayRows.length && (
-                        <tr>
-                          <td colSpan={6} className="ua-empty">
-                            No records match these filters.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-        </Panel>
-      )}
-
-      {tab === "history" && (
-        <Panel
-          title="Activity History"
-          subtitle="Filter analytics events by organization, category, severity, and date."
-          icon={Clock3}
-        >
-          <div className="ua-toolbar ua-history-filters">
-            <div className="ua-search">
-              <Search size={17} />
-              <input
-                placeholder="Search events or organizations..."
-                value={historySearch}
-                onChange={(event) => setHistorySearch(event.target.value)}
-                aria-label="Search activity history"
-              />
+            <p className="mon-report-count" aria-live="polite">
+              Previewing {reportRows.length} filtered {reportRows.length === 1 ? "record" : "records"}.
+            </p>
+            <div className="mon-table-wrap">
+              <table className="mon-table">
+                <thead>
+                  <tr><th>Record</th><th>Category</th><th>Status</th><th>Date</th><th>Details</th></tr>
+                </thead>
+                <tbody>
+                  {reportRows.map((item) => (
+                    <tr key={`${item.type}-${item.record}`}>
+                      <td>{item.record}</td>
+                      <td>{item.type}</td>
+                      <td>{item.status}</td>
+                      <td>{formatDate(item.date)}</td>
+                      <td>{item.details}</td>
+                    </tr>
+                  ))}
+                  {!reportRows.length && <tr><td className="mon-empty" colSpan={5}>No monitoring records match the selected filters.</td></tr>}
+                </tbody>
+              </table>
             </div>
-            <select
-              value={historyCompany}
-              onChange={(event) => setHistoryCompany(event.target.value)}
-              aria-label="Filter activity by organization"
-            >
-              <option value="All">All organizations</option>
-              {usageData.map((item) => (
-                <option key={item.id} value={item.company}>{item.company}</option>
-              ))}
-            </select>
-            <select
-              value={historyCategory}
-              onChange={(event) => setHistoryCategory(event.target.value)}
-              aria-label="Filter activity by category"
-            >
-              <option value="All">All categories</option>
-              {Array.from(new Set(activityData.map((item) => item.category))).map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-            <select
-              value={historySeverity}
-              onChange={(event) => setHistorySeverity(event.target.value)}
-              aria-label="Filter activity by severity"
-            >
-              <option value="All">All severities</option>
-              {Array.from(new Set(activityData.map((item) => item.severity))).map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-            <input
-              type="date"
-              value={historyStart}
-              onChange={(event) => setHistoryStart(event.target.value)}
-              aria-label="Activity start date"
-            />
-            <input
-              type="date"
-              value={historyEnd}
-              onChange={(event) => setHistoryEnd(event.target.value)}
-              aria-label="Activity end date"
-            />
-            <button
-              className="ua-secondary"
-              type="button"
-              onClick={() => {
-                setHistorySearch("");
-                setHistoryCompany("All");
-                setHistoryCategory("All");
-                setHistorySeverity("All");
-                setHistoryStart("");
-                setHistoryEnd("");
-              }}
-            >
-              <RefreshCw size={15} />
-              Reset
-            </button>
-          </div>
-          <div className="ua-table-wrap">
-            <table className="ua-table">
-              <thead>
-                <tr>
-                  <th>Date & Time</th>
-                  <th>Organization</th>
-                  <th>Activity</th>
-                  <th>Category</th>
-                  <th>Severity</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredActivity.map((item) => (
-                  <tr key={item.id}>
-                    <td>{formatDate(item.date)}</td>
-                    <td>{item.company}</td>
-                    <td>{item.event}</td>
-                    <td>{item.category}</td>
-                    <td>
-                      <span
-                        className={`ua-activity ${
-                          item.severity === "Warning"
-                            ? "medium"
-                            : "high"
-                        }`}
-                      >
-                        {item.severity}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {!filteredActivity.length && (
-                  <tr>
-                    <td colSpan={5} className="ua-empty">
-                      No activity matches these filters.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      )}
-
-      {selectedTenant && (
-        <div
-          className="ua-modal-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setSelectedTenant(null);
-            }
-          }}
-        >
-          <div
-            className="ua-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Tenant usage details"
-          >
-            <div className="ua-panel-head">
-              <div>
-                <h2>{selectedTenant.company}</h2>
-                <p>Tenant usage details</p>
-              </div>
-
-              <button
-                className="ua-icon-button"
-                type="button"
-                onClick={() => setSelectedTenant(null)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
+            <div className="mon-report-note">
+              <FileText size={18} />
+              <span>CSV exports use the records currently shown in this preview.</span>
             </div>
-
-            <div className="ua-detail-grid">
-              {[
-                ["Subscription Plan", selectedTenant.plan],
-                ["Employees", number(selectedTenant.employees)],
-                ["Active Users", number(selectedTenant.activeUsers)],
-                ["Sessions", number(selectedTenant.sessions)],
-                [
-                  "Storage",
-                  `${selectedTenant.storage} / ${selectedTenant.storageLimit} GB`
-                ],
-                [
-                  "API Requests",
-                  `${number(selectedTenant.apiRequests)} / ${number(selectedTenant.apiLimit)}`
-                ],
-                ["Activity Level", selectedTenant.activity],
-                ["Status", selectedTenant.status]
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-            </div>
-
-            <h3>Resource Utilization</h3>
-
-            <ProgressRow
-              label="Storage Used"
-              value={selectedTenant.storage}
-              max={selectedTenant.storageLimit}
-              suffix=" GB"
-            />
-
-            <ProgressRow
-              label="API Requests"
-              value={selectedTenant.apiRequests}
-              max={selectedTenant.apiLimit}
-              suffix=""
-            />
-
-          </div>
-        </div>
+          </section>
+        </>
       )}
     </div>
   );

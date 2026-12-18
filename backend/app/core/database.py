@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
@@ -72,6 +72,33 @@ def init_db(target_engine=None) -> None:
     import app.models.core  # noqa: F401  Ensure all models are registered on Base.metadata
 
     active_engine = target_engine or engine
+    if active_engine.dialect.name == "sqlite":
+        schemas = sorted(
+            {
+                table.schema
+                for table in Base.metadata.tables.values()
+                if table.schema
+            }
+        )
+
+        def attach_sqlite_schemas(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                for schema in schemas:
+                    try:
+                        shared_name = f"file:hrms_{id(active_engine)}_{schema}?mode=memory&cache=shared"
+                        cursor.execute(f"ATTACH DATABASE '{shared_name}' AS {schema}")
+                    except Exception as exc:  # SQLite reports already-attached schemas per connection.
+                        if "already" not in str(exc).lower():
+                            raise
+            finally:
+                cursor.close()
+
+        if not getattr(active_engine, "_hrms_sqlite_schemas_attached", False):
+            event.listen(active_engine, "connect", attach_sqlite_schemas)
+            setattr(active_engine, "_hrms_sqlite_schemas_attached", True)
+        with active_engine.connect() as conn:
+            attach_sqlite_schemas(conn.connection.driver_connection, None)
     if active_engine.dialect.name == "postgresql":
         with active_engine.begin() as conn:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))

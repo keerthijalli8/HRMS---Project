@@ -52,6 +52,14 @@ class LicenseCreate(BaseModel):
     meta: dict[str, Any] = Field(default_factory=dict)
 
 
+class LicenseUpdate(BaseModel):
+    licenseKey: str | None = None
+    planName: str | None = None
+    status: str | None = None
+    expiresAt: str | None = None
+    meta: dict[str, Any] | None = None
+
+
 class LicenseValidatePayload(BaseModel):
     licenseKey: str = Field(..., min_length=1)
 
@@ -78,6 +86,15 @@ class SubscriptionRequestCreate(BaseModel):
     licenseTenantId: str | None = None
 
 
+class SubscriptionUpdate(BaseModel):
+    plan: str | None = None
+    billing: str | None = None
+    employees: int | None = Field(default=None, ge=1)
+    amount: float | None = Field(default=None, ge=0)
+    status: str | None = None
+    paymentConfirmed: bool = False
+
+
 def _serialize_plan(p: SubscriptionPlan) -> dict[str, Any]:
     return {
         "id": p.id,
@@ -96,7 +113,7 @@ def _serialize_plan(p: SubscriptionPlan) -> dict[str, Any]:
     }
 
 
-def _serialize_license(lic: CompanyLicense) -> dict[str, Any]:
+def _serialize_license(lic: CompanyLicense, tenant_created_at: str | None = None) -> dict[str, Any]:
     return {
         "id": lic.id,
         "key": lic.license_key,
@@ -107,6 +124,7 @@ def _serialize_license(lic: CompanyLicense) -> dict[str, Any]:
         "planName": lic.plan_name,
         "status": lic.status,
         "issuedAt": lic.issued_at,
+        "tenantCreatedAt": tenant_created_at,
         "expiresAt": lic.expires_at,
         "meta": json.loads(lic.meta_json or "{}"),
         "createdAt": lic.created_at,
@@ -231,7 +249,14 @@ def list_licenses(
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(select(CompanyLicense).order_by(CompanyLicense.created_at.desc())).all()
-    return {"count": len(rows), "data": [_serialize_license(l) for l in rows]}
+    tenants = {
+        tenant.id: tenant.created_at
+        for tenant in db.scalars(select(TenantRecord)).all()
+    }
+    return {
+        "count": len(rows),
+        "data": [_serialize_license(license_row, tenants.get(license_row.tenant_id)) for license_row in rows],
+    }
 
 
 @router.post("/licenses", status_code=status.HTTP_201_CREATED)
@@ -250,12 +275,6 @@ def create_license(
     ).first()
     if not tenant:
         raise AppError(status.HTTP_404_NOT_FOUND, "Tenant not found.")
-
-    existing = db.scalars(
-        select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
-    ).first()
-    if existing:
-        raise AppError(status.HTTP_409_CONFLICT, "This tenant already has a license.")
 
     organization = db.scalars(
         select(Organization).where(Organization.tenant_id == tenant.id)
@@ -292,6 +311,12 @@ def create_license(
             "The tenant is not linked to the requested organization.",
         )
 
+    existing = db.scalars(
+        select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
+    ).first()
+    if existing:
+        raise AppError(status.HTTP_409_CONFLICT, "This tenant already has a license.")
+
     plan_name = payload.planName.strip() or "Starter"
     plan = db.scalars(
         select(SubscriptionPlan).where(func.lower(SubscriptionPlan.name) == plan_name.lower())
@@ -321,7 +346,63 @@ def create_license(
     except IntegrityError as exc:
         db.rollback()
         raise AppError(status.HTTP_409_CONFLICT, "A license was already generated for this tenant.") from exc
-    return {"success": True, "id": lic.id, "data": _serialize_license(lic)}
+    return {"success": True, "id": lic.id, "data": _serialize_license(lic, tenant.created_at)}
+
+
+@router.patch("/licenses/{license_id}")
+def update_license(
+    license_id: str,
+    payload: LicenseUpdate,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    license_row = db.get(CompanyLicense, license_id)
+    if not license_row:
+        raise AppError(status.HTTP_404_NOT_FOUND, "License not found.")
+
+    allowed_statuses = {"Pending Activation", "Active", "Expired", "Suspended", "Terminated", "Revoked"}
+    if payload.status is not None:
+        next_status = payload.status.strip()
+        if next_status not in allowed_statuses:
+            raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unsupported license status.")
+        current_status = (license_row.status or "").strip()
+        if current_status == "Revoked" and next_status != "Revoked":
+            raise AppError(status.HTTP_409_CONFLICT, "A revoked license cannot be reactivated.")
+        if current_status == "Terminated" and next_status not in {"Terminated", "Revoked"}:
+            raise AppError(status.HTTP_409_CONFLICT, "A terminated license can only be revoked.")
+        if next_status == "Revoked" and current_status != "Terminated":
+            raise AppError(status.HTTP_409_CONFLICT, "Terminate the license before revoking it.")
+        license_row.status = next_status
+
+    if payload.licenseKey is not None:
+        key = payload.licenseKey.strip().upper()
+        if not key:
+            raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "License key cannot be empty.")
+        duplicate = db.scalar(
+            select(CompanyLicense.id).where(
+                func.upper(CompanyLicense.license_key) == key,
+                CompanyLicense.id != license_row.id,
+            )
+        )
+        if duplicate:
+            raise AppError(status.HTTP_409_CONFLICT, "The license key is already in use.")
+        license_row.license_key = key
+    if payload.planName is not None:
+        license_row.plan_name = payload.planName.strip()
+    if payload.expiresAt is not None:
+        license_row.expires_at = payload.expiresAt.strip() or None
+    if payload.meta is not None:
+        existing_meta = json.loads(license_row.meta_json or "{}")
+        existing_meta.update(payload.meta)
+        license_row.meta_json = json.dumps(existing_meta)
+
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(status.HTTP_409_CONFLICT, "License update conflicts with an existing license.") from exc
+    tenant = db.get(TenantRecord, license_row.tenant_id) if license_row.tenant_id else None
+    return {"success": True, "data": _serialize_license(license_row, tenant.created_at if tenant else None)}
 
 
 @router.post("/validate-license")
@@ -336,7 +417,7 @@ def validate_license(
     ).first()
     if not lic:
         return {"valid": False, "message": "License key not found. Check the key and try again."}
-    if lic.status in {"Revoked", "Suspended", "Expired"} or (lic.expires_at and lic.expires_at < today_ist()):
+    if lic.status in {"Revoked", "Suspended", "Terminated", "Expired"} or (lic.expires_at and lic.expires_at < today_ist()):
         return {"valid": False, "message": f"License key is {lic.status.lower()}."}
     tenant = db.get(TenantRecord, lic.tenant_id) if lic.tenant_id else None
     if tenant and tenant.status in {"Suspended", "Revoked"}:
@@ -451,3 +532,39 @@ def submit_subscription_request(
     db.add(req)
     db.commit()
     return {"success": True, "id": req.id, "data": _serialize_sub_req(req)}
+
+
+@router.get("/subscriptions")
+def list_subscriptions(
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(SubscriptionRequest).order_by(SubscriptionRequest.submitted_at.desc())).all()
+    return {"count": len(rows), "data": [_serialize_sub_req(row) for row in rows]}
+
+
+@router.patch("/subscriptions/{subscription_id}")
+def update_subscription(
+    subscription_id: str,
+    payload: SubscriptionUpdate,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    record = db.get(SubscriptionRequest, subscription_id)
+    if not record:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Subscription record not found.")
+    if payload.plan is not None:
+        record.plan_name = payload.plan.strip()
+    if payload.billing is not None:
+        record.billing_cycle = payload.billing.strip()
+    if payload.employees is not None:
+        record.employees_count = payload.employees
+    if payload.amount is not None:
+        record.amount = payload.amount
+    if payload.status is not None:
+        requested_status = payload.status.strip()
+        if requested_status.casefold() in {"active", "activated"} and not payload.paymentConfirmed:
+            raise AppError(status.HTTP_409_CONFLICT, "Subscription activation requires verified payment confirmation.")
+        record.status = requested_status
+    db.commit()
+    return {"success": True, "id": record.id, "data": _serialize_sub_req(record)}

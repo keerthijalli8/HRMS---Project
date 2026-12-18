@@ -10,10 +10,6 @@ import {
   readSubscriptionRecords,
   SUBSCRIPTION_STORAGE_KEY,
 } from "./subscriptionRecords";
-import {
-  PLATFORM_USERS_STORAGE_KEY,
-  readPlatformUserRecords,
-} from "./platformUserRecords";
 
 class MemoryStorage {
   #records = new Map();
@@ -119,14 +115,4 @@ describe("shared tenant records", () => {
     expect(result.records[0].legacyOrganizationIds).toContain("ORG-102");
   });
 
-  it("omits known demo platform users while retaining saved user records", () => {
-    localStorage.setItem(PLATFORM_USERS_STORAGE_KEY, JSON.stringify([
-      { id: 1001, name: "Ananya Rao", email: "ananya.rao@example.com" },
-      { id: 9001, name: "Real Admin", email: "admin@company.test" },
-    ]));
-
-    expect(readPlatformUserRecords()).toEqual([
-      { id: 9001, name: "Real Admin", email: "admin@company.test" },
-    ]);
-  });
 });

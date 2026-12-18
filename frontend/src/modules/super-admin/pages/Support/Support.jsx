@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import {
@@ -13,11 +13,13 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Clock3,
   Download,
   Edit3,
   Eye,
   FileText,
+  Flag,
   Filter,
   Headphones,
   History,
@@ -32,26 +34,10 @@ import {
   X
 } from "lucide-react";
 import "./Support.css";
-import { apiClient, hasBackendSession } from "../../../../api/index.js";
+import { apiClient, getStoredToken, hasBackendSession } from "../../../../api/index.js";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 
-const STORAGE_KEY = "hrms_super_admin_support_v2";
-
-const ORGANIZATIONS = [
-  "ABC Technologies",
-  "XYZ Solutions",
-  "Global Systems",
-  "Bright Solutions"
-];
-
-const AGENTS = [
-  "Unassigned",
-  "Support Agent 1",
-  "Support Agent 2",
-  "Support Agent 3",
-  "Support Lead"
-];
 
 const CATEGORIES = [
   "Login & Authentication",
@@ -87,16 +73,12 @@ const PRIORITIES = [
 
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "tickets", label: "Support Tickets", icon: Ticket },
-  { id: "create", label: "Create Ticket", icon: Plus },
-  { id: "tenants", label: "Tenant Issues", icon: Building2 },
-  { id: "assignment", label: "Ticket Assignment", icon: UserCheck },
-  { id: "escalations", label: "Escalations", icon: ShieldAlert },
-  { id: "sla", label: "SLA Tracking", icon: CalendarClock },
-  { id: "history", label: "Support History", icon: History },
-  { id: "reports", label: "Reports", icon: BarChart3 }
+  { id: "tickets", label: "Tickets", icon: Ticket },
+  { id: "sla", label: "SLA & Escalations", icon: CalendarClock },
+  { id: "history", label: "History & Reports", icon: History }
 ];
 
+/* Legacy demo ticket records are intentionally not used for dashboard data.
 const initialTickets = [
   {
     id: "TKT-001",
@@ -198,15 +180,82 @@ const initialTickets = [
     ]
   }
 ];
+*/
 
 const emptyForm = {
   subject: "",
   company: "",
+  tenantId: "",
   category: "Technical",
   description: "",
   priority: "Medium",
-  assignedTo: "Unassigned"
+  assignedTo: "",
+  assignedToId: ""
 };
+
+const normalizeSupportTicket = (ticket) => ({
+  id: ticket.id,
+  subject: ticket.subject,
+  company: ticket.company || "Technomold IT Solutions",
+  tenantId: ticket.tenantId || "",
+  requesterId: ticket.employeeId,
+  requesterName: ticket.employeeName || ticket.employeeId,
+  category: ticket.category || "Technical",
+  description: ticket.description || "",
+  priority: ticket.priority || "Medium",
+  status: ticket.status || "Open",
+  assignedTo: ticket.assignedTo || "Unassigned",
+  assignedToId: ticket.assignedToId || "",
+  escalationLevel: ticket.escalationLevel || "None",
+  escalationReason: ticket.escalationReason || "",
+  createdAt: ticket.createdAt,
+  updatedAt: ticket.updatedAt || ticket.createdAt,
+  messages: Array.isArray(ticket.messages)
+    ? ticket.messages.map((message) => ({
+        senderName: message.sender,
+        senderRole: message.role,
+        body: message.text,
+        createdAt: message.time,
+      }))
+    : [],
+  history: Array.isArray(ticket.history) ? ticket.history : [],
+});
+
+const collectionFromResponse = (response) => {
+  const body = response?.data ?? response;
+  if (Array.isArray(body)) return body;
+  if (Array.isArray(body?.data)) return body.data;
+  if (Array.isArray(body?.items)) return body.items;
+  if (Array.isArray(body?.results)) return body.results;
+  return [];
+};
+
+const normalizeTenantOption = (tenant) => {
+  const organization = tenant?.organization || {};
+  return {
+    id: String(tenant?.id ?? tenant?.tenantId ?? tenant?.tenant_id ?? "").trim(),
+    name: String(
+      tenant?.name ||
+      organization.name ||
+      tenant?.organizationName ||
+      tenant?.organization_name ||
+      "Unnamed tenant"
+    ).trim(),
+    organizationName: String(
+      organization.name || tenant?.organizationName || tenant?.organization_name || ""
+    ).trim(),
+    status: tenant?.status || organization.status || ""
+  };
+};
+
+const normalizeAgentOption = (employee) => ({
+  id: String(employee?.id ?? employee?.employeeId ?? employee?.employee_id ?? "").trim(),
+  name: String(employee?.name || employee?.employeeName || employee?.employee_name || "Unnamed support user").trim(),
+  email: String(employee?.work_email || employee?.workEmail || employee?.email || "").trim(),
+  role: String(employee?.role || "").trim(),
+  designation: String(employee?.designation || "").trim(),
+  active: employee?.is_active !== 0 && employee?.isActive !== 0
+});
 
 const formatDate = (value) => {
   if (!value) return "—";
@@ -226,25 +275,132 @@ const formatDate = (value) => {
 const isCompleted = (ticket) =>
   ["Resolved", "Closed"].includes(ticket.status);
 
-const getSLAHours = (priority) => {
-  const limits = {
-    Critical: 4,
-    Urgent: 4,
-    High: 8,
-    Medium: 24,
-    Low: 48
+function AutocompleteField({
+  label,
+  required = false,
+  icon: Icon,
+  query,
+  setQuery,
+  selected,
+  options,
+  loading,
+  open,
+  setOpen,
+  onSelect,
+  onClear,
+  getLabel,
+  getMeta,
+  placeholder,
+  emptyText,
+  error = ""
+}) {
+  const [highlighted, setHighlighted] = useState(0);
+  const wrapperRef = useRef(null);
+
+  useEffect(() => {
+    setHighlighted(0);
+  }, [options]);
+
+  useEffect(() => {
+    const close = (event) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [setOpen]);
+
+  const choose = (option) => {
+    onSelect(option);
+    setOpen(false);
   };
-  return limits[priority] || 24;
-};
+
+  return (
+    <div className="sup-autocomplete" ref={wrapperRef}>
+      <label>
+        <span className="sup-field-label"><Icon size={16} /> {label}{required && " *"}</span>
+        <div className={`sup-autocomplete-input ${open ? "is-open" : ""}`}>
+          <Search size={16} />
+          <input
+            required={required && !selected}
+            value={selected && !open ? getLabel(selected) : query}
+            onFocus={() => setOpen(true)}
+            onChange={(event) => {
+              if (selected) onClear();
+              setQuery(event.target.value);
+              setOpen(true);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setOpen(true);
+                setHighlighted((index) => Math.min(index + 1, Math.max(options.length - 1, 0)));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setHighlighted((index) => Math.max(index - 1, 0));
+              } else if (event.key === "Enter" && open && options[highlighted]) {
+                event.preventDefault();
+                choose(options[highlighted]);
+              } else if (event.key === "Escape") {
+                setOpen(false);
+              }
+            }}
+            placeholder={placeholder}
+            autoComplete="off"
+          />
+          {(selected || query) && (
+            <button type="button" className="sup-autocomplete-clear" onClick={onClear} aria-label={`Clear ${label}`}>
+              <X size={15} />
+            </button>
+          )}
+          <ChevronDown className="sup-autocomplete-arrow" size={17} aria-hidden="true" />
+        </div>
+      </label>
+      {open && (
+        <div className="sup-autocomplete-menu" role="listbox">
+          {error ? (
+            <div className="sup-autocomplete-state is-error" role="alert">{error}</div>
+          ) : loading ? (
+            <div className="sup-autocomplete-state">Loading...</div>
+          ) : options.length ? (
+            options.map((option, index) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === highlighted}
+                className={`sup-autocomplete-option ${index === highlighted ? "is-highlighted" : ""}`}
+                key={getLabel(option)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(option)}
+              >
+                <span className="sup-autocomplete-icon"><Icon size={17} /></span>
+                <span><strong>{getLabel(option)}</strong><small>{getMeta(option)}</small></span>
+              </button>
+            ))
+          ) : (
+            <div className="sup-autocomplete-state">{emptyText}</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const getSLA = (ticket, now) => {
   const created = new Date(ticket.createdAt).getTime();
 
   if (!Number.isFinite(created)) {
-    return { label: "Unknown", breached: false, hours: 0 };
+    return { label: "Unavailable", breached: false, hours: 0, targetHours: 0 };
   }
 
-  const deadline = created + getSLAHours(ticket.priority) * 3600000;
+  const targetHours = Number(ticket.slaTargetHours ?? ticket.slaHours);
+  const configuredDeadline = new Date(ticket.slaDeadline || ticket.slaDueAt || "").getTime();
+  if (!Number.isFinite(targetHours) && !Number.isFinite(configuredDeadline)) {
+    return { label: "Unavailable", breached: false, hours: 0, targetHours: 0 };
+  }
+
+  const deadline = Number.isFinite(configuredDeadline)
+    ? configuredDeadline
+    : created + targetHours * 3600000;
   const updated = new Date(ticket.updatedAt).getTime();
   const end = isCompleted(ticket) && Number.isFinite(updated)
     ? updated
@@ -263,6 +419,7 @@ const getSLA = (ticket, now) => {
       : "Within SLA",
     breached,
     hours,
+    targetHours: Number.isFinite(targetHours) ? targetHours : Math.max(0, (deadline - created) / 3600000),
     deadline
   };
 };
@@ -345,8 +502,11 @@ function TicketTable({
   onEdit,
   onStatus,
   onAssign,
+  agents = [],
   showAssignment = false,
   showSLA = false,
+  showCategory = false,
+  showCreated = false,
   now
 }) {
   return (
@@ -357,9 +517,11 @@ function TicketTable({
             <th>Ticket ID</th>
             <th>Subject</th>
             <th>Organization</th>
+            {showCategory && <th>Category</th>}
             <th>Priority</th>
             <th>Status</th>
             {showAssignment && <th>Assigned To</th>}
+            {showCreated && <th>Created On</th>}
             {showSLA && <th>SLA Status</th>}
             <th>Actions</th>
           </tr>
@@ -370,6 +532,7 @@ function TicketTable({
               <td><strong>{ticket.id}</strong></td>
               <td>{ticket.subject}</td>
               <td>{ticket.company}</td>
+              {showCategory && <td>{ticket.category}</td>}
               <td><PriorityBadge priority={ticket.priority} /></td>
               <td>
                 <select
@@ -389,12 +552,16 @@ function TicketTable({
                     onChange={(e) => onAssign(ticket.id, e.target.value)}
                     aria-label={`Assign ${ticket.id}`}
                   >
-                    {AGENTS.map((agent) => (
-                      <option key={agent}>{agent}</option>
+                    {[...new Map([
+                      ...agents.map((agent) => [agent.id, agent.name]),
+                      ...(ticket.assignedToId ? [[ticket.assignedToId, ticket.assignedTo]] : [])
+                    ]).entries()].map(([id, name]) => (
+                      <option key={id} value={id}>{name}</option>
                     ))}
                   </select>
                 </td>
               )}
+              {showCreated && <td>{formatDate(ticket.createdAt)}</td>}
               {showSLA && (
                 <td>
                   <StatusBadge status={getSLA(ticket, now).label} />
@@ -424,7 +591,7 @@ function TicketTable({
             <tr>
               <td
                 className="sup-empty"
-                colSpan={6 + Number(showAssignment) + Number(showSLA)}
+                colSpan={6 + Number(showAssignment) + Number(showSLA) + Number(showCategory) + Number(showCreated)}
               >
                 No tickets found.
               </td>
@@ -441,20 +608,11 @@ export default function Support() {
   const requestedSearch = searchParams.get("search") || "";
   const requestedTab = searchParams.get("tab");
   const requestedStatus = searchParams.get("status");
-  const [tickets, setTickets] = useState(() => {
-    if (hasBackendSession()) return [];
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (!stored) return initialTickets;
+  const [tickets, setTickets] = useState([]);
 
-      const parsed = JSON.parse(stored);
-      return Array.isArray(parsed) ? parsed : initialTickets;
-    } catch {
-      return initialTickets;
-    }
-  });
-
-  const [tab, setTab] = useState(requestedTab || (requestedSearch ? "tickets" : "overview"));
+  const validTabs = new Set(TABS.map((item) => item.id));
+  const initialTab = validTabs.has(requestedTab) ? requestedTab : (requestedSearch ? "tickets" : "overview");
+  const [tab, setTab] = useState(initialTab);
   const [search, setSearch] = useState(requestedSearch);
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -466,6 +624,17 @@ export default function Support() {
   const [selectedId, setSelectedId] = useState(null);
   const [response, setResponse] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [isSavingTicket, setIsSavingTicket] = useState(false);
+  const [ticketFormError, setTicketFormError] = useState("");
+  const [tenantOptions, setTenantOptions] = useState([]);
+  const [agentOptions, setAgentOptions] = useState([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState("");
+  const [tenantQuery, setTenantQuery] = useState("");
+  const [agentQuery, setAgentQuery] = useState("");
+  const [tenantDropdownOpen, setTenantDropdownOpen] = useState(false);
+  const [agentDropdownOpen, setAgentDropdownOpen] = useState(false);
+  const [supportActionError, setSupportActionError] = useState("");
   const [showEscalation, setShowEscalation] = useState(null);
   const [escalationForm, setEscalationForm] = useState({
     level: "Level 1",
@@ -484,10 +653,12 @@ export default function Support() {
   const [reportTicketCategory, setReportTicketCategory] = useState("All");
   const [reportStart, setReportStart] = useState("");
   const [reportEnd, setReportEnd] = useState("");
+  const [historyView, setHistoryView] = useState("history");
 
   useEffect(() => {
     const query = searchParams.get("search") || "";
-    setTab(searchParams.get("tab") || (query ? "tickets" : "overview"));
+    const requested = searchParams.get("tab");
+    setTab(validTabs.has(requested) ? requested : (query ? "tickets" : "overview"));
     setSearch(query);
     setStatusFilter(["Open", "In Progress", "Pending", "Resolved", "Closed"].includes(requestedStatus) ? requestedStatus : "All");
     setPage(1);
@@ -500,32 +671,10 @@ export default function Support() {
       return apiClient
         .get("/v1/support/tickets")
         .then((res) => {
-          if (!active || !Array.isArray(res?.data)) return;
-          const mapped = res.data.map((t) => ({
-            id: t.id,
-            subject: t.subject,
-            company: "Technomold IT Solutions",
-            requesterId: t.employeeId,
-            requesterName: t.employeeName || t.employeeId,
-            category: t.category || "Technical",
-            description: t.description || "",
-            priority: t.priority || "Medium",
-            status: t.status || "Open",
-            assignedTo: t.assignedTo || "Unassigned",
-            escalationLevel: "None",
-            escalationReason: "",
-            createdAt: t.createdAt,
-            updatedAt: t.updatedAt || t.createdAt,
-            messages: Array.isArray(t.messages)
-              ? t.messages.map((m) => ({
-                  senderName: m.sender,
-                  senderRole: m.role,
-                  body: m.text,
-                  createdAt: m.time,
-                }))
-              : [],
-            history: [],
-          }));
+          if (!active) return;
+          const records = Array.isArray(res?.data) ? res.data : res?.data?.data;
+          if (!Array.isArray(records)) return;
+          const mapped = records.map(normalizeSupportTicket);
           setTickets(mapped);
         })
         .catch(() => {});
@@ -540,26 +689,59 @@ export default function Support() {
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
-    } catch {
-      // Browser storage may be unavailable.
-    }
-  }, [tickets]);
+    if (!showForm) return undefined;
+    let active = true;
+    const token = getStoredToken();
+    setDirectoryError("");
+    setTenantOptions([]);
+    setAgentOptions([]);
 
-  useEffect(() => {
-    const handleStorage = (event) => {
-      if (event.key !== STORAGE_KEY || !event.newValue) return;
-      try {
-        const parsed = JSON.parse(event.newValue);
-        if (Array.isArray(parsed)) setTickets(parsed);
-      } catch {
-        // Ignore malformed cross-tab support data.
+    if (!token || token.startsWith("hrms-test-only:")) {
+      setDirectoryLoading(false);
+      setDirectoryError("A valid backend Super Admin session is required to load organizations and support users.");
+      return () => {
+        active = false;
+      };
+    }
+
+    setDirectoryLoading(true);
+    Promise.allSettled([
+      apiClient.get("/v1/tenants"),
+      apiClient.get("/v1/employees")
+    ]).then(([tenantResult, employeeResult]) => {
+      if (!active) return;
+      const errors = [];
+
+      if (tenantResult.status === "fulfilled") {
+        const tenantOptionsFromApi = collectionFromResponse(tenantResult.value)
+          .map(normalizeTenantOption)
+          .filter((tenant) => tenant.id && tenant.name);
+        setTenantOptions(tenantOptionsFromApi);
+      } else {
+        setTenantOptions([]);
+        errors.push(tenantResult.reason?.message || "Unable to load registered organizations.");
       }
+
+      if (employeeResult.status === "fulfilled") {
+        const supportRoles = new Set(["SUPER_ADMIN", "ADMIN", "HR_ADMIN", "HR", "MANAGER", "IT_ADMIN"]);
+        const agentOptionsFromApi = collectionFromResponse(employeeResult.value)
+          .map(normalizeAgentOption)
+          .filter((employee) => employee.id && employee.name)
+          .filter((employee) => employee.active && supportRoles.has(employee.role.toUpperCase()));
+        setAgentOptions(agentOptionsFromApi);
+      } else {
+        setAgentOptions([]);
+        errors.push(employeeResult.reason?.message || "Unable to load eligible support users.");
+      }
+
+      setDirectoryError(errors.join(" "));
+    }).finally(() => {
+      if (active) setDirectoryLoading(false);
+    });
+    return () => {
+      active = false;
     };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+  }, [showForm]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -567,9 +749,18 @@ export default function Support() {
   }, []);
 
   const selected = tickets.find((t) => t.id === selectedId) || null;
+  const filteredTenantOptions = useMemo(() => {
+    const query = tenantQuery.trim().toLowerCase();
+    return tenantOptions.filter((tenant) => !query || `${tenant.name} ${tenant.organizationName} ${tenant.id}`.toLowerCase().includes(query));
+  }, [tenantOptions, tenantQuery]);
+  const filteredAgentOptions = useMemo(() => {
+    const query = agentQuery.trim().toLowerCase();
+    return agentOptions.filter((agent) => !query || `${agent.name} ${agent.email} ${agent.role} ${agent.designation}`.toLowerCase().includes(query));
+  }, [agentOptions, agentQuery]);
 
   const metrics = useMemo(() => ({
     total: tickets.length,
+    received: tickets.filter((t) => Boolean(t.requesterId)).length,
     open: tickets.filter((t) => t.status === "Open").length,
     progress: tickets.filter((t) => t.status === "In Progress").length,
     pending: tickets.filter((t) => t.status === "Pending").length,
@@ -669,7 +860,6 @@ export default function Support() {
     setTenantFilter(tenant);
     setSpecialFilter(special);
     openTab("tickets");
-    notifySaveSuccess("Support ticket saved successfully.");
   };
 
   const addHistory = (ticket, action, details) => {
@@ -685,7 +875,20 @@ export default function Support() {
     };
   };
 
-  const updateTicket = (id, changes, action, details) => {
+  const updateTicket = async (id, changes, action, details) => {
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:") && String(id).startsWith("TKT_")) {
+      await apiClient.patch(`/v1/support/tickets/${encodeURIComponent(id)}`, {
+        status: changes.status,
+        priority: changes.priority,
+        assignedTo: changes.assignedTo,
+        subject: changes.subject,
+        category: changes.category,
+        description: changes.description,
+        escalationLevel: changes.escalationLevel,
+        escalationReason: changes.escalationReason,
+      });
+    }
     setTickets((previous) =>
       previous.map((ticket) =>
         ticket.id === id
@@ -693,37 +896,42 @@ export default function Support() {
           : ticket
       )
     );
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:") && String(id).startsWith("TKT_")) {
-      apiClient
-        .patch(`/v1/support/tickets/${encodeURIComponent(id)}`, {
-          status: changes.status,
-          priority: changes.priority,
-          assignedTo: changes.assignedTo,
-          subject: changes.subject,
-        })
-        .catch(() => {});
+    return true;
+  };
+
+  const updateStatus = async (id, status) => {
+    try {
+      setSupportActionError("");
+      await updateTicket(id, { status }, "Status updated", `Status changed to ${status}`);
+    } catch (error) {
+      setSupportActionError(error?.message || "Unable to update ticket status.");
     }
   };
 
-  const updateStatus = (id, status) => {
-    updateTicket(id, { status }, "Status updated", `Status changed to ${status}`);
+  const updateAssignment = async (id, assignedTo) => {
+    try {
+      setSupportActionError("");
+      await updateTicket(id, { assignedTo }, "Ticket assigned", `Assigned to ${assignedTo}`);
+    } catch (error) {
+      setSupportActionError(error?.message || "Unable to assign the ticket.");
+    }
   };
 
-  const updateAssignment = (id, assignedTo) => {
-    updateTicket(
-      id,
-      { assignedTo },
-      "Ticket assigned",
-      `Assigned to ${assignedTo}`
-    );
-  };
-
-  const sendResponse = (event) => {
+  const sendResponse = async (event) => {
     event.preventDefault();
     const body = response.trim();
     if (!selected || !body) return;
     const date = new Date().toISOString();
+    const token = getStoredToken();
+    try {
+      setSupportActionError("");
+      if (token && !token.startsWith("hrms-test-only:") && String(selected.id).startsWith("TKT_")) {
+        await apiClient.patch(`/v1/support/tickets/${encodeURIComponent(selected.id)}`, { replyText: body });
+      }
+    } catch (error) {
+      setSupportActionError(error?.message || "Unable to send the ticket reply.");
+      return;
+    }
     setTickets((previous) => previous.map((ticket) => ticket.id === selected.id
       ? {
           ...ticket,
@@ -740,20 +948,15 @@ export default function Support() {
           ]
         }
       : ticket));
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:") && String(selected.id).startsWith("TKT_")) {
-      apiClient
-        .patch(`/v1/support/tickets/${encodeURIComponent(selected.id)}`, {
-          replyText: body,
-        })
-        .catch(() => {});
-    }
     setResponse("");
   };
 
   const startCreate = () => {
     setEditingId(null);
     setForm(emptyForm);
+    setTenantQuery("");
+    setAgentQuery("");
+    setTicketFormError("");
     setShowForm(true);
   };
 
@@ -762,101 +965,114 @@ export default function Support() {
     setForm({
       subject: ticket.subject,
       company: ticket.company,
+      tenantId: ticket.tenantId || "",
       category: ticket.category,
       description: ticket.description,
       priority: ticket.priority,
-      assignedTo: ticket.assignedTo
+      assignedTo: ticket.assignedTo,
+      assignedToId: ticket.assignedToId || ""
     });
+    setTenantQuery(ticket.company || "");
+    setAgentQuery(ticket.assignedTo || "");
+    setTicketFormError("");
     setShowForm(true);
   };
 
-  const saveTicket = (event) => {
+  const saveTicket = async (event) => {
     event.preventDefault();
-
-    if (!form.subject.trim() || !form.company.trim()) return;
-
-    if (editingId) {
-      updateTicket(
-        editingId,
-        {
-          ...form,
-          subject: form.subject.trim(),
-          company: form.company.trim()
-        },
-        "Ticket edited",
-        "Ticket information updated"
-      );
-    } else {
-      const nextId = Math.max(
-        0,
-        ...tickets.map((ticket) => {
-          const match = /^TKT-(\d+)$/.exec(String(ticket.id));
-          return match ? Number(match[1]) : 0;
-        })
-      ) + 1;
-
-      const date = new Date().toISOString();
-
-      const ticket = {
-        id: `TKT-${String(nextId).padStart(3, "0")}`,
-        ...form,
-        subject: form.subject.trim(),
-        company: form.company.trim(),
-        status: "Open",
-        escalationLevel: "None",
-        escalationReason: "",
-        createdAt: date,
-        updatedAt: date,
-        history: [
-          {
-            date,
-            action: "Ticket created",
-            details: "New support request submitted"
-          }
-        ]
-      };
-
-      setTickets((previous) => [ticket, ...previous]);
-      const token = getStoredToken();
-      if (token && !token.startsWith("hrms-test-only:")) {
-        apiClient
-          .post("/v1/support/tickets", {
-            category: ticket.category || "Technical",
-            subject: ticket.subject,
-            description: ticket.description || ticket.subject,
-            priority: ticket.priority || "Medium",
-          })
-          .then((res) => {
-            if (res?.id) {
-              setTickets((previous) =>
-                previous.map((item) => (item.id === ticket.id ? { ...item, id: res.id } : item))
-              );
-            }
-          })
-          .catch(() => {});
-      }
+    if (isSavingTicket) return;
+    if (!form.subject.trim()) {
+      setTicketFormError("Subject is required.");
+      return;
     }
+    if (!editingId && (!form.tenantId || !selectedTenant)) {
+      setTicketFormError("Select a registered organization from the tenant results.");
+      return;
+    }
+    if (!editingId && (!form.assignedToId || !selectedAgent)) {
+      setTicketFormError("Select an eligible support user from the assignment results.");
+      return;
+    }
+    if (!form.description.trim()) {
+      setTicketFormError("Description is required.");
+      return;
+    }
+    if (form.description.trim().length > 1000) {
+      setTicketFormError("Description cannot exceed 1,000 characters.");
+      return;
+    }
+    setTicketFormError("");
+    setIsSavingTicket(true);
+    try {
+      if (editingId) {
+        await updateTicket(
+          editingId,
+          { ...form, subject: form.subject.trim(), company: form.company.trim() },
+          "Ticket edited",
+          "Ticket information updated"
+        );
+      } else {
+        const token = getStoredToken();
+        if (!token || token.startsWith("hrms-test-only:")) {
+          throw new Error("A valid backend Super Admin session is required to create a support ticket.");
+        }
 
-    setShowForm(false);
-    setEditingId(null);
-    setForm(emptyForm);
-    openTab("tickets");
+        const res = await apiClient.post("/v1/support/tickets", {
+          tenantId: form.tenantId,
+          assignedToId: form.assignedToId,
+          category: form.category || "Technical",
+          subject: form.subject.trim(),
+          description: form.description.trim(),
+          priority: form.priority || "Medium",
+        });
+        const created = res?.data || res;
+        if (!created?.id) throw new Error("The support API did not return a ticket ID.");
+        const createdTicket = normalizeSupportTicket({
+          ...created,
+          company: selectedTenant?.name || form.company,
+        });
+        let refreshedTickets = null;
+        try {
+          const listResponse = await apiClient.get("/v1/support/tickets");
+          const records = collectionFromResponse(listResponse);
+          if (records.length) refreshedTickets = records.map(normalizeSupportTicket);
+        } catch {
+          // The create response remains the authoritative successful result.
+        }
+        setTickets((previous) => refreshedTickets || [createdTicket, ...previous.filter((item) => item.id !== createdTicket.id)]);
+        notifySaveSuccess(`Support ticket ${createdTicket.id} created successfully.`);
+      }
+      setShowForm(false);
+      setEditingId(null);
+      setForm(emptyForm);
+      openTab("tickets");
+    } catch (error) {
+      setTicketFormError(error?.message || "Unable to save the support ticket.");
+    } finally {
+      setIsSavingTicket(false);
+    }
   };
 
-  const saveEscalation = (event) => {
+  const saveEscalation = async (event) => {
     event.preventDefault();
 
     if (!showEscalation) return;
 
-    updateTicket(
-      showEscalation,
-      {
-        escalationLevel: escalationForm.level,
-        escalationReason: escalationForm.reason
-      },
-      "Escalation updated",
-      `${escalationForm.level}: ${escalationForm.reason || "No reason specified"}`
-    );
+    try {
+      setSupportActionError("");
+      await updateTicket(
+        showEscalation,
+        {
+          escalationLevel: escalationForm.level,
+          escalationReason: escalationForm.reason
+        },
+        "Escalation updated",
+        `${escalationForm.level}: ${escalationForm.reason || "No reason specified"}`
+      );
+    } catch (error) {
+      setSupportActionError(error?.message || "Unable to save ticket escalation.");
+      return;
+    }
 
     setShowEscalation(null);
     notifySaveSuccess("Ticket escalation updated successfully.");
@@ -1039,9 +1255,15 @@ export default function Support() {
       onAssign={updateAssignment}
       showAssignment={options.assignment}
       showSLA={options.sla}
+      showCategory={options.category}
+      showCreated={options.created}
+      agents={agentOptions}
       now={now}
     />
   );
+
+  const selectedTenant = tenantOptions.find((tenant) => tenant.id === form.tenantId) || null;
+  const selectedAgent = agentOptions.find((agent) => agent.id === form.assignedToId) || null;
 
   return (
     <div className="sup-page">
@@ -1054,6 +1276,7 @@ export default function Support() {
           <Plus size={17} /> Create Ticket
         </button>
       </div>
+      {supportActionError && <p className="sup-form-error" role="alert">{supportActionError}</p>}
 
       <div className="sup-tabs" role="tablist" aria-label="Support sections">
         {TABS.map((item) => {
@@ -1086,65 +1309,15 @@ export default function Support() {
           <div className="sup-section-heading">
             <div>
               <h2>Support Overview</h2>
-              <p>Platform-wide support activity and issue resolution</p>
+              <p>Support workload and the latest customer cases</p>
             </div>
           </div>
 
           <div className="sup-stats">
-            <StatCard title="Total Tickets" value={metrics.total} subtitle="All support cases" icon={Ticket} onClick={() => applyTicketFilter()} />
+            <StatCard title="Tickets Received" value={metrics.received} subtitle="Tickets with a recorded requester" icon={Download} onClick={() => applyTicketFilter()} />
+            <StatCard title="Tickets Created" value={metrics.total} subtitle="Persisted support ticket records" icon={Ticket} onClick={() => applyTicketFilter()} />
             <StatCard title="Open Tickets" value={metrics.open} subtitle="Awaiting action" icon={AlertCircle} tone="amber" onClick={() => applyTicketFilter({ status: "Open" })} />
-            <StatCard title="In Progress" value={metrics.progress} subtitle="Currently being handled" icon={Clock3} onClick={() => applyTicketFilter({ status: "In Progress" })} />
-            <StatCard title="Resolved / Closed" value={metrics.resolved} subtitle="Completed support cases" icon={CheckCircle2} tone="green" onClick={() => applyTicketFilter({ status: "Completed" })} />
-            <StatCard title="Critical / Urgent Tickets" value={metrics.critical} subtitle="Unresolved critical and urgent issues" icon={ShieldAlert} tone="red" onClick={() => applyTicketFilter({ priority: "Urgent" })} />
-            <StatCard title="SLA Breaches" value={metrics.breached} subtitle="Based on configured resolution deadlines" icon={AlertTriangle} tone="amber" onClick={() => applyTicketFilter({ special: "SLA Breaches" })} />
-          </div>
-
-          <div className="sup-grid-two">
-            <Panel title="Ticket Status Distribution" subtitle="Cases by current status" icon={BarChart3}>
-              {STATUSES.map((status) => {
-                const count = tickets.filter((t) => t.status === status).length;
-
-                return (
-                  <button
-                    className="sup-progress-row"
-                    type="button"
-                    key={status}
-                    onClick={() => applyTicketFilter({ status })}
-                  >
-                    <div>
-                      <span>{status}</span>
-                      <strong>{count}</strong>
-                    </div>
-                    <div className="sup-progress-track">
-                      <div style={{ width: `${metrics.total ? (count / metrics.total) * 100 : 0}%` }} />
-                    </div>
-                  </button>
-                );
-              })}
-            </Panel>
-
-            <Panel title="Priority Distribution" subtitle="Support workload by priority" icon={Activity}>
-              {PRIORITIES.map((priority) => {
-                const count = tickets.filter((t) => t.priority === priority).length;
-
-                return (
-                  <button
-                    className="sup-progress-row"
-                    type="button"
-                    key={priority}
-                    onClick={() => applyTicketFilter({ priority })}
-                  >
-                    <div>
-                      <span>{priority}</span>
-                      <strong>{count}</strong>
-                    </div>
-                    <div className="sup-progress-track">
-                      <div style={{ width: `${metrics.total ? (count / metrics.total) * 100 : 0}%` }} />
-                    </div>
-                  </button>
-                );
-              })}
-            </Panel>
+            <StatCard title="Resolved Tickets" value={metrics.resolved} subtitle="Resolved and closed" icon={CheckCircle2} tone="green" onClick={() => applyTicketFilter({ status: "Completed" })} />
           </div>
 
           <Panel
@@ -1162,32 +1335,8 @@ export default function Support() {
             )}
           </Panel>
 
-          <div className="sup-grid-two">
-            <Panel title="Tenant Issue Summary" subtitle="Cases reported by organization" icon={Building2}>
-              {[...new Set(tickets.map((t) => t.company))].map((company) => {
-                const count = tickets.filter((t) => t.company === company).length;
-
-                return (
-                  <button
-                    className="sup-summary-row"
-                    type="button"
-                    key={company}
-                    onClick={() => applyTicketFilter({ tenant: company })}
-                  >
-                    <span>{company}</span>
-                    <strong>{count} tickets</strong>
-                  </button>
-                );
-              })}
-            </Panel>
-
-            <Panel title="Recent Support Activity" subtitle="Latest ticket updates" icon={History}>
-              <div className="sup-events">
-                {historyEvents.slice(0, 5).map((event, index) => (
-                  <div className="sup-event" key={`${event.ticketId}-${index}`}>
-                    <span className="sup-event-icon"><Activity size={16} /></span>
-                    <div>
-                      <strong>{event.action}</strong>
+            {/* Recent activity is available in History & Reports. */}
+            {/*
                       <p>{event.ticketId} · {event.company}</p>
                       <small>{formatDate(event.date)}</small>
                     </div>
@@ -1196,6 +1345,7 @@ export default function Support() {
               </div>
             </Panel>
           </div>
+            */}
         </>
       )}
 
@@ -1213,7 +1363,7 @@ export default function Support() {
 
           <Panel title="All Support Tickets" subtitle={`${filtered.length} matching tickets`} icon={Filter}>
             {filters}
-            {ticketList(paginated, { assignment: true })}
+            {ticketList(paginated, { assignment: true, category: true, created: true })}
             {pagination}
           </Panel>
         </>
@@ -1254,7 +1404,7 @@ export default function Support() {
           <div className="sup-stats sup-stats-three">
             <StatCard title="Assigned Tickets" value={tickets.filter((t) => t.assignedTo !== "Unassigned").length} subtitle="Cases with assigned agents" icon={UserCheck} />
             <StatCard title="Unassigned Tickets" value={tickets.filter((t) => t.assignedTo === "Unassigned").length} subtitle="Require assignment" icon={Users} tone="amber" />
-            <StatCard title="Support Agents" value={AGENTS.length - 1} subtitle="Available agent options" icon={Headphones} />
+            <StatCard title="Support Agents" value={agentOptions.length} subtitle="Eligible support users" icon={Headphones} />
           </div>
 
           <Panel title="Manage Assignments" subtitle="Select an agent to update ownership" icon={UserCheck}>
@@ -1331,36 +1481,55 @@ export default function Support() {
         <>
           <div className="sup-section-heading">
             <div>
-              <h2>SLA Tracking</h2>
-              <p>Monitor resolution deadlines and overdue tickets</p>
+              <h2>SLA &amp; Escalations</h2>
+              <p>Track service targets and escalated support cases</p>
             </div>
           </div>
 
-          <div className="sup-stats sup-stats-three">
-            <StatCard title="Total Tickets" value={metrics.total} subtitle="Tracked support cases" icon={Ticket} />
-            <StatCard title="SLA Breaches" value={metrics.breached} subtitle="Exceeded resolution target" icon={AlertTriangle} tone="red" />
-            <StatCard title="Within SLA" value={tickets.filter((t) => !getSLA(t, now).breached).length} subtitle="Met or within target" icon={CheckCircle2} tone="green" />
+          <div className="sup-stats sup-stats-four">
+            <StatCard title="SLA Compliant" value={tickets.some((t) => getSLA(t, now).label !== "Unavailable") ? tickets.filter((t) => ["Met", "Within SLA"].includes(getSLA(t, now).label)).length : "—"} subtitle="Tickets within target" icon={CheckCircle2} tone="green" />
+            <StatCard title="SLA Breached" value={tickets.some((t) => getSLA(t, now).label !== "Unavailable") ? metrics.breached : "—"} subtitle="Tickets past target" icon={AlertTriangle} tone="red" />
+            <StatCard title="Escalated Tickets" value={metrics.escalated} subtitle="Active escalations" icon={ShieldAlert} tone="amber" />
+            <StatCard title="Average Resolution Time" value="Unavailable" subtitle="Not supplied by the ticket API" icon={Clock3} />
           </div>
 
-          <Panel title="Resolution SLA Targets" subtitle="Illustrative targets based on priority" icon={CalendarClock}>
-            <div className="sup-sla-grid">
-              {PRIORITIES.map((priority) => (
-                <div key={priority}>
-                  <PriorityBadge priority={priority} />
-                  <strong>{getSLAHours(priority)} hours</strong>
-                </div>
-              ))}
+          <Panel title="SLA Tracking" subtitle="Calculated only from timestamps and supported ticket SLA data" icon={CalendarClock}>
+            <div className="sup-table-wrap">
+              <table className="sup-table">
+                <thead><tr><th>Ticket ID</th><th>Subject</th><th>SLA Target</th><th>Response Time</th><th>Resolution Time</th><th>SLA Status</th></tr></thead>
+                <tbody>
+                  {tickets.map((ticket) => {
+                    const sla = getSLA(ticket, now);
+                    return <tr key={ticket.id}><td><strong>{ticket.id}</strong></td><td>{ticket.subject}</td><td>{sla.targetHours ? `${sla.targetHours}h` : "Unavailable"}</td><td>Unavailable</td><td>{isCompleted(ticket) ? formatDate(ticket.updatedAt) : "—"}</td><td><StatusBadge status={sla.label} /></td></tr>;
+                  })}
+                  {!tickets.length && <tr><td className="sup-empty" colSpan={6}>No SLA records available.</td></tr>}
+                </tbody>
+              </table>
             </div>
           </Panel>
 
-          <Panel title="Ticket SLA Status" subtitle="Calculated from creation time and priority" icon={Clock3}>
-            {ticketList(tickets, { sla: true })}
+          <Panel title="Escalations" subtitle="Escalations persisted on support tickets" icon={ShieldAlert}>
+            <div className="sup-table-wrap">
+              <table className="sup-table">
+                <thead><tr><th>Ticket ID</th><th>Subject</th><th>Organization</th><th>Priority</th><th>Escalation Level</th><th>Assigned To</th><th>Escalation Date</th><th>Escalation Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {tickets.filter((ticket) => ticket.escalationLevel !== "None").map((ticket) => (
+                    <tr key={ticket.id}><td><strong>{ticket.id}</strong></td><td>{ticket.subject}</td><td>{ticket.company}</td><td><PriorityBadge priority={ticket.priority} /></td><td>{ticket.escalationLevel}</td><td>{ticket.assignedTo}</td><td>{formatDate(ticket.updatedAt)}</td><td><StatusBadge status={isCompleted(ticket) ? "Closed" : "Open"} /></td><td><button className="sup-view" type="button" onClick={() => setSelectedId(ticket.id)}><Eye size={15} /> View</button></td></tr>
+                  ))}
+                  {!tickets.some((ticket) => ticket.escalationLevel !== "None") && <tr><td className="sup-empty" colSpan={9}>No escalated tickets available.</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </Panel>
         </>
       )}
 
-      {tab === "history" && (
+      {tab === "history" && historyView === "history" && (
         <>
+          <div className="sup-tabs sup-inner-tabs" role="tablist" aria-label="History and report views">
+            <button type="button" className="sa-pill-kpi active" onClick={() => setHistoryView("history")}>Support History</button>
+            <button type="button" className="sa-pill-kpi" onClick={() => setHistoryView("reports")}>Reports</button>
+          </div>
           <div className="sup-section-heading">
             <div>
               <h2>Support History</h2>
@@ -1461,8 +1630,12 @@ export default function Support() {
         </>
       )}
 
-      {tab === "reports" && (
+      {tab === "history" && historyView === "reports" && (
         <>
+          <div className="sup-tabs sup-inner-tabs" role="tablist" aria-label="History and report views">
+            <button type="button" className="sa-pill-kpi" onClick={() => setHistoryView("history")}>Support History</button>
+            <button type="button" className="sa-pill-kpi active" onClick={() => setHistoryView("reports")}>Reports</button>
+          </div>
           <div className="sup-section-heading">
             <div>
               <h2>Support Reports</h2>
@@ -1589,18 +1762,24 @@ export default function Support() {
 
       {showForm && (
         <div className="sup-overlay" onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowForm(false);
+          if (!isSavingTicket && e.target === e.currentTarget) setShowForm(false);
         }}>
           <form className="sup-modal sup-modal-wide" onSubmit={saveTicket}>
-            <button className="sup-close" type="button" onClick={() => setShowForm(false)} aria-label="Close">
+            <button className="sup-close" type="button" onClick={() => { if (!isSavingTicket) setShowForm(false); }} aria-label="Close" disabled={isSavingTicket}>
               <X size={20} />
             </button>
-            <h2>{editingId ? "Edit Support Ticket" : "Create Support Ticket"}</h2>
-            <p className="sup-modal-subtitle">Enter support case information and tenant details.</p>
+            <div className="sup-modal-title">
+              <span className="sup-modal-title-icon"><Headphones size={26} /></span>
+              <div>
+                <h2>{editingId ? "Edit Support Ticket" : "Create Support Ticket"}</h2>
+                <p className="sup-modal-subtitle">Enter support case information and tenant details.</p>
+              </div>
+            </div>
+            {ticketFormError && <p className="sup-form-error sup-modal-alert" role="alert">{ticketFormError}</p>}
 
             <div className="sup-form-grid">
               <label>
-                Subject
+                <span className="sup-field-label"><Edit3 size={16} /> Subject *</span>
                 <input
                   required
                   value={form.subject}
@@ -1609,24 +1788,34 @@ export default function Support() {
                 />
               </label>
 
-              <label>
-                Organization
-                <input
-                  required
-                  list="sup-organizations"
-                  value={form.company}
-                  onChange={(e) => setForm({ ...form, company: e.target.value })}
-                  placeholder="Select or enter organization"
-                />
-                <datalist id="sup-organizations">
-                  {ORGANIZATIONS.map((company) => (
-                    <option value={company} key={company} />
-                  ))}
-                </datalist>
-              </label>
+              <AutocompleteField
+                label="Organization (Tenant)"
+                required
+                icon={Building2}
+                query={tenantQuery}
+                setQuery={setTenantQuery}
+                selected={selectedTenant}
+                options={filteredTenantOptions}
+                loading={directoryLoading}
+                open={tenantDropdownOpen}
+                setOpen={setTenantDropdownOpen}
+                onSelect={(tenant) => {
+                  setForm((previous) => ({ ...previous, tenantId: tenant.id, company: tenant.name }));
+                  setTenantQuery(tenant.name);
+                }}
+                onClear={() => {
+                  setForm((previous) => ({ ...previous, tenantId: "", company: "" }));
+                  setTenantQuery("");
+                }}
+                getLabel={(tenant) => tenant.name}
+                getMeta={(tenant) => `${tenant.id} · ${tenant.organizationName && tenant.organizationName !== tenant.name ? `${tenant.organizationName} · ` : ""}${tenant.status || "Status unavailable"}`}
+                placeholder="Search company name or Tenant ID"
+                emptyText="No matching organizations found"
+                error={directoryError}
+              />
 
               <label>
-                Category
+                <span className="sup-field-label"><Ticket size={16} /> Category *</span>
                 <select
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -1638,7 +1827,7 @@ export default function Support() {
               </label>
 
               <label>
-                Priority
+                <span className="sup-field-label"><Flag size={16} /> Priority *</span>
                 <select
                   value={form.priority}
                   onChange={(e) => setForm({ ...form, priority: e.target.value })}
@@ -1649,35 +1838,52 @@ export default function Support() {
                 </select>
               </label>
 
-              <label>
-                Assigned To
-                <select
-                  value={form.assignedTo}
-                  onChange={(e) => setForm({ ...form, assignedTo: e.target.value })}
-                >
-                  {AGENTS.map((agent) => (
-                    <option key={agent}>{agent}</option>
-                  ))}
-                </select>
-              </label>
+              <AutocompleteField
+                label="Assigned To"
+                required
+                icon={Users}
+                query={agentQuery}
+                setQuery={setAgentQuery}
+                selected={selectedAgent}
+                options={filteredAgentOptions}
+                loading={directoryLoading}
+                open={agentDropdownOpen}
+                setOpen={setAgentDropdownOpen}
+                onSelect={(agent) => {
+                  setForm((previous) => ({ ...previous, assignedToId: agent.id, assignedTo: agent.name }));
+                  setAgentQuery(agent.name);
+                }}
+                onClear={() => {
+                  setForm((previous) => ({ ...previous, assignedToId: "", assignedTo: "" }));
+                  setAgentQuery("");
+                }}
+                getLabel={(agent) => agent.name}
+                getMeta={(agent) => `${agent.email || "Email unavailable"} · ${agent.role || agent.designation || "Support"}`}
+                placeholder="Search support agent or email"
+                emptyText="No eligible support agents found"
+                error={directoryError}
+              />
 
               <label className="sup-full-field">
-                Description
+                <span className="sup-field-label"><FileText size={16} /> Description *</span>
                 <textarea
                   rows={4}
+                  required
+                  maxLength={1000}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder="Describe the support issue..."
                 />
+                <span className="sup-character-count">{form.description.length} / 1000</span>
               </label>
             </div>
 
             <div className="sup-actions">
-              <button type="button" className="sup-secondary" onClick={() => setShowForm(false)}>
+              <button type="button" className="sup-secondary" onClick={() => { if (!isSavingTicket) setShowForm(false); }} disabled={isSavingTicket}>
                 Cancel
               </button>
-              <button type="submit" className="sup-primary">
-                {editingId ? "Save Changes" : "Create Ticket"}
+              <button type="submit" className="sup-primary" disabled={isSavingTicket}>
+                {isSavingTicket ? "Saving..." : editingId ? "Save Changes" : "Create Ticket"}
               </button>
             </div>
           </form>

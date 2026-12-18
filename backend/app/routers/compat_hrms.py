@@ -1050,6 +1050,7 @@ async def patch_leave(
             status_value=next_status,
             reviewer_id=user.employee_id,
             reviewer_name=reviewer.name if reviewer else user.employee_id,
+            tenant_id=user.tenant_id or "",
         )
     db.commit()
     return {"success": True, "id": lv.id, "status": next_status}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import secrets
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -24,6 +25,7 @@ from app.models.core import (
     EmployeeAccessAction,
     EmployeeAccessRequest,
     EmployeeRestriction,
+    CompanyLicense,
     Organization,
     TenantRecord,
     UserAccount,
@@ -446,6 +448,7 @@ def ensure_tenant_access(
     role: str,
     organization: Organization | None,
     tenant: TenantRecord | None,
+    db: Session | None = None,
 ) -> None:
     if role == "SUPER_ADMIN":
         return
@@ -461,6 +464,28 @@ def ensure_tenant_access(
             "Tenant access is inactive.",
             {"code": "TENANT_INACTIVE"},
         )
+    if db is not None and tenant:
+        license_record = db.scalars(
+            select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
+        ).first()
+        # Preserve the existing access behavior for legacy tenants that have
+        # no license row yet. Once a license exists, its lifecycle state is
+        # authoritative for tenant access.
+        if not license_record:
+            return
+        license_status = (license_record.status or "Pending Activation").strip()
+        if license_status.casefold() == "active":
+            metadata = json.loads(license_record.meta_json or "{}")
+            if not metadata.get("activatedAt"):
+                license_status = "Pending Activation"
+            elif license_record.expires_at and license_record.expires_at[:10] < today_ist():
+                license_status = "Expired"
+        if license_status != "Active":
+            raise AppError(
+                status.HTTP_403_FORBIDDEN,
+                "Tenant license is not active.",
+                {"code": "LICENSE_INACTIVE", "licenseStatus": license_status},
+            )
 
 
 @dataclass
@@ -573,7 +598,7 @@ def authenticate(
         )
 
     organization, tenant = resolve_employee_tenant_context(db, emp)
-    ensure_tenant_access(emp.role, organization, tenant)
+    ensure_tenant_access(emp.role, organization, tenant, db)
 
     suspension = (
         {

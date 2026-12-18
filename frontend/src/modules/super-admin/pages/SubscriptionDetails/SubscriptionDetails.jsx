@@ -6,7 +6,6 @@ import {
   readPlanRecords,
 } from "../../utils/planCatalog";
 import {
-  activateSubscriptionAfterVerifiedPayment,
   getSubscriptionKpiCounts,
   readSubscriptionRecords,
   saveSubscriptionRecords,
@@ -35,6 +34,7 @@ import {
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import "./SubscriptionDetails.css";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
+import { apiClient, getStoredToken } from "../../../../api/index.js";
 
 const EXPIRING_DAYS = 7;
 
@@ -110,7 +110,6 @@ export default function SubscriptionDetails() {
   const requestedPlan = searchParams.get("plan");
   const requestedBilling = searchParams.get("billing");
   const requestedSearch = searchParams.get("search") || "";
-  const requestedFocus = searchParams.get("focus");
   const [plans, setPlans] = useState(readPlanRecords);
   const initialStatus = ["active", "pending", "trial", "expired", "cancelled", "suspended"].includes(
     requestedStatus?.toLowerCase()
@@ -131,14 +130,12 @@ export default function SubscriptionDetails() {
   const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [planFilter, setPlanFilter] = useState(initialPlan);
   const [billingFilter, setBillingFilter] = useState(initialBilling);
-  const [activeTab, setActiveTab] = useState(requestedFocus === "expiring" ? "Expiring" : "Overview");
+  const [activeTab, setActiveTab] = useState("Overview");
 
   const [selected, setSelected] = useState(null);
   const [modal, setModal] = useState("");
   const [form, setForm] = useState({});
   const [cancelReason, setCancelReason] = useState("");
-  const [paymentReference, setPaymentReference] = useState("");
-  const [paymentVerified, setPaymentVerified] = useState(false);
 
   const persistSubscriptions = (nextSubscriptions) => {
     try {
@@ -154,6 +151,31 @@ export default function SubscriptionDetails() {
   };
 
   useEffect(() => {
+    let active = true;
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      apiClient.get("/v1/platform/subscriptions")
+        .then((response) => {
+          if (!active || !Array.isArray(response?.data)) return;
+          setSubscriptions(response.data.map((item) => ({
+            id: item.requestId,
+            company: item.company,
+            plan: item.plan,
+            billing: item.billing,
+            employeeCount: Number(item.employees || 0),
+            amount: Number(item.amount || 0),
+            status: item.status,
+            payment: item.status === "Active" ? "Paid" : item.status,
+            renewalDate: item.renewalDate || "",
+            tenantId: item.licenseTenantId || "",
+            history: [],
+          })));
+          setStorageError("");
+        })
+        .catch((error) => {
+          if (active) setStorageError(error?.message || "Subscription records could not be loaded from the backend.");
+        });
+    }
     const refreshPlans = () => setPlans(readPlanRecords());
     const refreshStoredPlans = (event) => {
       if (event.key === PLAN_STORAGE_KEY) refreshPlans();
@@ -177,6 +199,7 @@ export default function SubscriptionDetails() {
     window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
     window.addEventListener("storage", refreshStoredSubscriptions);
     return () => {
+      active = false;
       window.removeEventListener(PLAN_CATALOG_UPDATED_EVENT, refreshPlans);
       window.removeEventListener("storage", refreshStoredPlans);
       window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
@@ -209,9 +232,9 @@ export default function SubscriptionDetails() {
         (item) => item.toLowerCase() === billing?.toLowerCase()
       ) || "All"
     );
-    setActiveTab(requestedFocus === "expiring" ? "Expiring" : "Overview");
+    setActiveTab("Overview");
     setSearch(searchParams.get("search") || "");
-  }, [searchParams, requestedFocus, plans]);
+  }, [searchParams, plans]);
 
   const today = getToday();
   const expiringLimit = addDays(today, EXPIRING_DAYS);
@@ -369,8 +392,8 @@ export default function SubscriptionDetails() {
   };
 
   const selectKpi = (filter) => {
-    setActiveTab(filter);
-    setStatusFilter("All");
+    setActiveTab("Overview");
+    setStatusFilter(filter === "All" ? "All" : filter);
     setPlanFilter("All");
     setBillingFilter("All");
     setSearch("");
@@ -407,7 +430,7 @@ export default function SubscriptionDetails() {
     selected?.planId
   );
 
-  const saveEdit = (event) => {
+  const saveEdit = async (event) => {
     event.preventDefault();
 
     const updated = {
@@ -428,13 +451,28 @@ export default function SubscriptionDetails() {
     const nextSubscriptions = subscriptions.map((item) =>
       item.id === selected.id ? updated : item
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:") && String(selected.id).startsWith("REQ-")) {
+      try {
+        const response = await apiClient.patch(`/v1/platform/subscriptions/${encodeURIComponent(selected.id)}`, {
+          plan: updated.plan,
+          billing: updated.billing,
+          employees: updated.employeeCount,
+          amount: updated.amount,
+        });
+        if (!response?.data) throw new Error("Subscription API returned no updated record.");
+      } catch (error) {
+        setStorageError(error?.message || "Subscription details could not be saved.");
+        return;
+      }
+    }
     if (!persistSubscriptions(nextSubscriptions)) return;
     setSelected(updated);
     setModal("details");
     notifySaveSuccess("Subscription details updated successfully.");
   };
 
-  const renewSubscription = (subscription) => {
+  const renewSubscription = async (subscription) => {
     const updated = {
       ...subscription,
       payment: "Pending",
@@ -459,12 +497,22 @@ export default function SubscriptionDetails() {
     const nextSubscriptions = subscriptions.map((item) =>
       item.id === subscription.id ? updated : item
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:") && String(subscription.id).startsWith("REQ-")) {
+      try {
+        const response = await apiClient.patch(`/v1/platform/subscriptions/${encodeURIComponent(subscription.id)}`, { status: "Pending", paymentConfirmed: false });
+        if (!response?.data) throw new Error("Subscription API returned no renewal record.");
+      } catch (error) {
+        setStorageError(error?.message || "Subscription renewal could not be saved.");
+        return;
+      }
+    }
     if (!persistSubscriptions(nextSubscriptions)) return;
     setSelected(updated);
     setModal("details");
   };
 
-  const cancelSubscription = (event) => {
+  const cancelSubscription = async (event) => {
     event.preventDefault();
     if (!cancelReason.trim()) return;
 
@@ -486,35 +534,20 @@ export default function SubscriptionDetails() {
     const nextSubscriptions = subscriptions.map((item) =>
       item.id === selected.id ? updated : item
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:") && String(selected.id).startsWith("REQ-")) {
+      try {
+        const response = await apiClient.patch(`/v1/platform/subscriptions/${encodeURIComponent(selected.id)}`, { status: "Cancelled" });
+        if (!response?.data) throw new Error("Subscription API returned no cancellation record.");
+      } catch (error) {
+        setStorageError(error?.message || "Subscription cancellation could not be saved.");
+        return;
+      }
+    }
     if (!persistSubscriptions(nextSubscriptions)) return;
     setSelected(updated);
     setCancelReason("");
     setModal("details");
-  };
-
-  const verifyPaymentAndActivate = (event) => {
-    event.preventDefault();
-    if (!paymentVerified || !paymentReference.trim()) {
-      setStorageError("Confirm independently verified payment and enter its reference.");
-      return;
-    }
-
-    try {
-      const updated = activateSubscriptionAfterVerifiedPayment(selected.id, {
-        verified: true,
-        transactionId: paymentReference.trim(),
-      });
-      setSubscriptions(readSubscriptionRecords());
-      setSelected(updated);
-      setPaymentReference("");
-      setPaymentVerified(false);
-      setStorageError("");
-      setModal("details");
-      notifySaveSuccess("Verified payment recorded and subscription activated.");
-    } catch (error) {
-      console.error("Unable to activate the subscription after payment verification.", error);
-      setStorageError(error.message || "Subscription activation could not be completed.");
-    }
   };
 
   const closeModal = () => {
@@ -522,8 +555,6 @@ export default function SubscriptionDetails() {
     setSelected(null);
     setForm({});
     setCancelReason("");
-    setPaymentReference("");
-    setPaymentVerified(false);
   };
 
   const getStatusClass = (status) =>
@@ -606,9 +637,7 @@ export default function SubscriptionDetails() {
             <button
               type="button"
               key={item.label}
-              className={`subscription-stat-card sa-main-kpi-card ${
-                activeTab === item.filter ? "selected" : ""
-              }`}
+              className="subscription-stat-card sa-main-kpi-card"
               onClick={() => selectKpi(item.filter)}
             >
               <div className="sa-kpi-heading subscription-stat-heading">
@@ -622,6 +651,7 @@ export default function SubscriptionDetails() {
           );
         })}
       </div>
+
 
       {/* Subscription register */}
       <section className="subscription-section">
@@ -884,19 +914,6 @@ export default function SubscriptionDetails() {
             <div className="subscription-modal-actions">
               {selected.status !== "Cancelled" && (
                 <>
-                  {selected.status !== "Active" && (
-                    <button
-                      type="button"
-                      className="subscription-btn primary"
-                      onClick={() => {
-                        setPaymentReference("");
-                        setPaymentVerified(false);
-                        setModal("payment");
-                      }}
-                    >
-                      <CheckCircle2 size={15} /> Verify Payment &amp; Activate
-                    </button>
-                  )}
                   <button
                     type="button"
                     className="subscription-btn secondary"
@@ -997,58 +1014,6 @@ export default function SubscriptionDetails() {
                 </button>
                 <button type="submit" className="subscription-btn primary">
                   Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {selected && modal === "payment" && (
-        <div className="subscription-overlay" onClick={closeModal}>
-          <div
-            className="subscription-modal compact"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="subscription-modal-header">
-              <div>
-                <span>VERIFY PAYMENT</span>
-                <h2>{selected.organization}</h2>
-              </div>
-              <button type="button" onClick={closeModal} aria-label="Close">
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={verifyPaymentAndActivate} className="subscription-form">
-              <p className="subscription-cancel-warning">
-                This does not process a payment. Confirm only after independently
-                verifying the payment outside this application.
-              </p>
-              <label>
-                Verified transaction reference
-                <input
-                  type="text"
-                  value={paymentReference}
-                  onChange={(event) => setPaymentReference(event.target.value)}
-                  required
-                />
-              </label>
-              <label className="subscription-payment-confirmation">
-                <input
-                  type="checkbox"
-                  checked={paymentVerified}
-                  onChange={(event) => setPaymentVerified(event.target.checked)}
-                  required
-                />
-                I independently verified that this payment succeeded.
-              </label>
-              <div className="subscription-modal-actions">
-                <button type="button" className="subscription-btn secondary" onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className="subscription-btn primary">
-                  Activate Subscription
                 </button>
               </div>
             </form>

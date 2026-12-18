@@ -1,16 +1,6 @@
-import { useMemo, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNavigation } from "../../context/NavigationContext.jsx";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   readSubscriptionRecords,
   SUBSCRIPTION_RECORDS_UPDATED_EVENT,
@@ -22,21 +12,14 @@ import {
   TENANT_STORAGE_KEY,
 } from "../../utils/licenseKeys.js";
 import {
-  PLATFORM_USERS_STORAGE_KEY,
-  PLATFORM_USERS_UPDATED_EVENT,
-  readPlatformUserRecords,
-} from "../../utils/platformUserRecords.js";
-import {
   getDashboardPlanDistribution,
   getDashboardRecentActivities,
   getDashboardSubscriptionMetrics,
-  getDashboardUserGrowthData,
 } from "../../utils/dashboardMetrics.js";
 
 import {
   Building2,
   Building,
-  Users,
   CreditCard,
   IndianRupee,
   Clock,
@@ -49,17 +32,10 @@ import {
   ArrowRight,
   CircleCheck,
   Zap,
-  UserPlus,
   Plus,
   FileText,
   LayoutDashboard,
-  HeartPulse,
-  ChartNoAxesCombined,
   List,
-  Search,
-  Filter,
-  Eye,
-  X,
   ShieldAlert,
 } from "lucide-react";
 
@@ -87,19 +63,8 @@ const kpiData = [
     description: "Tenants with active status",
     icon: Building,
     color: "violet",
-    path: "/super-admin/organizations",
+    path: "/super-admin/tenants",
     filter: "active",
-  },
-  {
-    title: "Platform Users",
-    value: "",
-    change: "",
-    trend: "up",
-    description: "Saved platform-user records",
-    icon: Users,
-    color: "blue",
-    path: "/super-admin/platform-users",
-    filter: "all",
   },
   {
     title: "Active Subscriptions",
@@ -137,15 +102,12 @@ const kpiData = [
 ];
 
 const dashboardSections = [
-  { id: "overview", label: "Overview", count: "6 KPIs" },
+  { id: "overview", label: "Overview", count: "5 KPIs" },
   { id: "health", label: "Platform Health", count: "4" },
   { id: "subscriptions", label: "Subscriptions" },
-  { id: "analytics", label: "Usage Analytics", count: "3" },
   { id: "activities", label: "Recent Activities", count: "5" },
-  { id: "security", label: "Security Logs" },
 ];
 
-const securityRecords = [];
 const TENANT_ACTIVATION_ACTIVITY_KEY = "superAdminTenantActivationActivity";
 const LEGACY_TENANT_ACTIVATION_ACTIVITY_KEY = "hrms.superadmin.activation.history.v1";
 
@@ -172,41 +134,6 @@ function readDashboardActivationHistory() {
     };
   }
 }
-
-const securitySummaryCards = [
-  {
-    label: "Total Security Events",
-    value: securityRecords.length,
-    filter: "all",
-    tab: "all",
-    tone: "mint",
-  },
-  {
-    label: "Failed Login Attempts",
-    value: securityRecords.filter((record) =>
-      record.type === "Login" && record.status === "Failed"
-    ).length,
-    filter: "failed",
-    tab: "login",
-    tone: "orange",
-  },
-  {
-    label: "Suspicious Activities",
-    value: securityRecords.filter((record) => record.type === "Suspicious").length,
-    filter: "suspicious",
-    tab: "alerts",
-    tone: "violet",
-  },
-  {
-    label: "Active Security Alerts",
-    value: securityRecords.filter((record) =>
-      record.severity === "High" && record.status === "Open"
-    ).length,
-    filter: "active",
-    tab: "alerts",
-    tone: "red",
-  },
-];
 
 function SectionHeading({ title, subtitle, action, onAction }) {
   return (
@@ -241,10 +168,8 @@ function KpiCard({ item }) {
       if (item.filter === "paid") params.set("kpi", "paid");
     } else if (item.path === "/super-admin/subscriptions") {
       params.set("status", item.filter);
-    } else if (item.path === "/super-admin/organizations") {
+    } else if (item.path === "/super-admin/tenants") {
       params.set("status", item.filter);
-    } else if (item.path === "/super-admin/platform-users") {
-      params.set("status", "all");
     } else {
       params.set("status", item.filter);
     }
@@ -313,11 +238,6 @@ export default function Dashboard() {
     }
   }, [activeSection]);
 
-  const [securitySearch, setSecuritySearch] = useState("");
-  const [securitySeverity, setSecuritySeverity] = useState("All");
-  const [securityType, setSecurityType] = useState("All");
-  const [securityStatus, setSecurityStatus] = useState("All");
-  const [selectedSecurityRecord, setSelectedSecurityRecord] = useState(null);
   const [initialSubscriptionState] = useState(() => {
     try {
       return { records: readSubscriptionRecords(), error: "" };
@@ -329,13 +249,6 @@ export default function Dashboard() {
   const [subscriptionRecords, setSubscriptionRecords] = useState(initialSubscriptionState.records);
   const [subscriptionStorageError, setSubscriptionStorageError] = useState(initialSubscriptionState.error);
   const [tenantRecords, setTenantRecords] = useState(() => readTenantRecords());
-  const [platformUsers, setPlatformUsers] = useState(readPlatformUserRecords);
-  const userGrowthChart = getDashboardUserGrowthData(platformUsers, new Date(), {
-    allowSampleFallback: !hasBackendSession(),
-  });
-  const usageData = userGrowthChart.data;
-  const hasUsageChartData = usageData.length > 0;
-  const isSampleAnalyticsData = userGrowthChart.source === "sample";
   const [initialActivationHistory] = useState(readDashboardActivationHistory);
   const [activationHistory, setActivationHistory] = useState(initialActivationHistory.records);
   const [activationHistoryError, setActivationHistoryError] = useState(initialActivationHistory.error);
@@ -344,10 +257,7 @@ export default function Dashboard() {
     let active = true;
     const syncRemote = () => {
       if (!hasBackendSession()) return Promise.resolve();
-      return Promise.all([
-        apiClient.get("/v1/tenants").catch(() => null),
-        apiClient.get("/v1/employees").catch(() => null),
-      ]).then(([tenRes, empRes]) => {
+      return apiClient.get("/v1/tenants").catch(() => null).then((tenRes) => {
         if (!active) return;
         if (Array.isArray(tenRes?.data)) {
           setTenantRecords(tenRes.data.map((t) => ({
@@ -359,22 +269,12 @@ export default function Dashboard() {
             domain: t.domain,
           })));
         }
-        if (Array.isArray(empRes?.data)) {
-          setPlatformUsers(empRes.data.map((e) => ({
-            id: e.id,
-            name: e.name,
-            email: e.work_email,
-            role: e.role || e.designation || "EMPLOYEE",
-            status: e.is_active ? "Active" : "Suspended",
-            createdAt: e.created_at || new Date().toISOString(),
-          })));
-        }
       });
     };
 
     syncRemote();
     const unsub = subscribeLiveSync(
-      ["tenants", "organization", "platform", "billing", "employees", "users", "audit", "state"],
+      ["tenants", "organization", "platform", "billing", "audit", "state"],
       syncRemote
     );
     return () => {
@@ -395,7 +295,6 @@ export default function Dashboard() {
       }
     };
     const refreshTenants = () => setTenantRecords(readTenantRecords());
-    const refreshPlatformUsers = () => setPlatformUsers(readPlatformUserRecords());
     const refreshActivationHistory = () => {
       const result = readDashboardActivationHistory();
       setActivationHistory(result.records);
@@ -406,9 +305,6 @@ export default function Dashboard() {
     };
     const refreshTenantStorage = (event) => {
       if (event.key === TENANT_STORAGE_KEY) refreshTenants();
-    };
-    const refreshPlatformUserStorage = (event) => {
-      if (event.key === PLATFORM_USERS_STORAGE_KEY) refreshPlatformUsers();
     };
     const refreshActivationStorage = (event) => {
       if (
@@ -421,7 +317,6 @@ export default function Dashboard() {
     const refreshLocalOnHydration = () => {
       refreshSubscriptions();
       refreshTenants();
-      refreshPlatformUsers();
       refreshActivationHistory();
     };
 
@@ -430,8 +325,6 @@ export default function Dashboard() {
     window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
     window.addEventListener("storage", refreshSubscriptionStorage);
     window.addEventListener("storage", refreshTenantStorage);
-    window.addEventListener(PLATFORM_USERS_UPDATED_EVENT, refreshPlatformUsers);
-    window.addEventListener("storage", refreshPlatformUserStorage);
     window.addEventListener("storage", refreshActivationStorage);
     return () => {
       window.removeEventListener("hrms:state-hydrated", refreshLocalOnHydration);
@@ -439,8 +332,6 @@ export default function Dashboard() {
       window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
       window.removeEventListener("storage", refreshSubscriptionStorage);
       window.removeEventListener("storage", refreshTenantStorage);
-      window.removeEventListener(PLATFORM_USERS_UPDATED_EVENT, refreshPlatformUsers);
-      window.removeEventListener("storage", refreshPlatformUserStorage);
       window.removeEventListener("storage", refreshActivationStorage);
     };
   }, []);
@@ -493,9 +384,6 @@ export default function Dashboard() {
         value: tenantRecords.filter((tenant) => tenant.status === "Active").length.toLocaleString("en-IN"),
       };
     }
-    if (item.title === "Platform Users") {
-      return { ...item, value: platformUsers.length.toLocaleString("en-IN") };
-    }
     if (item.title === "Active Subscriptions") {
       return { ...item, value: activeSubscriptionCount.toLocaleString("en-IN") };
     }
@@ -514,17 +402,6 @@ export default function Dashboard() {
     }
     return item;
   });
-
-  const securityFilteredRecords = useMemo(() => {
-    const term = securitySearch.trim().toLowerCase();
-    return securityRecords.filter((record) =>
-      (!term || [record.id, record.date, record.user, record.company, record.activity, record.ip, record.severity, record.status]
-        .join(" ").toLowerCase().includes(term)) &&
-      (securitySeverity === "All" || record.severity === securitySeverity) &&
-      (securityType === "All" || record.type === securityType) &&
-      (securityStatus === "All" || record.status === securityStatus)
-    );
-  }, [securitySearch, securitySeverity, securityType, securityStatus]);
 
   const authFirstName = authUser?.name
     ? authUser.name.trim().split(/\s+/)[0]
@@ -593,12 +470,8 @@ export default function Dashboard() {
           >
             <span>{section.label}</span>
             <small>
-              {section.id === "security"
-                ? securityRecords.length
-                : section.id === "activities"
+              {section.id === "activities"
                 ? activityRecords.length
-                : section.id === "analytics"
-                ? usageData.length
                 : section.id === "subscriptions"
                 ? subscriptionRecords.length
                 : section.count}
@@ -624,7 +497,7 @@ export default function Dashboard() {
           <SectionHeading
             title="Platform Health"
             subtitle="Overview of your platform infrastructure"
-            action="View Monitoring"
+            action="View Usage Analytics"
             onAction={() => navigate("/super-admin/monitoring")}
           />
 
@@ -643,7 +516,9 @@ export default function Dashboard() {
             <div className="health-grid">
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=services&filter=Operational", { state: { returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – System Status", source: "Super Admin Dashboard", destination: "/super-admin/monitoring", submodule: "Service Health", filter: "Operational" } })}
+                onClick={() => navigate("/super-admin/monitoring?tab=services&filter=Operational", { state: {
+                  returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – System Status", source: "Super Admin Dashboard",
+                  destination: "/super-admin/monitoring", submodule: "Service Health", filter: "Operational" } })}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
@@ -665,7 +540,9 @@ export default function Dashboard() {
 
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=performance&filter=uptime", { state: { returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – Server Uptime", source: "Super Admin Dashboard", destination: "/super-admin/monitoring", submodule: "Performance", filter: "Uptime" } })}
+                onClick={() => navigate("/super-admin/monitoring?tab=performance&filter=uptime", { state: {
+                  returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – Server Uptime", source: "Super Admin Dashboard",
+                  destination: "/super-admin/monitoring", submodule: "Performance", filter: "Uptime" } })}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
@@ -687,7 +564,9 @@ export default function Dashboard() {
 
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=api&filter=response", { state: { returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – API Response", source: "Super Admin Dashboard", destination: "/super-admin/monitoring", submodule: "API Monitoring", filter: "Response Time" } })}
+                onClick={() => navigate("/super-admin/monitoring?tab=api&filter=response", { state: { returnTo:
+                  "/super-admin/dashboard", returnLabel: "Dashboard – API Response", source: "Super Admin Dashboard", destination:
+                  "/super-admin/monitoring", submodule: "API Monitoring", filter: "Response Time" } })}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
@@ -709,7 +588,9 @@ export default function Dashboard() {
 
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=database&filter=usage", { state: { returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – Database Usage", source: "Super Admin Dashboard", destination: "/super-admin/monitoring", submodule: "Database Monitoring", filter: "Database Usage" } })}
+                onClick={() => navigate("/super-admin/monitoring?tab=database&filter=usage", { state: { returnTo:
+                  "/super-admin/dashboard", returnLabel: "Dashboard – Database Usage", source: "Super Admin Dashboard", destination:
+                  "/super-admin/monitoring", submodule: "Database Monitoring", filter: "Database Usage" } })}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
@@ -856,122 +737,6 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* USAGE ANALYTICS */}
-
-      {showSection("analytics") && (
-        <section className="dash-section">
-          <SectionHeading
-            title="Usage Analytics"
-            subtitle="Platform user growth and activity overview"
-            action="View Analytics"
-            onAction={() => navigate("/super-admin/analytics")}
-          />
-
-          <div className="analytics-panel">
-            <div className="analytics-top">
-              <div>
-                <span className="analytics-label">
-                  TOTAL PLATFORM USERS
-                </span>
-
-                <h3>{platformUsers.length}</h3>
-              </div>
-
-              <button
-                className="analytics-period"
-                onClick={() => navigate("/super-admin/analytics")}
-              >
-                This year
-                <ArrowUpRight size={14} />
-              </button>
-            </div>
-
-            <div className="analytics-chart">
-              {hasUsageChartData ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={usageData}
-                    margin={{ top: 20, right: 12, left: 0, bottom: 0 }}
-                  >
-                    <defs>
-                      <linearGradient id="dashboardUserGrowthFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.32} />
-                        <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis
-                      dataKey="month"
-                      interval={0}
-                      tick={{ fill: "var(--muted)", fontSize: 10 }}
-                      tickLine={false}
-                      axisLine={{ stroke: "var(--line)" }}
-                      minTickGap={0}
-                    />
-                    <YAxis
-                      width={42}
-                      allowDecimals={false}
-                      domain={[0, "dataMax"]}
-                      tick={{ fill: "var(--muted)", fontSize: 10 }}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(value) => Number(value).toLocaleString("en-IN")}
-                    />
-                    <Tooltip
-                      labelFormatter={(month) => `${month} ${new Date().getFullYear()}`}
-                      formatter={(value) => [
-                        `${Number(value).toLocaleString("en-IN")} users`,
-                        isSampleAnalyticsData ? "Sample platform users" : "Platform users",
-                      ]}
-                      contentStyle={{
-                        border: "1px solid var(--line)",
-                        borderRadius: "10px",
-                        background: "var(--surface2)",
-                        color: "var(--ink)",
-                        fontSize: "11px",
-                      }}
-                      labelStyle={{ color: "var(--muted)" }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="value"
-                      stroke="var(--accent)"
-                      strokeWidth={2.5}
-                      fill="url(#dashboardUserGrowthFill)"
-                      dot={{ r: 3, fill: "var(--accent)", strokeWidth: 0 }}
-                      activeDot={{ r: 5, fill: "var(--accent)" }}
-                      isAnimationActive={false}
-                    >
-                      <LabelList
-                        dataKey="value"
-                        position="top"
-                        formatter={(value) => Number(value).toLocaleString("en-IN")}
-                        fill="var(--muted)"
-                        fontSize={9}
-                      />
-                    </Area>
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <p className="dash-empty-state">No usage data available yet</p>
-              )}
-            </div>
-
-            <div className="chart-footer">
-              <span>
-                <span className="chart-legend-dot" />
-                {isSampleAnalyticsData
-                  ? "Monthly user growth"
-                  : "Saved platform-user growth"}
-              </span>
-              {isSampleAnalyticsData && (
-                <span className="analytics-data-badge">Sample Analytics Data</span>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* RECENT ACTIVITIES */}
 
       {showSection("activities") && (
@@ -1026,155 +791,6 @@ export default function Dashboard() {
               );
             })}
           </div>
-        </section>
-      )}
-
-      {/* SECURITY */}
-
-      {showSection("security") && (
-        <section className="dash-section">
-          <SectionHeading
-            title="Security & Compliance"
-            action="View Security Logs"
-            onAction={() => navigate("/super-admin/security-audit-logs?tab=all", { state: { returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – Security", source: "Super Admin Dashboard", destination: "/super-admin/security-audit-logs", submodule: "All Audit Logs", filter: "All" } })}
-          />
-
-          <div className="dash-security-summary">
-            {securitySummaryCards.map((card) => {
-              const params = new URLSearchParams({ tab: card.tab });
-              if (card.filter === "failed") params.set("status", "Failed");
-              if (card.filter === "suspicious") params.set("search", "Suspicious");
-              if (card.filter === "active") params.set("severity", "High");
-              return (
-                <button
-                  type="button"
-                  key={card.label}
-                  className={`dash-security-summary-card ${card.tone}`}
-                  onClick={() => navigate(`/super-admin/security-audit-logs?${params}`, {
-                    state: {
-                      returnTo: "/super-admin/dashboard",
-                      returnLabel: `Dashboard – ${card.label}`,
-                      source: "Super Admin Dashboard",
-                      destination: "/super-admin/security-audit-logs",
-                      submodule: card.tab === "alerts" ? "Security Alerts" : card.tab === "login" ? "Login History" : "All Audit Logs",
-                      filter: card.label,
-                    },
-                  })}
-                >
-                  <span>{card.label}</span>
-                  <strong>{card.value}</strong>
-                  <ArrowUpRight size={15} />
-                </button>
-              );
-            })}
-          </div>
-          <div className="dash-security-table-panel">
-            <div className="dash-security-toolbar">
-              <div className="dash-security-search">
-                <Search size={16} />
-                <input
-                  value={securitySearch}
-                  onChange={(event) => setSecuritySearch(event.target.value)}
-                  placeholder="Search security records..."
-                  aria-label="Search security records"
-                />
-              </div>
-              <select value={securitySeverity} onChange={(event) => setSecuritySeverity(event.target.value)} aria-label="Filter security severity">
-                <option value="All">All Severity</option>
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-              </select>
-              <select value={securityType} onChange={(event) => setSecurityType(event.target.value)} aria-label="Filter activity type">
-                <option value="All">All Activity Types</option>
-                <option value="Login">Login</option>
-                <option value="Account">Account</option>
-                <option value="Admin">Admin</option>
-                <option value="Suspicious">Suspicious</option>
-              </select>
-              <select value={securityStatus} onChange={(event) => setSecurityStatus(event.target.value)} aria-label="Filter security status">
-                <option value="All">All Status</option>
-                <option value="Resolved">Resolved</option>
-                <option value="Open">Open</option>
-              </select>
-              {(securitySearch || securitySeverity !== "All" || securityType !== "All" || securityStatus !== "All") && (
-                <button
-                  type="button"
-                  className="dash-security-clear"
-                  onClick={() => {
-                    setSecuritySearch("");
-                    setSecuritySeverity("All");
-                    setSecurityType("All");
-                    setSecurityStatus("All");
-                  }}
-                >
-                  <X size={14} /> Clear
-                </button>
-              )}
-            </div>
-
-            <div className="dash-security-table-wrap">
-              <table className="dash-security-table">
-                <thead>
-                  <tr>
-                    <th>Date &amp; Time</th>
-                    <th>User</th>
-                    <th>Company</th>
-                    <th>Activity</th>
-                    <th>IP Address</th>
-                    <th>Severity</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {securityFilteredRecords.map((record) => (
-                    <tr key={record.id}>
-                      <td>{record.date}</td>
-                      <td>{record.user}</td>
-                      <td>{record.company}</td>
-                      <td>{record.activity}</td>
-                      <td>{record.ip}</td>
-                      <td><span className={`dash-severity ${record.severity.toLowerCase()}`}>{record.severity}</span></td>
-                      <td><span className={`dash-security-status ${record.status.toLowerCase()}`}>{record.status}</span></td>
-                      <td>
-                        <button type="button" className="dash-security-view" onClick={() => setSelectedSecurityRecord(record)} aria-label={`View details for ${record.activity}`}>
-                          <Eye size={15} /> View
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {!securityFilteredRecords.length && (
-                    <tr><td colSpan="8" className="dash-security-empty">No security event records are available.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <p className="dash-security-count">{securityFilteredRecords.length} matching records</p>
-          </div>
-
-          {selectedSecurityRecord && (
-            <div className="dash-security-modal-backdrop" role="presentation" onMouseDown={() => setSelectedSecurityRecord(null)}>
-              <div className="dash-security-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-                <div className="dash-security-modal-heading">
-                  <div>
-                    <span>SECURITY RECORD</span>
-                    <h3>{selectedSecurityRecord.activity}</h3>
-                  </div>
-                  <button type="button" onClick={() => setSelectedSecurityRecord(null)} aria-label="Close details"><X size={18} /></button>
-                </div>
-                <dl>
-                  <dt>Record</dt><dd>{selectedSecurityRecord.id}</dd>
-                  <dt>Date &amp; Time</dt><dd>{selectedSecurityRecord.date}</dd>
-                  <dt>User</dt><dd>{selectedSecurityRecord.user}</dd>
-                  <dt>Company</dt><dd>{selectedSecurityRecord.company}</dd>
-                  <dt>IP Address</dt><dd>{selectedSecurityRecord.ip}</dd>
-                  <dt>Severity</dt><dd>{selectedSecurityRecord.severity}</dd>
-                  <dt>Status</dt><dd>{selectedSecurityRecord.status}</dd>
-                </dl>
-              </div>
-            </div>
-          )}
         </section>
       )}
 

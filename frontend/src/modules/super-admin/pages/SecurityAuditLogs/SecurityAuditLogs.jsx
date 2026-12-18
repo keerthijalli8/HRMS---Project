@@ -13,7 +13,6 @@ import {
   Download,
   Eye,
   FileClock,
-  FilterX,
   KeyRound,
   LockKeyhole,
   LogIn,
@@ -28,176 +27,7 @@ import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const PAGE_SIZE = 6;
 
-const initialLogs = [
-  {
-    id: 1,
-    activity: "Admin Login",
-    user: "Admin One",
-    module: "Authentication",
-    category: "Login History",
-    action: "Login",
-    date: "23 Nov 2026, 09:30 AM",
-    timestamp: "2026-11-23T09:30:00",
-    ip: "192.168.1.10",
-    result: "Success",
-    severity: "Low",
-    details: "Administrator signed in successfully."
-  },
-  {
-    id: 2,
-    activity: "Subscription Plan Updated",
-    user: "Super Admin",
-    module: "Subscription Management",
-    category: "Administrative Activities",
-    action: "Update",
-    date: "22 Nov 2026, 03:15 PM",
-    timestamp: "2026-11-22T15:15:00",
-    ip: "192.168.1.11",
-    result: "Success",
-    severity: "Low",
-    details: "Subscription plan configuration was updated."
-  },
-  {
-    id: 3,
-    activity: "Failed Login Attempt",
-    user: "Unknown User",
-    module: "Authentication",
-    category: "Login History",
-    action: "Login",
-    date: "22 Nov 2026, 11:10 AM",
-    timestamp: "2026-11-22T11:10:00",
-    ip: "192.168.1.50",
-    result: "Failed",
-    severity: "High",
-    details: "A login attempt was rejected."
-  },
-  {
-    id: 4,
-    activity: "Organization Created",
-    user: "Super Admin",
-    module: "Organization Details",
-    category: "Administrative Activities",
-    action: "Create",
-    date: "21 Nov 2026, 02:20 PM",
-    timestamp: "2026-11-21T14:20:00",
-    ip: "192.168.1.11",
-    result: "Success",
-    severity: "Low",
-    details: "A new organization record was created."
-  },
-  {
-    id: 5,
-    activity: "User Role Updated",
-    user: "Super Admin",
-    module: "Platform Users",
-    category: "Role & Permission Changes",
-    action: "Update",
-    date: "21 Nov 2026, 11:45 AM",
-    timestamp: "2026-11-21T11:45:00",
-    ip: "192.168.1.11",
-    result: "Success",
-    severity: "Medium",
-    details: "A platform user's assigned role was changed."
-  },
-  {
-    id: 6,
-    activity: "Unauthorized Access Attempt",
-    user: "Unknown User",
-    module: "Platform Users",
-    category: "Security Alerts",
-    action: "Access Denied",
-    date: "20 Nov 2026, 04:10 PM",
-    timestamp: "2026-11-20T16:10:00",
-    ip: "192.168.1.51",
-    result: "Failed",
-    severity: "High",
-    details: "An attempt to access a restricted module was denied."
-  },
-  {
-    id: 7,
-    activity: "Tenant Suspended",
-    user: "Super Admin",
-    module: "Tenant Management",
-    category: "Administrative Activities",
-    action: "Suspend",
-    date: "20 Nov 2026, 12:30 PM",
-    timestamp: "2026-11-20T12:30:00",
-    ip: "192.168.1.11",
-    result: "Success",
-    severity: "Medium",
-    details: "A tenant was placed into suspended status."
-  },
-  {
-    id: 8,
-    activity: "Permission Configuration Changed",
-    user: "Admin One",
-    module: "Platform Users",
-    category: "Role & Permission Changes",
-    action: "Update",
-    date: "19 Nov 2026, 10:20 AM",
-    timestamp: "2026-11-19T10:20:00",
-    ip: "192.168.1.10",
-    result: "Success",
-    severity: "Medium",
-    details: "Role permissions were modified."
-  },
-  {
-    id: 9,
-    activity: "Admin Logout",
-    user: "Admin One",
-    module: "Authentication",
-    category: "Login History",
-    action: "Logout",
-    date: "19 Nov 2026, 06:00 PM",
-    timestamp: "2026-11-19T18:00:00",
-    ip: "192.168.1.10",
-    result: "Success",
-    severity: "Low",
-    details: "Administrator signed out."
-  },
-  {
-    id: 10,
-    activity: "Billing Record Updated",
-    user: "Super Admin",
-    module: "Billing",
-    category: "Administrative Activities",
-    action: "Update",
-    date: "18 Nov 2026, 02:40 PM",
-    timestamp: "2026-11-18T14:40:00",
-    ip: "192.168.1.11",
-    result: "Success",
-    severity: "Low",
-    details: "A billing record was updated."
-  },
-  {
-    id: 11,
-    activity: "Repeated Failed Login",
-    user: "Unknown User",
-    module: "Authentication",
-    category: "Security Alerts",
-    action: "Login",
-    date: "18 Nov 2026, 09:15 AM",
-    timestamp: "2026-11-18T09:15:00",
-    ip: "192.168.1.52",
-    result: "Failed",
-    severity: "High",
-    details: "Repeated failed login attempts were recorded."
-  },
-  {
-    id: 12,
-    activity: "Platform Module Updated",
-    user: "Admin One",
-    module: "Module Management",
-    category: "Administrative Activities",
-    action: "Update",
-    date: "17 Nov 2026, 03:35 PM",
-    timestamp: "2026-11-17T15:35:00",
-    ip: "192.168.1.10",
-    result: "Success",
-    severity: "Low",
-    details: "Platform module configuration was updated."
-  }
-];
+const initialLogs = [];
 
 const TABS = [
   { id: "overview", label: "Overview", icon: Activity },
@@ -223,33 +53,55 @@ const escapeCsv = (value) =>
 export default function SecurityAuditLogs() {
   const [searchParams] = useSearchParams();
   const [logs, setLogs] = useState(initialLogs);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
     const syncAuditLogs = () => {
       const token = getStoredToken();
-      if (!token || token.startsWith("hrms-test-only:")) return Promise.resolve();
+      if (!token || token.startsWith("hrms-test-only:")) {
+        setLoading(false);
+        setLogs([]);
+        return Promise.resolve();
+      }
+      setLoading(true);
       return apiClient
         .get("/v1/audit-logs")
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-          const mapped = res.data.map((r, idx) => ({
+          if (!active) return;
+          const records = Array.isArray(res?.data) ? res.data : res?.data?.data;
+          if (!Array.isArray(records)) throw new Error("Invalid audit log response.");
+          const mapped = records.map((r, idx) => ({
             id: r.id || idx + 1,
             activity: r.action || "System Activity",
             user: r.actor || r.actorId || "System",
+            actorId: r.actorId || "",
+            actorRole: r.actorRole || "SUPER_ADMIN",
             module: r.module || "General",
-            category: r.category === "Security" ? "Security Alerts" : "Administrative Activities",
+            category: r.category || "Administrative Activities",
             action: r.action,
-            date: new Date(r.createdAt || Date.now()).toLocaleString("en-IN"),
-            timestamp: r.createdAt || new Date().toISOString(),
-            ip: r.details?.ip || "127.0.0.1",
-            result: r.status || "Success",
-            severity: "Low",
+            date: r.createdAt ? new Date(r.createdAt).toLocaleString("en-IN") : "Not available",
+            timestamp: r.createdAt || "",
+            ip: r.details?.ip || r.details?.ipAddress || "Not available",
+            result: r.status || r.details?.outcome || "Success",
+            severity: r.details?.severity || "Low",
             details: r.summary || r.description || "",
+            requestId: r.requestId || r.details?.requestId || "Not available",
+            changedInformation: r.details?.changedFields || r.details?.changedInformation || "Not available",
+            rawDetails: r.details || {},
           }));
-          setLogs((prev) => [...mapped, ...prev.filter((p) => typeof p.id === "number")]);
+          setLogs(mapped);
+          setLoadError("");
         })
-        .catch(() => {});
+        .catch((error) => {
+          if (!active) return;
+          setLogs([]);
+          setLoadError(error?.message || "Unable to load Super Admin audit events.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
     };
 
     syncAuditLogs();
@@ -261,29 +113,45 @@ export default function SecurityAuditLogs() {
   }, []);
   const requestedTab = searchParams.get("tab");
   const validTabs = TABS.map((tab) => tab.id);
-  const initialTab = validTabs.includes(requestedTab) ? requestedTab : "overview";
+  const initialTab = "all";
   const [activeTab, setActiveTab] = useState(initialTab);
   const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [filter, setFilter] = useState(["Success", "Failed"].includes(searchParams.get("status")) ? searchParams.get("status") : "All");
-  const [severityFilter, setSeverityFilter] = useState(["Low", "Medium", "High"].includes(searchParams.get("severity")) ? searchParams.get("severity") : "All");
+  const [filter, setFilter] = useState(["Success", "Failed", "Warning", "Critical"].includes(searchParams.get("status")) ? searchParams.get("status") : "All");
+  const [severityFilter, setSeverityFilter] = useState(["Low", "Medium", "High", "Critical"].includes(searchParams.get("severity")) ? searchParams.get("severity") : "All");
   const [moduleFilter, setModuleFilter] = useState("All");
+  const [categoryFilter, setCategoryFilter] = useState("All");
   const [dateFilter, setDateFilter] = useState("");
+  const [dateToFilter, setDateToFilter] = useState("");
+  const [actorFilter, setActorFilter] = useState("All");
   const [page, setPage] = useState(1);
   const [selectedLog, setSelectedLog] = useState(null);
 
   useEffect(() => {
     const nextTab = searchParams.get("tab");
-    setActiveTab(validTabs.includes(nextTab) ? nextTab : "overview");
+    setActiveTab("all");
     setSearch(searchParams.get("search") || "");
-    setFilter(["Success", "Failed"].includes(searchParams.get("status")) ? searchParams.get("status") : "All");
-    setSeverityFilter(["Low", "Medium", "High"].includes(searchParams.get("severity")) ? searchParams.get("severity") : "All");
+    setFilter(["Success", "Failed", "Warning", "Critical"].includes(searchParams.get("status")) ? searchParams.get("status") : "All");
+    setSeverityFilter(["Low", "Medium", "High", "Critical"].includes(searchParams.get("severity")) ? searchParams.get("severity") : "All");
     setModuleFilter("All");
+    setCategoryFilter("All");
     setDateFilter("");
+    setDateToFilter("");
+    setActorFilter("All");
     setPage(1);
   }, [searchParams]);
 
   const modules = useMemo(
     () => [...new Set(logs.map((log) => log.module))].sort(),
+    [logs]
+  );
+  const categories = useMemo(
+    () => [...new Set(logs.map((log) => log.category).filter(Boolean))].sort(),
+    [logs]
+  );
+  const actors = useMemo(
+    () => [...new Map(logs.map((log) => [log.actorId, log.user])).entries()]
+      .filter(([id]) => id)
+      .sort((a, b) => a[1].localeCompare(b[1])),
     [logs]
   );
 
@@ -292,20 +160,6 @@ export default function SecurityAuditLogs() {
       [...logs].sort(
         (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
       ),
-    [logs]
-  );
-
-  const stats = useMemo(
-    () => ({
-      total: logs.length,
-      success: logs.filter((log) => log.result === "Success").length,
-      failed: logs.filter((log) => log.result === "Failed").length,
-      alerts: logs.filter((log) => log.severity === "High").length,
-      logins: logs.filter((log) => log.category === "Login History").length,
-      changes: logs.filter(
-        (log) => log.category === "Role & Permission Changes"
-      ).length
-    }),
     [logs]
   );
 
@@ -336,10 +190,25 @@ export default function SecurityAuditLogs() {
         (filter === "All" || log.result === filter) &&
         (severityFilter === "All" || log.severity === severityFilter) &&
         (moduleFilter === "All" || log.module === moduleFilter) &&
-        (!dateFilter || log.timestamp.slice(0, 10) === dateFilter)
+        (categoryFilter === "All" || log.category === categoryFilter) &&
+        (!dateFilter || log.timestamp.slice(0, 10) >= dateFilter) &&
+        (!dateToFilter || log.timestamp.slice(0, 10) <= dateToFilter) &&
+        (actorFilter === "All" || log.actorId === actorFilter)
       );
     });
-  }, [sortedLogs, activeTab, search, filter, severityFilter, moduleFilter, dateFilter]);
+  }, [sortedLogs, activeTab, search, filter, severityFilter, moduleFilter, categoryFilter, dateFilter, dateToFilter, actorFilter]);
+
+  const stats = useMemo(
+    () => ({
+      total: filtered.length,
+      success: filtered.filter((log) => log.result === "Success").length,
+      failed: filtered.filter((log) => log.result === "Failed").length,
+      alerts: filtered.filter((log) => log.severity === "Critical").length,
+      logins: filtered.filter((log) => log.category === "Login History").length,
+      changes: filtered.filter((log) => log.category === "Role & Permission Changes").length
+    }),
+    [filtered]
+  );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -352,7 +221,10 @@ export default function SecurityAuditLogs() {
     setFilter("All");
     setSeverityFilter("All");
     setModuleFilter("All");
+    setCategoryFilter("All");
     setDateFilter("");
+    setDateToFilter("");
+    setActorFilter("All");
     setPage(1);
   };
 
@@ -362,7 +234,10 @@ export default function SecurityAuditLogs() {
     setFilter("All");
     setSeverityFilter(severity);
     setModuleFilter("All");
+    setCategoryFilter("All");
     setDateFilter("");
+    setDateToFilter("");
+    setActorFilter("All");
     setPage(1);
   };
 
@@ -371,7 +246,10 @@ export default function SecurityAuditLogs() {
     setFilter("All");
     setSeverityFilter("All");
     setModuleFilter("All");
+    setCategoryFilter("All");
     setDateFilter("");
+    setDateToFilter("");
+    setActorFilter("All");
     setPage(1);
   };
 
@@ -381,36 +259,33 @@ export default function SecurityAuditLogs() {
     setFilter(kind === "success" ? "Success" : kind === "failed" ? "Failed" : "All");
     setSeverityFilter(kind === "high" ? "High" : "All");
     setModuleFilter("All");
+    setCategoryFilter("All");
     setDateFilter("");
+    setDateToFilter("");
+    setActorFilter("All");
     setPage(1);
   };
 
   const exportLogs = () => {
     const headers = [
-      "Log ID",
-      "Activity",
-      "User",
-      "Module",
-      "Category",
+      "Timestamp",
+      "Super Admin",
       "Action",
-      "Date & Time",
+      "Module",
       "IP Address",
       "Result",
-      "Severity",
+      "Category",
       "Details"
     ];
 
     const rows = filtered.map((log) => [
-      getLogId(log.id),
-      log.activity,
-      log.user,
-      log.module,
-      log.category,
-      log.action,
       log.date,
+      log.user,
+      log.activity,
+      log.module,
       log.ip,
       log.result,
-      log.severity,
+      log.category,
       log.details
     ]);
 
@@ -422,7 +297,7 @@ export default function SecurityAuditLogs() {
   };
 
   const renderTable = () => (
-    <section className="sal-panel">
+    <section className="sal-panel sal-table-panel">
       <div className="sal-panel-heading">
         <div>
           <h2>
@@ -458,36 +333,28 @@ export default function SecurityAuditLogs() {
           <option value="All">All Results</option>
           <option value="Success">Success</option>
           <option value="Failed">Failed</option>
+          <option value="Warning">Warning</option>
+          <option value="Critical">Critical</option>
+        </select>
+
+        <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => {
+          setCategoryFilter(event.target.value);
+          setPage(1);
+        }}>
+          <option value="All">All Event Categories</option>
+          {categories.map((category) => <option key={category} value={category}>{category}</option>)}
         </select>
 
         <select
-          aria-label="Filter by severity"
-          value={severityFilter}
+          aria-label="Filter by Super Admin"
+          value={actorFilter}
           onChange={(event) => {
-            setSeverityFilter(event.target.value);
+            setActorFilter(event.target.value);
             setPage(1);
           }}
         >
-          <option value="All">All Severities</option>
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
-        </select>
-
-        <select
-          aria-label="Filter by module"
-          value={moduleFilter}
-          onChange={(event) => {
-            setModuleFilter(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="All">All Modules</option>
-          {modules.map((module) => (
-            <option key={module} value={module}>
-              {module}
-            </option>
-          ))}
+          <option value="All">All Super Admins</option>
+          {actors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
 
         <input
@@ -501,13 +368,19 @@ export default function SecurityAuditLogs() {
           }}
         />
 
-        <button
-          type="button"
-          className="sal-clear"
-          onClick={clearFilters}
-        >
-          <FilterX size={16} />
-          Clear
+        <input
+          className="sal-date"
+          aria-label="Filter by end date"
+          type="date"
+          value={dateToFilter}
+          onChange={(event) => {
+            setDateToFilter(event.target.value);
+            setPage(1);
+          }}
+        />
+
+        <button type="button" className="sal-export" onClick={exportLogs}>
+          <Download size={17} /> Export CSV
         </button>
       </div>
 
@@ -515,29 +388,30 @@ export default function SecurityAuditLogs() {
         <table className="sal-table">
           <thead>
             <tr>
-              <th>Log ID</th>
-              <th>Activity</th>
-              <th>Performed By</th>
+              <th>Timestamp</th>
+              <th>Super Admin</th>
+              <th>Action</th>
               <th>Module</th>
-              <th>Date & Time</th>
               <th>IP Address</th>
               <th>Result</th>
-              <th>Details</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {visibleLogs.map((log) => (
-              <tr key={log.id}>
-                <td className="sal-id">{getLogId(log.id)}</td>
+            {loading ? (
+              <tr><td colSpan={7} className="sal-empty">Loading Super Admin audit events…</td></tr>
+            ) : visibleLogs.map((log) => (
+              <tr
+                key={log.id}
+                className="sal-clickable-row"
+                onClick={() => setSelectedLog(log)}
+              >
                 <td>
-                  <div className="sal-activity">
-                    <strong>{log.activity}</strong>
-                    <small>{log.action}</small>
-                  </div>
+                  <time dateTime={log.timestamp}>{log.date}</time>
                 </td>
                 <td>{log.user}</td>
+                <td><div className="sal-activity"><strong>{log.activity}</strong><small>{log.category}</small></div></td>
                 <td>{log.module}</td>
-                <td>{log.date}</td>
                 <td>{log.ip}</td>
                 <td>
                   <span className={`sal-result ${log.result.toLowerCase()}`}>
@@ -548,7 +422,10 @@ export default function SecurityAuditLogs() {
                   <button
                     type="button"
                     className="sal-view"
-                    onClick={() => setSelectedLog(log)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSelectedLog(log);
+                    }}
                     title="View event details"
                   >
                     <Eye size={17} />
@@ -557,9 +434,9 @@ export default function SecurityAuditLogs() {
               </tr>
             ))}
 
-            {visibleLogs.length === 0 && (
+            {!loading && visibleLogs.length === 0 && (
               <tr>
-                <td colSpan={8} className="sal-empty">
+                <td colSpan={7} className="sal-empty">
                   No audit events found.
                 </td>
               </tr>
@@ -603,48 +480,26 @@ export default function SecurityAuditLogs() {
       <div className="sal-header">
         <div>
           <p>
-            Review platform-level administrative activities and security events.
+            Platform-level security events and Super Admin activity only.
           </p>
         </div>
-
-        <button
-          type="button"
-          className="sal-export"
-          onClick={exportLogs}
-        >
-          <Download size={17} />
-          Export Logs
-        </button>
       </div>
 
-      {/* Navigation tabs placed above KPI cards */}
-      <div className="sal-tabs">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`sal-tab sa-pill-kpi ${activeTab === id ? "active" : ""}`}
-            onClick={() => changeTab(id)}
-          >
-            <Icon size={16} />
-            {label}
-          </button>
-        ))}
-      </div>
+      {loadError && <div className="sal-error" role="alert">Unable to load Super Admin audit events. Please try again later.</div>}
 
       <div className="sal-stats">
         <button type="button" className="sal-stat" onClick={() => applyStatFilter("all")}>
           <div className="sal-stat-top">
-            <span>Total Events</span>
+            <span>Total Super Admin Events</span>
             <Activity size={19} />
           </div>
           <strong>{stats.total}</strong>
-          <small>Recorded activities</small>
+            <small>Authorized platform events</small>
         </button>
 
         <button type="button" className="sal-stat" onClick={() => applyStatFilter("success")}>
           <div className="sal-stat-top">
-            <span>Successful Events</span>
+            <span>Successful Actions</span>
             <CheckCircle2 size={19} />
           </div>
           <strong>{stats.success}</strong>
@@ -653,7 +508,7 @@ export default function SecurityAuditLogs() {
 
         <button type="button" className="sal-stat" onClick={() => applyStatFilter("failed")}>
           <div className="sal-stat-top">
-            <span>Failed Events</span>
+            <span>Failed Actions</span>
             <XCircle size={19} />
           </div>
           <strong>{stats.failed}</strong>
@@ -662,7 +517,7 @@ export default function SecurityAuditLogs() {
 
         <button type="button" className="sal-stat" onClick={() => applyStatFilter("high")}>
           <div className="sal-stat-top">
-            <span>High Severity</span>
+            <span>Critical Alerts</span>
             <AlertTriangle size={19} />
           </div>
           <strong>{stats.alerts}</strong>
@@ -832,24 +687,32 @@ export default function SecurityAuditLogs() {
 
             <div className="sal-detail-grid">
               {[
-                ["Activity", selectedLog.activity],
+                ["Event name", selectedLog.activity],
                 ["Performed By", selectedLog.user],
+                ["Role", selectedLog.actorRole],
                 ["Module", selectedLog.module],
                 ["Category", selectedLog.category],
                 ["Action", selectedLog.action],
                 ["Date & Time", selectedLog.date],
                 ["IP Address", selectedLog.ip],
+                ["Request ID", selectedLog.requestId],
                 ["Result", selectedLog.result],
-                ["Severity", selectedLog.severity]
+                ["Severity", selectedLog.severity],
+                ["Previous Values", selectedLog.rawDetails?.oldValues || selectedLog.rawDetails?.oldValue || "Not available"],
+                ["New Values", selectedLog.rawDetails?.newValues || selectedLog.rawDetails?.newValue || "Not available"]
               ].map(([label, value]) => (
                 <div key={label}>
                   <span>{label}</span>
-                  <strong>{value}</strong>
+                  <strong>{typeof value === "string" ? value : JSON.stringify(value)}</strong>
                 </div>
               ))}
             </div>
 
             <div className="sal-detail-description">
+              <span>Changed Information</span>
+              <p>{typeof selectedLog.changedInformation === "string"
+                ? selectedLog.changedInformation
+                : JSON.stringify(selectedLog.changedInformation)}</p>
               <span>Description</span>
               <p>{selectedLog.details}</p>
             </div>

@@ -76,7 +76,7 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
             {"code": "EMPLOYEE_NOT_FOUND"},
         )
     organization, tenant = resolve_employee_tenant_context(db, employee)
-    ensure_tenant_access(employee.role, organization, tenant)
+    ensure_tenant_access(employee.role, organization, tenant, db)
 
     access = get_employee_access_status(db, user.employee_id)
     if not access["canLogin"]:

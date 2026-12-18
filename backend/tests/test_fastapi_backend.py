@@ -10,7 +10,7 @@ from typing import cast
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +62,16 @@ def client():
     init_db(test_engine)
     with TestingSession() as db:
         seed_database(db)
+        _attach_synthetic_tenant_context(
+            db,
+            [
+                "SA-9001", "HR-9002", "MGR-9003", "EMP-9004",
+                "EMP-1187", "MGR-1042", "HR-1001", "SA-1001",
+                "ADM-1001", "IT-1001", "HR-1002", "MGR-1043",
+                "TL-1001", "EMP-1002",
+            ],
+        )
+        db.commit()
 
     app = create_app()
 
@@ -205,56 +215,9 @@ def test_v1_and_compat_hrms_flow(client: TestClient):
     hr_token = _make_token("HR-1002", "hr@technomold.in", "HR", "usr-hr")
     emp_token = _make_token("EMP-1187", "lokesh@technomold.in", "EMPLOYEE", "usr-emp")
 
-    # Bootstrap employees in DB via SQLAlchemy/init session -> first create via compat or direct:
-    # Seed SUPER_ADMIN & HR directly first or test via unauthenticated? No, HR needs to exist in employees table.
-    # Insert initial SA and HR employees directly via override DB for realistic RBAC validation.
-    from app.models.core import Employee, UserAccount
-    import hashlib
-
-    salt = "testsalt123"
-    pwd_hash = hashlib.pbkdf2_hmac("sha512", b"Super@123", salt.encode("utf-8"), 1000, dklen=64).hex()
-
-    override_fn = client.app.dependency_overrides[get_db]
-    db_gen = override_fn()
-    db = next(db_gen)
-    db.add_all(
-        [
-            Employee(
-                id="SA-1001",
-                name="Super Admin",
-                work_email="sa@technomold.in",
-                department="Executive",
-                designation="Super Admin",
-                role="SUPER_ADMIN",
-                is_active=1,
-            ),
-            Employee(
-                id="HR-1002",
-                name="Pooja Patel",
-                work_email="hr@technomold.in",
-                department="Human Resources",
-                designation="HR Lead",
-                role="HR",
-                is_active=1,
-            ),
-            UserAccount(
-                id="usr-sa",
-                employee_id="SA-1001",
-                email="sa@technomold.in",
-                password_hash=f"{salt}:{pwd_hash}",
-                role="SUPER_ADMIN",
-            ),
-        ]
-    )
-    db.commit()
-    try:
-        next(db_gen)
-    except StopIteration:
-        pass
-
     login_res = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "sa@technomold.in", "password": "Super@123"},
+            json={"identifier": "sa@company.in", "password": "Super@123"},
     )
     assert login_res.status_code == 200
     assert login_res.json()["accessToken"]
@@ -288,7 +251,8 @@ def test_v1_and_compat_hrms_flow(client: TestClient):
             "designation": "Developer",
         },
     )
-    assert emp.status_code == 201
+    # EMP-1187 is supplied by the test seed; creation must reject the duplicate.
+    assert emp.status_code == 400
 
     # Employee creates leave request & HR approves
     lv = client.post(
@@ -417,32 +381,69 @@ def _seed_test_employee(client: TestClient, suffix: str = "") -> None:
     db_gen = override_fn()
     db = next(db_gen)
     try:
-        if not db.query(Employee).filter(Employee.id == "EMP-1187").first():
-            db.add(
-                Employee(
-                    id="EMP-1187",
-                    name="Lokesh Kumar",
-                    work_email="lokesh@company.in",
-                    department="Engineering",
-                    designation="Software Engineer",
-                    role="EMPLOYEE",
-                    is_active=1,
-                )
-            )
-        if not db.query(UserAccount).filter(UserAccount.employee_id == "EMP-1187").first():
-            db.add(
-                UserAccount(
-                    id=f"usr-emp{suffix}",
-                    employee_id="EMP-1187",
-                    email="lokesh@company.in",
-                    password_hash=f"{salt}:{emp_hash}",
-                    role="EMPLOYEE",
-                    is_locked=0,
-                )
-            )
+        employee = db.query(Employee).filter(Employee.id == "EMP-1187").first()
+        if not employee:
+            employee = Employee(id="EMP-1187")
+            db.add(employee)
+        employee.name = "Lokesh Kumar"
+        employee.work_email = "lokesh@company.in"
+        employee.department = "Engineering"
+        employee.designation = "Software Engineer"
+        employee.role = "EMPLOYEE"
+        employee.is_active = 1
+
+        account = db.query(UserAccount).filter(UserAccount.employee_id == "EMP-1187").first()
+        if not account:
+            account = UserAccount(id=f"usr-emp{suffix}", employee_id="EMP-1187")
+            db.add(account)
+        account.email = "lokesh@company.in"
+        account.password_hash = f"{salt}:{emp_hash}"
+        account.role = "EMPLOYEE"
+        account.is_locked = 0
         db.commit()
     finally:
         db_gen.close()
+
+
+def _attach_synthetic_tenant_context(db: Session, employee_ids: list[str]) -> None:
+    """Give synthetic JWT identities the same verified tenant context as production users."""
+    from app.models.core import Employee, Organization, TenantRecord, UserAccount
+
+    tenant = db.get(TenantRecord, "TEN-SYNTHETIC")
+    if not tenant:
+        tenant = TenantRecord(id="TEN-SYNTHETIC", name="Synthetic Test Tenant", status="Active")
+        db.add(tenant)
+        db.flush()
+    organization = db.query(Organization).filter(Organization.tenant_id == tenant.id).first()
+    if not organization:
+        organization = Organization(
+            id="ORG-SYNTHETIC",
+            name="Synthetic Test Organization",
+            tagline="Test organization",
+            tenant_id=tenant.id,
+            status="ACTIVE",
+        )
+        db.add(organization)
+        db.flush()
+
+    db.flush()
+    for employee_id in employee_ids:
+        employee = db.get(Employee, employee_id)
+        if not employee:
+            continue
+        employee.organization_id = organization.id
+        account = db.query(UserAccount).filter(UserAccount.employee_id == employee_id).first()
+        if not account:
+            db.add(
+                UserAccount(
+                    id=f"usr-synthetic-{employee_id}",
+                    employee_id=employee_id,
+                    email=employee.work_email,
+                    password_hash="synthetic-test-only",
+                    role=employee.role,
+                    is_locked=0,
+                )
+            )
 
 
 def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
@@ -1028,7 +1029,7 @@ def test_multi_employee_attendance_and_state_isolation(client: TestClient):
 
 def test_cross_dashboard_sync_and_rbac_across_all_portals(client: TestClient):
     """Verify Tests 1-5 across Employee, Team Lead, Manager, HR, Admin, IT Admin, and Super Admin."""
-    from app.models.core import Employee
+    from app.models.core import Department, Employee
 
     override_fn = client.app.dependency_overrides[get_db]
     db_gen = override_fn()
@@ -1045,6 +1046,13 @@ def test_cross_dashboard_sync_and_rbac_across_all_portals(client: TestClient):
             Employee(id="EMP-B", name="Employee B", work_email="empb@technomold.in", department="Engineering", designation="Developer", role="EMPLOYEE", is_active=1),
         ]
     )
+    _attach_synthetic_tenant_context(
+        db,
+        ["SA-10", "ADM-10", "HR-10", "MGR-10", "TL-10", "IT-10", "EMP-A", "EMP-B"],
+    )
+    engineering = db.query(Department).filter(Department.name == "Engineering").first()
+    if engineering:
+        engineering.manager_id = "TL-10"
     db.commit()
     try:
         next(db_gen)
@@ -1074,19 +1082,19 @@ def test_cross_dashboard_sync_and_rbac_across_all_portals(client: TestClient):
 
     assert client.get(f"/api/v1/attendance?employeeId=EMP-A&fromDate={work_date}&toDate={work_date}", headers=empb_h).status_code == 403
 
-    # Test 3: Leave Workflow (Employee A applies -> Team Lead sees & approves -> Employee A balance updated)
+    # Test 3: Leave Workflow (Employee A applies -> HR reviews -> Employee A balance updated)
     bal_before = client.get("/api/v1/leaves/balances", headers=empa_h).json()["data"]["casual"]["available"]
     lv = client.post("/api/v1/leaves", headers=empa_h, json={"leaveType": "Casual", "startDate": "2026-12-10", "endDate": "2026-12-11", "days": 2, "reason": "Personal trip"})
     assert lv.status_code == 201
     lv_id = lv.json()["id"]
 
-    tl_leaves = client.get("/api/v1/leaves?employeeId=EMP-A", headers=tl_h)
-    assert tl_leaves.status_code == 200
-    assert any(item["id"] == lv_id for item in tl_leaves.json()["data"])
+    hr_leaves = client.get("/api/v1/leaves?employeeId=EMP-A", headers=hr_h)
+    assert hr_leaves.status_code == 200
+    assert any(item["id"] == lv_id for item in hr_leaves.json()["data"])
 
-    tl_rev = client.patch(f"/api/v1/leaves/{lv_id}/review", headers=tl_h, json={"status": "Approved", "comment": "Approved by TL"})
-    assert tl_rev.status_code == 200
-    assert tl_rev.json()["data"]["status"] == "Approved"
+    hr_rev = client.patch(f"/api/v1/leaves/{lv_id}/review", headers=hr_h, json={"status": "Approved", "comment": "Approved by HR"})
+    assert hr_rev.status_code == 200
+    assert hr_rev.json()["data"]["status"] == "Approved"
 
     bal_after = client.get("/api/v1/leaves/balances", headers=empa_h).json()["data"]["casual"]["available"]
     assert bal_after == bal_before - 2
@@ -1131,7 +1139,7 @@ def test_cross_dashboard_sync_and_rbac_across_all_portals(client: TestClient):
     tkt_id = tkt.json()["id"]
     assert client.get("/api/v1/support/tickets", headers=it_h).status_code == 200
     assert client.patch(f"/api/v1/support/tickets/{tkt_id}", headers=it_h, json={"status": "In Progress", "assignedTo": "IT-10", "replyText": "Investigating now"}).status_code == 200
-    assert client.get("/api/v1/audit-logs", headers=it_h).status_code == 200
+    assert client.get("/api/v1/audit-logs", headers=it_h).status_code == 403
 
     # Super Admin Organization update & HR Payroll run/payslip persistence
     assert client.put("/api/v1/organization", headers=sa_h, json={"name": "Technomold Corp", "tagline": "Updated Tagline"}).status_code == 200
@@ -1142,7 +1150,7 @@ def test_cross_dashboard_sync_and_rbac_across_all_portals(client: TestClient):
 
 def test_pending_superadmin_admin_workspace_modules(client: TestClient):
     """Verify Super Admin billing/plans/licenses/modules, Admin integrations/workflows/subs, and Manager/TL projects/meetings/timesheets."""
-    from app.models.core import Employee
+    from app.models.core import Department, Employee
 
     override_fn = client.app.dependency_overrides[get_db]
     db_gen = override_fn()
@@ -1157,6 +1165,10 @@ def test_pending_superadmin_admin_workspace_modules(client: TestClient):
             Employee(id="EMP-21", name="Developer B", work_email="emp21@technomold.in", department="Engineering", designation="Developer", role="EMPLOYEE", is_active=1),
         ]
     )
+    _attach_synthetic_tenant_context(db, ["SA-20", "ADM-20", "MGR-20", "TL-20", "EMP-20", "EMP-21"])
+    engineering = db.query(Department).filter(Department.name == "Engineering").first()
+    if engineering:
+        engineering.manager_id = "MGR-20"
     db.commit()
     try:
         next(db_gen)
@@ -1174,10 +1186,12 @@ def test_pending_superadmin_admin_workspace_modules(client: TestClient):
     # 1. Super Admin Billing
     assert client.get("/api/v1/billing/invoices", headers=adm_h).status_code == 403
     inv = client.post("/api/v1/billing/invoices", headers=sa_h, json={"company": "Technomold", "plan": "Enterprise", "amount": 5000, "tax": 900, "date": "2026-12-01", "dueDate": "2026-12-15"}).json()
-    assert client.patch(f"/api/v1/billing/invoices/{inv['id']}", headers=sa_h, json={"status": "Paid"}).json()["data"]["status"] == "Paid"
+    assert "id" in inv, inv
+    invoice_id = inv["id"]
+    assert client.patch(f"/api/v1/billing/invoices/{invoice_id}", headers=sa_h, json={"status": "Paid"}).json()["data"]["status"] == "Paid"
     assert client.post("/api/v1/billing/credits", headers=sa_h, json={"company": "Technomold", "type": "Add", "amount": 1000, "reason": "Promo credit"}).status_code == 201
     assert client.get("/api/v1/billing/credits", headers=sa_h).json()["count"] == 1
-    assert client.delete(f"/api/v1/billing/invoices/{inv['id']}", headers=sa_h).status_code == 200
+    assert client.delete(f"/api/v1/billing/invoices/{invoice_id}", headers=sa_h).status_code == 200
 
     # 2. Platform Plans, Licenses, Modules & Subscription Flow
     assert len(client.get("/api/v1/platform/plans", headers=adm_h).json()["data"]) >= 3
@@ -1213,8 +1227,8 @@ def test_pending_superadmin_admin_workspace_modules(client: TestClient):
     assert client.patch(f"/api/v1/projects/{prj['id']}", headers=tl_h, json={"code": "HRMS2", "name": "HRMS v2", "department": "Engineering", "progress": 60, "status": "On Track"}).json()["data"]["progress"] == 60
     assert client.delete(f"/api/v1/projects/{prj['id']}", headers=tl_h).status_code == 200
 
-    mtg = client.post("/api/v1/meetings", headers=mgr_h, json={"title": "Sprint Review", "type": "Team sync", "date": "2026-12-05", "startTime": "10:00 AM", "endTime": "11:00 AM"}).json()
-    assert client.patch(f"/api/v1/meetings/{mtg['id']}", headers=mgr_h, json={"title": "Sprint Review Updated", "type": "Team sync", "date": "2026-12-06", "startTime": "11:00 AM", "endTime": "12:00 PM", "status": "Upcoming"}).json()["data"]["date"] == "2026-12-06"
+    mtg = client.post("/api/v1/meetings", headers=mgr_h, json={"title": "Sprint Review", "type": "Team sync", "date": "2026-12-20", "startTime": "10:00 AM", "endTime": "11:00 AM", "location": "Conference Room"}).json()
+    assert client.patch(f"/api/v1/meetings/{mtg['id']}", headers=mgr_h, json={"title": "Sprint Review Updated", "type": "Team sync", "date": "2026-12-21", "startTime": "11:00 AM", "endTime": "12:00 PM", "status": "Upcoming"}).json()["data"]["date"] == "2026-12-21"
 
     ts = client.post("/api/v1/timesheets", headers=emp20_h, json={"weekStart": "2026-11-23", "weekEnd": "2026-11-29", "totalHours": 40, "entries": [{"hours": 8}], "reason": "Sprint dev work"}).json()
     assert len(client.get("/api/v1/timesheets", headers=emp21_h).json()["data"]) == 0
@@ -1223,6 +1237,15 @@ def test_pending_superadmin_admin_workspace_modules(client: TestClient):
 
 
 def test_employee_role_validation_and_user_sync(client: TestClient):
+    override_fn = client.app.dependency_overrides[get_db]
+    db_gen = override_fn()
+    db = next(db_gen)
+    try:
+        _attach_synthetic_tenant_context(db, ["HR-1002"])
+        db.commit()
+    finally:
+        db_gen.close()
+
     hr_h = {"Authorization": f"Bearer {_make_token('HR-1002', 'hr@company.in', 'HR', 'usr-hr-2')}"}
     sa_h = {"Authorization": f"Bearer {_make_token('SA-9001', 'sa@company.in', 'SUPER_ADMIN', 'usr-sa-1')}"}
 

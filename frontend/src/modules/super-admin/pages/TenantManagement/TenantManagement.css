@@ -525,6 +525,11 @@
   background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
+.mod-superadmin .tenant-status.pending-activation {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
 .mod-superadmin .tenant-status.rejected {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) 14%, transparent);
@@ -789,6 +794,74 @@
 
 .mod-superadmin .tenant-form-grid input::placeholder {
   color: var(--muted);
+}
+
+.mod-superadmin .tenant-password-field {
+  min-width: 0;
+}
+
+.mod-superadmin .tenant-password-control {
+  position: relative;
+  display: block;
+}
+
+.mod-superadmin .tenant-password-control input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.mod-superadmin .tenant-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.mod-superadmin .tenant-password-toggle:hover {
+  color: var(--ink);
+}
+
+.mod-superadmin .tenant-password-strength {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mod-superadmin .tenant-password-strength.weak {
+  color: var(--danger, #ff7884);
+}
+
+.mod-superadmin .tenant-password-strength.medium {
+  color: var(--warn);
+}
+
+.mod-superadmin .tenant-password-strength.strong {
+  color: var(--good);
+}
+
+.mod-superadmin .tenant-form-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.mod-superadmin .tenant-form-section-heading {
+  margin: 8px 0 -2px;
+  color: var(--text, #e8f4ff);
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
 .mod-superadmin .tenant-form-full {
@@ -1194,6 +1267,7 @@
 .mod-superadmin .tenant-license-status.inactive,
 .mod-superadmin .tenant-license-status.expired,
 .mod-superadmin .tenant-license-status.suspended,
+.mod-superadmin .tenant-license-status.terminated,
 .mod-superadmin .tenant-license-status.revoked {
   color: var(--bad);
   background: rgba(253, 164, 175, 0.1);
@@ -1461,6 +1535,31 @@
   cursor: not-allowed;
   transform: none;
 }
+
+.tenant-branches-layout { display: grid; grid-template-columns: minmax(250px, .32fr) minmax(0, .68fr); gap: 18px; align-items: start; }
+.tenant-branch-companies, .tenant-branch-details { border: 1px solid rgba(168,205,221,.18); border-radius: 18px; background: rgba(18,38,52,.58); box-shadow: 0 18px 44px rgba(0,0,0,.12); }
+.tenant-branch-companies { overflow: hidden; }
+.tenant-branch-panel-heading, .tenant-branch-company-header { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 20px; }
+.tenant-branch-panel-heading span, .tenant-branch-company-header span { color: var(--muted); font-size: 10px; letter-spacing: .14em; font-weight: 700; }
+.tenant-branch-panel-heading h2, .tenant-branch-company-header h2 { margin: 5px 0 0; color: var(--ink); font-size: 21px; }
+.tenant-branch-company-header p { margin: 5px 0 0; color: var(--muted); }
+.tenant-branch-panel-heading > strong { color: #88e8d3; font-size: 22px; }
+.tenant-branch-search { display: flex; gap: 8px; align-items: center; margin: 0 16px 12px; padding: 10px 12px; border: 1px solid rgba(168,205,221,.18); border-radius: 10px; color: var(--muted); }
+.tenant-branch-search input { width: 100%; border: 0; outline: 0; background: transparent; color: inherit; }
+.tenant-branch-company-list { max-height: 590px; overflow: auto; padding: 0 10px 10px; }
+.tenant-branch-company { width: 100%; display: flex; gap: 11px; align-items: flex-start; padding: 13px 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.tenant-branch-company:hover, .tenant-branch-company.selected { border-color: rgba(116,231,211,.35); background: rgba(71,139,151,.16); }
+.tenant-branch-company-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: #88e8d3; background: rgba(77,188,181,.15); }
+.tenant-branch-company-copy { display: grid; gap: 3px; min-width: 0; }.tenant-branch-company-copy strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.tenant-branch-company-copy small, .tenant-branch-company-copy > span { color: var(--muted); font-size: 12px; }
+.tenant-branch-status-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #d5a854; }.tenant-branch-status-dot.active { background: #67dfad; }.tenant-branch-status-dot.suspended, .tenant-branch-status-dot.inactive { background: #e47b8a; }
+.tenant-branch-empty { padding: 20px; color: var(--muted); text-align: center; }.tenant-branch-details { min-height: 400px; overflow: hidden; }.tenant-branch-header-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.tenant-secondary-btn, .tenant-branch-sort { display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgba(168,205,221,.25); border-radius: 9px; padding: 9px 12px; background: rgba(255,255,255,.04); color: var(--ink); cursor: pointer; }
+.tenant-branch-summary, .tenant-branch-info-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; padding: 0 20px 18px; }.tenant-branch-summary > div, .tenant-branch-info-grid > div { display: grid; gap: 4px; padding: 12px; border: 1px solid rgba(168,205,221,.13); border-radius: 10px; background: rgba(255,255,255,.025); }.tenant-branch-summary span, .tenant-branch-info-grid span { color: var(--muted); font-size: 11px; }.tenant-branch-summary strong, .tenant-branch-info-grid strong { color: var(--ink); overflow-wrap: anywhere; }
+.tenant-branch-tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid rgba(168,205,221,.16); }.tenant-branch-tabs button { padding: 11px 13px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }.tenant-branch-tabs button.active { border-color: #72e2d0; color: var(--ink); }
+.tenant-branch-toolbar { display: flex; gap: 10px; flex-wrap: wrap; padding: 16px 20px 0; }.tenant-branch-toolbar .tenant-search { flex: 1 1 220px; }.tenant-branch-sort { min-height: 40px; }.tenant-branch-table small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }.tenant-branch-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 14px 20px 18px; color: var(--muted); }
+.tenant-branch-empty-large { display: grid; place-items: center; gap: 10px; min-height: 360px; }.tenant-branch-empty-large strong { color: var(--ink); }
+@media (max-width: 1050px) { .tenant-branches-layout { grid-template-columns: 1fr; }.tenant-branch-company-list { max-height: 300px; } }
+@media (max-width: 680px) { .tenant-branch-company-header, .tenant-branch-panel-heading { align-items: flex-start; flex-direction: column; }.tenant-branch-summary, .tenant-branch-info-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }.tenant-branch-header-actions { justify-content: flex-start; } }
 
 @media (max-width: 700px) {
   .mod-superadmin .tenant-module-dashboard > div {

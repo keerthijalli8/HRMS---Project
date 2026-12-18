@@ -83,6 +83,11 @@ export function inferTopicsFromPath(path) {
     topics.add('audit');
     topics.add('notifications');
   }
+  if (p.includes('/branch')) {
+    topics.add('branches');
+    topics.add('tenants');
+    topics.add('organization');
+  }
   if (p.includes('/audit')) {
     topics.add('audit');
   }
@@ -183,6 +188,11 @@ export function inferTopicsFromStorageKey(key) {
   if (k.includes('setting') || k.includes('branding') || k.includes('workflow')) {
     topics.add('settings');
     topics.add('admin');
+  }
+  if (k.includes('branch')) {
+    topics.add('branches');
+    topics.add('tenants');
+    topics.add('organization');
   }
   return Array.from(topics);
 }

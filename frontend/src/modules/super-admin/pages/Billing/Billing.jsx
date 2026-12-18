@@ -10,7 +10,7 @@ import {
 import { downloadPdf } from "../../utils/pdfDownload";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import "./Billing.css";
-import { apiClient, hasBackendSession } from "../../../../api/index.js";
+import { apiClient, getStoredToken, hasBackendSession } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { notifySaveSuccess } from "../../utils/saveNavigation";
 import {
@@ -94,7 +94,7 @@ function StatusBadge({ status }) { return <span className={`bill-status ${String
 function StatCard({ label, value, subtitle, icon: Icon, active, onClick, tone = "" }) { return <button type="button" className={`bill-stat-card sa-main-kpi-card ${active ? "selected" : ""} ${tone}`} onClick={onClick} aria-pressed={active}><div className="bill-stat-top"><span>{label}</span><span className="bill-stat-icon"><Icon size={20} /></span></div><strong>{value}</strong><small>{subtitle}</small></button>; }
 function Modal({ title, subtitle, onClose, children, wide = false }) { return <div className="bill-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className={`bill-modal ${wide ? "bill-modal-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}><div className="bill-modal-header"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button type="button" className="bill-close" onClick={onClose} aria-label="Close"><X size={19} /></button></div>{children}</div></div>; }
 
-function InvoiceForm({ form, setForm, editing, onSave, onClose, error, tenants }) {
+function InvoiceForm({ form, setForm, editing, onSave, onClose, error, tenants, saving }) {
   const change = (field, value) =>
     setForm((previous) => ({ ...previous, [field]: value }));
   const amount = Number(form.amount) || 0;
@@ -142,7 +142,7 @@ function InvoiceForm({ form, setForm, editing, onSave, onClose, error, tenants }
         {error && <div className="bill-error">{error}</div>}
         <div className="bill-modal-actions">
           <button type="button" className="bill-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="bill-button"><Check size={16} />{editing ? "Update Invoice" : "Create Invoice"}</button>
+          <button type="submit" className="bill-button" disabled={saving}><Check size={16} />{saving ? "Saving..." : editing ? "Update Invoice" : "Create Invoice"}</button>
         </div>
       </form>
     </Modal>
@@ -184,7 +184,7 @@ export default function Billing() {
       : requestedStatus ? "invoices" : "overview"
   );
   const [search, setSearch] = useState(requestedSearch); const [statusFilter, setStatusFilter] = useState(initialStatus); const [companyFilter, setCompanyFilter] = useState("All"); const [kpiFilter, setKpiFilter] = useState(requestedStatus === "paid" ? "paid" : "all");
-  const [selected, setSelected] = useState(null); const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState(null); const [form, setForm] = useState({}); const [formError, setFormError] = useState(""); const [menuId, setMenuId] = useState(null); const menuRef = useRef(null);
+  const [selected, setSelected] = useState(null); const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState(null); const [form, setForm] = useState({}); const [formError, setFormError] = useState(""); const [isSavingInvoice, setIsSavingInvoice] = useState(false); const [menuId, setMenuId] = useState(null); const menuRef = useRef(null);
   const [creditFormOpen, setCreditFormOpen] = useState(false); const [creditForm, setCreditForm] = useState({ tenantId: "", company: "", type: "Add", amount: "", reason: "" }); const [creditError, setCreditError] = useState(""); const [creditFocus, setCreditFocus] = useState("all");
   const [historySearch, setHistorySearch] = useState(""); const [historyCompany, setHistoryCompany] = useState("All"); const [historyType, setHistoryType] = useState("All"); const [historyFrom, setHistoryFrom] = useState(""); const [historyTo, setHistoryTo] = useState("");
 
@@ -204,14 +204,16 @@ export default function Billing() {
         if (Array.isArray(tenRes?.data)) {
           setTenantRecords(tenants);
         }
-        if (Array.isArray(invRes?.data)) {
-          setInvoices(invRes.data.map((inv) => ({
+        const invoiceRecords = Array.isArray(invRes?.data) ? invRes.data : invRes?.data?.data;
+        const creditRecords = Array.isArray(crRes?.data) ? crRes.data : crRes?.data?.data;
+        if (Array.isArray(invoiceRecords)) {
+          setInvoices(invoiceRecords.map((inv) => ({
             ...normalizedInvoice(inv),
             tenantId: inv.tenantId || resolveTenantId(inv.company, tenants) || "",
           })));
         }
-        if (Array.isArray(crRes?.data)) {
-          setCredits(crRes.data.map((cr) => ({
+        if (Array.isArray(creditRecords)) {
+          setCredits(creditRecords.map((cr) => ({
             ...cr,
             tenantId: cr.tenantId || resolveTenantId(cr.company, tenants) || "",
           })));
@@ -319,6 +321,7 @@ export default function Billing() {
 
   const saveInvoice = async (event) => {
     event.preventDefault();
+    if (isSavingInvoice) return;
     const tenantId = resolveTenantId(form.tenantId || form.company, tenantRecords);
     const tenant = tenantRecords.find((record) => record.id === tenantId);
     const amount = Number(form.amount);
@@ -332,55 +335,77 @@ export default function Billing() {
     const payload = { ...form, tenantId: tenant.id, company, amount, tax, paidAmount: form.status === "Paid" ? totalAmount : 0, outstandingAmount: form.status === "Paid" ? 0 : totalAmount };
     const token = getStoredToken();
     const hasSession = Boolean(token && !token.startsWith("hrms-test-only:"));
-    if (editing) {
-      setInvoices((previous) => previous.map((item) =>
-        item.id === editing ? normalizedInvoice({ ...item, ...payload }) : item
-      ));
-      addHistory("Invoice Edited", company, `${editing} invoice details were updated.`, totalAmount);
-      if (hasSession) {
-        apiClient.patch(`/v1/billing/invoices/${encodeURIComponent(editing)}`, payload).catch(() => {});
-      }
-    } else {
-      const maxId = invoices.reduce((max, item) => {
-        const match = /^INV-(\d+)$/.exec(item.id);
-        return match ? Math.max(max, Number(match[1])) : max;
-      }, 0);
-      let id = `INV-${String(maxId + 1).padStart(3, "0")}`;
-      if (hasSession) {
-        try {
-          const res = await apiClient.post("/v1/billing/invoices", payload);
-          if (res?.id) id = res.id;
-        } catch (err) {
-          return setFormError(err?.message || "Failed to save invoice to PostgreSQL.");
+    setIsSavingInvoice(true);
+    try {
+      if (editing) {
+        if (hasSession) {
+          try {
+            await apiClient.patch(`/v1/billing/invoices/${encodeURIComponent(editing)}`, payload);
+          } catch (error) {
+            return setFormError(error?.message || "Failed to update invoice.");
+          }
         }
+        setInvoices((previous) => previous.map((item) =>
+          item.id === editing ? normalizedInvoice({ ...item, ...payload }) : item
+        ));
+        addHistory("Invoice Edited", company, `${editing} invoice details were updated.`, totalAmount);
+      } else {
+        const maxId = invoices.reduce((max, item) => {
+          const match = /^INV-(\d+)$/.exec(item.id);
+          return match ? Math.max(max, Number(match[1])) : max;
+        }, 0);
+        let savedInvoice = null;
+        let id = `INV-${String(maxId + 1).padStart(3, "0")}`;
+        if (hasSession) {
+          try {
+            const res = await apiClient.post("/v1/billing/invoices", payload);
+            savedInvoice = { ...(res?.data || res), tenantId: tenant.id, company };
+            if (savedInvoice?.id) id = savedInvoice.id;
+          } catch (err) {
+            return setFormError(err?.message || "Failed to save invoice to PostgreSQL.");
+          }
+        }
+        setInvoices((previous) => [...previous, normalizedInvoice(savedInvoice || { id, ...payload })]);
+        addHistory("Invoice Created", company, `${id} created for ${form.plan} subscription.`, totalAmount);
       }
-      setInvoices((previous) => [...previous, { id, ...payload }]);
-      addHistory("Invoice Created", company, `${id} created for ${form.plan} subscription.`, totalAmount);
+      setShowForm(false);
+      setEditing(null);
+      setForm({});
+      setFormError("");
+    } finally {
+      setIsSavingInvoice(false);
     }
-    setShowForm(false);
-    setEditing(null);
-    setFormError("");
   };
-  const markPaid = (invoice) => {
+  const markPaid = async (invoice) => {
     setMenuId(null);
     if (invoice.status === "Paid") return;
     const totalAmount = invoiceTotal(invoice);
-    setInvoices((previous) => previous.map((item) => item.id === invoice.id ? { ...item, status: "Paid", paidAmount: totalAmount, outstandingAmount: 0, paymentMethod: item.paymentMethod || "Manual payment" } : item));
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:")) {
-      apiClient.patch(`/v1/billing/invoices/${encodeURIComponent(invoice.id)}`, { status: "Paid", paidAmount: totalAmount, outstandingAmount: 0, paymentMethod: invoice.paymentMethod || "Manual payment" }).catch(() => {});
+      try {
+        await apiClient.patch(`/v1/billing/invoices/${encodeURIComponent(invoice.id)}`, { status: "Paid", paidAmount: totalAmount, outstandingAmount: 0, paymentMethod: invoice.paymentMethod || "Manual payment" });
+      } catch (error) {
+        setFormError(error?.message || "Failed to mark invoice as paid.");
+        return;
+      }
     }
+    setInvoices((previous) => previous.map((item) => item.id === invoice.id ? { ...item, status: "Paid", paidAmount: totalAmount, outstandingAmount: 0, paymentMethod: item.paymentMethod || "Manual payment" } : item));
     addHistory("Invoice Paid", invoice.company, `${invoice.id} marked as paid; outstanding amount cleared.`, totalAmount);
   };
-  const deleteInvoice = (invoice) => {
+  const deleteInvoice = async (invoice) => {
     setMenuId(null);
     if (!window.confirm(`Delete invoice ${invoice.id} for ${invoice.company}?`)) return;
-    setInvoices((previous) => previous.filter((item) => item.id !== invoice.id));
-    setSelected(null);
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:")) {
-      apiClient.delete(`/v1/billing/invoices/${encodeURIComponent(invoice.id)}`).catch(() => {});
+      try {
+        await apiClient.delete(`/v1/billing/invoices/${encodeURIComponent(invoice.id)}`);
+      } catch (error) {
+        setFormError(error?.message || "Failed to delete invoice.");
+        return;
+      }
     }
+    setInvoices((previous) => previous.filter((item) => item.id !== invoice.id));
+    setSelected(null);
     addHistory("Invoice Deleted", invoice.company, `${invoice.id} deleted from billing records.`, invoiceTotal(invoice));
   };
 
@@ -422,7 +447,7 @@ export default function Billing() {
     {tab === "invoices" && <><div className="bill-stats"><StatCard label="Total Billing" value={money(total)} subtitle={`${invoices.length} total invoices · View all`} icon={Receipt} active={kpiFilter === "all"} onClick={() => selectKpi("all")} /><StatCard label="Paid Amount" value={money(paid)} subtitle={`${paidCount} paid invoices · View paid`} icon={CheckCircle2} tone="bill-stat-success" active={kpiFilter === "paid"} onClick={() => selectKpi("paid")} /><StatCard label="Outstanding" value={money(outstanding)} subtitle={`${outstandingCount} unpaid invoices · View outstanding`} icon={Clock3} tone="bill-stat-warning" active={kpiFilter === "outstanding"} onClick={() => selectKpi("outstanding")} /></div><section className="bill-panel" id="bill-content"><div className="bill-panel-top"><div><h2>Invoice Management</h2><p>Track invoices, payment collection and outstanding dues.</p></div></div><div className="bill-toolbar"><div className="bill-search"><Search size={17} /><input placeholder="Search invoices or organizations..." value={search} onChange={(e) => setSearch(e.target.value)} /></div><div className="bill-filter-group"><Filter size={16} className="bill-filter-icon" /><select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setKpiFilter("all"); }} aria-label="Filter by payment status"><option>All</option><option>Paid</option><option>Pending</option><option>Overdue</option><option>Failed</option></select><select value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)} aria-label="Filter by organization"><option>All</option>{companies.map((company) => <option key={company}>{company}</option>)}</select><button type="button" className="bill-secondary bill-reset" onClick={resetInvoiceFilters}><RotateCcw size={15} /> Reset</button></div></div><div className="bill-results">Showing {filtered.length} of {invoices.length} invoices</div><div className="bill-table-wrap"><table className="bill-table"><thead><tr><th>Invoice ID</th><th>Organization</th><th>Plan</th><th>Amount</th><th>Invoice Date</th><th>Due Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>{filtered.map((invoice) => <tr key={invoice.id}><td className="bill-id">{invoice.id}</td><td><div className="bill-org"><span className="bill-org-avatar">{invoice.company.charAt(0).toUpperCase()}</span><span>{invoice.company}</span></div></td><td>{invoice.plan || "—"}</td><td className="bill-amount">{money(invoiceTotal(invoice))}</td><td>{formatDate(invoice.date)}</td><td>{formatDate(invoice.dueDate)}</td><td><StatusBadge status={invoice.status} /></td><td><div className="bill-actions bill-menu-wrap" ref={menuId === invoice.id ? menuRef : null}><button type="button" className="bill-icon" aria-label={`Actions for ${invoice.id}`} aria-expanded={menuId === invoice.id} onClick={() => setMenuId(menuId === invoice.id ? null : invoice.id)}><MoreVertical size={18} /></button>{menuId === invoice.id && <div className="bill-action-menu"><button type="button" onClick={() => { setSelected(invoice); setMenuId(null); }}><Eye size={15} /> View Invoice</button><button type="button" onClick={() => openEdit(invoice)}><Pencil size={15} /> Edit Invoice</button><button type="button" onClick={() => { downloadInvoice(invoice); setMenuId(null); }}><Download size={15} /> Download Invoice</button>{invoice.status !== "Paid" && <button type="button" onClick={() => markPaid(invoice)}><CheckCircle2 size={15} /> Mark as Paid</button>}<button type="button" className="is-danger" onClick={() => deleteInvoice(invoice)}><Trash2 size={15} /> Delete Invoice</button></div>}</div></td></tr>)}{!filtered.length && <tr><td colSpan={8} className="bill-empty"><FileText size={25} /><strong>No invoices found</strong><span>Try changing your filters or create a new invoice.</span></td></tr>}</tbody></table></div></section></>}
     {tab === "credits" && <section className="bill-panel" id="bill-content"><div className="bill-panel-top"><div><h2>Credits Management</h2><p>Manage organization credit balances and adjustments.</p></div><button type="button" className="bill-button" onClick={() => { setCreditError(""); setCreditFormOpen(true); }}><Plus size={16} /> Adjust Credits</button></div><div className="bill-credit-summary"><button type="button" className={creditFocus === "balances" ? "selected" : ""} onClick={() => setCreditFocus("balances")}><span>Total Available Credits</span><strong>{money(totalCredits)}</strong></button><button type="button" className={creditFocus === "organizations" ? "selected" : ""} onClick={() => setCreditFocus("organizations")}><span>Organizations with Credits</span><strong>{organizationsWithCredits}</strong></button><button type="button" className={creditFocus === "transactions" ? "selected" : ""} onClick={() => setCreditFocus("transactions")}><span>Credit Transactions</span><strong>{credits.length}</strong></button></div>{creditFocus !== "transactions" && <><h3 className="bill-subheading">Organization Credit Balances</h3><div className="bill-table-wrap"><table className="bill-table"><thead><tr><th>Organization</th><th>Available Balance</th><th>Total Added</th><th>Credits Used</th><th>Last Updated</th><th>Status</th><th>Actions</th></tr></thead><tbody>{creditStats.filter((item) => creditFocus === "balances" ? item.balance > 0 : true).map((item) => <tr key={item.company}><td>{item.company}</td><td className="bill-amount">{money(item.balance)}</td><td>{money(item.added)}</td><td>{money(item.used)}</td><td>{formatDateTime(item.lastUpdated)}</td><td><span className="bill-credit-label">{item.balance > 0 ? "Available" : "Zero Balance"}</span></td><td><button type="button" className="bill-secondary bill-table-action" onClick={() => { setCreditForm({ company: item.company, type: "Add", amount: "", reason: "" }); setCreditError(""); setCreditFormOpen(true); }}>Adjust</button></td></tr>)}{!creditStats.length && <tr><td colSpan={7} className="bill-empty">No credit balances yet.</td></tr>}</tbody></table></div></>}{creditFocus !== "balances" && <><h3 className="bill-subheading">Credit Transactions</h3><div className="bill-table-wrap"><table className="bill-table"><thead><tr><th>Date</th><th>Organization</th><th>Transaction Type</th><th>Amount</th><th>Reason</th><th>Performed By</th></tr></thead><tbody>{credits.map((item) => <tr key={item.id}><td>{formatDateTime(item.date)}</td><td>{item.company}</td><td><span className={item.type === "Add" ? "bill-credit-add" : "bill-credit-deduct"}>{item.type === "Add" ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}{item.type}</span></td><td>{money(item.amount)}</td><td>{item.reason || "—"}</td><td>{item.performedBy || "Super Admin"}</td></tr>)}{!credits.length && <tr><td colSpan={6} className="bill-empty">No credit transactions yet.</td></tr>}</tbody></table></div></>}</section>}
     {tab === "history" && <section className="bill-panel" id="bill-content"><div className="bill-panel-top"><div><h2>Billing History</h2><p>Review recorded billing activities and transactions.</p></div><div className="bill-heading-actions"><span className="bill-history-count">{filteredHistory.length} of {history.length} records</span><button type="button" className="bill-secondary" onClick={exportHistory}><Download size={15} /> Export CSV</button></div></div><div className="bill-toolbar bill-history-toolbar"><div className="bill-search"><Search size={17} /><input placeholder="Search activity or organization..." value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} /></div><div className="bill-filter-group"><select value={historyCompany} onChange={(e) => setHistoryCompany(e.target.value)} aria-label="Filter history by organization"><option value="All">All Organizations</option>{companies.map((company) => <option key={company}>{company}</option>)}</select><select value={historyType} onChange={(e) => setHistoryType(e.target.value)} aria-label="Filter history by activity"><option value="All">All Activity Types</option>{activityTypes.map((type) => <option key={type}>{type}</option>)}</select><label className="bill-date-filter">From <input type="date" value={historyFrom} onChange={(e) => setHistoryFrom(e.target.value)} /></label><label className="bill-date-filter">To <input type="date" value={historyTo} onChange={(e) => setHistoryTo(e.target.value)} /></label><button type="button" className="bill-secondary bill-reset" onClick={clearHistoryFilters}><RotateCcw size={15} /> Clear Filters</button></div></div><div className="bill-table-wrap"><table className="bill-table"><thead><tr><th>Date & Time</th><th>Activity</th><th>Organization</th><th>Description</th><th>Amount</th></tr></thead><tbody>{filteredHistory.map((item) => <tr key={item.id}><td>{formatDateTime(item.timestamp)}</td><td><span className="bill-history-type">{item.type}</span></td><td>{item.company || "—"}</td><td>{item.description}</td><td>{money(item.amount)}</td></tr>)}{!filteredHistory.length && <tr><td colSpan={5} className="bill-empty"><History size={25} /><strong>No billing activity found</strong><span>Try changing your filters.</span></td></tr>}</tbody></table></div></section>}
-    {showForm && <InvoiceForm form={form} setForm={setForm} editing={editing} onSave={saveInvoice} onClose={() => { setShowForm(false); setEditing(null); }} error={formError} tenants={tenantRecords} />}
+    {showForm && <InvoiceForm form={form} setForm={setForm} editing={editing} onSave={saveInvoice} onClose={() => { if (!isSavingInvoice) { setShowForm(false); setEditing(null); } }} error={formError} tenants={tenantRecords} saving={isSavingInvoice} />}
     {currentSelected && <Modal title="Invoice Details" subtitle={`Invoice reference: ${currentSelected.id}`} onClose={() => setSelected(null)} wide><div className="bill-detail-heading"><div><span>INVOICE</span><h3>{currentSelected.id}</h3></div><StatusBadge status={currentSelected.status} /></div><div className="bill-detail-grid"><div><span>Organization</span><strong>{currentSelected.company}</strong></div><div><span>Subscription Plan</span><strong>{currentSelected.plan || "—"}</strong></div><div><span>Invoice Date</span><strong>{formatDate(currentSelected.date)}</strong></div><div><span>Due Date</span><strong>{formatDate(currentSelected.dueDate)}</strong></div><div><span>Payment Method</span><strong>{currentSelected.paymentMethod || "Not specified"}</strong></div><div><span>Payment Status</span><strong>{currentSelected.status}</strong></div></div><div className="bill-amount-breakdown"><div><span>Base Amount</span><strong>{money(currentSelected.amount)}</strong></div><div><span>Tax</span><strong>{money(currentSelected.tax)}</strong></div><div><span>Paid Amount</span><strong>{money(currentSelected.paidAmount)}</strong></div><div><span>Outstanding Amount</span><strong>{money(currentSelected.outstandingAmount)}</strong></div><div className="bill-breakdown-total"><span>Total Amount</span><strong>{money(invoiceTotal(currentSelected))}</strong></div></div>{currentSelected.notes && <div className="bill-detail-notes"><strong>Notes</strong><p>{currentSelected.notes}</p></div>}<div className="bill-modal-actions"><button type="button" className="bill-secondary" onClick={() => downloadInvoice(currentSelected)}><Download size={16} /> Download</button><button type="button" className="bill-button" onClick={() => { setSelected(null); openEdit(currentSelected); }}><Pencil size={16} /> Edit Invoice</button></div></Modal>}
     {creditFormOpen && (
       <Modal title="Adjust Credits" subtitle="Add or deduct credits from an existing organization." onClose={() => setCreditFormOpen(false)}>

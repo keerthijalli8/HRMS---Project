@@ -2,11 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { apiClient, hasBackendSession } from "../../../../api/index.js";
+import { apiClient, getStoredToken, hasBackendSession } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import {
   Building2,
-  Users,
+  GitBranch,
+  Pencil,
   CheckCircle2,
   Ban,
   Plus,
@@ -14,6 +15,7 @@ import {
   Filter,
   MoreVertical,
   Eye,
+  EyeOff,
   PauseCircle,
   PlayCircle,
   X,
@@ -84,6 +86,15 @@ const normalizeModuleKey = (value) =>
 const getTenantSubscriptionStatus = (tenant) =>
   tenant?.subscriptionStatus || (tenant?.plan ? "Active Subscription" : "Pending Subscription");
 
+const getEffectiveTenantStatus = (tenant, license) => {
+  if (!tenant) return "Unknown";
+  if (tenant.status === "Rejected" || tenant.status === "Suspended" || tenant.status === "Inactive") {
+    return tenant.status;
+  }
+  if (tenant.status === "Pending") return "Pending Activation";
+  return getLicenseStatus(license);
+};
+
 const getTenantSelectedDashboardNames = (tenant) => {
   const explicitSelection = Array.isArray(tenant?.purchasedDashboards)
     ? tenant.purchasedDashboards
@@ -109,9 +120,17 @@ const getTenantSelectedDashboardNames = (tenant) => {
 function createEmptyForm() {
   return {
     name: "",
+    domain: "",
+    status: "Pending",
+    tagline: "",
     contact: "",
     email: "",
     phone: "",
+    adminName: "",
+    adminEmail: "",
+    adminPhone: "",
+    adminDesignation: "Tenant Admin",
+    adminStatus: "Active",
     location: "",
     address: "",
     licenseKey: "",
@@ -119,7 +138,27 @@ function createEmptyForm() {
     validityMonths: "12",
     licenseExpiryDate: addMonthsISO(todayISO(), 12),
     planName: "",
+    initialAdminPassword: "",
+    confirmAdminPassword: "",
   };
+}
+
+function getPasswordStrength(password) {
+  const value = String(password || "");
+  let score = 0;
+  if (value.length >= 8) score += 1;
+  if (/[A-Z]/.test(value)) score += 1;
+  if (/[a-z]/.test(value)) score += 1;
+  if (/\d/.test(value)) score += 1;
+  if (/[^A-Za-z0-9]/.test(value)) score += 1;
+  return {
+    score,
+    label: score >= 5 ? "Strong" : score >= 3 ? "Medium" : "Weak",
+  };
+}
+
+function isValidPhone(value) {
+  return !value || /^[+()\-\s\d]{7,20}$/.test(String(value).trim());
 }
 
 function mapBackendLicense(license) {
@@ -135,7 +174,10 @@ function mapBackendLicense(license) {
     enabledFeatures: Array.isArray(license.meta?.enabledFeatures)
       ? license.meta.enabledFeatures
       : [],
-    issueDate: license.issuedAt,
+    issueDate: license.tenantCreatedAt
+      ? String(license.tenantCreatedAt).slice(0, 10)
+      : "",
+    tenantCreatedAt: license.tenantCreatedAt || license.tenant_created_at || "",
     startsAt: license.meta?.startsAt || license.issuedAt,
     expiresAt: license.expiresAt,
     status: license.status,
@@ -143,27 +185,63 @@ function mapBackendLicense(license) {
     previousKeys: Array.isArray(license.meta?.previousKeys)
       ? license.meta.previousKeys
       : [],
+    suspensionReason: license.meta?.suspensionReason || "",
+    createdAt: license.createdAt || license.created_at || "",
   };
 }
 
+function selectCurrentLicenses(records, tenants = []) {
+  const tenantPlans = new Map(tenants.map((tenant) => [tenant.id, tenant.plan]));
+  const byTenant = new Map();
+  records
+    .filter((license) => license?.tenantId)
+    .sort((left, right) => String(right.createdAt || right.issueDate || "").localeCompare(String(left.createdAt || left.issueDate || "")))
+    .forEach((license) => {
+      const normalized = {
+        ...license,
+        plan: license.plan || tenantPlans.get(license.tenantId) || "Enterprise",
+      };
+      const tenant = tenants.find((item) => item.id === normalized.tenantId);
+      const tenantCreatedAt = tenant?.createdAt || tenant?.date || normalized.tenantCreatedAt;
+      normalized.tenantCreatedAt = tenantCreatedAt || "";
+      normalized.issueDate = tenantCreatedAt ? String(tenantCreatedAt).slice(0, 10) : "";
+      if (!byTenant.has(normalized.tenantId)) {
+        byTenant.set(normalized.tenantId, normalized);
+      }
+    });
+  return [...byTenant.values()];
+}
+
 const pillOptions = [
-  { label: "Overview", value: "Overview", icon: LayoutGrid },
-  {
-    label: "Recently Added",
-    value: "Recent",
-    icon: Clock3,
-  },
-  {
-    label: "Pending Approval",
-    value: "Pending",
-    icon: ShieldCheck,
-  },
-  {
-    label: "License Management",
-    value: "License Management",
-    icon: KeyRound,
-  },
+  { label: "Tenants", value: "Tenants", icon: Building2 },
+  { label: "Branches", value: "Branches", icon: GitBranch },
+  { label: "License Management", value: "License Management", icon: KeyRound },
 ];
+
+function readExistingBranches() {
+  try {
+    const raw = localStorage.getItem("hrms-branches");
+    const records = raw ? JSON.parse(raw) : [];
+    return Array.isArray(records) ? records : [];
+  } catch (error) {
+    console.warn("Unable to read existing branch records from browser storage.", error);
+    return [];
+  }
+}
+
+function createEmptyBranchForm() {
+  return {
+    name: "",
+    code: "",
+    city: "",
+    address: "",
+    email: "",
+    phone: "",
+    manager: "",
+    employees: "0",
+    status: "Active",
+  };
+}
 
 function readManagedLicenses(tenants) {
   return readLicenseRecords().map((license) => {
@@ -219,6 +297,7 @@ function getActivationAttentionReason(license, tenant, licenses = []) {
     return "Company or license is suspended.";
   }
   if (status === "Revoked") return "License has been revoked.";
+  if (status === "Terminated") return "License has been terminated.";
   if (tenant.status === "Rejected") return "Company application was rejected.";
   if (tenant.status === "Pending") return "Activation approval is pending.";
   return "";
@@ -229,7 +308,7 @@ function getCompanyActivationState(license, tenant, licenses = []) {
   const attentionReason = getActivationAttentionReason(license, tenant, licenses);
   if (
     attentionReason ||
-    ["Expired", "Suspended", "Revoked"].includes(status) ||
+    ["Expired", "Suspended", "Terminated", "Revoked"].includes(status) ||
     ["Suspended", "Rejected"].includes(tenant?.status)
   ) {
     return "Needs Attention";
@@ -274,8 +353,6 @@ function getActivationActionGroups(license, tenant, licenses) {
   if (pending) {
     groups.push([
       action("review-application", "Review Application", Eye),
-      action("approve", "Approve & Activate", CheckCircle2),
-      action("reject", "Reject with Reason", CircleX, true),
       action("copy", "Copy License Key", Copy),
     ]);
   }
@@ -295,7 +372,6 @@ function getActivationActionGroups(license, tenant, licenses) {
   if (!suspended && !pending && !expired && !attention && state !== "Activated") {
     groups.push([
       action("review-activation", "Review Activation Details", ShieldCheck),
-      action("approve", "Approve & Activate", CheckCircle2),
     ]);
   }
 
@@ -308,7 +384,7 @@ export default function TenantManagement() {
   const requestedStatus = searchParams.get("status");
   const requestedView = searchParams.get("view");
   const requestedSearch = searchParams.get("search") || "";
-  const [tenants, setTenants] = useState(readTenants);
+  const [tenants, setTenants] = useState(() => hasBackendSession() ? [] : readTenants());
 
   useEffect(() => {
     let active = true;
@@ -324,37 +400,63 @@ export default function TenantManagement() {
       }
       return Promise.all([
         apiClient.get("/v1/tenants"),
-        apiClient.get("/v1/platform/licenses"),
+        apiClient.get("/v1/platform/licenses").catch(() => null),
+        apiClient.get("/v1/branches").catch(() => null),
       ])
-        .then(([tenantRes, licenseRes]) => {
-          if (!active || !Array.isArray(tenantRes?.data)) return;
-          const mapped = tenantRes.data.map((t) => ({
-            id: t.id,
-            name: t.name,
-            domain: t.domain || "",
-            contact: t.theme?.contact || "Tenant Admin",
-            email: t.theme?.email || (t.domain ? `admin@${t.domain}` : "admin@company.in"),
-            phone: t.theme?.phone || "+91 9876543210",
-            location: t.theme?.location || "Hyderabad",
-            plan: t.planName || "Enterprise",
-            users: Number(t.employeesCount || 0),
-            status: t.status || "Active",
-            date: (t.createdAt || "").slice(0, 10) || todayISO(),
-            organizationId: t.organizationId || "",
-            license: t.license || null,
-          }));
-          setTenants((prev) => {
-            const byId = new Map(prev.map((p) => [p.id, p]));
-            mapped.forEach((m) => byId.set(m.id, { ...(byId.get(m.id) || {}), ...m }));
-            return [...byId.values()];
+        .then(([tenantRes, licenseRes, branchRes]) => {
+          const tenantRows = Array.isArray(tenantRes?.data)
+            ? tenantRes.data
+            : Array.isArray(tenantRes?.data?.data)
+              ? tenantRes.data.data
+              : [];
+          if (!active || !tenantRows.length && tenantRes?.data === undefined) return;
+          const mapped = tenantRows.map((t) => {
+            const source = t?.tenant && typeof t.tenant === "object"
+              ? { ...t.tenant, ...t }
+              : t;
+            const organization = source?.organization || {};
+            const createdAt = source?.createdAt ?? source?.created_at;
+            return {
+            id: source.id,
+            name: organization.name || source.name,
+            domain: organization.domain || source.domain || "",
+            contact: source.admin?.name || source.theme?.contact || "",
+            email: source.admin?.email || source.theme?.email || "",
+            phone: source.admin?.phone || source.theme?.phone || "",
+            location: source.theme?.location || "",
+            address: source.theme?.address || "",
+            tagline: organization.tagline || source.theme?.tagline || "",
+            adminDesignation: source.admin?.designation || source.theme?.adminDesignation || "Tenant Admin",
+            adminStatus: source.admin?.status || source.theme?.adminStatus || "Active",
+            plan: organization.planName || source.planName || "Enterprise",
+            users: Number(source.employeesCount || 0),
+            status: source.status || "Active",
+            theme: { ...(organization.theme || {}), ...(source.theme || {}) },
+            createdAt: createdAt || "",
+            date: createdAt
+              ? String(createdAt).slice(0, 10)
+              : "",
+            organizationId: source.organizationId || organization.id || "",
+            branches: Array.isArray(source.branches) ? source.branches : [],
+            license: source.license || null,
+            };
           });
-          if (Array.isArray(licenseRes?.data)) {
-            setLicenses(licenseRes.data.map(mapBackendLicense));
+          setTenants(mapped);
+          if (Array.isArray(branchRes?.data)) {
+            setBranchRecords(branchRes.data.map((branch) => ({
+              ...branch,
+              orgId: branch.organizationId || "",
+            })));
+          } else {
+            setBranchRecords([]);
+          }
+          if (Array.isArray(licenseRes?.data) && licenseRes.data.length) {
+            setLicenses(selectCurrentLicenses(licenseRes.data.map(mapBackendLicense), mapped));
           } else {
             setLicenses(
-              tenantRes.data
+              selectCurrentLicenses(tenantRows
                 .filter((tenant) => tenant.license)
-                .map((tenant) => mapBackendLicense(tenant.license))
+                .map((tenant) => mapBackendLicense(tenant.license)), mapped)
             );
           }
         })
@@ -362,13 +464,13 @@ export default function TenantManagement() {
     };
 
     syncTenants();
-    const unsub = subscribeLiveSync(["tenants", "organization", "billing", "state"], syncTenants);
+    const unsub = subscribeLiveSync(["tenants", "organization", "billing", "platform", "branches", "state"], syncTenants);
     return () => {
       active = false;
       unsub();
     };
   }, []);
-  const [licenses, setLicenses] = useState(() => readManagedLicenses(readTenants()));
+  const [licenses, setLicenses] = useState(() => hasBackendSession() ? [] : readManagedLicenses(readTenants()));
   const [plans, setPlans] = useState(readPlanRecords);
   const [search, setSearch] = useState(requestedSearch);
   const [statusFilter, setStatusFilter] = useState(() => {
@@ -377,12 +479,13 @@ export default function TenantManagement() {
       ? status[0].toUpperCase() + status.slice(1)
       : "All";
   });
-  const [tenantView, setTenantView] = useState("Overview");
-  const [kpiFilter, setKpiFilter] = useState("Total Tenants");
   const [showModal, setShowModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState(null);
   const [companyEditForm, setCompanyEditForm] = useState({});
   const [companyEditError, setCompanyEditError] = useState("");
+  const [isSavingCompany, setIsSavingCompany] = useState(false);
+  const [showInitialPassword, setShowInitialPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [tenantDetailsSource, setTenantDetailsSource] = useState("Tenant Management");
   const [licenseMessage, setLicenseMessage] = useState(activationHistoryRead.error);
@@ -391,7 +494,6 @@ export default function TenantManagement() {
   const [isGeneratingLicense, setIsGeneratingLicense] = useState(false);
   const [generatedLicenseDetails, setGeneratedLicenseDetails] = useState(null);
   const [form, setForm] = useState(createEmptyForm);
-  const [openMenu, setOpenMenu] = useState(null);
   const [openLicenseMenu, setOpenLicenseMenu] = useState(null);
   const [activationReview, setActivationReview] = useState(null);
   const [extendLicenseTarget, setExtendLicenseTarget] = useState(null);
@@ -405,6 +507,17 @@ export default function TenantManagement() {
   const [activationStatusFilter, setActivationStatusFilter] = useState("All");
   const [activationPlanFilter, setActivationPlanFilter] = useState("All");
   const [activationKpiFilter, setActivationKpiFilter] = useState("All");
+  const [branchRecords, setBranchRecords] = useState(() => hasBackendSession() ? [] : readExistingBranches());
+  const [selectedBranchTenantId, setSelectedBranchTenantId] = useState(null);
+  const [branchDetailTab, setBranchDetailTab] = useState("Branches");
+  const [branchSearch, setBranchSearch] = useState("");
+  const [branchStatusFilter, setBranchStatusFilter] = useState("All");
+  const [branchSort, setBranchSort] = useState("name");
+  const [branchPage, setBranchPage] = useState(1);
+  const [branchDialog, setBranchDialog] = useState(null);
+  const [branchForm, setBranchForm] = useState(createEmptyBranchForm);
+  const [branchError, setBranchError] = useState("");
+  const [openBranchMenu, setOpenBranchMenu] = useState(null);
   useEffect(() => {
     const refreshPlans = () => setPlans(readPlanRecords());
     const onStorage = (event) => {
@@ -423,16 +536,10 @@ export default function TenantManagement() {
     if (requestedView === "licenses" || requestedView === "activation") {
       setViewMode("licenses");
       setActivationStatusFilter("All");
-      setTenantView("Overview");
+    } else if (requestedView === "branches") {
+      setViewMode("branches");
     } else {
       setViewMode("tenants");
-      setTenantView(
-        requestedView === "recent"
-          ? "Recent"
-          : searchParams.get("status")?.toLowerCase() === "pending"
-            ? "Pending"
-            : "Overview"
-      );
       setStatusFilter(
         ["active", "pending", "suspended", "rejected"].includes((searchParams.get("status") || "").toLowerCase())
           ? `${searchParams.get("status")[0].toUpperCase()}${searchParams.get("status").slice(1)}`
@@ -504,11 +611,12 @@ export default function TenantManagement() {
     };
   }, [openLicenseMenu]);
 
-  const recordActivationEvent = (company, action, details) => {
+  const recordActivationEvent = (company, action, details, tenantId = "") => {
     setActivationHistory((previous) => [
       {
         id: `ACT-${Date.now()}`,
         company,
+        tenantId,
         action,
         details,
         timestamp: new Date().toISOString(),
@@ -518,10 +626,36 @@ export default function TenantManagement() {
     ]);
   };
 
-  const updateLicenseRecord = (license, update, message) => {
+  const updateLicenseRecord = async (license, update, message) => {
     const updatedLicense = update(license);
+    const token = getStoredToken();
+    let persistedLicense = updatedLicense;
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
+        const response = await apiClient.patch(`/v1/platform/licenses/${encodeURIComponent(license.id)}`, {
+          licenseKey: updatedLicense.key,
+          planName: updatedLicense.plan,
+          status: updatedLicense.status,
+          expiresAt: updatedLicense.expiresAt,
+          meta: {
+            startsAt: updatedLicense.startsAt,
+            activatedAt: updatedLicense.activatedAt || "",
+            previousKeys: updatedLicense.previousKeys || [],
+            modules: updatedLicense.modules || [],
+            dashboardModules: updatedLicense.dashboardModules || {},
+            enabledFeatures: updatedLicense.enabledFeatures || [],
+            ...(updatedLicense.suspensionReason ? { suspensionReason: updatedLicense.suspensionReason } : {}),
+          },
+        });
+        if (!response?.success || !response.data) throw new Error("License API did not confirm the change.");
+        persistedLicense = mapBackendLicense(response.data);
+      } catch (error) {
+        setLicenseMessage(error?.message || "License change could not be saved to the backend.");
+        return false;
+      }
+    }
     const nextLicenses = licenses.map((item) =>
-      item.tenantId === license.tenantId ? updatedLicense : item
+      item.tenantId === license.tenantId ? persistedLicense : item
     );
     try {
       saveLicenseRecords(nextLicenses);
@@ -534,44 +668,6 @@ export default function TenantManagement() {
       return false;
     }
   };
-
-  const stats = [
-    {
-      label: "Total Tenants",
-      value: tenants.length,
-      icon: Building2,
-      color: "purple",
-      filter: "Total Tenants",
-    },
-    {
-      label: "Active Tenants",
-      value: tenants.filter((tenant) => tenant.status === "Active").length,
-      icon: CheckCircle2,
-      color: "mint",
-      filter: "Active Tenants",
-    },
-    {
-      label: "Suspended Tenants",
-      value: tenants.filter((tenant) => tenant.status === "Suspended").length,
-      icon: Ban,
-      color: "red",
-      filter: "Suspended Tenants",
-    },
-    {
-      label: "Total Users",
-      value: tenants.reduce(
-        (total, tenant) => total + Number(tenant.users || 0),
-        0
-      ),
-      icon: Users,
-      color: "blue",
-      filter: "Total Users",
-    },
-  ];
-
-  const pendingCount = tenants.filter(
-    (tenant) => tenant.status === "Pending"
-  ).length;
 
   const licenseStats = [
     {
@@ -656,6 +752,70 @@ export default function TenantManagement() {
     },
   ];
 
+  const getBranchesForTenant = (tenant) => {
+    if (!tenant) return [];
+    const backendBranches = Array.isArray(tenant.branches)
+      ? tenant.branches.map((branch) => ({
+        ...branch,
+        tenantId: tenant.id,
+        orgId: branch.orgId || branch.organizationId || tenant.organizationId,
+      }))
+      : [];
+    const storedBranches = branchRecords
+      .filter((branch) =>
+        branch.tenantId === tenant.id ||
+        (!branch.tenantId && tenant.organizationId &&
+          (branch.orgId === tenant.organizationId || branch.organizationId === tenant.organizationId))
+      )
+      .map((branch) => ({ ...branch, tenantId: tenant.id }));
+    const byId = new Map();
+    const sources = hasBackendSession() ? storedBranches : [...storedBranches, ...backendBranches];
+    sources.forEach((branch, index) => {
+      const key = branch.id || `${tenant.id}-${branch.code || branch.name || index}`;
+      byId.set(key, branch);
+    });
+    return [...byId.values()];
+  };
+
+  const branchCompanies = useMemo(() => tenants.map((tenant) => ({
+    ...tenant,
+    branchCount: getBranchesForTenant(tenant).length,
+    branchStatus: getEffectiveTenantStatus(
+      tenant,
+      licenses.find((license) => license.tenantId === tenant.id)
+    ),
+  })), [tenants, licenses, branchRecords]);
+
+  const selectedBranchCompany = branchCompanies.find((tenant) => tenant.id === selectedBranchTenantId)
+    || branchCompanies[0]
+    || null;
+
+  const selectedCompanyBranches = useMemo(() => {
+    const source = getBranchesForTenant(selectedBranchCompany);
+    const query = branchSearch.trim().toLowerCase();
+    return source
+      .filter((branch) => branchStatusFilter === "All" || String(branch.status || "Active") === branchStatusFilter)
+      .filter((branch) => !query || [branch.name, branch.code, branch.city, branch.address, branch.manager]
+        .join(" ").toLowerCase().includes(query))
+      .sort((left, right) => String(left[branchSort] || "").localeCompare(String(right[branchSort] || ""), undefined, { numeric: true }))
+  }, [selectedBranchCompany, branchRecords, branchSearch, branchStatusFilter, branchSort]);
+
+  const branchPageSize = 8;
+  const branchPageCount = Math.max(1, Math.ceil(selectedCompanyBranches.length / branchPageSize));
+  const visibleBranches = selectedCompanyBranches.slice((branchPage - 1) * branchPageSize, branchPage * branchPageSize);
+
+  useEffect(() => {
+    if (!selectedBranchTenantId && branchCompanies.length) {
+      setSelectedBranchTenantId(branchCompanies[0].id);
+    } else if (selectedBranchTenantId && !branchCompanies.some((tenant) => tenant.id === selectedBranchTenantId)) {
+      setSelectedBranchTenantId(branchCompanies[0]?.id || null);
+    }
+  }, [branchCompanies, selectedBranchTenantId]);
+
+  useEffect(() => {
+    setBranchPage(1);
+  }, [selectedBranchTenantId, branchSearch, branchStatusFilter, branchSort]);
+
   const filteredTenants = useMemo(() => {
     return tenants.filter((tenant) => {
       const matchesSearch = [
@@ -671,65 +831,173 @@ export default function TenantManagement() {
         .includes(search.toLowerCase());
 
       const matchesStatus =
-        statusFilter === "All" || tenant.status === statusFilter;
+        statusFilter === "All" ||
+        getEffectiveTenantStatus(
+          tenant,
+          licenses.find((license) => license.tenantId === tenant.id)
+        ) === statusFilter;
 
-      const matchesTenantView =
-        tenantView === "Overview" ||
-        (tenantView === "Recent" &&
-          new Date(tenant.date + "T00:00:00") >=
-          new Date(new Date().setDate(new Date().getDate() - 30))) ||
-        (tenantView === "Pending" && tenant.status === "Pending");
-
-      let matchesKpi = true;
-
-      if (kpiFilter === "Active Tenants") {
-        matchesKpi = tenant.status === "Active";
-      } else if (kpiFilter === "Suspended Tenants") {
-        matchesKpi = tenant.status === "Suspended";
-      } else if (kpiFilter === "Total Users") {
-        matchesKpi = Number(tenant.users || 0) > 0;
-      }
-
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesTenantView &&
-        matchesKpi
-      );
+      return matchesSearch && matchesStatus;
     });
-  }, [tenants, search, statusFilter, tenantView, kpiFilter]);
+  }, [tenants, licenses, search, statusFilter]);
 
   const handlePillClick = (value) => {
+    if (value === "Branches") {
+      setViewMode("branches");
+      setBranchDetailTab("Branches");
+      setSearch("");
+      setOpenBranchMenu(null);
+      return;
+    }
+
     if (value === "License Management") {
       setViewMode("licenses");
-      setLicenseMessage("");
+      setOpenLicenseMenu(null);
+      setLicenseSearch("");
+      setLicenseStatusFilter("All");
       return;
     }
 
     setViewMode("tenants");
-    setTenantView(value);
-    setStatusFilter(value === "Pending" ? "Pending" : "All");
-    setKpiFilter("Total Tenants");
+    setStatusFilter("All");
     setSearch("");
-    notifySaveSuccess("Tenant created successfully.");
   };
 
-  const handleKpiClick = (filter) => {
-    setKpiFilter(filter);
-    setStatusFilter("All");
-    setTenantView("Overview");
+  const openBranchDialog = (mode, branch = null) => {
+    setBranchError("");
+    setOpenBranchMenu(null);
+    setBranchDialog({ mode, branch });
+    setBranchForm(branch ? {
+      name: branch.name || "",
+      code: branch.code || "",
+      city: branch.city || branch.location || "",
+      address: branch.address || "",
+      email: branch.email || "",
+      phone: branch.phone || "",
+      manager: branch.manager || "",
+      employees: String(branch.employees ?? 0),
+      status: branch.status || "Active",
+    } : createEmptyBranchForm());
+  };
+
+  const handleBranchFormChange = (event) => {
+    const { name, value } = event.target;
+    setBranchForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const saveBranch = async (event) => {
+    event.preventDefault();
+    if (!selectedBranchCompany || branchDialog?.mode === "view") return;
+    const required = ["name", "code", "city", "address"];
+    const missing = required.filter((field) => !String(branchForm[field] || "").trim());
+    if (missing.length) {
+      setBranchError(`Enter the required branch information: ${missing.join(", ")}.`);
+      return;
+    }
+    if (branchForm.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(branchForm.email.trim())) {
+      setBranchError("Enter a valid branch contact email address.");
+      return;
+    }
+    if (!isValidPhone(branchForm.phone)) {
+      setBranchError("Enter a valid branch contact phone number.");
+      return;
+    }
+    const current = getBranchesForTenant(selectedBranchCompany);
+    const duplicate = current.some((branch) =>
+      String(branch.code || "").trim().toLowerCase() === branchForm.code.trim().toLowerCase() &&
+      branch.id !== branchDialog.branch?.id
+    );
+    if (duplicate) {
+      setBranchError("Branch code must be unique within this company.");
+      return;
+    }
+    const normalized = {
+      ...(branchDialog.branch || {}),
+      id: branchDialog.branch?.id || `BR-${Date.now()}`,
+      tenantId: selectedBranchCompany.id,
+      orgId: selectedBranchCompany.organizationId || branchDialog.branch?.orgId || "",
+      ...Object.fromEntries(Object.entries(branchForm).map(([key, value]) => [key, key === "employees" ? Number(value || 0) : String(value).trim()])),
+    };
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
+        const payload = {
+          tenantId: normalized.tenantId,
+          organizationId: normalized.orgId || undefined,
+          name: normalized.name,
+          code: normalized.code,
+          city: normalized.city,
+          address: normalized.address,
+          email: normalized.email,
+          phone: normalized.phone,
+          manager: normalized.manager,
+          employees: normalized.employees,
+          status: normalized.status,
+        };
+        const response = branchDialog.branch?.id
+          ? await apiClient.patch(`/v1/branches/${encodeURIComponent(branchDialog.branch.id)}`, payload)
+          : await apiClient.post("/v1/branches", payload);
+        const saved = response?.data || response;
+        if (!saved?.id) throw new Error("The branch API did not return a branch ID.");
+        Object.assign(normalized, saved, {
+          tenantId: saved.tenantId || normalized.tenantId,
+          orgId: saved.organizationId || normalized.orgId,
+        });
+      } catch (error) {
+        setBranchError(error?.message || "Branch could not be saved to the backend.");
+        return;
+      }
+    }
+    setBranchRecords((records) => {
+      const without = records.filter((branch) => branch.id !== normalized.id);
+      return [...without, normalized];
+    });
+    setBranchDialog(null);
+    setBranchError("");
+    setLicenseMessage(`Branch ${normalized.name} was saved successfully.`);
+  };
+
+  const deleteBranch = async (branch) => {
+    setOpenBranchMenu(null);
+    if (Number(branch.employees || 0) > 0) {
+      const token = getStoredToken();
+      if (token && !token.startsWith("hrms-test-only:") && String(branch.id).startsWith("BR_")) {
+        try {
+          await apiClient.patch(`/v1/branches/${encodeURIComponent(branch.id)}`, { status: "Inactive" });
+        } catch (error) {
+          setLicenseMessage(error?.message || "Branch could not be archived.");
+          return;
+        }
+      }
+      setBranchRecords((records) => records.map((item) => item.id === branch.id ? { ...item, status: "Inactive" } : item));
+      setLicenseMessage("This branch has related employees and was marked Inactive instead of being deleted.");
+      return;
+    }
+    if (!window.confirm(`Delete ${branch.name}? This cannot be undone in this session.`)) return;
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:") && String(branch.id).startsWith("BR_")) {
+      try {
+        await apiClient.delete(`/v1/branches/${encodeURIComponent(branch.id)}`);
+      } catch (error) {
+        setLicenseMessage(error?.message || "Branch could not be deleted from the backend.");
+        return;
+      }
+    }
+    setBranchRecords((records) => records.filter((item) => item.id !== branch.id));
+    setLicenseMessage(`${branch.name} was removed successfully.`);
   };
 
   const handleStatusChange = (value) => {
     setStatusFilter(value);
-    setKpiFilter("Total Tenants");
-    setTenantView("Overview");
   };
 
   const handleFormChange = (event) => {
     const { name, value } = event.target;
     setForm((previous) => {
       const next = { ...previous, [name]: value };
+      if (name === "contact") next.adminName = value;
+      if (name === "email") next.adminEmail = value;
+      if (name === "phone") next.adminPhone = value;
       if (name === "validityMonths" || name === "licenseStartDate") {
         next.licenseExpiryDate = addMonthsISO(
           next.licenseStartDate,
@@ -741,14 +1009,30 @@ export default function TenantManagement() {
   };
 
   const handleEdit = (tenant) => {
+    const license = licenses.find((item) => item.tenantId === tenant.id);
     setEditingTenant(tenant);
     setCompanyEditForm({
       name: tenant.name || "",
+      domain: tenant.domain || "",
+      tagline: tenant.tagline || "",
+      planName: tenant.plan || "Enterprise",
       contact: tenant.contact || "",
       email: tenant.email || "",
       phone: tenant.phone || "",
       location: tenant.location || "",
       address: tenant.address || "",
+      status: tenant.status || "Active",
+      createdAt: tenant.date || "",
+      adminName: tenant.contact || "",
+      adminEmail: tenant.email || "",
+      adminPhone: tenant.phone || "",
+      adminDesignation: tenant.adminDesignation || "Tenant Admin",
+      adminStatus: tenant.adminStatus || "Active",
+      validityMonths: "",
+      licenseStartDate: license?.startsAt || license?.issueDate || "",
+      licenseExpiryDate: license?.expiresAt || "",
+      licenseKey: license?.key || "",
+      licenseStatus: license ? getLicenseStatus(license) : "Not Issued",
     });
     setCompanyEditError("");
     setOpenLicenseMenu(null);
@@ -759,15 +1043,18 @@ export default function TenantManagement() {
     setCompanyEditForm((previous) => ({ ...previous, [name]: value }));
   };
 
-  const saveCompanyDetails = (event) => {
+  const saveCompanyDetails = async (event) => {
     event.preventDefault();
-    if (!editingTenant) return;
+    if (!editingTenant || isSavingCompany) return;
+    setIsSavingCompany(true);
     const requiredFields = [
       ["name", "company name"],
       ["contact", "contact person"],
       ["email", "contact email"],
       ["phone", "phone number"],
       ["location", "company location"],
+      ["adminName", "admin name"],
+      ["adminEmail", "admin email"],
     ];
     const missingFields = requiredFields
       .filter(([field]) => !String(companyEditForm[field] || "").trim());
@@ -775,15 +1062,109 @@ export default function TenantManagement() {
       setCompanyEditError(
         `Enter the required information: ${missingFields.map(([, label]) => label).join(", ")}.`
       );
+      setIsSavingCompany(false);
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(companyEditForm.email).trim())) {
+      setCompanyEditError("Enter a valid contact email address.");
+      setIsSavingCompany(false);
+      return;
+    }
+    if (!isValidPhone(companyEditForm.phone)) {
+      setCompanyEditError("Enter a valid contact phone number.");
+      setIsSavingCompany(false);
+      return;
+    }
+    if (companyEditForm.domain && !/^(https?:\/\/)?[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d+)?$/i.test(String(companyEditForm.domain).trim())) {
+      setCompanyEditError("Enter a valid organization domain.");
+      setIsSavingCompany(false);
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(companyEditForm.adminEmail).trim())) {
+      setCompanyEditError("Enter a valid admin email address.");
+      setIsSavingCompany(false);
+      return;
+    }
+    if (!isValidPhone(companyEditForm.adminPhone)) {
+      setCompanyEditError("Enter a valid admin phone number.");
+      setIsSavingCompany(false);
+      return;
+    }
+    if (companyEditForm.createdAt && !/^\d{4}-\d{2}-\d{2}$/.test(String(companyEditForm.createdAt).trim())) {
+      setCompanyEditError("Select a valid created date.");
+      setIsSavingCompany(false);
+      return;
+    }
+    const duplicateAdminEmail = tenants.some((tenant) =>
+      tenant.id !== editingTenant.id && String(tenant.email || "").trim().toLowerCase() === String(companyEditForm.adminEmail).trim().toLowerCase()
+    );
+    if (duplicateAdminEmail) {
+      setCompanyEditError("That email address is already assigned to another tenant admin.");
+      setIsSavingCompany(false);
       return;
     }
 
     const updatedDetails = Object.fromEntries(
       Object.entries(companyEditForm).map(([field, value]) => [field, value.trim()])
     );
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
+        await apiClient.patch(`/v1/tenants/${encodeURIComponent(editingTenant.id)}`, {
+          name: updatedDetails.name,
+          domain: updatedDetails.domain || undefined,
+          tagline: updatedDetails.tagline || "",
+          planName: updatedDetails.planName || editingTenant.plan || "Enterprise",
+          status: updatedDetails.status,
+          ...(updatedDetails.createdAt && updatedDetails.createdAt !== editingTenant.date
+            ? { createdAt: updatedDetails.createdAt }
+            : {}),
+          theme: {
+            ...(editingTenant.theme || {}),
+            contact: updatedDetails.contact,
+            email: updatedDetails.email,
+            phone: updatedDetails.phone,
+            location: updatedDetails.location,
+            address: updatedDetails.address,
+            tagline: updatedDetails.tagline,
+          },
+        });
+        await apiClient.patch(`/v1/tenants/${encodeURIComponent(editingTenant.id)}/admin`, {
+          name: updatedDetails.adminName,
+          email: updatedDetails.adminEmail.toLowerCase(),
+          phone: updatedDetails.adminPhone,
+          designation: updatedDetails.adminDesignation || "Tenant Admin",
+          status: updatedDetails.adminStatus || "Active",
+        });
+      } catch (error) {
+        setCompanyEditError(error?.message || "Company details could not be saved to the backend.");
+        setIsSavingCompany(false);
+        return;
+      }
+    }
     const nextTenants = tenants.map((tenant) =>
       tenant.id === editingTenant.id
-        ? { ...tenant, ...updatedDetails }
+        ? {
+          ...tenant,
+          ...updatedDetails,
+          contact: updatedDetails.adminName,
+          email: updatedDetails.adminEmail.toLowerCase(),
+          phone: updatedDetails.adminPhone,
+          adminDesignation: updatedDetails.adminDesignation || "Tenant Admin",
+          adminStatus: updatedDetails.adminStatus || "Active",
+          plan: updatedDetails.planName || tenant.plan,
+          date: updatedDetails.createdAt || tenant.date || "",
+          createdAt: updatedDetails.createdAt || tenant.createdAt || "",
+          theme: {
+            ...(tenant.theme || {}),
+            contact: updatedDetails.contact,
+            email: updatedDetails.email,
+            phone: updatedDetails.phone,
+            location: updatedDetails.location,
+            address: updatedDetails.address,
+            tagline: updatedDetails.tagline,
+          },
+        }
         : tenant
     );
     const nextLicenses = licenses.map((license) =>
@@ -800,9 +1181,11 @@ export default function TenantManagement() {
         saveLicenseRecords(licenses);
       } catch {
         setCompanyEditError("Company details could not be saved or rolled back in browser storage.");
+        setIsSavingCompany(false);
         return;
       }
       setCompanyEditError("Company details could not be saved in browser storage.");
+      setIsSavingCompany(false);
       return;
     }
 
@@ -817,12 +1200,32 @@ export default function TenantManagement() {
     setCompanyEditError("");
     setLicenseMessage(`${updatedDetails.name} company information was updated.`);
     notifySaveSuccess("Company information updated successfully.");
+    setIsSavingCompany(false);
   };
 
-  const handleAddTenant = (event) => {
+  const handleAddTenant = async (event) => {
     event.preventDefault();
 
-    const { licenseKey: formLicenseKey, ...tenantForm } = form;
+    const {
+      licenseKey: formLicenseKey,
+      initialAdminPassword,
+      confirmAdminPassword,
+      ...tenantForm
+    } = form;
+    const adminName = String(tenantForm.adminName || tenantForm.contact || "").trim();
+    const adminEmail = String(tenantForm.adminEmail || tenantForm.email || "").trim().toLowerCase();
+    const adminPhone = String(tenantForm.adminPhone || tenantForm.phone || "").trim();
+    const passwordStrength = getPasswordStrength(initialAdminPassword);
+    if (!licenseGenerationTarget) {
+      if (!initialAdminPassword || passwordStrength.score < 5) {
+        setLicenseFormMessage("Initial Admin Password must be at least 8 characters and include uppercase, lowercase, number, and special character.");
+        return;
+      }
+      if (initialAdminPassword !== confirmAdminPassword) {
+        setLicenseFormMessage("Initial Admin Password and Confirm Password must match.");
+        return;
+      }
+    }
     const licenseKey = String(formLicenseKey || "").trim().toUpperCase();
     const existingLicenses = [...readLicenseRecords(), ...licenses];
     const existingLicenseKeys = new Set(
@@ -856,8 +1259,8 @@ export default function TenantManagement() {
       ...tenantForm,
       id: `TEN-${String(nextNumber).padStart(3, "0")}`,
       status: "Pending",
-      date: todayISO(),
-      plan: "",
+      date: "",
+      plan: tenantForm.planName || "Enterprise",
       subscriptionStatus: "Pending Subscription",
       purchasedDashboards: [],
       selectedDashboards: [],
@@ -868,17 +1271,53 @@ export default function TenantManagement() {
       dashboardModules: Object.fromEntries(PLAN_DASHBOARDS.map((dashboard) => [dashboard.id, []])),
     };
 
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
+        const response = await apiClient.post("/v1/tenants", {
+          name: newTenant.name,
+          domain: newTenant.domain || undefined,
+          planName: newTenant.plan || "Enterprise",
+          status: newTenant.status || "Pending",
+          employeesCount: Number(newTenant.users || 0),
+          contactPerson: adminName,
+          email: adminEmail,
+          phone: adminPhone,
+          location: newTenant.location,
+          address: newTenant.address,
+          theme: { contact: newTenant.contact, email: newTenant.email, phone: newTenant.phone, location: newTenant.location, address: newTenant.address, tagline: newTenant.tagline },
+          initialAdminPassword,
+          licenseKey,
+          licenseStartDate: newTenant.licenseStartDate,
+          licenseExpiryDate: newTenant.licenseExpiryDate,
+        });
+        const backendTenantId = response?.id || response?.data?.id;
+        if (!backendTenantId) {
+          setLicenseFormMessage("Tenant creation did not return a tenant ID.");
+          return;
+        }
+        newTenant.id = backendTenantId;
+        newTenant.organizationId = response.organizationId || response.data?.organizationId || "";
+        const createdAt = response?.createdAt ?? response?.created_at;
+        newTenant.date = createdAt ? String(createdAt).slice(0, 10) : "";
+      } catch (error) {
+        console.error("Unable to create the tenant through the backend.", error);
+        setLicenseFormMessage(error?.message || "Tenant creation failed. No success notification was sent.");
+        return;
+      }
+    }
+
     let newLicense;
     try {
       newLicense = {
         tenantId: newTenant.id,
         company: newTenant.name,
         key: licenseKey,
-        plan: "",
+        plan: newTenant.plan,
         modules: [],
         dashboardModules: { ...newTenant.dashboardModules },
         enabledFeatures: [],
-        issueDate: todayISO(),
+        issueDate: newTenant.date || "",
         startsAt: newTenant.licenseStartDate,
         expiresAt: newTenant.licenseExpiryDate,
         status: "Pending Activation",
@@ -904,51 +1343,19 @@ export default function TenantManagement() {
     }
 
     setTenants((previous) => [newTenant, ...previous]);
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:")) {
-      apiClient
-        .post("/v1/tenants", {
-          name: newTenant.name,
-          domain: newTenant.domain || undefined,
-          planName: newTenant.plan || "Enterprise",
-          status: newTenant.status || "Pending",
-          employeesCount: Number(newTenant.users || 0),
-          theme: { contact: newTenant.contact, email: newTenant.email, phone: newTenant.phone, location: newTenant.location },
-        })
-        .catch(() => { });
-    }
     setLicenses((previous) => [newLicense, ...previous]);
+    recordActivationEvent(newTenant.name, "Tenant Created", "Tenant and its initial license were created.", newTenant.id);
     setForm(createEmptyForm());
     setLicenseFormMessage("");
     setShowModal(false);
     setSelectedTenant(newTenant);
-    setTenantView("Pending");
+    setViewMode("tenants");
     setStatusFilter("Pending");
-    setKpiFilter("Total Tenants");
     setSearch("");
+    notifySaveSuccess("Tenant created successfully.");
   };
 
-  const approveTenant = (tenant) => {
-    const license = licenses.find((item) => item.tenantId === tenant.id);
-    if (!license) {
-      setLicenseMessage(`No license record is available for ${tenant.name}.`);
-      return;
-    }
-    setSelectedTenant(null);
-    openActivationReview(license);
-  };
-
-  const rejectTenant = (tenant) => {
-    const license = licenses.find((item) => item.tenantId === tenant.id);
-    if (!license) {
-      setLicenseMessage(`No license record is available for ${tenant.name}.`);
-      return;
-    }
-    if (rejectActivationApplication(license)) setSelectedTenant(null);
-    setOpenMenu(null);
-  };
-
-  const toggleTenantStatus = (tenant) => {
+  const toggleTenantStatus = async (tenant) => {
     if (tenant.status === "Pending") {
       return;
     }
@@ -976,6 +1383,16 @@ export default function TenantManagement() {
       }
     }
 
+    const token = getStoredToken();
+    if (token && !token.startsWith("hrms-test-only:")) {
+      try {
+        await apiClient.patch(`/v1/tenants/${encodeURIComponent(tenant.id)}`, { status: nextStatus });
+      } catch (error) {
+        setLicenseMessage(error?.message || "Tenant status could not be updated.");
+        return;
+      }
+    }
+
     setTenants((previous) =>
       previous.map((item) =>
         item.id === tenant.id
@@ -989,20 +1406,12 @@ export default function TenantManagement() {
           : item
       )
     );
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:")) {
-      apiClient
-        .patch(`/v1/tenants/${encodeURIComponent(tenant.id)}`, { status: nextStatus })
-        .catch(() => { });
-    }
 
-    setOpenMenu(null);
   };
 
   const openTenantDetails = (tenant, sourceLabel = "Tenant Management") => {
     setTenantDetailsSource(sourceLabel);
     setSelectedTenant(tenant);
-    setOpenMenu(null);
     setOpenLicenseMenu(null);
   };
 
@@ -1018,7 +1427,6 @@ export default function TenantManagement() {
   const openGenerateLicense = (tenant) => {
     if (licenses.some((license) => license.tenantId === tenant.id)) {
       setLicenseMessage("This company already has a license.");
-      setOpenMenu(null);
       return;
     }
     const availablePlan = plans.find((plan) =>
@@ -1037,7 +1445,6 @@ export default function TenantManagement() {
     });
     setLicenseFormMessage("");
     setGeneratedLicenseDetails(null);
-    setOpenMenu(null);
     setShowModal(true);
   };
 
@@ -1123,7 +1530,7 @@ export default function TenantManagement() {
             });
           }
           if (Array.isArray(licenseRes?.data)) {
-            setLicenses(licenseRes.data.map(mapBackendLicense));
+            setLicenses(selectCurrentLicenses(licenseRes.data.map(mapBackendLicense), tenants));
           }
         })
         .catch((refreshError) => {
@@ -1169,8 +1576,6 @@ export default function TenantManagement() {
   const clearFilters = () => {
     setSearch("");
     setStatusFilter("All");
-    setTenantView("Overview");
-    setKpiFilter("Total Tenants");
   };
 
   const copyLicenseKey = async (license) => {
@@ -1245,7 +1650,7 @@ export default function TenantManagement() {
         key: createLicenseKey(licenses),
         status: "Pending Activation",
         activatedAt: "",
-        issueDate: todayISO(),
+        issueDate: tenant?.createdAt || tenant?.date || "",
         previousKeys: [...(current.previousKeys || []), current.key],
       }), `A new license key was generated for ${companyName}.`);
     } catch {
@@ -1286,7 +1691,7 @@ export default function TenantManagement() {
     setLicenseMessage("");
   };
 
-  const saveLicenseExtension = (event) => {
+  const saveLicenseExtension = async (event) => {
     event.preventDefault();
     if (!extendLicenseTarget) return;
     const minimumDate = addDaysISO(
@@ -1305,7 +1710,7 @@ export default function TenantManagement() {
         ? "Active"
         : "Pending Activation"
       : extendLicenseTarget.status;
-    const saved = updateLicenseRecord(
+    const saved = await updateLicenseRecord(
       extendLicenseTarget,
       (current) => ({
         ...current,
@@ -1317,9 +1722,9 @@ export default function TenantManagement() {
     if (saved) setExtendLicenseTarget(null);
   };
 
-  const changeLicenseStatus = (license, status) => {
+  const changeLicenseStatus = async (license, status) => {
     const confirmed = window.confirm(
-      `${status === "Suspended" ? "Suspend" : status === "Revoked" ? "Revoke" : "Reactivate"} the license for ${license.company}?`
+      `${status === "Suspended" ? "Suspend" : status === "Terminated" ? "Terminate" : status === "Revoked" ? "Revoke" : "Reactivate"} the license for ${license.company}?`
     );
     if (!confirmed) return;
     let suspensionReason = "";
@@ -1361,6 +1766,8 @@ export default function TenantManagement() {
       extendLicense(license);
     } else if (action === "suspend") {
       changeLicenseStatus(license, "Suspended");
+    } else if (action === "terminate") {
+      changeLicenseStatus(license, "Terminated");
     } else if (action === "revoke") {
       changeLicenseStatus(license, "Revoked");
     }
@@ -1634,10 +2041,8 @@ export default function TenantManagement() {
     } else if (action === "review-activation" || action === "review-suspension" ||
       action === "review-expiry" || action === "review-attention") {
       if (tenant) openTenantDetails(tenant, "Company Activation");
-    } else if (action === "review-application" || action === "approve") {
+    } else if (action === "review-application") {
       openActivationReview(license);
-    } else if (action === "reject") {
-      rejectActivationApplication(license);
     } else if (action === "reactivate") {
       reactivateCompany(license);
     } else if (action === "extend") {
@@ -1712,26 +2117,6 @@ export default function TenantManagement() {
   };
 
   const getTableDescription = () => {
-    if (tenantView === "Pending") {
-      return "Organizations awaiting Super Admin approval";
-    }
-
-    if (tenantView === "Recent") {
-      return "Recently registered organizations";
-    }
-
-    if (kpiFilter === "Active Tenants") {
-      return "Currently active organizations";
-    }
-
-    if (kpiFilter === "Suspended Tenants") {
-      return "Suspended organizations";
-    }
-
-    if (kpiFilter === "Total Users") {
-      return "Organizations with registered users";
-    }
-
     if (statusFilter !== "All") {
       return `${statusFilter} organizations`;
     }
@@ -1772,10 +2157,12 @@ export default function TenantManagement() {
       <nav className="tenant-pill-nav" role="tablist" aria-label="Tenant Management navigation">
         {pillOptions.map((pill) => {
           const Icon = pill.icon;
-          const isSpecialView = pill.value === "License Management";
-          const isActive = isSpecialView
-            ? viewMode === "licenses"
-            : viewMode === "tenants" && tenantView === pill.value;
+          const viewForPill = {
+            Tenants: "tenants",
+            Branches: "branches",
+            "License Management": "licenses",
+          }[pill.value];
+          const isActive = viewMode === viewForPill;
 
           return (
             <button
@@ -1789,9 +2176,9 @@ export default function TenantManagement() {
               <Icon size={17} />
               <span>{pill.label}</span>
 
-              {pill.value === "Pending" && (
+              {pill.value === "Branches" && (
                 <span className="tenant-pill-count">
-                  {pendingCount}
+                  {branchCompanies.reduce((total, tenant) => total + tenant.branchCount, 0)}
                 </span>
               )}
             </button>
@@ -1799,36 +2186,63 @@ export default function TenantManagement() {
         })}
       </nav>
 
+      {viewMode === "branches" && (
+        <section className="tenant-branches-layout" aria-label="Branches">
+          <aside className="tenant-branch-companies">
+            <div className="tenant-branch-panel-heading">
+              <div><span>COMPANIES</span><h2>Branches</h2></div>
+              <strong>{branchCompanies.length}</strong>
+            </div>
+            <div className="tenant-branch-search">
+              <Search size={17} />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search companies..." />
+            </div>
+            <div className="tenant-branch-company-list">
+              {branchCompanies.filter((tenant) => [tenant.name, tenant.id].join(" ").toLowerCase().includes(search.toLowerCase())).map((tenant) => (
+                <button type="button" key={tenant.id} className={`tenant-branch-company ${selectedBranchCompany?.id === tenant.id ? "selected" : ""}`} onClick={() => { setSelectedBranchTenantId(tenant.id); setBranchDetailTab("Branches"); }}>
+                  <span className="tenant-branch-company-icon"><Building2 size={17} /></span>
+                  <span className="tenant-branch-company-copy"><strong>{tenant.name}</strong><small>{tenant.id}</small><span><i className={`tenant-branch-status-dot ${String(tenant.branchStatus).toLowerCase().replaceAll(" ", "-")}`} />{tenant.branchStatus} · {tenant.branchCount} {tenant.branchCount === 1 ? "branch" : "branches"}</span></span>
+                </button>
+              ))}
+              {!branchCompanies.filter((tenant) => [tenant.name, tenant.id].join(" ").toLowerCase().includes(search.toLowerCase())).length && <p className="tenant-branch-empty">No companies match your search.</p>}
+            </div>
+          </aside>
+
+          <div className="tenant-branch-details">
+            {selectedBranchCompany ? (
+              <>
+                <div className="tenant-branch-company-header">
+                  <div><span>SELECTED COMPANY</span><h2>{selectedBranchCompany.name}</h2><p>{selectedBranchCompany.id} · {selectedBranchCompany.branchStatus}</p></div>
+                  <div className="tenant-branch-header-actions"><button type="button" className="tenant-secondary-btn" onClick={() => handleEdit(selectedBranchCompany)}><Building2 size={15} /> Edit Company</button><button type="button" className="tenant-submit-btn" onClick={() => openBranchDialog("create")}><Plus size={15} /> Add Branch</button></div>
+                </div>
+                <div className="tenant-branch-summary"><div><span>Tenant ID</span><strong>{selectedBranchCompany.id}</strong></div><div><span>Status</span><strong>{selectedBranchCompany.branchStatus}</strong></div><div><span>Total branches</span><strong>{selectedBranchCompany.branchCount}</strong></div><div><span>Admin</span><strong>{selectedBranchCompany.contact || "Not available"}</strong></div></div>
+                <div className="tenant-branch-tabs" role="tablist">
+                  {["Branches", "Admin Details", "Tenant Details"].map((tab) => <button type="button" role="tab" aria-selected={branchDetailTab === tab} className={branchDetailTab === tab ? "active" : ""} key={tab} onClick={() => setBranchDetailTab(tab)}>{tab}</button>)}
+                </div>
+                {branchDetailTab === "Branches" && <>
+                  <div className="tenant-branch-toolbar"><div className="tenant-search"><Search size={17} /><input value={branchSearch} onChange={(event) => setBranchSearch(event.target.value)} placeholder="Search branches..." /></div><div className="tenant-filter"><Filter size={16} /><select value={branchStatusFilter} onChange={(event) => setBranchStatusFilter(event.target.value)}><option>All</option><option>Active</option><option>Inactive</option><option>Pending</option></select></div><select className="tenant-branch-sort" value={branchSort} onChange={(event) => setBranchSort(event.target.value)} aria-label="Sort branches"><option value="name">Sort by name</option><option value="code">Sort by code</option><option value="employees">Sort by employees</option></select></div>
+                  <div className="tenant-table-wrapper"><table className="tenant-table tenant-branch-table"><thead><tr><th>S.No</th><th>Branch Name</th><th>Branch Code</th><th>Location</th><th>Branch Manager</th><th>Employees</th><th>Status</th><th>Actions</th></tr></thead><tbody>{visibleBranches.map((branch, index) => <tr key={branch.id || `${branch.code}-${index}`}><td>{(branchPage - 1) * branchPageSize + index + 1}</td><td><strong>{branch.name || "Unnamed branch"}</strong><small>{branch.address || "Address not available"}</small></td><td>{branch.code || "Not available"}</td><td>{branch.city || branch.location || "Not available"}</td><td>{branch.manager || "Not assigned"}</td><td>{Number(branch.employees || 0).toLocaleString("en-IN")}</td><td><span className={`tenant-status ${String(branch.status || "Active").toLowerCase()}`}><span />{branch.status || "Active"}</span></td><td><div className="tenant-action-wrap"><button type="button" className="tenant-action-btn" onClick={() => setOpenBranchMenu(openBranchMenu === branch.id ? null : branch.id)} aria-label={`Actions for ${branch.name}`}><MoreVertical size={17} /></button>{openBranchMenu === branch.id && <div className="tenant-action-menu"><button type="button" onClick={() => openBranchDialog("view", branch)}><Eye size={15} /> View Details</button><button type="button" onClick={() => openBranchDialog("edit", branch)}><Building2 size={15} /> Edit Branch</button><button type="button" onClick={() => deleteBranch(branch)}><Ban size={15} /> Delete Branch</button></div>}</div></td></tr>)}{!visibleBranches.length && <tr><td colSpan="8" className="tenant-empty"><GitBranch size={25} /><strong>No branch records available</strong><span>There are no branch records for this company in the available data source.</span></td></tr>}</tbody></table></div>
+                  {branchPageCount > 1 && <div className="tenant-branch-pagination"><button type="button" className="tenant-reset-btn" disabled={branchPage === 1} onClick={() => setBranchPage((page) => page - 1)}>Previous</button><span>Page {branchPage} of {branchPageCount}</span><button type="button" className="tenant-reset-btn" disabled={branchPage === branchPageCount} onClick={() => setBranchPage((page) => page + 1)}>Next</button></div>}
+                </>}
+                {branchDetailTab === "Admin Details" && <div className="tenant-branch-info-grid"><div><span>Admin name</span><strong>{selectedBranchCompany.contact || "Not available"}</strong></div><div><span>Email</span><strong>{selectedBranchCompany.email || "Not available"}</strong></div><div><span>Phone</span><strong>{selectedBranchCompany.phone || "Not available"}</strong></div><div><span>Designation</span><strong>{selectedBranchCompany.adminDesignation || "Tenant Admin"}</strong></div></div>}
+                {branchDetailTab === "Tenant Details" && <div className="tenant-branch-info-grid"><div><span>Tenant ID</span><strong>{selectedBranchCompany.id}</strong></div><div><span>Organization ID</span><strong>{selectedBranchCompany.organizationId || "Not available"}</strong></div><div><span>Domain</span><strong>{selectedBranchCompany.domain || "Not available"}</strong></div><div><span>Plan</span><strong>{selectedBranchCompany.plan || "Not subscribed"}</strong></div></div>}
+              </>
+            ) : <div className="tenant-branch-empty tenant-branch-empty-large"><GitBranch size={28} /><strong>No companies available</strong><span>Tenant records are required before branches can be displayed.</span></div>}
+          </div>
+        </section>
+      )}
+
+      {branchDialog && (
+        <div className="tenant-modal-overlay" onClick={() => setBranchDialog(null)}>
+          <div className="tenant-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <div className="tenant-modal-header"><div><span>BRANCH MANAGEMENT</span><h2>{branchDialog.mode === "create" ? "Add Branch" : branchDialog.mode === "edit" ? "Edit Branch" : "Branch Details"}</h2><p>{selectedBranchCompany?.name} · {selectedBranchCompany?.id}</p></div><button type="button" className="tenant-modal-close" onClick={() => setBranchDialog(null)} aria-label="Close branch dialog"><X size={20} /></button></div>
+            <form onSubmit={saveBranch}><div className="tenant-form-grid"><label>Branch Name *<input name="name" value={branchForm.name} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} required /></label><label>Branch Code *<input name="code" value={branchForm.code} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} required /></label><label>Location / City *<input name="city" value={branchForm.city} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} required /></label><label>Branch Manager<input name="manager" value={branchForm.manager} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} /></label><label className="tenant-form-full">Complete Address *<textarea name="address" value={branchForm.address} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} rows="3" required /></label><label>Contact Email<input type="email" name="email" value={branchForm.email} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} /></label><label>Contact Phone<input name="phone" value={branchForm.phone} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} inputMode="tel" /></label><label>Employees<input type="number" min="0" name="employees" value={branchForm.employees} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"} /></label><label>Branch Status<select name="status" value={branchForm.status} onChange={handleBranchFormChange} disabled={branchDialog.mode === "view"}><option>Active</option><option>Inactive</option><option>Pending</option></select></label></div>{branchError && <p className="tenant-form-error" role="alert">{branchError}</p>}<div className="tenant-modal-footer"><button type="button" className="tenant-cancel-btn" onClick={() => setBranchDialog(null)}>Close</button>{branchDialog.mode !== "view" && <button type="submit" className="tenant-submit-btn"><CheckCircle2 size={15} /> Save Changes</button>}</div></form>
+          </div>
+        </div>
+      )}
+
       {viewMode === "tenants" && (
         <>
-          <div className="tenant-stats-grid sa-main-kpi-grid">
-            {stats.map((stat) => {
-              const Icon = stat.icon;
-              const isSelected = kpiFilter === stat.filter;
-
-              return (
-                <button
-                  type="button"
-                  key={stat.label}
-                  className={`tenant-stat-card sa-main-kpi-card ${isSelected ? "selected" : ""
-                    }`}
-                  onClick={() => handleKpiClick(stat.filter)}
-                  aria-pressed={isSelected}
-                >
-                  <div className="tenant-stat-content">
-                    <div className="sa-kpi-heading">
-                      <span>{stat.label}</span>
-                      <div className={`tenant-stat-icon ${stat.color}`}>
-                        <Icon size={18} />
-                      </div>
-                    </div>
-                    <h2>{stat.value.toLocaleString("en-IN")}</h2>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
           <section className="tenant-table-section">
             <div className="tenant-table-header">
               <div>
@@ -1893,14 +2307,13 @@ export default function TenantManagement() {
               <table className="tenant-table">
                 <thead>
                   <tr>
-                    <th>Organization</th>
-                    <th>Contact Person</th>
-                    <th>License Status</th>
-                    <th>Subscription Status</th>
-                    <th>Selected Plan</th>
-                    <th>Selected Dashboards</th>
-                    <th>License Expiry Date</th>
-                    <th>Company Status</th>
+                    <th>Tenant Name</th>
+                    <th>Tenant ID</th>
+                    <th>Admin Details</th>
+                    <th>Branch Count</th>
+                    <th>Subscription Plan</th>
+                    <th>Status</th>
+                    <th>Created Date</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -1910,7 +2323,7 @@ export default function TenantManagement() {
                     const tenantLicense = licenses.find((license) => license.tenantId === tenant.id);
                     const subscriptionStatus = getTenantSubscriptionStatus(tenant);
                     const selectedDashboards = getTenantSelectedDashboardNames(tenant);
-                    const licenseStatus = getLicenseStatus(tenantLicense);
+                    const licenseStatus = getEffectiveTenantStatus(tenant, tenantLicense);
                     return (
                       <tr key={tenant.id}>
                         <td>
@@ -1920,10 +2333,11 @@ export default function TenantManagement() {
                             </div>
                             <div>
                               <strong>{tenant.name}</strong>
-                              <span>{tenant.id}</span>
                             </div>
                           </div>
                         </td>
+
+                        <td>{tenant.id}</td>
 
                         <td>
                           <div className="tenant-contact">
@@ -1932,7 +2346,9 @@ export default function TenantManagement() {
                           </div>
                         </td>
 
-                        <td>
+                        <td>{getBranchesForTenant(tenant).length}</td>
+
+                        {false && <td>
                           <span className={`tenant-license-status ${licenseStatus.toLowerCase().replaceAll(" ", "-")}`}>
                             {licenseStatus}
                           </span>
@@ -1941,14 +2357,14 @@ export default function TenantManagement() {
                               {tenantLicense.key.replace(/.(?=.{4})/g, "•")}
                             </span>
                           )}
-                        </td>
+                        </td>}
 
-                        <td>
+                        {false && <td>
                           <span className={`tenant-status ${subscriptionStatus.toLowerCase().replaceAll(" ", "-")}`}>
                             <span />
                             {subscriptionStatus}
                           </span>
-                        </td>
+                        </td>}
 
                         <td>
                           <span className={`tenant-plan ${tenant.plan ? tenant.plan.toLowerCase() : "not-subscribed"}`}>
@@ -1956,124 +2372,45 @@ export default function TenantManagement() {
                           </span>
                         </td>
 
-                        <td className="tenant-dashboard-summary">
+                        {false && <td className="tenant-dashboard-summary">
                           {selectedDashboards.length ? selectedDashboards.join(", ") : "None"}
-                        </td>
+                        </td>}
 
-                        <td>
+                        {false && <td>
                           {tenantLicense?.expiresAt || tenant.licenseExpiryDate || "Not set"}
-                        </td>
+                        </td>}
 
                         <td>
                           <span
-                            className={`tenant-status ${tenant.status.toLowerCase()}`}
+                            className={`tenant-status ${getEffectiveTenantStatus(tenant, tenantLicense).toLowerCase().replaceAll(" ", "-")}`}
                           >
                             <span />
-                            {tenant.status}
+                            {getEffectiveTenantStatus(tenant, tenantLicense)}
                           </span>
                         </td>
 
+                        <td>{tenant.date || "Not set"}</td>
+
                         <td>
                           <div className="tenant-action-wrap">
-                            {tenant.status === "Pending" ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="tenant-action-btn"
-                                  onClick={() => openTenantDetails(tenant)}
-                                  title="View details"
-                                  aria-label={`View ${tenant.name}`}
-                                >
-                                  <Eye size={17} />
-                                </button>
-
-                                <button
-                                  type="button"
-                                  className="tenant-approve-btn"
-                                  onClick={() => approveTenant(tenant)}
-                                  title="Approve tenant"
-                                >
-                                  <CheckCircle2 size={15} />
-                                  Approve
-                                </button>
-
-                                <button
-                                  type="button"
-                                  className="tenant-reject-btn"
-                                  onClick={() => rejectTenant(tenant)}
-                                  title="Reject tenant"
-                                >
-                                  <CircleX size={15} />
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  className="tenant-action-btn"
-                                  onClick={() => openTenantDetails(tenant)}
-                                  title="View details"
-                                  aria-label={`View ${tenant.name}`}
-                                >
-                                  <Eye size={17} />
-                                </button>
-
-                                <button
-                                  type="button"
-                                  className="tenant-action-btn"
-                                  onClick={() =>
-                                    setOpenMenu(
-                                      openMenu === tenant.id ? null : tenant.id
-                                    )
-                                  }
-                                  title="More actions"
-                                  aria-label={`More actions for ${tenant.name}`}
-                                >
-                                  <MoreVertical size={18} />
-                                </button>
-
-                                {openMenu === tenant.id && (
-                                  <div className="tenant-action-menu">
-                                    <button
-                                      type="button"
-                                      onClick={() => openTenantDetails(tenant)}
-                                    >
-                                      <Eye size={15} />
-                                      View Details
-                                    </button>
-
-                                    {!tenantLicense && (
-                                      <button
-                                        type="button"
-                                        onClick={() => openGenerateLicense(tenant)}
-                                      >
-                                        <KeyRound size={15} />
-                                        Generate License Key
-                                      </button>
-                                    )}
-
-                                    {tenant.status !== "Rejected" && (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleTenantStatus(tenant)}
-                                      >
-                                        {tenant.status === "Suspended" ? (
-                                          <>
-                                            <PlayCircle size={15} />
-                                            Reactivate Tenant
-                                          </>
-                                        ) : (
-                                          <>
-                                            <PauseCircle size={15} />
-                                            Suspend Tenant
-                                          </>
-                                        )}
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
-                              </>
-                            )}
+                            <button
+                              type="button"
+                              className="tenant-action-btn"
+                              onClick={() => openTenantDetails(tenant)}
+                              title="View details"
+                              aria-label={`View ${tenant.name}`}
+                            >
+                              <Eye size={17} />
+                            </button>
+                            <button
+                              type="button"
+                              className="tenant-action-btn"
+                              onClick={() => handleEdit(tenant)}
+                              title="Edit tenant"
+                              aria-label={`Edit ${tenant.name}`}
+                            >
+                              <Pencil size={17} />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -2082,7 +2419,7 @@ export default function TenantManagement() {
 
                   {filteredTenants.length === 0 && (
                     <tr>
-                      <td colSpan="7" className="tenant-empty">
+                      <td colSpan="11" className="tenant-empty">
                         <Building2 size={25} />
                         <strong>No organizations found</strong>
                         <span>
@@ -2157,7 +2494,7 @@ export default function TenantManagement() {
                   aria-label="Filter licenses by status"
                 >
                   <option>All</option>
-                  {["Awaiting Activation", "Active", "Expired", "Suspended", "Revoked"].map((status) => (
+                  {["Awaiting Activation", "Active", "Expired", "Suspended", "Terminated", "Revoked"].map((status) => (
                     <option key={status}>{status}</option>
                   ))}
                 </select>
@@ -2222,19 +2559,31 @@ export default function TenantManagement() {
                                   <Eye size={15} /> View License Details
                                 </button>
                                 <div className="tenant-license-menu-separator" />
-                                <button type="button" role="menuitem" onClick={() => runLicenseAction("regenerate", license)}>
-                                  <RefreshCw size={15} /> Regenerate License
-                                </button>
-                                <button type="button" role="menuitem" onClick={() => runLicenseAction("extend", license)}>
-                                  <CalendarDays size={15} /> Extend License
-                                </button>
-                                <div className="tenant-license-menu-separator" />
-                                <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("suspend", license)}>
-                                  <PauseCircle size={15} /> Suspend License
-                                </button>
-                                <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("revoke", license)}>
-                                  <Ban size={15} /> Revoke License
-                                </button>
+                                {!["Revoked", "Terminated"].includes(status) && (
+                                  <>
+                                    <button type="button" role="menuitem" onClick={() => runLicenseAction("regenerate", license)}>
+                                      <RefreshCw size={15} /> Regenerate License
+                                    </button>
+                                    <button type="button" role="menuitem" onClick={() => runLicenseAction("extend", license)}>
+                                      <CalendarDays size={15} /> Extend License
+                                    </button>
+                                    <div className="tenant-license-menu-separator" />
+                                  </>
+                                )}
+                                {status === "Terminated" ? (
+                                  <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("revoke", license)}>
+                                    <Ban size={15} /> Revoke License
+                                  </button>
+                                ) : !["Revoked", "Terminated"].includes(status) && (
+                                  <>
+                                    <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("suspend", license)}>
+                                      <PauseCircle size={15} /> Suspend License
+                                    </button>
+                                    <button type="button" role="menuitem" className="danger" onClick={() => runLicenseAction("terminate", license)}>
+                                      <ShieldCheck size={15} /> Terminate License
+                                    </button>
+                                  </>
+                                )}
                               </div>,
                               document.querySelector(".mod-superadmin") || document.body
                             )}
@@ -2313,7 +2662,7 @@ export default function TenantManagement() {
                   <option value="Activated">Activated</option>
                   <option value="Awaiting Activation">Awaiting Activation</option>
                   <option value="Needs Attention">Needs Attention</option>
-                  {["Expired", "Suspended", "Revoked"].map((status) => (
+                  {["Expired", "Suspended", "Terminated", "Revoked"].map((status) => (
                     <option key={status} value={status}>{status}</option>
                   ))}
                 </select>
@@ -2511,6 +2860,7 @@ export default function TenantManagement() {
 
             <form onSubmit={licenseGenerationTarget ? handleGenerateLicense : handleAddTenant}>
               <div className="tenant-form-grid">
+                {!licenseGenerationTarget && <h3 className="tenant-form-section-heading tenant-form-full">Organization Information</h3>}
                 <label>
                   Company Name *
                   <input
@@ -2522,6 +2872,32 @@ export default function TenantManagement() {
                     required
                   />
                 </label>
+
+                {!licenseGenerationTarget && <>
+                  <label>
+                    Organization Domain
+                    <input name="domain" value={form.domain} onChange={handleFormChange} placeholder="company.example.com" />
+                  </label>
+                  <label>
+                    Organization Status
+                    <select name="status" value={form.status} onChange={handleFormChange}>
+                      <option>Pending</option>
+                      <option>Active</option>
+                      <option>Suspended</option>
+                    </select>
+                  </label>
+                  <label>
+                    Subscription Plan *
+                    <select name="planName" value={form.planName} onChange={handleFormChange} required>
+                      <option value="">Select a plan</option>
+                      {plans.filter((plan) => plan.status !== "Inactive").map((plan) => <option key={plan.id} value={plan.name}>{plan.name}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    Organization Tagline
+                    <input name="tagline" value={form.tagline} onChange={handleFormChange} placeholder="Short organization description" />
+                  </label>
+                </>}
 
                 {!licenseGenerationTarget && <label>
                   Contact Person *
@@ -2535,7 +2911,7 @@ export default function TenantManagement() {
                 </label>}
 
                 {!licenseGenerationTarget && <label>
-                  Email Address *
+                  Contact Email *
                   <input
                     type="email"
                     name="email"
@@ -2577,6 +2953,52 @@ export default function TenantManagement() {
                   />
                 </label>}
 
+                {!licenseGenerationTarget && <>
+                  <h3 className="tenant-form-section-heading tenant-form-full">Tenant Admin Information</h3>
+                  <label>
+                    Admin Name *
+                    <input name="adminName" value={form.adminName} onChange={handleFormChange} required />
+                  </label>
+                  <label>
+                    Admin Email Address *
+                    <input type="email" name="adminEmail" value={form.adminEmail} onChange={handleFormChange} required />
+                  </label>
+                  <label>
+                    Admin Phone Number
+                    <input name="adminPhone" value={form.adminPhone} onChange={handleFormChange} inputMode="tel" />
+                  </label>
+                  <label>
+                    Designation
+                    <input name="adminDesignation" value={form.adminDesignation} onChange={handleFormChange} />
+                  </label>
+                  <label>
+                    Account Status
+                    <select name="adminStatus" value={form.adminStatus} onChange={handleFormChange}>
+                      <option>Active</option>
+                      <option>Inactive</option>
+                    </select>
+                  </label>
+                  <label className="tenant-password-field">
+                    Initial Admin Password *
+                    <span className="tenant-password-control">
+                      <input type={showInitialPassword ? "text" : "password"} name="initialAdminPassword" value={form.initialAdminPassword} onChange={handleFormChange} placeholder="Create a strong password" autoComplete="new-password" required />
+                      <button type="button" className="tenant-password-toggle" onClick={() => setShowInitialPassword((value) => !value)} aria-label={showInitialPassword ? "Hide initial admin password" : "Show initial admin password"}>
+                        {showInitialPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </span>
+                    {form.initialAdminPassword && <span className={`tenant-password-strength ${getPasswordStrength(form.initialAdminPassword).label.toLowerCase()}`}>Password strength: {getPasswordStrength(form.initialAdminPassword).label}</span>}
+                  </label>
+                  <label className="tenant-password-field">
+                    Confirm Password *
+                    <span className="tenant-password-control">
+                      <input type={showConfirmPassword ? "text" : "password"} name="confirmAdminPassword" value={form.confirmAdminPassword} onChange={handleFormChange} placeholder="Re-enter the password" autoComplete="new-password" required />
+                      <button type="button" className="tenant-password-toggle" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}>
+                        {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </span>
+                  </label>
+                </>}
+
                 {licenseGenerationTarget && (
                   <label className="tenant-form-full">
                     Subscription Plan *
@@ -2598,6 +3020,7 @@ export default function TenantManagement() {
                   </label>
                 )}
 
+                {!licenseGenerationTarget && <h3 className="tenant-form-section-heading tenant-form-full">License Information</h3>}
                 <label>
                   License Validity (months) *
                   <input
@@ -2629,6 +3052,11 @@ export default function TenantManagement() {
                     readOnly
                   />
                 </label>
+
+                {!licenseGenerationTarget && <label>
+                  License Status
+                  <input value="Pending Activation" readOnly />
+                </label>}
 
                 <div className="tenant-form-full tenant-license-key-field">
                   <label htmlFor="new-tenant-license-key">License Key *</label>
@@ -2779,6 +3207,7 @@ export default function TenantManagement() {
 
             <form onSubmit={saveCompanyDetails}>
               <div className="tenant-form-grid">
+                <h3 className="tenant-form-section-heading tenant-form-full">Organization Information</h3>
                 <label>
                   Company Name *
                   <input
@@ -2786,6 +3215,54 @@ export default function TenantManagement() {
                     value={companyEditForm.name || ""}
                     onChange={handleCompanyEditChange}
                     required
+                  />
+                </label>
+                <label>
+                  Organization Domain
+                  <input
+                    name="domain"
+                    value={companyEditForm.domain || ""}
+                    onChange={handleCompanyEditChange}
+                    placeholder="company.example.com"
+                  />
+                </label>
+                <label>
+                  Organization Status
+                  <select
+                    name="status"
+                    value={companyEditForm.status || "Active"}
+                    onChange={handleCompanyEditChange}
+                  >
+                    <option>Active</option>
+                    <option>Pending</option>
+                    <option>Suspended</option>
+                    <option>Rejected</option>
+                  </select>
+                </label>
+                <label>
+                  Subscription Plan
+                  <select
+                    name="planName"
+                    value={companyEditForm.planName || "Enterprise"}
+                    onChange={handleCompanyEditChange}
+                  >
+                    {plans.filter((plan) => plan.status !== "Inactive").map((plan) => (
+                      <option key={plan.id || plan.name} value={plan.name}>{plan.name}</option>
+                    ))}
+                    {!plans.some((plan) => plan.name === companyEditForm.planName) && (
+                      <option value={companyEditForm.planName || "Enterprise"}>
+                        {companyEditForm.planName || "Enterprise"}
+                      </option>
+                    )}
+                  </select>
+                </label>
+                <label className="tenant-form-full">
+                  Organization Tagline
+                  <input
+                    name="tagline"
+                    value={companyEditForm.tagline || ""}
+                    onChange={handleCompanyEditChange}
+                    placeholder="Short organization description"
                   />
                 </label>
                 <label>
@@ -2833,6 +3310,57 @@ export default function TenantManagement() {
                     onChange={handleCompanyEditChange}
                   />
                 </label>
+                <h3 className="tenant-form-section-heading tenant-form-full">Tenant Admin Information</h3>
+                <label>
+                  Admin Name *
+                  <input name="adminName" value={companyEditForm.adminName || ""} onChange={handleCompanyEditChange} required />
+                </label>
+                <label>
+                  Admin Email Address *
+                  <input type="email" name="adminEmail" value={companyEditForm.adminEmail || ""} onChange={handleCompanyEditChange} required />
+                </label>
+                <label>
+                  Admin Phone Number *
+                  <input name="adminPhone" value={companyEditForm.adminPhone || ""} onChange={handleCompanyEditChange} inputMode="tel" required />
+                </label>
+                <label>
+                  Designation
+                  <input name="adminDesignation" value={companyEditForm.adminDesignation || ""} onChange={handleCompanyEditChange} />
+                </label>
+                <label>
+                  Account Status
+                  <select name="adminStatus" value={companyEditForm.adminStatus || "Active"} onChange={handleCompanyEditChange}>
+                    <option>Active</option>
+                    <option>Inactive</option>
+                  </select>
+                </label>
+                <p className="tenant-form-hint tenant-form-full">Role, tenant relationships and passwords are not editable here.</p>
+                <h3 className="tenant-form-section-heading tenant-form-full">License Information</h3>
+                <label>
+                  License Validity (Months)
+                  <input value={companyEditForm.validityMonths || "Not available"} readOnly />
+                </label>
+                <label>
+                  License Start Date
+                  <input type="date" value={companyEditForm.licenseStartDate || ""} readOnly />
+                </label>
+                <label>
+                  License Expiry Date
+                  <input type="date" value={companyEditForm.licenseExpiryDate || ""} readOnly />
+                </label>
+                <label>
+                  License Key
+                  <input value={companyEditForm.licenseKey || "Not issued"} readOnly />
+                </label>
+                <label>
+                  License Status
+                  <input value={companyEditForm.licenseStatus || "Not Issued"} readOnly />
+                </label>
+                <h3 className="tenant-form-section-heading tenant-form-full">Created Date</h3>
+                <label>
+                  Created Date
+                  <input type="date" name="createdAt" value={companyEditForm.createdAt || ""} onChange={handleCompanyEditChange} />
+                </label>
               </div>
               {companyEditError && (
                 <p className="tenant-form-error" role="alert">
@@ -2847,8 +3375,8 @@ export default function TenantManagement() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="tenant-submit-btn">
-                  <CheckCircle2 size={15} /> Save Company Details
+                <button type="submit" className="tenant-submit-btn" disabled={isSavingCompany}>
+                  <CheckCircle2 size={15} /> {isSavingCompany ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -2941,13 +3469,13 @@ export default function TenantManagement() {
                 <CalendarDays size={17} />
                 <span>Registered</span>
                 <strong>
-                  {new Date(
-                    selectedTenant.date + "T00:00:00"
-                  ).toLocaleDateString("en-IN", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {selectedTenant.date
+                    ? new Date(`${selectedTenant.date}T00:00:00`).toLocaleDateString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })
+                    : "Not set"}
                 </strong>
               </div>
               {selectedTenant.rejectionReason && (
@@ -3003,29 +3531,38 @@ export default function TenantManagement() {
                       <Download size={14} />
                       Download details
                     </button>
-                    <button type="button" onClick={() => regenerateLicense(selectedLicense)}>
-                      <RefreshCw size={14} />
-                      Regenerate
-                    </button>
-                    <button type="button" onClick={() => extendLicense(selectedLicense)}>
-                      <CalendarDays size={14} />
-                      Extend 12 months
-                    </button>
+                    {!["Revoked", "Terminated"].includes(selectedLicense.status) && (
+                      <>
+                        <button type="button" onClick={() => regenerateLicense(selectedLicense)}>
+                          <RefreshCw size={14} />
+                          Regenerate
+                        </button>
+                        <button type="button" onClick={() => extendLicense(selectedLicense)}>
+                          <CalendarDays size={14} />
+                          Extend 12 months
+                        </button>
+                      </>
+                    )}
                     {selectedLicense.status === "Suspended" ? (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Active")}>
                         <PlayCircle size={14} />
                         Reactivate
                       </button>
-                    ) : selectedLicense.status !== "Revoked" && (
+                    ) : !["Revoked", "Terminated"].includes(selectedLicense.status) && (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Suspended")}>
                         <PauseCircle size={14} />
                         Suspend
                       </button>
                     )}
-                    {selectedLicense.status !== "Revoked" && (
+                    {selectedLicense.status === "Terminated" ? (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Revoked")}>
-                        <ShieldCheck size={14} />
+                        <Ban size={14} />
                         Revoke
+                      </button>
+                    ) : !["Revoked", "Terminated"].includes(selectedLicense.status) && (
+                      <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Terminated")}>
+                        <ShieldCheck size={14} />
+                        Terminate
                       </button>
                     )}
                   </div>
@@ -3040,34 +3577,12 @@ export default function TenantManagement() {
               )}
             </section>
 
-            {selectedTenant.status === "Pending" && (
-              <div className="tenant-details-approval">
-                <button
-                  type="button"
-                  className="tenant-approve-btn"
-                  onClick={() => approveTenant(selectedTenant)}
-                >
-                  <CheckCircle2 size={16} />
-                  Approve Tenant
-                </button>
-
-                <button
-                  type="button"
-                  className="tenant-reject-btn"
-                  onClick={() => rejectTenant(selectedTenant)}
-                >
-                  <CircleX size={16} />
-                  Reject Tenant
-                </button>
-              </div>
-            )}
-
             <div className="tenant-details-footer">
               <span
-                className={`tenant-status ${selectedTenant.status.toLowerCase()}`}
+                className={`tenant-status ${getEffectiveTenantStatus(selectedTenant, selectedLicense).toLowerCase().replaceAll(" ", "-")}`}
               >
                 <span />
-                {selectedTenant.status}
+                {getEffectiveTenantStatus(selectedTenant, selectedLicense)}
               </span>
 
             </div>
@@ -3223,25 +3738,6 @@ export default function TenantManagement() {
                 onClick={() => setActivationReview(null)}
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                className="tenant-reject-btn"
-                onClick={() => {
-                  if (rejectActivationApplication(activationReview)) {
-                    setActivationReview(null);
-                  }
-                }}
-              >
-                <CircleX size={15} /> Reject with Reason
-              </button>
-              <button
-                type="button"
-                className="tenant-approve-btn"
-                onClick={approveAndActivateCompany}
-                disabled={!activationReviewValidation?.valid}
-              >
-                <CheckCircle2 size={15} /> Approve &amp; Activate
               </button>
             </div>
           </div>

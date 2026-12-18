@@ -55,7 +55,6 @@ const EXPIRING_DAYS = 30;
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "catalogue", label: "Plan Catalogue", icon: Layers3 },
-  { id: "matrix", label: "Dashboard Access Matrix", icon: LayoutDashboard },
   { id: "comparison", label: "Plan Comparison", icon: BarChart3 },
 ];
 
@@ -323,6 +322,7 @@ export default function PlanManagement() {
   const [editorDashboard, setEditorDashboard] = useState(PLAN_DASHBOARDS[0]?.id || "");
   const [expandedDashboardGroups, setExpandedDashboardGroups] = useState(() => new Set());
   const [pageError, setPageError] = useState("");
+  const [savingPlan, setSavingPlan] = useState(false);
 
   const requestedTab = searchParams.get("tab");
   const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : "overview";
@@ -376,7 +376,9 @@ export default function PlanManagement() {
         if (!active) return;
         if (Array.isArray(planRes?.data)) {
           localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(planRes.data));
-          setPlans(planRes.data);
+          setPlans(readPlanRecords());
+        } else if (!planRes) {
+          setPageError("Unable to load plans from the backend. Try again later.");
         }
         if (Array.isArray(licRes?.data)) {
           localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licRes.data));
@@ -714,10 +716,13 @@ export default function PlanManagement() {
 
   const savePlan = async (event) => {
     event.preventDefault();
+    if (savingPlan) return;
+    setSavingPlan(true);
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") || "").trim();
     if (name.length < 2) {
       setPageError("Enter a plan name with at least two characters.");
+      setSavingPlan(false);
       return;
     }
     if (plans.some((plan) =>
@@ -725,6 +730,7 @@ export default function PlanManagement() {
       String(plan.id) !== String(planDialog.plan.id)
     )) {
       setPageError("A plan with this name already exists.");
+      setSavingPlan(false);
       return;
     }
 
@@ -782,29 +788,51 @@ export default function PlanManagement() {
       };
     } catch (error) {
       setPageError(error.message);
+      setSavingPlan(false);
       return;
     }
 
     const editing = planDialog.mode === "edit";
     let savedPlan = { ...payload, id: editing ? planDialog.plan.id : `PLN-${Date.now()}` };
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:")) {
+    if (hasBackendSession()) {
       try {
-        if (editing && String(planDialog.plan.id).startsWith("PLN")) {
+        if (editing) {
           const res = await apiClient.put(`/v1/platform/plans/${encodeURIComponent(planDialog.plan.id)}`, payload);
-          if (res?.data) savedPlan = res.data;
+          if (!res?.success || !res?.data?.id) {
+            throw new Error("The backend did not return the updated plan.");
+          }
+          savedPlan = res.data;
         } else if (!editing) {
           const res = await apiClient.post("/v1/platform/plans", payload);
-          if (res?.data) savedPlan = res.data;
+          if (!res?.success || !res?.data?.id) {
+            throw new Error("The backend did not return the created plan.");
+          }
+          savedPlan = res.data;
         }
       } catch (err) {
         setPageError(err?.message || "Failed to persist plan to PostgreSQL.");
+        setSavingPlan(false);
         return;
       }
     }
-    const nextPlans = editing
+    let nextPlans = editing
       ? plans.map((plan) => String(plan.id) === String(planDialog.plan.id) ? { ...plan, ...savedPlan } : plan)
       : [...plans, savedPlan];
+
+    if (hasBackendSession()) {
+      try {
+        const catalogue = await apiClient.get("/v1/platform/plans");
+        if (!Array.isArray(catalogue?.data)) {
+          throw new Error("The backend did not return a valid plan catalogue.");
+        }
+        localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(catalogue.data));
+        nextPlans = readPlanRecords();
+      } catch (err) {
+        setPageError(err?.message || "Plan saved, but the catalogue could not be refreshed.");
+        setSavingPlan(false);
+        return;
+      }
+    }
 
     try {
       localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(nextPlans));
@@ -813,6 +841,7 @@ export default function PlanManagement() {
       setPageError("");
     } catch {
       setPageError("Could not save plan changes to browser storage. Check browser storage availability and try again.");
+      setSavingPlan(false);
       return;
     }
 
@@ -832,16 +861,21 @@ export default function PlanManagement() {
       setPageError("Plan changes were saved, but activity history could not be written to browser storage.");
     }
     setPlanDialog(null);
+    setSavingPlan(false);
   };
 
-  const changePlanStatus = (plan) => {
+  const changePlanStatus = async (plan) => {
     const nextStatus = plan.status === "Active" ? "Inactive" : "Active";
     const nextPlans = plans.map((item) =>
       String(item.id) === String(plan.id) ? { ...item, status: nextStatus } : item
     );
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:") && String(plan.id).startsWith("PLN")) {
-      apiClient.put(`/v1/platform/plans/${encodeURIComponent(plan.id)}`, { ...plan, status: nextStatus }).catch(() => { });
+    if (hasBackendSession() && String(plan.id).startsWith("PLN")) {
+      try {
+        await apiClient.put(`/v1/platform/plans/${encodeURIComponent(plan.id)}`, { ...plan, status: nextStatus });
+      } catch (error) {
+        setPageError(error?.message || "Unable to update the plan status.");
+        return;
+      }
     }
     try {
       localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(nextPlans));
@@ -852,16 +886,20 @@ export default function PlanManagement() {
     }
   };
 
-  const deletePlan = (plan) => {
+  const deletePlan = async (plan) => {
     if (subscriptions.some((item) => item.planName === plan.name)) {
       setPageError("This plan is referenced by stored license records. Update those records before deleting it.");
       setPlanDialog(null);
       return;
     }
     if (!window.confirm(`Delete the "${plan.name}" plan?`)) return;
-    const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:") && String(plan.id).startsWith("PLN")) {
-      apiClient.delete(`/v1/platform/plans/${encodeURIComponent(plan.id)}`).catch(() => { });
+    if (hasBackendSession() && String(plan.id).startsWith("PLN")) {
+      try {
+        await apiClient.delete(`/v1/platform/plans/${encodeURIComponent(plan.id)}`);
+      } catch (error) {
+        setPageError(error?.message || "Unable to delete the plan.");
+        return;
+      }
     }
     const nextPlans = plans.filter((item) => String(item.id) !== String(plan.id));
     try {
@@ -1816,7 +1854,7 @@ export default function PlanManagement() {
       {(planDialog?.mode === "create" || planDialog?.mode === "edit") && (
         <Modal
           title={planDialog.mode === "edit" ? "Edit plan" : "Create plan"}
-          subtitle="Plan changes are stored in the existing browser-based catalogue."
+          subtitle="Plan changes are saved through the existing plan catalogue."
           onClose={() => { setPlanDialog(null); setPageError(""); }}
           wide
         >
@@ -1910,7 +1948,9 @@ export default function PlanManagement() {
               {planDialog.mode === "edit" && (
                 <button type="button" className="pm-secondary" onClick={() => { setPlanDialog(null); setPageError(""); }}>Cancel</button>
               )}
-              <button type="submit" className="pm-primary">{planDialog.mode === "edit" ? "Save changes" : "Create plan"}</button>
+              <button type="submit" className="pm-primary" disabled={savingPlan}>
+                {savingPlan ? "Saving…" : planDialog.mode === "edit" ? "Save changes" : "Create plan"}
+              </button>
             </footer>
           </form>
         </Modal>

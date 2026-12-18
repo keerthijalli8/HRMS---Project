@@ -6,19 +6,15 @@ import { NavigationProvider } from './context/NavigationContext';
 import MainLayout from './components/layout/MainLayout';
 import Dashboard from './pages/Dashboard/Dashboard';
 import TenantManagement from './pages/TenantManagement/TenantManagement';
-import OrganizationDetails from './pages/OrganizationDetails/OrganizationDetails';
 import SubscriptionDetails from './pages/SubscriptionDetails/SubscriptionDetails';
 import SubscriptionRequest from './pages/SubscriptionDetails/SubscriptionRequest';
 import PlanManagement from './pages/PlanManagement/PlanManagement';
 import Billing from './pages/Billing/Billing';
 import ModuleManagement from './pages/ModuleManagement/ModuleManagement';
-import PlatformUsers from './pages/PlatformUsers/PlatformUsers';
 import UsageAnalytics from './pages/UsageAnalytics/UsageAnalytics';
-import Monitoring from './pages/Monitoring/Monitoring';
 import SecurityAuditLogs from './pages/SecurityAuditLogs/SecurityAuditLogs';
 import Support from './pages/Support/Support';
 import Settings from './pages/Settings/Settings';
-import CompanyHolidayCalendar from '../../components/CompanyHolidayCalendar.jsx';
 import {
   CompanyActivation,
   CompanyDashboard,
@@ -93,19 +89,14 @@ export function SuperAdminModuleRoutes() {
           <Route index element={<Navigate to="/super-admin/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="tenants" element={<TenantManagement />} />
-          <Route path="organizations" element={<OrganizationDetails />} />
           <Route path="subscriptions" element={<SubscriptionDetails />} />
           <Route path="plans" element={<PlanManagement />} />
           <Route path="billing" element={<Billing />} />
           <Route path="modules" element={<ModuleManagement />} />
-          <Route path="platform-users" element={<PlatformUsers />} />
-          <Route path="analytics" element={<UsageAnalytics />} />
-          <Route path="monitoring" element={<Monitoring />} />
+          <Route path="monitoring" element={<UsageAnalytics />} />
           <Route path="security-audit-logs" element={<SecurityAuditLogs />} />
           <Route path="security" element={<Navigate to="/super-admin/security-audit-logs" replace />} />
           <Route path="support" element={<Support />} />
-          <Route path="calendar" element={<CompanyHolidayCalendar />} />
-          <Route path="holidays" element={<Navigate to="/super-admin/calendar" replace />} />
 
           <Route path="settings" element={<Settings />} />
           <Route path="settings/general" element={<Navigate to="/super-admin/settings?tab=general" replace />} />

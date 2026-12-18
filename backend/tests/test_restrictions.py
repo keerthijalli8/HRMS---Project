@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import os
 import secrets
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, event, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.database import Base, get_db, init_db
+from app.core.database import Base, build_engine, get_db, init_db
 from app.core.security import company_today, hash_pbkdf2_password, issue_access_token
 from app.deps import reset_rate_limiter
 from app.main import app
@@ -418,16 +420,21 @@ def test_company_timezone_midnight_boundary(test_env, monkeypatch):
 
 
 def test_postgres_exclusion_constraint_blocks_concurrent_overlap():
-    """Verify PostgreSQL GIST exclusion constraint directly on the live DB when PostgreSQL is configured."""
-    from app.core.config import settings
+    """Verify the PostgreSQL GIST exclusion constraint against an explicit test database."""
+    test_database_url = os.getenv("TEST_DATABASE_URL", "").strip()
+    if not test_database_url:
+        pytest.skip("TEST_DATABASE_URL is not configured; refusing to use the application database")
 
-    if not settings.is_postgres:
-        pytest.skip("PostgreSQL not configured for this run")
+    parsed_url = make_url(test_database_url)
+    if parsed_url.get_backend_name() != "postgresql":
+        pytest.fail("TEST_DATABASE_URL must use PostgreSQL")
+    if (parsed_url.database or "").lower() == "hrms_db":
+        pytest.fail("TEST_DATABASE_URL must target a separate database, not hrms_db")
 
-    init_db()
-    from app.core.database import SessionLocal
-
-    db = SessionLocal()
+    test_engine = build_engine(test_database_url)
+    init_db(test_engine)
+    TestingSession = sessionmaker(bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    db = TestingSession()
     emp_id = f"EMP-PG-{secrets.token_hex(3).upper()}"
     try:
         db.add(
@@ -480,6 +487,7 @@ def test_postgres_exclusion_constraint_blocks_concurrent_overlap():
         db.execute(delete(Employee).where(Employee.id == emp_id))
         db.commit()
         db.close()
+        test_engine.dispose()
 
 
 def test_suspended_it_admin_can_read_dashboard_but_not_mutate(test_env):
@@ -508,7 +516,7 @@ def test_suspended_it_admin_can_read_dashboard_but_not_mutate(test_env):
     assert login_res.status_code == 200
 
     # Dashboard GET endpoints must succeed so IT Admin UI opens cleanly
-    assert client.get("/api/v1/audit-logs", headers=it_hdr).status_code == 200
+    assert client.get("/api/v1/audit-logs", headers=it_hdr).status_code == 403
     assert client.get("/api/v1/integrations", headers=it_hdr).status_code == 200
     assert client.get("/api/v1/employees", headers=it_hdr).status_code == 200
 
