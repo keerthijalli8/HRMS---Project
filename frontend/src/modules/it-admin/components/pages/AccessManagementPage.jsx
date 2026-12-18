@@ -9,7 +9,6 @@ import { StatusPill } from '../shared/StatusPill';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { Drawer } from '../shared/Drawer';
 import { EmptyState } from '../shared/EmptyState';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -1488,41 +1487,6 @@ export function AccessManagementPage() {
       className="flex flex-col gap-5 w-full min-w-0"
     >
 
-      {/* PAGE HEADER */}
-
-      <PageHeader
-        description="Manage technical access to applications, access requests, roles and authentication policies."
-        actions={
-          <>
-            {canExport &&
-              canViewMatrix &&
-              currentTab === 'matrix' && (
-                <Button
-                  variant="secondary"
-                  icon={IconDownload}
-                  disabled={!filteredUsers.length}
-                  onClick={exportAccessMatrix}
-                >
-                  Export Access Matrix
-                </Button>
-              )}
-
-            {canExport &&
-              canViewRequests &&
-              currentTab === 'requests' && (
-                <Button
-                  variant="secondary"
-                  icon={IconDownload}
-                  disabled={!filteredRequests.length}
-                  onClick={exportRequestHistory}
-                >
-                  Export Requests
-                </Button>
-              )}
-          </>
-        }
-      />
-
       {/* ACCESS SUMMARY STRIP */}
 
       {canViewMatrix && (
@@ -1636,7 +1600,18 @@ export function AccessManagementPage() {
             }
             subText={`${filteredUsers.length} employee accounts · ${displayedApps.length} applications`}
             action={
-              <div className="flex flex-wrap items-center gap-3 text-[11.5px]">
+              <div className="flex flex-wrap items-center justify-end gap-3 text-[11.5px]">
+                {canExport && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={IconDownload}
+                    disabled={!filteredUsers.length}
+                    onClick={exportAccessMatrix}
+                  >
+                    Export Access Matrix
+                  </Button>
+                )}
                 <span className="flex items-center gap-1.5 text-good font-medium">
                   <span className="w-2 h-2 rounded-full bg-good" />
                   Granted
@@ -2060,6 +2035,19 @@ export function AccessManagementPage() {
               noPadding
               title="Application Access Requests"
               subText="Review employee requests and maintain approval history."
+              action={
+                canExport && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={IconDownload}
+                    disabled={!filteredRequests.length}
+                    onClick={exportRequestHistory}
+                  >
+                    Export Requests
+                  </Button>
+                )
+              }
             >
 
               <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line bg-surface2/40">

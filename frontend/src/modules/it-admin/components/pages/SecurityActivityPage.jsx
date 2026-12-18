@@ -10,7 +10,6 @@ import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { EmptyState } from '../shared/EmptyState';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -1143,44 +1142,6 @@ export function SecurityActivityPage() {
 
       {/* PAGE HEADER */}
 
-      <PageHeader
-        description="Review login events, security alerts, administrator activity and active user sessions."
-        actions={
-          <>
-            {activeCategory !== 'all' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={resetFilters}
-              >
-                View All Activity
-              </Button>
-            )}
-
-            {canExportSecurity && (
-              <Button
-                variant="secondary"
-                icon={IconDownload}
-                disabled={
-                  activeCategory === 'sessions'
-                    ? !filteredSessions.length
-                    : !filteredEvents.length
-                }
-                onClick={
-                  activeCategory === 'sessions'
-                    ? exportSessions
-                    : exportAuditDigest
-                }
-              >
-                {activeCategory === 'sessions'
-                  ? 'Export Sessions'
-                  : 'Export Audit CSV'}
-              </Button>
-            )}
-          </>
-        }
-      />
-
       {/* SECURITY ALERT SUMMARY */}
 
       <div className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-line border-l-[3px] bg-[var(--surface)] px-4 py-3 ${
@@ -1203,12 +1164,12 @@ export function SecurityActivityPage() {
 
               {criticalThreatCount > 0
                 ? `${criticalThreatCount} critical alert(s) require review`
-                : 'No unacknowledged critical alerts in recorded data'}
+                : 'No critical alerts recorded'}
 
             </p>
 
             <p className="text-[12px] text-muted mt-0.5">
-              {summary.openAlerts} pending security alerts ·
+              {summary.openAlerts} pending alerts ·
               {' '}{summary.acknowledgedAlerts} acknowledged
             </p>
 
@@ -1278,7 +1239,7 @@ export function SecurityActivityPage() {
             id: 'security-critical',
             label: 'Critical Security Alerts',
             value: summary.criticalAlerts,
-            detail: 'Unacknowledged critical events',
+            detail: 'Critical security events',
             tone: 'bad',
             selected: activeCategory === 'critical',
             onClick: () => selectCategory('critical'),
@@ -1299,11 +1260,13 @@ export function SecurityActivityPage() {
               subText="Highest-priority unacknowledged events across recorded activity."
               noPadding
               action={
-                <span className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-line bg-surface2 text-[11px] font-semibold text-ink tabular-nums">
-                  {activeCategory === 'critical'
-                    ? criticalThreatCount
-                    : activeThreats.length} pending
-                </span>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {activeCategory !== 'all' && <Button variant="secondary" size="sm" onClick={resetFilters}>View All Activity</Button>}
+                  {canExportSecurity && <Button variant="secondary" size="sm" icon={IconDownload} disabled={!filteredEvents.length} onClick={exportAuditDigest}>Export Audit CSV</Button>}
+                  <span className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-line bg-surface2 text-[11px] font-semibold text-ink tabular-nums">
+                    {activeCategory === 'critical' ? criticalThreatCount : activeThreats.length} pending
+                  </span>
+                </div>
               }
             >
 

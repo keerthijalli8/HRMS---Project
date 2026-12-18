@@ -368,6 +368,7 @@ html.light .mod-it :is(input[type="date"], input[type="datetime-local"], input[t
   width: 100%;
   min-width: 0;
   max-width: 100%;
+  height: 100%;
 }
 
 .mod-it .dashboard-section-subtitle {

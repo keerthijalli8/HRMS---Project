@@ -8,7 +8,6 @@ import { CategoryCardsBar } from '../shared/CategoryCardsBar';
 import { BarChart } from '../shared/SVGChart';
 import { StatusPill } from '../shared/StatusPill';
 import { EmptyState } from '../shared/EmptyState';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -1989,33 +1988,6 @@ export function ITReportsPage() {
 
       {/* PAGE HEADER */}
 
-      <PageHeader
-        description="Generate asset, warranty, software licence, employee and ticket-resolution reports."
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={IconPrinter}
-              disabled={!canExport || !filteredRecords.length}
-              onClick={handlePrint}
-            >
-              Print View
-            </Button>
-
-            <Button
-              variant="primary"
-              size="sm"
-              icon={IconDownload}
-              disabled={!canExport || !filteredRecords.length}
-              onClick={handleExportCSV}
-            >
-              Export CSV
-            </Button>
-          </>
-        }
-      />
-
       {/* REPORT CATEGORY CARDS */}
 
       <CategoryCardsBar
@@ -2030,14 +2002,11 @@ export function ITReportsPage() {
         title="Report Filters"
         subText={`Configure ${REPORT_NAMES[activeReportTab]} using the available source records.`}
         action={
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={IconX}
-            onClick={resetFilters}
-          >
-            Reset Filters
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button variant="secondary" size="sm" icon={IconPrinter} disabled={!canExport || !filteredRecords.length} onClick={handlePrint}>Print View</Button>
+            <Button variant="primary" size="sm" icon={IconDownload} disabled={!canExport || !filteredRecords.length} onClick={handleExportCSV}>Export CSV</Button>
+            <Button variant="secondary" size="sm" icon={IconX} onClick={resetFilters}>Reset Filters</Button>
+          </div>
         }
       >
 

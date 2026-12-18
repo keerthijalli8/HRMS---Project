@@ -139,6 +139,15 @@ function safeArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
+// List endpoints normally return { count, data }, while compatibility APIs
+// may return a bare array. Returning null means the request did not produce a
+// valid list, which must not be treated as a genuine empty database result.
+function responseRows(response) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  return null;
+}
+
 function uniqueId(prefix = 'id') {
   const random =
     globalThis.crypto?.randomUUID?.() ||
@@ -1226,26 +1235,42 @@ export function StoreProvider({ children }) {
       setNotifications(mappedServer);
     };
 
-    const hydrateItAdminFromApi = () => {
+    const hydrateItAdminFromApi = async () => {
       const token = getStoredToken();
       if (!token || token.startsWith('hrms-test-only:')) {
         setNotifications([]);
-        return Promise.resolve();
+        return;
       }
-      return Promise.all([
-        apiClient.get('/v1/employees').catch(() => null),
-        apiClient.get('/v1/support/tickets').catch(() => null),
-        apiClient.get('/v1/audit-logs').catch(() => null),
-        apiClient.get('/v1/it/assets').catch(() => null),
-        apiClient.get('/v1/it/software').catch(() => null),
-        apiClient.get('/v1/documents').catch(() => null),
-        apiClient.get('/v1/integrations').catch(() => null),
-        apiClient.get('/v1/notifications').catch(() => null),
-        apiClient.get('/v1/announcements').catch(() => null),
-      ])
-        .then(([empRes, ticketRes, auditRes, assetRes, swRes, docRes, intRes, notifRes, annRes]) => {
-          if (!active) return;
-          const dbAssets = Array.isArray(assetRes?.data) ? assetRes.data : [];
+      const requests = [
+        ['/v1/employees', () => apiClient.get('/v1/employees')],
+        ['/v1/support/tickets', () => apiClient.get('/v1/support/tickets')],
+        ['/v1/audit-logs', () => apiClient.get('/v1/audit-logs')],
+        ['/v1/it/assets', () => apiClient.get('/v1/it/assets')],
+        ['/v1/it/software', () => apiClient.get('/v1/it/software')],
+        ['/v1/documents', () => apiClient.get('/v1/documents')],
+        ['/v1/integrations', () => apiClient.get('/v1/integrations')],
+        ['/v1/notifications', () => apiClient.get('/v1/notifications')],
+        ['/v1/announcements', () => apiClient.get('/v1/announcements')],
+      ];
+      const results = await Promise.all(requests.map(async ([endpoint, request]) => {
+        try {
+          return { endpoint, response: await request() };
+        } catch (error) {
+          // Do not log response bodies or bearer tokens.
+          console.warn('IT Admin data request failed', {
+            endpoint,
+            status: error?.status || 'network',
+            code: error?.code || 'REQUEST_FAILED',
+          });
+          return { endpoint, error };
+        }
+      }));
+      if (!active) return;
+      const resultFor = (endpoint) => results.find((item) => item.endpoint === endpoint);
+      const rowsFor = (endpoint) => responseRows(resultFor(endpoint)?.response);
+
+      const dbAssets = rowsFor('/v1/it/assets');
+      if (dbAssets) {
           setAssets(
             dbAssets.map((a) =>
               synchronizeAssetFields(
@@ -1265,7 +1290,9 @@ export function StoreProvider({ children }) {
               )
             )
           );
-          const dbSw = Array.isArray(swRes?.data) ? swRes.data : [];
+      }
+      const dbSw = rowsFor('/v1/it/software');
+      if (dbSw) {
           setSoftware(
             dbSw.map((s) =>
               synchronizeSoftwareFields({
@@ -1280,7 +1307,9 @@ export function StoreProvider({ children }) {
               })
             )
           );
-          const dbEmps = Array.isArray(empRes?.data) ? empRes.data : [];
+      }
+      const dbEmps = rowsFor('/v1/employees');
+      if (dbEmps) {
           setUsers(
             dbEmps.map((e) => ({
               id: e.id,
@@ -1294,7 +1323,9 @@ export function StoreProvider({ children }) {
               avatar: (e.name || 'US').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(),
             }))
           );
-          const dbTickets = Array.isArray(ticketRes?.data) ? ticketRes.data : [];
+      }
+      const dbTickets = rowsFor('/v1/support/tickets');
+      if (dbTickets) {
           setTickets(
             dbTickets.map((t) => ({
               id: t.id,
@@ -1309,7 +1340,9 @@ export function StoreProvider({ children }) {
               createdAt: t.createdAt,
             }))
           );
-          const dbEvents = Array.isArray(auditRes?.data) ? auditRes.data : [];
+      }
+      const dbEvents = rowsFor('/v1/audit-logs');
+      if (dbEvents) {
           setEvents(
             dbEvents.slice(0, 100).map((ev) => ({
               id: ev.id,
@@ -1321,22 +1354,27 @@ export function StoreProvider({ children }) {
               severity: 'info',
             }))
           );
-          if (Array.isArray(docRes?.data)) {
-            setDocuments(docRes.data);
+      }
+      const dbDocuments = rowsFor('/v1/documents');
+      if (dbDocuments) {
+            setDocuments(dbDocuments);
           }
-          if (Array.isArray(intRes?.data)) {
-            setIntegrations(intRes.data);
+      const dbIntegrations = rowsFor('/v1/integrations');
+      if (dbIntegrations) {
+            setIntegrations(dbIntegrations);
           }
-          const dbNotifs = Array.isArray(notifRes?.data) ? notifRes.data : [];
-          mergeRemoteNotifications(dbNotifs);
-        })
-        .catch(() => {});
+      const dbNotifs = rowsFor('/v1/notifications');
+      if (dbNotifs) {
+        mergeRemoteNotifications(dbNotifs);
+      }
     };
 
-    hydrateItAdminFromApi();
+    if (authIsAuthenticated && authUser) {
+      hydrateItAdminFromApi();
+    }
     const unsub = subscribeLiveSync(
       ['employees', 'users', 'tickets', 'it_assets', 'audit', 'notifications', 'announcements', 'holidays', 'state'],
-      hydrateItAdminFromApi
+      () => { hydrateItAdminFromApi(); }
     );
     window.addEventListener('storage', hydrateItAdminFromApi);
     return () => {
@@ -1344,7 +1382,7 @@ export function StoreProvider({ children }) {
       unsub();
       window.removeEventListener('storage', hydrateItAdminFromApi);
     };
-  }, []);
+  }, [authIsAuthenticated, authUser?.id, authUser?.employeeId, authUser?.tenantId, authUser?.tenant_id, authUser?.organizationId]);
 
   useEffect(() => {
     return () => {
