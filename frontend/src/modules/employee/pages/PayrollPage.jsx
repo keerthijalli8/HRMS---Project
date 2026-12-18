@@ -1714,7 +1714,7 @@ const workflowStages = [
   {
     title: "Payroll Authorization",
     short: "Authorization",
-    description: "Super Admin Authorization",
+    description: "Head Admin Authorization",
   },
   {
     title: "Salary Disbursement",

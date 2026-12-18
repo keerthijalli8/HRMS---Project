@@ -150,8 +150,6 @@ const normalizePermissionRole = (role) => {
       "ADMINISTRATION",
       "HR_ADMIN",
       "HR ADMIN",
-      "SUPER_ADMIN",
-      "SUPER ADMIN",
     ].includes(upper)
   ) {
     return "Organization Admin";
@@ -169,8 +167,6 @@ const elevatedBrandingRoles = new Set([
   "ADMINISTRATION",
   "HR_ADMIN",
   "HR ADMIN",
-  "SUPER_ADMIN",
-  "SUPER ADMIN",
   "HR",
 ]);
 

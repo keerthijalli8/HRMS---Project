@@ -111,7 +111,7 @@ export default function HrConfiguration() {
   const authRole = String(user?.role || "").trim().toUpperCase();
   const canEdit =
     !authRole ||
-    ["ADMIN", "HR_ADMIN", "SUPER_ADMIN", "HR", "ADMINISTRATION", "ORGANIZATION ADMIN"].includes(authRole) ||
+    ["ADMIN", "HR_ADMIN", "HR", "ADMINISTRATION", "ORGANIZATION ADMIN"].includes(authRole) ||
     /admin|hr/i.test(`${readAdminProfile()?.designation || ""} ${readAdminProfile()?.department || ""}`);
   const year = new Date().getFullYear();
   const activeLeaves = leaves.filter((item) => item.status === "Active").length;

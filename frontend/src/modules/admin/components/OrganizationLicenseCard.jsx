@@ -52,7 +52,7 @@ export function OrganizationLicenseCard() {
       <div className="module-card-heading">
         <div>
           <h2>License Information</h2>
-          <p>Official license assigned to your organization by Super Admin.</p>
+          <p>Official license assigned to your organization.</p>
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {license && (

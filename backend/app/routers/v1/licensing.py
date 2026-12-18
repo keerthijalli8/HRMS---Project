@@ -455,7 +455,7 @@ def _validate_license_for_admin(
 
     remaining = _days_remaining(lic.expires_at)
     if lic.status == "Expired" or (remaining is not None and remaining < 0):
-        raise AppError(status.HTTP_400_BAD_REQUEST, "This license has expired. Contact Super Admin to extend validity.")
+        raise AppError(status.HTTP_400_BAD_REQUEST, "This license has expired. Contact your Organization Admin to extend validity.")
 
     if lic.consumed_by_subscription_id or lic.assignment_status == "Consumed":
         raise AppError(status.HTTP_409_CONFLICT, "This license key has already been consumed by another subscription.")
@@ -463,24 +463,22 @@ def _validate_license_for_admin(
     org, tenant, used_seats = _resolve_admin_org_context(db, user)
 
     # Check ownership: license must be assigned to this Admin's organization or this Admin user
-    is_super_admin = (user.role or "").upper() == "SUPER_ADMIN"
-    if not is_super_admin:
-        if lic.assignment_status == "Unassigned":
-            raise AppError(
-                status.HTTP_403_FORBIDDEN,
-                "This license has not been assigned to your organization yet.",
-            )
-        org_matches = bool(org and lic.organization_id and lic.organization_id == org.id)
-        tenant_matches = bool(tenant and lic.tenant_id and lic.tenant_id == tenant.id)
-        admin_matches = bool(
-            (lic.assigned_admin_id and lic.assigned_admin_id == user.employee_id)
-            or (lic.assigned_admin_email and lic.assigned_admin_email.lower() == user.email.lower())
+    if lic.assignment_status == "Unassigned":
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "This license has not been assigned to your organization yet.",
         )
-        if not (org_matches or tenant_matches or admin_matches):
-            raise AppError(
-                status.HTTP_403_FORBIDDEN,
-                "This license key is assigned to a different organization.",
-            )
+    org_matches = bool(org and lic.organization_id and lic.organization_id == org.id)
+    tenant_matches = bool(tenant and lic.tenant_id and lic.tenant_id == tenant.id)
+    admin_matches = bool(
+        (lic.assigned_admin_id and lic.assigned_admin_id == user.employee_id)
+        or (lic.assigned_admin_email and lic.assigned_admin_email.lower() == user.email.lower())
+    )
+    if not (org_matches or tenant_matches or admin_matches):
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "This license key is assigned to a different organization.",
+        )
 
     if plan:
         if plan.is_archived or plan.status.strip().lower() != "active":
@@ -608,416 +606,13 @@ class AdminPaymentCancelRequest(BaseModel):
 
 
 # ============================================================
-# SUPER ADMIN ENDPOINTS
-# ============================================================
-
-
-@router.get("/super-admin/admins")
-def list_company_admins_and_orgs(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    orgs = db.scalars(select(Organization).order_by(Organization.name.asc())).all()
-    tenants = db.scalars(select(TenantRecord).order_by(TenantRecord.name.asc())).all()
-    admin_employees = db.scalars(
-        select(Employee).where(Employee.is_active.is_(True)).order_by(Employee.name.asc())
-    ).all()
-    admins = []
-    for emp in admin_employees:
-        acct = db.scalars(select(UserAccount).where(UserAccount.employee_id == emp.id)).first()
-        role_upper = str(emp.role or "").upper()
-        acct_role = str(acct.role or "").upper() if acct else ""
-        if "ADMIN" in role_upper or "ADMIN" in acct_role:
-            admins.append({
-                "id": emp.id,
-                "name": emp.name,
-                "email": emp.work_email,
-                "organizationId": emp.organization_id,
-                "role": emp.role,
-            })
-    return {
-        "organizations": [
-            {"id": o.id, "name": o.name, "tenantId": o.tenant_id, "domain": o.domain, "planName": o.plan_name}
-            for o in orgs
-        ],
-        "tenants": [
-            {"id": t.id, "name": t.name, "domain": t.domain, "planName": t.plan_name, "status": t.status}
-            for t in tenants
-        ],
-        "admins": admins,
-    }
-
-
-@router.get("/super-admin/licenses")
-def sa_list_licenses(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    rows = db.scalars(select(CompanyLicense).order_by(CompanyLicense.created_at.desc())).all()
-    subs = {
-        s.id: s
-        for s in db.scalars(select(OrganizationSubscription)).all()
-    }
-    payments_by_sub = {
-        p.subscription_id: p
-        for p in db.scalars(select(SubscriptionPayment).order_by(SubscriptionPayment.created_at.desc())).all()
-    }
-    data = []
-    for lic in rows:
-        sub = subs.get(lic.consumed_by_subscription_id) if lic.consumed_by_subscription_id else None
-        payment = payments_by_sub.get(sub.id) if sub else None
-        data.append(_serialize_license(lic, include_full_key=True, sub=sub, payment=payment))
-    return {"count": len(data), "data": data}
-
-
-@router.post("/super-admin/licenses", status_code=status.HTTP_201_CREATED)
-def sa_create_license(
-    payload: SuperAdminLicenseCreate,
-    user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    now = _now_iso()
-    today = today_ist()
-    expires_at = payload.expiresAt or _add_days(today, payload.validityDays)
-
-    org: Organization | None = db.get(Organization, payload.organizationId) if payload.organizationId else None
-    tenant: TenantRecord | None = db.get(TenantRecord, payload.tenantId) if payload.tenantId else None
-
-    if org and not tenant and org.tenant_id:
-        tenant = db.get(TenantRecord, org.tenant_id)
-    if tenant and not org:
-        org = db.scalars(select(Organization).where(Organization.tenant_id == tenant.id)).first()
-
-    company_name = (org.name if org else tenant.name if tenant else payload.company).strip()
-
-    # Resolve assigned admin if specified
-    admin_id = payload.assignedAdminId
-    admin_email = payload.assignedAdminEmail
-    admin_name = payload.assignedAdminName
-    if admin_id and (not admin_email or not admin_name):
-        emp = db.get(Employee, admin_id)
-        if emp:
-            admin_email = admin_email or emp.work_email
-            admin_name = admin_name or emp.name
-
-    # Prevent duplicate active/unconsumed assignment to same organization
-    if org or tenant:
-        conflict = db.scalars(
-            select(CompanyLicense).where(
-                CompanyLicense.status == "Active",
-                CompanyLicense.assignment_status.in_(["Assigned", "Consumed"]),
-                (CompanyLicense.organization_id == org.id) if org else (CompanyLicense.tenant_id == tenant.id),
-            )
-        ).first()
-        if conflict:
-            raise AppError(
-                status.HTTP_409_CONFLICT,
-                f"{company_name} already has an active license ({conflict.id}). Revoke or deactivate it before assigning a new one.",
-            )
-
-    assignment_status = "Assigned" if (org or tenant or admin_id or admin_email) else "Unassigned"
-    lic = CompanyLicense(
-        id=f"LIC_{secrets.token_hex(4).upper()}",
-        license_key=_generate_license_key(),
-        tenant_id=tenant.id if tenant else None,
-        organization_id=org.id if org else None,
-        company=company_name,
-        assigned_admin_id=admin_id,
-        assigned_admin_email=admin_email,
-        assigned_admin_name=admin_name,
-        plan_name=payload.planName.strip() or "Starter",
-        license_type=payload.licenseType.strip() or "Standard",
-        allowed_employee_count=int(payload.allowedEmployeeCount),
-        allowed_modules_json=json.dumps(payload.allowedModules or []),
-        validity_days=int(payload.validityDays),
-        status=payload.status.strip() or "Active",
-        assignment_status=assignment_status,
-        subscription_status="Pending",
-        issued_at=today,
-        expires_at=expires_at,
-        created_by=getattr(user, "name", None) or user.email or "Super Admin",
-        updated_at=now,
-    )
-    db.add(lic)
-    db.commit()
-    return {"success": True, "id": lic.id, "data": _serialize_license(lic, include_full_key=True)}
-
-
-@router.get("/super-admin/licenses/{license_id}")
-def sa_get_license(
-    license_id: str,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    lic = db.get(CompanyLicense, license_id)
-    if not lic:
-        raise AppError(status.HTTP_404_NOT_FOUND, "License not found.")
-    sub = db.get(OrganizationSubscription, lic.consumed_by_subscription_id) if lic.consumed_by_subscription_id else None
-    return {"data": _serialize_license(lic, include_full_key=True, sub=sub)}
-
-
-@router.patch("/super-admin/licenses/{license_id}")
-def sa_update_license(
-    license_id: str,
-    payload: SuperAdminLicenseUpdate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    lic = db.get(CompanyLicense, license_id)
-    if not lic:
-        raise AppError(status.HTTP_404_NOT_FOUND, "License not found.")
-    if lic.status == "Revoked":
-        raise AppError(status.HTTP_400_BAD_REQUEST, "Revoked licenses cannot be modified.")
-
-    if payload.licenseType is not None:
-        lic.license_type = payload.licenseType.strip()
-    if payload.allowedEmployeeCount is not None:
-        lic.allowed_employee_count = int(payload.allowedEmployeeCount)
-    if payload.allowedModules is not None:
-        lic.allowed_modules_json = json.dumps(payload.allowedModules)
-    if payload.validityDays is not None:
-        lic.validity_days = int(payload.validityDays)
-        if not payload.expiresAt:
-            lic.expires_at = _add_days(lic.issued_at, payload.validityDays)
-    if payload.expiresAt is not None:
-        lic.expires_at = payload.expiresAt
-    if payload.status is not None:
-        next_status = payload.status.strip()
-        if next_status not in {"Active", "Inactive", "Suspended"}:
-            raise AppError(status.HTTP_400_BAD_REQUEST, "Status must be Active, Inactive, or Suspended.")
-        lic.status = next_status
-    if payload.planName is not None:
-        lic.plan_name = payload.planName.strip()
-
-    lic.updated_at = _now_iso()
-    db.commit()
-    return {"success": True, "data": _serialize_license(lic, include_full_key=True)}
-
-
-@router.post("/super-admin/licenses/{license_id}/assign")
-def sa_assign_license(
-    license_id: str,
-    payload: SuperAdminLicenseAssign,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    lic = db.scalars(select(CompanyLicense).where(CompanyLicense.id == license_id).with_for_update()).first()
-    if not lic:
-        raise AppError(status.HTTP_404_NOT_FOUND, "License not found.")
-    if lic.status == "Revoked":
-        raise AppError(status.HTTP_400_BAD_REQUEST, "Cannot assign a revoked license.")
-    if lic.consumed_by_subscription_id or lic.assignment_status == "Consumed":
-        raise AppError(status.HTTP_409_CONFLICT, "Consumed licenses cannot be transferred to another organization.")
-
-    org = db.get(Organization, payload.organizationId) if payload.organizationId else None
-    tenant = db.get(TenantRecord, payload.tenantId) if payload.tenantId else None
-    if org and not tenant and org.tenant_id:
-        tenant = db.get(TenantRecord, org.tenant_id)
-    if tenant and not org:
-        org = db.scalars(select(Organization).where(Organization.tenant_id == tenant.id)).first()
-
-    if org or tenant:
-        conflict = db.scalars(
-            select(CompanyLicense).where(
-                CompanyLicense.id != lic.id,
-                CompanyLicense.status == "Active",
-                CompanyLicense.assignment_status.in_(["Assigned", "Consumed"]),
-                (CompanyLicense.organization_id == org.id) if org else (CompanyLicense.tenant_id == tenant.id),
-            )
-        ).first()
-        if conflict:
-            raise AppError(status.HTTP_409_CONFLICT, f"Organization already has an active license ({conflict.id}).")
-
-    if org:
-        lic.organization_id = org.id
-        lic.company = org.name
-    elif tenant:
-        lic.company = tenant.name
-    elif payload.company:
-        lic.company = payload.company.strip()
-
-    if tenant:
-        lic.tenant_id = tenant.id
-
-    if payload.assignedAdminId:
-        lic.assigned_admin_id = payload.assignedAdminId
-        emp = db.get(Employee, payload.assignedAdminId)
-        if emp:
-            lic.assigned_admin_email = payload.assignedAdminEmail or emp.work_email
-            lic.assigned_admin_name = payload.assignedAdminName or emp.name
-    if payload.assignedAdminEmail is not None:
-        lic.assigned_admin_email = payload.assignedAdminEmail
-    if payload.assignedAdminName is not None:
-        lic.assigned_admin_name = payload.assignedAdminName
-    if payload.allowedEmployeeCount is not None:
-        lic.allowed_employee_count = int(payload.allowedEmployeeCount)
-    if payload.allowedModules is not None:
-        lic.allowed_modules_json = json.dumps(payload.allowedModules)
-    if payload.validityDays is not None:
-        lic.validity_days = int(payload.validityDays)
-        lic.expires_at = payload.expiresAt or _add_days(lic.issued_at, payload.validityDays)
-    elif payload.expiresAt is not None:
-        lic.expires_at = payload.expiresAt
-
-    lic.assignment_status = "Assigned"
-    lic.updated_at = _now_iso()
-    db.commit()
-    return {"success": True, "data": _serialize_license(lic, include_full_key=True)}
-
-
-@router.post("/super-admin/licenses/{license_id}/revoke")
-def sa_revoke_license(
-    license_id: str,
-    payload: SuperAdminLicenseRevoke,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    lic = db.get(CompanyLicense, license_id)
-    if not lic:
-        raise AppError(status.HTTP_404_NOT_FOUND, "License not found.")
-    now = _now_iso()
-    lic.status = "Revoked"
-    lic.assignment_status = "Revoked"
-    lic.revoked_at = now
-    lic.revoked_reason = payload.reason.strip() or "Revoked by Super Admin"
-    lic.updated_at = now
-    db.commit()
-    return {"success": True, "data": _serialize_license(lic, include_full_key=True)}
-
-
-# ---------- Super Admin Subscription Plans ----------
-
-
-@router.get("/super-admin/subscription-plans")
-def sa_list_plans(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    rows = db.scalars(
-        select(SubscriptionPlan).order_by(SubscriptionPlan.display_order.asc(), SubscriptionPlan.price.asc())
-    ).all()
-    return {"count": len(rows), "data": [_serialize_plan(p) for p in rows]}
-
-
-@router.post("/super-admin/subscription-plans", status_code=status.HTTP_201_CREATED)
-def sa_create_plan(
-    payload: SuperAdminPlanCreate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    exists = db.scalars(
-        select(SubscriptionPlan).where(func.lower(SubscriptionPlan.name) == payload.name.strip().lower())
-    ).first()
-    if exists:
-        raise AppError(status.HTTP_400_BAD_REQUEST, "A subscription plan with this name already exists.")
-
-    now = _now_iso()
-    plan = SubscriptionPlan(
-        id=f"PLN_{secrets.token_hex(4).upper()}",
-        name=payload.name.strip(),
-        tier=(payload.tier or payload.name).strip(),
-        description=payload.description.strip(),
-        price=float(payload.price),
-        annual_price=float(payload.annualPrice),
-        employee_limit=int(payload.employeeLimit),
-        branches=int(payload.branches),
-        storage_gb=int(payload.storage),
-        trial_days=int(payload.trialDays),
-        display_order=int(payload.displayOrder),
-        status=payload.status.strip() or "Active",
-        is_archived=False,
-        features_json=json.dumps(payload.features),
-        dashboard_modules_json=json.dumps(payload.dashboardModules),
-        custom_features_json=json.dumps(payload.customFeatures),
-        updated_at=now,
-    )
-    db.add(plan)
-    db.commit()
-    return {"success": True, "id": plan.id, "data": _serialize_plan(plan)}
-
-
-@router.patch("/super-admin/subscription-plans/{plan_id}")
-def sa_update_plan(
-    plan_id: str,
-    payload: SuperAdminPlanUpdate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    plan = db.get(SubscriptionPlan, plan_id)
-    if not plan:
-        raise AppError(status.HTTP_404_NOT_FOUND, "Subscription plan not found.")
-
-    if payload.name is not None:
-        plan.name = payload.name.strip()
-    if payload.tier is not None:
-        plan.tier = payload.tier.strip()
-    if payload.description is not None:
-        plan.description = payload.description.strip()
-    if payload.price is not None:
-        plan.price = float(payload.price)
-    if payload.annualPrice is not None:
-        plan.annual_price = float(payload.annualPrice)
-    if payload.employeeLimit is not None:
-        plan.employee_limit = int(payload.employeeLimit)
-    if payload.branches is not None:
-        plan.branches = int(payload.branches)
-    if payload.storage is not None:
-        plan.storage_gb = int(payload.storage)
-    if payload.trialDays is not None:
-        plan.trial_days = int(payload.trialDays)
-    if payload.displayOrder is not None:
-        plan.display_order = int(payload.displayOrder)
-    if payload.status is not None:
-        plan.status = payload.status.strip()
-    if payload.features is not None:
-        plan.features_json = json.dumps(payload.features)
-    if payload.dashboardModules is not None:
-        plan.dashboard_modules_json = json.dumps(payload.dashboardModules)
-    if payload.customFeatures is not None:
-        plan.custom_features_json = json.dumps(payload.customFeatures)
-
-    plan.updated_at = _now_iso()
-    db.commit()
-    return {"success": True, "data": _serialize_plan(plan)}
-
-
-@router.post("/super-admin/subscription-plans/{plan_id}/archive")
-def sa_archive_plan(
-    plan_id: str,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    plan = db.get(SubscriptionPlan, plan_id)
-    if not plan:
-        raise AppError(status.HTTP_404_NOT_FOUND, "Subscription plan not found.")
-    now = _now_iso()
-    plan.is_archived = True
-    plan.status = "Archived"
-    plan.archived_at = now
-    plan.updated_at = now
-    db.commit()
-    return {"success": True, "data": _serialize_plan(plan)}
-
-
-@router.get("/super-admin/subscriptions")
-def sa_list_subscriptions(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
-    db: Session = Depends(get_db),
-):
-    rows = db.scalars(
-        select(OrganizationSubscription).order_by(OrganizationSubscription.created_at.desc())
-    ).all()
-    return {"count": len(rows), "data": [_serialize_subscription(s) for s in rows]}
-
-
-# ============================================================
 # ADMIN ENDPOINTS
 # ============================================================
 
 
 @router.get("/admin/license")
 def admin_get_assigned_license(
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org, tenant, used_seats = _resolve_admin_org_context(db, user)
@@ -1071,7 +666,7 @@ def admin_get_assigned_license(
 @router.post("/admin/license/verify")
 def admin_verify_license(
     payload: AdminLicenseVerifyRequest,
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     plan = db.get(SubscriptionPlan, payload.planId) if payload.planId else None
@@ -1091,7 +686,7 @@ def admin_verify_license(
 
 @router.get("/admin/subscription-plans")
 def admin_list_active_plans(
-    _user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(
@@ -1113,7 +708,7 @@ def admin_list_active_plans(
 @router.post("/admin/subscriptions/checkout")
 def admin_create_checkout(
     payload: AdminCheckoutRequest,
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     plan = db.get(SubscriptionPlan, payload.planId)
@@ -1281,7 +876,7 @@ def admin_create_checkout(
 @router.post("/admin/payments/verify")
 def admin_verify_payment(
     payload: AdminPaymentVerifyRequest,
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     payment = db.scalars(
@@ -1360,7 +955,7 @@ def admin_verify_payment(
 @router.post("/admin/payments/cancel")
 def admin_cancel_or_fail_payment(
     payload: AdminPaymentCancelRequest,
-    _user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     payment = db.get(SubscriptionPayment, payload.paymentId)
@@ -1437,7 +1032,7 @@ async def payment_gateway_webhook(
 
 @router.get("/admin/subscriptions/current")
 def admin_current_subscription(
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org, _, used_seats = _resolve_admin_org_context(db, user)
@@ -1456,7 +1051,7 @@ def admin_current_subscription(
 
 @router.get("/admin/subscriptions/history")
 def admin_subscription_history(
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org, _, used_seats = _resolve_admin_org_context(db, user)
@@ -1474,7 +1069,7 @@ def admin_subscription_history(
 
 @router.get("/admin/payments/history")
 def admin_payment_history(
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org, _, _ = _resolve_admin_org_context(db, user)
@@ -1490,14 +1085,14 @@ def admin_payment_history(
 @router.get("/admin/invoices/{invoice_id}")
 def admin_get_invoice(
     invoice_id: str,
-    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     inv = db.get(SaInvoice, invoice_id)
     if not inv:
         raise AppError(status.HTTP_404_NOT_FOUND, "Invoice not found.")
     org, _, _ = _resolve_admin_org_context(db, user)
-    if (user.role or "").upper() != "SUPER_ADMIN" and org and inv.organization_id and inv.organization_id != org.id:
+    if org and inv.organization_id and inv.organization_id != org.id:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not authorized to view this invoice.")
     return {
         "data": {

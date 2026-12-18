@@ -8,7 +8,6 @@ export { apiClient, apiRequest, API_BASE, TOKEN_STORAGE_KEY, REFRESH_TOKEN_STORA
 const LOCAL_TEST_ENROLLMENT_KEY = 'hrms_test_only_face_enrollment_v1';
 const LOCAL_TEST_OTP = '000000';
 const LOCAL_TEST_ACCOUNTS = {
-  'sa@company.in': { password: 'Super@123', role: 'SUPER_ADMIN', name: 'Super Admin Test User', employeeId: 'TEST-SA' },
   'admin@company.in': { password: 'Admin@123', role: 'ADMIN', name: 'Admin Test User', employeeId: 'TEST-ADMIN' },
   'itadmin@company.in': { password: 'ITAdmin@123', role: 'IT_ADMIN', name: 'IT Admin Test User', employeeId: 'TEST-IT-ADMIN' },
   'manager@company.in': { password: 'Manager@123', role: 'MANAGER', name: 'Manager Test User', employeeId: 'TEST-MANAGER' },

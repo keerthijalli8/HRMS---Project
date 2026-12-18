@@ -15,7 +15,7 @@ const seed = {
     { id: "TRN-002", title: "Workplace Safety", department: "Operations", status: "Scheduled", enrolled: 22, owner: "HR Operations" },
   ],
   roles: [
-    { id: "ROLE-001", title: "Super Admin", department: "Administration", status: "Active", permissions: "View · Create · Edit · Delete · Approve · Reject · Export" },
+    { id: "ROLE-001", title: "Head Admin", department: "Administration", status: "Active", permissions: "View · Create · Edit · Delete · Approve · Reject · Export" },
     { id: "ROLE-002", title: "HR", department: "Human Resources", status: "Active", permissions: "View · Create · Edit · Approve · Reject · Export" },
     { id: "ROLE-003", title: "Manager", department: "People Management", status: "Active", permissions: "View · Create · Edit · Approve · Export" },
     { id: "ROLE-004", title: "Employee", department: "Self-service", status: "Active", permissions: "View" },

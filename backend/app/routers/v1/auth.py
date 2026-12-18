@@ -31,8 +31,8 @@ router = APIRouter(prefix="/auth", tags=["Auth & Access"])
 
 
 class LoginRequest(BaseModel):
-    identifier: str = Field(..., min_length=1, examples=["sa@company.in"])
-    password: str = Field(..., min_length=1, examples=["Super@123"])
+    identifier: str = Field(..., min_length=1, examples=["admin@company.in"])
+    password: str = Field(..., min_length=1, examples=["Admin@123"])
 
 
 class RefreshRequest(BaseModel):
@@ -108,8 +108,11 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
         "user": {
             "id": user.id,
             "employeeId": user.employee_id,
+            "name": employee.name,
             "email": user.email,
             "role": user.role,
+            "department": employee.department,
+            "designation": employee.designation,
         },
     }
     if hasattr(db, "add") and hasattr(db, "commit"):

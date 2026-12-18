@@ -1,4 +1,4 @@
-export const PLAN_PRICING = {
+﻿export const PLAN_PRICING = {
   Starter: { monthly: 100, annual: 1000 },
   Professional: { monthly: 300, annual: 3000 },
   Enterprise: { monthly: 500, annual: 5000 },

@@ -390,7 +390,6 @@ export function canUserViewAudit(viewer, targetEmployeeId) {
   if (
     role === "admin" ||
     role === "hr manager" ||
-    role === "super admin" ||
     role.includes("admin") ||
     role === "hr" ||
     role.includes("hr")

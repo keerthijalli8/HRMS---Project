@@ -102,7 +102,7 @@ const DUMMY_APPROVALS = [
     fromDate: '2026-11-23',
     toDate: '2026-11-28',
     requestDate: '2026-11-28',
-    projectName: 'HRMS SuperAdmin Portal',
+    projectName: 'HRMS Admin Portal',
     reason: 'Completed UI/UX wireframes and team portal dashboard screens.',
     status: 'pending',
     teamLeadApproval: 'pending',

@@ -803,7 +803,7 @@ class ItSoftware(Base):
 
 
 # ============================================================
-# STEP 6: SUPER ADMIN BILLING, PLANS, LICENSES & MODULES
+# STEP 6: BILLING, PLANS, LICENSES & MODULES
 # ============================================================
 
 
@@ -837,7 +837,7 @@ class SaCredit(Base):
     credit_type: Mapped[str] = mapped_column(Text, nullable=False, default="Add")
     amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    performed_by: Mapped[str] = mapped_column(Text, nullable=False, default="Super Admin")
+    performed_by: Mapped[str] = mapped_column(Text, nullable=False, default="Organization Admin")
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
@@ -891,7 +891,7 @@ class CompanyLicense(Base):
     issued_at: Mapped[str] = mapped_column(Text, nullable=False)
     expires_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
-    created_by: Mapped[str] = mapped_column(Text, nullable=False, default="Super Admin")
+    created_by: Mapped[str] = mapped_column(Text, nullable=False, default="Organization Admin")
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 

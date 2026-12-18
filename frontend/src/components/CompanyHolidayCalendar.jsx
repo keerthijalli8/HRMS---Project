@@ -51,7 +51,6 @@ const TYPE_KEYS = {
 const PRIVILEGED_ROLES = new Set([
   "ADMIN",
   "HR_ADMIN",
-  "SUPER_ADMIN",
   "HR",
   "MANAGER",
   "ADMINISTRATION",

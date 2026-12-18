@@ -87,9 +87,6 @@ def _notification_is_visible_to_user(
     notification: NotificationItem,
     user: CurrentUser,
 ) -> bool:
-    if user.role.upper() == "SUPER_ADMIN":
-        return True
-
     if notification.employee_id not in {"all", user.employee_id}:
         return False
 
@@ -161,7 +158,7 @@ def _get_or_create_read_state(
 
 @router.get("")
 def list_notifications(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    if user.role.upper() != "SUPER_ADMIN" and user.tenant_id:
+    if user.tenant_id:
         require_verified_tenant_context(db, user)
     rows = db.scalars(
         select(NotificationItem)

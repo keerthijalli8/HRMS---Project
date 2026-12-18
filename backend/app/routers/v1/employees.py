@@ -36,7 +36,6 @@ VALID_SYSTEM_ROLES = {
     "HR_ADMIN",
     "IT_ADMIN",
     "ADMIN",
-    "SUPER_ADMIN",
 }
 
 
@@ -46,12 +45,6 @@ def _normalize_system_role(raw_role: str | None, actor: CurrentUser) -> str:
         raise AppError(
             status.HTTP_400_BAD_REQUEST,
             f"Invalid system role '{raw_role}'. Must be one of: {', '.join(sorted(VALID_SYSTEM_ROLES))}.",
-        )
-    if normalized == "SUPER_ADMIN" and actor.role != "SUPER_ADMIN":
-        raise AppError(
-            status.HTTP_403_FORBIDDEN,
-            "Only Super Admin can assign the platform role.",
-            {"code": "PLATFORM_ROLE_REQUIRED"},
         )
     return normalized
 
@@ -105,9 +98,7 @@ def _serialize_employee(e: Employee) -> dict[str, Any]:
     }
 
 
-def _tenant_scope(user: CurrentUser) -> str | None:
-    if user.role == "SUPER_ADMIN":
-        return None
+def _tenant_scope(user: CurrentUser) -> str:
     return require_tenant_context(user).tenant_id
 
 

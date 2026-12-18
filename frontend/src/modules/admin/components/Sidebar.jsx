@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef } from "react";
+import { NavLink } from "react-router-dom";
 import {
   Bell,
   Building2,
   CalendarDays,
-  ChevronDown,
-  CreditCard,
   FileBarChart2,
   GitBranch,
   KeyRound,
@@ -35,7 +33,6 @@ const SIDEBAR_GROUPS = [
   {
     id: "overview",
     title: "Overview",
-    collapsible: false,
     items: [
       { title: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard, end: true, permissionModule: "Dashboard" },
     ],
@@ -43,7 +40,6 @@ const SIDEBAR_GROUPS = [
   {
     id: "people",
     title: "People Management",
-    collapsible: true,
     items: [
       { title: "Employees", path: "/admin/employees", icon: Users, permissionModule: "Employees" },
       { title: "Departments", path: "/admin/departments", icon: Building2, end: true, permissionModule: "Departments" },
@@ -53,7 +49,6 @@ const SIDEBAR_GROUPS = [
   {
     id: "payroll-performance",
     title: "Payroll & Performance",
-    collapsible: true,
     items: [
       { title: "Payroll", path: "/admin/payroll", icon: Wallet, permissionModule: "Payroll" },
       { title: "Performance", path: "/admin/performance", icon: TrendingUp, permissionModule: "Performance" },
@@ -62,7 +57,6 @@ const SIDEBAR_GROUPS = [
   {
     id: "organization",
     title: "Organization",
-    collapsible: true,
     items: [
       { title: "Organization Profile", path: "/admin/organization", icon: Building2, permissionModule: "Organization Profile" },
       { title: "User Management", path: "/admin/users", icon: UserCog },
@@ -74,7 +68,6 @@ const SIDEBAR_GROUPS = [
   {
     id: "administration",
     title: "Administration",
-    collapsible: true,
     items: [
       { title: "Permissions", path: "/admin/permissions", icon: KeyRound },
       { title: "Workflow Management", path: "/admin/workflows", icon: Workflow, permissionModule: "Workflow Management" },
@@ -86,7 +79,6 @@ const SIDEBAR_GROUPS = [
   {
     id: "communication",
     title: "Communication",
-    collapsible: true,
     items: [
       { title: "Announcements", path: "/admin/announcements", icon: Megaphone, permissionModule: "Announcements" },
       { title: "Notifications", path: "/admin/notifications", icon: Bell, permissionModule: "Notifications" },
@@ -96,25 +88,13 @@ const SIDEBAR_GROUPS = [
   {
     id: "reports",
     title: "Reports",
-    collapsible: false,
     items: [
       { title: "Reports & Audits", path: "/admin/reports", icon: FileBarChart2, permissionModule: "Reports & Audits" },
     ],
   },
 ];
 
-function isPathInGroup(group, pathname) {
-  return group.items.some((item) => {
-    if (pathname === item.path) return true;
-    if (!item.end && pathname.startsWith(`${item.path}/`)) return true;
-    if (item.path === "/admin/leaves" && pathname.startsWith("/admin/leave")) return true;
-    if (item.path === "/admin/departments" && pathname === "/admin/departments/add") return true;
-    return false;
-  });
-}
-
 function Sidebar({ mobileOpen = false, onClose }) {
-  const location = useLocation();
   const { canAccessModule } = useAuth();
   const { branding, adminTheme = "light" } = useCompanyTheme() || {};
   const closeBtnRef = useRef(null);
@@ -129,30 +109,11 @@ function Sidebar({ mobileOpen = false, onClose }) {
     })).filter((group) => group.items.length > 0);
   }, [canAccessModule]);
 
-  const [openGroups, setOpenGroups] = useState(() => {
-    const initial = {};
-    SIDEBAR_GROUPS.forEach((group) => {
-      initial[group.id] = !group.collapsible || group.id === "people" || isPathInGroup(group, location.pathname);
-    });
-    return initial;
-  });
-
-  useEffect(() => {
-    const activeGroup = visibleGroups.find((g) => isPathInGroup(g, location.pathname));
-    if (activeGroup && activeGroup.collapsible) {
-      setOpenGroups((prev) => (prev[activeGroup.id] ? prev : { ...prev, [activeGroup.id]: true }));
-    }
-  }, [location.pathname, visibleGroups]);
-
   useEffect(() => {
     if (mobileOpen) {
       closeBtnRef.current?.focus();
     }
   }, [mobileOpen]);
-
-  const toggleGroup = (groupId) => {
-    setOpenGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
-  };
 
   const logoUrl = branding?.logoUrl === "/technomold-logo.png"
     ? "/technomold-logo-transparent.png"
@@ -184,50 +145,32 @@ function Sidebar({ mobileOpen = false, onClose }) {
       </div>
 
       <nav className="sidebar-navigation" aria-label="Admin navigation">
-        {visibleGroups.map((group) => {
-          const isOpen = !group.collapsible || Boolean(openGroups[group.id]);
-          return (
-            <div
-              key={group.id}
-              className={`sidebar-navigation-group${isOpen ? " is-open" : ""}`}
-            >
-              {group.collapsible ? (
-                <button
-                  type="button"
-                  className="sidebar-section-title"
-                  aria-expanded={isOpen}
-                  onClick={() => toggleGroup(group.id)}
-                >
-                  <span>{group.title}</span>
-                  <ChevronDown size={14} aria-hidden="true" />
-                </button>
-              ) : (
-                <div className="sidebar-section-title" style={{ cursor: "default" }}>
-                  <span>{group.title}</span>
-                </div>
-              )}
-              <div className="sidebar-menu">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      end={Boolean(item.end)}
-                      title={item.title}
-                      aria-label={item.title}
-                      onClick={() => onClose?.()}
-                      className={({ isActive }) => (isActive ? "active" : "")}
-                    >
-                      <Icon size={16} strokeWidth={1.85} aria-hidden="true" />
-                      <span>{item.title}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
+        {visibleGroups.map((group) => (
+          <div key={group.id} className="sidebar-navigation-group">
+            <div className="sidebar-section-title">
+              <span>{group.title}</span>
             </div>
-          );
-        })}
+            <div className="sidebar-menu">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={Boolean(item.end)}
+                    title={item.title}
+                    aria-label={item.title}
+                    onClick={() => onClose?.()}
+                    className={({ isActive }) => (isActive ? "active" : "")}
+                  >
+                    <Icon size={16} strokeWidth={1.85} aria-hidden="true" />
+                    <span>{item.title}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
       <div className="sidebar-mobile-switcher">

@@ -30,7 +30,7 @@ from app.models.core import (
     UserSession,
 )
 
-HR_ROLES = {"SUPER_ADMIN", "ADMIN", "HR_ADMIN", "HR", "MANAGER"}
+HR_ROLES = {"ADMIN", "HR_ADMIN", "HR", "MANAGER"}
 LEADERSHIP_ROLES = HR_ROLES | {"TEAM_LEAD"}
 IT_TICKET_ROLES = HR_ROLES | {"IT_ADMIN"}
 
@@ -42,6 +42,8 @@ def _canonical_role(role: str | None) -> str:
         "ORGANIZATION ADMIN",
         "ORGANIZATION_ADMIN",
         "ORG_ADMIN",
+        "HEAD ADMIN",
+        "HEAD_ADMIN",
         "TENANT_ADMIN",
         "TENANT ADMIN",
         "SYSTEM ADMINISTRATOR",
@@ -447,8 +449,6 @@ def ensure_tenant_access(
     organization: Organization | None,
     tenant: TenantRecord | None,
 ) -> None:
-    if (role or "").strip().upper() == "SUPER_ADMIN":
-        return
     if organization and (organization.status or "").strip().casefold() != "active":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
@@ -658,8 +658,6 @@ def get_leave_accessible_employee_ids(
     user: CurrentUser,
 ) -> list[str] | None:
     role = (user.role or "").strip().upper()
-    if role == "SUPER_ADMIN":
-        return None
 
     tenant_id = require_verified_tenant_context(db, user)
     if role not in {"ADMIN", "HR", "HR_ADMIN", "MANAGER", "TEAM_LEAD"}:
@@ -755,15 +753,6 @@ def require_leadership(request: Request, user: CurrentUser = Depends(authenticat
             "Access denied. Leadership/HR permissions required.",
         )
     _enforce_active_for_write(request, user, "Administrative access is restricted for this account.")
-    return user
-
-
-def require_super_admin(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
-    if _canonical_role(user.role) != "SUPER_ADMIN" or user.account_status != "ACTIVE":
-        raise AppError(
-            status.HTTP_403_FORBIDDEN,
-            "Super Admin permission required.",
-        )
     return user
 
 

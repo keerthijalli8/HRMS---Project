@@ -310,7 +310,6 @@ const getRoleLabel = user => {
   const role = getUserRole(user);
 
   const labels = {
-    'super-admin': 'Super Admin',
     manager: 'Manager',
     'team-lead': 'Team Lead',
     teamlead: 'Team Lead',

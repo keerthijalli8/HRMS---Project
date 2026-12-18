@@ -47,17 +47,6 @@ def seed_database(db: Session | None = None) -> None:
             session.add_all(
                 [
                     Employee(
-                        id="SA-9001",
-                        name="Super Admin",
-                        work_email="sa@company.in",
-                        department="Executive",
-                        designation="Super Admin",
-                        role="SUPER_ADMIN",
-                        work_mode="office",
-                        joining_date="2022-01-10",
-                        is_active=1,
-                    ),
-                    Employee(
                         id="HR-9002",
                         name="Pooja Patel",
                         work_email="hr.admin@company.in",
@@ -101,15 +90,6 @@ def seed_database(db: Session | None = None) -> None:
             session.add_all(
                 [
                     UserAccount(
-                        id="usr-sa-seed",
-                        employee_id="SA-9001",
-                        email="sa@company.in",
-                        password_hash=_hash_password("Super@123"),
-                        role="SUPER_ADMIN",
-                        is_locked=0,
-                        
-                    ),
-                    UserAccount(
                         id="usr-hr-seed",
                         employee_id="HR-9002",
                         email="hr.admin@company.in",
@@ -141,7 +121,6 @@ def seed_database(db: Session | None = None) -> None:
             ("EMP-1187", "usr-1", "Lokesh Kumar Duba", "lokeshkumarduba123@gmail.com", "Engineering", "Frontend Developer", "EMPLOYEE", "Duba@2003"),
             ("MGR-1042", "usr-2", "Priya Nair", "priya.nair@company.in", "Engineering", "Engineering Manager", "MANAGER", "Employee@123"),
             ("HR-1001", "usr-3", "Rohit Verma", "hr.admin@company.in", "Human Resources", "HR Operations Lead", "HR_ADMIN", "Admin@123"),
-            ("SA-1001", "usr-sa-1", "Super Admin", "sa@company.in", "Platform Operations", "Platform Super Administrator", "SUPER_ADMIN", "Super@123"),
             ("ADM-1001", "usr-adm-1", "Organization Admin", "admin@company.in", "Administration", "Organization Administrator", "ADMIN", "Admin@123"),
             ("IT-1001", "usr-it-1", "IT Administrator", "itadmin@company.in", "IT Infrastructure", "IT Systems Lead", "IT_ADMIN", "ITAdmin@123"),
             ("HR-1002", "usr-hr-2", "HR Manager", "hr@company.in", "Human Resources", "HR Lead", "HR", "HR@123"),
@@ -162,13 +141,13 @@ def seed_database(db: Session | None = None) -> None:
                         department=emp_dept,
                         designation=emp_desig,
                         role=emp_role,
-                        organization_id=None if emp_role == "SUPER_ADMIN" else "ORG-TECHNOMOLD",
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="office",
                         joining_date="2024-01-15",
                         is_active=1,
                     )
                 )
-            elif existing_emp.organization_id is None and existing_emp.role != "SUPER_ADMIN":
+            elif existing_emp.organization_id is None:
                 existing_emp.organization_id = "ORG-TECHNOMOLD"
             existing_usr = session.get(UserAccount, usr_id) or session.scalars(
                 select(UserAccount).where(func.lower(UserAccount.email) == emp_email.lower())

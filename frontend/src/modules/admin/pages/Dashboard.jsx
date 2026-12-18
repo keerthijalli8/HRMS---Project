@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../../auth/AuthContext.jsx";
+import { getRoleDisplayLabel } from "../../../auth/roles.js";
 import {
   Users,
   UserCheck,
@@ -177,6 +179,7 @@ const getLocalDateKey = (date) => {
 
 function Dashboard() {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
   const [employeeRoleRecords, setEmployeeRoleRecords] = useState(() => readEmployeeRecords());
   const [adminProfile, setAdminProfile] = useState(readAdminProfile);
   const [auditLogs, setAuditLogs] = useState(readAuditLog);
@@ -318,7 +321,9 @@ function Dashboard() {
     : currentHour < 17
     ? "Good afternoon"
     : "Good evening";
-  const firstName = String(adminProfile?.name || "Admin").trim().split(/\s+/)[0] || "Admin";
+  const authRoleLabel = authUser ? getRoleDisplayLabel(authUser.primaryRole || authUser.role) : "";
+  const greetingName = String(authUser?.name || adminProfile?.name || authRoleLabel || "Admin").trim();
+  const firstName = greetingName.split(/\s+/)[0] || "Admin";
 
   const totalEmployees = employeeRoleRecords.length;
   const todayAttendanceRecords = attendanceHistory.filter((record) => record.date === attendanceDate);

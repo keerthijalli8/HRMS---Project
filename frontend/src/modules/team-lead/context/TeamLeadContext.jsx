@@ -737,10 +737,7 @@ export const TeamLeadProvider = ({
 
         // Preserve authorized payroll filtering.
 
-        if (
-          scopedPayroll &&
-          getUserRole(user) !== 'super-admin'
-        ) {
+        if (scopedPayroll) {
 
           const allowedIds = new Set(
             scopedMembers.flatMap(
@@ -2333,8 +2330,6 @@ export const TeamLeadProvider = ({
         ).map(String);
 
       if (
-        getUserRole(user) !== 'super-admin' &&
-
         requestedMemberIds.some(
           id =>
             !allowedMemberIds.has(id)

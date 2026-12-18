@@ -175,7 +175,7 @@ def normalize_display_role(raw_role: str | None) -> str:
     raw = (raw_role or "").strip()
     upper = raw.upper().replace("-", " ").replace("_", " ")
     upper = " ".join(upper.split())
-    if upper in {"SUPER ADMIN", "ADMIN", "ADMINISTRATOR", "ORG ADMIN", "ORGANIZATION ADMIN", "ADMINISTRATION", "SYSTEM ADMINISTRATOR", "COMPANY ADMIN"}:
+    if upper in {"ADMIN", "ADMINISTRATOR", "ORG ADMIN", "ORGANIZATION ADMIN", "HEAD ADMIN", "ADMINISTRATION", "SYSTEM ADMINISTRATOR", "COMPANY ADMIN"}:
         return "Organization Admin"
     if upper in {"IT ADMIN", "IT ADMINISTRATOR", "IT ADMINISTRATION"}:
         return "IT Admin"
@@ -323,11 +323,6 @@ def get_effective_permissions(
 ) -> dict[str, Any]:
     """Resolve effective permissions: USER override -> Role config -> Role default."""
     canonical_upper = (role or "EMPLOYEE").strip().upper()
-    if canonical_upper == "SUPER_ADMIN":
-        resolved = make_default_permissions("Organization Admin")
-        resolved["source"] = "super_admin"
-        resolved["resolvedRoleKey"] = "SUPER_ADMIN"
-        return resolved
 
     rows = db.scalars(select(RolePermission)).all()
     by_key: dict[str, dict[str, Any]] = {}
@@ -381,8 +376,6 @@ def has_effective_permission(
     emp = db.get(Employee, employee_id)
     designation = emp.designation if emp else None
     effective = get_effective_permissions(db, employee_id, role, designation=designation)
-    if (role or "").strip().upper() == "SUPER_ADMIN":
-        return True, effective
 
     mod_allowed = bool(effective["modules"].get(module_name, False))
     if not mod_allowed:

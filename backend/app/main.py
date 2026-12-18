@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.database import get_db, init_db
 from app.core.live_sync import infer_topics_from_path, live_sync_broker
 from app.core.security import AppError
+from app.db.seed import seed_database
 from app.routers.compat_hrms import router as compat_hrms_router
 from app.routers.compat_state import router as compat_state_router
 from app.routers.restrictions import router as restrictions_router
@@ -30,8 +31,9 @@ def create_app() -> FastAPI:
         if get_db not in application.dependency_overrides and "PYTEST_CURRENT_TEST" not in os.environ:
             try:
                 init_db()
+                seed_database()
             except Exception as exc:  # noqa: BLE001
-                logger.warning("Startup init_db skipped or failed: %s", exc)
+                logger.warning("Startup init_db/seed_database skipped or failed: %s", exc)
         yield
 
     application = FastAPI(

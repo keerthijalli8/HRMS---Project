@@ -690,9 +690,7 @@ export const Header = ({
   const managementPortalLabel =
     accountRole === 'manager'
       ? 'Manager'
-      : accountRole === 'super-admin'
-        ? 'Super Admin'
-        : 'Team Lead';
+      : 'Team Lead';
 
   const portalLabel = isEmployee
     ? 'Employee'

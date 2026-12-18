@@ -64,7 +64,7 @@ const DEFAULT_ADMIN = {
   id: 'usr-admin-01',
   name: 'Alex Mercer',
   email: 'alex.mercer@technomold.com',
-  role: 'Super Administrator',
+  role: 'IT Administrator',
   adminRoleId: 'ROLE-001',
   department: 'IT Infrastructure & Security',
   location: 'Bengaluru, IN',
@@ -757,7 +757,6 @@ export function StoreProvider({ children }) {
 
   const currentUser = useMemo(() => {
     const roles = Array.isArray(authUser?.roles) ? authUser.roles : ['IT_ADMIN'];
-    const isSuperAdmin = roles.includes('SUPER_ADMIN');
     return {
       ...DEFAULT_ADMIN,
       ...(authUser || {}),
@@ -766,7 +765,7 @@ export function StoreProvider({ children }) {
       employeeId: authUser?.employeeId || authUser?.employee_id || DEFAULT_ADMIN.id,
       name: authUser?.name || DEFAULT_ADMIN.name,
       email: authUser?.email || DEFAULT_ADMIN.email,
-      role: authUser?.designation || authUser?.role || (isSuperAdmin ? 'Super Administrator' : 'IT Administrator'),
+      role: authUser?.designation || authUser?.role || 'IT Administrator',
       adminRoleId: userOverrides.adminRoleId || DEFAULT_ADMIN.adminRoleId,
       department: authUser?.department || DEFAULT_ADMIN.department,
       location: authUser?.location || DEFAULT_ADMIN.location,
@@ -1410,7 +1409,7 @@ export function StoreProvider({ children }) {
         profile.tier === currentUser?.role
     ) ||
     (
-      currentUser?.role === 'Super Administrator'
+      currentUser?.role === 'IT Administrator'
         ? roleProfiles.find(
             profile => profile.id === 'ROLE-001'
           )
@@ -4917,13 +4916,13 @@ export function StoreProvider({ children }) {
       return fail('Invalid role configuration.');
     }
 
-    const superAdmin = next.find(
+    const primaryAdmin = next.find(
       role => role.id === 'ROLE-001'
     );
 
-    if (!superAdmin) {
+    if (!primaryAdmin) {
       return fail(
-        'The primary Super Administrator role cannot be removed.'
+        'The primary Head Administrator role cannot be removed.'
       );
     }
 

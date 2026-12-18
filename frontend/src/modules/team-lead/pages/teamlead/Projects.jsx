@@ -13,7 +13,6 @@ import {
   canManageProjects,
   canAccessProject,
   canAssignTasks,
-  isSuperAdminUser,
   getUserRole,
   userIdOf
 } from '../../utils/dataScope.js';
@@ -376,7 +375,6 @@ export const Projects = () => {
       selectedProject &&
       canManage &&
       (
-        isSuperAdminUser(currentUser) ||
         sameId(
           selectedProject.ownerId,
           userIdOf(currentUser)

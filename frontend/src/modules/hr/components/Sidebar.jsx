@@ -14,8 +14,6 @@ import {
   BarChart3,
   Megaphone,
   Settings,
-  ChevronDown,
-  ChevronRight,
   X,
   CheckSquare,
   FileText,
@@ -39,28 +37,36 @@ import { getPendingLeaveCount, subscribeLeave } from '../services/leaveService.j
 
 const SIDEBAR_MODULES = [
   {
-    id: 'dashboard',
-    label: 'Overview',
+    id: 'dashboard-home',
+    label: 'Executive Dashboard',
     icon: LayoutDashboard,
     route: 'dashboard',
     permission: 'Dashboard',
     section: 'WORKSPACE',
-    children: [
-      { id: 'dashboard-home', label: 'Executive Dashboard', route: 'dashboard', icon: LayoutDashboard },
-      { id: 'my-tasks', label: 'My Tasks', route: 'my-tasks', icon: CheckSquare },
-    ],
   },
   {
-    id: 'employee-management',
-    label: 'Employee Management',
+    id: 'my-tasks',
+    label: 'My Tasks',
+    icon: CheckSquare,
+    route: 'my-tasks',
+    permission: 'Dashboard',
+    section: 'WORKSPACE',
+  },
+  {
+    id: 'employee-directory',
+    label: 'Employee Directory',
     icon: Users,
     route: 'employee-management',
     permission: 'Employees',
     section: 'PEOPLE & ORG',
-    children: [
-      { id: 'employee-directory', label: 'Employee Directory', route: 'employee-management', icon: Users },
-      { id: 'documents', label: 'Documents Vault', route: 'documents', icon: FileText },
-    ],
+  },
+  {
+    id: 'documents',
+    label: 'Documents Vault',
+    icon: FileText,
+    route: 'documents',
+    permission: 'Employees',
+    section: 'PEOPLE & ORG',
   },
   {
     id: 'departments',
@@ -71,29 +77,44 @@ const SIDEBAR_MODULES = [
     section: 'PEOPLE & ORG',
   },
   {
-    id: 'attendance',
-    label: 'Attendance Management',
+    id: 'attendance-desk',
+    label: 'Attendance Desk',
     icon: Clock,
     route: 'attendance',
     permission: 'Attendance',
     section: 'TIME & LEAVE',
-    children: [
-      { id: 'attendance-desk', label: 'Attendance Desk', route: 'attendance', icon: Clock },
-      { id: 'shifts-roster', label: 'Shifts & Roster', route: 'shifts-roster', icon: CalendarClock },
-    ],
   },
   {
-    id: 'leave',
-    label: 'Leave Management',
+    id: 'shifts-roster',
+    label: 'Shifts & Roster',
+    icon: CalendarClock,
+    route: 'shifts-roster',
+    permission: 'Attendance',
+    section: 'TIME & LEAVE',
+  },
+  {
+    id: 'leave-requests',
+    label: 'Leave Requests',
     icon: CalendarDays,
     route: 'leave',
     permission: 'Leaves',
     section: 'TIME & LEAVE',
-    children: [
-      { id: 'leave-requests', label: 'Leave Requests', route: 'leave', icon: CalendarDays },
-      { id: 'approvals', label: 'Pending Approvals', route: 'approvals', icon: ClipboardCheck },
-      { id: 'holidays', label: 'Holiday Calendar', route: '/hr/leave?tab=holidays', icon: CalendarDays },
-    ],
+  },
+  {
+    id: 'approvals',
+    label: 'Pending Approvals',
+    icon: ClipboardCheck,
+    route: 'approvals',
+    permission: 'Leaves',
+    section: 'TIME & LEAVE',
+  },
+  {
+    id: 'holidays',
+    label: 'Holiday Calendar',
+    icon: CalendarDays,
+    route: '/hr/leave?tab=holidays',
+    permission: 'Leaves',
+    section: 'TIME & LEAVE',
   },
   {
     id: 'recruitment',
@@ -105,17 +126,22 @@ const SIDEBAR_MODULES = [
     section: 'TALENT & GROWTH',
   },
   {
-    id: 'onboarding',
-    label: 'Onboarding',
+    id: 'onboarding-pipeline',
+    label: 'Onboarding Pipeline',
     icon: UserCheck,
     route: 'onboarding',
     permission: 'Employees',
     hrOnly: true,
     section: 'TALENT & GROWTH',
-    children: [
-      { id: 'onboarding-pipeline', label: 'Onboarding Pipeline', route: 'onboarding', icon: UserCheck },
-      { id: 'offboarding', label: 'Offboarding & Exits', route: 'offboarding', icon: LogOut },
-    ],
+  },
+  {
+    id: 'offboarding',
+    label: 'Offboarding & Exits',
+    icon: LogOut,
+    route: 'offboarding',
+    permission: 'Employees',
+    hrOnly: true,
+    section: 'TALENT & GROWTH',
   },
   {
     id: 'performance',
@@ -134,56 +160,89 @@ const SIDEBAR_MODULES = [
     section: 'TALENT & GROWTH',
   },
   {
-    id: 'payroll',
-    label: 'Payroll',
+    id: 'payroll-runs',
+    label: 'Payroll & Payslips',
     icon: Wallet,
     route: 'payroll',
     permission: 'Payroll',
     section: 'COMPENSATION & INSIGHTS',
-    children: [
-      { id: 'payroll-runs', label: 'Payroll & Payslips', route: 'payroll', icon: Wallet },
-      { id: 'lop', label: 'LOP Management', route: 'lop', icon: BadgeIndianRupee },
-      { id: 'benefits-allowances', label: 'Benefits & Allowances', route: 'benefits-allowances', icon: ShieldCheck },
-    ],
   },
   {
-    id: 'reports',
-    label: 'HR Reports & Analytics',
+    id: 'lop',
+    label: 'LOP Management',
+    icon: BadgeIndianRupee,
+    route: 'lop',
+    permission: 'Payroll',
+    section: 'COMPENSATION & INSIGHTS',
+  },
+  {
+    id: 'benefits-allowances',
+    label: 'Benefits & Allowances',
+    icon: ShieldCheck,
+    route: 'benefits-allowances',
+    permission: 'Payroll',
+    section: 'COMPENSATION & INSIGHTS',
+  },
+  {
+    id: 'reports-hub',
+    label: 'Reports & Exports',
     icon: BarChart3,
     route: 'reports',
     permission: 'Reports & Audits',
     hrOnly: true,
     section: 'COMPENSATION & INSIGHTS',
-    children: [
-      { id: 'reports-hub', label: 'Reports & Exports', route: 'reports', icon: BarChart3 },
-      { id: 'audit-logs', label: 'Audit Logs', route: 'audit-logs', icon: ShieldCheck },
-    ],
   },
   {
-    id: 'announcements',
+    id: 'audit-logs',
+    label: 'Audit Logs',
+    icon: ShieldCheck,
+    route: 'audit-logs',
+    permission: 'Reports & Audits',
+    hrOnly: true,
+    section: 'COMPENSATION & INSIGHTS',
+  },
+  {
+    id: 'announcements-feed',
     label: 'Announcements',
     icon: Megaphone,
     route: 'announcements',
     permission: 'Announcements',
     section: 'COMMUNICATION & ADMIN',
-    children: [
-      { id: 'announcements-feed', label: 'Announcements', route: 'announcements', icon: Megaphone },
-      { id: 'notifications', label: 'Notifications', route: 'notifications', icon: Bell },
-    ],
   },
   {
-    id: 'settings',
-    label: 'Settings',
+    id: 'notifications',
+    label: 'Notifications',
+    icon: Bell,
+    route: 'notifications',
+    permission: 'Announcements',
+    section: 'COMMUNICATION & ADMIN',
+  },
+  {
+    id: 'hr-settings-main',
+    label: 'HR Settings',
     icon: Settings,
     route: 'hr-settings',
     permission: 'Settings',
     hrOnly: true,
     section: 'COMMUNICATION & ADMIN',
-    children: [
-      { id: 'hr-settings-main', label: 'HR Settings', route: 'hr-settings', icon: Settings },
-      { id: 'my-profile', label: 'My Profile', route: 'my-profile', icon: UserCog },
-      { id: 'account-settings', label: 'Account Settings', route: 'account-settings', icon: UserCog },
-    ],
+  },
+  {
+    id: 'my-profile',
+    label: 'My Profile',
+    icon: UserCog,
+    route: 'my-profile',
+    permission: 'Settings',
+    hrOnly: true,
+    section: 'COMMUNICATION & ADMIN',
+  },
+  {
+    id: 'account-settings',
+    label: 'Account Settings',
+    icon: UserCog,
+    route: 'account-settings',
+    permission: 'Settings',
+    hrOnly: true,
+    section: 'COMMUNICATION & ADMIN',
   },
 ];
 
@@ -235,7 +294,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
 
   const visibleModules = useMemo(() => {
     const role = (currentUser?.systemRole || currentUser?.role || '').toLowerCase();
-    const isPrivileged = role.includes('super admin') || role.includes('admin') || role.includes('hr');
+    const isPrivileged = role.includes('admin') || role.includes('hr');
     return SIDEBAR_MODULES.filter((mod) => {
       if (mod.hrOnly && !isPrivileged) return false;
       if (mod.permission && !canAccessModule(mod.permission)) return false;
@@ -269,42 +328,6 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
       return currentRoute === 'hr-settings' || currentRoute === 'settings';
     }
     return currentRoute === routeKey;
-  };
-
-  const isParentActive = (mod) => {
-    if (isRouteActive(mod.route)) return true;
-    if (Array.isArray(mod.children)) {
-      return mod.children.some((child) => isRouteActive(child.route));
-    }
-    return false;
-  };
-
-  const [expandedIds, setExpandedIds] = useState(() => {
-    const initial = {};
-    SIDEBAR_MODULES.forEach((mod) => {
-      if (mod.children && isParentActive(mod)) {
-        initial[mod.id] = true;
-      }
-    });
-    return initial;
-  });
-
-  useEffect(() => {
-    setExpandedIds((prev) => {
-      const next = { ...prev };
-      visibleModules.forEach((mod) => {
-        if (mod.children && isParentActive(mod)) {
-          next[mod.id] = true;
-        }
-      });
-      return next;
-    });
-  }, [currentRoute, location.search, visibleModules]);
-
-  const toggleExpand = (id, e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const getBadgeForRoute = (route) => {
@@ -343,89 +366,44 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
 
           {section.items.map((mod) => {
             const IconComp = mod.icon;
-            const active = isParentActive(mod);
-            const hasChildren = Array.isArray(mod.children) && mod.children.length > 0;
-            const isExpanded = Boolean(expandedIds[mod.id]);
+            const active = isRouteActive(mod.route);
             const badgeValue = getBadgeForRoute(mod.route);
             const targetPath = resolveHrPath(mod.route);
 
             return (
-              <div key={mod.id} className="flex flex-col">
-                <div className="relative flex items-center">
-                  <NavLink
-                    to={targetPath}
-                    end={mod.route === 'dashboard'}
-                    onClick={() => onClose?.()}
-                    title={mod.label}
-                    className={`flex-1 flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium border transition-colors ${
+              <NavLink
+                key={mod.id}
+                to={targetPath}
+                end={mod.route === 'dashboard'}
+                onClick={() => onClose?.()}
+                title={mod.label}
+                className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium border transition-colors ${
+                  active
+                    ? 'bg-[#f0fdfa] text-[#0f766e] border-[#b7e4d7] font-semibold'
+                    : 'border-transparent text-slate-700 hover:bg-[#f8fafc] hover:text-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <IconComp className={`w-4 h-4 shrink-0 ${active ? 'text-[#0f766e]' : 'text-slate-500'}`} />
+                  <span className={`truncate ${isMobileDrawer ? 'inline' : 'md:hidden lg:inline'}`}>
+                    {mod.label}
+                  </span>
+                </span>
+
+                {badgeValue && (
+                  <span
+                    className={`items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums border shrink-0 ${
+                      isMobileDrawer ? 'inline-flex' : 'md:hidden lg:inline-flex'
+                    } ${
                       active
-                        ? 'bg-[#f0fdfa] text-[#0f766e] border-[#b7e4d7] font-semibold'
-                        : 'border-transparent text-slate-700 hover:bg-[#f8fafc] hover:text-slate-900'
+                        ? 'bg-[#e8f8f2] text-[#0f766e] border-[#b7e4d7]'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <IconComp className={`w-4 h-4 shrink-0 ${active ? 'text-[#0f766e]' : 'text-slate-500'}`} />
-                      <span className={`truncate ${isMobileDrawer ? 'inline' : 'md:hidden lg:inline'}`}>
-                        {mod.label}
-                      </span>
-                    </span>
-
-                    <span className={`flex items-center gap-1.5 shrink-0 ${isMobileDrawer ? 'flex' : 'md:hidden lg:flex'}`}>
-                      {badgeValue && (
-                        <span
-                          className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums border ${
-                            active
-                              ? 'bg-[#e8f8f2] text-[#0f766e] border-[#b7e4d7]'
-                              : 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {badgeValue}
-                        </span>
-                      )}
-                      {hasChildren && (
-                        <button
-                          type="button"
-                          onClick={(e) => toggleExpand(mod.id, e)}
-                          aria-label={`Toggle ${mod.label} submenu`}
-                          aria-expanded={isExpanded}
-                          className={`p-0.5 rounded hover:bg-slate-200/60 transition-colors ${active ? 'text-[#0f766e]' : 'text-slate-500'}`}
-                        >
-                          {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                        </button>
-                      )}
-                    </span>
-                  </NavLink>
-                </div>
-
-                {hasChildren && isExpanded && (
-                  <div className={`${isMobileDrawer ? 'flex' : 'hidden lg:flex'} flex-col gap-0.5 pl-7 pr-1 pt-1 pb-0.5`}>
-                    {mod.children.map((child) => {
-                      const childActive = isRouteActive(child.route);
-                      const childBadge = getBadgeForRoute(child.route);
-                      return (
-                        <NavLink
-                          key={child.id}
-                          to={resolveHrPath(child.route)}
-                          end={child.route === 'dashboard'}
-                          onClick={() => onClose?.()}
-                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[12px] font-medium transition-colors ${
-                            childActive
-                              ? 'bg-[#e8f8f2] text-[#0f766e] font-semibold'
-                              : 'text-slate-600 hover:text-slate-900 hover:bg-[#f8fafc]'
-                          }`}
-                        >
-                          <span className="truncate">{child.label}</span>
-                          {childBadge && (
-                            <span className="inline-flex items-center justify-center min-w-[18px] h-4 px-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-semibold tabular-nums">
-                              {childBadge}
-                            </span>
-                          )}
-                        </NavLink>
-                      );
-                    })}
-                  </div>
+                    {badgeValue}
+                  </span>
                 )}
-              </div>
+              </NavLink>
             );
           })}
         </div>

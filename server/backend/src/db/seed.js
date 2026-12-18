@@ -95,16 +95,6 @@ export async function seedDatabase() {
       password: 'Admin@123'
     },
     {
-      id: 'SA-1001',
-      userId: 'usr-sa-1',
-      name: 'Super Admin',
-      email: 'sa@company.in',
-      department: 'Platform Operations',
-      designation: 'Platform Super Administrator',
-      role: 'SUPER_ADMIN',
-      password: 'Super@123'
-    },
-    {
       id: 'ADM-1001',
       userId: 'usr-adm-1',
       name: 'Organization Admin',

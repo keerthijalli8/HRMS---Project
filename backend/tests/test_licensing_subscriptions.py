@@ -1,4 +1,4 @@
-"""End-to-end tests for Super Admin <-> Admin License Management & Dynamic Subscription System."""
+"""End-to-end tests for Organization Admin License Management & Dynamic Subscription System."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from app.core.config import settings  # noqa: E402
 from app.core.database import Base, get_db, init_db  # noqa: E402
 from app.core.security import hash_pbkdf2_password, issue_access_token  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models.core import Employee, Organization, TenantRecord, UserAccount  # noqa: E402
+from app.models.core import CompanyLicense, Employee, Organization, SubscriptionPlan, TenantRecord, UserAccount  # noqa: E402
 
 
 test_engine = create_engine(
@@ -78,15 +78,6 @@ def setup_test_db():
         o2 = Organization(id="ORG_B", name="Beta Corp", tagline="Beta", tenant_id="TEN_B", domain="beta.com")
         db.add_all([t1, t2, o1, o2])
 
-        sa = Employee(
-            id="EMP_SA",
-            name="Super Admin",
-            work_email="sa@platform.com",
-            department="Platform",
-            designation="Super Admin",
-            role="SUPER_ADMIN",
-            is_active=True,
-        )
         admin_a = Employee(
             id="EMP_ADM_A",
             name="Admin Alpha",
@@ -107,15 +98,8 @@ def setup_test_db():
             organization_id="ORG_B",
             is_active=True,
         )
-        db.add_all([sa, admin_a, admin_b])
+        db.add_all([admin_a, admin_b])
         db.add_all([
-            UserAccount(
-                id="USR_SA",
-                employee_id="EMP_SA",
-                email="sa@platform.com",
-                password_hash=hash_pbkdf2_password("Pass123!"),
-                role="SUPER_ADMIN",
-            ),
             UserAccount(
                 id="USR_ADM_A",
                 employee_id="EMP_ADM_A",
@@ -149,7 +133,6 @@ def _auth_headers(user_id: str, employee_id: str, email: str, role: str) -> dict
 
 
 def test_full_license_plan_checkout_and_payment_workflow():
-    sa_headers = _auth_headers("USR_SA", "EMP_SA", "sa@platform.com", "SUPER_ADMIN")
     adm_a_headers = _auth_headers("USR_ADM_A", "EMP_ADM_A", "admin@alpha.com", "ADMIN")
     adm_b_headers = _auth_headers("USR_ADM_B", "EMP_ADM_B", "admin@beta.com", "ADMIN")
 
@@ -158,25 +141,48 @@ def test_full_license_plan_checkout_and_payment_workflow():
     assert res_no_lic.status_code == 200
     assert res_no_lic.json()["assigned"] is False
 
-    # 2. Super Admin creates & assigns a license to Alpha Corp / Admin A
-    res_lic = client.post(
-        "/api/v1/super-admin/licenses",
-        headers=sa_headers,
-        json={
-            "organizationId": "ORG_A",
-            "company": "Alpha Corp",
-            "assignedAdminId": "EMP_ADM_A",
-            "licenseType": "Enterprise",
-            "allowedEmployeeCount": 100,
-            "allowedModules": ["Employees", "Payroll", "Attendance"],
-            "validityDays": 365,
-        },
-    )
-    assert res_lic.status_code == 201
-    lic_data = res_lic.json()["data"]
-    lic_id = lic_data["id"]
-    lic_key = lic_data["licenseKey"]
-    assert lic_key.startswith("TMHR-")
+    # Super Admin endpoints are completely removed
+    res_removed = client.get("/api/v1/super-admin/licenses", headers=adm_a_headers)
+    assert res_removed.status_code == 404
+
+    # 2. Seed an assigned license for Alpha Corp / Admin A and an active subscription plan
+    lic_id = "LIC_ALPHA_01"
+    lic_key = "TMHR-ALPH-0001-0001"
+    plan_id = "PLN_GROWTH_PRO"
+    with TestingSession() as db:
+        db.add(
+            CompanyLicense(
+                id=lic_id,
+                license_key=lic_key,
+                tenant_id="TEN_A",
+                organization_id="ORG_A",
+                company="Alpha Corp",
+                plan_name="Enterprise",
+                license_type="Enterprise",
+                assigned_admin_id="EMP_ADM_A",
+                assigned_admin_email="admin@alpha.com",
+                assignment_status="Assigned",
+                allowed_employee_count=100,
+                allowed_modules_json=json.dumps(["Employees", "Payroll", "Attendance"]),
+                status="Active",
+                issued_at="2026-12-01",
+                expires_at="2027-12-01",
+            )
+        )
+        db.add(
+            SubscriptionPlan(
+                id=plan_id,
+                name="Growth Pro",
+                tier="Growth Pro",
+                description="Dynamic enterprise plan",
+                price=1500.0,
+                annual_price=10000.0,
+                employee_limit=100,
+                status="Active",
+                features_json=json.dumps(["Payroll", "Attendance"]),
+            )
+        )
+        db.commit()
 
     # 3. Admin A sees the assigned license in Company Information
     res_adm_lic = client.get("/api/v1/admin/license", headers=adm_a_headers)
@@ -184,30 +190,7 @@ def test_full_license_plan_checkout_and_payment_workflow():
     assert res_adm_lic.json()["assigned"] is True
     assert res_adm_lic.json()["data"]["id"] == lic_id
 
-    # 4. Super Admin creates a dynamic subscription plan & Admin A sees it
-    res_plan = client.post(
-        "/api/v1/super-admin/subscription-plans",
-        headers=sa_headers,
-        json={
-            "name": "Growth Pro",
-            "description": "Dynamic enterprise plan",
-            "price": 1000,
-            "annualPrice": 10000,
-            "employeeLimit": 100,
-            "status": "Active",
-            "features": ["Payroll", "Attendance"],
-        },
-    )
-    assert res_plan.status_code == 201
-    plan_id = res_plan.json()["data"]["id"]
-
-    # Super Admin updates price -> Admin sees updated price automatically
-    res_upd = client.patch(
-        f"/api/v1/super-admin/subscription-plans/{plan_id}",
-        headers=sa_headers,
-        json={"price": 1500},
-    )
-    assert res_upd.status_code == 200
+    # 4. Admin A sees active subscription plans
     res_adm_plans = client.get("/api/v1/admin/subscription-plans", headers=adm_a_headers)
     assert res_adm_plans.status_code == 200
     growth = [p for p in res_adm_plans.json()["data"] if p["id"] == plan_id][0]
@@ -306,7 +289,9 @@ def test_full_license_plan_checkout_and_payment_workflow():
     assert res_cur.json()["data"]["planName"] == "Growth Pro"
 
     # 11. Archived plan disappears from Admin plans list
-    res_arch = client.post(f"/api/v1/super-admin/subscription-plans/{plan_id}/archive", headers=sa_headers)
-    assert res_arch.status_code == 200
+    with TestingSession() as db:
+        archived_plan = db.get(SubscriptionPlan, plan_id)
+        archived_plan.is_archived = True
+        db.commit()
     res_adm_plans_after = client.get("/api/v1/admin/subscription-plans", headers=adm_a_headers)
     assert all(p["id"] != plan_id for p in res_adm_plans_after.json()["data"])

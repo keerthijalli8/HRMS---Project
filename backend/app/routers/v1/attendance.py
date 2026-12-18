@@ -42,9 +42,7 @@ def _now_time_str() -> str:
     return datetime.now(IST).strftime("%I:%M %p")
 
 
-def _tenant_id_for_user(user: CurrentUser) -> str | None:
-    if user.role == "SUPER_ADMIN":
-        return None
+def _tenant_id_for_user(user: CurrentUser) -> str:
     return require_tenant_context(user).tenant_id
 
 

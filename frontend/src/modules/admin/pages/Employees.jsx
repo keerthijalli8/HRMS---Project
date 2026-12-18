@@ -1249,7 +1249,7 @@ function Employees() {
             </div>
 
             <div className="employee-profile-actions">
-              {isAdmin && selectedEmployee && !["ADMIN", "SUPER_ADMIN"].includes(String(selectedEmployee.rawRole || "").toUpperCase()) && (
+              {isAdmin && selectedEmployee && String(selectedEmployee.rawRole || "").toUpperCase() !== "ADMIN" && (
                 <>
                   <button
                     type="button"

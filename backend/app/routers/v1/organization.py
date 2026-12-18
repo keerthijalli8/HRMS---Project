@@ -125,7 +125,7 @@ def get_organization(_user: CurrentUser = Depends(authenticate), db: Session = D
 @router.put("")
 def update_organization(
     payload: OrganizationUpdate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org = _get_primary_org(db)
@@ -162,7 +162,7 @@ def list_locations(_user: CurrentUser = Depends(authenticate), db: Session = Dep
 @router.post("/locations", status_code=status.HTTP_201_CREATED)
 def create_location(
     payload: LocationUpsert,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org = _get_primary_org(db)
@@ -198,7 +198,7 @@ def create_location(
 def update_location(
     location_id: str,
     payload: LocationUpsert,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org = _get_primary_org(db)
@@ -236,7 +236,7 @@ def update_location(
 @router.delete("/locations/{location_id}")
 def delete_location(
     location_id: str,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org = _get_primary_org(db)
@@ -255,7 +255,7 @@ def delete_location(
 def add_location_floor(
     location_id: str,
     payload: FloorPayload,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org = _get_primary_org(db)
@@ -290,7 +290,7 @@ def add_location_floor(
 def delete_location_floor(
     location_id: str,
     floor_id: str,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     org = _get_primary_org(db)

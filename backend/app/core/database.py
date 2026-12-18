@@ -151,7 +151,7 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "company_licenses", "consumed_at", "TEXT")
         _ensure_column(conn, "company_licenses", "revoked_at", "TEXT")
         _ensure_column(conn, "company_licenses", "revoked_reason", "TEXT")
-        _ensure_column(conn, "company_licenses", "created_by", "TEXT NOT NULL DEFAULT 'Super Admin'")
+        _ensure_column(conn, "company_licenses", "created_by", "TEXT NOT NULL DEFAULT 'Organization Admin'")
         _ensure_column(conn, "company_licenses", "updated_at", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "subscription_plans", "employee_limit", "INTEGER NOT NULL DEFAULT 50")
         _ensure_column(conn, "subscription_plans", "trial_days", "INTEGER NOT NULL DEFAULT 0")

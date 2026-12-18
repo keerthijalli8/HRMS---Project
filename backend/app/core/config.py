@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(BACKEND_ROOT / ".env")
+load_dotenv(BACKEND_ROOT / ".env", override=False)
+load_dotenv(BACKEND_ROOT.parent / ".env", override=False)
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_database_url(raw_url: str, sqlite_fallback_path: Path) -> tuple[str, bool]:
@@ -39,7 +43,18 @@ class Settings:
         self.cors_origin_raw: str = os.getenv("CORS_ORIGIN", "*").strip()
         self.jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
         if not self.jwt_secret:
-            raise RuntimeError("JWT_SECRET must be set in the environment.")
+            if self.env.lower() == "production":
+                raise RuntimeError("JWT_SECRET must be set in the environment.")
+            server_env = BACKEND_ROOT.parent / "server" / ".env"
+            server_secret = (
+                (dotenv_values(server_env).get("JWT_SECRET") or "").strip()
+                if server_env.exists()
+                else ""
+            )
+            self.jwt_secret = server_secret or "hrms_dev_jwt_secret_change_in_production"
+            logger.warning(
+                "JWT_SECRET not set in backend/.env; using development fallback secret."
+            )
         raw_db_url = os.getenv("DATABASE_URL", "").strip()
         sqlite_rel = os.getenv("SQLITE_FALLBACK_PATH", "./data/hrms_dashboards.sqlite")
         self.sqlite_fallback_path: Path = (BACKEND_ROOT / sqlite_rel).resolve()

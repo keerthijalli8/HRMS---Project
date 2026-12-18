@@ -18,7 +18,7 @@ export const ReportingLineDrawer = ({
   const managerName = matchedEmp?.mgr || currentUser?.mgr || "Executive Board";
   const reportingToId = matchedEmp?.reportingToId || currentUser?.reportingToId;
 
-  // Executive board and leaders list (MAIN_TL, Super Admin, and Department Heads)
+  // Executive board and leaders list (MAIN_TL, Head Admin, and Department Heads)
   const leaders = CANONICAL_EMPLOYEES_12.filter(
     e => e.isDepartmentHead || e.role === "MAIN_TL" || e.systemRole?.includes("Admin") || e.systemRole?.includes("Manager")
   );

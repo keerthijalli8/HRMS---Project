@@ -323,7 +323,7 @@ export default function SubscriptionPlans() {
         </div>
       )}
 
-      {/* Available Subscription Plans from Super Admin */}
+      {/* Available Subscription Plans */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold m-0" style={{ color: "var(--text-primary)" }}>
@@ -352,7 +352,7 @@ export default function SubscriptionPlans() {
 
         {loading ? (
           <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Loading plans from Super Admin catalog...
+            Loading plans from subscription catalog...
           </div>
         ) : plans.length === 0 ? (
           <div
@@ -363,7 +363,7 @@ export default function SubscriptionPlans() {
               color: "var(--text-secondary)",
             }}
           >
-            No active subscription plans are currently published by Super Admin.
+            No active subscription plans are currently available.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

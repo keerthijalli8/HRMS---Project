@@ -269,7 +269,7 @@ export function RoleBasedPermissionsSubDashboard({ onBack }) {
                 Strict Separation of Duties & Cryptographic Policy Enforcement
               </div>
               <p className="text-muted text-[12px] mt-0.5 leading-normal">
-                IT Administrators manage directory identities, application technical access, hardware fleets, software licensing, support tickets, and security audits. Under strict zero-trust compliance, access to employee payroll, salary modifications, leave approvals, HR policies, and Super Admin elevation is <strong className="text-rose-400">Denied</strong> by policy.
+                IT Administrators manage directory identities, application technical access, hardware fleets, software licensing, support tickets, and security audits. Under strict zero-trust compliance, access to employee payroll, salary modifications, leave approvals, HR policies, and Head Admin elevation is <strong className="text-rose-400">Denied</strong> by policy.
               </p>
             </div>
           </div>

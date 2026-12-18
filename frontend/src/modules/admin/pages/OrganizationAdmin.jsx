@@ -7,7 +7,7 @@ import { subscribeLiveSync } from "../../../services/liveSync.js";
 import "../style/Modules.css";
 import "../style/OrganizationAdmin.css";
 import { downloadCsv } from "../utils/downloadCsv";
-import { readTenantRecords, TENANT_STORAGE_KEY } from "../../super-admin/utils/licenseKeys.js";
+import { readTenantRecords, TENANT_STORAGE_KEY } from "../utils/licenseKeys.js";
 import { OrganizationLicenseCard } from "../components/OrganizationLicenseCard.jsx";
 import { LocationsManager } from "../components/LocationsManager.jsx";
 

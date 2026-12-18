@@ -126,28 +126,15 @@
   display: flex;
   width: 100%;
   align-items: center;
-  justify-content: space-between;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
   padding: 6px 10px;
-  margin: 8px 0 2px;
+  margin: 10px 0 2px;
   color: #64748b;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  border-radius: 6px;
+  user-select: none;
 }
-
-.mod-admin .sidebar-section-title:hover {
-  background: #f8fafc;
-  color: #0f172a;
-}
-
-.mod-admin .sidebar-section-title svg { transition: transform 160ms ease; flex-shrink: 0; }
-.mod-admin .sidebar-navigation-group:not(.is-open) .sidebar-section-title svg { transform: rotate(-90deg); }
-.mod-admin .sidebar-navigation-group:not(.is-open) .sidebar-menu { display: none; }
 
 .mod-admin .sidebar-navigation {
   min-height: 0;
@@ -249,7 +236,6 @@
 }
 
 .mod-admin .sidebar-menu a:focus-visible,
-.mod-admin .sidebar-section-title:focus-visible,
 .mod-admin .sidebar-footer a:focus-visible,
 .mod-admin .sidebar-logout:focus-visible {
   outline: 2px solid var(--accent);
@@ -272,10 +258,6 @@
 
   .mod-admin .sidebar-section-title {
     display: none;
-  }
-
-  .mod-admin .sidebar-navigation-group:not(.is-open) .sidebar-menu {
-    display: flex;
   }
 
   .mod-admin .sidebar-logo {
