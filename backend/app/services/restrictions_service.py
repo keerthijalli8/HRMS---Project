@@ -163,7 +163,7 @@ def _assert_target_manageable(db: Session, actor: CurrentUser, target_employee_i
             code="SELF_RESTRICTION_FORBIDDEN",
         )
     target_role = _canonical_role(target.role)
-    if target_role in {"ADMIN", "SUPER_ADMIN"}:
+    if target_role == "ADMIN":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Cannot impose suspension or termination on another administrator.",

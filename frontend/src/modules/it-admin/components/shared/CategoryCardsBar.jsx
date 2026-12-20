@@ -22,6 +22,7 @@ export function CategoryCardsBar({
   activeCategory,
   onSelectCategory,
   columnsClass = '',
+  action = null,
 }) {
   if (!categories || categories.length === 0) return null;
 
@@ -36,12 +37,8 @@ export function CategoryCardsBar({
             ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6'
             : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
 
-  return (
-    <div
-      role="tablist"
-      aria-label="Category Overview Widgets"
-      className={`grid gap-2 w-full ${columnsClass || defaultCols}`}
-    >
+  const cards = (
+    <div role="tablist" aria-label="Category Overview Widgets" className={`grid gap-2 min-w-0 flex-1 ${columnsClass || defaultCols}`}>
       {categories.map((cat) => {
         const Icon = cat.icon;
         const isActive = activeCategory === cat.id;
@@ -123,4 +120,11 @@ export function CategoryCardsBar({
       })}
     </div>
   );
+
+  return action ? (
+    <div className="flex flex-wrap items-center gap-2 min-w-0">
+      {cards}
+      <div className="flex shrink-0 items-center gap-2">{action}</div>
+    </div>
+  ) : cards;
 }

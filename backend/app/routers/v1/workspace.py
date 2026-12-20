@@ -116,7 +116,7 @@ def _resolve_active_project_lead(db: Session, user: CurrentUser, employee_id: st
     if role in {"MANAGER", "TEAM_LEAD"}:
         if target_id != user.employee_id and target_id not in set(get_task_team_employee_ids(db, user)):
             raise AppError(status.HTTP_403_FORBIDDEN, "You can select only an active employee in your team.")
-    elif role != "SUPER_ADMIN":
+    elif True:
         tenant_id = require_verified_tenant_context(db, user)
         in_tenant = db.scalars(
             select(Employee.id)
@@ -166,8 +166,6 @@ def _serialize_meeting(m: WorkspaceMeeting) -> dict[str, Any]:
 
 def _meeting_scope_employee_ids(db: Session, user: CurrentUser) -> set[str] | None:
     role = (user.role or "").strip().upper()
-    if role == "SUPER_ADMIN":
-        return None
     if role in {"MANAGER", "TEAM_LEAD"}:
         team_ids = set(get_task_team_employee_ids(db, user))
         active_ids = db.scalars(

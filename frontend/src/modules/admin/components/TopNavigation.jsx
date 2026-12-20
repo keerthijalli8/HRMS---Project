@@ -5,9 +5,9 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
+import { getRoleDisplayLabel } from "../../../auth/roles.js";
 import { DashboardSwitcher } from "../../../components/DashboardSwitcher.jsx";
 import { NotificationBellButton } from "../../../components/NotificationBellDrawer.jsx";
-import { HeaderGpsPunchButton } from "../../../components/HeaderGpsPunchButton.jsx";
 import { readAdminProfile } from "../services/adminProfile";
 import { searchAdminData } from "../services/globalSearch";
 import { formatNotificationDate } from "../services/adminNotifications";
@@ -121,9 +121,11 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
   useEffect(() => {
     const refreshProfile = () => setProfile(readAdminProfile());
     window.addEventListener("admin-profile-updated", refreshProfile);
+    window.addEventListener("hrms:auth-changed", refreshProfile);
     window.addEventListener("storage", refreshProfile);
     return () => {
       window.removeEventListener("admin-profile-updated", refreshProfile);
+      window.removeEventListener("hrms:auth-changed", refreshProfile);
       window.removeEventListener("storage", refreshProfile);
     };
   }, []);
@@ -215,8 +217,10 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
     }
   };
 
+  const authRoleLabel = authUser ? getRoleDisplayLabel(authUser.primaryRole || authUser.role) : "";
   const rawAuthName = typeof authUser?.name === "string" && authUser.name.trim() ? authUser.name.trim() : "";
-  const profileName = rawAuthName || (typeof profile.name === "string" && profile.name.trim() ? profile.name.trim() : "Admin User");
+  const profileName = rawAuthName || (typeof profile.name === "string" && profile.name.trim() ? profile.name.trim() : authRoleLabel || "Organization Admin");
+  const profileRole = authRoleLabel || (typeof authUser?.designation === "string" && authUser.designation.trim()) || profile.role || profile.designation || authUser?.email || "Organization Admin";
   const initials = profileName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   return (
@@ -298,7 +302,6 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
           setMobileSearchOpen((open) => !open);
           window.setTimeout(() => searchInputRef.current?.focus(), 0);
         }}><Search size={16} /></button>
-        <HeaderGpsPunchButton />
         <div className="topnav-popover-anchor">
           <NotificationBellButton
             iconSize={19}
@@ -320,7 +323,7 @@ export default function TopNavigation({ navOpen = false, onOpenNav, hamburgerRef
               <span className="topnav-profile-avatar">{profile.photo ? <img src={profile.photo} alt="" /> : initials}</span>
               <div className="topnav-profile-meta">
                 <strong>{profileName}</strong>
-                <small>{profile.role || profile.designation || authUser?.email || "Administrator"}</small>
+                <small>{profileRole}</small>
               </div>
             </div>
             <Link to="/admin/settings?tab=Profile" onClick={() => setIsProfileOpen(false)}><User size={15} /><span>My profile</span></Link>

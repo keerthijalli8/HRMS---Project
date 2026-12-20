@@ -8,7 +8,7 @@ import { useCompanyTheme } from "../context/CompanyThemeContext";
 import "../style/Modules.css";
 import "./HelpSupport.css";
 
-const STORAGE_KEY = "hrms_super_admin_support_v2";
+const STORAGE_KEY = "hrms_org_support_v2";
 const CATEGORIES = [
   "Technical Issue",
   "Login/Access",
@@ -156,15 +156,15 @@ export default function HelpSupport() {
             escalationReason: "",
             messages: [
               {
-                senderName: "Super Admin",
-                senderRole: "SUPER_ADMIN",
+                senderName: "Support Team",
+                senderRole: "SUPPORT",
                 body: "We are reviewing the leave workflow configuration and will update you shortly.",
                 createdAt: "2026-12-02T11:05:00.000Z",
               },
             ],
             history: [
               { date: now, action: "Ticket created", details: "Support request submitted." },
-              { date: "2026-12-02T11:05:00.000Z", action: "Super Admin replied", details: "Response added to the ticket conversation." },
+              { date: "2026-12-02T11:05:00.000Z", action: "Support replied", details: "Response added to the ticket conversation." },
             ],
           },
           {
@@ -212,8 +212,8 @@ export default function HelpSupport() {
             escalationReason: "",
             messages: [
               {
-                senderName: "Super Admin",
-                senderRole: "SUPER_ADMIN",
+                senderName: "Support Team",
+                senderRole: "SUPPORT",
                 body: "The sync issue is resolved. Please verify the latest attendance records.",
                 createdAt: "2026-12-02T08:30:00.000Z",
               },
@@ -428,7 +428,7 @@ export default function HelpSupport() {
     <header className="module-page-header">
       <div>
         <span className="module-eyebrow">Admin services</span>
-        <p>Raise an issue for the Super Admin and follow the conversation here.</p>
+        <p>Raise an issue for Platform Support and follow the conversation here.</p>
       </div>
       <button type="button" className="module-button" onClick={() => setShowForm(true)}>
         <Plus size={16} /> Raise a Ticket
@@ -485,7 +485,7 @@ export default function HelpSupport() {
     }}>
       <form className="module-card help-modal" onSubmit={submitTicket}>
         <div className="module-card-heading">
-          <div><h2><LifeBuoy size={18} /> Raise a Ticket</h2><p>Create a support request for the Super Admin team.</p></div>
+          <div><h2><LifeBuoy size={18} /> Raise a Ticket</h2><p>Create a support request for the Platform Support team.</p></div>
           <button type="button" className="help-close-button" onClick={() => setShowForm(false)} aria-label="Close form"><X size={18} /></button>
         </div>
         <div className="module-form-grid">
@@ -539,10 +539,10 @@ export default function HelpSupport() {
         <div className="help-conversation">
           <h3><MessageSquare size={16} /> Conversation</h3>
           {(selectedTicket.messages || []).map((message, index) => <article className={`help-message ${message.senderRole === "ADMIN" ? "from-admin" : ""}`} key={`${message.createdAt}-${index}`}>
-            <div><strong>{message.senderName || (message.senderRole === "SUPER_ADMIN" ? "Super Admin" : "Admin")}</strong><time>{formatDate(message.createdAt)}</time></div>
+            <div><strong>{message.senderName || (message.senderRole === "SUPPORT" ? "Support Team" : "Admin")}</strong><time>{formatDate(message.createdAt)}</time></div>
             <p>{message.body}</p>
           </article>)}
-          {!(selectedTicket.messages || []).length && <p className="help-no-messages">No Super Admin response yet.</p>}
+          {!(selectedTicket.messages || []).length && <p className="help-no-messages">No support response yet.</p>}
         </div>
         {!["Resolved", "Closed"].includes(selectedTicket.status) && <form className="help-reply-form" onSubmit={sendReply}>
           <label className="module-form-field"><span>Reply / Additional Information</span><textarea className="module-textarea" required maxLength={3000} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Add information to this ticket conversation..." /></label>

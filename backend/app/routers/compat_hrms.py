@@ -31,7 +31,7 @@ from app.core.security import (
     query_formatted_actions,
     require_hr,
     require_leadership,
-    require_super_admin,
+    require_roles,
     require_tenant_context,
     require_verified_tenant_context,
     today_ist,
@@ -80,10 +80,24 @@ def _row_to_emp(e: Employee) -> dict[str, Any]:
     }
 
 
-def _tenant_id_for_user(user: CurrentUser) -> str | None:
-    if user.role == "SUPER_ADMIN":
-        return None
+def _tenant_id_for_user(user: CurrentUser) -> str:
     return require_tenant_context(user).tenant_id
+
+
+def _tenant_employee_ids_set(db: Session, user: CurrentUser) -> set[str]:
+    tenant_id = require_verified_tenant_context(db, user)
+    return set(
+        db.scalars(
+            select(Employee.id)
+            .join(Organization, Employee.organization_id == Organization.id)
+            .where(Organization.tenant_id == tenant_id)
+        ).all()
+    )
+
+
+def _assert_same_tenant_employee(db: Session, user: CurrentUser, employee_id: str) -> None:
+    if employee_id not in _tenant_employee_ids_set(db, user):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee not found in your organization.")
 
 
 def _creation_organization_id(user: CurrentUser) -> str:
@@ -249,10 +263,12 @@ async def post_employee(
 @router.get("/employees/{employee_id}/access-profile")
 def employee_access_profile(
     employee_id: str,
-    _admin: CurrentUser = Depends(require_super_admin),
+    admin: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    emp = db.get(Employee, _clean(employee_id))
+    target_id = _clean(employee_id)
+    _assert_same_tenant_employee(db, admin, target_id)
+    emp = db.get(Employee, target_id)
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, "Employee ID not found.")
     if emp.role not in ELIGIBLE_ROLES:
@@ -270,8 +286,10 @@ def employee_access_status(
 ):
     _tenant_id_for_user(user)
     target_id = _clean(employee_id)
-    if user.employee_id != target_id and (user.role != "SUPER_ADMIN" or user.account_status != "ACTIVE"):
-        raise AppError(status.HTTP_403_FORBIDDEN, "Super Admin permission required.")
+    if user.employee_id != target_id:
+        if user.role != "ADMIN" or user.account_status != "ACTIVE":
+            raise AppError(status.HTTP_403_FORBIDDEN, "Admin permission required.")
+        _assert_same_tenant_employee(db, user, target_id)
 
     access = get_employee_access_status(db, target_id)
     return {"success": True, "data": access}
@@ -285,7 +303,7 @@ def employee_access_status(
 @router.post("/suspensions", status_code=status.HTTP_201_CREATED)
 async def create_suspension(
     request: Request,
-    actor: CurrentUser = Depends(require_super_admin),
+    actor: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     body = await request.json()
@@ -299,6 +317,7 @@ async def create_suspension(
 
     if not employee_id:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Employee ID is required.")
+    _assert_same_tenant_employee(db, actor, employee_id)
     if employee_id != confirm_employee_id:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Employee ID confirmation does not match.")
     if employee_id == actor.employee_id:
@@ -370,15 +389,20 @@ def list_suspensions(
     role: str = "",
     search: str = "",
     request: Request = None,
-    _admin: CurrentUser = Depends(require_super_admin),
+    admin: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_emp_ids = _tenant_employee_ids_set(db, admin)
     eff_status = _clean(request.query_params.get("status") if request else status_filter)
-    records = query_formatted_actions(
-        db,
-        employee_id=_clean(employeeId) or None,
-        role=_clean(role) or None,
-    )
+    records = [
+        item
+        for item in query_formatted_actions(
+            db,
+            employee_id=_clean(employeeId) or None,
+            role=_clean(role) or None,
+        )
+        if item["employee_id"] in tenant_emp_ids
+    ]
     if eff_status and eff_status != "ALL":
         records = [item for item in records if item["effective_status"] == eff_status]
     search_term = _clean(search).lower()
@@ -394,10 +418,11 @@ def list_suspensions(
 
 @router.get("/suspensions/summary")
 def suspensions_summary(
-    _admin: CurrentUser = Depends(require_super_admin),
+    admin: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    records = query_formatted_actions(db)
+    tenant_emp_ids = _tenant_employee_ids_set(db, admin)
+    records = [item for item in query_formatted_actions(db) if item["employee_id"] in tenant_emp_ids]
 
     def count_status(target: str) -> int:
         return sum(1 for item in records if item["effective_status"] == target)
@@ -406,7 +431,11 @@ def suspensions_summary(
         db.scalar(
             select(func.count())
             .select_from(EmployeeAccessRequest)
-            .where(EmployeeAccessRequest.approval_status == "PENDING")
+            .join(EmployeeAccessAction, EmployeeAccessAction.id == EmployeeAccessRequest.action_id)
+            .where(
+                EmployeeAccessRequest.approval_status == "PENDING",
+                EmployeeAccessAction.employee_id.in_(tenant_emp_ids) if tenant_emp_ids else False,
+            )
         )
         or 0
     )
@@ -439,10 +468,12 @@ async def submit_cancellation_request(
         raise AppError(status.HTTP_404_NOT_FOUND, "Suspension record not found.")
     action = actions[0]
 
-    is_super_admin = actor.role == "SUPER_ADMIN" and actor.account_status == "ACTIVE"
+    is_org_admin = actor.role == "ADMIN" and actor.account_status == "ACTIVE"
     is_own_record = action["employee_id"] == actor.employee_id
-    if not is_super_admin and not is_own_record:
+    if not is_org_admin and not is_own_record:
         raise AppError(status.HTTP_403_FORBIDDEN, "You cannot request changes to this account.")
+    if is_org_admin and not is_own_record:
+        _assert_same_tenant_employee(db, actor, action["employee_id"])
 
     if action["effective_status"] not in ("SCHEDULED", "SUSPENDED", "TERMINATED"):
         raise AppError(status.HTTP_409_CONFLICT, "This action is no longer eligible for cancellation.")
@@ -487,14 +518,17 @@ async def submit_cancellation_request(
 @router.get("/approval-requests")
 def list_approval_requests(
     request: Request,
-    _admin: CurrentUser = Depends(require_super_admin),
+    admin: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, admin)
     eff_status = _clean(request.query_params.get("status"))
     stmt = (
         select(EmployeeAccessRequest, EmployeeAccessAction, Employee)
         .join(EmployeeAccessAction, EmployeeAccessAction.id == EmployeeAccessRequest.action_id)
         .join(Employee, Employee.id == EmployeeAccessAction.employee_id)
+        .join(Organization, Organization.id == Employee.organization_id)
+        .where(Organization.tenant_id == tenant_id)
     )
     if eff_status and eff_status != "ALL":
         stmt = stmt.where(EmployeeAccessRequest.approval_status == eff_status)
@@ -534,7 +568,7 @@ def list_approval_requests(
 async def review_approval_request(
     request_id: str,
     request: Request,
-    actor: CurrentUser = Depends(require_super_admin),
+    actor: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     body = await request.json()
@@ -558,6 +592,7 @@ async def review_approval_request(
     if not actions:
         raise AppError(status.HTTP_404_NOT_FOUND, "Original suspension record not found.")
     action = actions[0]
+    _assert_same_tenant_employee(db, actor, action["employee_id"])
 
     expected_type = (
         "TERMINATION_REVERSAL" if action["action_type"] == PERMANENT_TERMINATION else "CANCELLATION"
@@ -926,7 +961,6 @@ def get_leaves(
     role = (user.role or "").strip().upper()
     target_id = _clean(employeeId)
     if target_id and role in {
-        "SUPER_ADMIN",
         "ADMIN",
         "HR",
         "HR_ADMIN",

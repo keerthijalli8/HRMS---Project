@@ -18,7 +18,6 @@ import { TeamLeadModuleRoutes } from './modules/team-lead/TeamLeadModuleRoutes.j
 import { EmployeeModuleRoutes } from './modules/employee/EmployeeModuleRoutes.jsx';
 import { HrModuleRoutes } from './modules/hr/HrModuleRoutes.jsx';
 import { ItAdminModuleRoutes } from './modules/it-admin/ItAdminModuleRoutes.jsx';
-import { SuperAdminModuleRoutes } from './modules/super-admin/SuperAdminModuleRoutes.jsx';
 import { AdminModuleRoutes } from './modules/admin/AdminModuleRoutes.jsx';
 
 function RootRedirect() {
@@ -45,11 +44,11 @@ function RootRedirect() {
 export function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-          <Routes>
-            {/* Public Entry Routes */}
+      <ToastProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <Routes>
+            {/* Public Entry & Onboarding Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/careers" element={<Careers />} />
             <Route path="/onboarding/upload" element={<CandidateUploadPortal />} />
@@ -70,7 +69,7 @@ export function App() {
             <Route
               path="/hr/face-audit"
               element={
-                <RoleGuard allowedRoles={['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER']}>
+                <RoleGuard allowedRoles={['ADMIN', 'HR', 'MANAGER']}>
                   <Layout title="HR Face Login Audit">
                     <AdminDashboard />
                   </Layout>
@@ -78,19 +77,11 @@ export function App() {
               }
             />
 
-            {/* Role-Specific Dashboard Routes (Phase 1 placeholders ready for Phases 2-8) */}
-            <Route
-              path="/super-admin/*"
-              element={
-                <RoleGuard allowedRoles={['SUPER_ADMIN']}>
-                  <SuperAdminModuleRoutes />
-                </RoleGuard>
-              }
-            />
+            {/* Role-Specific Dashboard Routes */}
             <Route
               path="/admin/*"
               element={
-                <RoleGuard allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
+                <RoleGuard allowedRoles={['ADMIN']}>
                   <AdminModuleRoutes />
                 </RoleGuard>
               }
@@ -98,7 +89,7 @@ export function App() {
             <Route
               path="/it-admin/*"
               element={
-                <RoleGuard allowedRoles={['IT_ADMIN', 'SUPER_ADMIN']}>
+                <RoleGuard allowedRoles={['IT_ADMIN']}>
                   <ItAdminModuleRoutes />
                 </RoleGuard>
               }
@@ -106,7 +97,7 @@ export function App() {
             <Route
               path="/hr/*"
               element={
-                <RoleGuard allowedRoles={['HR', 'ADMIN', 'SUPER_ADMIN']}>
+                <RoleGuard allowedRoles={['HR', 'ADMIN']}>
                   <HrModuleRoutes />
                 </RoleGuard>
               }
@@ -140,9 +131,9 @@ export function App() {
             <Route path="/" element={<RootRedirect />} />
             <Route path="*" element={<RootRedirect />} />
           </Routes>
+          </ThemeProvider>
         </AuthProvider>
       </ToastProvider>
-      </ThemeProvider>
     </BrowserRouter>
   );
 }

@@ -642,14 +642,6 @@ function Employees() {
             <Download size={15} />
             Export CSV
           </button>
-          <button
-            type="button"
-            className="employee-add-button"
-            onClick={startCreatingEmployee}
-          >
-            <Plus size={15} />
-            Add Employee
-          </button>
         </div>
       </div>
 
@@ -673,199 +665,7 @@ function Employees() {
             View all →
           </span>
         </button>
-
-        <button
-          type="button"
-          className="employee-workmode-card"
-          onClick={() => handleWorkModeCardClick("Office")}
-          aria-label={`View ${workModeCounts.Office} Office employees`}
-        >
-          <div className="employee-workmode-icon office">
-            <Building2 size={19} />
-          </div>
-          <div className="employee-workmode-meta">
-            <span>Office Employees</span>
-            <strong>{workModeCounts.Office}</strong>
-          </div>
-          <span className="employee-workmode-card-action">
-            View employees →
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="employee-workmode-card"
-          onClick={() => handleWorkModeCardClick("Hybrid")}
-          aria-label={`View ${workModeCounts.Hybrid} Hybrid employees`}
-        >
-          <div className="employee-workmode-icon hybrid">
-            <Laptop size={19} />
-          </div>
-          <div className="employee-workmode-meta">
-            <span>Hybrid Employees</span>
-            <strong>{workModeCounts.Hybrid}</strong>
-          </div>
-          <span className="employee-workmode-card-action">
-            View employees →
-          </span>
-        </button>
       </div>
-
-      {/* WORK MODE EMPLOYEE DETAILS */}
-
-      {selectedWorkModeView && (
-        <section className="employee-details-section employee-workmode-details">
-          <div className="employee-details-top">
-            <div>
-              <h2>{selectedWorkModeView} Employees</h2>
-              <p>
-                {workModeCounts[selectedWorkModeView]} employees work in{" "}
-                {selectedWorkModeView.toLowerCase()} mode.
-              </p>
-            </div>
-          </div>
-
-          <div className="employee-list-toolbar employee-workmode-toolbar">
-            <div className="employee-count-label">
-              <Users size={19} />
-              <span>
-                {workModeEmployees.length} of{" "}
-                {workModeCounts[selectedWorkModeView]}{" "}
-                {selectedWorkModeView} Employees
-              </span>
-            </div>
-
-            <select
-              className="employee-workmode-filter"
-              value={workModeDepartment}
-              onChange={(event) =>
-                setWorkModeDepartment(event.target.value)
-              }
-              aria-label="Filter by department"
-            >
-              <option value="All">All Departments</option>
-              {workModeDepartments.map((department) => (
-                <option key={department} value={department}>
-                  {department}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className="employee-workmode-filter"
-              value={workModeDesignation}
-              onChange={(event) =>
-                setWorkModeDesignation(event.target.value)
-              }
-              aria-label="Filter by designation"
-            >
-              <option value="All">All Designations</option>
-              {workModeDesignations.map((designation) => (
-                <option key={designation} value={designation}>
-                  {designation}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="employee-table-card">
-            <div className="employee-table-wrapper">
-              <table className="employee-table employee-workmode-table">
-                <thead>
-                  <tr>
-                    <th>Employee ID</th>
-                    <th>Employee Name</th>
-                    <th>Photo</th>
-                    <th>Email Address</th>
-                    <th>Designation / Job Role</th>
-                    <th>Department</th>
-                    <th>Assigned Project</th>
-                    <th>Reporting Manager</th>
-                    <th>Work Mode</th>
-                    <th>Employee Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {workModeEmployees.length > 0 ? (
-                    workModeEmployees.map((employee) => {
-                      const photo = getEmployeePhoto(employee);
-                      const workMode = getEmployeeWorkMode(employee);
-                      const status = getEmployeeStatus(employee);
-
-                      return (
-                        <tr key={employee.id}>
-                          <td>
-                            <span className="employee-id">
-                              {employee.id}
-                            </span>
-                          </td>
-                          <td className="employee-name">{employee.name}</td>
-                          <td>
-                            {photo ? (
-                              <img
-                                className="employee-workmode-photo"
-                                src={photo}
-                                alt={`${employee.name}`}
-                                loading="lazy"
-                              />
-                            ) : (
-                              <span
-                                className="employee-workmode-photo-fallback"
-                                aria-label="No employee photo available"
-                              >
-                                {employee.name
-                                  .split(/\s+/)
-                                  .map((part) => part[0])
-                                  .join("")
-                                  .slice(0, 2)
-                                  .toUpperCase()}
-                              </span>
-                            )}
-                          </td>
-                          <td>{employee.email || "Not provided"}</td>
-                          <td>
-                            {employee.designation || employee.role || "Not provided"}
-                          </td>
-                          <td>{employee.department || "Not provided"}</td>
-                          <td>{employee.project || "Not provided"}</td>
-                          <td>{getEmployeeManager(employee)}</td>
-                          <td>
-                            <span
-                              className={`employee-workmode-badge ${
-                                workMode === "Hybrid" ? "hybrid" : "office"
-                              }`}
-                            >
-                              {workMode}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`employee-workmode-status ${
-                                status === "Not provided"
-                                  ? "unavailable"
-                                  : ""
-                              }`}
-                            >
-                              {status}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td colSpan={10} className="employee-empty-state">
-                        No {selectedWorkModeView.toLowerCase()} employees match
-                        the selected search and filters.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* ROLE OVERVIEW */}
 
@@ -1013,19 +813,6 @@ function Employees() {
 
             <select
               className="employee-workmode-filter"
-              value={selectedWorkMode}
-              onChange={(event) =>
-                setSelectedWorkMode(event.target.value)
-              }
-              aria-label="Filter by work mode"
-            >
-              <option value="All">All Work Modes</option>
-              <option value="Office">Office</option>
-              <option value="Hybrid">Hybrid</option>
-            </select>
-
-            <select
-              className="employee-workmode-filter"
               value={departmentFilter}
               onChange={(event) => setDepartmentFilter(event.target.value)}
               aria-label="Filter by department"
@@ -1103,7 +890,6 @@ function Employees() {
 
                     <th>Project</th>
                     <th>Work / Responsibility</th>
-                    <th>Work Mode</th>
                     <th>Department</th>
                     <th>Email Address</th>
                     <th>Contact Number</th>
@@ -1159,20 +945,6 @@ function Employees() {
 
                       <td className="employee-work-cell">
                         {employee.work}
-                      </td>
-
-                      <td>
-                        <span
-                          className={`employee-workmode-badge ${
-                            employee.workMode === "Hybrid"
-                              ? "hybrid"
-                              : "office"
-                          }`}
-                        >
-                          {employee.workMode === "Hybrid"
-                            ? "Hybrid"
-                            : "Office"}
-                        </span>
                       </td>
 
                       <td>{employee.department}</td>
@@ -1339,19 +1111,6 @@ function Employees() {
                     </select>
                   </label>
                   <label>
-                    <span>Work Mode</span>
-                    <select
-                      value={employeeDraft.workMode || "Office"}
-                      onChange={(event) => setEmployeeDraft((draft) => ({
-                        ...draft,
-                        workMode: event.target.value,
-                      }))}
-                    >
-                      <option value="Office">Office</option>
-                      <option value="Hybrid">Hybrid</option>
-                    </select>
-                  </label>
-                  <label>
                     <span>Status</span>
                     <select
                       value={employeeDraft.status}
@@ -1446,15 +1205,6 @@ function Employees() {
               </div>
 
               <div>
-                <span>Work Mode</span>
-                <strong>
-                  {selectedEmployee.workMode === "Hybrid"
-                    ? "Hybrid"
-                    : "Office"}
-                </strong>
-              </div>
-
-              <div>
                 <span>Project</span>
                 <strong>{selectedEmployee.project}</strong>
               </div>
@@ -1499,7 +1249,7 @@ function Employees() {
             </div>
 
             <div className="employee-profile-actions">
-              {isAdmin && selectedEmployee && !["ADMIN", "SUPER_ADMIN"].includes(String(selectedEmployee.rawRole || "").toUpperCase()) && (
+              {isAdmin && selectedEmployee && String(selectedEmployee.rawRole || "").toUpperCase() !== "ADMIN" && (
                 <>
                   <button
                     type="button"

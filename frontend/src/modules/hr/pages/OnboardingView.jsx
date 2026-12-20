@@ -846,7 +846,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}
@@ -952,7 +952,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}
@@ -1038,7 +1038,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}

@@ -5,7 +5,6 @@ import { Card } from '../shared/Card';
 import { Button } from '../shared/Button';
 import { StatusPill } from '../shared/StatusPill';
 import { EmptyState } from '../shared/EmptyState';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 
 import {
@@ -655,24 +654,10 @@ export function HelpSupportPage() {
 
       {/* PAGE HEADER */}
 
-      <PageHeader
-        description="Access operational guides, troubleshooting references and IT support workflows."
-        actions={
-          canCreateTicket ? (
-            <Button
-              variant="primary"
-              icon={IconPlus}
-              onClick={openSupportTicket}
-            >
-              Raise Support Ticket
-            </Button>
-          ) : null
-        }
-      />
-
       {/* NAVIGATION TABS */}
 
-      <div className="flex flex-wrap gap-1 border-b border-line">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line">
+        <div className="flex flex-wrap gap-1">
 
         {tabs.map(tab => {
           const active = currentTab === tab.id;
@@ -696,6 +681,12 @@ export function HelpSupportPage() {
           );
         })}
 
+        </div>
+        {canCreateTicket && (
+          <Button variant="primary" icon={IconPlus} onClick={openSupportTicket}>
+            Raise Support Ticket
+          </Button>
+        )}
       </div>
 
       {/* HELP CENTER OVERVIEW */}

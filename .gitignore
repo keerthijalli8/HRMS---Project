@@ -38,3 +38,15 @@ server/backend/data/
 
 # Stored biometric photos
 server/backend/secure_storage/photos/
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Backend environment
+backend/.env
+backend/.env.*
+
+# Frontend environment
+frontend/.env
+frontend/.env.*

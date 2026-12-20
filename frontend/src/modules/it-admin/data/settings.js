@@ -193,7 +193,7 @@ export const INITIAL_NOTIFICATION_RULES = [
   {
     id: 'notif-rule-2',
     event: 'Emergency Account Suspension / Privilege Escalation',
-    channels: ['Slack #sec-audit', 'Email to Super Admins'],
+    channels: ['Slack #sec-audit', 'Email to Organization Admins'],
     severity: 'high',
     status: 'enabled'
   },

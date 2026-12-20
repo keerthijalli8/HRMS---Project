@@ -71,7 +71,7 @@ const DUMMY_PROJECTS = [
   {
     id: 'PRJ-01',
     projectCode: 'HRMS-CORE',
-    name: 'HRMS SuperAdmin Portal',
+    name: 'HRMS Admin Portal',
     status: 'Active',
     startDate: '2026-10-01',
     dueDate: '2026-12-31',

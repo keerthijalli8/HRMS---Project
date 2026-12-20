@@ -532,6 +532,7 @@ export function DashboardPage() {
       color: 'var(--warn)'
     }
   ];
+  const hasSecurityEventData = securityEventsData.some(item => item.value > 0);
 
   const trendData = useMemo(() => {
     const days = Array.from(
@@ -842,42 +843,31 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6 w-full min-w-0 max-w-full">
 
-      {/* SECTION 1: IT OPERATIONS OVERVIEW + QUICK ACTIONS */}
+      {/* SECTION 1: QUICK ACTIONS */}
 
       <section
         aria-label="IT operations overview"
         className="flex flex-col gap-3"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-line">
-          <div>
-            <h2 className="font-display font-semibold text-[16px] text-ink">
-              IT Operations Overview
-            </h2>
-            <p className="text-[12.5px] text-muted mt-0.5">
-              Live operational telemetry across identity, hardware fleet, support desk and security.
-            </p>
+        {quickActions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Quick Actions">
+            {quickActions.map((action, idx) => {
+              const Icon = action.icon;
+              return (
+                <Button
+                  key={action.id}
+                  variant={idx === 0 ? 'primary' : 'secondary'}
+                  size="sm"
+                  icon={Icon}
+                  title={action.description}
+                  onClick={() => openDrawer(action.id)}
+                >
+                  {action.label}
+                </Button>
+              );
+            })}
           </div>
-
-          {quickActions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5" aria-label="Quick Actions">
-              {quickActions.map((action, idx) => {
-                const Icon = action.icon;
-                return (
-                  <Button
-                    key={action.id}
-                    variant={idx === 0 ? 'primary' : 'secondary'}
-                    size="sm"
-                    icon={Icon}
-                    title={action.description}
-                    onClick={() => openDrawer(action.id)}
-                  >
-                    {action.label}
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        )}
 
         {primaryKPIs.length || secondaryMetrics.length ? (
           <div className="flex flex-col gap-2.5">
@@ -1078,7 +1068,7 @@ export function DashboardPage() {
                   />
                 }
               >
-                {events.length ? (
+                {hasSecurityEventData ? (
                   <BarChart
                     data={securityEventsData}
                     height={175}
@@ -1087,7 +1077,7 @@ export function DashboardPage() {
                 ) : (
                   <EmptyState
                     icon={IconShield}
-                    message="No security activity recorded."
+                    message="No security events recorded."
                   />
                 )}
               </Card>
@@ -1114,7 +1104,8 @@ export function DashboardPage() {
                     }}>
                       <BarChart
                         data={userActivityData}
-                        height={175}
+                        height={190}
+                        wrapLabels
                         ariaLabel="Active user accounts by department"
                       />
                     </div>

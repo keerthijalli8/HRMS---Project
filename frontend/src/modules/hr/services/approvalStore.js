@@ -292,8 +292,8 @@ export function canUserApproveRequest(currentUser, request) {
   if (!currentUser) return false;
   const sysRole = (currentUser.systemRole || currentUser.role || "").trim().toLowerCase();
 
-  // Super Admin / HR Manager / HR have broad approval authority
-  if (sysRole === "admin" || sysRole === "hr manager" || sysRole === "super admin" || sysRole.includes("admin")) {
+  // Head Admin / HR Manager / HR have broad approval authority
+  if (sysRole === "admin" || sysRole === "hr manager" || sysRole.includes("admin")) {
     return true;
   }
   if (sysRole === "hr" || sysRole.includes("hr")) {

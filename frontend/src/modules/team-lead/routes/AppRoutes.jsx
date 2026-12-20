@@ -108,8 +108,7 @@ const TEAM_LEAD_HOME = '/team-lead/dashboard';
 
 const MANAGEMENT_ROLES = [
   'team-lead',
-  'manager',
-  'super-admin'
+  'manager'
 ];
 
 const normalizeRole = role =>

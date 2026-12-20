@@ -71,7 +71,7 @@ export async function fetchDocuments({ currentUser, category, search } = {}) {
     const params = new URLSearchParams();
     if (currentUser?.employeeId || currentUser?.id) {
       const roleStr = String(currentUser.systemRole || currentUser.role || '').toUpperCase();
-      if (!['HR', 'HR_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'MANAGER'].includes(roleStr)) {
+      if (!['HR', 'HR_ADMIN', 'ADMIN', 'MANAGER'].includes(roleStr)) {
         params.append('employeeId', currentUser.employeeId || currentUser.id);
       }
     }

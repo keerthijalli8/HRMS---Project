@@ -95,7 +95,7 @@ const DUMMY_TASKS = [
 ];
 
 const DUMMY_PROJECTS = [
-  { id: 'p1', name: 'HRMS SuperAdmin Portal', status: 'active' },
+  { id: 'p1', name: 'HRMS Admin Portal', status: 'active' },
   { id: 'p2', name: 'Kanakadurga Real Estate App', status: 'active' }
 ];
 

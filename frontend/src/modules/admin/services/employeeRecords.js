@@ -8,7 +8,7 @@ function mapRoleLabel(roleValue) {
   if (upper === "MANAGER") return "Manager";
   if (upper === "TEAM_LEAD" || upper === "TEAM LEADER") return "Team Leader";
   if (upper === "HR" || upper === "HR_ADMIN") return "HR";
-  if (upper === "ADMIN" || upper === "SUPER_ADMIN" || upper === "IT_ADMIN") return "Administration";
+  if (upper === "ADMIN" || upper === "IT_ADMIN") return "Administration";
   return upper === "EMPLOYEE" ? "Employee" : roleValue;
 }
 
@@ -34,12 +34,11 @@ export function normalizeBackendEmployee(row) {
 function normalizeRoleForBackend(rawRole, displayRole) {
   const v = String(rawRole || displayRole || "EMPLOYEE").trim().toUpperCase();
   if (v === "TEAM LEADER" || v === "TEAM LEAD" || v === "TEAM_LEAD" || v === "TL") return "TEAM_LEAD";
-  if (v === "ADMINISTRATION" || v === "ADMIN" || v === "ORG ADMIN" || v === "ORGANIZATION ADMIN") return "ADMIN";
+  if (v === "ADMINISTRATION" || v === "ADMIN" || v === "ORG ADMIN" || v === "ORGANIZATION ADMIN" || v === "HEAD ADMIN" || v === "COMPANY ADMIN") return "ADMIN";
   if (v === "HR" || v === "HR MANAGER" || v === "HR ADMIN" || v === "HR_ADMIN") return v === "HR_ADMIN" ? "HR_ADMIN" : "HR";
-  if (v === "SUPER ADMIN" || v === "SUPER_ADMIN") return "SUPER_ADMIN";
   if (v === "IT ADMIN" || v === "IT_ADMIN") return "IT_ADMIN";
   if (v.includes("MANAGER")) return "MANAGER";
-  return ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "HR", "HR_ADMIN", "IT_ADMIN", "ADMIN", "SUPER_ADMIN"].includes(v)
+  return ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "HR", "HR_ADMIN", "IT_ADMIN", "ADMIN"].includes(v)
     ? v
     : "EMPLOYEE";
 }

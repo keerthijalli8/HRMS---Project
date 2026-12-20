@@ -29,8 +29,6 @@ const SUBORDINATE_SYSTEM_ROLES = new Set([
 ]);
 
 const HIGH_LEVEL_ROLE_TOKENS = new Set([
-  'super admin',
-  'superadmin',
   'admin',
   'administrator',
   'organization admin',
@@ -128,12 +126,6 @@ export const getUserRole = user => {
     const role = normalizeRole(value);
 
     if (
-      ['super admin', 'superadmin'].includes(role)
-    ) {
-      return 'super-admin';
-    }
-
-    if (
       [
         'tl',
         'team lead',
@@ -179,9 +171,6 @@ export const getUserRole = user => {
   return classifyRole(user.role);
 };
 
-export const isSuperAdminUser = user =>
-  getUserRole(user) === 'super-admin';
-
 export const isTeamLeadUser = user =>
   getUserRole(user) === 'team-lead';
 
@@ -214,7 +203,6 @@ export const isHRUser = user => {
 };
 
 export const canReviewHRLeave = user =>
-  isSuperAdminUser(user) ||
   isHRUser(user);
 
 
@@ -466,9 +454,6 @@ export const getScopedTeamMembers = (
   }
 
   switch (role) {
-    case 'super-admin':
-      return validMembers;
-
     case 'team-lead':
       return validMembers.filter(
         member =>
@@ -593,10 +578,6 @@ export const canAccessEmployee = (
     return false;
   }
 
-  if (role === 'super-admin') {
-    return true;
-  }
-
   if (samePerson(user, member)) {
     return true;
   }
@@ -633,10 +614,6 @@ export const getScopedApprovals = (
 
   if (role === 'unauthorized') {
     return [];
-  }
-
-  if (role === 'super-admin') {
-    return records;
   }
 
   const getRequestEmployeeId = item =>
@@ -687,10 +664,6 @@ export const getScopedTasks = (
     return [];
   }
 
-  if (role === 'super-admin') {
-    return records;
-  }
-
   const scopedIds =
     getScopedEmployeeIds(
       user,
@@ -736,10 +709,6 @@ export const canAccessProject = (
     role === 'unauthorized'
   ) {
     return false;
-  }
-
-  if (role === 'super-admin') {
-    return true;
   }
 
   const owners = [
@@ -826,7 +795,6 @@ export const canManageTeam = user => {
     getUserRole(user);
 
   return [
-    'super-admin',
     'manager',
     'team-lead'
   ].includes(role);

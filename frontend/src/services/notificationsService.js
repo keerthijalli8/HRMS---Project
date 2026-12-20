@@ -307,14 +307,6 @@ export function resolveNotificationRoute(notification, rawRole) {
     return '/admin/notifications';
   }
 
-  if (role === 'SUPER_ADMIN') {
-    if (isHoliday) return '/super-admin/calendar';
-    if (isTicket) return '/super-admin/support';
-    if (cat === 'security' || cat === 'compliance') return '/super-admin/audit';
-    if (cat === 'organization') return '/super-admin/tenants';
-    return '/super-admin/dashboard';
-  }
-
   if (role === 'IT_ADMIN') {
     if (isHoliday) return '/it-admin/calendar';
     if (isTicket) return '/it-admin/desk';

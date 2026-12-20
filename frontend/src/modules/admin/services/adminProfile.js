@@ -1,10 +1,10 @@
 const ADMIN_PROFILE_KEY = "hrms-admin-profile";
 
 export const defaultAdminProfile = {
-  name: "Admin User",
+  name: "",
   id: "",
-  email: "admin@hrmsindia.com",
-  designation: "System Administrator",
+  email: "",
+  designation: "Organization Admin",
   department: "Other",
   photo: "",
   phone: "",

@@ -50,11 +50,7 @@ class WorkflowUpsert(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
-def _workflow_tenant_id(user: CurrentUser, requested_tenant_id: str | None = None) -> str | None:
-    if user.role == "SUPER_ADMIN":
-        if requested_tenant_id is None:
-            return None
-        return (requested_tenant_id or "org-001").strip() or "org-001"
+def _workflow_tenant_id(user: CurrentUser, _requested_tenant_id: str | None = None) -> str:
     return require_tenant_context(user).tenant_id
 
 
@@ -82,7 +78,7 @@ def _serialize_integration(row: OrgIntegration) -> dict[str, Any]:
 
 @router.get("/integrations")
 def list_integrations(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN", "IT_ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN", "HR", "HR_ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(select(OrgIntegration).order_by(OrgIntegration.updated_at.desc())).all()
@@ -92,7 +88,7 @@ def list_integrations(
 @router.put("/integrations")
 def upsert_integration(
     payload: IntegrationUpsert,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
     int_id = (payload.id or f"INT_{secrets.token_hex(4)}").strip()
@@ -122,7 +118,7 @@ def upsert_integration(
 @router.delete("/integrations/{integration_id}")
 def delete_integration(
     integration_id: str,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN")),
+    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
     row = db.get(OrgIntegration, integration_id)
@@ -136,7 +132,7 @@ def delete_integration(
 @router.get("/workflows")
 def list_workflows(
     tenantId: str = Query(default="org-001"),
-    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "HR", "HR_ADMIN")),
     db: Session = Depends(get_db),
 ):
     tenant_id = _workflow_tenant_id(user, tenantId)
@@ -160,7 +156,7 @@ def list_workflows(
 @router.post("/workflows", status_code=status.HTTP_201_CREATED)
 def save_workflow_record(
     payload: WorkflowUpsert,
-    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     tenant_id = _workflow_tenant_id(user, payload.tenantId)
@@ -168,7 +164,7 @@ def save_workflow_record(
     rec_id = (payload.id or payload.payload.get("id") or f"WF_{secrets.token_hex(4)}").strip()
     body = {**payload.payload, "id": rec_id}
     row = db.get(ApprovalWorkflow, rec_id)
-    if row and user.role != "SUPER_ADMIN" and row.tenant_id != tenant_id:
+    if row and row.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Workflow configuration not found.")
     if not row:
         row = ApprovalWorkflow(
@@ -191,7 +187,7 @@ def save_workflow_record(
 @router.delete("/workflows/{record_id}")
 def delete_workflow_record(
     record_id: str,
-    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     tenant_id = _workflow_tenant_id(user)

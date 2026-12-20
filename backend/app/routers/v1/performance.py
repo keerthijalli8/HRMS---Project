@@ -98,13 +98,6 @@ def _serialize_perf(r: PerformanceReview) -> dict[str, Any]:
 
 def _performance_employee_ids(db: Session, user: CurrentUser) -> set[str]:
     role = (user.role or "").strip().upper()
-    if role == "SUPER_ADMIN":
-        stmt = select(Employee.id).where(
-            Employee.is_active == 1,
-            func.upper(Employee.employment_status) == "ACTIVE",
-        )
-        return set(db.scalars(stmt).all())
-
     tenant_id = require_verified_tenant_context(db, user)
     stmt = (
         select(Employee.id)

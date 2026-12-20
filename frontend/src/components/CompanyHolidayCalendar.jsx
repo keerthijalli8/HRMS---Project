@@ -21,11 +21,11 @@ const SAMPLE_HOLIDAYS = [
     sample: true,
   },
   {
-    id: "sample-government-1",
+    id: "sample-festival-1",
     name: "Sample Regional Holiday",
     date: "2026-11-22",
-    type: "Government Holiday",
-    description: "Sample government holiday record. This date is not officially verified.",
+    type: "Festival Holiday",
+    description: "Sample festival holiday record. This date is not officially verified.",
     location: "Karnataka (demo)",
     department: "All departments",
     createdBy: "Admin User",
@@ -44,13 +44,13 @@ const EMPTY_HOLIDAY = {
 
 const TYPE_KEYS = {
   "Company Holiday": "company",
+  "Festival Holiday": "government",
   "Government Holiday": "government",
 };
 
 const PRIVILEGED_ROLES = new Set([
   "ADMIN",
   "HR_ADMIN",
-  "SUPER_ADMIN",
   "HR",
   "MANAGER",
   "ADMINISTRATION",
@@ -65,8 +65,8 @@ function toLocalDateKey(date) {
 
 function normalizeCategory(rawType) {
   const val = String(rawType || "").toLowerCase();
-  if (val.includes("government") || val === "public" || val === "national") {
-    return "Government Holiday";
+  if (val.includes("festival") || val.includes("government") || val === "public" || val === "national") {
+    return "Festival Holiday";
   }
   return "Company Holiday";
 }
@@ -351,7 +351,7 @@ export default function CompanyHolidayCalendar({ openHolidayRequest = 0 }) {
               onChange={(event) => update("type", event.target.value)}
             >
               <option value="Company Holiday">Company Holiday</option>
-              <option value="Government Holiday">Government Holiday</option>
+              <option value="Festival Holiday">Festival Holiday</option>
             </select>
           </label>
           <label>
@@ -462,7 +462,7 @@ export default function CompanyHolidayCalendar({ openHolidayRequest = 0 }) {
         <div>
           <span className="company-holiday-eyebrow">ATTENDANCE / HOLIDAY SCHEDULE</span>
           <h2 id="company-holiday-calendar-title">Company Holiday Calendar</h2>
-          <p>Official company and government holidays synchronized across all portals.</p>
+          <p>Official company and festival holidays synchronized across all portals.</p>
         </div>
         {canManage && (
           <button type="button" className="company-holiday-primary" onClick={openNew}>
@@ -493,7 +493,7 @@ export default function CompanyHolidayCalendar({ openHolidayRequest = 0 }) {
         >
           <option value="All">All</option>
           <option value="Company Holiday">Company Holiday</option>
-          <option value="Government Holiday">Government Holiday</option>
+          <option value="Festival Holiday">Festival Holiday</option>
         </select>
       </div>
 
@@ -504,7 +504,7 @@ export default function CompanyHolidayCalendar({ openHolidayRequest = 0 }) {
         </span>
         <span>
           <i className="holiday-government" />
-          Government Holidays
+          Festival Holidays
         </span>
         <button type="button" onClick={() => setFilter("All")}>
           Reset Filters

@@ -166,10 +166,10 @@ export const IT_ADMIN_ROLE_PERMISSIONS = [
   },
   {
     id: 'perm-13',
-    action: 'Change Super Admin roles',
+    action: 'Change Head Admin roles',
     permission: 'Deny',
     category: 'Root Identity Governance',
-    description: 'Privilege elevation prevention: modifying or elevating Root / Super Admin tier is blocked',
+    description: 'Privilege elevation prevention: modifying or elevating Organization / Head Admin tier is blocked',
     riskLevel: 'Critical Boundary',
     enforcement: 'Cryptographic policy block'
   }

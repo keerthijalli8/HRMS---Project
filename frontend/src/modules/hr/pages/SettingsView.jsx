@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon.jsx';
 import { WorkModeSettingsModal } from '../components/wfo/WorkModeSettingsModal.jsx';
 import { loadWorkModeSettings, subscribeWorkMode } from '../services/wfoWfhStore.js';
 import { loadAuditSettings, saveAuditSettings } from '../services/auditService.js';
+import { AppearanceSettings } from '../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 
 const panel =
@@ -501,6 +502,9 @@ export const SettingsView = ({
         </div>
       </section>
 
+      <section className={panel}>
+        <AppearanceSettings onSaved={(_saved, msg) => onTriggerToast?.(msg)} />
+      </section>
 
       {/* EXISTING CONFIGURATION MODAL */}
 

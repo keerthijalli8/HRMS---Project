@@ -31,7 +31,6 @@ import {
   getScopedEmployeeIds,
   getScopedTasks,
   getScopedTeamMembers,
-  isSuperAdminUser,
   getUserRole,
   canManageApprovals,
   canAssignTasks,
@@ -1569,7 +1568,6 @@ const hasHRPermission = user => {
   if (!userIdOf(user)) return false;
 
   return (
-    isSuperAdminUser(user) ||
     [
       'hr',
       'hr manager',
@@ -2269,28 +2267,19 @@ const resolveRegularizationUser = async requestedUser => {
 
   requireAuthorizedUser(authenticated);
 
-  if (!isSuperAdminUser(authenticated)) {
-
-    if (
-      requestedUser &&
-      !matchesEmployeeId(
-        authenticated,
-        userIdOf(requestedUser)
-      )
-    ) {
-      throw new Error(
-        'Attendance requests are restricted to your own account.'
-      );
-    }
-
-    return authenticated;
+  if (
+    requestedUser &&
+    !matchesEmployeeId(
+      authenticated,
+      userIdOf(requestedUser)
+    )
+  ) {
+    throw new Error(
+      'Attendance requests are restricted to your own account.'
+    );
   }
 
-  const user = requestedUser || authenticated;
-
-  requireAuthorizedUser(user);
-
-  return user;
+  return authenticated;
 };
 
 const resolveRegularizationMember = user => {
@@ -2723,9 +2712,7 @@ const resolveTimesheetAccount = async requestedUser => {
   let user = authenticated;
 
   if (requestedUser) {
-
     if (
-      !isSuperAdminUser(authenticated) &&
       !matchesEmployeeId(
         authenticated,
         userIdOf(requestedUser)
@@ -2735,11 +2722,6 @@ const resolveTimesheetAccount = async requestedUser => {
         'You can access only your own timesheets.'
       );
     }
-
-    if (isSuperAdminUser(authenticated)) {
-      user = requestedUser;
-    }
-
   }
 
   requireAuthorizedUser(user);
@@ -3510,7 +3492,6 @@ export const leaveService = {
 
     if (
       user &&
-      !isSuperAdminUser(authenticatedUser) &&
       !matchesEmployeeId(
         authenticatedUser,
         userIdOf(user)
@@ -3521,10 +3502,7 @@ export const leaveService = {
       );
     }
 
-    // Support the current Super Admin demo
-    // identity-switching workflow.
-
-    let employee = effectiveUser;
+    const employee = effectiveUser;
 
     if (
       !matchesEmployeeId(
@@ -3532,24 +3510,9 @@ export const leaveService = {
         input?.employeeId
       )
     ) {
-      if (
-        !isSuperAdminUser(authenticatedUser)
-      ) {
-        throw new Error(
-          'Employee identity does not match the active account.'
-        );
-      }
-
-      const selectedEmployee =
-        getLeaveEmployee(input?.employeeId);
-
-      if (!selectedEmployee) {
-        throw new Error(
-          'Selected employee record is unavailable.'
-        );
-      }
-
-      employee = selectedEmployee;
+      throw new Error(
+        'Employee identity does not match the active account.'
+      );
     }
 
     const employeeId = String(
@@ -4147,9 +4110,7 @@ export const payrollService = {
       };
     }
 
-    if (isSuperAdminUser(user)) {
-      return authorizedPayrollOverview;
-    }
+    const canViewAllPayroll = false;
 
     const ids = getAuthorizedMemberIds(
       user,
@@ -4806,7 +4767,6 @@ export const teamLeadService = {
     if (
       !userIdOf(user) ||
       ![
-        'super-admin',
         'manager',
         'team-lead'
       ].includes(role)
@@ -4886,8 +4846,6 @@ export const teamLeadService = {
       : canonicalLead;
 
     const canViewLead =
-
-      role === 'super-admin' ||
 
       (
         role === 'team-lead' &&
@@ -5742,7 +5700,6 @@ export const projectService = {
     }
 
     const canEditProject =
-      isSuperAdminUser(user) ||
       sameId(target.ownerId, userIdOf(user)) ||
       sameId(target.teamLeadId, userIdOf(user)) ||
       (
@@ -5981,7 +5938,6 @@ export const projectService = {
     }
 
     const canEdit =
-      isSuperAdminUser(user) ||
       matchesEmployeeId(user, project.ownerId) ||
       matchesEmployeeId(user, project.teamLeadId) ||
       (
@@ -6081,7 +6037,6 @@ export const projectService = {
     }
 
     const canEditMilestone =
-        isSuperAdminUser(user) ||
         matchesEmployeeId(user, project.ownerId) ||
         matchesEmployeeId(user, project.teamLeadId) ||
         (
@@ -6382,7 +6337,6 @@ export const notificationService = {
         ? []
         : initialAnnouncements.filter(item =>
             item.audience === 'company' ||
-            isSuperAdminUser(user) ||
             sameId(
               item.teamLeadId,
               teamLeadId
@@ -6396,7 +6350,6 @@ export const notificationService = {
     const activities = backend
       ? []
       : recentTeamActivities.filter(item =>
-        isSuperAdminUser(user) ||
         item.user === user?.name ||
         names.has(item.user)
       ).map(item => ({
@@ -6587,7 +6540,6 @@ export const notificationService = {
     const events = getStoredList(
       STORAGE_KEYS.NOTIFICATION_EVENTS
     ).filter(item =>
-      isSuperAdminUser(user) ||
       (
         item.teamMemberId &&
         scopedIds.has(
