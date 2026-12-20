@@ -2,6 +2,7 @@
 // Canonical role priority, normalization, and dashboard routing configuration.
 
 export const ROLE_PRIORITY = [
+  'SUPER_ADMIN',
   'ADMIN',
   'IT_ADMIN',
   'HR',
@@ -11,6 +12,12 @@ export const ROLE_PRIORITY = [
 ];
 
 export const ROLE_META = {
+  SUPER_ADMIN: {
+    label: 'Super Admin',
+    shortLabel: 'Super Admin',
+    path: '/super-admin/dashboard',
+    description: 'Platform tenants, plans, billing & system governance'
+  },
   ADMIN: {
     label: 'Organization Admin',
     shortLabel: 'Admin',
@@ -50,6 +57,9 @@ export const ROLE_META = {
 };
 
 const ROLE_ALIASES = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
+  SUPERADMIN: 'SUPER_ADMIN',
+  SUPER_ADMINISTRATOR: 'SUPER_ADMIN',
   ADMIN: 'ADMIN',
   ADMINISTRATOR: 'ADMIN',
   ADMINISTRATION: 'ADMIN',
@@ -132,6 +142,7 @@ export function getHighestPriorityRole(roles) {
 export function getRoleDisplayLabel(role) {
   const canonical = normalizeRoleToken(role) || 'EMPLOYEE';
   const labels = {
+    SUPER_ADMIN: 'Super Admin',
     ADMIN: 'Organization Admin',
     IT_ADMIN: 'IT Administrator',
     HR: 'HR Manager',

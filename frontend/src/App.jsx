@@ -18,6 +18,7 @@ import { TeamLeadModuleRoutes } from './modules/team-lead/TeamLeadModuleRoutes.j
 import { EmployeeModuleRoutes } from './modules/employee/EmployeeModuleRoutes.jsx';
 import { HrModuleRoutes } from './modules/hr/HrModuleRoutes.jsx';
 import { ItAdminModuleRoutes } from './modules/it-admin/ItAdminModuleRoutes.jsx';
+import { SuperAdminModuleRoutes } from './modules/super-admin/SuperAdminModuleRoutes.jsx';
 import { AdminModuleRoutes } from './modules/admin/AdminModuleRoutes.jsx';
 
 function RootRedirect() {
@@ -78,6 +79,14 @@ export function App() {
             />
 
             {/* Role-Specific Dashboard Routes */}
+            <Route
+              path="/super-admin/*"
+              element={
+                <RoleGuard allowedRoles={['SUPER_ADMIN']}>
+                  <SuperAdminModuleRoutes />
+                </RoleGuard>
+              }
+            />
             <Route
               path="/admin/*"
               element={

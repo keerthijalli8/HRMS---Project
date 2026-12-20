@@ -165,7 +165,7 @@ export function normalizeDisplayRole(rawRole) {
   const raw = String(rawRole || '').trim();
   const upper = raw.toUpperCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
   if ([
-    'ADMIN', 'ADMINISTRATOR', 'ORG ADMIN', 'TENANT ADMIN', 'HEAD ADMIN',
+    'SUPER ADMIN', 'ADMIN', 'ADMINISTRATOR', 'ORG ADMIN', 'TENANT ADMIN', 'HEAD ADMIN',
     'ORGANIZATION ADMIN', 'ADMINISTRATION', 'SYSTEM ADMINISTRATOR', 'COMPANY ADMIN',
   ].includes(upper)) {
     return 'Organization Admin';
@@ -298,6 +298,10 @@ export function resolveLocalPermissions(user) {
   const employeeId = user.employeeId || user.employee_id || user.id || '';
   const role = user.role || user.primaryRole || 'EMPLOYEE';
   const designation = user.designation || '';
+
+  if (String(role).trim().toUpperCase() === 'SUPER_ADMIN') {
+    return makeDefaultPermissions('Organization Admin');
+  }
 
   try {
     if (employeeId) {

@@ -6,6 +6,7 @@ from app.routers.v1.admin_ops import router as admin_ops_router
 from app.routers.v1.announcements import router as announcements_router
 from app.routers.v1.attendance import router as attendance_router
 from app.routers.v1.auth import router as auth_router
+from app.routers.v1.billing import router as billing_router
 from app.routers.v1.departments import router as departments_router
 from app.routers.v1.documents_onboarding import router as documents_onboarding_router
 from app.routers.v1.employees import router as employees_router
@@ -50,6 +51,7 @@ router.include_router(performance_router)
 router.include_router(documents_onboarding_router)
 router.include_router(it_assets_router)
 router.include_router(platform_router)
+router.include_router(billing_router)
 router.include_router(licensing_router)
 router.include_router(admin_ops_router)
 router.include_router(workspace_router)

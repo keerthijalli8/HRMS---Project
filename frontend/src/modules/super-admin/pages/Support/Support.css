@@ -1,0 +1,1026 @@
+
+/* ======================================================
+   SUPPORT MANAGEMENT - MONSOON GLASS THEME
+   ====================================================== */
+
+.mod-superadmin .sup-page {
+  color: var(--ink);
+  padding: 8px 4px 30px;
+  min-width: 0;
+  font-family: inherit;
+}
+
+.mod-superadmin .sup-page * {
+  box-sizing: border-box;
+}
+
+/* HEADER */
+
+.mod-superadmin .sup-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.mod-superadmin .sup-eyebrow {
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 1.7px;
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+
+.mod-superadmin .sup-header h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+}
+
+.mod-superadmin .sup-header p {
+  color: var(--muted);
+  margin: 7px 0 0;
+  line-height: 1.6;
+}
+
+/* BUTTONS */
+
+.mod-superadmin .sup-primary,
+.mod-superadmin .sup-secondary,
+.mod-superadmin .sup-small-button,
+.mod-superadmin .sup-link,
+.mod-superadmin .sup-view {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.mod-superadmin .sup-primary {
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.mod-superadmin .sup-primary:hover {
+  background: var(--accent);
+}
+
+.mod-superadmin .sup-secondary {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mod-superadmin .sup-secondary:hover,
+.mod-superadmin .sup-small-button:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.mod-superadmin .sup-link {
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mod-superadmin .sup-view {
+  border: 0;
+  background: transparent;
+  color: var(--accent2);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mod-superadmin .sup-view:hover {
+  color: var(--accent2);
+}
+
+.mod-superadmin .sup-small-button {
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+}
+
+/* TABS */
+
+.mod-superadmin .sup-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px;
+  margin: 0 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.mod-superadmin .sup-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mod-superadmin .sup-tabs button:hover {
+}
+
+.mod-superadmin .sup-tabs button.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+}
+
+/* HEADINGS */
+
+.mod-superadmin .sup-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 0 0 17px;
+}
+
+.mod-superadmin .sup-section-heading h2 {
+  margin: 0 0 5px;
+  font-size: 20px;
+}
+
+.mod-superadmin .sup-section-heading p {
+  color: var(--muted);
+  margin: 0;
+  font-size: 13px;
+}
+
+/* STAT CARDS */
+
+.mod-superadmin .sup-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 19px;
+}
+
+.mod-superadmin .sup-stat-card,
+.mod-superadmin .sup-panel,
+.mod-superadmin .sup-modal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 28px rgba(0,0,0,.07);
+}
+
+.mod-superadmin .sup-stat-card {
+  padding: 20px;
+  min-height: 137px;
+}
+
+.mod-superadmin button.sup-stat-card {
+  width: 100%;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+
+.mod-superadmin button.sup-stat-card:hover,
+.mod-superadmin button.sup-stat-card:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  transform: none;
+  outline: none;
+}
+
+.mod-superadmin .sup-stat-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.mod-superadmin .sup-stat-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.mod-superadmin .sup-stat-card.amber .sup-stat-icon {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.mod-superadmin .sup-stat-card.red .sup-stat-icon {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+
+.mod-superadmin .sup-stat-card.green .sup-stat-icon {
+  color: #6ee7a5;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.mod-superadmin .sup-stat-card strong {
+  display: block;
+  font-size: 27px;
+  font-weight: 750;
+  margin: 8px 0 5px;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+
+.mod-superadmin .sup-stat-card small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* PANELS */
+
+.mod-superadmin .sup-grid-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 19px;
+}
+
+.mod-superadmin .sup-panel {
+  padding: 21px;
+  margin-bottom: 19px;
+  min-width: 0;
+}
+
+.mod-superadmin .sup-grid-two .sup-panel {
+  margin-bottom: 0;
+}
+
+.mod-superadmin .sup-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.mod-superadmin .sup-panel-head h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.mod-superadmin .sup-panel-head p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.mod-superadmin .sup-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+}
+
+/* FILTERS */
+
+.mod-superadmin .sup-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.mod-superadmin .sup-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 220px;
+  max-width: 370px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  background: var(--input-bg);
+}
+
+.mod-superadmin .sup-search input {
+  width: 100%;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: 12px;
+}
+
+.mod-superadmin .sup-toolbar select,
+.mod-superadmin .sup-toolbar input[type="date"],
+.mod-superadmin .sup-table select {
+  padding: 9px 10px;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.mod-superadmin .sup-page select option {
+  color: var(--ink);
+  background: var(--drawer-bg);
+}
+
+/* TABLE */
+
+.mod-superadmin .sup-table-wrap {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.mod-superadmin .sup-table {
+  width: 100%;
+  min-width: 800px;
+  border-collapse: collapse;
+}
+
+.mod-superadmin .sup-table th,
+.mod-superadmin .sup-table td {
+  padding: 14px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.mod-superadmin .sup-table th {
+  color: var(--muted);
+  background: var(--surface);
+  font-weight: 650;
+}
+
+.mod-superadmin .sup-table td {
+  color: var(--ink);
+}
+
+.mod-superadmin .sup-table td strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.mod-superadmin .sup-table tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.mod-superadmin .sup-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mod-superadmin .sup-cell-sub {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mod-superadmin .sup-empty {
+  padding: 35px !important;
+  text-align: center !important;
+  color: var(--muted) !important;
+}
+
+/* BADGES */
+
+.mod-superadmin .sup-priority,
+.mod-superadmin .sup-status {
+  display: inline-flex;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.mod-superadmin .sup-priority.critical {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+
+.mod-superadmin .sup-priority.high {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+
+.mod-superadmin .sup-priority.medium {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.mod-superadmin .sup-priority.low {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.mod-superadmin .sup-status.open {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.mod-superadmin .sup-status.in-progress {
+  color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
+}
+
+.mod-superadmin .sup-status.pending,
+.mod-superadmin .sup-status.at-risk {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.mod-superadmin .sup-status.resolved,
+.mod-superadmin .sup-status.closed,
+.mod-superadmin .sup-status.met,
+.mod-superadmin .sup-status.within-sla {
+  color: #6ee7a5;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.mod-superadmin .sup-status.breached {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+
+/* PROGRESS */
+
+.mod-superadmin .sup-progress-row {
+  margin: 17px 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-superadmin .sup-progress-row:hover > div:first-child span,
+.mod-superadmin .sup-progress-row:focus-visible > div:first-child span,
+.mod-superadmin .sup-summary-row:hover,
+.mod-superadmin .sup-summary-row:focus-visible {
+  color: var(--accent);
+}
+
+.mod-superadmin .sup-progress-row:focus-visible,
+.mod-superadmin .sup-summary-row:focus-visible {
+  outline: 1px solid rgba(110, 231, 208, 0.4);
+  outline-offset: 3px;
+}
+
+.mod-superadmin .sup-progress-row > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mod-superadmin .sup-progress-row strong {
+  color: var(--ink);
+}
+
+.mod-superadmin .sup-progress-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.mod-superadmin .sup-progress-track > div {
+  height: 100%;
+  border-radius: 20px;
+  background: var(--accent);
+}
+
+/* SUMMARY */
+
+.mod-superadmin .sup-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+  width: 100%;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-superadmin .sup-summary-row:last-child {
+  border-bottom: 0;
+}
+
+.mod-superadmin .sup-summary-row strong {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* ACTIVITY */
+
+.mod-superadmin .sup-events {
+  display: flex;
+  flex-direction: column;
+}
+
+.mod-superadmin .sup-event {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.mod-superadmin .sup-event:last-child {
+  border-bottom: 0;
+}
+
+.mod-superadmin .sup-event-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.mod-superadmin .sup-event strong {
+  display: block;
+  font-size: 12px;
+}
+
+.mod-superadmin .sup-event p,
+.mod-superadmin .sup-event small {
+  display: block;
+  color: var(--muted);
+  margin: 5px 0 0;
+  font-size: 11px;
+}
+
+/* PAGINATION */
+
+.mod-superadmin .sup-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mod-superadmin .sup-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+
+.mod-superadmin .sup-pagination button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mod-superadmin .sup-pagination button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* SLA */
+
+.mod-superadmin .sup-sla-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.mod-superadmin .sup-sla-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: flex-start;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.mod-superadmin .sup-sla-grid strong {
+  font-size: 18px;
+}
+
+/* REPORTS */
+
+.mod-superadmin .sup-report-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.mod-superadmin .sup-report-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.mod-superadmin .sup-report-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mod-superadmin .sup-report-filters select,
+.mod-superadmin .sup-report-filters input {
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--input-bg);
+  font: inherit;
+}
+
+.mod-superadmin .sup-report-count {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mod-superadmin .sup-report-filters button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.mod-superadmin .sup-report-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 14px;
+}
+
+.mod-superadmin .sup-report-card > svg {
+  color: var(--accent);
+}
+
+.mod-superadmin .sup-report-card h3 {
+  font-size: 14px;
+  margin: 15px 0 8px;
+}
+
+.mod-superadmin .sup-report-card p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  min-height: 40px;
+}
+
+/* MODALS */
+
+.mod-superadmin .sup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--overlay-bg);
+}
+
+.mod-superadmin .sup-modal {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--drawer-bg);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  box-shadow: 0 25px 80px rgba(0,0,0,.4);
+}
+
+.mod-superadmin .sup-modal-wide {
+  width: min(760px, 100%);
+}
+
+.mod-superadmin .sup-modal h2 {
+  margin: 0 35px 8px 0;
+  font-size: 21px;
+}
+
+.mod-superadmin .sup-modal h3 {
+  margin: 22px 0 12px;
+  font-size: 15px;
+}
+
+.mod-superadmin .sup-modal-subtitle {
+  color: var(--muted);
+  margin: 0 0 20px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.mod-superadmin .sup-close {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mod-superadmin .sup-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.mod-superadmin .sup-modal label {
+  display: block;
+  margin: 12px 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mod-superadmin .sup-modal input,
+.mod-superadmin .sup-modal select,
+.mod-superadmin .sup-modal textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px 12px;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.mod-superadmin .sup-modal textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+.mod-superadmin .sup-modal input:focus,
+.mod-superadmin .sup-modal select:focus,
+.mod-superadmin .sup-modal textarea:focus {
+  border-color: var(--accent);
+}
+
+.mod-superadmin .sup-full-field {
+  grid-column: 1 / -1;
+}
+
+.mod-superadmin .sup-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 23px;
+}
+
+.mod-superadmin .sup-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.mod-superadmin .sup-detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.mod-superadmin .sup-detail-grid span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mod-superadmin .sup-detail-grid strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.mod-superadmin .sup-description {
+  padding: 15px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.mod-superadmin .sup-description strong {
+  font-size: 13px;
+}
+
+.mod-superadmin .sup-description p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mod-superadmin .sup-conversation {
+  max-height: 260px;
+  overflow: auto;
+  padding: 0 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.mod-superadmin .sup-conversation .sup-event p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mod-superadmin .sup-conversation-empty {
+  padding: 12px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mod-superadmin .sup-response-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 14px 0 22px;
+}
+
+.mod-superadmin .sup-response-form label {
+  flex: 1;
+  margin: 0;
+}
+
+.mod-superadmin .sup-response-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 75px;
+  margin-top: 8px;
+  padding: 11px 12px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.mod-superadmin .sup-response-form textarea:focus {
+  border-color: var(--accent);
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1200px) {
+  .mod-superadmin .sup-grid-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .mod-superadmin .sup-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .mod-superadmin .sup-report-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mod-superadmin .sup-sla-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .mod-superadmin .sup-response-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .mod-superadmin .sup-response-form .sup-primary {
+    align-self: flex-end;
+  }
+
+  .mod-superadmin .sup-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .mod-superadmin .sup-header h1 {
+    font-size: 23px;
+  }
+
+  .mod-superadmin .sup-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .mod-superadmin .sup-panel {
+    padding: 15px;
+  }
+
+  .mod-superadmin .sup-form-grid,
+.mod-superadmin .sup-detail-grid,
+.mod-superadmin .sup-sla-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mod-superadmin .sup-toolbar,
+.mod-superadmin .sup-toolbar select,
+.mod-superadmin .sup-toolbar input[type="date"],
+.mod-superadmin .sup-search {
+    width: 100%;
+    max-width: none;
+  }
+
+  .mod-superadmin .sup-modal {
+    padding: 18px;
+  }
+}

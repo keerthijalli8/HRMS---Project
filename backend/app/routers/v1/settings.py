@@ -150,3 +150,122 @@ def upsert_permissions(
     )
     db.commit()
     return {"success": True, "roleKey": key}
+
+
+@router.get("/tenants")
+def list_tenants(
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(TenantRecord).order_by(TenantRecord.created_at.desc())).all()
+    organizations = db.scalars(select(Organization)).all()
+    licenses = db.scalars(select(CompanyLicense)).all()
+    organization_ids = {
+        organization.tenant_id: organization.id
+        for organization in organizations
+        if organization.tenant_id
+    }
+    organization_ids.update({
+        tenant.id: organization.id
+        for tenant in rows
+        for organization in organizations
+        if tenant.id not in organization_ids
+        and (
+            organization.tenant_id is None
+            and (
+                organization.name.strip().lower() == tenant.name.strip().lower()
+                or (
+                    tenant.domain
+                    and organization.domain
+                    and organization.domain.strip().lower() == tenant.domain.strip().lower()
+                )
+            )
+        )
+    })
+    licenses_by_tenant = {
+        license.tenant_id: license
+        for license in licenses
+        if license.tenant_id
+    }
+    return {
+        "count": len(rows),
+        "data": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "domain": t.domain,
+                "planName": t.plan_name,
+                "status": t.status,
+                "employeesCount": t.employees_count,
+                "theme": json.loads(t.theme_json or "{}"),
+                "modules": json.loads(t.modules_json or "{}"),
+                "organizationId": organization_ids.get(t.id),
+                "license": (
+                    {
+                        "id": licenses_by_tenant[t.id].id,
+                        "key": licenses_by_tenant[t.id].license_key,
+                        "tenantId": licenses_by_tenant[t.id].tenant_id,
+                        "organizationId": licenses_by_tenant[t.id].organization_id,
+                        "company": licenses_by_tenant[t.id].company,
+                        "planName": licenses_by_tenant[t.id].plan_name,
+                        "status": licenses_by_tenant[t.id].status,
+                        "issuedAt": licenses_by_tenant[t.id].issued_at,
+                        "expiresAt": licenses_by_tenant[t.id].expires_at,
+                    }
+                    if t.id in licenses_by_tenant
+                    else None
+                ),
+                "createdAt": t.created_at,
+            }
+            for t in rows
+        ],
+    }
+
+
+@router.post("/tenants", status_code=status.HTTP_201_CREATED)
+def create_tenant(
+    payload: TenantCreate,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    tenant = TenantRecord(
+        id=f"TEN_{secrets.token_hex(4)}",
+        name=payload.name.strip(),
+        domain=payload.domain,
+        plan_name=payload.planName.strip(),
+        status=payload.status.strip(),
+        employees_count=payload.employeesCount,
+        theme_json=json.dumps(payload.theme or {}),
+        modules_json=json.dumps(payload.modules or {}),
+    )
+    db.add(tenant)
+    db.commit()
+    return {"success": True, "id": tenant.id}
+
+
+@router.patch("/tenants/{tenant_id}")
+def update_tenant(
+    tenant_id: str,
+    payload: TenantUpdate,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    tenant = db.get(TenantRecord, tenant_id)
+    if not tenant:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+    if payload.name is not None:
+        tenant.name = payload.name.strip()
+    if payload.domain is not None:
+        tenant.domain = payload.domain
+    if payload.planName is not None:
+        tenant.plan_name = payload.planName.strip()
+    if payload.status is not None:
+        tenant.status = payload.status.strip()
+    if payload.employeesCount is not None:
+        tenant.employees_count = payload.employeesCount
+    if payload.theme is not None:
+        tenant.theme_json = json.dumps(payload.theme)
+    if payload.modules is not None:
+        tenant.modules_json = json.dumps(payload.modules)
+    db.commit()
+    return {"success": True, "id": tenant.id}

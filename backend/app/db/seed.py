@@ -133,6 +133,7 @@ def seed_database(db: Session | None = None) -> None:
             ("EMP-1187", "usr-1", "Lokesh Kumar Duba", "lokeshkumarduba123@gmail.com", "Engineering", "Frontend Developer", "EMPLOYEE", "Duba@2003"),
             ("MGR-1042", "usr-2", "Priya Nair", "priya.nair@company.in", "Engineering", "Engineering Manager", "MANAGER", "Employee@123"),
             ("HR-1001", "usr-3", "Rohit Verma", "hr.admin@company.in", "Human Resources", "HR Operations Lead", "HR_ADMIN", "Admin@123"),
+            ("SA-1001", "usr-sa-1", "Super Admin", "sa@company.in", "Platform Operations", "Platform Super Administrator", "SUPER_ADMIN", "Super@123"),
             ("ADM-1001", "usr-adm-1", "Organization Admin", "admin@company.in", "Administration", "Organization Administrator", "ADMIN", "Admin@123"),
             ("IT-1001", "usr-it-1", "IT Administrator", "itadmin@company.in", "IT Infrastructure", "IT Systems Lead", "IT_ADMIN", "ITAdmin@123"),
             ("HR-1002", "usr-hr-2", "HR Manager", "hr@company.in", "Human Resources", "HR Lead", "HR", "HR@123"),

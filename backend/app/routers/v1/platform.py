@@ -162,14 +162,92 @@ def list_plans(_user: CurrentUser = Depends(authenticate), db: Session = Depends
     return {"count": len(rows), "data": [_serialize_plan(p) for p in rows]}
 
 
+@router.post("/plans", status_code=status.HTTP_201_CREATED)
+def create_plan(
+    payload: PlanUpsert,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    exists = db.scalars(
+        select(SubscriptionPlan).where(func.lower(SubscriptionPlan.name) == payload.name.strip().lower())
+    ).first()
+    if exists:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "A plan with this name already exists.")
+    plan = SubscriptionPlan(
+        id=f"PLN_{secrets.token_hex(4)}",
+        name=payload.name.strip(),
+        tier=(payload.tier or payload.name).strip(),
+        price=float(payload.price or 0),
+        annual_price=float(payload.annualPrice or 0),
+        employee_limit=int(payload.employeeLimit or 50),
+        branches=int(payload.branches or 1),
+        storage_gb=int(payload.storage or 5),
+        trial_days=int(payload.trialDays or 0),
+        display_order=int(payload.displayOrder or 0),
+        status=payload.status.strip() or "Active",
+        description=payload.description.strip(),
+        features_json=json.dumps(payload.features),
+        dashboard_modules_json=json.dumps(payload.dashboardModules),
+        custom_features_json=json.dumps(payload.customFeatures),
+    )
+    db.add(plan)
+    db.commit()
+    return {"success": True, "id": plan.id, "data": _serialize_plan(plan)}
+
+
+@router.put("/plans/{plan_id}")
+def update_plan(
+    plan_id: str,
+    payload: PlanUpsert,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    plan = db.get(SubscriptionPlan, plan_id)
+    if not plan:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Plan not found.")
+    plan.name = payload.name.strip()
+    plan.tier = (payload.tier or payload.name).strip()
+    plan.price = float(payload.price or 0)
+    plan.annual_price = float(payload.annualPrice or 0)
+    plan.employee_limit = int(payload.employeeLimit or 50)
+    plan.branches = int(payload.branches or 1)
+    plan.storage_gb = int(payload.storage or 5)
+    plan.trial_days = int(payload.trialDays or 0)
+    plan.display_order = int(payload.displayOrder or 0)
+    plan.status = payload.status.strip() or plan.status
+    plan.description = payload.description.strip()
+    plan.features_json = json.dumps(payload.features)
+    plan.dashboard_modules_json = json.dumps(payload.dashboardModules)
+    plan.custom_features_json = json.dumps(payload.customFeatures)
+    db.commit()
+    return {"success": True, "data": _serialize_plan(plan)}
+
+
+@router.delete("/plans/{plan_id}")
+def delete_plan(
+    plan_id: str,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    plan = db.get(SubscriptionPlan, plan_id)
+    if not plan:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Plan not found.")
+    db.delete(plan)
+    db.commit()
+    return {"success": True, "id": plan_id}
+
+
 # ---------- Licenses ----------
 
 
 @router.get("/licenses")
 def list_licenses(
-    user: CurrentUser = Depends(require_roles("ADMIN")),
+    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
     db: Session = Depends(get_db),
 ):
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        rows = db.scalars(select(CompanyLicense).order_by(CompanyLicense.created_at.desc())).all()
+        return {"count": len(rows), "data": [_serialize_license(l) for l in rows]}
     tenant_id = require_verified_tenant_context(db, user)
     rows = db.scalars(
         select(CompanyLicense)
@@ -177,6 +255,96 @@ def list_licenses(
         .order_by(CompanyLicense.created_at.desc())
     ).all()
     return {"count": len(rows), "data": [_serialize_license(l) for l in rows]}
+
+
+@router.post("/licenses", status_code=status.HTTP_201_CREATED)
+def create_license(
+    payload: LicenseCreate,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    if not payload.tenantId:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "A tenant is required to generate a license.")
+
+    tenant = db.scalars(
+        select(TenantRecord)
+        .where(TenantRecord.id == payload.tenantId)
+        .with_for_update()
+    ).first()
+    if not tenant:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+
+    existing = db.scalars(
+        select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
+    ).first()
+    if existing:
+        raise AppError(status.HTTP_409_CONFLICT, "This tenant already has a license.")
+
+    organization = db.scalars(
+        select(Organization).where(Organization.tenant_id == tenant.id)
+    ).first()
+    if payload.organizationId:
+        requested_organization = db.get(Organization, payload.organizationId)
+        organization_matches = requested_organization and (
+            requested_organization.tenant_id == tenant.id
+            or (
+                requested_organization.tenant_id is None
+                and (
+                    requested_organization.name.strip().lower() == tenant.name.strip().lower()
+                    or (
+                        tenant.domain
+                        and requested_organization.domain
+                        and requested_organization.domain.strip().lower() == tenant.domain.strip().lower()
+                    )
+                )
+            )
+        )
+        organization = requested_organization if organization_matches else None
+    elif not organization:
+        organization = db.scalars(
+            select(Organization).where(
+                func.lower(Organization.name) == tenant.name.strip().lower(),
+                Organization.tenant_id.is_(None),
+            )
+        ).first()
+    if organization and organization.tenant_id is None:
+        organization.tenant_id = tenant.id
+    if not organization:
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            "The tenant is not linked to the requested organization.",
+        )
+
+    plan_name = payload.planName.strip() or "Starter"
+    plan = db.scalars(
+        select(SubscriptionPlan).where(func.lower(SubscriptionPlan.name) == plan_name.lower())
+    ).first()
+    if not plan or plan.status.strip().lower() != "active":
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Select an active subscription plan.")
+
+    key = (payload.licenseKey or f"TMHR-{secrets.token_hex(2)}-{secrets.token_hex(2)}-{secrets.token_hex(2)}-{secrets.token_hex(2)}").strip().upper()
+    if db.scalar(select(CompanyLicense.id).where(func.upper(CompanyLicense.license_key) == key)):
+        raise AppError(status.HTTP_409_CONFLICT, "The license key is already in use.")
+
+    lic = CompanyLicense(
+        id=f"LIC_{secrets.token_hex(4)}",
+        license_key=key,
+        tenant_id=tenant.id,
+        organization_id=organization.id,
+        company=tenant.name,
+        plan_name=plan.name,
+        status=payload.status.strip() or "Active",
+        issued_at=payload.issuedAt or today_ist(),
+        expires_at=payload.expiresAt,
+        meta_json=json.dumps(payload.meta or {}),
+    )
+    db.add(lic)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(status.HTTP_409_CONFLICT, "A license was already generated for this tenant.") from exc
+    return {"success": True, "id": lic.id, "data": _serialize_license(lic)}
 
 
 @router.post("/validate-license")
@@ -219,14 +387,67 @@ def list_modules(_user: CurrentUser = Depends(authenticate), db: Session = Depen
     return {"count": len(rows), "data": [_serialize_module(m) for m in rows]}
 
 
+@router.post("/modules", status_code=status.HTTP_201_CREATED)
+def create_module(
+    payload: ModuleUpsert,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    mod = PlatformModule(
+        id=f"MOD_{secrets.token_hex(4)}",
+        name=payload.name.strip(),
+        description=payload.description.strip(),
+        category=payload.category.strip() or "Core HR",
+        status=1 if payload.status else 0,
+    )
+    db.add(mod)
+    db.commit()
+    return {"success": True, "id": mod.id, "data": _serialize_module(mod)}
+
+
+@router.patch("/modules/{mod_id}")
+def update_module(
+    mod_id: str,
+    payload: ModuleUpsert,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    mod = db.get(PlatformModule, mod_id)
+    if not mod:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Module not found.")
+    mod.name = payload.name.strip()
+    mod.description = payload.description.strip()
+    mod.category = payload.category.strip() or mod.category
+    mod.status = 1 if payload.status else 0
+    db.commit()
+    return {"success": True, "data": _serialize_module(mod)}
+
+
+@router.delete("/modules/{mod_id}")
+def delete_module(
+    mod_id: str,
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    mod = db.get(PlatformModule, mod_id)
+    if not mod:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Module not found.")
+    db.delete(mod)
+    db.commit()
+    return {"success": True, "id": mod_id}
+
+
 # ---------- Subscription Registration Requests ----------
 
 
 @router.get("/subscription-requests")
 def list_subscription_requests(
-    user: CurrentUser = Depends(require_roles("ADMIN")),
+    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
     db: Session = Depends(get_db),
 ):
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        rows = db.scalars(select(SubscriptionRequest).order_by(SubscriptionRequest.submitted_at.desc())).all()
+        return {"count": len(rows), "data": [_serialize_sub_req(r) for r in rows]}
     tenant_id = require_verified_tenant_context(db, user)
     rows = db.scalars(
         select(SubscriptionRequest)
@@ -239,10 +460,14 @@ def list_subscription_requests(
 @router.post("/subscription-requests", status_code=status.HTTP_201_CREATED)
 def submit_subscription_request(
     payload: SubscriptionRequestCreate,
-    user: CurrentUser = Depends(require_roles("ADMIN")),
+    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
     db: Session = Depends(get_db),
 ):
-    tenant_id = require_verified_tenant_context(db, user)
+    tenant_id = (
+        payload.licenseTenantId
+        if (user.role or "").strip().upper() == "SUPER_ADMIN"
+        else require_verified_tenant_context(db, user)
+    )
     req = SubscriptionRequest(
         id=f"REQ-{secrets.token_hex(4).upper()}",
         company=payload.company.strip(),

@@ -30,7 +30,7 @@ from app.models.core import (
     UserSession,
 )
 
-HR_ROLES = {"ADMIN", "HR_ADMIN", "HR", "MANAGER"}
+HR_ROLES = {"SUPER_ADMIN", "ADMIN", "HR_ADMIN", "HR", "MANAGER"}
 LEADERSHIP_ROLES = HR_ROLES | {"TEAM_LEAD"}
 IT_TICKET_ROLES = HR_ROLES | {"IT_ADMIN"}
 
@@ -463,6 +463,8 @@ def ensure_tenant_access(
     organization: Organization | None,
     tenant: TenantRecord | None,
 ) -> None:
+    if role == "SUPER_ADMIN":
+        return
     if organization and (organization.status or "").strip().casefold() != "active":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
@@ -681,7 +683,7 @@ def get_leave_accessible_employee_ids(
     role = (user.role or "").strip().upper()
 
     tenant_id = require_verified_tenant_context(db, user)
-    if role not in {"ADMIN", "HR", "HR_ADMIN", "MANAGER", "TEAM_LEAD"}:
+    if role not in {"SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN", "MANAGER", "TEAM_LEAD"}:
         return [user.employee_id]
 
     stmt = (

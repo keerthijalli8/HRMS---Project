@@ -492,6 +492,7 @@ export function AuthProvider({ children }) {
 
   const canAccessModule = useCallback(
     (moduleName) => {
+      if (user?.roles?.includes('SUPER_ADMIN')) return true;
       return hasModuleAccess(permissions, moduleName);
     },
     [permissions, user]
@@ -499,6 +500,7 @@ export function AuthProvider({ children }) {
 
   const canPerformAction = useCallback(
     (moduleName, actionName) => {
+      if (user?.roles?.includes('SUPER_ADMIN')) return true;
       return hasActionAccess(permissions, moduleName, actionName);
     },
     [permissions, user]
