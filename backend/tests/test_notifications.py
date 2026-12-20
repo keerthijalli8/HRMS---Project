@@ -161,3 +161,51 @@ def test_notifications_are_scoped_and_unread_count_isolated_per_user(notif_env):
     assert {item["id"] for item in emp_final["data"]} == {"N_EMP_1"}
     assert emp_final["unreadCount"] == 1
     assert {item["id"] for item in client.get("/api/v1/notifications", headers=tokens["ADMIN"]).json()["data"]} == {"N_ALL_1", "N_ADM_1"}
+
+
+def test_notifications_deduplicate_repeated_entries(notif_env):
+    client, tokens = notif_env
+
+    # Repeated POST with identical content is deduplicated server-side
+    first = client.post(
+        "/api/v1/notifications",
+        headers=tokens["HR"],
+        json={
+            "employeeId": "HR-01",
+            "category": "employee",
+            "icon": "users",
+            "title": "New employee added",
+            "message": "Demo User joined Engineering as Junior Software Developer.",
+        },
+    )
+    assert first.status_code == 201
+    notif_id = first.json()["id"]
+
+    # Mark first read, then re-post identical payload -> still deduplicated
+    assert (
+        client.patch(
+            f"/api/v1/notifications/{notif_id}/read",
+            headers=tokens["HR"],
+            json={"isRead": True},
+        ).status_code
+        == 200
+    )
+
+    dup = client.post(
+        "/api/v1/notifications",
+        headers=tokens["HR"],
+        json={
+            "employeeId": "HR-01",
+            "category": "Employee",
+            "icon": "users",
+            "title": "  New employee added ",
+            "message": "Demo User joined Engineering as Junior Software Developer.",
+        },
+    )
+    assert dup.status_code == 201
+    assert dup.json().get("deduplicated") is True
+
+    # Verify GET returns only unique items
+    hr_list = client.get("/api/v1/notifications", headers=tokens["HR"]).json()
+    matching = [x for x in hr_list["data"] if x["title"] == "New employee added"]
+    assert len(matching) == 1

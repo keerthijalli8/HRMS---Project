@@ -58,6 +58,16 @@ class Settings:
         self.smtp_password: str = os.getenv("SMTP_PASSWORD", "").strip()
         self.smtp_from: str = os.getenv("SMTP_FROM", "").strip() or self.smtp_user or "hr@technomold-careers.com"
         self.smtp_use_tls: bool = os.getenv("SMTP_USE_TLS", "true").lower() != "false"
+        self.tenant_context_hmac_secret: str = os.getenv("TENANT_CONTEXT_HMAC_SECRET", "").strip()
+
+    @property
+    def tenant_context_hmac_key(self) -> bytes | None:
+        raw = self.tenant_context_hmac_secret
+        if not raw:
+            return None
+        if len(raw) >= 64 and len(raw) % 2 == 0 and re.fullmatch(r"[0-9a-fA-F]+", raw):
+            return bytes.fromhex(raw)
+        return raw.encode("utf-8")
 
     @property
     def cors_origins(self) -> list[str]:

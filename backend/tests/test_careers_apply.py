@@ -173,7 +173,10 @@ def test_public_apply_with_resume_cover_letter_sends_acknowledgement_and_allows_
             "fullName": "Lokesh Kumar",
             "email": "lokesh.candidate@example.com",
             "phone": "+91 9876543210",
+            "experience": "2.5 Years",
             "expectedCtc": "8 LPA",
+            "address": "Hitech City, Hyderabad, Telangana 500081",
+            "references": "Kiran Kumar (EMP-1002, Tech Lead)",
             "resumeFileName": "Lokesh_Resume.pdf",
             "resumeMimeType": "application/pdf",
             "resumeBase64": base64.b64encode(resume_raw).decode("ascii"),
@@ -210,6 +213,9 @@ def test_public_apply_with_resume_cover_letter_sends_acknowledgement_and_allows_
     assert len(applicants) == 1
     assert applicants[0]["resumeFileName"] == "Lokesh_Resume.pdf"
     assert applicants[0]["coverLetterFileName"] == "Lokesh_Cover_Letter.docx"
+    assert applicants[0]["experience"] == "2.5 Years"
+    assert applicants[0]["address"] == "Hitech City, Hyderabad, Telangana 500081"
+    assert applicants[0]["references"] == "Kiran Kumar (EMP-1002, Tech Lead)"
     assert applicants[0]["hasResume"] is True
     assert applicants[0]["hasCoverLetter"] is True
 

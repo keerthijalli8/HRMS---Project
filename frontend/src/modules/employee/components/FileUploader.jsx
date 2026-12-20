@@ -70,6 +70,14 @@ export function FileUploader({
     }
   };
 
+  const readFileAsDataUrl = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+      reader.readAsDataURL(file);
+    });
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFile) {
@@ -80,25 +88,26 @@ export function FileUploader({
     setIsUploading(true);
     setUploadProgress(20);
 
-    // Simulated stepped upload progress
-    setTimeout(() => setUploadProgress(65), 200);
-    setTimeout(async () => {
+    try {
+      const fileDataUrl = await readFileAsDataUrl(selectedFile);
+      setUploadProgress(65);
+      await onUpload({
+        name: selectedFile.name,
+        category,
+        size: `${Math.max(0.1, selectedFile.size / (1024 * 1024)).toFixed(1)} MB`,
+        expiryDate: expiryDate || null,
+        mimeType: selectedFile.type || 'application/octet-stream',
+        fileDataUrl,
+      });
       setUploadProgress(100);
-      try {
-        await onUpload({
-          name: selectedFile.name,
-          category,
-          size: `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`,
-          expiryDate: expiryDate || null
-        });
-        setSelectedFile(null);
-        setUploadProgress(0);
-        setIsUploading(false);
-      } catch (err) {
-        setErrorMessage(err.message || 'Upload failed');
-        setIsUploading(false);
-      }
-    }, 500);
+      setSelectedFile(null);
+      setUploadProgress(0);
+      setIsUploading(false);
+    } catch (err) {
+      setErrorMessage(err.message || 'Upload failed');
+      setUploadProgress(0);
+      setIsUploading(false);
+    }
   };
 
   return (

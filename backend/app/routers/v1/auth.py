@@ -9,11 +9,11 @@ from typing import Any
 import jwt
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import bind_tenant_context, get_db
 from app.core.security import (
     AppError,
     CurrentUser,
@@ -49,14 +49,37 @@ class ProfileUpdateRequest(BaseModel):
 def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
     """Sign in with Email or Employee ID + Password to obtain a Bearer token for Swagger UI & APIs."""
     ident = payload.identifier.strip().lower()
-    user = db.scalars(
-        select(UserAccount).where(
-            or_(
-                func.lower(UserAccount.email) == ident,
-                func.lower(UserAccount.employee_id) == ident,
+    user = None
+    bind = db.get_bind() if hasattr(db, "get_bind") else None
+    if bind is not None and bind.dialect.name == "postgresql":
+        try:
+            row = db.execute(
+                text(
+                    "SELECT id, employee_id, email, password_hash, role, is_locked "
+                    "FROM security.resolve_login_account(:ident)"
+                ),
+                {"ident": ident},
+            ).mappings().first()
+            if row:
+                user = UserAccount(
+                    id=row["id"],
+                    employee_id=row["employee_id"],
+                    email=row["email"],
+                    password_hash=row["password_hash"],
+                    role=row["role"],
+                    is_locked=row["is_locked"],
+                )
+        except Exception:
+            db.rollback()
+    if user is None:
+        user = db.scalars(
+            select(UserAccount).where(
+                or_(
+                    func.lower(UserAccount.email) == ident,
+                    func.lower(UserAccount.employee_id) == ident,
+                )
             )
-        )
-    ).first()
+        ).first()
 
     if not user or not verify_pbkdf2_password(payload.password, user.password_hash):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid credentials.")
@@ -67,6 +90,9 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
             "Your account is locked. Contact the administration.",
             {"code": "ACCOUNT_LOCKED"},
         )
+
+    if hasattr(db, "info"):
+        bind_tenant_context(db, user.id)
 
     employee = db.get(Employee, user.employee_id)
     if not employee:
@@ -130,6 +156,9 @@ def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db))
 
     if decoded.get("type") != "refresh" or not decoded.get("jti"):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token.", code="INVALID_REFRESH_TOKEN")
+
+    if isinstance(decoded.get("userId"), str) and decoded["userId"].strip() and hasattr(db, "info"):
+        bind_tenant_context(db, decoded["userId"].strip())
 
     session_row = db.scalars(
         select(UserSession).where(UserSession.refresh_token_jti == decoded["jti"])

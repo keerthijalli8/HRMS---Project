@@ -312,3 +312,57 @@ def test_hr_create_employee_emails_login_credentials_and_creates_notification(
     assert resend_body["emailSent"] is True
     last_msg = mock_smtp_instance.send_message.call_args.args[0]
     assert "Employee@2003" in last_msg.get_body(preferencelist=("plain",)).get_content()
+
+
+def test_release_uploaded_custom_offer_docx_fallback(offer_client, monkeypatch):
+    client, TestingSession = offer_client
+
+    mock_smtp_instance = MagicMock()
+    mock_smtp_cls = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = mock_smtp_instance
+
+    monkeypatch.setattr(settings, "smtp_host", "smtp.test.local")
+    monkeypatch.setattr(settings, "smtp_port", 587)
+    monkeypatch.setattr(settings, "smtp_user", "hr@technomold-careers.com")
+    monkeypatch.setattr(settings, "smtp_password", "app-secret")
+    monkeypatch.setattr(settings, "smtp_from", "hr@technomold-careers.com")
+    monkeypatch.setattr(settings, "smtp_use_tls", True)
+    monkeypatch.setattr("app.services.email_delivery.smtplib.SMTP", mock_smtp_cls)
+
+    custom_docx = b"PK\x03\x04custom-offer-letter-docx-content"
+    custom_b64 = base64.b64encode(custom_docx).decode("ascii")
+    docx_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+    res = client.post(
+        "/api/v1/recruitment/offers/release",
+        headers=_headers("HR-901", "pooja.hr@test.local", "HR"),
+        json={
+            "id": "OFF-2026-011",
+            "employeeId": "EMP-902",
+            "candidateName": "Lokesh Kumar Duba",
+            "email": "lokesh.dev@test.local",
+            "position": "Senior Engineer",
+            "department": "Engineering",
+            "syncEmployeeInfo": False,
+            "sendEmail": True,
+            "pdfBase64": custom_b64,
+            "pdfFileName": "Custom_Offer_Lokesh.docx",
+            "pdfMimeType": docx_mime,
+        },
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["emailSent"] is True
+
+    sent_msg = mock_smtp_instance.send_message.call_args.args[0]
+    attachments = list(sent_msg.iter_attachments())
+    assert len(attachments) == 1
+    assert attachments[0].get_filename() == "Custom_Offer_Lokesh.docx"
+    assert attachments[0].get_content_type() == docx_mime
+    assert attachments[0].get_payload(decode=True) == custom_docx
+
+    with TestingSession() as s:
+        doc = s.get(EmployeeDocument, body["documentId"])
+        assert doc is not None
+        assert doc.name == "Custom_Offer_Lokesh.docx"
+        assert f"data:{docx_mime};base64,{custom_b64}" in doc.meta_json

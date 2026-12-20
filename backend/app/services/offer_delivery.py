@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.models.core import (
     Employee,
     EmployeeDocument,
-    NotificationItem,
+    NotificationItem, 
     OnboardingCandidate,
 )
 from app.services.email_delivery import send_smtp_email
@@ -55,11 +55,13 @@ def build_offer_email_content(offer: dict[str, Any]) -> tuple[str, str, str]:
     work_location = str(offer.get("workLocation") or "Hyderabad").strip()
     reporting_time = str(offer.get("reportingTime") or "12:00 pm").strip()
     offer_id = str(offer.get("id") or "OFF-2026-001").strip()
-    candidate_id = str(offer.get("candidateId") or offer_id).strip()
+    candidate_id = str(offer.get("candidateId") or offer.get("onboardingId") or offer_id).strip()
     signatory_name = str(offer.get("signatoryName") or "HR Manager").strip()
     signatory_title = str(offer.get("signatoryTitle") or "TechnoMold IT Solutions PVT LTD").strip()
 
-    onboarding_url = f"https://www.technomold-careers.net/onboarding/upload?id={quote(candidate_id)}"
+    raw_base = str(offer.get("portalBaseUrl") or "").strip().rstrip("/")
+    portal_base = raw_base if raw_base.startswith(("http://", "https://")) else "http://localhost:5174"
+    onboarding_url = f"{portal_base}/onboarding/upload?id={quote(candidate_id)}"
     subject = f"Offer of Employment - {position} ({offer_id}) | TechnoMold IT Solutions PVT LTD"
 
     plain_lines = [
@@ -106,16 +108,34 @@ def build_offer_email_content(offer: dict[str, Any]) -> tuple[str, str, str]:
     return subject, plain_body, html_body
 
 
+def _resolve_offer_attachment_type(filename: str, explicit_mime: str | None = None) -> tuple[str, str, str]:
+    """Return (mime_type, maintype, subtype) for a PDF or Word offer attachment."""
+    lower = filename.lower()
+    if explicit_mime and "/" in explicit_mime and not explicit_mime.lower().startswith("application/octet-stream"):
+        mime = explicit_mime.strip()
+        main, sub = mime.split("/", 1)
+        return mime, main, sub
+    if lower.endswith(".docx"):
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        return mime, "application", "vnd.openxmlformats-officedocument.wordprocessingml.document"
+    if lower.endswith(".doc"):
+        mime = "application/msword"
+        return mime, "application", "msword"
+    return "application/pdf", "application", "pdf"
+
+
 def send_offer_email(
     *,
     to_email: str,
     offer: dict[str, Any],
     pdf_bytes: bytes | None,
     pdf_filename: str,
+    pdf_mime_type: str | None = None,
 ) -> dict[str, Any]:
-    """Send offer letter PDF via SMTP if configured; otherwise return fallback metadata."""
+    """Send offer letter PDF/document via SMTP if configured; otherwise return fallback metadata."""
     subject, plain_body, html_body = build_offer_email_content(offer)
-    attachments = [(pdf_bytes, "application", "pdf", pdf_filename)] if pdf_bytes else None
+    _, maintype, subtype = _resolve_offer_attachment_type(pdf_filename, pdf_mime_type)
+    attachments = [(pdf_bytes, maintype, subtype, pdf_filename)] if pdf_bytes else None
     result = send_smtp_email(
         to_email=to_email,
         subject=subject,
@@ -162,6 +182,7 @@ def release_offer_to_employee_and_mail(
     send_email: bool = True,
     pdf_base64: str | None = None,
     pdf_filename: str | None = None,
+    pdf_mime_type: str | None = None,
 ) -> dict[str, Any]:
     """Persist offer release, sync changed employee info, store document/notification, and email PDF."""
     clean_email = str(offer.get("email") or "").strip().lower()
@@ -181,8 +202,9 @@ def release_offer_to_employee_and_mail(
         (pdf_filename or "").strip()
         or f"Offer_Letter_{candidate_name.replace(' ', '_')}_{offer_id}.pdf"
     )
-    if not safe_filename.lower().endswith(".pdf"):
+    if not safe_filename.lower().endswith((".pdf", ".doc", ".docx")):
         safe_filename += ".pdf"
+    resolved_mime, _, _ = _resolve_offer_attachment_type(safe_filename, pdf_mime_type)
 
     emp = find_target_employee(
         db,
@@ -227,7 +249,7 @@ def release_offer_to_employee_and_mail(
             employee_updated = True
 
         pdf_data_url = (
-            f"data:application/pdf;base64,{base64.b64encode(pdf_bytes).decode('ascii')}"
+            f"data:{resolved_mime};base64,{base64.b64encode(pdf_bytes).decode('ascii')}"
             if pdf_bytes
             else None
         )
@@ -321,15 +343,26 @@ def release_offer_to_employee_and_mail(
 
     db.commit()
 
+    offer_snapshot_for_mail = {
+        **offer_snapshot,
+        "onboardingId": onboarding_row.id,
+    }
+    _, _, _ = None, None, None
+    lookup_key = str(offer.get("candidateId") or onboarding_row.id or offer_id).strip()
+    raw_base = str(offer.get("portalBaseUrl") or "").strip().rstrip("/")
+    portal_base = raw_base if raw_base.startswith(("http://", "https://")) else "http://localhost:5174"
+    onboarding_url = f"{portal_base}/onboarding/upload?id={quote(lookup_key)}"
+
     if send_email:
         email_result = send_offer_email(
             to_email=clean_email,
-            offer=offer_snapshot,
+            offer=offer_snapshot_for_mail,
             pdf_bytes=pdf_bytes,
             pdf_filename=safe_filename,
+            pdf_mime_type=resolved_mime,
         )
     else:
-        subject, plain_body, _ = build_offer_email_content(offer_snapshot)
+        subject, plain_body, _ = build_offer_email_content(offer_snapshot_for_mail)
         email_result = {
             "emailStatus": "skipped",
             "emailSent": False,
@@ -346,5 +379,6 @@ def release_offer_to_employee_and_mail(
         "documentId": document_id,
         "notificationId": notification_id,
         "onboardingId": onboarding_row.id,
+        "onboardingUrl": onboarding_url,
         **email_result,
     }

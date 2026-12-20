@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAttendance } from '../context/AttendanceContext.jsx';
 import { AttendanceTabs } from '../components/attendance/AttendanceTabs.jsx';
 import { TodayAttendanceCard } from '../components/attendance/TodayAttendanceCard.jsx';
@@ -8,6 +8,7 @@ import { AttendanceHistoryTable } from '../components/attendance/AttendanceHisto
 import { RegularizationModal } from '../components/attendance/RegularizationModal.jsx';
 import { MyRegularizationRequests } from '../components/attendance/MyRegularizationRequests.jsx';
 import { TeamDepartmentsPage } from '../components/attendance/TeamDepartmentsPage.jsx';
+import { DepartmentAttendancePage } from '../components/attendance/DepartmentAttendancePage.jsx';
 import {
   getMyAttendance,
   getKolkataDateKey,
@@ -17,25 +18,10 @@ import {
 import { formatDisplayDate } from '../services/attendanceLog.js';
 import { Icon } from '../components/Icon.jsx';
 
-// Lazy load Level 2 Department Attendance Page for optimal performance
-const DepartmentAttendancePage = lazy(() =>
-  import('../components/attendance/DepartmentAttendancePage.jsx')
-);
-
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December"
 ];
-
-// Skeleton loader for Level 2 page
-const DepartmentAttendanceSkeleton = () => (
-  <div className="flex flex-col gap-4 w-full animate-pulse">
-    <div className="h-24 bg-surface2/40 rounded-2xl border border-line" />
-    <div className="h-12 bg-surface2/30 rounded-2xl border border-line" />
-    <div className="h-20 bg-surface2/30 rounded-2xl border border-line" />
-    <div className="h-72 bg-surface2/20 rounded-2xl border border-line" />
-  </div>
-);
 
 export const AttendanceView = ({ currentUser, onTriggerToast }) => {
   const {
@@ -350,17 +336,15 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
           className="flex flex-col gap-3 w-full min-w-0"
         >
           {subRoute.level === 2 && subRoute.departmentId ? (
-            <Suspense fallback={<DepartmentAttendanceSkeleton />}>
-              <DepartmentAttendancePage
-                departmentId={subRoute.departmentId}
-                selectedDate={selectedTeamDate}
-                onDateChange={handleTeamDateChange}
-                onBack={handleBackToDepartments}
-                onNavigateAttendance={handleNavigateAttendance}
-                currentUser={currentUser}
-                onTriggerToast={onTriggerToast}
-              />
-            </Suspense>
+            <DepartmentAttendancePage
+              departmentId={subRoute.departmentId}
+              selectedDate={selectedTeamDate}
+              onDateChange={handleTeamDateChange}
+              onBack={handleBackToDepartments}
+              onNavigateAttendance={handleNavigateAttendance}
+              currentUser={currentUser}
+              onTriggerToast={onTriggerToast}
+            />
           ) : (
             <TeamDepartmentsPage
               selectedDate={selectedTeamDate}

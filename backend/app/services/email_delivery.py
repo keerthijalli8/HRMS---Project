@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import logging
+import os
 import re
 import smtplib
 import ssl
@@ -96,6 +97,12 @@ def _authenticate_and_send(
     server.send_message(msg)
 
 
+_DEFAULT_SMTP_TIMEOUT_SECONDS = max(
+    3,
+    min(15, int(os.getenv("SMTP_TIMEOUT_SECONDS", "6") or "6")),
+)
+
+
 def _send_via_port(
     *,
     host: str,
@@ -105,13 +112,14 @@ def _send_via_port(
     password: str,
     msg: EmailMessage,
     ssl_context: ssl.SSLContext,
+    timeout: int = _DEFAULT_SMTP_TIMEOUT_SECONDS,
 ) -> None:
     if port == 465:
-        with smtplib.SMTP_SSL(host, port, timeout=15, context=ssl_context) as server:
+        with smtplib.SMTP_SSL(host, port, timeout=timeout, context=ssl_context) as server:
             _authenticate_and_send(server, user, password, msg)
         return
 
-    with smtplib.SMTP(host, port, timeout=15) as server:
+    with smtplib.SMTP(host, port, timeout=timeout) as server:
         server.ehlo()
         if use_tls:
             try:
@@ -135,6 +143,11 @@ def _format_smtp_error(exc: Exception, host: str) -> str:
         return (
             f"SMTP connection closed ({exc}). Verify SMTP_HOST/SMTP_PORT/SMTP_PASSWORD in backend/.env "
             "(for Gmail, use a 16-character App Password)."
+        )
+    if isinstance(exc, TimeoutError):
+        return (
+            f"SMTP connection to {host or 'mail server'} timed out. "
+            "Check network/firewall access to SMTP ports 587/465 or use 'Send via Mail App'."
         )
     return str(exc)
 

@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import bind_tenant_context, get_db
 from app.models.core import (
     Department,
     Employee,
@@ -503,6 +503,10 @@ def authenticate(
             status.HTTP_401_UNAUTHORIZED,
             "Employee identity is missing from the session.",
         )
+
+    token_user_id = decoded.get("userId")
+    if isinstance(token_user_id, str) and token_user_id.strip() and hasattr(db, "info"):
+        bind_tenant_context(db, token_user_id.strip())
 
     employee_id = employee_id.strip()
     emp = db.get(Employee, employee_id)

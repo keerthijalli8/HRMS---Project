@@ -94,6 +94,9 @@ class ApplicantCreate(BaseModel):
     roleTitle: str | None = None
     rating: str | None = None
     expectedCtc: str | None = None
+    experience: str | None = None
+    address: str | None = None
+    references: str | None = None
     stage: str = "Applied"
     notes: str | None = None
 
@@ -141,6 +144,9 @@ class PublicApplicationCreate(BaseModel):
     email: str = Field(..., min_length=3)
     phone: str | None = None
     expectedCtc: str | None = None
+    experience: str | None = None
+    address: str | None = None
+    references: str | None = None
     resumeUrl: str | None = None
     resumeFileName: str | None = None
     resumeMimeType: str | None = None
@@ -281,6 +287,9 @@ def _serialize_applicant(a: JobApplicant) -> dict[str, Any]:
         "phone": a.phone,
         "rating": a.rating or "4.5/5",
         "expectedCtc": a.expected_ctc or "",
+        "experience": getattr(a, "experience", None) or "",
+        "address": getattr(a, "address", None) or "",
+        "references": getattr(a, "references_info", None) or "",
         "resumeUrl": a.resume_url or "",
         "resumeFileName": a.resume_file_name or "",
         "hasResume": bool(a.resume_data_base64),
@@ -446,6 +455,9 @@ def create_applicant(
         role_title=payload.roleTitle or job.title,
         rating=payload.rating or "4.5/5",
         expected_ctc=payload.expectedCtc or "",
+        experience=payload.experience.strip() if payload.experience else None,
+        address=payload.address.strip() if payload.address else None,
+        references_info=payload.references.strip() if payload.references else None,
         stage=payload.stage.strip() or "Applied",
         notes=payload.notes,
     )
@@ -873,11 +885,17 @@ def submit_public_career_application(
 
     resume_url = payload.resumeUrl.strip() if payload.resumeUrl and payload.resumeUrl.strip() else None
     cover_text = payload.coverLetterText.strip() if payload.coverLetterText and payload.coverLetterText.strip() else None
+    exp_text = payload.experience.strip() if payload.experience and payload.experience.strip() else None
+    addr_text = payload.address.strip() if payload.address and payload.address.strip() else None
+    ref_text = payload.references.strip() if payload.references and payload.references.strip() else None
     extra_notes = payload.notes.strip() if payload.notes and payload.notes.strip() else None
 
     combined_notes = "\n".join(
         part
         for part in [
+            f"Experience: {exp_text}" if exp_text else "",
+            f"Address: {addr_text}" if addr_text else "",
+            f"References: {ref_text}" if ref_text else "",
             f"Resume File: {resume_file_name}" if resume_file_name else "",
             f"Resume/Portfolio: {resume_url}" if resume_url else "",
             f"Cover Letter File: {cover_file_name}" if cover_file_name else "",
@@ -896,6 +914,9 @@ def submit_public_career_application(
         role_title=job.title,
         rating="New",
         expected_ctc=payload.expectedCtc.strip() if payload.expectedCtc else "",
+        experience=exp_text,
+        address=addr_text,
+        references_info=ref_text,
         resume_url=resume_url,
         resume_file_name=resume_file_name,
         resume_mime_type=resume_mime_type,

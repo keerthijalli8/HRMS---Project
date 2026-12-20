@@ -72,11 +72,11 @@ export function Documents() {
   };
 
   const handleDownload = (doc) => {
-    const pdfDataUrl = doc?.meta?.pdfDataUrl;
-    if (typeof pdfDataUrl === 'string' && pdfDataUrl.startsWith('data:')) {
+    const fileDataUrl = doc?.meta?.pdfDataUrl || doc?.meta?.fileDataUrl;
+    if (typeof fileDataUrl === 'string' && fileDataUrl.startsWith('data:')) {
       const a = document.createElement('a');
-      a.href = pdfDataUrl;
-      a.download = doc.name?.toLowerCase().endsWith('.pdf') ? doc.name : `${doc.name || 'Offer_Letter'}.pdf`;
+      a.href = fileDataUrl;
+      a.download = doc.fileName || doc.name || 'document';
       a.click();
       showToast(`Downloaded ${doc.name}`);
       return;
@@ -265,23 +265,38 @@ export function Documents() {
             </div>
 
             {/* Document Preview Frame */}
-            {previewDoc?.meta?.pdfDataUrl ? (
-              <iframe
-                title={`Preview ${previewDoc.name}`}
-                src={previewDoc.meta.pdfDataUrl}
-                className="w-full h-[62vh] rounded-tpl border border-line bg-white"
-              />
-            ) : (
-              <div className="p-8 rounded-tpl bg-surface2/20 border border-dashed border-line text-center space-y-3">
-                <FileText className="w-12 h-12 text-accent mx-auto" strokeWidth={1.5} />
-                <div className="space-y-1">
-                  <h4 className="font-semibold text-ink text-sm">{previewDoc.name}</h4>
-                  <p className="text-muted text-[11px]">
-                    Encrypted binary preview rendered in sandbox memory.
-                  </p>
+            {(() => {
+              const rawUrl = previewDoc?.meta?.pdfDataUrl || previewDoc?.meta?.fileDataUrl;
+              const isImg =
+                (typeof rawUrl === 'string' && rawUrl.startsWith('data:image/')) ||
+                /\.(jpg|jpeg|png|webp)$/i.test(previewDoc?.fileName || previewDoc?.name || '');
+              if (typeof rawUrl === 'string' && rawUrl.startsWith('data:')) {
+                return isImg ? (
+                  <img
+                    src={rawUrl}
+                    alt={`Preview ${previewDoc.name}`}
+                    className="max-h-[62vh] w-auto object-contain rounded-tpl border border-line mx-auto bg-white"
+                  />
+                ) : (
+                  <iframe
+                    title={`Preview ${previewDoc.name}`}
+                    src={rawUrl}
+                    className="w-full h-[62vh] rounded-tpl border border-line bg-white"
+                  />
+                );
+              }
+              return (
+                <div className="p-8 rounded-tpl bg-surface2/20 border border-dashed border-line text-center space-y-3">
+                  <FileText className="w-12 h-12 text-accent mx-auto" strokeWidth={1.5} />
+                  <div className="space-y-1">
+                    <h4 className="font-semibold text-ink text-sm">{previewDoc.name}</h4>
+                    <p className="text-muted text-[11px]">
+                      No preview binary attached to this older record. Re-upload the file to view it inline.
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             <div className="p-3 rounded-tpl bg-surface2/20 border border-line text-[11px] text-muted">
               Security Notice: This document access has been logged with timestamp and device fingerprint.

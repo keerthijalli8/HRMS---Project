@@ -10,6 +10,7 @@ import { Layout } from './modules/auth/components/layout/Layout.jsx';
 
 import { Login } from './modules/auth/pages/Login.jsx';
 import { Careers } from './pages/Careers.jsx';
+import { CandidateUploadPortal } from './modules/hr/pages/CandidateUploadPortal.jsx';
 import { FaceEnrollment } from './modules/auth/pages/FaceEnrollment.jsx';
 import { AdminDashboard } from './modules/auth/pages/AdminDashboard.jsx';
 import { ManagerModuleRoutes } from './modules/manager/ManagerModuleRoutes.jsx';
@@ -51,6 +52,7 @@ export function App() {
             {/* Public Entry Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/careers" element={<Careers />} />
+            <Route path="/onboarding/upload" element={<CandidateUploadPortal />} />
 
             {/* Protected Face Enrollment Onboarding */}
             <Route
