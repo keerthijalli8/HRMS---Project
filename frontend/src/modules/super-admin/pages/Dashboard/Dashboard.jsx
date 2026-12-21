@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNavigation } from "../../context/NavigationContext.jsx";
@@ -34,14 +35,13 @@ import {
   Zap,
   Plus,
   FileText,
-  LayoutDashboard,
-  List,
   ShieldAlert,
 } from "lucide-react";
 
 import "./Dashboard.css";
 import { apiClient, hasBackendSession } from "../../../../api/index.js";
 import { subscribeLiveSync } from "../../../../services/liveSync.js";
+import { mapBackendSubscription } from "../../utils/subscriptionRecords";
 
 const kpiData = [
   {
@@ -109,25 +109,49 @@ const dashboardSections = [
 ];
 
 const TENANT_ACTIVATION_ACTIVITY_KEY = "superAdminTenantActivationActivity";
-const LEGACY_TENANT_ACTIVATION_ACTIVITY_KEY = "hrms.superadmin.activation.history.v1";
+const LEGACY_TENANT_ACTIVATION_ACTIVITY_KEY =
+  "hrms.superadmin.activation.history.v1";
+
+const normalizeOrganizationStatus = (value) => {
+  const normalized = String(value || "").trim().toUpperCase();
+
+  if (normalized === "ACTIVE") return "Active";
+  if (normalized === "INACTIVE") return "Inactive";
+  if (normalized === "PENDING") return "Pending";
+  if (normalized === "SUSPENDED") return "Suspended";
+  if (normalized === "REJECTED") return "Rejected";
+
+  return String(value || "").trim() || "Unknown";
+};
 
 function readDashboardActivationHistory() {
   try {
     const stored =
       localStorage.getItem(TENANT_ACTIVATION_ACTIVITY_KEY) ||
       localStorage.getItem(LEGACY_TENANT_ACTIVATION_ACTIVITY_KEY);
+
     if (!stored) return { records: [], error: "" };
 
     const records = JSON.parse(stored);
+
     if (!Array.isArray(records)) {
-      throw new TypeError("Tenant activation history must be stored as an array.");
+      throw new TypeError(
+        "Tenant activation history must be stored as an array."
+      );
     }
+
     return {
-      records: records.filter((record) => record && typeof record === "object"),
+      records: records.filter(
+        (record) => record && typeof record === "object"
+      ),
       error: "",
     };
   } catch (error) {
-    console.error("Unable to load tenant activity for the dashboard.", error);
+    console.error(
+      "Unable to load tenant activity for the dashboard.",
+      error
+    );
+
     return {
       records: [],
       error: "Tenant activity could not be loaded from browser storage.",
@@ -156,16 +180,25 @@ function SectionHeading({ title, subtitle, action, onAction }) {
 function KpiCard({ item }) {
   const navigate = useNavigate();
   const Icon = item.icon;
-  const TrendIcon = item.trend === "up" ? TrendingUp : TrendingDown;
+  const TrendIcon =
+    item.trend === "up" ? TrendingUp : TrendingDown;
+
   const getDestination = () => {
     const params = new URLSearchParams();
+
     if (item.filter === "all") {
       params.set("status", "all");
-      return `${item.path}${params.toString() ? `?${params}` : ""}`;
+      return `${item.path}${
+        params.toString() ? `?${params}` : ""
+      }`;
     }
+
     if (item.path === "/super-admin/billing") {
       params.set("status", item.filter);
-      if (item.filter === "paid") params.set("kpi", "paid");
+
+      if (item.filter === "paid") {
+        params.set("kpi", "paid");
+      }
     } else if (item.path === "/super-admin/subscriptions") {
       params.set("status", item.filter);
     } else if (item.path === "/super-admin/tenants") {
@@ -173,6 +206,7 @@ function KpiCard({ item }) {
     } else {
       params.set("status", item.filter);
     }
+
     return `${item.path}?${params}`;
   };
 
@@ -181,22 +215,20 @@ function KpiCard({ item }) {
       type="button"
       className="dash-kpi-card sa-main-kpi-card"
       onClick={() =>
-        navigate(
-          getDestination(),
-          {
-            state: {
-              returnTo: "/super-admin/dashboard",
-              returnLabel: `Dashboard – ${item.title}`,
-              source: "Super Admin Dashboard",
-              destination: item.path,
-              filter: item.filter,
-            },
-          }
-        )
+        navigate(getDestination(), {
+          state: {
+            returnTo: "/super-admin/dashboard",
+            returnLabel: `Dashboard – ${item.title}`,
+            source: "Super Admin Dashboard",
+            destination: item.path,
+            filter: item.filter,
+          },
+        })
       }
     >
       <div className="kpi-card-heading">
         <div className="kpi-title">{item.title}</div>
+
         <div className={`kpi-icon ${item.color}`}>
           <Icon size={19} />
         </div>
@@ -205,7 +237,11 @@ function KpiCard({ item }) {
       <div className="kpi-value">{item.value}</div>
 
       <div className="kpi-bottom">
-        <span className={`kpi-change ${item.change ? item.trend : "neutral"}`}>
+        <span
+          className={`kpi-change ${
+            item.change ? item.trend : "neutral"
+          }`}
+        >
           {item.change ? <TrendIcon size={13} /> : null}
           {item.change || "—"}
         </span>
@@ -224,7 +260,10 @@ export default function Dashboard() {
 
   const [activeSection, setActiveSection] = useState(() => {
     try {
-      return sessionStorage.getItem("superAdminDashboardSection") || "overview";
+      return (
+        sessionStorage.getItem("superAdminDashboardSection") ||
+        "overview"
+      );
     } catch {
       return "overview";
     }
@@ -232,7 +271,10 @@ export default function Dashboard() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem("superAdminDashboardSection", activeSection);
+      sessionStorage.setItem(
+        "superAdminDashboardSection",
+        activeSection
+      );
     } catch {
       // Session state remains available for the current dashboard page.
     }
@@ -240,43 +282,99 @@ export default function Dashboard() {
 
   const [initialSubscriptionState] = useState(() => {
     try {
-      return { records: readSubscriptionRecords(), error: "" };
+      return {
+        records: readSubscriptionRecords(),
+        error: "",
+      };
     } catch (error) {
-      console.error("Unable to load subscription records for the dashboard.", error);
-      return { records: [], error: "Subscription counts could not be loaded from browser storage." };
+      console.error(
+        "Unable to load subscription records for the dashboard.",
+        error
+      );
+
+      return {
+        records: [],
+        error:
+          "Subscription counts could not be loaded from browser storage.",
+      };
     }
   });
-  const [subscriptionRecords, setSubscriptionRecords] = useState(initialSubscriptionState.records);
-  const [subscriptionStorageError, setSubscriptionStorageError] = useState(initialSubscriptionState.error);
-  const [tenantRecords, setTenantRecords] = useState(() => readTenantRecords());
-  const [initialActivationHistory] = useState(readDashboardActivationHistory);
-  const [activationHistory, setActivationHistory] = useState(initialActivationHistory.records);
-  const [activationHistoryError, setActivationHistoryError] = useState(initialActivationHistory.error);
+
+  const [subscriptionRecords, setSubscriptionRecords] = useState(
+    initialSubscriptionState.records
+  );
+
+  const [subscriptionStorageError, setSubscriptionStorageError] =
+    useState(initialSubscriptionState.error);
+
+  const [tenantRecords, setTenantRecords] = useState(() =>
+    readTenantRecords()
+  );
+
+  const [initialActivationHistory] = useState(
+    readDashboardActivationHistory
+  );
+
+  const [activationHistory, setActivationHistory] = useState(
+    initialActivationHistory.records
+  );
+
+  const [activationHistoryError, setActivationHistoryError] =
+    useState(initialActivationHistory.error);
 
   useEffect(() => {
     let active = true;
+
     const syncRemote = () => {
       if (!hasBackendSession()) return Promise.resolve();
-      return apiClient.get("/v1/tenants").catch(() => null).then((tenRes) => {
+
+      return Promise.all([
+        apiClient.get("/v1/tenants").catch(() => null),
+        apiClient
+          .get("/v1/platform/organization-subscriptions")
+          .catch(() => null),
+      ]).then(([tenRes, subRes]) => {
         if (!active) return;
+
         if (Array.isArray(tenRes?.data)) {
-          setTenantRecords(tenRes.data.map((t) => ({
-            id: t.id,
-            name: t.name,
-            plan: t.planName,
-            status: t.status,
-            employeesCount: t.employeesCount,
-            domain: t.domain,
-          })));
+          setTenantRecords(
+            tenRes.data.map((t) => ({
+              id: t.id,
+              name: t.name,
+              plan: t.planName,
+              status: normalizeOrganizationStatus(
+                t.organization?.status || t.status
+              ),
+              employeesCount: t.employeesCount,
+              domain: t.domain,
+            }))
+          );
+        }
+
+        if (Array.isArray(subRes?.data)) {
+          setSubscriptionRecords(
+            subRes.data.map(mapBackendSubscription)
+          );
+
+          setSubscriptionStorageError("");
         }
       });
     };
 
     syncRemote();
+
     const unsub = subscribeLiveSync(
-      ["tenants", "organization", "platform", "billing", "audit", "state"],
+      [
+        "tenants",
+        "organization",
+        "platform",
+        "billing",
+        "audit",
+        "state",
+      ],
       syncRemote
     );
+
     return () => {
       active = false;
       unsub();
@@ -286,26 +384,48 @@ export default function Dashboard() {
   useEffect(() => {
     const refreshSubscriptions = () => {
       try {
+        if (hasBackendSession()) return;
+
         setSubscriptionRecords(readSubscriptionRecords());
         setSubscriptionStorageError("");
       } catch (error) {
-        console.error("Unable to refresh dashboard subscription records.", error);
+        console.error(
+          "Unable to refresh dashboard subscription records.",
+          error
+        );
+
         setSubscriptionRecords([]);
-        setSubscriptionStorageError("Subscription counts could not be loaded from browser storage.");
+
+        setSubscriptionStorageError(
+          "Subscription counts could not be loaded from browser storage."
+        );
       }
     };
-    const refreshTenants = () => setTenantRecords(readTenantRecords());
+
+    const refreshTenants = () => {
+      if (hasBackendSession()) return;
+      setTenantRecords(readTenantRecords());
+    };
+
     const refreshActivationHistory = () => {
       const result = readDashboardActivationHistory();
+
       setActivationHistory(result.records);
       setActivationHistoryError(result.error);
     };
+
     const refreshSubscriptionStorage = (event) => {
-      if (event.key === SUBSCRIPTION_STORAGE_KEY) refreshSubscriptions();
+      if (event.key === SUBSCRIPTION_STORAGE_KEY) {
+        refreshSubscriptions();
+      }
     };
+
     const refreshTenantStorage = (event) => {
-      if (event.key === TENANT_STORAGE_KEY) refreshTenants();
+      if (event.key === TENANT_STORAGE_KEY) {
+        refreshTenants();
+      }
     };
+
     const refreshActivationStorage = (event) => {
       if (
         event.key === TENANT_ACTIVATION_ACTIVITY_KEY ||
@@ -314,25 +434,66 @@ export default function Dashboard() {
         refreshActivationHistory();
       }
     };
+
     const refreshLocalOnHydration = () => {
       refreshSubscriptions();
       refreshTenants();
       refreshActivationHistory();
     };
 
-    window.addEventListener("hrms:state-hydrated", refreshLocalOnHydration);
-    window.addEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-    window.addEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
-    window.addEventListener("storage", refreshSubscriptionStorage);
+    window.addEventListener(
+      "hrms:state-hydrated",
+      refreshLocalOnHydration
+    );
+
+    window.addEventListener(
+      SUBSCRIPTION_RECORDS_UPDATED_EVENT,
+      refreshSubscriptions
+    );
+
+    window.addEventListener(
+      TENANT_RECORDS_UPDATED_EVENT,
+      refreshTenants
+    );
+
+    window.addEventListener(
+      "storage",
+      refreshSubscriptionStorage
+    );
+
     window.addEventListener("storage", refreshTenantStorage);
     window.addEventListener("storage", refreshActivationStorage);
+
     return () => {
-      window.removeEventListener("hrms:state-hydrated", refreshLocalOnHydration);
-      window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);
-      window.removeEventListener(TENANT_RECORDS_UPDATED_EVENT, refreshTenants);
-      window.removeEventListener("storage", refreshSubscriptionStorage);
-      window.removeEventListener("storage", refreshTenantStorage);
-      window.removeEventListener("storage", refreshActivationStorage);
+      window.removeEventListener(
+        "hrms:state-hydrated",
+        refreshLocalOnHydration
+      );
+
+      window.removeEventListener(
+        SUBSCRIPTION_RECORDS_UPDATED_EVENT,
+        refreshSubscriptions
+      );
+
+      window.removeEventListener(
+        TENANT_RECORDS_UPDATED_EVENT,
+        refreshTenants
+      );
+
+      window.removeEventListener(
+        "storage",
+        refreshSubscriptionStorage
+      );
+
+      window.removeEventListener(
+        "storage",
+        refreshTenantStorage
+      );
+
+      window.removeEventListener(
+        "storage",
+        refreshActivationStorage
+      );
     };
   }, []);
 
@@ -341,52 +502,115 @@ export default function Dashboard() {
     pendingPaymentCount,
     monthlyRevenue,
   } = getDashboardSubscriptionMetrics(subscriptionRecords);
-  const planDistribution = getDashboardPlanDistribution(subscriptionRecords, tenantRecords);
+
+  const planDistribution = getDashboardPlanDistribution(
+    subscriptionRecords,
+    tenantRecords
+  );
+
   const subscriptionStatuses = [
-    { name: "Active", color: "status-active", filter: "active" },
-    { name: "Pending", color: "status-trial", filter: "pending" },
-    { name: "Expired", color: "status-expired", filter: "expired" },
-    { name: "Suspended", color: "status-suspended", filter: "suspended" },
-    { name: "Cancelled", color: "status-expired", filter: "cancelled" },
+    {
+      name: "Active",
+      color: "status-active",
+      filter: "active",
+    },
+    {
+      name: "Pending",
+      color: "status-trial",
+      filter: "pending",
+    },
+    {
+      name: "Expired",
+      color: "status-expired",
+      filter: "expired",
+    },
+    {
+      name: "Suspended",
+      color: "status-suspended",
+      filter: "suspended",
+    },
+    {
+      name: "Cancelled",
+      color: "status-expired",
+      filter: "cancelled",
+    },
   ].map((status) => ({
     ...status,
-    count: subscriptionRecords.filter((record) => record.status === status.name).length,
+    count: subscriptionRecords.filter(
+      (record) => record.status === status.name
+    ).length,
   }));
-  const planPalette = ["starter", "professional", "enterprise"];
-  const subscriptionPlans = planDistribution.plans.map((plan, index) => {
-    const colorName = ["starter", "professional", "enterprise"].includes(plan.name.toLowerCase())
-      ? plan.name.toLowerCase()
-      : planPalette[index % planPalette.length];
-    return {
-      ...plan,
-      color: colorName,
-      percentage: planDistribution.organizationCount
-        ? Math.round((plan.organizations / planDistribution.organizationCount) * 100)
-        : 0,
-    };
-  });
+
+  const planPalette = [
+    "starter",
+    "professional",
+    "enterprise",
+  ];
+
+  const subscriptionPlans = planDistribution.plans.map(
+    (plan, index) => {
+      const colorName = [
+        "starter",
+        "professional",
+        "enterprise",
+      ].includes(plan.name.toLowerCase())
+        ? plan.name.toLowerCase()
+        : planPalette[index % planPalette.length];
+
+      return {
+        ...plan,
+        color: colorName,
+        percentage: planDistribution.organizationCount
+          ? Math.round(
+              (plan.organizations /
+                planDistribution.organizationCount) *
+                100
+            )
+          : 0,
+      };
+    }
+  );
+
   const activityRecords = getDashboardRecentActivities(
     tenantRecords,
     subscriptionRecords,
     activationHistory
   );
+
   const activities = activityRecords.slice(0, 5);
-  const dashboardDataError = [subscriptionStorageError, activationHistoryError]
+
+  const dashboardDataError = [
+    subscriptionStorageError,
+    activationHistoryError,
+  ]
     .filter(Boolean)
     .join(" ");
+
   const dashboardKpiData = kpiData.map((item) => {
     if (item.title === "Total Tenants") {
-      return { ...item, value: tenantRecords.length.toLocaleString("en-IN") };
+      return {
+        ...item,
+        value: tenantRecords.length.toLocaleString("en-IN"),
+      };
     }
+
     if (item.title === "Active Organizations") {
       return {
         ...item,
-        value: tenantRecords.filter((tenant) => tenant.status === "Active").length.toLocaleString("en-IN"),
+        value: tenantRecords
+          .filter((tenant) => tenant.status === "Active")
+          .length.toLocaleString("en-IN"),
       };
     }
+
     if (item.title === "Active Subscriptions") {
-      return { ...item, value: activeSubscriptionCount.toLocaleString("en-IN") };
+      return {
+        ...item,
+        value:
+          activeSubscriptionCount.toLocaleString("en-IN"),
+      };
     }
+
     if (item.title === "Monthly Revenue") {
       return {
         ...item,
@@ -397,17 +621,26 @@ export default function Dashboard() {
         }).format(monthlyRevenue),
       };
     }
+
     if (item.title === "Pending Payments") {
-      return { ...item, value: pendingPaymentCount.toLocaleString("en-IN") };
+      return {
+        ...item,
+        value:
+          pendingPaymentCount.toLocaleString("en-IN"),
+      };
     }
+
     return item;
   });
 
   const authFirstName = authUser?.name
     ? authUser.name.trim().split(/\s+/)[0]
     : "";
+
   const firstName =
-    authFirstName || localStorage.getItem("superAdminFirstName") || "Admin";
+    authFirstName ||
+    localStorage.getItem("superAdminFirstName") ||
+    "Admin";
 
   const hour = new Date().getHours();
 
@@ -415,15 +648,15 @@ export default function Dashboard() {
     hour < 12
       ? "Good morning"
       : hour < 17
-      ? "Good afternoon"
-      : "Good evening";
+        ? "Good afternoon"
+        : "Good evening";
 
   const showSection = (section) =>
-    activeSection === "overview" || activeSection === section;
+    activeSection === "overview" ||
+    activeSection === section;
 
   return (
     <div className="dashboard-page">
-
       {/* DASHBOARD HEADER */}
 
       <div className="dash-welcome">
@@ -436,17 +669,24 @@ export default function Dashboard() {
             Here's what's happening across your HRMS platform today.
           </p>
         </div>
+
         {dashboardDataError && (
-          <p className="dashboard-data-error" role="alert">{dashboardDataError}</p>
+          <p className="dashboard-data-error" role="alert">
+            {dashboardDataError}
+          </p>
         )}
 
         <div className="dash-quick-actions">
-          <button onClick={() => navigate("/super-admin/tenants")}>
+          <button
+            onClick={() => navigate("/super-admin/tenants")}
+          >
             <Plus size={16} />
             Create Tenant
           </button>
 
-          <button onClick={() => navigate("/super-admin/plans")}>
+          <button
+            onClick={() => navigate("/super-admin/plans")}
+          >
             <FileText size={16} />
             Manage Plans
           </button>
@@ -455,7 +695,11 @@ export default function Dashboard() {
 
       {/* DASHBOARD SECTION PILLS */}
 
-      <div className="dash-section-nav" role="tablist" aria-label="Dashboard sections">
+      <div
+        className="dash-section-nav"
+        role="tablist"
+        aria-label="Dashboard sections"
+      >
         {dashboardSections.map((section) => (
           <button
             key={section.id}
@@ -469,12 +713,13 @@ export default function Dashboard() {
             onClick={() => setActiveSection(section.id)}
           >
             <span>{section.label}</span>
+
             <small>
               {section.id === "activities"
                 ? activityRecords.length
                 : section.id === "subscriptions"
-                ? subscriptionRecords.length
-                : section.count}
+                  ? subscriptionRecords.length
+                  : section.count}
             </small>
           </button>
         ))}
@@ -485,7 +730,10 @@ export default function Dashboard() {
       {showSection("overview") && (
         <div className="dash-kpi-grid sa-main-kpi-grid">
           {dashboardKpiData.map((item) => (
-            <KpiCard key={item.title} item={item} />
+            <KpiCard
+              key={item.title}
+              item={item}
+            />
           ))}
         </div>
       )}
@@ -498,7 +746,9 @@ export default function Dashboard() {
             title="Platform Health"
             subtitle="Overview of your platform infrastructure"
             action="View Usage Analytics"
-            onAction={() => navigate("/super-admin/monitoring")}
+            onAction={() =>
+              navigate("/super-admin/monitoring")
+            }
           />
 
           <div className="health-panel">
@@ -516,20 +766,39 @@ export default function Dashboard() {
             <div className="health-grid">
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=services&filter=Operational", { state: {
-                  returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – System Status", source: "Super Admin Dashboard",
-                  destination: "/super-admin/monitoring", submodule: "Service Health", filter: "Operational" } })}
+                onClick={() =>
+                  navigate(
+                    "/super-admin/monitoring?tab=services&filter=Operational",
+                    {
+                      state: {
+                        returnTo: "/super-admin/dashboard",
+                        returnLabel:
+                          "Dashboard – System Status",
+                        source: "Super Admin Dashboard",
+                        destination: "/super-admin/monitoring",
+                        submodule: "Service Health",
+                        filter: "Operational",
+                      },
+                    }
+                  )
+                }
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
-                  event.key === "Enter" && navigate("/super-admin/monitoring?tab=services&filter=Operational")
+                  event.key === "Enter" &&
+                  navigate(
+                    "/super-admin/monitoring?tab=services&filter=Operational"
+                  )
                 }
               >
                 <div className="health-icon mint">
                   <Activity size={20} />
                 </div>
 
-                <span className="health-label">System Status</span>
+                <span className="health-label">
+                  System Status
+                </span>
+
                 <h3>Healthy</h3>
 
                 <span className="health-small positive">
@@ -540,20 +809,39 @@ export default function Dashboard() {
 
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=performance&filter=uptime", { state: {
-                  returnTo: "/super-admin/dashboard", returnLabel: "Dashboard – Server Uptime", source: "Super Admin Dashboard",
-                  destination: "/super-admin/monitoring", submodule: "Performance", filter: "Uptime" } })}
+                onClick={() =>
+                  navigate(
+                    "/super-admin/monitoring?tab=performance&filter=uptime",
+                    {
+                      state: {
+                        returnTo: "/super-admin/dashboard",
+                        returnLabel:
+                          "Dashboard – Server Uptime",
+                        source: "Super Admin Dashboard",
+                        destination: "/super-admin/monitoring",
+                        submodule: "Performance",
+                        filter: "Uptime",
+                      },
+                    }
+                  )
+                }
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
-                  event.key === "Enter" && navigate("/super-admin/monitoring?tab=performance&filter=uptime")
+                  event.key === "Enter" &&
+                  navigate(
+                    "/super-admin/monitoring?tab=performance&filter=uptime"
+                  )
                 }
               >
                 <div className="health-icon violet">
                   <Server size={20} />
                 </div>
 
-                <span className="health-label">Server Uptime</span>
+                <span className="health-label">
+                  Server Uptime
+                </span>
+
                 <h3>99.98%</h3>
 
                 <span className="health-small positive">
@@ -564,20 +852,39 @@ export default function Dashboard() {
 
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=api&filter=response", { state: { returnTo:
-                  "/super-admin/dashboard", returnLabel: "Dashboard – API Response", source: "Super Admin Dashboard", destination:
-                  "/super-admin/monitoring", submodule: "API Monitoring", filter: "Response Time" } })}
+                onClick={() =>
+                  navigate(
+                    "/super-admin/monitoring?tab=api&filter=response",
+                    {
+                      state: {
+                        returnTo: "/super-admin/dashboard",
+                        returnLabel:
+                          "Dashboard – API Response",
+                        source: "Super Admin Dashboard",
+                        destination: "/super-admin/monitoring",
+                        submodule: "API Monitoring",
+                        filter: "Response Time",
+                      },
+                    }
+                  )
+                }
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
-                  event.key === "Enter" && navigate("/super-admin/monitoring?tab=api&filter=response")
+                  event.key === "Enter" &&
+                  navigate(
+                    "/super-admin/monitoring?tab=api&filter=response"
+                  )
                 }
               >
                 <div className="health-icon blue">
                   <Zap size={20} />
                 </div>
 
-                <span className="health-label">API Response</span>
+                <span className="health-label">
+                  API Response
+                </span>
+
                 <h3>142 ms</h3>
 
                 <span className="health-small positive">
@@ -588,20 +895,39 @@ export default function Dashboard() {
 
               <div
                 className="health-card"
-                onClick={() => navigate("/super-admin/monitoring?tab=database&filter=usage", { state: { returnTo:
-                  "/super-admin/dashboard", returnLabel: "Dashboard – Database Usage", source: "Super Admin Dashboard", destination:
-                  "/super-admin/monitoring", submodule: "Database Monitoring", filter: "Database Usage" } })}
+                onClick={() =>
+                  navigate(
+                    "/super-admin/monitoring?tab=database&filter=usage",
+                    {
+                      state: {
+                        returnTo: "/super-admin/dashboard",
+                        returnLabel:
+                          "Dashboard – Database Usage",
+                        source: "Super Admin Dashboard",
+                        destination: "/super-admin/monitoring",
+                        submodule: "Database Monitoring",
+                        filter: "Database Usage",
+                      },
+                    }
+                  )
+                }
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) =>
-                  event.key === "Enter" && navigate("/super-admin/monitoring?tab=database&filter=usage")
+                  event.key === "Enter" &&
+                  navigate(
+                    "/super-admin/monitoring?tab=database&filter=usage"
+                  )
                 }
               >
                 <div className="health-icon orange">
                   <Database size={20} />
                 </div>
 
-                <span className="health-label">Database Usage</span>
+                <span className="health-label">
+                  Database Usage
+                </span>
+
                 <h3>68%</h3>
 
                 <div className="health-progress">
@@ -625,7 +951,9 @@ export default function Dashboard() {
             title="Subscription Overview"
             subtitle="Track subscription distribution and organization status"
             action="View All Subscriptions"
-            onAction={() => navigate("/super-admin/subscriptions")}
+            onAction={() =>
+              navigate("/super-admin/subscriptions")
+            }
           />
 
           <div className="subscription-panel">
@@ -635,7 +963,11 @@ export default function Dashboard() {
                   TOTAL SUBSCRIPTIONS
                 </span>
 
-                <h3>{subscriptionRecords.length.toLocaleString("en-IN")}</h3>
+                <h3>
+                  {subscriptionRecords.length.toLocaleString(
+                    "en-IN"
+                  )}
+                </h3>
 
                 <span className="subscription-growth">
                   <CreditCard size={14} />
@@ -655,13 +987,16 @@ export default function Dashboard() {
                   className="subscription-status"
                   onClick={() =>
                     navigate(
-                      `/super-admin/subscriptions?status=${encodeURIComponent(status.filter)}`,
+                      `/super-admin/subscriptions?status=${encodeURIComponent(
+                        status.filter
+                      )}`,
                       {
                         state: {
                           returnTo: "/super-admin/dashboard",
                           returnLabel: `Dashboard – ${status.name} Subscriptions`,
                           source: "Super Admin Dashboard",
-                          destination: "/super-admin/subscriptions",
+                          destination:
+                            "/super-admin/subscriptions",
                           submodule: "Subscription Status",
                           filter: status.filter,
                         },
@@ -669,9 +1004,13 @@ export default function Dashboard() {
                     )
                   }
                 >
-                  <span className={`status-indicator ${status.color}`} />
+                  <span
+                    className={`status-indicator ${status.color}`}
+                  />
 
-                  <span className="status-name">{status.name}</span>
+                  <span className="status-name">
+                    {status.name}
+                  </span>
 
                   <strong>{status.count}</strong>
 
@@ -697,13 +1036,19 @@ export default function Dashboard() {
                   className="plan-card"
                   onClick={() =>
                     navigate(
-                      `/super-admin/subscriptions?plan=${encodeURIComponent(plan.name)}`
+                      `/super-admin/subscriptions?plan=${encodeURIComponent(
+                        plan.name
+                      )}`
                     )
                   }
                 >
                   <div className="plan-card-top">
-                    <span className={`plan-dot ${plan.color}`} />
+                    <span
+                      className={`plan-dot ${plan.color}`}
+                    />
+
                     <span>{plan.name}</span>
+
                     <ArrowUpRight size={14} />
                   </div>
 
@@ -716,7 +1061,9 @@ export default function Dashboard() {
                   <div className="plan-progress">
                     <span
                       className={plan.color}
-                      style={{ width: `${plan.percentage}%` }}
+                      style={{
+                        width: `${plan.percentage}%`,
+                      }}
                     />
                   </div>
 
@@ -725,6 +1072,7 @@ export default function Dashboard() {
                   </span>
                 </button>
               ))}
+
               {!subscriptionPlans.length && (
                 <p className="dash-empty-state">
                   {subscriptionRecords.length
@@ -745,24 +1093,34 @@ export default function Dashboard() {
             title="Recent Activities"
             subtitle="Latest actions and updates across your platform"
             action="View Audit Logs"
-            onAction={() => navigate("/super-admin/security-audit-logs?tab=all")}
+            onAction={() =>
+              navigate(
+                "/super-admin/security-audit-logs?tab=all"
+              )
+            }
           />
 
           <div className="activity-panel">
             {!activities.length && (
-              <p className="dash-empty-state">No recent activity has been recorded.</p>
+              <p className="dash-empty-state">
+                No recent activity has been recorded.
+              </p>
             )}
+
             {activities.map((activity) => {
-              const Icon = activity.type === "tenant"
-                ? Building2
-                : activity.type === "activation"
-                  ? ShieldAlert
-                  : CreditCard;
-              const activityColor = activity.type === "tenant"
-                ? "mint"
-                : activity.type === "activation"
-                  ? "orange"
-                  : "violet";
+              const Icon =
+                activity.type === "tenant"
+                  ? Building2
+                  : activity.type === "activation"
+                    ? ShieldAlert
+                    : CreditCard;
+
+              const activityColor =
+                activity.type === "tenant"
+                  ? "mint"
+                  : activity.type === "activation"
+                    ? "orange"
+                    : "violet";
 
               return (
                 <button
@@ -770,7 +1128,9 @@ export default function Dashboard() {
                   key={activity.id}
                   onClick={() => navigate(activity.path)}
                 >
-                  <div className={`activity-icon ${activityColor}`}>
+                  <div
+                    className={`activity-icon ${activityColor}`}
+                  >
                     <Icon size={18} />
                   </div>
 
@@ -793,7 +1153,6 @@ export default function Dashboard() {
           </div>
         </section>
       )}
-
     </div>
   );
 }

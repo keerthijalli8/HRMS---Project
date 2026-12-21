@@ -1,3 +1,5 @@
+
+
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -35,6 +37,7 @@ import { notifySaveSuccess } from "../../utils/saveNavigation";
 import "./SubscriptionDetails.css";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { mapBackendSubscription } from "../../utils/subscriptionRecords";
 
 const EXPIRING_DAYS = 7;
 
@@ -154,22 +157,10 @@ export default function SubscriptionDetails() {
     let active = true;
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:")) {
-      apiClient.get("/v1/platform/subscriptions")
+      apiClient.get("/v1/platform/organization-subscriptions")
         .then((response) => {
           if (!active || !Array.isArray(response?.data)) return;
-          setSubscriptions(response.data.map((item) => ({
-            id: item.requestId,
-            company: item.company,
-            plan: item.plan,
-            billing: item.billing,
-            employeeCount: Number(item.employees || 0),
-            amount: Number(item.amount || 0),
-            status: item.status,
-            payment: item.status === "Active" ? "Paid" : item.status,
-            renewalDate: item.renewalDate || "",
-            tenantId: item.licenseTenantId || "",
-            history: [],
-          })));
+          setSubscriptions(response.data.map(mapBackendSubscription));
           setStorageError("");
         })
         .catch((error) => {
@@ -183,6 +174,7 @@ export default function SubscriptionDetails() {
 
     const refreshSubscriptions = () => {
       try {
+        if (token && !token.startsWith("hrms-test-only:")) return;
         setSubscriptions(readSubscriptionRecords());
         setStorageError("");
       } catch (error) {
@@ -651,7 +643,6 @@ export default function SubscriptionDetails() {
           );
         })}
       </div>
-
 
       {/* Subscription register */}
       <section className="subscription-section">

@@ -1,3 +1,4 @@
+
 """Super Admin & Admin subscription plans, licenses, platform modules, and registration endpoints."""
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from app.models.core import (
     PlatformModule,
     SubscriptionPlan,
     SubscriptionRequest,
+    OrganizationSubscription,
     TenantRecord,
 )
 
@@ -541,6 +543,53 @@ def list_subscriptions(
 ):
     rows = db.scalars(select(SubscriptionRequest).order_by(SubscriptionRequest.submitted_at.desc())).all()
     return {"count": len(rows), "data": [_serialize_sub_req(row) for row in rows]}
+
+
+@router.get("/organization-subscriptions")
+def list_organization_subscriptions(
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Read authoritative subscription rows for Super Admin views."""
+    rows = db.scalars(
+        select(OrganizationSubscription).order_by(OrganizationSubscription.created_at.desc())
+    ).all()
+    tenants = {tenant.id: tenant for tenant in db.scalars(select(TenantRecord)).all()}
+    organizations = {org.id: org for org in db.scalars(select(Organization)).all()}
+    data = []
+    for row in rows:
+        tenant_id = row.tenant_id if row.tenant_id in tenants else None
+        if not tenant_id and row.organization_id in organizations:
+            tenant_id = organizations[row.organization_id].tenant_id
+        if not tenant_id:
+            matches = [
+                tenant for tenant in tenants.values()
+                if tenant.name.strip().casefold() == row.company.strip().casefold()
+            ]
+            if len(matches) == 1:
+                tenant_id = matches[0].id
+        data.append({
+            "id": row.id,
+            "subscriptionId": row.id,
+            "organizationId": row.organization_id,
+            "tenantId": tenant_id,
+            "company": row.company,
+            "planId": row.plan_id,
+            "planName": row.plan_name,
+            "billingCycle": row.billing_cycle,
+            "employeeLimit": row.employee_limit,
+            "totalAmount": row.total_amount,
+            "currency": row.currency,
+            "status": row.status,
+            "paymentStatus": row.payment_status,
+            "startDate": row.start_date,
+            "expiryDate": row.expiry_date,
+            "nextRenewalDate": row.next_renewal_date,
+            "licenseId": row.license_id,
+            "createdAt": row.created_at,
+            "updatedAt": row.updated_at,
+        })
+    return {"count": len(data), "data": data}
 
 
 @router.patch("/subscriptions/{subscription_id}")

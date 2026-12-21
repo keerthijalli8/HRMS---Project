@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -55,6 +54,7 @@ import {
   readPlanRecords,
 } from "../../utils/planCatalog";
 import { PLAN_DASHBOARDS } from "../../utils/planModuleInventory";
+import { mapBackendSubscription } from "../../utils/subscriptionRecords";
 
 const ACTIVATION_HISTORY_KEY = "superAdminTenantActivationActivity";
 const LEGACY_ACTIVATION_HISTORY_KEY = "hrms.superadmin.activation.history.v1";
@@ -83,37 +83,50 @@ function readTenants() {
 const normalizeModuleKey = (value) =>
   String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 
-const getTenantSubscriptionStatus = (tenant) =>
-  tenant?.subscriptionStatus || (tenant?.plan ? "Active Subscription" : "Pending Subscription");
-
-const getEffectiveTenantStatus = (tenant, license) => {
-  if (!tenant) return "Unknown";
-  if (tenant.status === "Rejected" || tenant.status === "Suspended" || tenant.status === "Inactive") {
-    return tenant.status;
-  }
-  if (tenant.status === "Pending") return "Pending Activation";
-  return getLicenseStatus(license);
+const normalizeOrganizationStatus = (value) => {
+  const normalized = String(value || "").trim().toUpperCase();
+  if (normalized === "ACTIVE") return "Active";
+  if (normalized === "INACTIVE") return "Inactive";
+  if (normalized === "PENDING") return "Pending";
+  if (normalized === "SUSPENDED") return "Suspended";
+  if (normalized === "REJECTED") return "Rejected";
+  return String(value || "").trim() || "Unknown";
 };
 
-const getTenantSelectedDashboardNames = (tenant) => {
+const getTenantSubscriptionStatus = (tenant, subscription) =>
+  subscription?.status || "No Subscription";
+
+const getEffectiveTenantStatus = (tenant) => normalizeOrganizationStatus(tenant?.status);
+
+const getTenantDashboardState = (tenant, license) => {
+  const dashboardModules = tenant?.dashboardModules && Object.keys(tenant.dashboardModules).length
+    ? tenant.dashboardModules
+    : license?.dashboardModules || {};
   const explicitSelection = Array.isArray(tenant?.purchasedDashboards)
     ? tenant.purchasedDashboards
     : Array.isArray(tenant?.selectedDashboardIds)
       ? tenant.selectedDashboardIds
       : Array.isArray(tenant?.selectedDashboards)
         ? tenant.selectedDashboards
-        : null;
+        : Array.isArray(license?.selectedDashboardIds)
+          ? license.selectedDashboardIds
+          : null;
   const selectedIds = explicitSelection
     ? new Set(explicitSelection.map(normalizeModuleKey))
     : null;
+  return {
+    selectedDashboardIds: selectedIds
+      ? PLAN_DASHBOARDS.filter((dashboard) => selectedIds.has(normalizeModuleKey(dashboard.id)) || selectedIds.has(normalizeModuleKey(dashboard.label))).map((dashboard) => dashboard.id)
+      : PLAN_DASHBOARDS.filter((dashboard) => Array.isArray(dashboardModules?.[dashboard.id]) && dashboardModules[dashboard.id].length > 0).map((dashboard) => dashboard.id),
+    dashboardModules,
+  };
+};
+
+const getTenantSelectedDashboardNames = (tenant, license) => {
+  const state = getTenantDashboardState(tenant, license);
 
   return PLAN_DASHBOARDS
-    .filter((dashboard) => selectedIds
-      ? selectedIds.has(normalizeModuleKey(dashboard.id)) ||
-      selectedIds.has(normalizeModuleKey(dashboard.label))
-      : Array.isArray(tenant?.dashboardModules?.[dashboard.id]) &&
-      tenant.dashboardModules[dashboard.id].length > 0
-    )
+    .filter((dashboard) => state.selectedDashboardIds.includes(dashboard.id))
     .map((dashboard) => dashboard.label);
 };
 
@@ -163,6 +176,7 @@ function isValidPhone(value) {
 
 function mapBackendLicense(license) {
   return {
+    source: "backend",
     id: license.id,
     tenantId: license.tenantId,
     organizationId: license.organizationId,
@@ -171,6 +185,9 @@ function mapBackendLicense(license) {
     plan: license.planName,
     modules: Array.isArray(license.meta?.modules) ? license.meta.modules : [],
     dashboardModules: license.meta?.dashboardModules || {},
+    selectedDashboardIds: Array.isArray(license.meta?.selectedDashboardIds)
+      ? license.meta.selectedDashboardIds
+      : [],
     enabledFeatures: Array.isArray(license.meta?.enabledFeatures)
       ? license.meta.enabledFeatures
       : [],
@@ -180,6 +197,7 @@ function mapBackendLicense(license) {
     tenantCreatedAt: license.tenantCreatedAt || license.tenant_created_at || "",
     startsAt: license.meta?.startsAt || license.issuedAt,
     expiresAt: license.expiresAt,
+    validityMonths: license.validityDays ? Math.max(1, Math.round(Number(license.validityDays) / 30)) : "",
     status: license.status,
     activatedAt: license.meta?.activatedAt || "",
     previousKeys: Array.isArray(license.meta?.previousKeys)
@@ -188,6 +206,18 @@ function mapBackendLicense(license) {
     suspensionReason: license.meta?.suspensionReason || "",
     createdAt: license.createdAt || license.created_at || "",
   };
+}
+
+function associateLicenseWithCanonicalTenant(license, tenants) {
+  if (!license?.tenantId || tenants.some((tenant) => tenant.id === license.tenantId)) {
+    return license;
+  }
+  const matches = tenants.filter((tenant) =>
+    tenant.name?.trim().toLowerCase() === license.company?.trim().toLowerCase()
+  );
+  return matches.length === 1
+    ? { ...license, tenantId: matches[0].id, organizationId: license.organizationId || matches[0].organizationId }
+    : license;
 }
 
 function selectCurrentLicenses(records, tenants = []) {
@@ -402,8 +432,9 @@ export default function TenantManagement() {
         apiClient.get("/v1/tenants"),
         apiClient.get("/v1/platform/licenses").catch(() => null),
         apiClient.get("/v1/branches").catch(() => null),
+        apiClient.get("/v1/platform/organization-subscriptions").catch(() => null),
       ])
-        .then(([tenantRes, licenseRes, branchRes]) => {
+        .then(([tenantRes, licenseRes, branchRes, subscriptionRes]) => {
           const tenantRows = Array.isArray(tenantRes?.data)
             ? tenantRes.data
             : Array.isArray(tenantRes?.data?.data)
@@ -430,7 +461,13 @@ export default function TenantManagement() {
             adminStatus: source.admin?.status || source.theme?.adminStatus || "Active",
             plan: organization.planName || source.planName || "Enterprise",
             users: Number(source.employeesCount || 0),
-            status: source.status || "Active",
+            status: normalizeOrganizationStatus(organization.status || source.status),
+            organizationStatus: organization.status || source.status || "",
+            modules: source.modules && typeof source.modules === "object" ? source.modules : {},
+            dashboardModules: source.modules?.dashboardModules || {},
+            selectedDashboardIds: Array.isArray(source.modules?.selectedDashboardIds)
+              ? source.modules.selectedDashboardIds
+              : [],
             theme: { ...(organization.theme || {}), ...(source.theme || {}) },
             createdAt: createdAt || "",
             date: createdAt
@@ -451,7 +488,10 @@ export default function TenantManagement() {
             setBranchRecords([]);
           }
           if (Array.isArray(licenseRes?.data) && licenseRes.data.length) {
-            setLicenses(selectCurrentLicenses(licenseRes.data.map(mapBackendLicense), mapped));
+            setLicenses(selectCurrentLicenses(
+              licenseRes.data.map(mapBackendLicense).map((license) => associateLicenseWithCanonicalTenant(license, mapped)),
+              mapped
+            ));
           } else {
             setLicenses(
               selectCurrentLicenses(tenantRows
@@ -459,6 +499,9 @@ export default function TenantManagement() {
                 .map((tenant) => mapBackendLicense(tenant.license)), mapped)
             );
           }
+          setSubscriptions(Array.isArray(subscriptionRes?.data)
+            ? subscriptionRes.data.map(mapBackendSubscription)
+            : []);
         })
         .catch(() => { });
     };
@@ -471,6 +514,7 @@ export default function TenantManagement() {
     };
   }, []);
   const [licenses, setLicenses] = useState(() => hasBackendSession() ? [] : readManagedLicenses(readTenants()));
+  const [subscriptions, setSubscriptions] = useState([]);
   const [plans, setPlans] = useState(readPlanRecords);
   const [search, setSearch] = useState(requestedSearch);
   const [statusFilter, setStatusFilter] = useState(() => {
@@ -549,6 +593,12 @@ export default function TenantManagement() {
   }, [searchParams, requestedView]);
   const selectedLicense = selectedTenant
     ? licenses.find((license) => license.tenantId === selectedTenant.id)
+    : null;
+  const selectedSubscription = selectedTenant
+    ? subscriptions.find((subscription) =>
+      subscription.tenantId === selectedTenant.id ||
+      subscription.organizationId === selectedTenant.organizationId
+    )
     : null;
   const licenseDisplayStatus = getLicenseStatus(selectedLicense);
   const selectedActivationIssue = selectedLicense && selectedTenant
@@ -1021,14 +1071,14 @@ export default function TenantManagement() {
       phone: tenant.phone || "",
       location: tenant.location || "",
       address: tenant.address || "",
-      status: tenant.status || "Active",
+      status: normalizeOrganizationStatus(tenant.organizationStatus || tenant.status),
       createdAt: tenant.date || "",
       adminName: tenant.contact || "",
       adminEmail: tenant.email || "",
       adminPhone: tenant.phone || "",
       adminDesignation: tenant.adminDesignation || "Tenant Admin",
       adminStatus: tenant.adminStatus || "Active",
-      validityMonths: "",
+      validityMonths: license?.validityMonths || "",
       licenseStartDate: license?.startsAt || license?.issueDate || "",
       licenseExpiryDate: license?.expiresAt || "",
       licenseKey: license?.key || "",
@@ -1049,10 +1099,6 @@ export default function TenantManagement() {
     setIsSavingCompany(true);
     const requiredFields = [
       ["name", "company name"],
-      ["contact", "contact person"],
-      ["email", "contact email"],
-      ["phone", "phone number"],
-      ["location", "company location"],
       ["adminName", "admin name"],
       ["adminEmail", "admin email"],
     ];
@@ -1065,12 +1111,7 @@ export default function TenantManagement() {
       setIsSavingCompany(false);
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(companyEditForm.email).trim())) {
-      setCompanyEditError("Enter a valid contact email address.");
-      setIsSavingCompany(false);
-      return;
-    }
-    if (!isValidPhone(companyEditForm.phone)) {
+    if (companyEditForm.phone && !isValidPhone(companyEditForm.phone)) {
       setCompanyEditError("Enter a valid contact phone number.");
       setIsSavingCompany(false);
       return;
@@ -1085,7 +1126,7 @@ export default function TenantManagement() {
       setIsSavingCompany(false);
       return;
     }
-    if (!isValidPhone(companyEditForm.adminPhone)) {
+    if (companyEditForm.adminPhone && !isValidPhone(companyEditForm.adminPhone)) {
       setCompanyEditError("Enter a valid admin phone number.");
       setIsSavingCompany(false);
       return;
@@ -1105,7 +1146,10 @@ export default function TenantManagement() {
     }
 
     const updatedDetails = Object.fromEntries(
-      Object.entries(companyEditForm).map(([field, value]) => [field, value.trim()])
+      Object.entries(companyEditForm).map(([field, value]) => [
+        field,
+        typeof value === "string" ? value.trim() : value,
+      ])
     );
     const token = getStoredToken();
     if (token && !token.startsWith("hrms-test-only:")) {
@@ -1116,13 +1160,14 @@ export default function TenantManagement() {
           tagline: updatedDetails.tagline || "",
           planName: updatedDetails.planName || editingTenant.plan || "Enterprise",
           status: updatedDetails.status,
+          modules: editingTenant.modules || {},
           ...(updatedDetails.createdAt && updatedDetails.createdAt !== editingTenant.date
             ? { createdAt: updatedDetails.createdAt }
             : {}),
           theme: {
             ...(editingTenant.theme || {}),
-            contact: updatedDetails.contact,
-            email: updatedDetails.email,
+            contact: updatedDetails.adminName,
+            email: updatedDetails.adminEmail,
             phone: updatedDetails.phone,
             location: updatedDetails.location,
             address: updatedDetails.address,
@@ -1153,12 +1198,14 @@ export default function TenantManagement() {
           adminDesignation: updatedDetails.adminDesignation || "Tenant Admin",
           adminStatus: updatedDetails.adminStatus || "Active",
           plan: updatedDetails.planName || tenant.plan,
+          status: normalizeOrganizationStatus(updatedDetails.status),
+          organizationStatus: updatedDetails.status,
           date: updatedDetails.createdAt || tenant.date || "",
           createdAt: updatedDetails.createdAt || tenant.createdAt || "",
           theme: {
             ...(tenant.theme || {}),
-            contact: updatedDetails.contact,
-            email: updatedDetails.email,
+            contact: updatedDetails.adminName,
+            email: updatedDetails.adminEmail,
             phone: updatedDetails.phone,
             location: updatedDetails.location,
             address: updatedDetails.address,
@@ -1191,6 +1238,9 @@ export default function TenantManagement() {
 
     setTenants(nextTenants);
     setLicenses(nextLicenses);
+    setSelectedTenant((current) => current?.id === editingTenant.id
+      ? nextTenants.find((tenant) => tenant.id === editingTenant.id) || current
+      : current);
     recordActivationEvent(
       updatedDetails.name,
       "Company information updated",
@@ -2321,9 +2371,12 @@ export default function TenantManagement() {
                 <tbody>
                   {filteredTenants.map((tenant) => {
                     const tenantLicense = licenses.find((license) => license.tenantId === tenant.id);
-                    const subscriptionStatus = getTenantSubscriptionStatus(tenant);
-                    const selectedDashboards = getTenantSelectedDashboardNames(tenant);
-                    const licenseStatus = getEffectiveTenantStatus(tenant, tenantLicense);
+                    const subscription = subscriptions.find((item) =>
+                      item.tenantId === tenant.id || item.organizationId === tenant.organizationId
+                    );
+                    const subscriptionStatus = getTenantSubscriptionStatus(tenant, subscription);
+                    const selectedDashboards = getTenantSelectedDashboardNames(tenant, tenantLicense);
+                    const licenseStatus = getEffectiveTenantStatus(tenant);
                     return (
                       <tr key={tenant.id}>
                         <td>
@@ -3234,6 +3287,7 @@ export default function TenantManagement() {
                     onChange={handleCompanyEditChange}
                   >
                     <option>Active</option>
+                    <option>Inactive</option>
                     <option>Pending</option>
                     <option>Suspended</option>
                     <option>Rejected</option>
@@ -3266,40 +3320,19 @@ export default function TenantManagement() {
                   />
                 </label>
                 <label>
-                  Contact Person *
-                  <input
-                    name="contact"
-                    value={companyEditForm.contact || ""}
-                    onChange={handleCompanyEditChange}
-                    required
-                  />
-                </label>
-                <label>
-                  Contact Email *
-                  <input
-                    type="email"
-                    name="email"
-                    value={companyEditForm.email || ""}
-                    onChange={handleCompanyEditChange}
-                    required
-                  />
-                </label>
-                <label>
-                  Phone Number *
+                  Phone Number
                   <input
                     name="phone"
                     value={companyEditForm.phone || ""}
                     onChange={handleCompanyEditChange}
-                    required
                   />
                 </label>
                 <label>
-                  Company Location *
+                  Company Location
                   <input
                     name="location"
                     value={companyEditForm.location || ""}
                     onChange={handleCompanyEditChange}
-                    required
                   />
                 </label>
                 <label className="tenant-form-full">
@@ -3320,8 +3353,8 @@ export default function TenantManagement() {
                   <input type="email" name="adminEmail" value={companyEditForm.adminEmail || ""} onChange={handleCompanyEditChange} required />
                 </label>
                 <label>
-                  Admin Phone Number *
-                  <input name="adminPhone" value={companyEditForm.adminPhone || ""} onChange={handleCompanyEditChange} inputMode="tel" required />
+                  Admin Phone Number
+                  <input name="adminPhone" value={companyEditForm.adminPhone || ""} onChange={handleCompanyEditChange} inputMode="tel" />
                 </label>
                 <label>
                   Designation
@@ -3412,9 +3445,27 @@ export default function TenantManagement() {
 
             <div className="tenant-details-grid">
               <div>
-                <Mail size={17} />
-                <span>Email</span>
-                <strong>{selectedTenant.email}</strong>
+                <Building2 size={17} />
+                <span>Company Name</span>
+                <strong>{selectedTenant.name || "Not provided"}</strong>
+              </div>
+
+              <div>
+                <KeyRound size={17} />
+                <span>Tenant ID</span>
+                <strong>{selectedTenant.id || "Not provided"}</strong>
+              </div>
+
+              <div>
+                <Building2 size={17} />
+                <span>Organization Domain</span>
+                <strong>{selectedTenant.domain || "Not provided"}</strong>
+              </div>
+
+              <div>
+                <Layers3 size={17} />
+                <span>Organization Status</span>
+                <strong>{normalizeOrganizationStatus(selectedTenant.organizationStatus || selectedTenant.status)}</strong>
               </div>
 
               <div>
@@ -3424,15 +3475,21 @@ export default function TenantManagement() {
               </div>
 
               <div>
-                <MapPin size={17} />
-                <span>Location</span>
-                <strong>{selectedTenant.location || "Not provided"}</strong>
+                <Building2 size={17} />
+                <span>Admin Name</span>
+                <strong>{selectedTenant.contact || "Not provided"}</strong>
+              </div>
+
+              <div>
+                <Mail size={17} />
+                <span>Admin Email</span>
+                <strong>{selectedTenant.email || "Not provided"}</strong>
               </div>
 
               <div>
                 <MapPin size={17} />
-                <span>Company Address</span>
-                <strong>{selectedTenant.address || "Not provided"}</strong>
+                <span>Location</span>
+                <strong>{selectedTenant.location || "Not provided"}</strong>
               </div>
 
               <div>
@@ -3444,47 +3501,20 @@ export default function TenantManagement() {
               <div>
                 <Layers3 size={17} />
                 <span>Subscription Status</span>
-                <strong>{getTenantSubscriptionStatus(selectedTenant)}</strong>
+                <strong>{getTenantSubscriptionStatus(selectedTenant, selectedSubscription)}</strong>
               </div>
 
               <div>
                 <Layers3 size={17} />
                 <span>Selected Plan</span>
-                <strong>{selectedTenant.plan || "Not Subscribed"}</strong>
-              </div>
-
-              <div>
-                <LayoutGrid size={17} />
-                <span>Selected Dashboards</span>
-                <strong>{getTenantSelectedDashboardNames(selectedTenant).join(", ") || "None"}</strong>
+                <strong>{selectedTenant.plan || "Not provided"}</strong>
               </div>
 
               <div>
                 <CalendarDays size={17} />
                 <span>License Expiry Date</span>
-                <strong>{selectedLicense?.expiresAt || selectedTenant.licenseExpiryDate || "Not set"}</strong>
+                <strong>{selectedSubscription?.expiryDate || selectedLicense?.expiresAt || selectedTenant.licenseExpiryDate || "Not provided"}</strong>
               </div>
-
-              <div>
-                <CalendarDays size={17} />
-                <span>Registered</span>
-                <strong>
-                  {selectedTenant.date
-                    ? new Date(`${selectedTenant.date}T00:00:00`).toLocaleDateString("en-IN", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    })
-                    : "Not set"}
-                </strong>
-              </div>
-              {selectedTenant.rejectionReason && (
-                <div className="tenant-rejection-reason">
-                  <CircleX size={17} />
-                  <span>Rejection Reason</span>
-                  <strong>{selectedTenant.rejectionReason}</strong>
-                </div>
-              )}
             </div>
 
             {selectedIsSuspended ? (
@@ -3504,7 +3534,7 @@ export default function TenantManagement() {
               <div className="tenant-license-heading">
                 <div>
                   <span>COMPANY ACCESS</span>
-                  <strong>License key</strong>
+                  <strong>License Key</strong>
                 </div>
                 {selectedLicense && (
                   <span
@@ -3520,12 +3550,28 @@ export default function TenantManagement() {
                   <code className="tenant-license-value">
                     {selectedLicense.key}
                   </code>
-                  <span className="tenant-license-expiry">
-                    Starts {selectedLicense.startsAt} · Expires {selectedLicense.expiresAt} · {selectedLicense.activatedAt ? `Activated ${selectedLicense.activatedAt}` : "Not activated"}
-                  </span>
-                  <span className="tenant-license-expiry">
-                    Enabled modules: {(selectedLicense.modules || []).join(", ") || "None"}
-                  </span>
+                  <div className="tenant-details-grid tenant-license-details-grid">
+                    <div>
+                      <CalendarDays size={17} />
+                      <span>License Status</span>
+                      <strong>{licenseDisplayStatus || "Not provided"}</strong>
+                    </div>
+                    <div>
+                      <CalendarDays size={17} />
+                      <span>License Start Date</span>
+                      <strong>{selectedLicense.startsAt || "Not provided"}</strong>
+                    </div>
+                    <div>
+                      <CalendarDays size={17} />
+                      <span>License Expiry Date</span>
+                      <strong>{selectedLicense.expiresAt || "Not provided"}</strong>
+                    </div>
+                    <div>
+                      <ShieldCheck size={17} />
+                      <span>Activation Status</span>
+                      <strong>{selectedLicense.activatedAt ? `Activated ${selectedLicense.activatedAt}` : "Not activated"}</strong>
+                    </div>
+                  </div>
                   <div className="tenant-license-actions">
                     <button type="button" onClick={() => downloadLicenseDetails(selectedLicense)}>
                       <Download size={14} />
@@ -3577,15 +3623,6 @@ export default function TenantManagement() {
               )}
             </section>
 
-            <div className="tenant-details-footer">
-              <span
-                className={`tenant-status ${getEffectiveTenantStatus(selectedTenant, selectedLicense).toLowerCase().replaceAll(" ", "-")}`}
-              >
-                <span />
-                {getEffectiveTenantStatus(selectedTenant, selectedLicense)}
-              </span>
-
-            </div>
           </div>
         </div>
       )}

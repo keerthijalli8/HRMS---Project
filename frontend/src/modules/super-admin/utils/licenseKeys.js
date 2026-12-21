@@ -1,3 +1,4 @@
+
 export const LICENSE_STORAGE_KEY = "hrms.superadmin.licenses.v1";
 export const TENANT_STORAGE_KEY = "hrms.superadmin.tenants.v1";
 export const TENANT_RECORDS_UPDATED_EVENT = "hrms:tenant-updated";
@@ -41,12 +42,12 @@ export function migrateLegacyOrganizationRecords(tenants, organizations) {
     const normalizedName = normalizeCompanyName(name);
     const existing = migrated.find((tenant) =>
       tenant && typeof tenant === "object" && (
-      (legacyId && (
-        tenant.id === legacyId ||
-        (Array.isArray(tenant.legacyOrganizationIds) &&
-          tenant.legacyOrganizationIds.includes(legacyId))
-      )) ||
-      normalizeCompanyName(tenant.name) === normalizedName
+        (legacyId && (
+          tenant.id === legacyId ||
+          (Array.isArray(tenant.legacyOrganizationIds) &&
+            tenant.legacyOrganizationIds.includes(legacyId))
+        )) ||
+        normalizeCompanyName(tenant.name) === normalizedName
       )
     );
 
@@ -244,6 +245,7 @@ export function getLicenseStatus(license, now = todayISO()) {
     return license.status;
   }
   if (license.expiresAt && license.expiresAt < now) return "Expired";
+  if (license.source === "backend") return license.status || "Pending Activation";
   if (license.status === "Active" && !license.activatedAt) return "Pending Activation";
   return license.status || "Pending Activation";
 }

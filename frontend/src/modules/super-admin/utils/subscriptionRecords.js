@@ -1,3 +1,4 @@
+
 import {
   readLicenseRecords,
   readTenantRecords,
@@ -10,6 +11,28 @@ import { PLAN_DASHBOARDS } from "./planModuleInventory";
 export const SUBSCRIPTION_STORAGE_KEY = "hrms.superadmin.subscriptions.v1";
 export const SUBSCRIPTION_RECORDS_UPDATED_EVENT = "hrms:subscriptions-updated";
 const LEGACY_SUBSCRIPTION_REQUESTS_KEY = "subscriptionRequests";
+
+export function mapBackendSubscription(item) {
+  return {
+    id: item.id || item.subscriptionId || item.requestId,
+    company: item.company || "",
+    organization: item.company || "",
+    orgId: item.organizationId || "",
+    organizationId: item.organizationId || "",
+    tenantId: item.tenantId || "",
+    plan: item.planName || item.plan || "",
+    planId: item.planId || "",
+    billing: item.billingCycle || item.billing || "",
+    employeeCount: Number(item.employeeLimit ?? item.employees ?? 0),
+    amount: Number(item.totalAmount ?? item.amount ?? 0),
+    status: item.status || "",
+    payment: item.paymentStatus || (item.status === "Active" ? "Paid" : item.status || ""),
+    startDate: item.startDate || "",
+    renewalDate: item.nextRenewalDate || item.expiryDate || item.renewalDate || "",
+    expiryDate: item.expiryDate || "",
+    history: [],
+  };
+}
 
 const todayISO = () => {
   const date = new Date();
@@ -286,98 +309,6 @@ export function createPendingSubscriptionRecord({
     dashboardModules,
     entitlements: [],
     history: [
-      {
-        date: today,
-        action: "Subscription selected",
-        details: "Awaiting verified payment.",
-      },
-    ],
-  };
-
-  saveSubscriptionRecords([...records, record]);
-  return record;
-}
-
-const resolveSubscriptionEntitlements = (subscription) => {
-  const selectedDashboardIds = new Set(subscription.selectedDashboardIds || []);
-  const knownDashboards = new Map(PLAN_DASHBOARDS.map((dashboard) => [dashboard.id, dashboard]));
-  const dashboardModules = subscription.dashboardModules || {};
-  const invalidDashboardIds = [...selectedDashboardIds].filter((id) => !knownDashboards.has(id));
-  if (invalidDashboardIds.length) {
-    throw new Error(`Subscription contains unknown dashboard IDs: ${invalidDashboardIds.join(", ")}.`);
-  }
-
-  const modules = new Set();
-  const effectiveDashboardModules = Object.fromEntries(PLAN_DASHBOARDS.map((dashboard) => {
-    const selectedKeys = selectedDashboardIds.has(dashboard.id)
-      ? dashboardModules[dashboard.id]
-      : [];
-    if (!Array.isArray(selectedKeys)) {
-      throw new Error(`Subscription module configuration for ${dashboard.id} is invalid.`);
-    }
-
-    const resolved = selectedKeys.map((key) => {
-      const module = dashboard.modules.find((item) => item.route === key || item.label === key);
-      if (!module) {
-        throw new Error(`Subscription contains an unknown module in the ${dashboard.id} dashboard.`);
-      }
-      modules.add(module.label);
-      return module.route || module.label;
-    });
-    return [dashboard.id, resolved];
-  }));
-
-  return {
-    selectedDashboardIds: [...selectedDashboardIds],
-    dashboardModules: effectiveDashboardModules,
-    modules: [...modules],
-  };
-};
-
-export function activateSubscriptionAfterVerifiedPayment(subscriptionId, verification) {
-  const transactionId = String(verification?.transactionId || "").trim();
-  if (verification?.verified !== true || !transactionId) {
-    throw new Error("Subscription activation requires verified payment and a transaction reference.");
-  }
-
-  const subscriptions = readSubscriptionRecords();
-  const subscription = subscriptions.find((item) => item.id === subscriptionId);
-  if (!subscription) {
-    throw new Error("The subscription to activate could not be found.");
-  }
-  if (subscription.status === "Cancelled") {
-    throw new Error("A cancelled subscription cannot be activated.");
-  }
-  if (subscription.status === "Active" && subscription.payment === "Paid") {
-    return subscription;
-  }
-  if (!subscription.planId) {
-    throw new Error("The saved subscription plan is unavailable; select a current plan before activation.");
-  }
-
-  const entitlements = resolveSubscriptionEntitlements(subscription);
-  const tenants = readTenantRecords([]);
-  const licenses = readLicenseRecords();
-  const tenant = tenants.find((item) => item.id === subscription.tenantId);
-  const license = licenses.find((item) => item.tenantId === subscription.tenantId);
-  if (!tenant || !license) {
-    throw new Error("The subscription tenant and license must both exist before activation.");
-  }
-
-  const today = todayISO();
-  const activatedSubscription = {
-    ...subscription,
-    status: "Active",
-    payment: "Paid",
-    startDate: today,
-    renewalDate: addBillingPeriod(today, subscription.billing),
-    entitlements: entitlements.modules,
-    paymentVerification: {
-      transactionId,
-      verifiedAt: verification.verifiedAt || new Date().toISOString(),
-    },
-    history: [
-      ...(subscription.history || []),
       {
         date: today,
         action: "Payment verified and subscription activated",
