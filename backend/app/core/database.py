@@ -261,6 +261,7 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "attendance_records", "day_status", "TEXT", schema="workforce")
         _ensure_column(conn, "attendance_records", "payroll_deduction", "BOOLEAN NOT NULL DEFAULT FALSE", schema="workforce")
         _ensure_column(conn, "leave_requests", "review_comment", "TEXT")
+        _ensure_column(conn, "leave_requests", "reviewed_at", "TEXT", schema="workforce")
         _ensure_column(conn, "job_postings", "experience", "TEXT", schema="talent")
         _ensure_column(conn, "job_postings", "work_mode", "TEXT", schema="talent")
         _ensure_column(conn, "job_postings", "salary_range", "TEXT", schema="talent")

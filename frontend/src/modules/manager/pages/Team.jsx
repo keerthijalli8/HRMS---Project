@@ -411,20 +411,23 @@ export default function Team({
       ) : viewMode === 'teams' ? (
         <div className="standard-grid-2col w-full">
           {/* Left Column (grid-col-span-1): Teams Grid & Department Filter */}
-          <div className="grid-col-span-1 flex flex-col gap-4">
+          <div className="grid-col-span-1 min-w-0 flex flex-col gap-4">
             <Card
               dataW="team-pods"
               title="Teams & Pods"
               subtitle={`${allTeams.length} functional ${allTeams.length === 1 ? 'team' : 'teams'} · Click a team to view details`}
-              headerAction={
+            >
+              {/* Department Filter Tabs */}
+              <div className="w-full min-w-0">
                 <Tabs
                   tabs={deptTabs}
                   activeId={deptFilter}
                   onChange={setDeptFilter}
                   size="sm"
+                  wrap
                 />
-              }
-            >
+              </div>
+
               {/* Search teams by name or lead */}
               <div className="relative w-full">
                 <Search

@@ -6,12 +6,16 @@ export default function Tabs({
   onChange,
   className = '',
   size = 'md', // 'sm', 'md'
+  wrap = false,
 }) {
   const padClass = size === 'sm' ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-[12px]';
+  const containerLayout = wrap
+    ? 'flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl w-full min-w-0'
+    : 'inline-flex items-center gap-1.5 p-1 rounded-full overflow-x-auto max-w-full min-w-0';
 
   return (
     <div
-      className={`inline-flex items-center gap-1.5 p-1 rounded-full bg-surface2/60 border border-line backdrop-blur-md overflow-x-auto max-w-full ${className}`}
+      className={`${containerLayout} bg-surface2/60 border border-line backdrop-blur-md ${className}`}
       role="tablist"
     >
       {tabs.map((tab) => {
@@ -24,7 +28,7 @@ export default function Tabs({
             aria-selected={isActive}
             aria-pressed={isActive}
             onClick={() => onChange(tab.id)}
-            className={`rounded-full font-medium transition-all duration-200 shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${padClass} ${
+            className={`rounded-full font-medium transition-all duration-200 shrink-0 whitespace-nowrap flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${padClass} ${
               isActive
                 ? 'bg-accent text-on-accent font-semibold shadow-sm'
                 : 'text-muted hover:text-ink hover:bg-surface2'

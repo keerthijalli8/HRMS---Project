@@ -49,3 +49,27 @@ export function toManagerLeaveBalances(balances) {
     },
   };
 }
+
+export function mapManagerQueueLeave(item) {
+  const startDate = item?.startDate || item?.fromDate || '';
+  const endDate = item?.endDate || item?.toDate || startDate;
+  const daysNum = Number(item?.days ?? item?.daysCount ?? 1);
+  return {
+    id: item?.id,
+    employeeId: item?.employeeId,
+    name: item?.employeeName || item?.employeeId || 'Employee',
+    role: item?.role || item?.designation || 'Employee',
+    department: item?.department || 'General',
+    type: item?.leaveType || 'Leave',
+    startDate,
+    endDate,
+    dates: startDate === endDate ? startDate : `${startDate} – ${endDate}`,
+    days: `${daysNum} day${daysNum === 1 ? '' : 's'}`,
+    daysCount: daysNum,
+    reason: item?.reason || item?.appliedReason || 'No reason provided',
+    status: item?.status || 'Pending',
+    reviewComment: item?.reviewComment || '',
+    reviewedAt: item?.reviewedAt || null,
+    badgeType: 'leave',
+  };
+}

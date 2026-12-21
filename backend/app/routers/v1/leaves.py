@@ -6,7 +6,7 @@ import json
 import hashlib
 import logging
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
@@ -66,6 +66,28 @@ class LeaveReviewPayload(BaseModel):
     comment: str | None = None
 
 
+class LeaveDecisionPayload(BaseModel):
+    comment: str | None = None
+    reason: str | None = None
+
+
+MANAGER_APPROVAL_ROLES = {"SUPER_ADMIN", "ADMIN", "HR_ADMIN", "HR", "MANAGER"}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _require_manager_reviewer(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
+    role = (user.role or "").strip().upper()
+    if role not in MANAGER_APPROVAL_ROLES:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Access denied. Manager role required for leave approval.",
+        )
+    return user
+
+
 def _bucket_for_type(leave_type: str) -> str:
     low = (leave_type or "").lower()
     if "sick" in low or "medical" in low:
@@ -75,12 +97,19 @@ def _bucket_for_type(leave_type: str) -> str:
     return "casual"
 
 
-def _serialize_leave(r: LeaveRequest, emp_name: str | None = None, emp_dept: str | None = None) -> dict:
+def _serialize_leave(
+    r: LeaveRequest,
+    emp_name: str | None = None,
+    emp_dept: str | None = None,
+    emp_role: str | None = None,
+) -> dict:
     return {
         "id": r.id,
         "employeeId": r.employee_id,
         "employeeName": emp_name or r.employee_id,
         "department": emp_dept or "",
+        "role": emp_role or "",
+        "designation": emp_role or "",
         "leaveType": r.leave_type,
         "startDate": r.start_date,
         "fromDate": r.start_date,
@@ -92,7 +121,9 @@ def _serialize_leave(r: LeaveRequest, emp_name: str | None = None, emp_dept: str
         "appliedReason": r.reason or "",
         "status": r.status,
         "reviewedBy": r.reviewed_by,
+        "reviewedAt": getattr(r, "reviewed_at", None),
         "reviewComment": r.review_comment,
+        "rejectionReason": r.review_comment if r.status == "Rejected" else None,
         "createdAt": r.created_at,
         "submittedDate": (r.created_at or "")[:10],
     }
@@ -306,8 +337,195 @@ def list_leaves(
         stmt = stmt.where(LeaveRequest.status == statusFilter.strip())
 
     rows = db.execute(stmt.order_by(LeaveRequest.created_at.desc())).all()
-    items = [_serialize_leave(r, emp.name if emp else None, emp.department if emp else None) for r, emp in rows]
+    items = [
+        _serialize_leave(
+            r,
+            emp.name if emp else None,
+            emp.department if emp else None,
+            emp.designation if emp else None,
+        )
+        for r, emp in rows
+    ]
     return {"count": len(items), "data": items}
+
+
+def _manager_scope_employee_ids(db: Session, user: CurrentUser) -> list[str]:
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    if employee_ids is None:
+        all_ids = db.scalars(select(Employee.id)).all()
+        return [eid for eid in all_ids if eid != user.employee_id]
+    return [eid for eid in employee_ids if eid != user.employee_id]
+
+
+def _manager_leave_counts(db: Session, scoped_ids: list[str]) -> dict[str, int]:
+    if not scoped_ids:
+        return {"pending": 0, "approved": 0, "rejected": 0}
+    rows = db.execute(
+        select(LeaveRequest.status, func.count(LeaveRequest.id))
+        .where(
+            LeaveRequest.employee_id.in_(scoped_ids),
+            LeaveRequest.status.in_(["Pending", "Approved", "Rejected"]),
+        )
+        .group_by(LeaveRequest.status)
+    ).all()
+    counts = {"pending": 0, "approved": 0, "rejected": 0}
+    for st, cnt in rows:
+        key = (st or "").strip().lower()
+        if key in counts:
+            counts[key] = int(cnt or 0)
+    return counts
+
+
+@router.get("/manager/pending")
+def list_manager_pending_leaves(
+    user: CurrentUser = Depends(_require_manager_reviewer),
+    db: Session = Depends(get_db),
+):
+    scoped_ids = _manager_scope_employee_ids(db, user)
+    counts = _manager_leave_counts(db, scoped_ids)
+    if not scoped_ids:
+        return {"count": 0, "counts": counts, "data": []}
+    rows = db.execute(
+        select(LeaveRequest, Employee)
+        .outerjoin(Employee, LeaveRequest.employee_id == Employee.id)
+        .where(
+            LeaveRequest.employee_id.in_(scoped_ids),
+            LeaveRequest.status == "Pending",
+        )
+        .order_by(LeaveRequest.created_at.desc())
+    ).all()
+    items = [
+        _serialize_leave(
+            r,
+            emp.name if emp else None,
+            emp.department if emp else None,
+            emp.designation if emp else None,
+        )
+        for r, emp in rows
+    ]
+    return {"count": len(items), "counts": counts, "data": items}
+
+
+@router.get("/manager/history")
+def list_manager_leave_history(
+    statusFilter: str | None = Query(default=None, alias="status"),
+    user: CurrentUser = Depends(_require_manager_reviewer),
+    db: Session = Depends(get_db),
+):
+    scoped_ids = _manager_scope_employee_ids(db, user)
+    counts = _manager_leave_counts(db, scoped_ids)
+    if not scoped_ids:
+        return {"count": 0, "counts": counts, "data": []}
+    target_statuses = ["Approved", "Rejected"]
+    if statusFilter and statusFilter.strip().title() in {"Approved", "Rejected"}:
+        target_statuses = [statusFilter.strip().title()]
+    rows = db.execute(
+        select(LeaveRequest, Employee)
+        .outerjoin(Employee, LeaveRequest.employee_id == Employee.id)
+        .where(
+            LeaveRequest.employee_id.in_(scoped_ids),
+            LeaveRequest.status.in_(target_statuses),
+        )
+        .order_by(LeaveRequest.created_at.desc())
+    ).all()
+    items = [
+        _serialize_leave(
+            r,
+            emp.name if emp else None,
+            emp.department if emp else None,
+            emp.designation if emp else None,
+        )
+        for r, emp in rows
+    ]
+    return {"count": len(items), "counts": counts, "data": items}
+
+
+def _process_manager_decision(
+    db: Session,
+    leave_id: str,
+    next_status: str,
+    comment_text: str | None,
+    user: CurrentUser,
+) -> dict:
+    required_action = "Approve Leave" if next_status == "Approved" else "Reject Leave"
+    if isinstance(db, Session):
+        assert_permission(db, user, "Leaves", required_action)
+
+    employee_ids = get_leave_accessible_employee_ids(db, user)
+    stmt = select(LeaveRequest).where(LeaveRequest.id == leave_id)
+    if employee_ids is not None:
+        stmt = stmt.where(LeaveRequest.employee_id.in_(employee_ids))
+    leave = db.scalars(stmt).first()
+    if not leave:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    if leave.employee_id == user.employee_id:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "You cannot approve or reject your own leave request.",
+            {"code": "SELF_REVIEW_FORBIDDEN"},
+        )
+    if leave.status != "Pending":
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            f"Leave request has already been {leave.status.lower()}.",
+            {"code": "ALREADY_REVIEWED"},
+        )
+
+    leave.status = next_status
+    leave.reviewed_by = user.employee_id
+    leave.reviewed_at = _now_iso()
+    leave.review_comment = (comment_text or "").strip() or (
+        "Approved by Manager" if next_status == "Approved" else "Rejected by Manager"
+    )
+
+    reviewer = db.get(Employee, user.employee_id)
+    reviewer_name = reviewer.name if reviewer else (user.employee_id or "Manager")
+    _notify_leave_decision(
+        db,
+        leave=leave,
+        status_value=next_status,
+        reviewer_id=user.employee_id,
+        reviewer_name=reviewer_name,
+        tenant_id=user.tenant_id,
+    )
+    db.commit()
+
+    emp = db.get(Employee, leave.employee_id)
+    serialized = _serialize_leave(
+        leave,
+        emp.name if emp else None,
+        emp.department if emp else None,
+        emp.designation if emp else None,
+    )
+    serialized["reviewedByName"] = reviewer_name
+    return {
+        "success": True,
+        "id": leave.id,
+        "data": serialized,
+        "balances": _calculate_balances(db, leave.employee_id),
+    }
+
+
+@router.post("/{leave_id}/approve")
+def approve_leave_manager(
+    leave_id: str,
+    payload: LeaveDecisionPayload | None = None,
+    user: CurrentUser = Depends(_require_manager_reviewer),
+    db: Session = Depends(get_db),
+):
+    comment_text = payload.comment if payload else None
+    return _process_manager_decision(db, leave_id, "Approved", comment_text, user)
+
+
+@router.post("/{leave_id}/reject")
+def reject_leave_manager(
+    leave_id: str,
+    payload: LeaveDecisionPayload | None = None,
+    user: CurrentUser = Depends(_require_manager_reviewer),
+    db: Session = Depends(get_db),
+):
+    reason_text = (payload.reason or payload.comment) if payload else None
+    return _process_manager_decision(db, leave_id, "Rejected", reason_text, user)
 
 
 @router.get("/balances")
@@ -464,6 +682,7 @@ def review_leave(
 
     leave.status = next_status
     leave.reviewed_by = user.employee_id
+    leave.reviewed_at = _now_iso()
     leave.review_comment = (payload.comment or "").strip() or None
 
     reviewer = db.get(Employee, user.employee_id)

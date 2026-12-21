@@ -506,8 +506,7 @@ function ManagerAppContent() {
     let backendLeaveConfirmed = false;
     if (token && !token.startsWith('hrms-test-only:') && isLeaveReq) {
       try {
-        await apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
-          status: 'Approved',
+        await apiClient.post(`/v1/leaves/${encodeURIComponent(req.id)}/approve`, {
           comment: 'Approved by Manager',
         });
         backendLeaveConfirmed = true;
@@ -578,9 +577,8 @@ function ManagerAppContent() {
     let backendLeaveConfirmed = false;
     if (token && !token.startsWith('hrms-test-only:') && isLeaveReq) {
       try {
-        await apiClient.patch(`/v1/leaves/${encodeURIComponent(req.id)}/review`, {
-          status: 'Rejected',
-          comment: rejectRemark,
+        await apiClient.post(`/v1/leaves/${encodeURIComponent(req.id)}/reject`, {
+          reason: rejectRemark,
         });
         backendLeaveConfirmed = true;
         notifyLeaveUpdated({ id: req.id, status: 'Rejected' });

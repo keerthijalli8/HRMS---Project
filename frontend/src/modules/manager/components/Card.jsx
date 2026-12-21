@@ -33,7 +33,7 @@ export default function Card({
             )}
           </div>
           {resolvedHeaderAction && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0 max-w-full">
               {resolvedHeaderAction}
             </div>
           )}

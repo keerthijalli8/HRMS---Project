@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mapManagerQueueLeave,
   toManagerLeaveBalances,
   toManagerLeaveRequest,
 } from './leaveAdapter.js';
@@ -45,6 +46,34 @@ describe('toManagerLeaveBalances', () => {
       casual: { remaining: 10, total: 12, used: 2 },
       sick: { remaining: 8, total: 10, used: 2 },
       earned: { remaining: 15, total: 15, used: 0 },
+    });
+  });
+});
+
+describe('mapManagerQueueLeave', () => {
+  it('normalizes pending and reviewed manager queue items from backend payloads', () => {
+    expect(mapManagerQueueLeave({
+      id: 'LV_101',
+      employeeId: 'EMP-1',
+      employeeName: 'Dev One',
+      role: 'Software Engineer',
+      department: 'Engineering',
+      leaveType: 'Casual Leave',
+      startDate: '2026-12-22',
+      endDate: '2026-12-23',
+      days: 2,
+      reason: 'Family function',
+      status: 'Pending',
+    })).toMatchObject({
+      id: 'LV_101',
+      employeeId: 'EMP-1',
+      name: 'Dev One',
+      role: 'Software Engineer',
+      department: 'Engineering',
+      type: 'Casual Leave',
+      dates: '2026-12-22 – 2026-12-23',
+      days: '2 days',
+      status: 'Pending',
     });
   });
 });
