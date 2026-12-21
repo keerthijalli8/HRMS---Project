@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+import hashlib
+import hmac
+import time
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -14,22 +17,105 @@ class Base(DeclarativeBase):
     """Declarative base shared across all HRMS SQLAlchemy ORM models."""
     pass
 
+
+def sign_tenant_context(
+    user_id: str,
+    *,
+    timestamp: int | None = None,
+    secret_key: bytes | None = None,
+) -> tuple[str, str, str] | None:
+    """Sign PostgreSQL RLS session context (app.user_id, app.context_ts, app.context_sig)."""
+    clean_user_id = (user_id or "").strip()
+    key = secret_key if secret_key is not None else settings.tenant_context_hmac_key
+    if not clean_user_id or not key:
+        return None
+    ts_value = int(timestamp if timestamp is not None else time.time())
+    ts_text = f"{ts_value:010d}"
+    message = f"{clean_user_id}|{ts_text}".encode("utf-8")
+    sig_hex = hmac.new(key, message, hashlib.sha256).hexdigest()
+    return clean_user_id, ts_text, sig_hex
+
+
+def apply_transaction_tenant_context(db: Session, user_id: str | None = None) -> bool:
+    """Apply transaction-local (SET LOCAL) signed tenant GUCs on the active PostgreSQL transaction."""
+    target_user_id = (user_id if user_id is not None else db.info.get("tenant_user_id")) or ""
+    target_user_id = str(target_user_id).strip()
+    if not target_user_id:
+        return False
+    bind = db.get_bind()
+    if bind is None or bind.dialect.name != "postgresql":
+        return False
+    signed = sign_tenant_context(target_user_id)
+    if signed is None:
+        return False
+    uid, ts_text, sig_hex = signed
+    db.execute(
+        text(
+            "SELECT set_config('app.user_id', :uid, true), "
+            "set_config('app.context_ts', :ts, true), "
+            "set_config('app.context_sig', :sig, true)"
+        ),
+        {"uid": uid, "ts": ts_text, "sig": sig_hex},
+    )
+    return True
+
+
+def bind_tenant_context(db: Session, user_id: str | None) -> None:
+    """Bind authenticated user ID to the Session and apply transaction-local GUCs if active."""
+    clean = (user_id or "").strip() or None
+    if clean:
+        db.info["tenant_user_id"] = clean
+        if db.in_transaction():
+            apply_transaction_tenant_context(db, clean)
+    else:
+        db.info.pop("tenant_user_id", None)
+
+
+@event.listens_for(Session, "after_begin")
+def _apply_tenant_context_after_begin(session: Session, _transaction, connection) -> None:
+    """Ensure every newly started PostgreSQL transaction receives fresh signed SET LOCAL GUCs."""
+    user_id = session.info.get("tenant_user_id")
+    if not user_id or connection.dialect.name != "postgresql":
+        return
+    signed = sign_tenant_context(str(user_id))
+    if signed is None:
+        return
+    uid, ts_text, sig_hex = signed
+    connection.execute(
+        text(
+            "SELECT set_config('app.user_id', :uid, true), "
+            "set_config('app.context_ts', :ts, true), "
+            "set_config('app.context_sig', :sig, true)"
+        ),
+        {"uid": uid, "ts": ts_text, "sig": sig_hex},
+    )
+
 def build_engine(database_url: str | None = None, db_ssl: bool | None = None):
     target_url = database_url or settings.sqlalchemy_database_url
     use_ssl = settings.db_ssl if db_ssl is None else db_ssl
     connect_args: dict = {}
+    engine_kwargs: dict = {
+        "connect_args": connect_args,
+        "pool_pre_ping": True,
+        "future": True,
+    }
 
     if target_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
+        engine_kwargs["execution_options"] = {
+            "schema_translate_map": {
+                "core": None,
+                "workforce": None,
+                "payroll": None,
+                "operations": None,
+                "talent": None,
+                "it_assets": None,
+            }
+        }
     elif use_ssl:
         connect_args["sslmode"] = "require"
 
-    return create_engine(
-        target_url,
-        connect_args=connect_args,
-        pool_pre_ping=True,
-        future=True,
-    )
+    return create_engine(target_url, **engine_kwargs)
 
 
 engine = build_engine()
@@ -42,7 +128,58 @@ def get_db() -> Generator[Session, None, None]:
     try:
         yield db
     finally:
+        db.info.pop("tenant_user_id", None)
         db.close()
+
+
+_CACHED_PG_RLS_SECRET: bytes | None = None
+
+
+def _resolve_pg_rls_secret(db: Session) -> bytes | None:
+    global _CACHED_PG_RLS_SECRET
+    if settings.tenant_context_secret:
+        raw = settings.tenant_context_secret
+        if raw.startswith("hex:"):
+            return bytes.fromhex(raw[4:].strip())
+        return raw.encode("utf-8")
+    if _CACHED_PG_RLS_SECRET is not None:
+        return _CACHED_PG_RLS_SECRET
+    try:
+        row = db.execute(text("SELECT secret FROM security.tenant_context_secret WHERE id = 1")).scalar()
+        if row is not None:
+            _CACHED_PG_RLS_SECRET = bytes(row)
+            return _CACHED_PG_RLS_SECRET
+    except Exception:
+        db.rollback()
+    return None
+
+
+def apply_pg_rls_context(db: Session, user_id: str | None) -> bool:
+    """Set signed PostgreSQL RLS session variables when connected to an RLS-enforced Postgres DB."""
+    if not user_id:
+        return False
+    try:
+        bind = db.get_bind()
+        if bind is None or bind.dialect.name != "postgresql":
+            return False
+    except Exception:
+        return False
+
+    secret = _resolve_pg_rls_secret(db)
+    if not secret:
+        return False
+
+    ts_text = str(int(time.time()))
+    sig = hmac.new(secret, f"{user_id}|{ts_text}".encode("utf-8"), hashlib.sha256).hexdigest()
+    db.execute(
+        text(
+            "SELECT set_config('app.user_id', :uid, true), "
+            "set_config('app.context_ts', :ts, true), "
+            "set_config('app.context_sig', :sig, true)"
+        ),
+        {"uid": user_id, "ts": ts_text, "sig": sig},
+    )
+    return True
 
 
 def _ensure_column(
@@ -134,6 +271,9 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "job_applicants", "role_title", "TEXT", schema="talent")
         _ensure_column(conn, "job_applicants", "rating", "TEXT", schema="talent")
         _ensure_column(conn, "job_applicants", "expected_ctc", "TEXT", schema="talent")
+        _ensure_column(conn, "job_applicants", "experience", "TEXT", schema="talent")
+        _ensure_column(conn, "job_applicants", "address", "TEXT", schema="talent")
+        _ensure_column(conn, "job_applicants", "references_info", "TEXT", schema="talent")
         _ensure_column(conn, "job_applicants", "resume_url", "TEXT", schema="talent")
         _ensure_column(conn, "job_applicants", "resume_file_name", "TEXT", schema="talent")
         _ensure_column(conn, "job_applicants", "resume_mime_type", "TEXT", schema="talent")
@@ -155,6 +295,31 @@ def init_db(target_engine=None) -> None:
         _ensure_column(conn, "announcements", "expires_at", "TEXT")
         _ensure_column(conn, "announcements", "meta_json", "TEXT NOT NULL DEFAULT '{}'")
         _ensure_column(conn, "company_licenses", "organization_id", "TEXT")
+        _ensure_column(conn, "company_licenses", "assigned_admin_id", "TEXT")
+        _ensure_column(conn, "company_licenses", "assigned_admin_email", "TEXT")
+        _ensure_column(conn, "company_licenses", "assigned_admin_name", "TEXT")
+        _ensure_column(conn, "company_licenses", "license_type", "TEXT NOT NULL DEFAULT 'Standard'")
+        _ensure_column(conn, "company_licenses", "allowed_employee_count", "INTEGER NOT NULL DEFAULT 50")
+        _ensure_column(conn, "company_licenses", "allowed_modules_json", "TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(conn, "company_licenses", "validity_days", "INTEGER NOT NULL DEFAULT 365")
+        _ensure_column(conn, "company_licenses", "assignment_status", "TEXT NOT NULL DEFAULT 'Unassigned'")
+        _ensure_column(conn, "company_licenses", "subscription_status", "TEXT NOT NULL DEFAULT 'Pending'")
+        _ensure_column(conn, "company_licenses", "consumed_by_subscription_id", "TEXT")
+        _ensure_column(conn, "company_licenses", "consumed_at", "TEXT")
+        _ensure_column(conn, "company_licenses", "revoked_at", "TEXT")
+        _ensure_column(conn, "company_licenses", "revoked_reason", "TEXT")
+        _ensure_column(conn, "company_licenses", "created_by", "TEXT NOT NULL DEFAULT 'Organization Admin'")
+        _ensure_column(conn, "company_licenses", "updated_at", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "subscription_plans", "employee_limit", "INTEGER NOT NULL DEFAULT 50")
+        _ensure_column(conn, "subscription_plans", "trial_days", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "subscription_plans", "display_order", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "subscription_plans", "is_archived", "BOOLEAN NOT NULL DEFAULT FALSE")
+        _ensure_column(conn, "subscription_plans", "archived_at", "TEXT")
+        _ensure_column(conn, "subscription_plans", "updated_at", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "sa_invoices", "subscription_id", "TEXT")
+        _ensure_column(conn, "sa_invoices", "license_id", "TEXT")
+        _ensure_column(conn, "sa_invoices", "organization_id", "TEXT")
+        _ensure_column(conn, "sa_invoices", "billing_cycle", "TEXT NOT NULL DEFAULT 'Monthly'")
         _ensure_column(conn, "holidays", "description", "TEXT")
         _ensure_column(conn, "holidays", "department", "TEXT")
 

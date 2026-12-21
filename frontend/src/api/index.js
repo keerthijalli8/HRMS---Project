@@ -1,14 +1,13 @@
 // src/api/index.js
 import { apiClient, apiRequest, getStoredToken } from './client.js';
 
-export { apiClient, apiRequest, API_BASE, TOKEN_STORAGE_KEY, getStoredToken, setStoredToken, hasBackendSession } from './client.js';
+export { apiClient, apiRequest, API_BASE, TOKEN_STORAGE_KEY, REFRESH_TOKEN_STORAGE_KEY, getStoredToken, setStoredToken, getStoredRefreshToken, setStoredRefreshToken, hasBackendSession } from './client.js';
 
 // TEST ONLY: these local accounts exist so the existing auth/enrollment UI can
 // be exercised when this frontend is run without the backend service.
 const LOCAL_TEST_ENROLLMENT_KEY = 'hrms_test_only_face_enrollment_v1';
 const LOCAL_TEST_OTP = '000000';
 const LOCAL_TEST_ACCOUNTS = {
-  'sa@company.in': { password: 'Super@123', role: 'SUPER_ADMIN', name: 'Super Admin Test User', employeeId: 'TEST-SA' },
   'admin@company.in': { password: 'Admin@123', role: 'ADMIN', name: 'Admin Test User', employeeId: 'TEST-ADMIN' },
   'itadmin@company.in': { password: 'ITAdmin@123', role: 'IT_ADMIN', name: 'IT Admin Test User', employeeId: 'TEST-IT-ADMIN' },
   'manager@company.in': { password: 'Manager@123', role: 'MANAGER', name: 'Manager Test User', employeeId: 'TEST-MANAGER' },
@@ -104,37 +103,26 @@ function isLocalTestRequest() {
 
 export const authApi = {
   async login(identifier, password) {
-    try {
-      return await apiClient.post(
-        '/auth/login',
-        { identifier, email: identifier, password },
-        { includeAuth: false }
-      );
-    } catch (err) {
-      const isServerOffline =
-        err?.status === 502 ||
-        err?.status === 503 ||
-        err?.status === 504 ||
-        err?.name === 'TypeError';
+    const res = await apiClient.post(
+      '/v1/auth/login',
+      { identifier, password },
+      { includeAuth: false }
+    );
+    const token = res?.accessToken || res?.token || null;
+    return {
+      ...res,
+      status: res?.status || (token ? 'AUTHENTICATED' : 'UNAUTHENTICATED'),
+      token,
+      accessToken: token,
+    };
+  },
 
-      if (isServerOffline) {
-        const email = String(identifier || '').trim().toLowerCase();
-        const account = getLocalTestAccount(email);
-        if (account) {
-          if (account.password !== password) {
-            throw localTestError('Invalid test account credentials.', 401);
-          }
-          const testUser = localTestUser(email);
-          return localTestAuthResponse(
-            email,
-            testUser.face_enrolled && testUser.face_login_policy !== 'OFF'
-              ? 'FACE_VERIFICATION_REQUIRED'
-              : 'AUTHENTICATED'
-          );
-        }
-      }
-      throw err;
-    }
+  async refresh(refreshToken) {
+    return apiClient.post(
+      '/v1/auth/refresh',
+      { refreshToken },
+      { includeAuth: false }
+    );
   },
 
   async requestChallenge(tempToken) {
@@ -197,20 +185,10 @@ export const authApi = {
   },
 
   async getMe() {
-    const email = getLocalTestEmailFromToken(getStoredToken());
-    if (email) {
-      return {
-        status: 'AUTHENTICATED',
-        token: localTestSession(email),
-        user: localTestUser(email),
-        testOnly: true,
-        message: 'TEST ONLY: local frontend session restored; no backend session was restored.'
-      };
-    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);
     try {
-      return await apiRequest('/auth/me', { signal: controller.signal });
+      return await apiRequest('/v1/auth/me', { signal: controller.signal });
     } finally {
       clearTimeout(timeout);
     }

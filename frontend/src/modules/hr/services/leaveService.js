@@ -429,7 +429,7 @@ export function getPendingLeaveCount() {
  * Checks if currentUser has authorization to approve/reject this leave request.
  * Rules:
  * 1. A user CANNOT approve or reject their own leave.
- * 2. HR / HR Manager / Admin / Super Admin can approve all leaves.
+ * 2. HR / HR Manager / Head Admin can approve all leaves.
  * 3. Reporting Manager / Team Lead can approve leaves for direct reports or team.
  * 4. Regular employees cannot approve.
  */
@@ -450,7 +450,6 @@ export function canUserApproveLeave(currentUser, leaveRequest) {
   if (
     role === "admin" ||
     role === "hr manager" ||
-    role === "super admin" ||
     role.includes("admin") ||
     role === "hr" ||
     role.includes("hr")

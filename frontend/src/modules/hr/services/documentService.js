@@ -34,6 +34,20 @@ export async function uploadDocument({
   }
 
   if (onUploadProgress) onUploadProgress(50);
+  const fileDataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+  const meta = {
+    originalFileName: file.name,
+    mimeType: file.type || undefined,
+    fileDataUrl,
+  };
+  if (String(file.type || '').toLowerCase() === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+    meta.pdfDataUrl = fileDataUrl;
+  }
   const response = await axios.post(
     `${API_BASE}/v1/documents`,
     {
@@ -41,7 +55,7 @@ export async function uploadDocument({
       name: documentName?.trim() || file.name,
       category: category || 'General',
       fileSize: `${Math.max(0.1, file.size / (1024 * 1024)).toFixed(1)} MB`,
-      meta: { originalFileName: file.name },
+      meta,
     },
     { headers: getAuthHeaders({ 'Content-Type': 'application/json' }) }
   );
@@ -57,7 +71,7 @@ export async function fetchDocuments({ currentUser, category, search } = {}) {
     const params = new URLSearchParams();
     if (currentUser?.employeeId || currentUser?.id) {
       const roleStr = String(currentUser.systemRole || currentUser.role || '').toUpperCase();
-      if (!['HR', 'HR_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'MANAGER'].includes(roleStr)) {
+      if (!['HR', 'HR_ADMIN', 'ADMIN', 'MANAGER'].includes(roleStr)) {
         params.append('employeeId', currentUser.employeeId || currentUser.id);
       }
     }
@@ -93,14 +107,14 @@ export async function deleteDocument({ documentId }) {
  * Helper to get download URL
  */
 export function getDocumentDownloadUrl(documentId) {
-  return `${API_BASE}/documents/${documentId}/download`;
+  return `${API_BASE}/v1/documents/${encodeURIComponent(documentId)}/file?download=true`;
 }
 
 /**
  * Helper to get view URL
  */
 export function getDocumentViewUrl(documentId) {
-  return `${API_BASE}/documents/${documentId}/view`;
+  return `${API_BASE}/v1/documents/${encodeURIComponent(documentId)}/file`;
 }
 
 /**

@@ -12,7 +12,6 @@ import { Drawer } from '../shared/Drawer';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -1398,45 +1397,6 @@ export function SoftwareManagementPage() {
 
       {/* HEADER */}
 
-      <PageHeader
-        description="Track software licences, employee allocations, seat capacity and contract renewals."
-        actions={
-          <>
-            {activeCategory !== 'all' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={resetFilters}
-              >
-                View All
-              </Button>
-            )}
-
-            {canExport && (
-              <Button
-                variant="secondary"
-                icon={IconDownload}
-                disabled={!filteredSoftware.length}
-                onClick={exportLicences}
-              >
-                Export CSV
-              </Button>
-            )}
-
-            {canWriteSoftware && (
-              <Button
-                variant="primary"
-                icon={IconPlus}
-                onClick={openAddLicence}
-                ariaLabel="Add software licence"
-              >
-                Add Licence
-              </Button>
-            )}
-          </>
-        }
-      />
-
       {/* DYNAMIC KPI CARDS */}
 
       <CategoryCardsBar
@@ -1493,6 +1453,13 @@ export function SoftwareManagementPage() {
         title="Software Licence Inventory"
         subText={`${filteredSoftware.length} of ${software.length} licences`}
         noPadding
+        action={
+          <>
+            {activeCategory !== 'all' && <Button variant="secondary" size="sm" onClick={resetFilters}>View All</Button>}
+            {canExport && <Button variant="secondary" icon={IconDownload} disabled={!filteredSoftware.length} onClick={exportLicences}>Export CSV</Button>}
+            {canWriteSoftware && <Button variant="primary" icon={IconPlus} onClick={openAddLicence} ariaLabel="Add software licence">Add Licence</Button>}
+          </>
+        }
       >
 
         {/* SEARCH AND FILTER TOOLBAR */}

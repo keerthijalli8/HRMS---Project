@@ -95,7 +95,6 @@ function roleGroup(employee) {
   const role = normalize(empRole(employee))
     .replace(/[^a-z0-9]/g, "");
 
-  if (role.includes("superadmin")) return "Super Admin";
   if (role.includes("itadmin")) return "IT Admin";
   if (role.includes("hrmanager")) return "HR Manager";
   if (role.includes("hrlead")) return "HR Manager";
@@ -215,8 +214,6 @@ function eligibleEmployees(user) {
     }
 
     const role = roleGroup(employee);
-
-    if (role === "Super Admin") return false;
 
     if (isHR(user)) {
       return [

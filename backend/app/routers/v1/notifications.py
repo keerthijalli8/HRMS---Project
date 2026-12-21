@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -54,6 +54,39 @@ def _effective_is_read(n: NotificationItem, state: NotificationReadState | None)
     return bool(n.is_read)
 
 
+def _notif_dedupe_key(n: NotificationItem) -> tuple[str, str, str]:
+    return (
+        (n.category or "system").strip().casefold(),
+        (n.title or "").strip().casefold(),
+        (n.message or "").strip().casefold(),
+    )
+
+
+def _sibling_user_notifications(
+    db: Session,
+    user: CurrentUser,
+    source: NotificationItem,
+) -> list[NotificationItem]:
+    """Return duplicate rows visible to `user` that share the same normalized content key."""
+    target_key = _notif_dedupe_key(source)
+    candidates = db.scalars(
+        select(NotificationItem).where(
+            or_(
+                NotificationItem.employee_id == "all",
+                NotificationItem.employee_id == user.employee_id,
+                NotificationItem.id == source.id,
+            )
+        )
+    ).all()
+    siblings: list[NotificationItem] = []
+    for item in candidates:
+        if item.id == source.id or (
+            _notif_dedupe_key(item) == target_key and _notification_is_visible_to_user(db, item, user)
+        ):
+            siblings.append(item)
+    return siblings
+
+
 def _serialize_notification(n: NotificationItem, state: NotificationReadState | None = None) -> dict[str, Any]:
     is_read = _effective_is_read(n, state)
     return {
@@ -87,9 +120,6 @@ def _notification_is_visible_to_user(
     notification: NotificationItem,
     user: CurrentUser,
 ) -> bool:
-    if user.role.upper() == "SUPER_ADMIN":
-        return True
-
     if notification.employee_id not in {"all", user.employee_id}:
         return False
 
@@ -161,7 +191,7 @@ def _get_or_create_read_state(
 
 @router.get("")
 def list_notifications(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    if user.role.upper() != "SUPER_ADMIN" and user.tenant_id:
+    if user.tenant_id:
         require_verified_tenant_context(db, user)
     rows = db.scalars(
         select(NotificationItem)
@@ -187,10 +217,15 @@ def list_notifications(user: CurrentUser = Depends(authenticate), db: Session = 
         states_by_id = {s.notification_id: s for s in state_rows}
 
     items: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str, str]] = set()
     for n in rows:
         st = states_by_id.get(n.id)
         if st is not None and bool(st.is_dismissed):
             continue
+        key = _notif_dedupe_key(n)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
         items.append(_serialize_notification(n, st))
 
     unread_count = sum(1 for item in items if not item["isRead"])
@@ -227,10 +262,9 @@ def create_notification(
     existing = db.scalars(
         select(NotificationItem).where(
             NotificationItem.employee_id == target_emp,
-            NotificationItem.category == category,
-            NotificationItem.title == title,
-            NotificationItem.message == message,
-            NotificationItem.is_read == 0,
+            func.lower(func.trim(NotificationItem.category)) == category.casefold(),
+            func.lower(func.trim(NotificationItem.title)) == title.casefold(),
+            func.lower(func.trim(NotificationItem.message)) == message.casefold(),
         )
     ).first()
     if existing:
@@ -264,13 +298,18 @@ def set_notification_read_state(
     if not _notification_is_visible_to_user(db, notif, user):
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to update this notification.")
 
-    state = _get_or_create_read_state(db, notif.id, user.employee_id)
-    state.is_read = 1 if payload.isRead else 0
-    state.updated_at = _now_iso()
-    if notif.employee_id == user.employee_id or (notif.employee_id != "all" and user.role.upper() in HR_ROLES):
-        notif.is_read = 1 if payload.isRead else 0
+    now_str = _now_iso()
+    primary_state: NotificationReadState | None = None
+    for item in _sibling_user_notifications(db, user, notif):
+        state = _get_or_create_read_state(db, item.id, user.employee_id)
+        state.is_read = 1 if payload.isRead else 0
+        state.updated_at = now_str
+        if item.employee_id == user.employee_id or (item.employee_id != "all" and user.role.upper() in HR_ROLES):
+            item.is_read = 1 if payload.isRead else 0
+        if item.id == notif.id:
+            primary_state = state
     db.commit()
-    return {"success": True, "data": _serialize_notification(notif, state)}
+    return {"success": True, "data": _serialize_notification(notif, primary_state)}
 
 
 @router.post("/read-all")
@@ -339,11 +378,13 @@ def dismiss_notification(
     if notif.employee_id not in {"all", user.employee_id} and user.role.upper() not in HR_ROLES:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to dismiss this notification.")
 
-    state = _get_or_create_read_state(db, notif.id, user.employee_id)
-    state.is_dismissed = 1
-    state.is_read = 1
-    state.updated_at = _now_iso()
-    if notif.employee_id == user.employee_id:
-        notif.is_read = 1
+    now_str = _now_iso()
+    for item in _sibling_user_notifications(db, user, notif):
+        state = _get_or_create_read_state(db, item.id, user.employee_id)
+        state.is_dismissed = 1
+        state.is_read = 1
+        state.updated_at = now_str
+        if item.employee_id == user.employee_id:
+            item.is_read = 1
     db.commit()
     return {"success": True, "id": notif_id}

@@ -1,6 +1,6 @@
 // scripts/dev.js
 // Starts Vite (:5174), Face Login server (:5005), and HRMS FastAPI backend (:5006) if not already running.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -78,14 +78,23 @@ async function main() {
     : process.platform === 'win32'
       ? 'python'
       : 'python3';
-  hrmsBackendProc = await startServiceIfNeeded(
-    5006,
-    hrmsBackendEntry,
-    hrmsBackendRoot,
-    pythonBin,
-    ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '5006'],
-    'HRMS FastAPI Backend (backend/)'
-  );
+  const uvicornCheck = spawnSync(pythonBin, ['-c', 'import uvicorn'], { stdio: 'ignore' });
+  if (uvicornCheck.status !== 0) {
+    console.error(
+      '[error] HRMS FastAPI Backend dependencies are not installed in',
+      pythonBin,
+      '\nRun start_backend.bat from the project root (or create backend/.venv and run pip install -r backend/requirements.txt).'
+    );
+  } else {
+    hrmsBackendProc = await startServiceIfNeeded(
+      5006,
+      hrmsBackendEntry,
+      hrmsBackendRoot,
+      pythonBin,
+      ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '5006'],
+      'HRMS FastAPI Backend (backend/)'
+    );
+  }
 
   frontendProc = spawn(process.execPath, [viteEntry], {
     cwd: rootDir,

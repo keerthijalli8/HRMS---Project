@@ -887,7 +887,7 @@ function Attendance({ view = "home" }) {
       monthlyValue: "Holiday Management",
       icon: CalendarDays,
       color: "green",
-      description: "Create a company or government holiday",
+      description: "Create a company or festival holiday",
       key: "Add Holiday",
       isAction: true,
     },

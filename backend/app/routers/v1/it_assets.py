@@ -101,7 +101,7 @@ def list_assets(_user: CurrentUser = Depends(authenticate), db: Session = Depend
 @router.post("/assets", status_code=status.HTTP_201_CREATED)
 def create_asset(
     payload: AssetCreate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
     asset = ItAsset(
@@ -129,7 +129,7 @@ def create_asset(
 def update_asset(
     asset_id: str,
     payload: AssetUpdate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
     asset = db.get(ItAsset, asset_id)
@@ -169,7 +169,7 @@ def list_software(_user: CurrentUser = Depends(authenticate), db: Session = Depe
 @router.post("/software", status_code=status.HTTP_201_CREATED)
 def create_software(
     payload: SoftwareCreate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
     sw = ItSoftware(
@@ -191,7 +191,7 @@ def create_software(
 def update_software(
     sw_id: str,
     payload: SoftwareUpdate,
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
     sw = db.get(ItSoftware, sw_id)

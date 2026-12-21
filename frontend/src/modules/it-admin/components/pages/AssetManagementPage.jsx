@@ -16,7 +16,6 @@ import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { Drawer } from '../shared/Drawer';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -160,9 +159,15 @@ function uniqueValues(values) {
 }
 
 function getAssetType(asset) {
-  return asset?.type ||
-    asset?.category ||
-    'Other';
+  const rawType = String(asset?.type || asset?.category || 'Other').trim();
+  const normalizedType = rawType.toLowerCase();
+
+  if (normalizedType === 'laptop' || normalizedType === 'laptops') return 'Laptops';
+  if (normalizedType === 'desktop' || normalizedType === 'desktops') return 'Desktops';
+  if (normalizedType === 'monitor' || normalizedType === 'monitors') return 'Monitors';
+  if (normalizedType === 'phone' || normalizedType === 'phones') return 'Phones';
+  if (normalizedType === 'peripheral' || normalizedType === 'peripherals') return 'Peripherals';
+  return rawType || 'Other';
 }
 
 function getAssetName(asset) {
@@ -1933,35 +1938,6 @@ export function AssetManagementPage() {
           PAGE HEADER
       ====================================================== */}
 
-      <PageHeader
-        description="Maintain laptop, monitor, phone and peripheral hardware inventory across locations."
-        actions={
-          <>
-            {canExport && (
-              <Button
-                variant="secondary"
-                icon={IconDownload}
-                disabled={!filteredAssets.length}
-                onClick={exportInventory}
-              >
-                Export Inventory
-              </Button>
-            )}
-
-            {canCreateAssets && (
-              <Button
-                variant="primary"
-                icon={IconPlus}
-                onClick={openAddAsset}
-                ariaLabel="Register hardware asset"
-              >
-                Add Asset
-              </Button>
-            )}
-          </>
-        }
-      />
-
       {/* =====================================================
           ASSET CATEGORY KPIs
       ====================================================== */}
@@ -1978,7 +1954,8 @@ export function AssetManagementPage() {
       ====================================================== */}
 
       <MetricStrip
-        columnsClass="grid-cols-2 md:grid-cols-3 xl:grid-cols-6"
+        cards
+        columnsClass="grid-cols-2 md:grid-cols-4"
         items={[
           {
             id: 'total-assets',
@@ -1989,28 +1966,38 @@ export function AssetManagementPage() {
             selected: statusFilter === 'All',
             onClick: resetFilters,
           },
-          ...ASSET_STATUSES.map(item => ({
-            id: `status-${item.value}`,
-            label: item.label,
-            value: summary[item.value],
-            detail: 'Filter by status',
-            tone:
-              item.textColor === 'text-good'
-                ? 'good'
-                : item.textColor === 'text-warn'
-                  ? 'warn'
-                  : item.textColor === 'text-bad'
-                    ? 'bad'
-                    : item.textColor === 'text-accent'
-                      ? 'accent'
-                      : 'muted',
-            selected: statusFilter === item.value,
-            onClick: () => filterByStatus(item.value),
-          })),
+          {
+            id: 'available-assets',
+            label: 'Available Assets',
+            value: summary['in stock'],
+            detail: 'Ready for allocation',
+            tone: 'good',
+            selected: statusFilter === 'in stock',
+            onClick: () => filterByStatus('in stock'),
+          },
+          {
+            id: 'assigned-assets',
+            label: 'Assigned Assets',
+            value: summary.assigned,
+            detail: 'Currently in custody',
+            tone: 'info',
+            selected: statusFilter === 'assigned',
+            onClick: () => filterByStatus('assigned'),
+          },
+          {
+            id: 'maintenance-assets',
+            label: 'Under Maintenance',
+            value: summary['in repair'],
+            detail: 'In repair workflow',
+            tone: 'warn',
+            selected: statusFilter === 'in repair',
+            onClick: () => filterByStatus('in repair'),
+          },
         ]}
       />
 
       <MetricStrip
+        cards
         columnsClass="grid-cols-2 md:grid-cols-3 xl:grid-cols-5"
         items={[
           {
@@ -2069,6 +2056,12 @@ export function AssetManagementPage() {
         title="Hardware Asset Inventory"
         subText={`${filteredAssets.length} of ${assets.length} registered assets`}
         noPadding
+        action={
+          <>
+            {canExport && <Button variant="secondary" icon={IconDownload} disabled={!filteredAssets.length} onClick={exportInventory}>Export Inventory</Button>}
+            {canCreateAssets && <Button variant="primary" icon={IconPlus} onClick={openAddAsset} ariaLabel="Register hardware asset">Register Asset</Button>}
+          </>
+        }
       >
 
         {/* STATUS DISTRIBUTION */}

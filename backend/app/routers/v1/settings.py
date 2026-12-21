@@ -1,4 +1,4 @@
-"""User settings, role permissions, and Super Admin tenant management endpoints."""
+"""User settings and role permissions endpoints."""
 
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ def list_permissions(_user: CurrentUser = Depends(authenticate), db: Session = D
 @router.put("/permissions")
 def upsert_permissions(
     payload: PermissionsPayload,
-    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
     key = payload.roleKey.strip().upper()
@@ -218,7 +218,7 @@ def upsert_permissions(
 
 @router.get("/tenants")
 def list_tenants(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(select(TenantRecord).order_by(TenantRecord.created_at.desc())).all()

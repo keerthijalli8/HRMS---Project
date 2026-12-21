@@ -671,32 +671,45 @@ export const DocumentsView = ({ currentUser, onTriggerToast }) => {
                                 <button
                                   type="button"
                                   onClick={() => setViewingDoc(doc)}
-                                  className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-accent hover:border-accent font-semibold text-[11px] transition flex items-center gap-1 shadow-sm"
+                                  className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-accent hover:border-accent font-semibold text-[11px] transition inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
                                   title="View Document"
                                 >
-                                  <Icon name="eye" className="w-3 h-3" />
+                                  <Icon name="eye" className="w-3.5 h-3.5 shrink-0" />
                                   <span>View</span>
                                 </button>
 
                                 {/* Download Button */}
-                                <a
-                                  href={getDocumentDownloadUrl(doc.id)}
-                                  download={doc.fileName}
-                                  className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-ink hover:text-accent hover:border-accent font-semibold text-[11px] transition flex items-center gap-1 shadow-sm"
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const inlineUrl = doc?.meta?.pdfDataUrl || doc?.meta?.fileDataUrl;
+                                    const fname = doc.fileName || doc.name || 'document';
+                                    if (typeof inlineUrl === 'string' && inlineUrl.startsWith('data:')) {
+                                      const a = document.createElement('a');
+                                      a.href = inlineUrl;
+                                      a.download = fname;
+                                      a.click();
+                                      return;
+                                    }
+                                    setViewingDoc(doc);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-ink hover:text-accent hover:border-accent font-semibold text-[11px] transition inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
                                   title="Download File"
                                 >
-                                  <Icon name="download" className="w-3 h-3" />
+                                  <Icon name="download" className="w-3.5 h-3.5 shrink-0" />
                                   <span>Download</span>
-                                </a>
+                                </button>
 
                                 {/* Delete Button */}
                                 <button
                                   type="button"
                                   onClick={() => setDeletingDoc(doc)}
-                                  className="p-1 rounded-lg bg-surface2 border border-line text-muted hover:text-bad hover:border-bad/40 transition"
+                                  className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-bad hover:border-bad/50 hover:bg-bad/10 font-semibold text-[11px] transition inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
                                   title="Delete Document"
+                                  aria-label="Delete Document"
                                 >
-                                  <Icon name="trash-2" className="w-3 h-3" />
+                                  <Icon name="trash-2" className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Delete</span>
                                 </button>
                               </div>
                             </td>

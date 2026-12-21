@@ -40,8 +40,7 @@ const ACTIVE_PORTAL_ROLE =
 
 const AUTHORIZED_ACCOUNT_ROLES = [
   'team-lead',
-  'manager',
-  'super-admin'
+  'manager'
 ];
 
 // ============================================================

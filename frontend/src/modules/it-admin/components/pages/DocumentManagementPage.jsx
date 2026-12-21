@@ -348,7 +348,7 @@ export function DocumentManagementPage() {
       accessLevel: newDocForm.accessLevel,
       department: newDocForm.department || 'Engineering',
       owner: 'Alex Mercer',
-      ownerRole: 'Super Admin',
+      ownerRole: 'Head Admin',
       reviewDate: newDocForm.reviewDate,
       retentionPolicy: newDocForm.retentionPolicy,
       tags: newDocForm.tags.split(',').map(t => t.trim()).filter(Boolean),
@@ -1666,7 +1666,7 @@ export function DocumentManagementPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-800">
                     <tr>
-                      <td className="py-2.5 px-3 font-semibold text-white">Super Administrator</td>
+                      <td className="py-2.5 px-3 font-semibold text-white">Head Administrator</td>
                       <td className="py-2.5 px-2 text-center text-emerald-400 font-bold">✓</td>
                       <td className="py-2.5 px-2 text-center text-emerald-400 font-bold">✓</td>
                       <td className="py-2.5 px-2 text-center text-emerald-400 font-bold">✓</td>

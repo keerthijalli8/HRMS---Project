@@ -165,7 +165,7 @@ export function normalizeDisplayRole(rawRole) {
   const raw = String(rawRole || '').trim();
   const upper = raw.toUpperCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
   if ([
-    'SUPER ADMIN', 'ADMIN', 'ADMINISTRATOR', 'ORG ADMIN', 'TENANT ADMIN',
+    'SUPER ADMIN', 'ADMIN', 'ADMINISTRATOR', 'ORG ADMIN', 'TENANT ADMIN', 'HEAD ADMIN',
     'ORGANIZATION ADMIN', 'ADMINISTRATION', 'SYSTEM ADMINISTRATOR', 'COMPANY ADMIN',
   ].includes(upper)) {
     return 'Organization Admin';

@@ -6,7 +6,8 @@ import hashlib
 import json
 import secrets
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
@@ -42,21 +43,21 @@ def seed_database(db: Session | None = None) -> None:
     session = db or SessionLocal()
 
     try:
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            try:
+                existing_rls = session.execute(
+                    text("SELECT id FROM security.resolve_login_account('admin@company.in')")
+                ).fetchone()
+                if existing_rls:
+                    return
+            except Exception:
+                session.rollback()
+
         emp_count = session.scalar(select(func.count()).select_from(Employee)) or 0
         if emp_count == 0:
             session.add_all(
                 [
-                    Employee(
-                        id="SA-9001",
-                        name="Super Admin",
-                        work_email="sa@company.in",
-                        department="Executive",
-                        designation="Super Admin",
-                        role="SUPER_ADMIN",
-                        work_mode="office",
-                        joining_date="2022-01-10",
-                        is_active=1,
-                    ),
                     Employee(
                         id="HR-9002",
                         name="Pooja Patel",
@@ -64,6 +65,7 @@ def seed_database(db: Session | None = None) -> None:
                         department="Human Resources",
                         designation="HR Admin",
                         role="HR_ADMIN",
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="office",
                         joining_date="2023-03-15",
                         is_active=1,
@@ -75,6 +77,7 @@ def seed_database(db: Session | None = None) -> None:
                         department="Engineering",
                         designation="Engineering Manager",
                         role="MANAGER",
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="hybrid",
                         joining_date="2022-06-01",
                         is_active=1,
@@ -86,6 +89,7 @@ def seed_database(db: Session | None = None) -> None:
                         department="Engineering",
                         designation="Software Engineer",
                         role="EMPLOYEE",
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="office",
                         joining_date="2024-02-01",
                         is_active=1,
@@ -97,15 +101,6 @@ def seed_database(db: Session | None = None) -> None:
         if user_count == 0:
             session.add_all(
                 [
-                    UserAccount(
-                        id="usr-sa-seed",
-                        employee_id="SA-9001",
-                        email="sa@company.in",
-                        password_hash=_hash_password("Super@123"),
-                        role="SUPER_ADMIN",
-                        is_locked=0,
-                        
-                    ),
                     UserAccount(
                         id="usr-hr-seed",
                         employee_id="HR-9002",
@@ -159,14 +154,25 @@ def seed_database(db: Session | None = None) -> None:
                         department=emp_dept,
                         designation=emp_desig,
                         role=emp_role,
+                        organization_id="ORG-TECHNOMOLD",
                         work_mode="office",
                         joining_date="2024-01-15",
                         is_active=1,
                     )
                 )
-            existing_usr = session.get(UserAccount, usr_id) or session.scalars(
-                select(UserAccount).where(func.lower(UserAccount.email) == emp_email.lower())
-            ).first()
+            elif existing_emp.organization_id is None:
+                existing_emp.organization_id = "ORG-TECHNOMOLD"
+            existing_usr = (
+                session.get(UserAccount, usr_id)
+                or session.scalars(
+                    select(UserAccount).where(func.lower(func.trim(UserAccount.email)) == emp_email.lower())
+                ).first()
+                or session.scalars(
+                    select(UserAccount).where(
+                        UserAccount.employee_id == (existing_emp.id if existing_emp else emp_id)
+                    )
+                ).first()
+            )
             if not existing_usr:
                 target_emp_id = existing_emp.id if existing_emp else emp_id
                 session.add(
@@ -179,6 +185,8 @@ def seed_database(db: Session | None = None) -> None:
                         is_locked=0,
                     )
                 )
+            elif not (existing_usr.password_hash or "").strip():
+                existing_usr.password_hash = _hash_password(emp_pwd)
 
         dept_count = session.scalar(select(func.count()).select_from(Department)) or 0
         if dept_count == 0:
@@ -250,12 +258,15 @@ def seed_database(db: Session | None = None) -> None:
                 ]
             )
 
-        org_count = session.scalar(select(func.count()).select_from(Organization)) or 0
-        if org_count == 0:
-            session.add(
-                Organization(
-                    id="ORG-TECHNOMOLD",
-                    name="Technomold IT Solutions",
+        existing_org = session.get(Organization, "ORG-TECHNOMOLD")
+        if not existing_org:
+            org_count = session.scalar(select(func.count()).select_from(Organization)) or 0
+            if org_count == 0:
+                session.add(
+                    Organization(
+                        id="ORG-TECHNOMOLD",
+                        tenant_id="TEN-TECHNOMOLD",
+                        name="Technomold IT Solutions",
                     tagline="Enterprise IT Services",
                     domain="technomold.in",
                     plan_name="Enterprise",
@@ -271,6 +282,8 @@ def seed_database(db: Session | None = None) -> None:
                     ),
                 )
             )
+        elif existing_org.tenant_id is None:
+            existing_org.tenant_id = "TEN-TECHNOMOLD"
 
         job_count = session.scalar(select(func.count()).select_from(JobPosting)) or 0
         if job_count == 0:
@@ -527,6 +540,9 @@ def seed_database(db: Session | None = None) -> None:
             )
 
         session.commit()
+    except IntegrityError:
+        # Safe for concurrent startup against a shared PostgreSQL database.
+        session.rollback()
     except Exception:
         session.rollback()
         raise

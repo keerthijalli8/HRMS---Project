@@ -7,9 +7,9 @@ import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { ThemeToggleButton } from '../../../../components/ThemeToggleButton.jsx';
+import { AppearanceSettings } from '../../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../../context/ThemeContext.jsx';
 
 import {
@@ -37,7 +37,8 @@ const SETTINGS_TABS = [
   'locations',
   'integrations',
   'notifications',
-  'backup'
+  'backup',
+  'appearance'
 ];
 
 const INPUT_CLASS = 'it-input';
@@ -199,7 +200,6 @@ function RecordMetric({ label, value }) {
 // ============================================================
 
 export function SystemSettingsPage() {
-  const { theme } = useTheme();
   const {
     businessUnits = [],
     locations = [],
@@ -336,6 +336,16 @@ export function SystemSettingsPage() {
       status: 'Policy',
       statusColor: 'sky',
       icon: IconShield
+    },
+    {
+      id: 'appearance',
+      title: 'Appearance',
+      subtext: 'Personal Light or Dark theme preference',
+      metric: 'Theme',
+      metricLabel: 'Per user',
+      status: 'Active',
+      statusColor: 'emerald',
+      icon: IconSettings
     }
   ];
 
@@ -593,44 +603,10 @@ export function SystemSettingsPage() {
 
       {/* PAGE HEADER */}
 
-      <PageHeader
-        description="Manage IT administration configuration, business units, office locations, integrations and operational policies."
-        actions={
-          canExportSettings ? (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={IconDownload}
-                onClick={() => exportConfiguration(false)}
-              >
-                Export Section
-              </Button>
-
-              <Button
-                variant="primary"
-                size="sm"
-                icon={IconDownload}
-                onClick={() => exportConfiguration(true)}
-              >
-                Export Configuration
-              </Button>
-            </>
-          ) : null
-        }
-      />
-
       {/* APPEARANCE & THEME */}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[var(--radius)] border border-line bg-[var(--surface)]">
-        <div>
-          <h3 className="text-[13.5px] font-semibold text-ink">
-            Appearance &amp; Theme ({theme === 'light' ? 'Light' : 'Dark'})
-          </h3>
-          <p className="text-[12px] text-muted mt-0.5">
-            Switch between Dark and Light modes across all HRMS dashboards.
-          </p>
-        </div>
+      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-line pb-2">
+        <h2 className="font-display text-[15px] font-semibold text-ink">Settings</h2>
         <ThemeToggleButton />
       </div>
 
@@ -653,13 +629,15 @@ export function SystemSettingsPage() {
           }
           subText={`${filteredRecords.length} of ${sourceRecords.length} records`}
           action={
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={resetFilters}
-            >
-              Reset Filters
-            </Button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {canExportSettings && (
+                <>
+                  <Button variant="secondary" size="sm" icon={IconDownload} onClick={() => exportConfiguration(false)}>Export Section</Button>
+                  <Button variant="primary" size="sm" icon={IconDownload} onClick={() => exportConfiguration(true)}>Export Configuration</Button>
+                </>
+              )}
+              <Button variant="secondary" size="sm" onClick={resetFilters}>Reset Filters</Button>
+            </div>
           }
         >
 
@@ -1487,6 +1465,15 @@ export function SystemSettingsPage() {
 
           </Card>
 
+        </div>
+      )}
+
+      {/* TAB 6: APPEARANCE */}
+      {currentTab === 'appearance' && (
+        <div className="space-y-4">
+          <AppearanceSettings
+            onSaved={(_saved, msg) => showToast?.(msg)}
+          />
         </div>
       )}
 

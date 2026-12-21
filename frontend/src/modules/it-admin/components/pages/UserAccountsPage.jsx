@@ -12,7 +12,6 @@ import { Avatar } from '../shared/Avatar';
 import { EmptyState } from '../shared/EmptyState';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { EmployeeDetailDrawer } from '../shared/EmployeeDetailDrawer';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -815,24 +814,6 @@ export function UserAccountsPage() {
       className="flex flex-col gap-5 w-full min-w-0"
     >
 
-      {/* PAGE HEADER */}
-
-      <PageHeader
-        description="Provision, manage and monitor employee platform accounts and lifecycle status."
-        actions={
-          canCreateUsers && (
-            <Button
-              variant="primary"
-              icon={IconPlus}
-              onClick={openProvisionDrawer}
-              ariaLabel="Provision new user"
-            >
-              Provision User
-            </Button>
-          )
-        }
-      />
-
       {/* ACCOUNT SUMMARY STRIP */}
 
       <MetricStrip
@@ -858,6 +839,18 @@ export function UserAccountsPage() {
         noPadding
         title="Employee Directory"
         subText={`${filteredUsers.length} of ${users.length} employee accounts`}
+        action={
+          canCreateUsers && (
+            <Button
+              variant="primary"
+              icon={IconPlus}
+              onClick={openProvisionDrawer}
+              ariaLabel="Provision new user"
+            >
+              Provision User
+            </Button>
+          )
+        }
       >
 
         {/* SEARCH AND FILTER TOOLBAR */}

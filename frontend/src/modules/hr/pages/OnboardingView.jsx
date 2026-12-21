@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { syncEmployeesFromApi, generateNextEmployeeId } from '../services/employeeStore.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
@@ -29,54 +30,26 @@ const evaluateDocsState = (docs = []) => {
   return { isAllApproved, progress, approvedCount, total };
 };
 
-const createCandidateDocuments = (candName = 'Candidate') => {
-  const cleanName = candName || 'Candidate';
-  return [
-    {
-      key: 'govt_id',
-      label: 'Aadhaar / Government ID',
-      status: 'Pending',
-      fileName: 'aadhaar_card.pdf',
-      docType: 'Government Identity Proof',
-      docNumber: 'XXXX-XXXX-4821',
-      issuedBy: 'UIDAI, Government of India',
-      holderName: cleanName,
-      summary: 'Submitted Aadhaar copy containing candidate name, residential address, and date of birth.',
-    },
-    {
-      key: 'pan_card',
-      label: 'PAN Card',
-      status: 'Pending',
-      fileName: 'pan_card.pdf',
-      docType: 'Income Tax Permanent Account Number',
-      docNumber: 'ABCDE1234F',
-      issuedBy: 'Income Tax Department, India',
-      holderName: cleanName,
-      summary: 'Submitted PAN card copy for tax and onboarding KYC records.',
-    },
-    {
-      key: 'education',
-      label: 'Educational Certificates',
-      status: 'Pending',
-      fileName: 'btech_degree_certificate.pdf',
-      docType: 'Degree / Provisional Certificate',
-      docNumber: 'REG-2026-88412',
-      issuedBy: 'Recognized Technological University',
-      holderName: cleanName,
-      summary: 'Submitted graduation / provisional certificate and consolidated marks memo.',
-    },
-    {
-      key: 'bank_proof',
-      label: 'Bank Account & Cancelled Cheque',
-      status: 'Pending',
-      fileName: 'cancelled_cheque.pdf',
-      docType: 'Bank Passbook / Cancelled Cheque',
-      docNumber: 'A/C XXXX789012',
-      issuedBy: 'HDFC Bank (IFSC: HDFC0001234)',
-      holderName: cleanName,
-      summary: 'Submitted cancelled cheque / bank account proof for salary disbursement.',
-    },
-  ];
+const isRealUploadedDoc = (doc) =>
+  Boolean(
+    doc &&
+      (doc.isRealUpload ||
+        doc.fileDataBase64 ||
+        doc.fileDataUrl ||
+        doc.pdfDataUrl ||
+        doc?.meta?.fileDataUrl ||
+        doc?.meta?.pdfDataUrl ||
+        doc.hasFileContent)
+  );
+
+const normalizeDocCollection = (raw) => {
+  if (Array.isArray(raw)) return raw.filter((d) => d && typeof d === 'object');
+  if (raw && typeof raw === 'object') {
+    return Object.entries(raw)
+      .filter(([, v]) => v && typeof v === 'object')
+      .map(([k, v]) => ({ key: v.key || k, ...v }));
+  }
+  return [];
 };
 
 const CompanyLogoHeader = () => (
@@ -172,10 +145,20 @@ export const OnboardingView = ({ onTriggerToast }) => {
     try {
       setIsLoading(true);
       let list = [];
+      let isDemoFallback = false;
+      let onbRows = [];
+      let empDocRows = [];
+      let empRows = [];
+
       if (hasBackendSession()) {
-        try {
-          const stateRes = await apiClient.get('/state/');
-          const remoteUsers = stateRes?.data?.hrms_registered_users;
+        const [stateRes, onbRes, docsRes, empsRes] = await Promise.allSettled([
+          apiClient.get('/state/'),
+          apiClient.get('/v1/onboarding/candidates'),
+          apiClient.get('/v1/documents'),
+          apiClient.get('/v1/employees'),
+        ]);
+        if (stateRes.status === 'fulfilled') {
+          const remoteUsers = stateRes.value?.data?.hrms_registered_users;
           if (remoteUsers) {
             const parsedRemote = typeof remoteUsers === 'string' ? JSON.parse(remoteUsers) : remoteUsers;
             if (Array.isArray(parsedRemote) && parsedRemote.length > 0) {
@@ -183,7 +166,16 @@ export const OnboardingView = ({ onTriggerToast }) => {
               localStorage.setItem('hrms_registered_users', JSON.stringify(parsedRemote));
             }
           }
-        } catch {}
+        }
+        if (onbRes.status === 'fulfilled' && Array.isArray(onbRes.value?.data)) {
+          onbRows = onbRes.value.data;
+        }
+        if (docsRes.status === 'fulfilled' && Array.isArray(docsRes.value?.data)) {
+          empDocRows = docsRes.value.data;
+        }
+        if (empsRes.status === 'fulfilled' && Array.isArray(empsRes.value?.data)) {
+          empRows = empsRes.value.data;
+        }
       }
       const stored = localStorage.getItem('hrms_registered_users');
       if (list.length === 0 && stored) {
@@ -193,34 +185,126 @@ export const OnboardingView = ({ onTriggerToast }) => {
         } catch (e) {}
       }
 
-      if (list.length === 0 && !hasBackendSession()) list = CANONICAL_CANDIDATES_8;
+      if (list.length === 0 && onbRows.length > 0) {
+        list = onbRows.map((row) => ({
+          id: row?.offer?.candidateId || row.id,
+          onboardingId: row.id,
+          employeeId: row?.offer?.employeeId || '',
+          name: row.name,
+          email: row.email,
+          role: row.role || row.roleTitle,
+          dept: row.department,
+          joiningDate: row.joiningDate,
+          isOfferAccepted: String(row.status || '').toLowerCase().includes('accepted'),
+          documents: normalizeDocCollection(row.documents).filter(isRealUploadedDoc),
+        }));
+      }
+
+      if (list.length === 0 && !hasBackendSession()) {
+        list = CANONICAL_CANDIDATES_8;
+        isDemoFallback = true;
+      }
+
+      const employeesByEmail = new Map();
+      for (const emp of empRows) {
+        const empEmail = String(emp?.work_email || emp?.workEmail || emp?.email || '').trim().toLowerCase();
+        if (empEmail && emp?.id) {
+          const bucket = employeesByEmail.get(empEmail) || [];
+          bucket.push(emp);
+          employeesByEmail.set(empEmail, bucket);
+        }
+      }
 
       const merged = list.map((cand, idx) => {
-        const defaultDocs = createCandidateDocuments(cand.name);
-        const docs =
-          Array.isArray(cand.documents) && cand.documents.length > 0
-            ? cand.documents.map((d, dIdx) => ({
-                ...defaultDocs[dIdx],
-                ...d,
-                status: d.status || 'Pending',
-                fileName: (d.fileName || defaultDocs[dIdx]?.fileName || 'document.pdf').replace(/^sample_/i, ''),
-              }))
-            : defaultDocs;
+        const cleanCandEmail = String(cand.email || '').trim().toLowerCase();
+        const matchingOnb = onbRows.find((r) => {
+          const rEmail = String(r.email || '').trim().toLowerCase();
+          const rCandId = String(r?.offer?.candidateId || '').trim();
+          return (
+            (cand.onboardingId && r.id === cand.onboardingId) ||
+            (cand.id && (r.id === cand.id || (rCandId && rCandId === cand.id))) ||
+            (cleanCandEmail && rEmail && rEmail === cleanCandEmail)
+          );
+        });
+        const matchedEmployees = cleanCandEmail ? employeesByEmail.get(cleanCandEmail) || [] : [];
+
+        const stateDocs = normalizeDocCollection(cand.documents);
+        const onbDocs = matchingOnb ? normalizeDocCollection(matchingOnb.documents) : [];
+
+        const candEmpIds = new Set(
+          [
+            cand.employeeId,
+            cand.id,
+            cand.offer?.employeeId,
+            matchingOnb?.offer?.employeeId,
+            ...matchedEmployees.map((e) => e.id),
+          ]
+            .filter(Boolean)
+            .map((v) => String(v).trim().toUpperCase())
+        );
+        const matchedEmpDocs = empDocRows
+          .filter((d) => {
+            const empId = String(d?.employeeId || '').trim().toUpperCase();
+            if (!empId || !candEmpIds.has(empId)) return false;
+            const isHrOffer =
+              String(d?.category || '').toLowerCase() === 'employment' &&
+              String(d?.uploadedBy || '').toUpperCase() === 'HR';
+            return !isHrOffer;
+          })
+          .map((d) => ({
+            id: d.id,
+            documentId: d.id,
+            key: d.id,
+            label: d.name || d.fileName || 'Uploaded Document',
+            fileName: d.fileName || d.name || 'document',
+            mimeType: d.mimeType || d.meta?.mimeType || '',
+            fileSize: d.formattedSize || d.size || '',
+            fileDataUrl: d.meta?.fileDataUrl || d.meta?.pdfDataUrl || '',
+            fileDataBase64: d.meta?.fileDataBase64 || '',
+            docType: d.category || 'Document',
+            holderName: d.employeeName || cand.name,
+            status: d.status === 'Verified' ? 'Approved' : d.status || 'Pending',
+            isRealUpload: true,
+            hasFileContent: Boolean(d.hasFileContent || d.meta?.fileDataUrl || d.meta?.pdfDataUrl),
+            uploadedAt: d.createdAt || d.uploadDate,
+          }));
+
+        let docs = [];
+        if (isDemoFallback) {
+          docs = stateDocs;
+        } else {
+          const docMap = new Map();
+          for (const d of [...stateDocs, ...onbDocs, ...matchedEmpDocs]) {
+            if (!isRealUploadedDoc(d)) continue;
+            const dedupeKey = String(d.key || d.documentId || d.id || d.fileName || '').trim();
+            if (!dedupeKey) continue;
+            const prev = docMap.get(dedupeKey);
+            docMap.set(dedupeKey, {
+              ...(prev || {}),
+              ...d,
+              status: d.status || prev?.status || 'Pending',
+              isRealUpload: true,
+              fileName: String(d.fileName || d.label || 'document').replace(/^sample_/i, ''),
+            });
+          }
+          docs = Array.from(docMap.values());
+        }
 
         const { isAllApproved, progress } = evaluateDocsState(docs);
 
         return {
           ...cand,
-          email: cand.email || DEFAULT_EMAIL,
+          onboardingId: cand.onboardingId || matchingOnb?.id,
+          email: cand.email || matchingOnb?.email || DEFAULT_EMAIL,
           phone: cand.phone || DEFAULT_PHONE,
           address: cand.address || DEFAULT_CANDIDATE_ADDRESS,
           documents: docs,
           progress,
           isAllApproved,
-          employeeId: cand.employeeId || cand.id || `EMP2026${101 + idx}`,
+          employeeId: matchedEmployees[0]?.id || cand.employeeId || cand.id || `EMP2026${101 + idx}`,
           annualCTC: cand.annualCTC || '4,50,000',
-          role: cand.role || 'Associate Software Engineer',
-          dept: cand.dept || 'Engineering',
+          role: cand.role || matchingOnb?.role || 'Associate Software Engineer',
+          dept: cand.dept || matchingOnb?.department || 'Engineering',
           isAppointmentReleased: isAllApproved ? (cand.isAppointmentReleased ?? false) : false,
         };
       });
@@ -238,9 +322,11 @@ export const OnboardingView = ({ onTriggerToast }) => {
     const handleUpdate = () => loadCandidatesData();
     window.addEventListener('hrms-users-updated', handleUpdate);
     window.addEventListener('storage', handleUpdate);
+    const unsubLive = subscribeLiveSync(['state', 'employees', 'documents'], handleUpdate);
     return () => {
       window.removeEventListener('hrms-users-updated', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
+      unsubLive?.();
     };
   }, [loadCandidatesData]);
 
@@ -267,6 +353,17 @@ export const OnboardingView = ({ onTriggerToast }) => {
     }
     setCandidates(updatedList);
     localStorage.setItem('hrms_registered_users', JSON.stringify(updatedList));
+    if (hasBackendSession()) {
+      apiClient.put('/state/hrms_registered_users', { value: updatedList }).catch(() => {});
+      const linkedDocId = updatedDocs[docIndex]?.documentId;
+      if (linkedDocId) {
+        apiClient
+          .patch(`/v1/documents/${encodeURIComponent(linkedDocId)}`, {
+            status: newStatus === 'Approved' ? 'Verified' : newStatus,
+          })
+          .catch(() => {});
+      }
+    }
 
     onTriggerToast?.(`Document marked as ${newStatus}`);
   };
@@ -449,7 +546,17 @@ export const OnboardingView = ({ onTriggerToast }) => {
                     </div>
                   </div>
 
-                  <div className="flex items-center xl:justify-end gap-2">
+                  <div className="flex flex-wrap items-center xl:justify-end gap-2">
+                    <SecondaryButton
+                      onClick={async () => {
+                        const link = `${window.location.origin}/onboarding/upload?id=${encodeURIComponent(item.onboardingId || item.id)}`;
+                        try { await navigator.clipboard.writeText(link); } catch {}
+                        onTriggerToast?.(`Copied KYC upload link for ${item.name}: ${link}`);
+                      }}
+                      className="text-xs"
+                    >
+                      Copy Upload Link
+                    </SecondaryButton>
                     <SecondaryButton onClick={() => setSelectedCandidate(item)} className="text-xs">
                       Verify Docs ({total})
                     </SecondaryButton>
@@ -514,54 +621,71 @@ export const OnboardingView = ({ onTriggerToast }) => {
             </div>
 
             <div className="flex flex-col gap-2.5">
-              {(selectedCandidate.documents || []).map((doc, idx) => {
-                const isApproved = isDocApprovedStatus(doc.status);
-                return (
-                  <div
-                    key={idx}
-                    className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
-                      isApproved ? 'bg-good/5 border-good/30' : 'bg-surface2'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold text-ink">{doc.label}</div>
-                      <div className="text-[11px] text-muted">
-                        Uploaded File: {doc.fileName || 'document.pdf'}
+              {(selectedCandidate.documents || []).length === 0 ? (
+                <div className="p-5 rounded-xl border border-dashed border-line bg-surface2/60 text-center text-muted text-xs space-y-1.5">
+                  <div className="font-semibold text-ink">No Documents Uploaded Yet</div>
+                  <div>
+                    Only documents actually uploaded by the candidate are listed here. Use{' '}
+                    <strong>Copy Upload Link</strong> so the candidate can upload Aadhaar, PAN, Education, or Bank documents.
+                  </div>
+                </div>
+              ) : (
+                (selectedCandidate.documents || []).map((doc, idx) => {
+                  const isApproved = isDocApprovedStatus(doc.status);
+                  return (
+                    <div
+                      key={doc.key || doc.id || idx}
+                      className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
+                        isApproved ? 'bg-good/5 border-good/30' : 'bg-surface2'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-ink">{doc.label || doc.name || doc.fileName}</span>
+                          {doc.isRealUpload && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500 text-[10px] font-semibold">
+                              Uploaded ✓
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted">
+                          Uploaded File: {doc.fileName || 'document.pdf'}{doc.fileSize ? ` · ${doc.fileSize}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10.5px] font-semibold ${
+                            isApproved ? 'bg-good/15 text-good' : 'bg-warn/15 text-warn'
+                          }`}
+                        >
+                          {doc.status}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setViewingDoc({ ...doc, docIndex: idx })}
+                          className="px-2.5 py-1 rounded bg-surface border border-line text-ink hover:bg-surface2 font-medium"
+                        >
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyDocument(idx, 'Approved')}
+                          className="px-2.5 py-1 rounded bg-good text-white font-medium"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyDocument(idx, 'Rejected')}
+                          className="px-2.5 py-1 rounded bg-bad text-white font-medium"
+                        >
+                          Reject
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10.5px] font-semibold ${
-                          isApproved ? 'bg-good/15 text-good' : 'bg-warn/15 text-warn'
-                        }`}
-                      >
-                        {doc.status}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setViewingDoc({ ...doc, docIndex: idx })}
-                        className="px-2.5 py-1 rounded bg-surface border border-line text-ink hover:bg-surface2 font-medium"
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleVerifyDocument(idx, 'Approved')}
-                        className="px-2.5 py-1 rounded bg-good text-white font-medium"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleVerifyDocument(idx, 'Rejected')}
-                        className="px-2.5 py-1 rounded bg-bad text-white font-medium"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
 
             <div className="flex justify-end pt-3 border-t border-line">
@@ -623,8 +747,46 @@ export const OnboardingView = ({ onTriggerToast }) => {
               </div>
 
               <div className="mt-1 p-3 rounded-lg bg-gray-50 border border-dashed border-gray-300 text-gray-700 text-xs">
-                {viewingDoc.summary || 'Submitted document details for candidate verification.'}
+                {viewingDoc.fileDataBase64 || viewingDoc.fileDataUrl || viewingDoc.meta?.fileDataUrl || viewingDoc.meta?.pdfDataUrl
+                  ? viewingDoc.summary || `Uploaded document (${viewingDoc.fileName}).`
+                  : 'Placeholder entry only — candidate has not uploaded a real file yet. Use "Copy Upload Link" and send it to the candidate.'}
               </div>
+
+              {(() => {
+                const mime = viewingDoc.mimeType || (String(viewingDoc.fileName || '').toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+                const inlineUrl = viewingDoc.fileDataUrl || viewingDoc.meta?.fileDataUrl || viewingDoc.meta?.pdfDataUrl || '';
+                const dataUrl = inlineUrl || (viewingDoc.fileDataBase64 ? `data:${mime};base64,${viewingDoc.fileDataBase64}` : '');
+                if (!dataUrl) return null;
+                const isImg = mime.startsWith('image/') || dataUrl.startsWith('data:image/');
+                const isPdf = mime === 'application/pdf' || dataUrl.startsWith('data:application/pdf');
+                return (
+                  <div className="mt-2 flex flex-col gap-2">
+                    {isImg && (
+                      <img
+                        src={dataUrl}
+                        alt={viewingDoc.fileName || viewingDoc.label}
+                        className="max-h-72 w-auto object-contain rounded-lg border border-gray-200 mx-auto"
+                      />
+                    )}
+                    {isPdf && (
+                      <iframe
+                        src={dataUrl}
+                        title={viewingDoc.fileName || viewingDoc.label}
+                        className="w-full h-72 rounded-lg border border-gray-200"
+                      />
+                    )}
+                    <div className="flex justify-end">
+                      <a
+                        href={dataUrl}
+                        download={viewingDoc.fileName || `${viewingDoc.key || 'document'}.pdf`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-emerald-700 text-white font-semibold hover:brightness-110"
+                      >
+                        Download Uploaded File
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex justify-between items-center pt-2 border-t border-line">
@@ -684,7 +846,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}
@@ -790,7 +952,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}
@@ -876,7 +1038,7 @@ export const OnboardingView = ({ onTriggerToast }) => {
               <div
                 className="letter-page"
                 style={{
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--card-bg, #ffffff)',
                   padding: '28px 34px',
                   boxSizing: 'border-box',
                 }}

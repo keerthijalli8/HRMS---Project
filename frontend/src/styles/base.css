@@ -21,12 +21,8 @@
   }
 
   body {
-    background:
-      radial-gradient(900px 600px at 8% -10%, #0f4a52 0, transparent 60%),
-      radial-gradient(800px 700px at 100% 10%, #3a2a7a 0, transparent 55%),
-      #06141c;
-    background-attachment: fixed;
-    color: var(--ink);
+    background: var(--app-bg, #ffffff);
+    color: var(--text-primary, var(--ink));
     font-weight: var(--font-weight-regular);
     min-height: 100vh;
     min-height: 100dvh;
@@ -50,10 +46,7 @@
 
   [data-theme="light"] body,
   html.light body {
-    background:
-      radial-gradient(900px 600px at 8% -10%, #ccfbf1 0, transparent 65%),
-      radial-gradient(800px 700px at 100% 10%, #e0e7ff 0, transparent 60%),
-      #f8fafc;
+    background: #ffffff;
     color: var(--ink);
   }
 
@@ -398,4 +391,387 @@ input[type="password"]::-ms-clear {
 
 .scanner-laser {
   animation: scanline 2.5s infinite linear;
+}
+
+/* ============================================================
+   GLOBAL DARK THEME SYSTEM (ALL 7 HRMS DASHBOARDS)
+   ============================================================ */
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body {
+  background: var(--app-bg, #0f172a);
+  color: var(--text-primary, #f8fafc);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) {
+  --app-bg: #0f172a;
+  --sidebar-bg: #111827;
+  --header-bg: #111827;
+  --card-bg: #1e293b;
+  --surface-bg: #162032;
+  --input-bg: #0f172a;
+  --border-color: #334155;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --accent-color: #14b8a6;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --hover-bg: #273549;
+  --shadow: 0 4px 16px rgba(2, 6, 23, 0.35);
+
+  --bg: var(--app-bg);
+  --surface: var(--card-bg);
+  --surface2: var(--surface-bg);
+  --drawer-bg: var(--card-bg);
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --line: var(--border-color);
+  --accent: var(--accent-color);
+  --accent2: #2dd4bf;
+  --topbar-bg: var(--header-bg);
+  --dashboard-bg: var(--app-bg);
+  --sidebar-text: var(--text-primary);
+  --card-border: 1px solid var(--border-color);
+  --card-shadow: var(--shadow);
+
+  background-color: var(--app-bg);
+  color: var(--text-primary);
+}
+
+/* Map Tailwind light surfaces inside dark mode to enterprise dark slate */
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.bg-white, .\!bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/80, .bg-\[\#ffffff\], .bg-\[\#fff\]) {
+  background-color: var(--card-bg) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-100, .bg-slate-100\/80, .bg-gray-50, .bg-gray-100, .bg-\[\#f8fafc\], .bg-\[\#f9fafb\], .bg-\[\#f1f5f9\]) {
+  background-color: var(--surface-bg) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-gray-50, .hover\:bg-gray-100):hover {
+  background-color: var(--hover-bg) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-100, .border-gray-200, .border-gray-300, .border-\[\#e2e8f0\]) {
+  border-color: var(--border-color) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800, .text-\[\#0f172a\]) {
+  color: var(--text-primary) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-gray-700, .text-gray-600, .text-gray-500, .text-\[\#64748b\]) {
+  color: var(--text-secondary) !important;
+}
+
+/* Sidebar, Header, Cards, Tables, Inputs & Modals in Dark Theme */
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-hr aside,
+  .mod-it aside,
+  .mod-admin .admin-sidebar,
+  .mod-superadmin .sa-sidebar,
+  .mod-manager aside,
+  .team-lead-module aside,
+  .mod-employee aside
+) {
+  background-color: var(--sidebar-bg) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-hr header,
+  .mod-it header,
+  .mod-admin .admin-topbar,
+  .mod-superadmin .sa-topbar,
+  .mod-manager header,
+  .team-lead-module header,
+  .mod-employee header
+) {
+  background-color: var(--header-bg) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(input, select, textarea) {
+  background-color: var(--input-bg);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(input::placeholder, textarea::placeholder) {
+  color: #94a3b8;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.glass-card, .kpi-tile, .kpi-card, .stat-card, .summary-card, .overview-card, .overview-kpi-card, .it-card, .admin-card, .sa-card, .att-card, [class*="kpi-card"], [class*="stat-card"], [class*="summary-card"]) {
+  background-color: var(--kpi-bg, #1e293b);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+  box-shadow: var(--card-shadow, 0 4px 16px rgba(2, 6, 23, 0.35));
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(input, select, textarea, select option) {
+  background-color: var(--input-bg, #0f172a);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f8fafc);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(nav a, nav button) {
+  color: #cbd5e1;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(.is-active, a.active, a[aria-current="page"], [class*="bg-[#f0fdfa]"], [class*="bg-[#e8f8f2]"]) {
+  background-color: #134e4a !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee aside,
+  .mod-hr aside,
+  .team-lead-module aside,
+  .team-lead-module-portal aside,
+  .mod-manager aside,
+  .mod-it aside
+) :is(.is-active, a.active, a[aria-current="page"], [class*="bg-[#f0fdfa]"], [class*="bg-[#e8f8f2]"]) :is(svg, span) {
+  color: #ffffff !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.bg-white, .bg-\[\#ffffff\]) {
+  background-color: var(--card-bg, #1e293b) !important;
+  color: var(--text-primary, #f8fafc);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-\[\#f8fafc\]) {
+  background-color: var(--surface-bg, #162032) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.border-slate-200, .border-slate-300, .border-gray-200) {
+  border-color: var(--border-color, #334155) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.text-slate-900, .text-slate-800, .text-gray-900) {
+  color: var(--text-primary, #f8fafc) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) body > :not(#root) :is(.text-slate-700, .text-slate-600, .text-slate-500) {
+  color: var(--text-secondary, #cbd5e1) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(table, thead, tbody, tr, th, td) {
+  border-color: var(--border-color);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) thead th {
+  background-color: var(--surface-bg);
+  color: var(--text-secondary);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) .recharts-cartesian-grid line {
+  stroke: var(--border-color);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) .recharts-text {
+  fill: var(--text-secondary);
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) .recharts-default-tooltip {
+  background-color: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.recharts-wrapper, .recharts-surface) {
+  background: transparent;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) .recharts-legend-item-text {
+  color: var(--text-secondary, #cbd5e1) !important;
+}
+
+:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) :is(
+  .mod-employee,
+  .mod-hr,
+  .team-lead-module,
+  .team-lead-module-portal,
+  .mod-manager,
+  .mod-it,
+  .mod-admin,
+  .mod-superadmin
+) :is(.empty-state, .no-data, [class*="empty-state"], [class*="no-data"], .ent-empty-state, .dash-empty-state, .pu-empty-state) {
+  background-color: var(--surface-bg, #162032);
+  border-color: var(--border-color, #334155);
+  color: var(--text-secondary, #cbd5e1);
 }

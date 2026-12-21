@@ -14,7 +14,7 @@ const TONE_VALUE_CLASS = {
  * Clean enterprise metric summary bar: a single bordered surface divided into
  * compact metric cells with hairline separators instead of separate large boxes.
  */
-export function MetricStrip({ items = [], columnsClass = '', className = '' }) {
+export function MetricStrip({ items = [], columnsClass = '', className = '', action = null, cards = false }) {
   if (!items.length) return null;
 
   const cols =
@@ -29,10 +29,8 @@ export function MetricStrip({ items = [], columnsClass = '', className = '' }) {
             ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'
             : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6');
 
-  return (
-    <div
-      className={`grid ${cols} bg-surface border border-line rounded-[var(--radius-lg)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-line ${className}`}
-    >
+  const strip = (
+    <div className={`grid ${cols} min-w-0 flex-1 ${cards ? 'gap-3' : 'bg-surface border border-line rounded-[var(--radius-lg)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-line'} ${className}`}>
       {items.map((item, idx) => {
         const Icon = item.icon;
         const toneClass = TONE_VALUE_CLASS[item.tone] || item.color || 'text-ink';
@@ -74,7 +72,7 @@ export function MetricStrip({ items = [], columnsClass = '', className = '' }) {
               aria-label={item.ariaLabel || `${item.label}: ${item.value}`}
               title={item.title}
               onClick={item.onClick}
-              className={`relative flex flex-col justify-between gap-1 px-4 py-3 text-left transition-colors cursor-pointer min-w-0 ${
+              className={`relative flex flex-col justify-between gap-1 px-4 py-3 text-left transition-colors cursor-pointer min-w-0 ${cards ? 'rounded-[var(--radius-lg)] border border-line bg-surface hover:border-[var(--line-strong)]' : ''} ${
                 isSelected
                   ? 'bg-[var(--accent-soft)]'
                   : 'hover:bg-surface2/70'
@@ -91,7 +89,7 @@ export function MetricStrip({ items = [], columnsClass = '', className = '' }) {
         return (
           <div
             key={item.id || item.label || idx}
-            className="flex flex-col justify-between gap-1 px-4 py-3 min-w-0"
+            className={`flex flex-col justify-between gap-1 px-4 py-3 min-w-0 ${cards ? 'rounded-[var(--radius-lg)] border border-line bg-surface' : ''}`}
           >
             {inner}
           </div>
@@ -99,4 +97,11 @@ export function MetricStrip({ items = [], columnsClass = '', className = '' }) {
       })}
     </div>
   );
+
+  return action ? (
+    <div className="flex flex-wrap items-center gap-2 min-w-0">
+      {strip}
+      <div className="flex shrink-0 items-center gap-2">{action}</div>
+    </div>
+  ) : strip;
 }

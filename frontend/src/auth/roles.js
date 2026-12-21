@@ -63,6 +63,8 @@ const ROLE_ALIASES = {
   ADMIN: 'ADMIN',
   ADMINISTRATOR: 'ADMIN',
   ADMINISTRATION: 'ADMIN',
+  HEAD_ADMIN: 'ADMIN',
+  HEADADMIN: 'ADMIN',
   ORG_ADMIN: 'ADMIN',
   ORGANIZATION_ADMIN: 'ADMIN',
   TENANT_ADMIN: 'ADMIN',
@@ -135,6 +137,20 @@ export function normalizeRoles(rawUserOrRoles) {
 export function getHighestPriorityRole(roles) {
   const normalized = normalizeRoles(roles);
   return normalized[0] || 'EMPLOYEE';
+}
+
+export function getRoleDisplayLabel(role) {
+  const canonical = normalizeRoleToken(role) || 'EMPLOYEE';
+  const labels = {
+    SUPER_ADMIN: 'Super Admin',
+    ADMIN: 'Organization Admin',
+    IT_ADMIN: 'IT Administrator',
+    HR: 'HR Manager',
+    MANAGER: 'Manager',
+    TEAM_LEAD: 'Team Lead',
+    EMPLOYEE: 'Employee'
+  };
+  return labels[canonical] || 'Employee';
 }
 
 export function getHomeRouteForRoles(roles) {

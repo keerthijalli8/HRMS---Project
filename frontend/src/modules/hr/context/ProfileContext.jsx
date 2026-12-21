@@ -36,11 +36,9 @@ function resolveNames(user) {
 
 function resolveHrSystemRole(authUser) {
   const roles = Array.isArray(authUser?.roles) ? authUser.roles : [];
-  if (roles.includes("SUPER_ADMIN")) return "Super Admin";
   if (roles.includes("ADMIN")) return "Admin";
   if (roles.includes("HR")) return "HR";
   const raw = String(authUser?.systemRole || authUser?.role || "").toUpperCase();
-  if (raw.includes("SUPER_ADMIN")) return "Super Admin";
   if (raw.includes("ADMIN")) return "Admin";
   return "HR";
 }

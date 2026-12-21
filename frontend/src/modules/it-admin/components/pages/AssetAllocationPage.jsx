@@ -12,7 +12,6 @@ import { CategoryCardsBar } from '../shared/CategoryCardsBar';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { EmptyState } from '../shared/EmptyState';
 import { Drawer } from '../shared/Drawer';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -432,6 +431,9 @@ export function AssetAllocationPage() {
   const [assignmentError, setAssignmentError] =
     useState('');
 
+  const [isAssigning, setIsAssigning] =
+    useState(false);
+
   const [assetSearch, setAssetSearch] =
     useState('');
 
@@ -711,8 +713,10 @@ export function AssetAllocationPage() {
     setAssignmentError('');
   };
 
-  const handleAssignAsset = event => {
+  const handleAssignAsset = async event => {
     event.preventDefault();
+
+    if (isAssigning) return;
 
     if (!canAssignAssets) {
       setAssignmentError(
@@ -801,6 +805,8 @@ export function AssetAllocationPage() {
       return;
     }
 
+    setIsAssigning(true);
+
     try {
       const result = assignAsset(
         asset.id,
@@ -818,6 +824,11 @@ export function AssetAllocationPage() {
       }
 
       resetAssignmentForm();
+      setActiveCategory('returns');
+      setCustodySearch('');
+      setCustodyStatusFilter('All');
+      setCustodyLocationFilter('All');
+      setCustodyPage(1);
 
     } catch (error) {
       console.error(
@@ -828,6 +839,8 @@ export function AssetAllocationPage() {
       setAssignmentError(
         'Unable to complete asset assignment.'
       );
+    } finally {
+      setIsAssigning(false);
     }
   };
 
@@ -1241,35 +1254,6 @@ export function AssetAllocationPage() {
           PAGE HEADER
       ====================================================== */}
 
-      <PageHeader
-        description="Assign and return assets, track employee custody, and maintain device condition records."
-        actions={
-          <>
-            {activeCategory !== 'all' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  selectCategory(activeCategory)
-                }
-              >
-                View All
-              </Button>
-            )}
-
-            <Button
-              variant="secondary"
-              icon={IconLaptop}
-              onClick={() =>
-                navigate('inventory')
-              }
-            >
-              Asset Inventory
-            </Button>
-          </>
-        }
-      />
-
       {/* =====================================================
           DYNAMIC ALLOCATION KPIs
       ====================================================== */}
@@ -1333,6 +1317,18 @@ export function AssetAllocationPage() {
           <Card
             title="Assign Hardware Asset"
             subText="Allocate available equipment to an active employee."
+            action={
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {activeCategory !== 'all' && (
+                  <Button variant="secondary" size="sm" onClick={() => selectCategory(activeCategory)}>
+                    View All
+                  </Button>
+                )}
+                <Button variant="secondary" icon={IconLaptop} onClick={() => navigate('inventory')}>
+                  Asset Inventory
+                </Button>
+              </div>
+            }
             className={
               showReturns
                 ? 'col-span-1'
@@ -1730,6 +1726,7 @@ export function AssetAllocationPage() {
                     variant="primary"
                     icon={IconShare}
                     disabled={
+                    isAssigning ||
                       !availableAssets.length ||
                       !eligibleEmployees.length ||
                       !selectedAssetId ||
@@ -1738,7 +1735,7 @@ export function AssetAllocationPage() {
                     ariaLabel="Assign and record asset handover"
                     className="flex-1"
                   >
-                    Assign & Handover Asset
+                    {isAssigning ? 'Assigning…' : 'Assign & Handover Asset'}
                   </Button>
 
                 </div>

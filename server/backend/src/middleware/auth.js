@@ -60,7 +60,7 @@ export async function authenticate(req, res, next) {
 }
 
 export function requireHR(req, res, next) {
-  const allowed = ['SUPER_ADMIN', 'ADMIN', 'HR_ADMIN', 'HR', 'MANAGER'];
+  const allowed = ['ADMIN', 'HR_ADMIN', 'HR', 'MANAGER'];
   if (!req.user || !allowed.includes(req.user.role)) {
     return res.status(403).json({ error: 'Access denied. HR Administrator permissions required.' });
   }

@@ -284,7 +284,6 @@ def list_leaves(
     role = (user.role or "").strip().upper()
     requested_employee_id = (employeeId or "").strip()
     if requested_employee_id and role in {
-        "SUPER_ADMIN",
         "ADMIN",
         "HR",
         "HR_ADMIN",
@@ -321,7 +320,6 @@ def get_leave_balances(
     role = (user.role or "").strip().upper()
     requested_employee_id = (employeeId or "").strip()
     can_select_other_employee = role in {
-        "SUPER_ADMIN",
         "ADMIN",
         "HR",
         "HR_ADMIN",
@@ -455,7 +453,7 @@ def review_leave(
         }
     role = (user.role or "").strip().upper()
     if next_status == "Revoked":
-        if role not in {"SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN"}:
+        if role not in {"ADMIN", "HR", "HR_ADMIN"}:
             raise AppError(status.HTTP_403_FORBIDDEN, "Only HR/Admin can revoke approved leave.")
         if leave.status != "Approved":
             raise AppError(status.HTTP_409_CONFLICT, "Only approved leave requests can be revoked.")

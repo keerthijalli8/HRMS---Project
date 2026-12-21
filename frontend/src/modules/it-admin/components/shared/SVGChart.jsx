@@ -163,13 +163,16 @@ export function BarChart({
   ariaLabel = 'Bar chart visualization',
   height = 175,
   className = '',
+  wrapLabels = false,
 }) {
-  const maxVal = Math.max(...data.map((d) => d.value || 0), 1) * 1.2;
+  const rawMax = Math.max(...data.map((d) => Number(d.value) || 0), 0);
+  const maxVal = Math.max(rawMax, 1);
   const width = 450;
-  const padding = { top: 20, right: 14, bottom: 24, left: 28 };
+  const padding = { top: 20, right: 14, bottom: wrapLabels ? 38 : 24, left: 32 };
   const innerW = width - padding.left - padding.right;
   const innerH = height - padding.top - padding.bottom;
   const barWidth = Math.min(32, (innerW / Math.max(data.length, 1)) * 0.55);
+  const tickValues = [...new Set([0, Math.ceil(maxVal / 2), Math.ceil(maxVal)])];
 
   return (
     <div className={`w-full min-w-0 max-w-full ${className}`}>
@@ -179,11 +182,10 @@ export function BarChart({
         role="img"
         aria-label={ariaLabel}
       >
-        {[0, 0.5, 1].map((pct, idx) => {
-          const y = padding.top + innerH * (1 - pct);
-          const val = Math.round(maxVal * pct);
+        {tickValues.map((val) => {
+          const y = padding.top + innerH - (val / maxVal) * innerH;
           return (
-            <g key={idx}>
+            <g key={val}>
               <line
                 x1={padding.left}
                 y1={y}
@@ -239,12 +241,16 @@ export function BarChart({
               </text>
               <text
                 x={colX}
-                y={height - 7}
+                y={height - (wrapLabels ? 20 : 7)}
                 fill="var(--muted)"
                 fontSize="10"
                 textAnchor="middle"
               >
-                {d.label}
+                {wrapLabels ? String(d.label).split(/\s+/).map((part, lineIndex) => (
+                  <tspan key={part + lineIndex} x={colX} dy={lineIndex ? '11' : '0'}>
+                    {part}
+                  </tspan>
+                )) : d.label}
               </text>
             </g>
           );

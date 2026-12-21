@@ -44,7 +44,7 @@ export const AttendanceProvider = ({ children }) => {
   const [attendanceTab, setAttendanceTabState] = useState(() => {
     try {
       if (typeof window !== "undefined") {
-        if (window.location.pathname.startsWith("/attendance/team")) {
+        if (/\/attendance\/team(?:\/|$)/.test(window.location.pathname)) {
           return "team";
         }
         const urlParams = new URLSearchParams(window.location.search);

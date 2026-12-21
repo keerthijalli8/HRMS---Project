@@ -137,6 +137,22 @@ function getEmployeeIdFromToken(token) {
 
 let activeFetchPromise = null;
 
+function dedupeNotifications(list) {
+  const seen = new Set();
+  const unique = [];
+  for (const item of list) {
+    const key = [
+      String(item?.rawCategory || item?.category || 'system').trim().toLowerCase(),
+      String(item?.title || '').trim().toLowerCase(),
+      String(item?.message || item?.desc || '').trim().toLowerCase(),
+    ].join('::');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(item);
+  }
+  return unique;
+}
+
 export async function fetchDbNotifications({ force = false } = {}) {
   const token = getStoredToken();
   if (!token || !hasBackendSession()) {
@@ -163,13 +179,15 @@ export async function fetchDbNotifications({ force = false } = {}) {
     .get('/v1/notifications')
     .then((res) => {
       const rows = Array.isArray(res?.data) ? res.data : [];
-      const normalized = rows
-        .map(normalizeDbNotification)
-        .filter((item) => {
-          const target = String(item.employeeId || 'all').trim();
-          if (!currentEmpId || target.toLowerCase() === 'all') return true;
-          return target.toUpperCase() === currentEmpId.toUpperCase();
-        });
+      const normalized = dedupeNotifications(
+        rows
+          .map(normalizeDbNotification)
+          .filter((item) => {
+            const target = String(item.employeeId || 'all').trim();
+            if (!currentEmpId || target.toLowerCase() === 'all') return true;
+            return target.toUpperCase() === currentEmpId.toUpperCase();
+          })
+      );
       memoryCache = { token, items: normalized, loading: false, error: '' };
       emitChange();
       return normalized;
@@ -287,14 +305,6 @@ export function resolveNotificationRoute(notification, rawRole) {
     if (isTicket) return '/admin/support';
     if (cat === 'organization') return '/admin/organization';
     return '/admin/notifications';
-  }
-
-  if (role === 'SUPER_ADMIN') {
-    if (isHoliday) return '/super-admin/calendar';
-    if (isTicket) return '/super-admin/support';
-    if (cat === 'security' || cat === 'compliance') return '/super-admin/audit';
-    if (cat === 'organization') return '/super-admin/tenants';
-    return '/super-admin/dashboard';
   }
 
   if (role === 'IT_ADMIN') {

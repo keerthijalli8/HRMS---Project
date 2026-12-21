@@ -84,10 +84,27 @@ const nextId = (prefix, list) => {
 const normalizeOffer = (o) => ({
   address: "", band: "Band 5", level: "Level 5", workLocation: "Hyderabad", reportingTime: "12:00 pm",
   reportingManager: "", acceptBy: "", signatoryName: "Sreekanth", signatoryTitle: "HR Manager", hrEmail: "sreekanth@moldite.com",
+  offerSourceMode: o?.uploadedOfferBase64 ? "upload" : "auto",
+  uploadedOfferFileName: "", uploadedOfferMimeType: "", uploadedOfferBase64: "",
   candidateId: "", generatedOn: todayISO(), sentOn: "",
   ...o,
   status: o.status === "Draft" ? "Generated" : o.status
 });
+
+const OFFER_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+const OFFER_UPLOAD_EXT_RE = /\.(pdf|doc|docx)$/i;
+
+function base64ToBlob(base64Str, mimeType = "application/pdf") {
+  const cleaned = String(base64Str || "").includes(",")
+    ? String(base64Str).split(",", 2)[1]
+    : String(base64Str || "");
+  const bin = atob(cleaned);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType || "application/pdf" });
+}
 
 const stageBadge = (stage) => {
   if (stage === "Hired" || stage === "Offer Accepted" || stage === "Selected") return "bg-emerald-500/15 text-good border-emerald-500/30";
@@ -116,6 +133,7 @@ const blankOfferForm = () => {
     salary: "", joiningDate: "", acceptBy: "", reportingManager: "",
     workLocation: "Hyderabad", reportingTime: "12:00 pm",
     signatoryName: sig.name, signatoryTitle: sig.title, hrEmail: sig.email || "sreekanth@moldite.com",
+    offerSourceMode: "auto", uploadedOfferFileName: "", uploadedOfferMimeType: "", uploadedOfferBase64: "",
     syncEmployeeInfo: true,
   };
 };
@@ -239,7 +257,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   const [isPostingJob, setIsPostingJob] = useState(false);
   const [jobError, setJobError] = useState("");
   const [lastPostedJob, setLastPostedJob] = useState(null);
-  const [candidateForm, setCandidateForm] = useState({ jobId: "", name: "", role: "", email: "", phone: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
+  const [candidateForm, setCandidateForm] = useState({ jobId: "", name: "", role: "", email: "", phone: "", experience: "", address: "", references: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
   const [offerForm, setOfferForm] = useState(blankOfferForm);
 
   const persistRemoteState = (key, value) => {
@@ -332,38 +350,55 @@ export function Recruitment({ currentUser, onTriggerToast }) {
 
   useEffect(() => { if (!hasBackendSession()) localStorage.setItem('nexora_jobs', JSON.stringify(jobs)); }, [jobs]);
   useEffect(() => { if (!hasBackendSession()) localStorage.setItem('nexora_candidates', JSON.stringify(candidates)); }, [candidates]);
-  useEffect(() => { if (!hasBackendSession()) localStorage.setItem('nexora_offer_letters', JSON.stringify(offers)); }, [offers]);
+  useEffect(() => {
+    if (!hasBackendSession()) {
+      try { localStorage.setItem('nexora_offer_letters', JSON.stringify(offers)); } catch {}
+    }
+  }, [offers]);
 
-  // Sync offer & candidate to Onboarding Dashboard with Document Upload Portal Link & Placeholder Docs
+  // Sync offer & candidate to Onboarding Dashboard with live Document Upload Portal Link
   const syncToOnboarding = (offer) => {
     try {
       const annual = calculateSalaryBreakup(offer.salary).annual || offer.salary;
-      const portalLink = `https://technomold.in/onboarding/upload?id=${offer.candidateId || offer.id}`;
+      const lookupKey = offer.candidateId || offer.id;
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const portalLink = `${origin}/onboarding/upload?id=${encodeURIComponent(lookupKey)}`;
+      const cleanEmail = String(offer.email || "").trim().toLowerCase();
+
+      const existingOnboarding = JSON.parse(localStorage.getItem("hrms_registered_users") || "[]");
+      const existingMatch = existingOnboarding.find(
+        (e) =>
+          (cleanEmail && String(e.email || "").trim().toLowerCase() === cleanEmail) ||
+          (offer.candidateId && String(e.id || "") === String(offer.candidateId))
+      );
+
+      const isRealDoc = (d) =>
+        Boolean(d && (d.isRealUpload || d.fileDataBase64 || d.fileDataUrl || d.pdfDataUrl));
+      const mergedDocs =
+        existingMatch && Array.isArray(existingMatch.documents)
+          ? existingMatch.documents.filter(isRealDoc)
+          : [];
 
       const onboardingRecord = {
-        id: offer.candidateId || `EMP-${Date.now().toString().slice(-4)}`,
-        employeeId: `EMP-${Date.now().toString().slice(-4)}`,
+        ...(existingMatch || {}),
+        id: existingMatch?.id || offer.candidateId || `EMP-${Date.now().toString().slice(-4)}`,
+        employeeId: existingMatch?.employeeId || offer.employeeId || `EMP-${Date.now().toString().slice(-4)}`,
         name: offer.candidateName,
-        email: offer.email,
+        email: cleanEmail || offer.email,
         role: offer.position,
         dept: offer.department,
         annualCTC: String(annual),
         joiningDate: offer.joiningDate,
-        isOfferAccepted: offer.status === "Accepted",
+        isOfferAccepted: Boolean(existingMatch?.isOfferAccepted || offer.status === "Accepted"),
         uploadPortalLink: portalLink,
-        // Candidate uploaded documents will populate here
-        documents: [
-          { key: 'govt_id', label: 'Aadhaar / Government ID', status: 'Pending', fileName: 'aadhaar_proof.pdf' },
-          { key: 'pan_card', label: 'PAN Card', status: 'Pending', fileName: 'pan_card.pdf' },
-          { key: 'education', label: 'Educational Certificates', status: 'Pending', fileName: 'degree_certificate.pdf' },
-          { key: 'bank_proof', label: 'Bank Account & Cancelled Cheque', status: 'Pending', fileName: 'bank_details.pdf' }
-        ],
-        isAllApproved: false,
-        isAppointmentReleased: false
+        documents: mergedDocs,
+        isAllApproved: Boolean(existingMatch?.isAllApproved),
+        isAppointmentReleased: Boolean(existingMatch?.isAppointmentReleased),
       };
 
-      const existingOnboarding = JSON.parse(localStorage.getItem("hrms_registered_users") || "[]");
-      const filtered = existingOnboarding.filter(e => e.email !== offer.email);
+      const filtered = existingOnboarding.filter(
+        (e) => !(cleanEmail && String(e.email || "").trim().toLowerCase() === cleanEmail)
+      );
       const updatedList = [onboardingRecord, ...filtered];
       
       localStorage.setItem("hrms_registered_users", JSON.stringify(updatedList));
@@ -561,6 +596,9 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       role: firstJob?.title || "",
       email: "",
       phone: "",
+      experience: "",
+      address: "",
+      references: "",
       stage: "Applied",
       rating: "4.5/5",
       expectedCtc: "",
@@ -588,13 +626,16 @@ export function Recruitment({ currentUser, onTriggerToast }) {
           roleTitle: candidateForm.role.trim() || undefined,
           rating: candidateForm.rating,
           expectedCtc: candidateForm.expectedCtc.trim() || undefined,
+          experience: candidateForm.experience.trim() || undefined,
+          address: candidateForm.address.trim() || undefined,
+          references: candidateForm.references.trim() || undefined,
           stage: candidateForm.stage,
         });
         const newCand = res?.data || { id: res?.id || nextId("CAND", candidates), ...candidateForm, jobId: targetJobId };
         setCandidates(prev => [newCand, ...prev]);
         audit({ action: "add_candidate", description: `Added candidate ${newCand.name} (${newCand.id})` });
         setIsCandidateModalOpen(false);
-        setCandidateForm({ jobId: "", name: "", role: "", email: "", phone: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
+        setCandidateForm({ jobId: "", name: "", role: "", email: "", phone: "", experience: "", address: "", references: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
         onTriggerToast?.("Candidate added to pipeline.");
       } catch (err) {
         onTriggerToast?.(err?.data?.message || err?.message || "Failed to add candidate.");
@@ -605,7 +646,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     const newCand = { id: tempId, ...candidateForm };
     setCandidates(prev => [newCand, ...prev]);
     setIsCandidateModalOpen(false);
-    setCandidateForm({ jobId: "", name: "", role: "", email: "", phone: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
+    setCandidateForm({ jobId: "", name: "", role: "", email: "", phone: "", experience: "", address: "", references: "", stage: "Applied", rating: "4.5/5", expectedCtc: "" });
     onTriggerToast?.("Candidate added successfully.");
   };
 
@@ -1061,7 +1102,9 @@ export function Recruitment({ currentUser, onTriggerToast }) {
 
     setIsActivating(true);
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timeoutId = controller ? window.setTimeout(() => controller.abort(), 20000) : null;    try {
+    const timeoutId = controller ? window.setTimeout(() => controller.abort(), 30000) : null;
+    let createCompleted = false;
+    try {
       let createRes = null;
       let resolvedId = empId;
       if (hasBackendSession()) {
@@ -1097,6 +1140,8 @@ export function Recruitment({ currentUser, onTriggerToast }) {
             reqOpts
           );
         }
+        createCompleted = true;
+        if (timeoutId) window.clearTimeout(timeoutId);
         if (hireTarget.stage !== "Hired") {
           await handleStageChange(hireTarget, "Hired");
         }
@@ -1124,14 +1169,39 @@ export function Recruitment({ currentUser, onTriggerToast }) {
           : `${hireForm.name} activated as ${resolvedId}!`
       );
     } catch (err) {
-      const msg =
+      let msg =
         err?.name === "AbortError"
-          ? "Request timed out waiting for backend server."
+          ? "Request timed out waiting for backend server (check if backend on port 5006 or SMTP mail server is slow)."
           : err?.data?.message || err?.data?.detail || err?.message || "Failed to create employee record.";
+      if ((err?.name === "AbortError" || err?.status === 409) && hasBackendSession()) {
+        try {
+          const rows = await syncEmployeesFromApi();
+          if (Array.isArray(rows)) {
+            setEmployeesList(rows);
+            const matched = rows.find(
+              (emp) =>
+                String(emp.id || "").trim().toUpperCase() === empId ||
+                String(emp.email || "").trim().toLowerCase() === cleanEmail
+            );
+            if (matched) {
+              setHireForm((prev) => ({
+                ...prev,
+                existingEmployeeId: matched.id,
+                id: matched.id,
+              }));
+              if (err?.name === "AbortError") {
+                msg = `Employee ${matched.id} was created in the database, but the server response timed out while sending the email. Click "Update Password & Email Login" to retry sending credentials.`;
+              }
+            }
+          }
+        } catch {
+          // Ignore recovery sync errors and keep primary error message
+        }
+      }
       setHireError(msg);
       onTriggerToast?.(msg);
     } finally {
-      if (timeoutId) window.clearTimeout(timeoutId);
+      if (!createCompleted && timeoutId) window.clearTimeout(timeoutId);
       setIsActivating(false);
     }
   };
@@ -1156,6 +1226,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
         candidateId: cand.id,
         candidateName: cand.name,
         email: cand.email || "",
+        address: cand.address || matchedEmp?.address || "",
         position: cand.role || "",
         department: job?.dept || matchedEmp?.dept || base.department,
         workLocation: (job?.location || matchedEmp?.workLocation || "Hyderabad").split("/")[0].trim(),
@@ -1203,6 +1274,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
         candidateId: cand.id,
         candidateName: cand.name || prev.candidateName,
         email: cand.email || prev.email,
+        address: cand.address || matchedEmp?.address || prev.address,
         position: cand.role || prev.position,
         department: job?.dept || job?.department || prev.department,
         workLocation: (job?.location || prev.workLocation || "Hyderabad").split("/")[0].trim(),
@@ -1236,21 +1308,76 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     return nextOffer;
   };
 
+  const handleUploadOfferFile = (file) => {
+    setOfferFormError("");
+    if (!file) return;
+    if (!OFFER_UPLOAD_EXT_RE.test(file.name || "")) {
+      setOfferFormError("Uploaded offer letter must be a PDF, DOC, or DOCX file.");
+      return;
+    }
+    if (file.size <= 0) {
+      setOfferFormError("Uploaded offer letter file appears to be empty.");
+      return;
+    }
+    if (file.size > OFFER_UPLOAD_MAX_BYTES) {
+      setOfferFormError("Uploaded offer letter exceeds the 5 MB limit.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const commaIdx = result.indexOf(",");
+      const base64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+      setOfferForm((prev) => ({
+        ...prev,
+        offerSourceMode: "upload",
+        uploadedOfferFileName: file.name,
+        uploadedOfferMimeType: file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"),
+        uploadedOfferBase64: base64,
+      }));
+      onTriggerToast?.(`Attached custom offer file: ${file.name}`);
+    };
+    reader.onerror = () => setOfferFormError("Unable to read the selected offer letter file.");
+    reader.readAsDataURL(file);
+  };
+
   const executeOfferReleaseAndEmail = async (offerObj, { syncEmployeeInfo = true } = {}) => {
     setIsReleasingOfferId(offerObj.id || "DRAFT");
     setOfferFormError("");
     try {
-      const pdfBase64 = buildOfferPdfBase64(offerObj);
-      const pdfFileName = offerFileName(offerObj);
+      const useUploaded = Boolean(offerObj.uploadedOfferBase64) && (offerObj.offerSourceMode === "upload" || !offerObj.salary);
+      let pdfBase64 = useUploaded ? offerObj.uploadedOfferBase64 : "";
+      let pdfFileName = useUploaded ? (offerObj.uploadedOfferFileName || offerFileName(offerObj)) : offerFileName(offerObj);
+      let pdfMimeType = useUploaded ? (offerObj.uploadedOfferMimeType || "application/pdf") : "application/pdf";
+
+      if (!pdfBase64) {
+        try {
+          pdfBase64 = buildOfferPdfBase64(offerObj);
+        } catch (genErr) {
+          if (offerObj.uploadedOfferBase64) {
+            pdfBase64 = offerObj.uploadedOfferBase64;
+            pdfFileName = offerObj.uploadedOfferFileName || offerFileName(offerObj);
+            pdfMimeType = offerObj.uploadedOfferMimeType || "application/pdf";
+            onTriggerToast?.("Auto-generate PDF had an issue; using your uploaded Offer Letter file automatically.");
+          } else {
+            throw new Error(
+              genErr?.message || "Auto-generate Offer Letter PDF failed. Switch to 'Upload Offer Letter File' below to attach your PDF/DOC directly."
+            );
+          }
+        }
+      }
+
       let deliveryRes = null;
 
       if (hasBackendSession()) {
         deliveryRes = await apiClient.post('/v1/recruitment/offers/release', {
           ...offerObj,
+          portalBaseUrl: window.location.origin,
           syncEmployeeInfo,
           sendEmail: true,
           pdfBase64,
           pdfFileName,
+          pdfMimeType,
         });
         if (deliveryRes?.employeeUpdated) {
           syncEmployeesFromApi().then((rows) => {
@@ -1319,14 +1446,21 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       onTriggerToast?.(msg);
       return;
     }
-    const b = calculateSalaryBreakup(offerForm.salary);
-    if (!b.annual) {
-      const msg = "Enter a valid CTC, e.g. 6.5 LPA or 6,50,000.";
+    const useUploadedOnly = offerForm.offerSourceMode === "upload" || Boolean(offerForm.uploadedOfferBase64);
+    if (offerForm.offerSourceMode === "upload" && !offerForm.uploadedOfferBase64) {
+      const msg = "Please upload an Offer Letter file (PDF / DOC / DOCX) or switch back to Auto-Generate PDF.";
       setOfferFormError(msg);
       onTriggerToast?.(msg);
       return;
     }
-    if (b.warning) {
+    const b = calculateSalaryBreakup(offerForm.salary);
+    if (!b.annual && !useUploadedOnly) {
+      const msg = "Enter a valid CTC (e.g. 6.5 LPA or 6,50,000), or upload an Offer Letter PDF below.";
+      setOfferFormError(msg);
+      onTriggerToast?.(msg);
+      return;
+    }
+    if (b.warning && offerForm.offerSourceMode !== "upload") {
       setOfferFormError(b.warning);
       onTriggerToast?.(b.warning);
       return;
@@ -1361,12 +1495,23 @@ export function Recruitment({ currentUser, onTriggerToast }) {
     setActiveTab("offers");
 
     try {
-      downloadOfferLetter(savedOffer);
-      onTriggerToast?.(`Offer ${savedOffer.id} saved & PDF downloaded!`);
+      handleDownloadOffer(savedOffer);
+      onTriggerToast?.(`Offer ${savedOffer.id} saved & downloaded!`);
     } catch (err) {
       console.error(err);
-      onTriggerToast?.("Offer saved and pushed to Onboarding, but PDF download failed.");
+      onTriggerToast?.("Offer saved and pushed to Onboarding, but file download failed.");
     }
+  };
+
+  const downloadBlobFile = (blob, fileName) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleUpdateOfferStatus = (offer, newStatus) => {
@@ -1389,17 +1534,57 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   };
 
   const handleDownloadOffer = (offer) => {
-    try { downloadOfferLetter(offer); }
-    catch (err) { console.error(err); onTriggerToast?.("Could not generate the PDF."); }
+    const downloadUploaded = () => {
+      const mime = offer.uploadedOfferMimeType || "application/pdf";
+      const fileName = offer.uploadedOfferFileName || offerFileName(offer);
+      downloadBlobFile(base64ToBlob(offer.uploadedOfferBase64, mime), fileName);
+    };
+    if (offer.uploadedOfferBase64 && (offer.offerSourceMode === "upload" || !offer.salary)) {
+      try { downloadUploaded(); }
+      catch (err) { console.error(err); onTriggerToast?.("Could not download uploaded offer file."); }
+      return;
+    }
+    try {
+      downloadOfferLetter(offer);
+    } catch (err) {
+      console.error(err);
+      if (offer.uploadedOfferBase64) {
+        downloadUploaded();
+        onTriggerToast?.("Auto-generate PDF failed; downloaded uploaded offer letter fallback.");
+      } else {
+        onTriggerToast?.("Could not generate the PDF. Edit this offer and upload a custom PDF file.");
+      }
+    }
   };
 
   const openPreview = (offer) => {
+    const openUploadedPreview = () => {
+      const mime = offer.uploadedOfferMimeType || "application/pdf";
+      const nameLower = String(offer.uploadedOfferFileName || "").toLowerCase();
+      if (mime.includes("pdf") || nameLower.endsWith(".pdf")) {
+        const url = URL.createObjectURL(base64ToBlob(offer.uploadedOfferBase64, "application/pdf"));
+        setPreview({ offer, url });
+      } else {
+        handleDownloadOffer(offer);
+        onTriggerToast?.(`Downloaded ${offer.uploadedOfferFileName || "offer file"} (browser preview supports PDF directly).`);
+      }
+    };
+    if (offer.uploadedOfferBase64 && (offer.offerSourceMode === "upload" || !offer.salary)) {
+      try { openUploadedPreview(); }
+      catch (err) { console.error(err); onTriggerToast?.("Could not preview uploaded offer file."); }
+      return;
+    }
     try {
       const url = URL.createObjectURL(buildOfferPDF(offer).output('blob'));
       setPreview({ offer, url });
     } catch (err) {
       console.error(err);
-      onTriggerToast?.("Could not generate the preview.");
+      if (offer.uploadedOfferBase64) {
+        openUploadedPreview();
+        onTriggerToast?.("Auto-generate preview failed; showing uploaded offer PDF.");
+      } else {
+        onTriggerToast?.("Could not generate the preview. Edit this offer and upload a PDF fallback.");
+      }
     }
   };
 
@@ -1430,7 +1615,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       if (stageFilter !== "All" && c.stage !== stageFilter) return false;
       if (candJobFilter !== "All" && String(c.jobId || "") !== candJobFilter && String(c.role || "") !== candJobFilter) return false;
       if (q) {
-        const hay = `${c.name || ""} ${c.email || ""} ${c.role || ""} ${c.id || ""} ${c.notes || ""}`.toLowerCase();
+        const hay = `${c.name || ""} ${c.email || ""} ${c.role || ""} ${c.id || ""} ${c.experience || ""} ${c.address || ""} ${c.references || ""} ${c.notes || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1440,7 +1625,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
   return (
     <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
       {/* 10-STEP RECRUITMENT PIPELINE TRACKER */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
         {[
           { step: "1. Job Posting", label: "Openings", count: pipelineCounts.openings, onClick: () => setActiveTab("jobs"), active: activeTab === "jobs" },
           { step: "2. Application", label: "Applied", count: pipelineCounts.applied, onClick: () => { setActiveTab("candidates"); setStageFilter("Applied"); }, active: activeTab === "candidates" && stageFilter === "Applied" },
@@ -1457,16 +1642,16 @@ export function Recruitment({ currentUser, onTriggerToast }) {
             key={item.step}
             type="button"
             onClick={item.onClick}
-            className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-lg border text-left transition cursor-pointer flex flex-col justify-between gap-0.5 min-w-0 ${
               item.active
                 ? "border-accent bg-accent/10"
                 : "border-line bg-surface/70 hover:border-accent/50"
             }`}
           >
-            <div className="text-[9.5px] font-bold uppercase tracking-wider text-accent truncate">{item.step}</div>
-            <div className="flex items-baseline justify-between gap-1 mt-1">
-              <span className="text-[11px] font-semibold text-ink truncate">{item.label}</span>
-              <span className="text-sm font-num font-bold text-ink">{item.count}</span>
+            <div className="text-[9.5px] font-bold uppercase tracking-wide text-accent leading-tight break-words">{item.step}</div>
+            <div className="flex items-baseline justify-between gap-1.5">
+              <span className="text-[11px] font-semibold text-ink leading-tight break-words">{item.label}</span>
+              <span className="text-xs font-num font-bold text-ink shrink-0">{item.count}</span>
             </div>
           </button>
         ))}
@@ -1778,10 +1963,13 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                         <div key={c.id} className="p-3 rounded-xl border border-line bg-surface2/50 space-y-2 text-xs">
                           <div>
                             <div className="font-bold text-ink truncate">{c.name}</div>
-                            <div className="text-[11px] text-muted truncate">{c.role || "Applicant"}</div>
+                            <div className="text-[11px] text-muted truncate">{c.role || "Applicant"}{c.experience ? ` · ${c.experience}` : ""}</div>
                             <div className="text-[10.5px] text-muted truncate">{c.email}{c.phone ? ` · ${c.phone}` : ""}</div>
                             {c.expectedCtc && (
                               <div className="text-[10px] text-muted mt-0.5">Expected CTC: <strong className="text-ink">{c.expectedCtc}</strong></div>
+                            )}
+                            {c.references && (
+                              <div className="text-[10px] text-muted truncate" title={c.references}>Ref: <strong className="text-ink">{c.references}</strong></div>
                             )}
                             <div className="flex flex-wrap gap-1.5 mt-1.5">
                               <button
@@ -1961,6 +2149,11 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                     <td className="p-4">
                       <span className="font-semibold text-ink block">{c.name}</span>
                       <span className="text-[11px] text-muted block">{c.id} • {c.email}</span>
+                      {(c.experience || c.references) && (
+                        <span className="text-[10.5px] text-muted block mt-0.5">
+                          {[c.experience ? `Exp: ${c.experience}` : "", c.references ? `Ref: ${c.references}` : ""].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
                       {(c.hasResume || c.hasCoverLetter || c.resumeUrl) && (
                         <div className="flex flex-wrap gap-1.5 mt-1">
                           {c.hasResume && (
@@ -2135,7 +2328,15 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                 const pastDue = ["Generated", "Sent"].includes(offer.status) && offer.acceptBy && offer.acceptBy < today;
                 return (
                   <tr key={offer.id} className="hover:bg-surface2/30">
-                    <td className="p-4"><span className="font-semibold text-ink block">{offer.candidateName}</span><span className="text-[11px] text-muted">{offer.id} • {offer.email}</span></td>
+                    <td className="p-4">
+                      <span className="font-semibold text-ink block">{offer.candidateName}</span>
+                      <span className="text-[11px] text-muted block">{offer.id} • {offer.email}</span>
+                      {offer.uploadedOfferFileName && (
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-surface2 border border-line text-[10px] font-semibold text-accent">
+                          Uploaded: {offer.uploadedOfferFileName}
+                        </span>
+                      )}
+                    </td>
                     <td className="p-4"><span className="text-ink block">{offer.position}</span><span className="text-[11px] text-muted">{offer.department}</span></td>
                     <td className="p-4 font-num font-semibold text-accent">₹{fmtNum(annual)} p.a.</td>
                     <td className="p-4 text-ink">
@@ -2149,6 +2350,18 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                     <td className="p-4 text-right space-x-2 whitespace-nowrap">
                       <button type="button" onClick={() => openPreview(offer)} className="px-3 py-1 rounded-lg bg-surface2 border border-line text-accent hover:border-accent font-semibold cursor-pointer">Preview</button>
                       <button type="button" onClick={() => handleDownloadOffer(offer)} className="px-3 py-1 rounded-lg bg-surface2 border border-line text-accent hover:border-accent font-semibold cursor-pointer">PDF</button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const link = `${window.location.origin}/onboarding/upload?id=${encodeURIComponent(offer.candidateId || offer.id)}`;
+                          try { await navigator.clipboard.writeText(link); } catch {}
+                          onTriggerToast?.(`Copied document upload link for ${offer.candidateName}: ${link}`);
+                        }}
+                        className="px-3 py-1 rounded-lg bg-surface2 border border-line text-ink hover:border-accent font-semibold cursor-pointer"
+                        title="Copy candidate KYC upload link"
+                      >
+                        Upload Link
+                      </button>
                       <button type="button" onClick={() => openOfferForm(null, offer)} className="px-3 py-1 rounded-lg bg-surface2 border border-line text-ink hover:border-accent font-semibold cursor-pointer">Edit</button>
                       <button
                         type="button"
@@ -2444,9 +2657,23 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                   </select>
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Total Experience</label>
+                  <input type="text" placeholder="e.g. Fresher or 2.5 Years" value={candidateForm.experience} onChange={(e) => setCandidateForm({ ...candidateForm, experience: e.target.value })} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block font-semibold text-muted mb-1">Expected CTC (optional)</label>
+                  <input type="text" placeholder="e.g. 8 LPA" value={candidateForm.expectedCtc} onChange={(e) => setCandidateForm({ ...candidateForm, expectedCtc: e.target.value })} className={inputCls} />
+                </div>
+              </div>
               <div>
-                <label className="block font-semibold text-muted mb-1">Expected CTC (optional)</label>
-                <input type="text" placeholder="e.g. 8 LPA" value={candidateForm.expectedCtc} onChange={(e) => setCandidateForm({ ...candidateForm, expectedCtc: e.target.value })} className={inputCls} />
+                <label className="block font-semibold text-muted mb-1">Address (optional)</label>
+                <input type="text" placeholder="Residential address / city" value={candidateForm.address} onChange={(e) => setCandidateForm({ ...candidateForm, address: e.target.value })} className={inputCls} />
+              </div>
+              <div>
+                <label className="block font-semibold text-muted mb-1">References / Referral (optional)</label>
+                <input type="text" placeholder="Name, contact, or referral details" value={candidateForm.references} onChange={(e) => setCandidateForm({ ...candidateForm, references: e.target.value })} className={inputCls} />
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t border-line">
                 <button type="button" onClick={() => setIsCandidateModalOpen(false)} className="bg-surface2 text-ink px-4 py-2 rounded-xl font-semibold border border-line cursor-pointer">Cancel</button>
@@ -2599,6 +2826,72 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                 <div>
                   <label className="block font-semibold text-muted mb-1">Signatory Title</label>
                   <input type="text" value={offerForm.signatoryTitle} onChange={setOF("signatoryTitle")} className={inputCls} />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-surface2/50 border border-line space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-bold text-ink">Offer Letter PDF Source</div>
+                    <div className="text-[10.5px] text-muted">
+                      Auto-generate standard TechnoMold PDF or upload your own offer file as fallback/custom letter.
+                    </div>
+                  </div>
+                  <div className="flex bg-surface p-0.5 rounded-xl border border-line text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setOfferForm((f) => ({ ...f, offerSourceMode: "auto" }))}
+                      className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${offerForm.offerSourceMode !== "upload" ? "bg-accent text-on-accent" : "text-muted hover:text-ink"}`}
+                    >
+                      Auto-Generate PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOfferForm((f) => ({ ...f, offerSourceMode: "upload" }))}
+                      className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${offerForm.offerSourceMode === "upload" ? "bg-accent text-on-accent" : "text-muted hover:text-ink"}`}
+                    >
+                      Upload Offer File
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line/60">
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-dashed border-accent/60 bg-accent/10 hover:bg-accent/20 text-accent font-semibold cursor-pointer transition text-[11px]">
+                    <Icon name="upload" className="w-3.5 h-3.5" />
+                    <span>{offerForm.uploadedOfferFileName ? "Replace Offer File" : "Upload Offer Letter (PDF / DOC / DOCX, max 5 MB)"}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        handleUploadOfferFile(file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {offerForm.uploadedOfferFileName && (
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="font-semibold text-good truncate max-w-[220px]" title={offerForm.uploadedOfferFileName}>
+                        Attached: {offerForm.uploadedOfferFileName}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOfferForm((f) => ({
+                            ...f,
+                            offerSourceMode: "auto",
+                            uploadedOfferFileName: "",
+                            uploadedOfferMimeType: "",
+                            uploadedOfferBase64: "",
+                          }))
+                        }
+                        className="text-bad hover:underline font-semibold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2774,10 +3067,14 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                 <div className="p-3 rounded-xl bg-surface2/50 border border-line">
                   <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">Phone</div>
                   <div className="font-semibold text-ink mt-0.5">{candidateDetail.cand.phone || "—"}</div>
+                  <div className="text-[10px] uppercase tracking-wider text-muted font-semibold mt-2">Experience</div>
+                  <div className="font-semibold text-ink mt-0.5">{candidateDetail.cand.experience || "Not specified"}</div>
                 </div>
                 <div className="p-3 rounded-xl bg-surface2/50 border border-line">
                   <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">Expected CTC</div>
                   <div className="font-semibold text-accent mt-0.5">{candidateDetail.cand.expectedCtc || "Not specified"}</div>
+                  <div className="text-[10px] uppercase tracking-wider text-muted font-semibold mt-2">References</div>
+                  <div className="font-semibold text-ink mt-0.5 break-words">{candidateDetail.cand.references || "None provided"}</div>
                 </div>
                 <div className="p-3 rounded-xl bg-surface2/50 border border-line">
                   <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">Pipeline Stage</div>
@@ -2837,6 +3134,13 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                   )}
                 </div>
               </div>
+
+              {candidateDetail.cand.address && (
+                <div className="p-3.5 rounded-xl bg-surface2/40 border border-line space-y-1">
+                  <div className="text-[11px] font-bold text-ink">Current / Residential Address</div>
+                  <p className="text-muted whitespace-pre-wrap leading-relaxed">{candidateDetail.cand.address}</p>
+                </div>
+              )}
 
               {candidateDetail.cand.resumeUrl && (
                 <div className="p-3 rounded-xl bg-surface2/40 border border-line flex items-center justify-between gap-2 flex-wrap">
@@ -3402,7 +3706,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                 <span className="truncate">{preview.offer.id} — {preview.offer.candidateName} ({preview.offer.position})</span>
               </h3>
               <div className="flex items-center gap-2 shrink-0">
-                <a href={preview.url} download={offerFileName(preview.offer)} className="bg-accent text-on-accent px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer shadow">Download PDF</a>
+                <a href={preview.url} download={preview.offer.uploadedOfferFileName || offerFileName(preview.offer)} className="bg-accent text-on-accent px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer shadow">Download PDF</a>
                 <button type="button" onClick={closePreview} className="text-muted hover:text-ink text-xl font-bold px-2 cursor-pointer">×</button>
               </div>
             </div>

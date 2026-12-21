@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Building2 } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { apiClient, getStoredToken } from "../../../api/index.js";
-import { readLicenseRecords, readTenantRecords, validateLicenseKey } from "../../super-admin/utils/licenseKeys";
+import { readLicenseRecords, readTenantRecords, validateLicenseKey } from "../utils/licenseKeys";
 import "../style/SubscriptionFlow.css";
 
 const FLOW_KEY = "hrms.admin.subscription-flow";

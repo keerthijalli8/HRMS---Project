@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../../auth/AuthContext.jsx";
+import { getRoleDisplayLabel } from "../../../auth/roles.js";
 import {
   Users,
   UserCheck,
@@ -18,10 +20,15 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
+  Building2,
+  MapPin,
+  Plus,
+  Laptop,
 } from "lucide-react";
 
 import "../style/Dashboard.css";
 import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { LicenseAndPlansPanel } from "../components/LicenseAndPlansPanel.jsx";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { readAdminProfile } from "../services/adminProfile";
 import { readAuditLog, recordAuditEvent, syncAuditLogFromApi } from "../services/auditLog";
@@ -173,6 +180,7 @@ const getLocalDateKey = (date) => {
 
 function Dashboard() {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
   const [employeeRoleRecords, setEmployeeRoleRecords] = useState(() => readEmployeeRecords());
   const [adminProfile, setAdminProfile] = useState(readAdminProfile);
   const [auditLogs, setAuditLogs] = useState(readAuditLog);
@@ -221,6 +229,7 @@ function Dashboard() {
       };
 
   const [isCapturingLocation, setIsCapturingLocation] = useState(false);
+  const [officeLocationsCount, setOfficeLocationsCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -243,6 +252,7 @@ function Dashboard() {
           syncAuditLogFromApi().then((list) => { if (active && Array.isArray(list)) setAuditLogs(list); }),
           apiClient.get("/v1/leaves").then((res) => { if (active && Array.isArray(res?.data)) setDbLeaveRequests(res.data); }).catch(() => {}),
           apiClient.get("/v1/performance").then((res) => { if (active && Array.isArray(res?.data)) setDbPerfReviews(res.data); }).catch(() => {}),
+          apiClient.get("/v1/organization/locations").then((res) => { if (active && Array.isArray(res?.data)) setOfficeLocationsCount(res.data.length); }).catch(() => {}),
         ]).catch(() => {});
       }
       loadSettings();
@@ -312,7 +322,9 @@ function Dashboard() {
     : currentHour < 17
     ? "Good afternoon"
     : "Good evening";
-  const firstName = String(adminProfile?.name || "Admin").trim().split(/\s+/)[0] || "Admin";
+  const authRoleLabel = authUser ? getRoleDisplayLabel(authUser.primaryRole || authUser.role) : "";
+  const greetingName = String(authUser?.name || adminProfile?.name || authRoleLabel || "Admin").trim();
+  const firstName = greetingName.split(/\s+/)[0] || "Admin";
 
   const totalEmployees = employeeRoleRecords.length;
   const todayAttendanceRecords = attendanceHistory.filter((record) => record.date === attendanceDate);
@@ -347,6 +359,11 @@ function Dashboard() {
     (employee) => !presentEmployeeIds.has(employee.id) && !leaveEmployeeIds.has(employee.id)
   ).map((employee) => ({ ...employee, attendanceStatus: "Absent" }));
   const lateArrivals = presentEmployees.filter((employee) => isLateArrival(employee.checkIn, attendanceSettings));
+  const onTimeCheckIns = Math.max(0, presentEmployees.length - lateArrivals.length);
+  const wfhCount = employeeRoleRecords.filter((emp) =>
+    ["remote", "wfh", "work from home"].includes(String(emp.workMode || emp.work_mode || "").trim().toLowerCase())
+  ).length;
+  const wfoCount = Math.max(0, totalEmployees - wfhCount);
   const earlyCheckOuts = todayAttendanceRecords
     .filter((record) => record.checkOut && isEarlyCheckOut(record.checkOut, attendanceSettings))
     .map((record) => ({
@@ -780,7 +797,6 @@ function Dashboard() {
     const status = String(employee.status || employee.accountStatus || "").toLowerCase();
     return Boolean(employee.email) && !["inactive", "deactivated", "disabled", "terminated"].includes(status);
   });
-  const enabledModules = ["Employees", "Attendance", "Leave Management", "Payroll", "Performance", "Reports & Audits", "Settings"];
   const configurationAlerts = scopedAuditLogs.filter((record) => /configuration|settings|permission|role|policy|module/i.test(`${record.action || ""} ${record.module || ""} ${record.description || ""}`));
   const leaveStatusRows = ["Approved", "Pending", "Rejected"].map((status) => ({ label: status, value: currentLeaveRecords.filter((record) => String(record.status).toLowerCase() === status.toLowerCase()).length }));
   const payrollStatusRows = ["Processed", "Pending", "Failed"].map((status) => ({ label: status, value: payrollRuns.filter((run) => {
@@ -792,13 +808,12 @@ function Dashboard() {
     { key: "attendance", target: "activeUsers", path: "/admin/attendance", title: "Attendance", value: presentEmployees.length, detail: "Present today", icon: UserCheck, tone: "green" },
     { key: "leave", target: "leaveManagement", path: "/admin/leaves", title: "Leave Management", value: pendingLeaveApprovals, detail: "Pending requests", icon: CalendarDays, tone: "purple" },
     { key: "payroll", target: "payrollSummary", path: "/admin/payroll", title: "Payroll", value: payrollRuns.length, detail: "Recorded payroll runs", icon: Wallet, tone: "orange" },
-    { key: "performance", target: "enabledModules", path: "/admin/performance", title: "Performance", value: performanceRecords.length, detail: "Saved reviews", icon: CheckCircle, tone: "blue" },
+    { key: "performance", target: "configurationAlerts", path: "/admin/performance", title: "Performance", value: performanceRecords.length, detail: "Saved reviews", icon: CheckCircle, tone: "blue" },
     { key: "recentActivities", target: "recentActivities", path: "/admin/reports?section=audit", title: "Recent Activities", value: scopedAuditLogs.length, detail: "Recorded activities", icon: FileText, tone: "red" },
   ];
   const moduleDetailBlocks = {
     organizationUsage: { title: "Organization Usage", summary: `${totalEmployees} employees across ${departmentUsageRows.length} departments`, records: employeeRoleRecords, path: "/admin/reports?section=usage", icon: Users, kind: "usage" },
     activeUsers: { title: "Active Users", summary: `${activeUsers.length} active users · ${presentEmployees.length} present today`, records: activeUsers, path: "/admin/users?filter=active", icon: UserCheck, kind: "users" },
-    enabledModules: { title: "Enabled Modules", summary: `${enabledModules.length} dashboard modules available`, records: enabledModules.map((label) => ({ label })), path: "/admin/reports?section=configuration", icon: CheckCircle, kind: "modules" },
     configurationAlerts: { title: "Configuration Alerts", summary: `${configurationAlerts.length} recorded configuration events`, records: configurationAlerts, path: "/admin/reports?section=audit", icon: FileText, kind: "alerts" },
     leaveManagement: { title: "Leave Management", summary: `${pendingLeaveApprovals} pending requests`, records: currentLeaveRecords, path: "/admin/leaves/records?filter=Pending", icon: CalendarDays, kind: "leave" },
     payrollSummary: { title: "Payroll Summary", summary: `${payrollRuns.length} recorded payroll runs`, records: payrollRuns, path: "/admin/payroll/records?filter=Monthly%20Payroll", icon: Wallet, kind: "payroll" },
@@ -819,9 +834,6 @@ function Dashboard() {
     }
     if (block.kind === "users") {
       return <div className="dashboard-detail-list">{block.records.slice(0, 5).map((record, index) => <span key={record.id || record.employeeId || index}><strong>{record.name || record.email || "User"}</strong><small>{record.role || record.designation || "Active user"}</small><em>{presentEmployees.some((item) => item.id === record.id) ? "Present" : "Active"}</em></span>)}{!block.records.length && <span className="dashboard-empty-message">No active user records available.</span>}</div>;
-    }
-    if (block.kind === "modules") {
-      return <div className="dashboard-module-chips">{block.records.map((record) => <span key={record.label}><CheckCircle size={14} />{record.label}</span>)}</div>;
     }
     if (block.kind === "alerts") {
       return <div className="dashboard-detail-list">{block.records.slice(0, 5).map((record, index) => <span key={record.id || index}><strong>{auditLabel(record)}</strong><small>{record.description || record.module || "Configuration activity"}</small><em>{record.status || "Recorded"}</em></span>)}{!block.records.length && <span className="dashboard-empty-message">No configuration alerts recorded.</span>}</div>;
@@ -867,33 +879,6 @@ function Dashboard() {
         </div>
 
         <div className="dashboard-welcome-actions">
-          <div className="dashboard-quick-links" aria-label="Quick navigation">
-            <button
-              type="button"
-              className="dashboard-quick-pill"
-              onClick={() => navigate("/admin/employees")}
-            >
-              <Users size={14} />
-              Employees
-            </button>
-            <button
-              type="button"
-              className="dashboard-quick-pill"
-              onClick={() => navigate("/admin/payroll")}
-            >
-              <Wallet size={14} />
-              Payroll
-            </button>
-            <button
-              type="button"
-              className="dashboard-quick-pill"
-              onClick={() => navigate("/admin/reports")}
-            >
-              <FileText size={14} />
-              Reports
-            </button>
-          </div>
-
           <div className="dashboard-date">
             <CalendarDays size={15} />
 
@@ -954,6 +939,8 @@ function Dashboard() {
           );
         })}
       </section>
+
+      <LicenseAndPlansPanel />
 
       <section className={`dashboard-recent-activity ${selectedModule === "recentActivities" ? "is-selected" : ""}`} id="dashboard-module-recentActivities" ref={(element) => { moduleSectionRefs.current.recentActivities = element; }} aria-labelledby="dashboard-recent-activity-title">
         <div className="dashboard-section-heading">

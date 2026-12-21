@@ -11,7 +11,6 @@ import { SegmentedBar } from '../shared/SegmentedBar';
 import { ProgressBar } from '../shared/ProgressBar';
 import { EmptyState } from '../shared/EmptyState';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
-import { PageHeader } from '../shared/PageHeader';
 import { MetricStrip } from '../shared/MetricStrip';
 import { Pagination } from '../shared/Pagination';
 
@@ -1360,45 +1359,6 @@ export function HelpdeskPage() {
 
       {/* PAGE HEADER */}
 
-      <PageHeader
-        description="Create, assign, prioritize and resolve IT support tickets with SLA tracking."
-        actions={
-          <>
-            {activeCategory !== 'all' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={resetFilters}
-              >
-                View All Tickets
-              </Button>
-            )}
-
-            {canExport && (
-              <Button
-                variant="secondary"
-                icon={IconDownload}
-                disabled={!filteredTickets.length}
-                onClick={exportTickets}
-              >
-                Export CSV
-              </Button>
-            )}
-
-            {canCreateTickets && (
-              <Button
-                variant="primary"
-                icon={IconPlus}
-                onClick={openCreateTicket}
-                ariaLabel="Create support ticket"
-              >
-                Create Ticket
-              </Button>
-            )}
-          </>
-        }
-      />
-
       {/* DYNAMIC KPI CARDS */}
 
       <CategoryCardsBar
@@ -1453,7 +1413,11 @@ export function HelpdeskPage() {
         subText={`${filteredTickets.length} of ${tickets.length} tickets`}
         noPadding
         action={
-          <div className="inline-flex items-center gap-0.5 rounded-[var(--radius-sm)] bg-surface2 border border-line p-0.5">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {activeCategory !== 'all' && <Button variant="secondary" size="sm" onClick={resetFilters}>View All Tickets</Button>}
+            {canExport && <Button variant="secondary" icon={IconDownload} disabled={!filteredTickets.length} onClick={exportTickets}>Export CSV</Button>}
+            {canCreateTickets && <Button variant="primary" icon={IconPlus} onClick={openCreateTicket} ariaLabel="Create support ticket">Create Ticket</Button>}
+            <div className="inline-flex items-center gap-0.5 rounded-[var(--radius-sm)] bg-surface2 border border-line p-0.5">
 
             <button
               type="button"
@@ -1485,6 +1449,7 @@ export function HelpdeskPage() {
               Kanban Board
             </button>
 
+            </div>
           </div>
         }
       >

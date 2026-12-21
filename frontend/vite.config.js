@@ -16,6 +16,8 @@ function createProxyErrorHandler(serviceName, port) {
   };
 }
 
+const apiTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:5006';
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -23,37 +25,37 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api/v1': {
-        target: 'http://127.0.0.1:5006',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
         configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
       '/api/hrms': {
-        target: 'http://127.0.0.1:5006',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
         configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
       '/api/state': {
-        target: 'http://127.0.0.1:5006',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
         configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
       '/api/admin': {
-        target: 'http://127.0.0.1:5006',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
         configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
       '/api/me': {
-        target: 'http://127.0.0.1:5006',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
         configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)
       },
       '/api/attendance': {
-        target: 'http://127.0.0.1:5006',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
         configure: createProxyErrorHandler('HRMS FastAPI Backend (backend/)', 5006)

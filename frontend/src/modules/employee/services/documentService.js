@@ -39,11 +39,22 @@ export const documentService = {
 
   async uploadDocument(fileData) {
     if (hasBackendSession()) {
+      const meta = {
+        originalFileName: fileData.name,
+        mimeType: fileData.mimeType || undefined,
+      };
+      if (fileData.fileDataUrl) {
+        meta.fileDataUrl = fileData.fileDataUrl;
+        if (String(fileData.mimeType || '').toLowerCase() === 'application/pdf' || String(fileData.name || '').toLowerCase().endsWith('.pdf')) {
+          meta.pdfDataUrl = fileData.fileDataUrl;
+        }
+      }
       const res = await apiClient.post('/v1/documents', {
         name: fileData.name,
         category: fileData.category || 'Personal',
         fileSize: fileData.size || '1.2 MB',
         expiryDate: fileData.expiryDate || undefined,
+        meta,
       });
       if (res?.data) {
         const docs = load();

@@ -9,6 +9,7 @@ import Drawer from '../components/Drawer';
 import Tag from '../components/Tag';
 import StatusPill from '../components/StatusPill';
 import { ThemeToggleButton } from '../../../components/ThemeToggleButton';
+import { AppearanceSettings } from '../../../components/AppearanceSettings';
 import { useManagerProfile } from '../context/ManagerProfileContext';
 import { profileService } from '../services/profileService';
 import { defaultSettings } from '../data/settings';
@@ -878,6 +879,7 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
             {/* ---------------------------------------------------- */}
             {activeSection === 'prefs' && (
               <div className="flex flex-col gap-6 w-full">
+                <AppearanceSettings onSaved={(_saved, msg) => onTriggerToast?.(msg)} />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Language */}
                   <div className="p-4 rounded-xl bg-surface/40 border border-line flex flex-col gap-2">

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Building2, CheckCircle2 } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { apiClient, getStoredToken } from "../../../api/index.js";
-import { PLAN_STORAGE_KEY, readPlanRecords } from "../../super-admin/utils/planCatalog";
-import { createPendingSubscriptionRecord } from "../../super-admin/utils/subscriptionRecords";
+import { PLAN_STORAGE_KEY, readPlanRecords } from "../utils/planCatalog";
+import { createPendingSubscriptionRecord } from "../utils/subscriptionRecords";
 import { FLOW_KEY } from "./CompanyLicense";
 import "../style/SubscriptionFlow.css";
 

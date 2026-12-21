@@ -160,7 +160,10 @@ export function Careers() {
     fullName: "",
     email: "",
     phone: "",
+    experience: "",
     expectedCtc: "",
+    address: "",
+    references: "",
     resumeUrl: "",
     resumeFile: null,
     coverLetterFile: null,
@@ -314,7 +317,10 @@ export function Careers() {
       fullName: "",
       email: "",
       phone: "",
+      experience: "",
       expectedCtc: "",
+      address: "",
+      references: "",
       resumeUrl: "",
       resumeFile: null,
       coverLetterFile: null,
@@ -355,6 +361,16 @@ export function Careers() {
       return;
     }
 
+    if (!form.experience.trim()) {
+      setApplyError("Please enter your total experience (e.g. Fresher or 2.5 Years).");
+      return;
+    }
+
+    if (!form.address.trim()) {
+      setApplyError("Please enter your current residential address.");
+      return;
+    }
+
     if (!form.resumeFile && !form.resumeUrl.trim()) {
       setApplyError("Please upload your resume file (PDF / DOC / DOCX) or provide a Resume / LinkedIn URL.");
       return;
@@ -369,7 +385,10 @@ export function Careers() {
           fullName: form.fullName.trim(),
           email: cleanEmail,
           phone: form.phone.trim() || undefined,
+          experience: form.experience.trim(),
           expectedCtc: form.expectedCtc.trim() || undefined,
+          address: form.address.trim(),
+          references: form.references.trim() || undefined,
           resumeUrl: form.resumeUrl.trim() || undefined,
           resumeFileName: form.resumeFile?.name || undefined,
           resumeMimeType: form.resumeFile?.mimeType || undefined,
@@ -415,6 +434,9 @@ export function Careers() {
             role: applyJob.title,
             email: form.email.trim().toLowerCase(),
             phone: form.phone.trim(),
+            experience: form.experience.trim(),
+            address: form.address.trim(),
+            references: form.references.trim(),
             stage: "Applied",
             rating: "New",
             expectedCtc: form.expectedCtc.trim(),
@@ -1104,12 +1126,55 @@ export function Careers() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-800 mb-1 text-xs">Total Experience *</label>
+                  <input
+                    type="text"
+                    required
+                    list="careers-exp-presets"
+                    value={form.experience}
+                    onChange={(e) => setForm({ ...form, experience: e.target.value })}
+                    placeholder="e.g. Fresher or 2.5 Years"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-950 font-medium focus:outline-none focus:border-teal-700"
+                  />
+                  <datalist id="careers-exp-presets">
+                    <option value="Fresher (0 Years)" />
+                    <option value="0–1 Years" />
+                    <option value="1–3 Years" />
+                    <option value="3–5 Years" />
+                    <option value="5–8 Years" />
+                    <option value="8+ Years" />
+                  </datalist>
+                </div>
+                <div>
                   <label className="block font-bold text-slate-800 mb-1 text-xs">Expected CTC</label>
                   <input
                     type="text"
                     value={form.expectedCtc}
                     onChange={(e) => setForm({ ...form, expectedCtc: e.target.value })}
                     placeholder="e.g. 8 LPA"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-950 font-medium focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-800 mb-1 text-xs">Current / Residential Address *</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="House/Flat No., Street, Area, City, State & PIN Code"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-slate-950 font-medium focus:outline-none focus:border-teal-700"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1 text-xs">References / Referral (if any)</label>
+                  <input
+                    type="text"
+                    value={form.references}
+                    onChange={(e) => setForm({ ...form, references: e.target.value })}
+                    placeholder="Name, Relationship / Employee ID, Phone or Email"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-950 font-medium focus:outline-none focus:border-teal-700"
                   />
                 </div>

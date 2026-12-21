@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import apply_pg_rls_context, bind_tenant_context, get_db
 from app.models.core import (
     Department,
     Employee,
@@ -44,6 +44,8 @@ def _canonical_role(role: str | None) -> str:
         "ORGANIZATION ADMIN",
         "ORGANIZATION_ADMIN",
         "ORG_ADMIN",
+        "HEAD ADMIN",
+        "HEAD_ADMIN",
         "TENANT_ADMIN",
         "TENANT ADMIN",
         "SYSTEM ADMINISTRATOR",
@@ -65,12 +67,21 @@ def company_today() -> date:
 
 
 def verify_pbkdf2_password(password: str, stored_hash: str) -> bool:
-    """Verify passwords hashed with Node crypto.pbkdf2Sync(pwd, salt, 1000, 64, 'sha512')."""
-    if ":" not in (stored_hash or ""):
+    """Verify passwords hashed with PBKDF2-SHA512 (salt:hex) or bcrypt."""
+    cleaned = (stored_hash or "").strip()
+    if not cleaned:
         return False
-    salt, original_hash = stored_hash.split(":", 1)
+    if cleaned.startswith(("$2a$", "$2b$", "$2y$")):
+        try:
+            from passlib.hash import bcrypt
+            return bool(bcrypt.verify(password, cleaned))
+        except Exception:
+            return False
+    if ":" not in cleaned:
+        return False
+    salt, original_hash = cleaned.split(":", 1)
     derived = hashlib.pbkdf2_hmac("sha512", password.encode("utf-8"), salt.encode("utf-8"), 1000, dklen=64)
-    return hmac.compare_digest(derived.hex(), original_hash)
+    return hmac.compare_digest(derived.hex(), original_hash.strip().lower())
 
 
 def hash_pbkdf2_password(password: str) -> str:
@@ -85,10 +96,15 @@ def issue_access_token(
     employee_id: str,
     email: str,
     role: str,
-    expires_hours: int = 12,
+    expires_hours: int | None = None,
     token_version: int = 0,
 ) -> str:
     now_utc = datetime.now(timezone.utc)
+    ttl_minutes = (
+        int(expires_hours) * 60
+        if expires_hours is not None
+        else int(settings.access_token_minutes or 720)
+    )
     payload = {
         "userId": user_id,
         "employeeId": employee_id,
@@ -97,9 +113,9 @@ def issue_access_token(
         "tv": int(token_version or 0),
         "type": "access",
         "iat": int(now_utc.timestamp()),
-        "exp": int((now_utc + timedelta(hours=expires_hours)).timestamp()),
+        "exp": int((now_utc + timedelta(minutes=ttl_minutes)).timestamp()),
     }
-    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def issue_refresh_token(
@@ -131,7 +147,7 @@ def issue_refresh_token(
         "iat": int(now_utc.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
-    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def revoke_employee_sessions(db: Session, employee_id: str, *, bump_token_version: bool = True) -> None:
@@ -452,13 +468,13 @@ def ensure_tenant_access(
 ) -> None:
     if role == "SUPER_ADMIN":
         return
-    if organization and organization.status.strip().casefold() != "active":
+    if organization and (organization.status or "").strip().casefold() != "active":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Organization access is inactive.",
             {"code": "ORGANIZATION_INACTIVE"},
         )
-    if tenant and tenant.status.strip().casefold() != "active":
+    if tenant and (tenant.status or "").strip().casefold() != "active":
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Tenant access is inactive.",
@@ -518,7 +534,7 @@ def authenticate(
 
     token = credentials.credentials.strip()
     try:
-        decoded = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+        decoded = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     except jwt.PyJWTError:
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session token.")
 
@@ -529,7 +545,14 @@ def authenticate(
             "Employee identity is missing from the session.",
         )
 
+    token_user_id = decoded.get("userId")
+    if isinstance(token_user_id, str) and token_user_id.strip() and hasattr(db, "info"):
+        bind_tenant_context(db, token_user_id.strip())
+
     employee_id = employee_id.strip()
+    token_user_id = decoded.get("userId")
+    if isinstance(token_user_id, str) and token_user_id.strip():
+        apply_pg_rls_context(db, token_user_id.strip())
     emp = db.get(Employee, employee_id)
     if not emp and isinstance(decoded.get("email"), str) and decoded["email"].strip():
         emp = db.scalars(
@@ -683,11 +706,9 @@ def get_leave_accessible_employee_ids(
     user: CurrentUser,
 ) -> list[str] | None:
     role = (user.role or "").strip().upper()
-    if role == "SUPER_ADMIN":
-        return None
 
     tenant_id = require_verified_tenant_context(db, user)
-    if role not in {"ADMIN", "HR", "HR_ADMIN", "MANAGER", "TEAM_LEAD"}:
+    if role not in {"SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN", "MANAGER", "TEAM_LEAD"}:
         return [user.employee_id]
 
     stmt = (
@@ -780,15 +801,6 @@ def require_leadership(request: Request, user: CurrentUser = Depends(authenticat
             "Access denied. Leadership/HR permissions required.",
         )
     _enforce_active_for_write(request, user, "Administrative access is restricted for this account.")
-    return user
-
-
-def require_super_admin(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
-    if _canonical_role(user.role) != "SUPER_ADMIN" or user.account_status != "ACTIVE":
-        raise AppError(
-            status.HTTP_403_FORBIDDEN,
-            "Super Admin permission required.",
-        )
     return user
 
 

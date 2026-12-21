@@ -35,10 +35,12 @@ class OfferReleasePayload(BaseModel):
     signatoryName: str | None = None
     signatoryTitle: str | None = None
     generatedOn: str | None = None
+    portalBaseUrl: str | None = None
     syncEmployeeInfo: bool = True
     sendEmail: bool = True
     pdfBase64: str | None = None
     pdfFileName: str | None = None
+    pdfMimeType: str | None = None
 
 
 @router.post("/recruitment/offers/release", status_code=status.HTTP_200_OK)
@@ -48,7 +50,7 @@ def release_offer_letter(
     db: Session = Depends(get_db),
 ):
     offer_data: dict[str, Any] = payload.model_dump(
-        exclude={"syncEmployeeInfo", "sendEmail", "pdfBase64", "pdfFileName"}
+        exclude={"syncEmployeeInfo", "sendEmail", "pdfBase64", "pdfFileName", "pdfMimeType"}
     )
     try:
         return release_offer_to_employee_and_mail(
@@ -59,6 +61,7 @@ def release_offer_letter(
             send_email=payload.sendEmail,
             pdf_base64=payload.pdfBase64,
             pdf_filename=payload.pdfFileName,
+            pdf_mime_type=payload.pdfMimeType,
         )
     except ValueError as exc:
         raise AppError(status.HTTP_400_BAD_REQUEST, str(exc)) from exc

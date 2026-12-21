@@ -191,3 +191,31 @@ def test_placeholder_password_treated_as_not_configured(monkeypatch):
 
     assert res["emailSent"] is False
     assert res["emailStatus"] == "smtp_not_configured"
+
+
+def test_smtp_timeout_uses_bounded_timeout_and_returns_friendly_error(monkeypatch):
+    """Timeout on both 587 and 465 uses bounded timeout and returns a clean fallback error."""
+    _configure_smtp(monkeypatch, port=587, password="abcd efgh ijkl mnop")
+    recorded_timeouts: list[tuple[int, int]] = []
+
+    class HangingSMTP:
+        def __init__(self, host: str, port: int, timeout: int = 15, context=None):
+            recorded_timeouts.append((port, timeout))
+            raise TimeoutError("timed out")
+
+    monkeypatch.setattr(smtplib, "SMTP", HangingSMTP)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", HangingSMTP)
+
+    res = email_delivery.send_smtp_email(
+        to_email="employee@example.com",
+        subject="Login Credentials",
+        plain_body="Hello",
+        html_body="<p>Hello</p>",
+    )
+
+    assert res["emailSent"] is False
+    assert res["emailStatus"] == "failed"
+    assert "timed out" in res["emailError"].lower()
+    assert res["mailtoUrl"].startswith("mailto:employee%40example.com")
+    assert [port for port, _ in recorded_timeouts] == [587, 465]
+    assert all(timeout == email_delivery._DEFAULT_SMTP_TIMEOUT_SECONDS for _, timeout in recorded_timeouts)

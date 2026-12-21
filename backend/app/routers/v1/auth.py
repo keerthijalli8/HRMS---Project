@@ -9,11 +9,11 @@ from typing import Any
 import jwt
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import apply_pg_rls_context, bind_tenant_context, get_db
 from app.core.security import (
     AppError,
     CurrentUser,
@@ -31,8 +31,8 @@ router = APIRouter(prefix="/auth", tags=["Auth & Access"])
 
 
 class LoginRequest(BaseModel):
-    identifier: str = Field(..., min_length=1, examples=["sa@company.in"])
-    password: str = Field(..., min_length=1, examples=["Super@123"])
+    identifier: str = Field(..., min_length=1, examples=["admin@company.in"])
+    password: str = Field(..., min_length=1, examples=["Admin@123"])
 
 
 class RefreshRequest(BaseModel):
@@ -49,14 +49,45 @@ class ProfileUpdateRequest(BaseModel):
 def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
     """Sign in with Email or Employee ID + Password to obtain a Bearer token for Swagger UI & APIs."""
     ident = payload.identifier.strip().lower()
-    user = db.scalars(
-        select(UserAccount).where(
-            or_(
-                func.lower(UserAccount.email) == ident,
-                func.lower(UserAccount.employee_id) == ident,
+    user = None
+    bind = db.get_bind() if hasattr(db, "get_bind") else None
+    if bind is not None and bind.dialect.name == "postgresql":
+        try:
+            row = db.execute(
+                text(
+                    "SELECT id, employee_id, email, password_hash, role, is_locked "
+                    "FROM security.resolve_login_account(:ident)"
+                ),
+                {"ident": ident},
+            ).mappings().first()
+            if row:
+                user = UserAccount(
+                    id=row["id"],
+                    employee_id=row["employee_id"],
+                    email=row["email"],
+                    password_hash=row["password_hash"],
+                    role=row["role"],
+                    is_locked=row["is_locked"],
+                )
+        except Exception:
+            db.rollback()
+    if user is None:
+        user = db.scalars(
+            select(UserAccount).where(
+                or_(
+                    func.lower(func.trim(UserAccount.email)) == ident,
+                    func.lower(func.trim(UserAccount.employee_id)) == ident,
+                )
             )
-        )
-    ).first()
+        ).first()
+    if user is None:
+        matched_emp = db.scalars(
+            select(Employee).where(func.lower(func.trim(Employee.work_email)) == ident)
+        ).first()
+        if matched_emp:
+            user = db.scalars(
+                select(UserAccount).where(UserAccount.employee_id == matched_emp.id)
+            ).first()
 
     if not user or not verify_pbkdf2_password(payload.password, user.password_hash):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid credentials.")
@@ -68,8 +99,17 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
             {"code": "ACCOUNT_LOCKED"},
         )
 
+    if hasattr(db, "info"):
+        bind_tenant_context(db, user.id)
+    apply_pg_rls_context(db, user.id)
     employee = db.get(Employee, user.employee_id)
     if not employee:
+        if settings.is_postgres:
+            raise AppError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Database row-level security blocked employee lookup. Configure TENANT_CONTEXT_SECRET or database RLS permissions.",
+                {"code": "RLS_CONTEXT_REQUIRED"},
+            )
         raise AppError(
             status.HTTP_403_FORBIDDEN,
             "Employee account could not be verified.",
@@ -108,8 +148,11 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
         "user": {
             "id": user.id,
             "employeeId": user.employee_id,
+            "name": employee.name,
             "email": user.email,
             "role": user.role,
+            "department": employee.department,
+            "designation": employee.designation,
         },
     }
     if hasattr(db, "add") and hasattr(db, "commit"):
@@ -124,12 +167,19 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
 def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db)):
     """Exchange a valid unrevoked refresh token for a fresh access token."""
     try:
-        decoded = jwt.decode(payload.refreshToken.strip(), settings.jwt_secret, algorithms=["HS256"])
+        decoded = jwt.decode(
+            payload.refreshToken.strip(),
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+        )
     except jwt.PyJWTError:
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid or expired refresh token.", code="INVALID_REFRESH_TOKEN")
 
     if decoded.get("type") != "refresh" or not decoded.get("jti"):
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token.", code="INVALID_REFRESH_TOKEN")
+
+    if isinstance(decoded.get("userId"), str) and decoded["userId"].strip() and hasattr(db, "info"):
+        bind_tenant_context(db, decoded["userId"].strip())
 
     session_row = db.scalars(
         select(UserSession).where(UserSession.refresh_token_jti == decoded["jti"])
@@ -161,6 +211,12 @@ def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db))
 @router.get("/me")
 def get_me(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     emp = db.get(Employee, user.employee_id)
+    try:
+        profile_data = json.loads((emp.profile_json if emp else None) or "{}")
+        if not isinstance(profile_data, dict):
+            profile_data = {}
+    except Exception:
+        profile_data = {}
     return {
         "success": True,
         "user": {
@@ -172,7 +228,7 @@ def get_me(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_
             "department": emp.department if emp else None,
             "designation": emp.designation if emp else None,
             "phone": emp.phone if emp else None,
-            "profile": json.loads((emp.profile_json if emp else None) or "{}"),
+            "profile": profile_data,
             "accountStatus": user.account_status,
             "canCheckIn": user.can_check_in,
             "canCheckOut": user.can_check_out,

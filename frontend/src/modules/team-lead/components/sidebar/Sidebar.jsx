@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { usePermissions } from '../../../../auth/AuthContext.jsx';
 import { BrandLogo } from '../../../../components/BrandLogo.jsx';
 import { DashboardSwitcher } from '../../../../components/DashboardSwitcher.jsx';
@@ -36,19 +36,14 @@ const teamLeadNavItems = [
     icon: Users
   },
   {
-    path: '/team-lead/attendance',
-    label: 'Attendance',
-    icon: Clock,
-    children: [
-      {
-        path: '/team-lead/my-attendance',
-        label: 'My Attendance'
-      },
-      {
-        path: '/team-lead/team-attendance',
-        label: 'Team Attendance'
-      }
-    ]
+    path: '/team-lead/my-attendance',
+    label: 'My Attendance',
+    icon: Clock
+  },
+  {
+    path: '/team-lead/team-attendance',
+    label: 'Team Attendance',
+    icon: Clock
   },
   {
     path: '/team-lead/leave',
@@ -71,23 +66,19 @@ const teamLeadNavItems = [
     icon: BarChart3
   },
   {
+    path: '/team-lead/my-calendar',
+    label: 'My Calendar',
+    icon: CalendarDays
+  },
+  {
     path: '/team-lead/team-calendar',
-    label: 'Calendar',
-    icon: CalendarDays,
-    children: [
-      {
-        path: '/team-lead/my-calendar',
-        label: 'My Calendar'
-      },
-      {
-        path: '/team-lead/team-calendar',
-        label: 'Team Calendar'
-      },
-      {
-        path: '/team-lead/company-calendar',
-        label: 'Company Calendar'
-      }
-    ]
+    label: 'Team Calendar',
+    icon: CalendarDays
+  },
+  {
+    path: '/team-lead/company-calendar',
+    label: 'Company Calendar',
+    icon: CalendarDays
   },
   {
     path: '/team-lead/team-reports',
@@ -165,160 +156,6 @@ const menuItemClass = `
 `;
 
 // ============================================================
-// ATTENDANCE SUBMENU
-// ============================================================
-
-const AttendanceNavGroup = ({ item, onNavigate, isTabletCompact = false }) => {
-
-  const location = useLocation();
-
-  const currentPath =
-    location.pathname.replace(/\/+$/, '');
-
-  const isActive =
-    currentPath === item.path ||
-    item.children.some(
-      child => child.path === currentPath
-    );
-
-  const [expanded, setExpanded] =
-    React.useState(isActive);
-
-  React.useEffect(() => {
-
-    if (isActive) {
-      setExpanded(true);
-    }
-
-  }, [currentPath, isActive]);
-
-  const Icon = item.icon;
-
-  return (
-
-    <div className="space-y-1">
-
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={`submenu-${item.path.replace(/\W/g, "-")}`}
-        title={item.label}
-        aria-label={item.label}
-        onClick={() =>
-          setExpanded(previous => !previous)
-        }
-        className={`
-          ${menuItemClass}
-          ${isTabletCompact ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''}
-          ${
-            isActive
-              ? 'bg-surface2 text-ink border-line shadow-sm'
-              : 'bg-transparent text-muted hover:text-ink hover:bg-surface2/60 border-transparent'
-          }
-        `}
-        style={menuTextStyle}
-      >
-
-        <Icon
-          size={16}
-          strokeWidth={1.8}
-          className="shrink-0"
-          aria-hidden="true"
-        />
-
-        <span className={`min-w-0 flex-1 ${isTabletCompact ? 'md:hidden lg:inline' : ''}`}>
-          {item.label}
-        </span>
-
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className={`
-            shrink-0 transition-transform
-            ${isTabletCompact ? 'md:hidden lg:inline-block' : ''}
-            ${expanded ? 'rotate-180' : ''}
-          `}
-        >
-
-          <path d="m6 9 6 6 6-6" />
-
-        </svg>
-
-      </button>
-
-      {expanded && (
-
-        <div
-          id={`submenu-${item.path.replace(/\W/g, "-")}`}
-          className={`
-            ml-6 space-y-1 border-l
-            border-line/50 pl-3
-            ${isTabletCompact ? 'md:ml-1 md:pl-1.5 lg:ml-6 lg:pl-3' : ''}
-          `}
-        >
-
-          {item.children.map(child => (
-
-            <NavLink
-              key={child.path}
-              to={child.path}
-              end
-              title={child.label}
-              aria-label={child.label}
-              onClick={() => onNavigate?.()}
-              className={({ isActive }) => `
-                flex min-h-[38px]
-                items-center gap-2
-                rounded-full border px-3.5 py-2
-                transition-all duration-150
-                ${isTabletCompact ? 'md:justify-center md:px-1.5 lg:justify-start lg:px-3.5' : ''}
-                ${
-                  isActive
-                    ? 'border-line bg-surface2 text-ink shadow-sm'
-                    : 'bg-transparent border-transparent text-muted hover:bg-surface2/60 hover:text-ink'
-                }
-              `}
-              style={{
-                ...menuTextStyle,
-                fontSize: '13px',
-                fontWeight: 400
-              }}
-            >
-
-              <span
-                aria-hidden="true"
-                className="
-                  h-1.5 w-1.5 shrink-0
-                  rounded-full bg-current
-                "
-              />
-
-              <span className={isTabletCompact ? 'md:hidden lg:inline' : ''}>
-                {child.label}
-              </span>
-
-            </NavLink>
-
-          ))}
-
-        </div>
-
-      )}
-
-    </div>
-
-  );
-
-};
-
-// ============================================================
 // TEAM LEAD SIDEBAR
 // TEAM_LEAD_ONLY_NAVIGATION_V2
 // ============================================================
@@ -326,7 +163,8 @@ const AttendanceNavGroup = ({ item, onNavigate, isTabletCompact = false }) => {
 const TL_ITEM_PERMISSION_MAP = {
   '/team-lead/dashboard': 'Dashboard',
   '/team-lead/team': 'Employees',
-  '/team-lead/attendance': 'Attendance',
+  '/team-lead/my-attendance': 'Attendance',
+  '/team-lead/team-attendance': 'Attendance',
   '/team-lead/leave': 'Leaves',
   '/team-lead/performance': 'Performance',
   '/team-lead/team-reports': 'Reports & Audits',
@@ -425,17 +263,6 @@ export const Sidebar = ({
         {/* TEAM LEAD NAVIGATION ITEMS */}
         <div className="space-y-1">
           {navItems.map(item => {
-            if (Array.isArray(item.children)) {
-              return (
-                <AttendanceNavGroup
-                  key={item.path}
-                  item={item}
-                  isTabletCompact={!isMobileDrawer}
-                  onNavigate={() => onClose?.()}
-                />
-              );
-            }
-
             const Icon = item.icon;
 
             return (

@@ -10,6 +10,7 @@ import { getDeviceHash } from '../utils/deviceFingerprint.js';
 export const API_BASE = '/api';
 
 export const TOKEN_STORAGE_KEY = 'hrms_face_jwt';
+export const REFRESH_TOKEN_STORAGE_KEY = 'hrms_refresh_jwt';
 
 // ============================================================
 // TOKEN MANAGEMENT
@@ -89,6 +90,46 @@ export function setStoredToken(token) {
       // Ignore sessionStorage restrictions
     }
     localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export function getStoredRefreshToken() {
+  if (typeof window === 'undefined') return null;
+  let tabToken = null;
+  try {
+    tabToken = window.sessionStorage?.getItem(REFRESH_TOKEN_STORAGE_KEY);
+    if (tabToken) {
+      if (!isJwtExpired(tabToken)) return tabToken;
+      window.sessionStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+  const sharedToken = localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+  if (!sharedToken) return null;
+  if (isJwtExpired(sharedToken)) {
+    localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+    return null;
+  }
+  return sharedToken;
+}
+
+export function setStoredRefreshToken(refreshToken) {
+  if (typeof window === 'undefined') return;
+  if (refreshToken) {
+    try {
+      window.sessionStorage?.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+  } else {
+    try {
+      window.sessionStorage?.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
   }
 }
 

@@ -195,6 +195,7 @@ export function getAdminNotifications() {
   });
 
   const state = readNotificationState();
+  const seenContentKeys = new Set();
   return notifications
     .filter((notification, index, list) => list.findIndex((entry) => entry.id === notification.id) === index)
     .filter((notification) => !state[notification.id]?.dismissedAt)
@@ -203,7 +204,13 @@ export function getAdminNotifications() {
       readAt: state[notification.id]?.readAt || (notification.serverRead ? notification.timestamp : ""),
       isRead: Boolean(state[notification.id]?.readAt || notification.serverRead),
     }))
-    .sort((left, right) => right.timestamp.localeCompare(left.timestamp));
+    .sort((left, right) => right.timestamp.localeCompare(left.timestamp))
+    .filter((notification) => {
+      const key = `${String(notification.category || "").trim().toLowerCase()}::${String(notification.title || "").trim().toLowerCase()}::${String(notification.description || "").trim().toLowerCase()}`;
+      if (seenContentKeys.has(key)) return false;
+      seenContentKeys.add(key);
+      return true;
+    });
 }
 
 export function notificationChangeEvent() {
