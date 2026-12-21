@@ -20,8 +20,19 @@ import {
 const AuthContext = createContext(null);
 
 const PENDING_2FA_KEY = 'hrms_pending_2fa';
+// Vite replaces DEV at build time. This is intentionally unavailable in
+// production builds so production face policy and enrollment remain intact.
+const LOCAL_PASSWORD_ONLY_MODE = import.meta.env.DEV;
 
 function getInitialPending2FA() {
+  if (LOCAL_PASSWORD_ONLY_MODE) {
+    try {
+      sessionStorage.removeItem(PENDING_2FA_KEY);
+    } catch {
+      // ignore storage failures
+    }
+    return null;
+  }
   try {
     if (typeof window !== 'undefined' && window.location.hash.includes('p2fa=')) {
       const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -54,10 +65,12 @@ function getInitialPending2FA() {
 export function normalizeUser(rawUser) {
   if (!rawUser) return null;
   const employeeId = rawUser.employee_id || rawUser.employeeId || rawUser.id;
-  const faceEnrolled = Boolean(
+  const faceEnrolled = LOCAL_PASSWORD_ONLY_MODE || Boolean(
     rawUser.face_enrolled !== undefined ? rawUser.face_enrolled : rawUser.faceEnrolled
   );
-  const faceLoginPolicy = rawUser.face_login_policy || rawUser.faceLoginPolicy || 'OPTIONAL';
+  const faceLoginPolicy = LOCAL_PASSWORD_ONLY_MODE
+    ? 'OFF'
+    : rawUser.face_login_policy || rawUser.faceLoginPolicy || 'OPTIONAL';
   const roles = normalizeRoles(rawUser);
   const primaryRole = getHighestPriorityRole(roles);
 
@@ -244,6 +257,8 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (identifier, password) => {
+    // A stale challenge is not allowed to survive a new password-login attempt.
+    setPending2FA(null);
     const res = await authApi.login(identifier, password);
 
     if (res.status === 'FACE_VERIFICATION_REQUIRED') {

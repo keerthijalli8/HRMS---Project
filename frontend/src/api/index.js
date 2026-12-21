@@ -3,11 +3,16 @@ import { apiClient, apiRequest, getStoredToken } from './client.js';
 
 export { apiClient, apiRequest, API_BASE, TOKEN_STORAGE_KEY, REFRESH_TOKEN_STORAGE_KEY, getStoredToken, setStoredToken, getStoredRefreshToken, setStoredRefreshToken, hasBackendSession } from './client.js';
 
+// This mode is compiled into Vite development builds only. It never enables a
+// local account in a production build and never replaces a real backend session.
+const LOCAL_PASSWORD_ONLY_MODE = import.meta.env.DEV;
+
 // TEST ONLY: these local accounts exist so the existing auth/enrollment UI can
 // be exercised when this frontend is run without the backend service.
 const LOCAL_TEST_ENROLLMENT_KEY = 'hrms_test_only_face_enrollment_v1';
 const LOCAL_TEST_OTP = '000000';
 const LOCAL_TEST_ACCOUNTS = {
+  'superadmin@company.in': { password: 'SuperAdmin@123', role: 'SUPER_ADMIN', name: 'Super Admin Test User', employeeId: 'TEST-SUPER-ADMIN' },
   'admin@company.in': { password: 'Admin@123', role: 'ADMIN', name: 'Admin Test User', employeeId: 'TEST-ADMIN' },
   'itadmin@company.in': { password: 'ITAdmin@123', role: 'IT_ADMIN', name: 'IT Admin Test User', employeeId: 'TEST-IT-ADMIN' },
   'manager@company.in': { password: 'Manager@123', role: 'MANAGER', name: 'Manager Test User', employeeId: 'TEST-MANAGER' },
@@ -33,7 +38,18 @@ function getLocalTestEmailFromToken(token) {
 }
 
 function getLocalTestAccount(identifier) {
-  return LOCAL_TEST_ACCOUNTS[String(identifier || '').trim().toLowerCase()] || null;
+  const normalized = String(identifier || '').trim().toLowerCase();
+  return Object.entries(LOCAL_TEST_ACCOUNTS).find(([email, account]) =>
+    email === normalized || account.employeeId.toLowerCase() === normalized
+  )?.[1] || null;
+}
+
+function getLocalTestEmail(identifier) {
+  const normalized = String(identifier || '').trim().toLowerCase();
+  return Object.keys(LOCAL_TEST_ACCOUNTS).find((email) => {
+    const account = LOCAL_TEST_ACCOUNTS[email];
+    return email === normalized || account.employeeId.toLowerCase() === normalized;
+  }) || null;
 }
 
 function localTestUser(email) {
@@ -103,11 +119,24 @@ function isLocalTestRequest() {
 
 export const authApi = {
   async login(identifier, password) {
-    const res = await apiClient.post(
-      '/v1/auth/login',
-      { identifier, password },
-      { includeAuth: false }
-    );
+    let res;
+    try {
+      res = await apiClient.post(
+        '/v1/auth/login',
+        { identifier, password },
+        { includeAuth: false }
+      );
+    } catch (error) {
+      // TEST ONLY fallback for a stopped local FastAPI process. Real accounts
+      // must always be rejected when the backend cannot verify their password.
+      const email = LOCAL_PASSWORD_ONLY_MODE ? getLocalTestEmail(identifier) : null;
+      const backendUnavailable = !error?.status || [502, 503, 504].includes(error.status);
+      const account = email ? LOCAL_TEST_ACCOUNTS[email] : null;
+      if (!email || !backendUnavailable || account.password !== password) {
+        throw error;
+      }
+      return localTestAuthResponse(email);
+    }
     const token = res?.accessToken || res?.token || null;
     return {
       ...res,
@@ -185,6 +214,10 @@ export const authApi = {
   },
 
   async getMe() {
+    const localEmail = LOCAL_PASSWORD_ONLY_MODE
+      ? getLocalTestEmailFromToken(getStoredToken())
+      : null;
+    if (localEmail) return { success: true, user: localTestUser(localEmail), testOnly: true };
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);
     try {
