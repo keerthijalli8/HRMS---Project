@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 process.env.NODE_ENV = 'test';
-const testDbRelative = './backend/data/test_security_attacks.sqlite';
+process.env.ENABLE_FACE_AUTH = 'true';
+const testDbRelative = `./backend/data/test_security_attacks_${process.pid}_${Date.now()}.sqlite`;
 process.env.DB_PATH = testDbRelative;
 
 const { default: app } = await import('../src/server.js');
@@ -100,7 +101,7 @@ function api(route, { method = 'GET', body, token, deviceHash = DEV_A } = {}) {
 
 test.after(async () => {
   await closeDb();
-  const resolved = path.resolve(process.cwd(), testDbRelative);
+  const resolved = config.dbPath;
   for (const suffix of ['', '-wal', '-shm']) {
     if (fs.existsSync(resolved + suffix)) {
       fs.unlinkSync(resolved + suffix);

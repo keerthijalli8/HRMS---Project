@@ -21,6 +21,7 @@ from app.core.security import (
     authenticate,
     get_task_team_employee_ids,
     require_leadership,
+    resolve_platform_scope,
     require_verified_tenant_context,
 )
 from app.models.core import (
@@ -258,8 +259,64 @@ def _serialize_timesheet(t: TimesheetEntry) -> dict[str, Any]:
 
 
 @router.get("/projects")
-def list_projects(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+def list_projects(
+    tenantId: str | None = Query(default=None),
+    organizationId: str | None = Query(default=None),
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
     rows = db.scalars(select(WorkspaceProject).order_by(WorkspaceProject.created_at.desc())).all()
+    role = (user.role or "").strip().upper()
+    if role == "SUPER_ADMIN":
+        # Platform users must still select a tenant/org before a cross-tenant
+        # workspace read. The project table stores employee references, so
+        # scope through active employees in the selected verified tenant.
+        tenant_id, organization_id = resolve_platform_scope(
+            db,
+            user,
+            tenant_id=tenantId,
+            organization_id=organizationId,
+        )
+        scoped_ids = set(db.scalars(
+            select(Employee.id)
+            .join(Employee.organization)
+            .where(
+                Organization.tenant_id == tenant_id,
+                Organization.id == organization_id,
+                func.lower(func.trim(Organization.status)) == "active",
+            )
+        ).all())
+        rows = [p for p in rows if p.lead_id in scoped_ids or any(
+            str(member.get("id", "")) in scoped_ids
+            for member in json.loads(p.members_json or "[]") if isinstance(member, dict)
+        )]
+    elif role not in LEADERSHIP_ROLES:
+        rows = [p for p in rows if p.lead_id == user.employee_id or any(
+            str(member.get("id", "")) == user.employee_id
+            for member in json.loads(p.members_json or "[]") if isinstance(member, dict)
+        )]
+    elif role in {"MANAGER", "TEAM_LEAD"}:
+        scoped_ids = set(get_task_team_employee_ids(db, user)) | {user.employee_id}
+        rows = [p for p in rows if p.lead_id in scoped_ids or any(
+            str(member.get("id", "")) in scoped_ids
+            for member in json.loads(p.members_json or "[]") if isinstance(member, dict)
+        )]
+    else:
+        # Organization-level leadership remains tenant-bound. Do not return
+        # the global project table to ADMIN/HR users.
+        tenant_id = require_verified_tenant_context(db, user)
+        scoped_ids = set(db.scalars(
+            select(Employee.id)
+            .join(Employee.organization)
+            .where(
+                Organization.tenant_id == tenant_id,
+                func.lower(func.trim(Organization.status)) == "active",
+            )
+        ).all())
+        rows = [p for p in rows if p.lead_id in scoped_ids or any(
+            str(member.get("id", "")) in scoped_ids
+            for member in json.loads(p.members_json or "[]") if isinstance(member, dict)
+        )]
     return {"count": len(rows), "data": [_serialize_project(p) for p in rows]}
 
 

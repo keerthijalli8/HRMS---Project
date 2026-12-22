@@ -1,7 +1,7 @@
 """Add reviewed_at timestamp column to workforce.leave_requests.
 
 Revision ID: 20261221_01_leave_reviewed_at
-Revises: 20261218_01_remove_super_admin_role
+Revises: 20261218_01
 Create Date: 2026-12-21
 """
 
@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "20261221_01_leave_reviewed_at"
-down_revision = "20261218_01_remove_super_admin_role"
+down_revision = "20261218_01"
 branch_labels = None
 depends_on = None
 

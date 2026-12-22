@@ -1,5 +1,6 @@
 // backend/src/config/index.js
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,15 +33,35 @@ if (fs.existsSync(envPath)) {
 
 const databaseUrl = (process.env.DATABASE_URL || '').trim();
 const dbSsl = process.env.DB_SSL === 'true' || /sslmode=(require|verify-full|verify-ca)/i.test(databaseUrl);
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+function loadSecret(name) {
+  const value = (process.env[name] || '').trim();
+  if (value) return value;
+  if (nodeEnv === 'production') {
+    throw new Error(`${name} must be configured in production.`);
+  }
+  // Development/test secrets are intentionally process-local and are never a production fallback.
+  return crypto.randomBytes(32).toString('hex');
+}
+
+function loadFaceAttemptLimit() {
+  const parsed = Number.parseInt(process.env.MAX_FACE_LOGIN_ATTEMPTS || '5', 10);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 1000) return parsed;
+  if (nodeEnv === 'production') {
+    throw new Error('MAX_FACE_LOGIN_ATTEMPTS must be an integer between 1 and 1000 in production.');
+  }
+  return 5;
+}
 
 export const config = {
   port: parseInt(process.env.PORT || '5005', 10),
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   serverTimezone: process.env.SERVER_TIMEZONE || 'Asia/Kolkata',
 
   // Security & Short-Lived JWT
-  encryptionKey: process.env.ENCRYPTION_KEY || 'a7d2f8319e04bc581e2894b6138d9f10a8b417e290f6c24387d091e325a7b8e1',
-  jwtSecret: process.env.JWT_SECRET || 'hrms_super_secure_jwt_secret_token_2026_key',
+  encryptionKey: loadSecret('ENCRYPTION_KEY'),
+  jwtSecret: loadSecret('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
 
   // Face recognition & anti-spoofing thresholds
@@ -54,7 +75,7 @@ export const config = {
   // Anti-Replay & Lockout Policies (unlimited face detection attempts - no lock)
   challengeTtlSeconds: parseInt(process.env.CHALLENGE_TTL_SECONDS || '45', 10),
   otpTtlSeconds: parseInt(process.env.OTP_TTL_SECONDS || '180', 10),
-  maxFaceLoginAttempts: parseInt(process.env.MAX_FACE_LOGIN_ATTEMPTS || '999999', 10),
+  maxFaceLoginAttempts: loadFaceAttemptLimit(),
   dpdpConsentVersion: process.env.DPDP_CONSENT_VERSION || '2026.1-DPDP-IN',
   photoRetentionDays: parseInt(process.env.PHOTO_RETENTION_DAYS || '90', 10),
 

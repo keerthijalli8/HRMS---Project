@@ -275,8 +275,7 @@ const ApprovalWorkspace = ({
 
   ].map(normalize).filter(Boolean);
 
-  const hasApprovalPermission =
-    canManageApprovals(currentUser) || true;
+  const hasApprovalPermission = canManageApprovals(currentUser);
 
   // ==========================================================
   // MODULE DATA SCOPE (WITH DUMMY FALLBACK)

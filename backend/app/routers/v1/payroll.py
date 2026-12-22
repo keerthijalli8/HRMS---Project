@@ -13,11 +13,29 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, authenticate, require_hr
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    authenticate,
+    get_leave_accessible_employee_ids,
+    require_verified_tenant_context,
+)
 from app.deps import require_permission
 from app.models.core import BenefitConfig, LopRecord, PayrollRun, PayslipRecord
 
 router = APIRouter(tags=["Payroll, LOP & Benefits"])
+
+
+def _payroll_employee_ids(db: Session, user: CurrentUser) -> set[str]:
+    """Resolve payroll visibility from verified tenant/team scope."""
+    return set(get_leave_accessible_employee_ids(db, user) or [])
+
+
+def _require_payroll_employee(db: Session, user: CurrentUser, employee_id: str) -> str:
+    employee_id = employee_id.strip()
+    if employee_id not in _payroll_employee_ids(db, user):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee is outside the authorized payroll scope.")
+    return employee_id
 
 
 def _now_iso() -> str:
@@ -122,8 +140,15 @@ def _serialize_lop(l: LopRecord) -> dict[str, Any]:
 
 
 @router.get("/payroll/runs")
-def list_payroll_runs(_user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
-    rows = db.scalars(select(PayrollRun).order_by(PayrollRun.created_at.desc())).all()
+def list_payroll_runs(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    accessible_ids = _payroll_employee_ids(db, user)
+    run_ids = select(PayslipRecord.payroll_run_id).where(
+        PayslipRecord.employee_id.in_(accessible_ids),
+        PayslipRecord.payroll_run_id.is_not(None),
+    )
+    rows = db.scalars(
+        select(PayrollRun).where(PayrollRun.id.in_(run_ids)).order_by(PayrollRun.created_at.desc())
+    ).all()
     items = [_serialize_run(r) for r in rows]
     return {"count": len(items), "data": items}
 
@@ -154,12 +179,11 @@ def list_payslips(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    stmt = select(PayslipRecord)
-    if user.role.upper() in HR_ROLES:
-        if employeeId:
-            stmt = stmt.where(PayslipRecord.employee_id == employeeId.strip())
-    else:
-        stmt = stmt.where(PayslipRecord.employee_id == user.employee_id)
+    accessible_ids = _payroll_employee_ids(db, user)
+    stmt = select(PayslipRecord).where(PayslipRecord.employee_id.in_(accessible_ids))
+    if employeeId:
+        target_id = _require_payroll_employee(db, user, employeeId)
+        stmt = stmt.where(PayslipRecord.employee_id == target_id)
     rows = db.scalars(stmt.order_by(PayslipRecord.created_at.desc())).all()
     items = [_serialize_payslip(p) for p in rows]
     return {"count": len(items), "data": items}
@@ -168,13 +192,14 @@ def list_payslips(
 @router.post("/payroll/payslips", status_code=status.HTTP_201_CREATED)
 def create_payslip(
     payload: PayslipCreate,
-    _user: CurrentUser = Depends(require_permission("Payroll", "Generate Payslips")),
+    user: CurrentUser = Depends(require_permission("Payroll", "Generate Payslips")),
     db: Session = Depends(get_db),
 ):
+    employee_id = _require_payroll_employee(db, user, payload.employeeId)
     slip = PayslipRecord(
         id=f"SLP_{secrets.token_hex(4)}",
         payroll_run_id=payload.payrollRunId,
-        employee_id=payload.employeeId.strip(),
+        employee_id=employee_id,
         employee_name=payload.employeeName,
         pay_period=payload.payPeriod.strip(),
         gross_salary=payload.grossSalary,
@@ -190,9 +215,7 @@ def create_payslip(
 
 @router.get("/payroll/lop")
 def list_lop_records(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    stmt = select(LopRecord)
-    if user.role.upper() not in HR_ROLES:
-        stmt = stmt.where(LopRecord.employee_id == user.employee_id)
+    stmt = select(LopRecord).where(LopRecord.employee_id.in_(_payroll_employee_ids(db, user)))
     rows = db.scalars(stmt.order_by(LopRecord.created_at.desc())).all()
     items = [_serialize_lop(l) for l in rows]
     return {"count": len(items), "data": items}
@@ -201,12 +224,13 @@ def list_lop_records(user: CurrentUser = Depends(authenticate), db: Session = De
 @router.post("/payroll/lop", status_code=status.HTTP_201_CREATED)
 def create_lop_record(
     payload: LopCreate,
-    _user: CurrentUser = Depends(require_permission("Payroll", "Edit Salary Details")),
+    user: CurrentUser = Depends(require_permission("Payroll", "Edit Salary Details")),
     db: Session = Depends(get_db),
 ):
+    employee_id = _require_payroll_employee(db, user, payload.employeeId)
     rec = LopRecord(
         id=f"LOP_{secrets.token_hex(4)}",
-        employee_id=payload.employeeId.strip(),
+        employee_id=employee_id,
         employee_name=payload.employeeName,
         department=payload.department,
         payroll_month=payload.payrollMonth.strip(),
@@ -232,6 +256,8 @@ def review_lop_record(
 ):
     rec = db.get(LopRecord, lop_id)
     if not rec:
+        raise AppError(status.HTTP_404_NOT_FOUND, "LOP record not found.")
+    if rec.employee_id not in _payroll_employee_ids(db, user):
         raise AppError(status.HTTP_404_NOT_FOUND, "LOP record not found.")
     rec.status = payload.status.strip().title()
     rec.reviewed_by = user.employee_id

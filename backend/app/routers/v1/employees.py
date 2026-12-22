@@ -107,7 +107,13 @@ def _serialize_employee(e: Employee) -> dict[str, Any]:
 
 def _tenant_scope(user: CurrentUser) -> str | None:
     if user.role == "SUPER_ADMIN":
-        return None
+        if not user.tenant_id:
+            raise AppError(
+                403,
+                "An explicit tenant context is required for employee access.",
+                {"code": "PLATFORM_SCOPE_REQUIRED"},
+            )
+        return user.tenant_id
     return require_tenant_context(user).tenant_id
 
 

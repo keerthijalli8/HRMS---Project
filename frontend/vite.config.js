@@ -20,6 +20,18 @@ const apiTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:5006';
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          icons: ['lucide-react'],
+          charts: ['recharts'],
+          pdf: ['jspdf', 'pdfmake']
+        }
+      }
+    }
+  },
   server: {
     port: 5174,
     host: true,

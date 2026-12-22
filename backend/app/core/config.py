@@ -5,19 +5,24 @@ from __future__ import annotations
 import logging
 import os
 import re
+from urllib.parse import urlparse
 from pathlib import Path
 
 from dotenv import dotenv_values, load_dotenv
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_backend_env = dotenv_values(BACKEND_ROOT / ".env")
 load_dotenv(BACKEND_ROOT / ".env", override=False)
-load_dotenv(BACKEND_ROOT.parent / ".env", override=False)
 
-# If backend/.env had an empty DATABASE_URL= placeholder, allow root .env to supply it.
-if not os.getenv("DATABASE_URL", "").strip() and (BACKEND_ROOT.parent / ".env").exists():
-    _root_db_url = (dotenv_values(BACKEND_ROOT.parent / ".env").get("DATABASE_URL") or "").strip()
-    if _root_db_url:
-        os.environ["DATABASE_URL"] = _root_db_url
+# Keep development isolated from the repository-root environment, which may
+# contain a shared or production PostgreSQL URL.
+_configured_env = (
+    os.getenv("APP_ENV")
+    or os.getenv("NODE_ENV")
+    or (_backend_env.get("APP_ENV") or _backend_env.get("NODE_ENV") or "development")
+).strip().lower()
+if _configured_env not in {"development", "dev", "local", "test"}:
+    load_dotenv(BACKEND_ROOT.parent / ".env", override=False)
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +44,29 @@ def normalize_database_url(raw_url: str, sqlite_fallback_path: Path) -> tuple[st
     return url, url.startswith("postgresql")
 
 
+def resolve_database_url(
+    *,
+    environment: str,
+    backend_env_url: str,
+    process_env_url: str,
+    sqlite_fallback_path: Path,
+) -> tuple[str, bool]:
+    """Resolve the DB URL while preventing remote PostgreSQL in local mode."""
+    env = (environment or "development").strip().lower()
+    local_mode = env in {"development", "dev", "local", "test"}
+    candidate = (
+        (backend_env_url or process_env_url) if local_mode else (process_env_url or backend_env_url)
+    ).strip()
+
+    if local_mode and candidate.startswith(("postgres://", "postgresql://", "postgresql+")):
+        host = urlparse(candidate).hostname
+        if host not in {"localhost", "127.0.0.1", "::1"}:
+            logger.warning("Ignoring non-local PostgreSQL DATABASE_URL in %s mode; using SQLite.", env)
+            candidate = ""
+
+    return normalize_database_url(candidate, sqlite_fallback_path)
+
+
 class Settings:
     """Runtime settings for the FastAPI backend."""
 
@@ -51,7 +79,12 @@ class Settings:
         self.cors_origin_raw: str = (os.getenv("CORS_ORIGINS") or os.getenv("CORS_ORIGIN") or "*").strip()
         self.jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256").strip() or "HS256"
         self.jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
-        self.tenant_context_secret: str = os.getenv("TENANT_CONTEXT_SECRET", "").strip()
+        # Keep the legacy RLS secret name compatible with the security workstream's
+        # canonical HMAC name. The signing and SQL implementations remain unchanged.
+        self.tenant_context_secret: str = (
+            os.getenv("TENANT_CONTEXT_SECRET", "").strip()
+            or os.getenv("TENANT_CONTEXT_HMAC_SECRET", "").strip()
+        )
         if not self.jwt_secret:
             if self.env.lower() == "production":
                 raise RuntimeError("JWT_SECRET must be set in the environment.")
@@ -65,12 +98,15 @@ class Settings:
             logger.warning(
                 "JWT_SECRET not set in backend/.env; using development fallback secret."
             )
-        raw_db_url = os.getenv("DATABASE_URL", "").strip()
         sqlite_rel = os.getenv("SQLITE_FALLBACK_PATH", "./data/hrms_dashboards.sqlite")
         self.sqlite_fallback_path: Path = (BACKEND_ROOT / sqlite_rel).resolve()
-        self.sqlalchemy_database_url, self.is_postgres = normalize_database_url(
-            raw_db_url, self.sqlite_fallback_path
+        self.sqlalchemy_database_url, self.is_postgres = resolve_database_url(
+            environment=self.env,
+            backend_env_url=(_backend_env.get("DATABASE_URL") or "").strip(),
+            process_env_url=os.getenv("DATABASE_URL", "").strip(),
+            sqlite_fallback_path=self.sqlite_fallback_path,
         )
+        raw_db_url = self.sqlalchemy_database_url
         self.db_ssl: bool = os.getenv("DB_SSL", "false").lower() == "true" or bool(
             re.search(r"sslmode=(require|verify-full|verify-ca)", raw_db_url, re.IGNORECASE)
         )
@@ -88,7 +124,10 @@ class Settings:
         self.razorpay_key_id: str = os.getenv("RAZORPAY_KEY_ID", "").strip()
         self.razorpay_key_secret: str = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
         self.razorpay_webhook_secret: str = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
-        self.tenant_context_hmac_secret: str = os.getenv("TENANT_CONTEXT_HMAC_SECRET", "").strip()
+        self.tenant_context_hmac_secret: str = (
+            os.getenv("TENANT_CONTEXT_HMAC_SECRET", "").strip()
+            or self.tenant_context_secret
+        )
 
     @property
     def tenant_context_hmac_key(self) -> bytes | None:
@@ -112,9 +151,7 @@ class Settings:
     def database_target(self) -> str:
         """Return a sanitized database target string (never exposing credentials)."""
         if not self.is_postgres:
-            return f"sqlite:///{self.sqlite_fallback_path.name}"
-        from urllib.parse import urlparse
-
+            return self.sqlalchemy_database_url
         parsed = urlparse(self.sqlalchemy_database_url)
         host = parsed.hostname or "localhost"
         port = f":{parsed.port}" if parsed.port else ""

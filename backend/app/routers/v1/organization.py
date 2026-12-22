@@ -6,13 +6,20 @@ import json
 import secrets
 from typing import Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, authenticate, require_roles
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    authenticate,
+    require_roles,
+    require_verified_tenant_context,
+    resolve_platform_scope,
+)
 from app.models.core import Organization
 
 router = APIRouter(prefix="/organization", tags=["Organization & Branding"])
@@ -59,6 +66,19 @@ def _get_primary_org(db: Session) -> Organization:
     return org
 
 
+def _get_actor_org(db: Session, user: CurrentUser) -> Organization:
+    """Resolve organization writes from verified tenant context, never global first-row state."""
+    tenant_id = require_verified_tenant_context(db, user)
+    if not user.organization_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "A verified organization relationship is required.", {"code": "TENANT_CONTEXT_INVALID"})
+    org = db.get(Organization, user.organization_id)
+    if not org or org.tenant_id != tenant_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "The target organization is outside the authenticated tenant.", {"code": "TENANT_CONTEXT_INVALID"})
+    if (org.status or "").strip().casefold() != "active":
+        raise AppError(status.HTTP_403_FORBIDDEN, "Organization access is inactive.", {"code": "ORGANIZATION_INACTIVE"})
+    return org
+
+
 def _normalize_location(raw: dict[str, Any], idx: int = 0) -> dict[str, Any]:
     floors_raw = raw.get("floors") if isinstance(raw.get("floors"), list) else []
     floors = [
@@ -102,8 +122,19 @@ def _read_locations_from_cfg(cfg: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 @router.get("")
-def get_organization(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    org = _get_primary_org(db)
+def get_organization(
+    tenantId: str | None = Query(default=None),
+    organizationId: str | None = Query(default=None),
+    _user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    if (_user.role or "").strip().upper() == "SUPER_ADMIN":
+        _tenant_id, org_id = resolve_platform_scope(
+            db, _user, tenant_id=tenantId, organization_id=organizationId
+        )
+        org = db.get(Organization, org_id)
+    else:
+        org = _get_actor_org(db, _user)
     cfg = json.loads(org.config_json or "{}")
     return {
         "success": True,
@@ -128,7 +159,7 @@ def update_organization(
     _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    org = _get_primary_org(db)
+    org = _get_actor_org(db, _user)
 
     if payload.name is not None:
         org.name = payload.name.strip()
@@ -152,8 +183,19 @@ def update_organization(
 
 
 @router.get("/locations")
-def list_locations(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    org = _get_primary_org(db)
+def list_locations(
+    tenantId: str | None = Query(default=None),
+    organizationId: str | None = Query(default=None),
+    _user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    if (_user.role or "").strip().upper() == "SUPER_ADMIN":
+        _tenant_id, org_id = resolve_platform_scope(
+            db, _user, tenant_id=tenantId, organization_id=organizationId
+        )
+        org = db.get(Organization, org_id)
+    else:
+        org = _get_actor_org(db, _user)
     cfg = json.loads(org.config_json or "{}")
     locations = _read_locations_from_cfg(cfg)
     return {"success": True, "count": len(locations), "data": locations}
@@ -165,7 +207,7 @@ def create_location(
     _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    org = _get_primary_org(db)
+    org = _get_actor_org(db, _user)
     cfg = json.loads(org.config_json or "{}")
     locations = _read_locations_from_cfg(cfg)
     loc_id = f"LOC_{secrets.token_hex(4).upper()}"
@@ -201,7 +243,7 @@ def update_location(
     _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    org = _get_primary_org(db)
+    org = _get_actor_org(db, _user)
     cfg = json.loads(org.config_json or "{}")
     locations = _read_locations_from_cfg(cfg)
     idx = next((i for i, loc in enumerate(locations) if loc["id"] == location_id), -1)
@@ -239,7 +281,7 @@ def delete_location(
     _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    org = _get_primary_org(db)
+    org = _get_actor_org(db, _user)
     cfg = json.loads(org.config_json or "{}")
     locations = _read_locations_from_cfg(cfg)
     next_locs = [loc for loc in locations if loc["id"] != location_id]
@@ -258,7 +300,7 @@ def add_location_floor(
     _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    org = _get_primary_org(db)
+    org = _get_actor_org(db, _user)
     cfg = json.loads(org.config_json or "{}")
     locations = _read_locations_from_cfg(cfg)
     loc = next((item for item in locations if item["id"] == location_id), None)

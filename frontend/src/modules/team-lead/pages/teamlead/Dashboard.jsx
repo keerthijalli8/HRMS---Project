@@ -1001,7 +1001,7 @@ const TeamLeadDashboard = () => {
         activeTeamMembers.some(member =>
           normalize(member.name) ===
           normalize(birthday.name)
-        ) || true
+        )
       )
       .slice(0, 2);
   }, [backend, activeTeamMembers]);
@@ -1087,7 +1087,7 @@ const TeamLeadDashboard = () => {
           normalize(currentUser?.name) ||
         visibleNames.has(
           normalize(activity.user)
-        ) || true
+        )
       )
       .slice(0, 3);
   }, [

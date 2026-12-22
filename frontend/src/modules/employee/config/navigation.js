@@ -7,6 +7,9 @@ import {
   Clock,
   CalendarDays,
   CheckSquare,
+  FolderKanban,
+  Video,
+  ClipboardList,
   Repeat,
   Calendar,
   Target,
@@ -62,6 +65,27 @@ export const NAV_GROUPS = [
         badgeKey: 'tasks',
         description: 'Assigned sprint deliverables, progress & work logs',
         keywords: ['todo', 'to-do', 'work', 'projects', 'deadlines', 'pending', 'sprint', 'checklist']
+      },
+      {
+        to: '/employee/projects',
+        label: 'Projects',
+        icon: FolderKanban,
+        description: 'Assigned projects and progress',
+        keywords: ['projects', 'workstreams', 'progress', 'deliverables']
+      },
+      {
+        to: '/employee/meetings',
+        label: 'Meetings',
+        icon: Video,
+        description: 'Upcoming meetings and agendas',
+        keywords: ['meetings', 'calendar', 'agenda', 'sync']
+      },
+      {
+        to: '/employee/timesheets',
+        label: 'Timesheets',
+        icon: ClipboardList,
+        description: 'Submit and track weekly timesheets',
+        keywords: ['timesheet', 'hours', 'weekly', 'work log']
       },
       {
         to: '/employee/shifts',

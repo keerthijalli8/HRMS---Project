@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.config import settings
 from app.core.security import AppError, CurrentUser, authenticate, require_roles, today_ist
 from app.models.core import (
     CompanyLicense,
@@ -23,9 +24,42 @@ from app.models.core import (
     SubscriptionRequest,
     OrganizationSubscription,
     TenantRecord,
+    Employee,
+    AuditEvent,
 )
 
 router = APIRouter(prefix="/platform", tags=["Platform Plans, Licenses & Modules"])
+
+
+@router.get("/usage")
+def platform_usage(
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Return only metrics backed by existing records; unavailable telemetry stays empty."""
+    tenant_count = db.scalar(select(func.count()).select_from(TenantRecord)) or 0
+    employee_count = db.scalar(select(func.count()).select_from(Employee)) or 0
+    audit_count = db.scalar(select(func.count()).select_from(AuditEvent)) or 0
+    return {
+        "metrics": {
+            "tenants": tenant_count,
+            "employees": employee_count,
+            "auditEvents": audit_count,
+        },
+        "databases": [{
+            "id": "primary",
+            "name": settings.database_target,
+            "type": "PostgreSQL" if settings.is_postgres else "SQLite",
+            "status": "Connected",
+            "connections": None,
+            "maxConnections": None,
+            "queryTime": None,
+            "storage": None,
+        }],
+        "apis": [],
+        "jobs": [],
+        "incidents": [],
+    }
 
 
 class PlanUpsert(BaseModel):
@@ -247,7 +281,7 @@ def delete_plan(
 
 @router.get("/licenses")
 def list_licenses(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(select(CompanyLicense).order_by(CompanyLicense.created_at.desc())).all()
@@ -502,7 +536,7 @@ def delete_module(
 
 @router.get("/subscription-requests")
 def list_subscription_requests(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(select(SubscriptionRequest).order_by(SubscriptionRequest.submitted_at.desc())).all()

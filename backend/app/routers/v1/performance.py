@@ -174,12 +174,13 @@ def list_performance_reviews(
     db: Session = Depends(get_db),
 ):
     assert_permission(db, user, "Performance", "View Performance", allow_suspended_read=True)
-    stmt = select(PerformanceReview)
-    if user.role.upper() in LEADERSHIP_ROLES:
-        if employeeId:
-            stmt = stmt.where(PerformanceReview.employee_id == employeeId.strip())
-    else:
-        stmt = stmt.where(PerformanceReview.employee_id == user.employee_id)
+    accessible_ids = _performance_employee_ids(db, user)
+    stmt = select(PerformanceReview).where(PerformanceReview.employee_id.in_(accessible_ids))
+    if employeeId:
+        target_id = employeeId.strip()
+        if target_id not in accessible_ids:
+            raise AppError(status.HTTP_404_NOT_FOUND, "Employee is outside your authorized performance scope.")
+        stmt = stmt.where(PerformanceReview.employee_id == target_id)
     rows = db.scalars(stmt.order_by(PerformanceReview.created_at.desc())).all()
     items = [_serialize_perf(r) for r in rows]
     return {"count": len(items), "data": items}
@@ -335,6 +336,8 @@ def upsert_performance_review(
     db: Session = Depends(get_db),
 ):
     target_emp = (payload.employeeId or user.employee_id).strip()
+    if target_emp not in _performance_employee_ids(db, user):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee is outside your authorized performance scope.")
     if target_emp != user.employee_id:
         assert_permission(db, user, "Performance", "Create Review")
     else:
@@ -391,6 +394,8 @@ def update_performance_review(
     review = db.get(PerformanceReview, review_id)
     if not review:
         raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
+    if review.employee_id not in _performance_employee_ids(db, user):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
     if review.employee_id != user.employee_id:
         assert_permission(db, user, "Performance", "Edit Review")
     else:
@@ -420,6 +425,8 @@ def delete_performance_review(
 ):
     review = db.get(PerformanceReview, review_id)
     if not review:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
+    if review.employee_id not in _performance_employee_ids(db, user):
         raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
     if review.employee_id != user.employee_id and user.role.upper() not in LEADERSHIP_ROLES:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this review.")

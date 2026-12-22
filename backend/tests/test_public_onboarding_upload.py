@@ -201,7 +201,7 @@ def test_employee_document_binary_upload_and_file_stream(tmp_path):
     from sqlalchemy import create_engine as sa_create_engine
     from sqlalchemy.orm import Session, sessionmaker
     from app.core.security import CurrentUser, authenticate
-    from app.models.core import Employee, EmployeeDocument
+    from app.models.core import Employee, EmployeeDocument, Organization, TenantRecord
 
     db_file = tmp_path / "emp_docs_test.sqlite"
     eng = sa_create_engine(
@@ -209,13 +209,15 @@ def test_employee_document_binary_upload_and_file_stream(tmp_path):
         connect_args={"check_same_thread": False},
         execution_options={"schema_translate_map": {"operations": None, "core": None}},
     )
-    tables = [Employee.__table__, EmployeeDocument.__table__]
+    tables = [TenantRecord.__table__, Organization.__table__, Employee.__table__, EmployeeDocument.__table__]
     with eng.begin() as conn:
         Employee.__table__.metadata.create_all(bind=conn, tables=tables)
     TestingSession = sessionmaker(bind=eng, autoflush=False, autocommit=False)
 
     seed: Session = TestingSession()
     try:
+        seed.add(TenantRecord(id="TEN-1", name="Test Tenant", status="Active"))
+        seed.add(Organization(id="ORG-1", name="Test Organization", tagline="Test", tenant_id="TEN-1", status="Active"))
         seed.add(
             Employee(
                 id="EMP-1189",
@@ -224,6 +226,7 @@ def test_employee_document_binary_upload_and_file_stream(tmp_path):
                 department="Engineering",
                 designation="Software Engineer",
                 role="EMPLOYEE",
+                organization_id="ORG-1",
             )
         )
         seed.commit()

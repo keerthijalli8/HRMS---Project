@@ -362,18 +362,17 @@ export default function UsageAnalytics() {
   const [tab, setTab] = useState(validTabs.includes(requestedTab) ? requestedTab : "overview");
   const backend = hasBackendSession();
   const [services, setServices] = useState(() => (backend ? [] : INITIAL_SERVICES));
-  const [apis] = useState(() => (backend ? [] : INITIAL_APIS));
-  const [databases] = useState(() => (backend ? [] : INITIAL_DATABASES));
-  const [jobs] = useState(() => (backend ? [] : INITIAL_JOBS));
+  const [apis, setApis] = useState(() => (backend ? [] : INITIAL_APIS));
+  const [databases, setDatabases] = useState(() => (backend ? [] : INITIAL_DATABASES));
+  const [jobs, setJobs] = useState(() => (backend ? [] : INITIAL_JOBS));
   const [incidents, setIncidents] = useState(() => (backend ? [] : INITIAL_INCIDENTS));
 
   useEffect(() => {
     if (!hasBackendSession()) return undefined;
     let active = true;
     const t0 = performance.now();
-    apiClient
-      .get("/v1/health")
-      .then((res) => {
+    Promise.all([apiClient.get("/v1/health"), apiClient.get("/v1/platform/usage")])
+      .then(([health, usage]) => {
         if (!active) return;
         const latency = Math.max(1, Math.round(performance.now() - t0));
         setServices([
@@ -381,12 +380,16 @@ export default function UsageAnalytics() {
             id: 1,
             name: "Backend API",
             detail: "FastAPI + PostgreSQL Service",
-            status: res?.status === "ok" ? "Operational" : "Degraded",
-            uptime: 100,
+            status: health?.status === "ok" ? "Operational" : "Degraded",
+            uptime: null,
             latency,
             icon: Server,
           },
         ]);
+        setDatabases(Array.isArray(usage?.databases) ? usage.databases : []);
+        setApis(Array.isArray(usage?.apis) ? usage.apis : []);
+        setJobs(Array.isArray(usage?.jobs) ? usage.jobs : []);
+        setIncidents(Array.isArray(usage?.incidents) ? usage.incidents : []);
       })
       .catch(() => {});
     return () => { active = false; };

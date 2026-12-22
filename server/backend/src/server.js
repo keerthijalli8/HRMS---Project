@@ -4,11 +4,13 @@ import cors from 'cors';
 import https from 'node:https';
 import path from 'node:path';
 import fs from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import config from './config/index.js';
 import { getDb, closeDb } from './db/connection.js';
 import { getServerTime } from './utils/serverTime.js';
+import { runMigrations } from './db/migrations.js';
+import { seedDatabase } from './db/seed.js';
 
 // Routes
 import authRoutes from './routes/authRoutes.js';
@@ -19,6 +21,11 @@ import photoRoutes from './routes/photoRoutes.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../../');
+
+// Make the database ready before the app can receive its first request. This
+// also keeps isolated security tests deterministic on a fresh SQLite file.
+await runMigrations();
+await seedDatabase();
 
 const app = express();
 
@@ -126,6 +133,18 @@ async function startPythonFaceEngine() {
   }
 
   const pythonBin = process.env.PYTHON_BIN || 'python';
+  const dependencyCheck = spawnSync(
+    pythonBin,
+    ['-c', "from pathlib import Path; import sys; sys.path.insert(0, str(Path('python_service').resolve())); from face_service import preflight_dependencies; preflight_dependencies()"],
+    { cwd: rootDir, encoding: 'utf8' }
+  );
+  if (dependencyCheck.status !== 0) {
+    const details = (dependencyCheck.stderr || dependencyCheck.error?.message || '').trim();
+    console.error(
+      `❌ Python Face Engine dependencies are unavailable. Install server/python_service/requirements.txt.${details ? ` ${details}` : ''}`
+    );
+    return;
+  }
   pythonProc = spawn(pythonBin, [scriptPath], {
     cwd: rootDir,
     stdio: 'inherit',

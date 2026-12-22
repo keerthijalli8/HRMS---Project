@@ -15,8 +15,10 @@ from app.core.database import get_db
 from app.core.security import (
     AppError,
     CurrentUser,
+    record_platform_access,
     require_roles,
-    require_tenant_context,
+    require_verified_tenant_context,
+    resolve_platform_scope,
 )
 from app.models.core import ApprovalWorkflow, OrgIntegration
 
@@ -44,14 +46,24 @@ class IntegrationUpsert(BaseModel):
 
 class WorkflowUpsert(BaseModel):
     id: str | None = None
-    tenantId: str = "org-001"
+    tenantId: str | None = None
     kind: str = "workflows"
     name: str = ""
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
-def _workflow_tenant_id(user: CurrentUser, _requested_tenant_id: str | None = None) -> str:
-    return require_tenant_context(user).tenant_id
+def _resolve_workflow_scope(
+    user: CurrentUser,
+    db: Session,
+    tenant_id: str | None,
+    organization_id: str | None = None,
+) -> tuple[str, str | None]:
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        resolved, org_id = resolve_platform_scope(
+            db, user, tenant_id=tenant_id, organization_id=organization_id
+        )
+        return resolved, org_id
+    return require_verified_tenant_context(db, user), user.organization_id
 
 
 def _serialize_integration(row: OrgIntegration) -> dict[str, Any]:
@@ -131,11 +143,12 @@ def delete_integration(
 
 @router.get("/workflows")
 def list_workflows(
-    tenantId: str = Query(default="org-001"),
-    user: CurrentUser = Depends(require_roles("ADMIN", "HR", "HR_ADMIN")),
+    tenantId: str | None = Query(default=None),
+    organizationId: str | None = Query(default=None),
+    user: CurrentUser = Depends(require_roles("ADMIN", "HR", "HR_ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ):
-    tenant_id = _workflow_tenant_id(user, tenantId)
+    tenant_id, organization_id = _resolve_workflow_scope(user, db, tenantId, organizationId)
     rows = db.scalars(
         select(ApprovalWorkflow).where(ApprovalWorkflow.tenant_id == tenant_id)
     ).all()
@@ -150,16 +163,22 @@ def list_workflows(
         data = json.loads(r.payload_json or "{}")
         data["id"] = r.id
         grouped[bucket].append(data)
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        record_platform_access(
+            db, user, action="PLATFORM_WORKFLOW_READ", module="Workflow Management",
+            tenant_id=tenant_id, organization_id=organization_id or "unknown",
+        )
+        db.commit()
     return {"success": True, "data": grouped}
 
 
 @router.post("/workflows", status_code=status.HTTP_201_CREATED)
 def save_workflow_record(
     payload: WorkflowUpsert,
-    user: CurrentUser = Depends(require_roles("ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ):
-    tenant_id = _workflow_tenant_id(user, payload.tenantId)
+    tenant_id, organization_id = _resolve_workflow_scope(user, db, payload.tenantId)
     kind = payload.kind if payload.kind in {"workflows", "approvers", "escalations", "history"} else "workflows"
     rec_id = (payload.id or payload.payload.get("id") or f"WF_{secrets.token_hex(4)}").strip()
     body = {**payload.payload, "id": rec_id}
@@ -181,19 +200,33 @@ def save_workflow_record(
         row.name = payload.name or str(body.get("name") or row.name)
         row.payload_json = json.dumps(body)
     db.commit()
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        record_platform_access(
+            db, user, action="PLATFORM_WORKFLOW_WRITE", module="Workflow Management",
+            tenant_id=tenant_id, organization_id=organization_id or "unknown", write=True,
+        )
+        db.commit()
     return {"success": True, "id": row.id, "data": body}
 
 
 @router.delete("/workflows/{record_id}")
 def delete_workflow_record(
     record_id: str,
-    user: CurrentUser = Depends(require_roles("ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
+    tenantId: str | None = Query(default=None),
+    organizationId: str | None = Query(default=None),
 ):
-    tenant_id = _workflow_tenant_id(user)
+    tenant_id, organization_id = _resolve_workflow_scope(user, db, tenantId, organizationId)
     row = db.get(ApprovalWorkflow, record_id)
     if not row or (tenant_id is not None and row.tenant_id != tenant_id):
         raise AppError(status.HTTP_404_NOT_FOUND, "Workflow configuration not found.")
     db.delete(row)
     db.commit()
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        record_platform_access(
+            db, user, action="PLATFORM_WORKFLOW_WRITE", module="Workflow Management",
+            tenant_id=tenant_id, organization_id=organization_id or "unknown", write=True,
+        )
+        db.commit()
     return {"success": True, "id": record_id}

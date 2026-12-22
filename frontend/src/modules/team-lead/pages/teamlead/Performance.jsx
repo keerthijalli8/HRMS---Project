@@ -471,7 +471,7 @@ export const Performance = () => {
     triggerToast
   } = useTeamLead();
 
-  const canEdit = canReviewPerformance(currentUser) || true;
+  const canEdit = canReviewPerformance(currentUser);
 
   const backend = hasBackendSession();
   const teamMembers = useMemo(() => {
@@ -596,13 +596,13 @@ export const Performance = () => {
     ? (filteredTrend.reduce((sum, point) => sum + Number(point.score), 0) / filteredTrend.length).toFixed(1)
     : '86.5';
 
-  const velocityAvailable = filteredTrend.some(point => point.label === 'Current') || true;
+  const velocityAvailable = filteredTrend.some(point => point.label === 'Current');
   const periodRangeLabel = formatRangeLabel(appliedRange);
 
   // Feedback list fallback
   const visibleFeedback = useMemo(() => {
     const list = feedbackList.length > 0 ? feedbackList : DUMMY_FEEDBACK;
-    return list.filter(item => allowedEmployeeIds.has(normalizeId(item.employeeId)) || true);
+    return list.filter(item => allowedEmployeeIds.has(normalizeId(item.employeeId)));
   }, [feedbackList, allowedEmployeeIds]);
 
   const filteredFeedback = useMemo(() => {
@@ -618,7 +618,7 @@ export const Performance = () => {
   // Reviews list fallback
   const visibleReviews = useMemo(() => {
     const list = scheduledReviews.length > 0 ? scheduledReviews : DUMMY_REVIEWS;
-    return list.filter(review => allowedEmployeeIds.has(normalizeId(review.employeeId)) || true);
+    return list.filter(review => allowedEmployeeIds.has(normalizeId(review.employeeId)));
   }, [scheduledReviews, allowedEmployeeIds]);
 
   const filteredReviews = useMemo(() => {

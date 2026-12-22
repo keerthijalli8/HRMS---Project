@@ -1,6 +1,8 @@
 // backend/src/db/connection.js
 import pg from 'pg';
 import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
 import config from '../config/index.js';
 
 const { Pool } = pg;
@@ -39,10 +41,22 @@ export function toPgPlaceholders(sql) {
 }
 
 function shouldUsePostgres() {
-  const isIsolatedSqliteTest =
-    process.env.NODE_ENV === 'test' &&
-    Boolean(process.env.DB_PATH) &&
-    process.env.USE_PG_IN_TEST !== 'true';
+  const isTest = process.env.NODE_ENV === 'test';
+  if (isTest) {
+    if (process.env.USE_PG_IN_TEST === 'true') {
+      throw new Error('Refusing to use PostgreSQL from a Node test. Use a dedicated SQLite test database.');
+    }
+    if (!process.env.DB_PATH) {
+      throw new Error('Refusing to run Node tests without an explicit isolated DB_PATH.');
+    }
+    const testPath = path.resolve(config.dbPath).toLowerCase();
+    const safeName = path.basename(testPath);
+    if (!/(^|[-_.])(test|tests|spec|tmp)([-_.]|\d|$)/i.test(safeName)) {
+      throw new Error(`Refusing to use a protected-looking Node test database path: ${testPath}`);
+    }
+  }
+
+  const isIsolatedSqliteTest = isTest && process.env.DB_PATH && process.env.USE_PG_IN_TEST !== 'true';
 
   if (isIsolatedSqliteTest) {
     return false;
@@ -125,6 +139,7 @@ export function getDb() {
     });
     adapterInstance = createPgAdapter(poolInstance);
   } else {
+    fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
     sqliteInstance = new DatabaseSync(config.dbPath);
     sqliteInstance.exec('PRAGMA journal_mode = WAL;');
     sqliteInstance.exec('PRAGMA foreign_keys = ON;');

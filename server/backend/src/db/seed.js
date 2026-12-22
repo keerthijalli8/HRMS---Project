@@ -68,11 +68,11 @@ export async function seedDatabase() {
       id: 'EMP-1187',
       userId: 'usr-1',
       name: 'Lokesh Kumar Duba',
-      email: 'lokeshkumarduba123@gmail.com',
+      email: 'aarav.mehta@company.in',
       department: 'Engineering',
       designation: 'Frontend Developer',
       role: 'EMPLOYEE',
-      password: 'Duba@2003'
+      password: 'Employee@123'
     },
     {
       id: 'MGR-1042',

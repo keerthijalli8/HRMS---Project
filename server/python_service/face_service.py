@@ -12,12 +12,13 @@ Uses:
 import os
 import json
 import base64
+import importlib
 import threading
 import traceback
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-import cv2
-import numpy as np
-import onnxruntime as ort
+cv2 = None
+np = None
+ort = None
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(BASE_DIR, 'models')
@@ -26,26 +27,55 @@ SFACE_PATH = os.path.join(MODELS_DIR, 'face_recognition_sface_2021dec.onnx')
 MINIFAS_V2_PATH = os.path.join(MODELS_DIR, 'MiniFASNetV2.onnx')
 MINIFAS_V1SE_PATH = os.path.join(MODELS_DIR, 'MiniFASNetV1SE.onnx')
 
-for p in (YUNET_PATH, SFACE_PATH, MINIFAS_V2_PATH, MINIFAS_V1SE_PATH):
-    if not os.path.exists(p):
-        raise FileNotFoundError(f"Missing required ONNX model: {p}")
-
 _detect_lock = threading.Lock()
 _onnx_lock = threading.Lock()
-_detector = cv2.FaceDetectorYN.create(
-    YUNET_PATH,
-    '',
-    (320, 320),
-    score_threshold=0.55,
-    nms_threshold=0.30,
-    top_k=5000
-)
-_recognizer = cv2.FaceRecognizerSF.create(SFACE_PATH, '')
-
-_fas_v2_sess = ort.InferenceSession(MINIFAS_V2_PATH, providers=['CPUExecutionProvider'])
-_fas_v1se_sess = ort.InferenceSession(MINIFAS_V1SE_PATH, providers=['CPUExecutionProvider'])
+_detector = None
+_recognizer = None
+_fas_v2_sess = None
+_fas_v1se_sess = None
 
 MINIFAS_REAL_THRESHOLD = float(os.environ.get('ANTISPOOF_THRESHOLD', '0.72'))
+
+
+def preflight_dependencies():
+    """Validate imports without loading models or starting the HTTP service."""
+    required = (
+        ('cv2', 'opencv-python'),
+        ('numpy', 'numpy'),
+        ('onnxruntime', 'onnxruntime'),
+    )
+    missing = []
+    loaded = {}
+    for module_name, package_name in required:
+        try:
+            loaded[module_name] = importlib.import_module(module_name)
+        except (ImportError, ModuleNotFoundError):
+            missing.append(package_name)
+    if missing:
+        raise RuntimeError(
+            'Missing Python face-service dependencies: '
+            + ', '.join(missing)
+            + '. Install server/python_service/requirements.txt with the selected interpreter.'
+        )
+    return loaded
+
+
+def initialize_runtime():
+    """Load dependencies and models only after a successful preflight."""
+    global cv2, np, ort, _detector, _recognizer, _fas_v2_sess, _fas_v1se_sess
+    loaded = preflight_dependencies()
+    cv2 = loaded['cv2']
+    np = loaded['numpy']
+    ort = loaded['onnxruntime']
+    for model_path in (YUNET_PATH, SFACE_PATH, MINIFAS_V2_PATH, MINIFAS_V1SE_PATH):
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f'Missing required ONNX model: {model_path}')
+    _detector = cv2.FaceDetectorYN.create(
+        YUNET_PATH, '', (320, 320), score_threshold=0.55, nms_threshold=0.30, top_k=5000
+    )
+    _recognizer = cv2.FaceRecognizerSF.create(SFACE_PATH, '')
+    _fas_v2_sess = ort.InferenceSession(MINIFAS_V2_PATH, providers=['CPUExecutionProvider'])
+    _fas_v1se_sess = ort.InferenceSession(MINIFAS_V1SE_PATH, providers=['CPUExecutionProvider'])
 
 
 def decode_base64_image(base64_str):
@@ -591,6 +621,7 @@ class FaceServiceHandler(BaseHTTPRequestHandler):
 
 
 def run_server(port=5001):
+    initialize_runtime()
     server = ThreadingHTTPServer(('127.0.0.1', port), FaceServiceHandler)
     print("\n=======================================================")
     print(f"🐍 Silent-Face Anti-Spoof + YuNet + SFace Engine running on http://127.0.0.1:{port}")
@@ -604,4 +635,8 @@ def run_server(port=5001):
 
 
 if __name__ == '__main__':
-    run_server(5001)
+    if '--check-dependencies' in os.sys.argv:
+        preflight_dependencies()
+        print('Python face-service dependencies are available.')
+    else:
+        run_server(5001)

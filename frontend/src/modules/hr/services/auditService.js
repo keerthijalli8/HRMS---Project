@@ -502,7 +502,7 @@ export function logEvent({
     saveAuditEvents(events);
 
     if (hasBackendSession()) {
-      apiClient
+      const auditRequest = apiClient
         .post("/v1/audit-logs", {
           category: newEvent.category,
           action: newEvent.action,
@@ -511,8 +511,10 @@ export function logEvent({
           entityId: newEvent.target?.id || undefined,
           summary: newEvent.description,
           details: newEvent.metadata || {},
-        })
-        .catch(() => {});
+        });
+      if (auditRequest && typeof auditRequest.catch === "function") {
+        auditRequest.catch(() => {});
+      }
     }
 
     return newEvent;

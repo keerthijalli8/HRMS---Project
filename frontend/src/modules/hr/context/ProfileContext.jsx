@@ -64,10 +64,12 @@ export const ProfileProvider = ({ children }) => {
       ...(authUser || {}),
       ...localOverrides,
       employeeId: empId,
-      companyId: (!authUser?.companyId || authUser.companyId === "COMP-X" || authUser.companyId === "COMP-Y")
-        ? COMPANY_CONFIG.id
-        : authUser.companyId,
-      companyName: COMPANY_CONFIG.name,
+      // Keep the authenticated tenant/company identity authoritative. The
+      // mock company is only a safe offline/demo fallback when no session
+      // identity is available; it must never replace database-backed tenant
+      // information returned by /auth/me.
+      companyId: authUser?.companyId || authUser?.company_id || COMPANY_CONFIG.id,
+      companyName: authUser?.companyName || authUser?.company_name || COMPANY_CONFIG.name,
       dept: localOverrides.dept || authUser?.department || authUser?.dept || DEFAULT_USER_PROFILE.dept,
       role: localOverrides.role || authUser?.designation || authUser?.role || DEFAULT_USER_PROFILE.role,
       systemRole: resolveHrSystemRole(authUser),

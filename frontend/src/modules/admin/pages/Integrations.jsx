@@ -65,6 +65,28 @@ export default function Integrations() {
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    if (!backend) return undefined;
+    let mounted = true;
+    apiClient.get("/state/").then((res) => {
+      if (!mounted) return;
+      const state = res?.data || {};
+      try {
+        const storedWebhooks = JSON.parse(state.hrms_emp_integration_webhooks || "[]");
+        const storedLogs = JSON.parse(state.hrms_emp_integration_logs || "[]");
+        if (Array.isArray(storedWebhooks)) setWebhooks(storedWebhooks);
+        if (Array.isArray(storedLogs)) setLogs(storedLogs);
+      } catch { /* Optional state is ignored if malformed. */ }
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, [backend]);
+
+  const persistIntegrationState = (key, value) => {
+    if (backend) apiClient.put(`/state/${key}`, { value }).catch(() => {
+      showNotice("Integration state could not be persisted by the backend.");
+    });
+  };
+
   const filtered = useMemo(() => integrations.filter((item) => {
     const matchesQuery = `${item.name} ${item.provider} ${item.category}`.toLowerCase().includes(query.toLowerCase());
     return matchesQuery && (category === "All categories" || item.category === category) && (status === "All statuses" || item.connectionStatus === status);
@@ -97,7 +119,10 @@ const persistMetadata = async (next, message = "Integration metadata saved.", ch
   };
   const testConnection = (item) => {
     const log = { id: `log-${Date.now()}`, integration: item.name, operation: "Connection test", date: new Date().toLocaleString(), status: "Not verified", duration: "—", error: "No secure backend connector is configured for this provider. The integration remains disconnected." };
-    const nextLogs = [log, ...logs]; setLogs(nextLogs); localStorage.setItem("hrms-integration-logs", JSON.stringify(nextLogs)); showNotice("Connection was not marked as connected. Configure a secure backend connector to run a real provider test.");
+    const nextLogs = [log, ...logs]; setLogs(nextLogs);
+    if (backend) persistIntegrationState("hrms_emp_integration_logs", nextLogs);
+    else localStorage.setItem("hrms-integration-logs", JSON.stringify(nextLogs));
+    showNotice("Connection was not marked as connected. Configure a secure backend connector to run a real provider test.");
   };
   const removeIntegration = async (item) => {
   if (
@@ -117,7 +142,7 @@ const persistMetadata = async (next, message = "Integration metadata saved.", ch
   }
   showNotice("Integration metadata deleted from PostgreSQL.");
 };
-  const saveWebhook = (draft) => { const next = webhooks.some((item) => item.id === draft.id) ? webhooks.map((item) => item.id === draft.id ? draft : item) : [...webhooks, draft]; setWebhooks(next); localStorage.setItem("hrms-integration-webhooks", JSON.stringify(next)); setModal(""); showNotice("Webhook metadata saved. Delivery remains inactive until a secure backend endpoint is configured."); };
+  const saveWebhook = (draft) => { const next = webhooks.some((item) => item.id === draft.id) ? webhooks.map((item) => item.id === draft.id ? draft : item) : [...webhooks, draft]; setWebhooks(next); if (backend) persistIntegrationState("hrms_emp_integration_webhooks", next); else localStorage.setItem("hrms-integration-webhooks", JSON.stringify(next)); setModal(""); showNotice("Webhook metadata saved through the authenticated state API. Delivery remains inactive until a secure backend endpoint is configured."); };
 
   return <div className="module-page integrations-page"><header className="module-page-header"><div><p>Manage approved providers, secure connection metadata, synchronization and delivery monitoring.</p></div></header>{notice && <div className="module-notice"><Check size={16} />{notice}</div>}<section className="integration-metrics">{[["Total integrations", counts.total, Link2, "total"], ["Connected integrations", counts.connected, Check, "connected"], ["Disconnected integrations", counts.disconnected, X, "disconnected"], ["Pending integrations", counts.pending, Clock3, "pending"], ["Failed integrations", counts.failed, AlertTriangle, "failed"]].map(([label, value, Icon, key]) => <button type="button" className="module-metric-card integration-metric" key={key} onClick={() => setStatus(key === "total" ? "All statuses" : key === "connected" ? "Connected" : key === "disconnected" ? "Disconnected" : key === "pending" ? "Pending Authorization" : "Connection Failed")}><div className="module-metric-heading"><span>{label}</span><span className="module-metric-icon"><Icon size={17} /></span></div><strong>{value}</strong><small><ChevronRight size={12} />Filter integrations</small></button>)}</section><nav className="integration-tabs"><button className={tab === "integrations" ? "active" : ""} onClick={() => setTab("integrations")}><Link2 size={15} />Integrations</button><button className={tab === "webhooks" ? "active" : ""} onClick={() => setTab("webhooks")}><Webhook size={15} />Webhooks</button><button className={tab === "logs" ? "active" : ""} onClick={() => setTab("logs")}><Activity size={15} />Integration logs</button></nav>{tab === "integrations" && <><section className="module-card integration-toolbar"><select value={category} onChange={(event) => setCategory(event.target.value)}><option>All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select><select value={status} onChange={(event) => setStatus(event.target.value)}><option>All statuses</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select><button className="module-button" onClick={() => { setEditing(newDraft()); setModal("integration"); }}><Plus size={15} />Add integration</button></section><section className="module-card module-table-wrap"><table className="module-table integrations-table"><thead><tr><th>Integration</th><th>Category / Provider</th><th>Connection</th><th>Last sync / Sync status</th><th>Approval</th><th>Actions</th></tr></thead><tbody>{filtered.map((item) => <tr key={item.id}><td><strong>{item.name}</strong><small>{item.description}</small></td><td>{item.category}<small>{item.provider}</small></td><td><span className={`module-status ${item.connectionStatus === "Connected" ? "success" : item.connectionStatus === "Connection Failed" ? "danger" : "warning"}`}>{item.connectionStatus}</span></td><td>{item.lastSync || "Not synced"}<small>{item.syncStatus}</small></td><td><span className="module-status">{item.approvalStatus}</span></td><td><div className="integration-actions"><button className="module-button secondary" onClick={() => openEdit(item)}>Edit</button><button className="module-button secondary" onClick={() => testConnection(item)}><RefreshCw size={13} />Test</button><button className="module-icon-button danger" title="Delete metadata" onClick={() => removeIntegration(item)}><Trash2 size={15} /></button></div></td></tr>)}</tbody></table>{!filtered.length && <div className="module-empty"><AlertTriangle size={18} />No integrations match these filters.</div>}</section></>}{tab === "webhooks" && <WebhookPanel webhooks={webhooks} onAdd={() => { setEditing(newWebhook()); setModal("webhook"); }} onEdit={(item) => { setEditing(item); setModal("webhook"); }} />}{tab === "logs" && <LogsPanel logs={logs} />}{modal === "integration" && <IntegrationModal draft={editing} onClose={() => { setModal(""); setEditing(null); }} onSave={saveIntegration} />}{modal === "webhook" && <WebhookModal draft={editing} onClose={() => { setModal(""); setEditing(null); }} onSave={saveWebhook} />}</div>;
 }

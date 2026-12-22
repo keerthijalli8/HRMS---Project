@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, LEADERSHIP_ROLES, authenticate, is_valid_iso_date, require_hr, require_leadership, today_ist
+from app.core.security import AppError, CurrentUser, HR_ROLES, LEADERSHIP_ROLES, authenticate, get_leave_accessible_employee_ids, is_valid_iso_date, require_hr, require_leadership, today_ist
 from app.models.core import Employee, Organization, Shift, ShiftAssignment, ShiftSwapRequest
 
 router = APIRouter(prefix="/shifts", tags=["Shifts"])
@@ -330,12 +330,15 @@ def list_shift_assignments(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    stmt = select(ShiftAssignment, Shift).join(Shift, ShiftAssignment.shift_id == Shift.id)
-    if user.role.upper() in HR_ROLES:
-        if employeeId:
-            stmt = stmt.where(ShiftAssignment.employee_id == employeeId.strip())
-    else:
-        stmt = stmt.where(ShiftAssignment.employee_id == user.employee_id)
+    accessible_ids = set(get_leave_accessible_employee_ids(db, user) or [])
+    stmt = select(ShiftAssignment, Shift).join(Shift, ShiftAssignment.shift_id == Shift.id).where(
+        ShiftAssignment.employee_id.in_(accessible_ids)
+    )
+    if employeeId:
+        target_id = employeeId.strip()
+        if target_id not in accessible_ids:
+            raise AppError(status.HTTP_404_NOT_FOUND, "Employee is outside the authorized shift scope.")
+        stmt = stmt.where(ShiftAssignment.employee_id == target_id)
 
     rows = db.execute(stmt.order_by(ShiftAssignment.effective_date.desc())).all()
     meta_map = _read_shift_meta(db)
@@ -363,6 +366,9 @@ def assign_shift(
     shift = db.get(Shift, payload.shiftId)
     if not shift:
         raise AppError(status.HTTP_404_NOT_FOUND, "Shift not found.")
+    accessible_ids = set(get_leave_accessible_employee_ids(db, user) or [])
+    if payload.employeeId.strip() not in accessible_ids:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee is outside the authorized shift scope.")
     effective = payload.effectiveDate or today_ist()
     if not is_valid_iso_date(effective):
         raise AppError(status.HTTP_400_BAD_REQUEST, "effectiveDate must be YYYY-MM-DD.")

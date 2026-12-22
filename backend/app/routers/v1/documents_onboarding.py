@@ -16,7 +16,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, authenticate, require_hr
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    HR_ROLES,
+    authenticate,
+    get_leave_accessible_employee_ids,
+    require_hr,
+)
 from app.models.core import (
     DashboardState,
     Employee,
@@ -27,6 +34,18 @@ from app.models.core import (
 )
 
 router = APIRouter(tags=["Documents & Onboarding"])
+
+
+def _document_scope(db: Session, user: CurrentUser) -> set[str]:
+    """Return employee ids visible to this user after tenant verification."""
+    return set(get_leave_accessible_employee_ids(db, user) or [])
+
+
+def _require_document_employee(db: Session, user: CurrentUser, employee_id: str) -> Employee:
+    employee = db.get(Employee, employee_id)
+    if not employee or employee.id not in _document_scope(db, user):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Employee or document target not found.")
+    return employee
 
 
 class DocumentCreate(BaseModel):
@@ -267,12 +286,13 @@ def list_documents(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    stmt = select(EmployeeDocument)
-    if user.role.upper() in HR_ROLES:
-        if employeeId:
-            stmt = stmt.where(EmployeeDocument.employee_id == employeeId.strip())
-    else:
-        stmt = stmt.where(EmployeeDocument.employee_id == user.employee_id)
+    accessible_ids = _document_scope(db, user)
+    stmt = select(EmployeeDocument).where(EmployeeDocument.employee_id.in_(accessible_ids))
+    if employeeId:
+        target_id = employeeId.strip()
+        if target_id not in accessible_ids:
+            raise AppError(status.HTTP_404_NOT_FOUND, "Employee or document target not found.")
+        stmt = stmt.where(EmployeeDocument.employee_id == target_id)
     rows = db.scalars(stmt.order_by(EmployeeDocument.created_at.desc())).all()
     items = [_serialize_doc(d) for d in rows]
     return {"count": len(items), "data": items}
@@ -285,9 +305,7 @@ def upload_document(
     db: Session = Depends(get_db),
 ):
     target_emp = (payload.employeeId or user.employee_id).strip()
-    if target_emp != user.employee_id and user.role.upper() not in HR_ROLES:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to upload document for another employee.")
-    emp = db.get(Employee, target_emp)
+    emp = _require_document_employee(db, user, target_emp)
     doc = EmployeeDocument(
         id=f"DOC_{secrets.token_hex(4)}",
         employee_id=target_emp,
@@ -316,8 +334,8 @@ def get_document_file(
     doc = db.get(EmployeeDocument, doc_id)
     if not doc:
         raise AppError(status.HTTP_404_NOT_FOUND, "Document not found.")
-    if doc.employee_id != user.employee_id and user.role.upper() not in HR_ROLES:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to view this document.")
+    if doc.employee_id not in _document_scope(db, user):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Document not found.")
 
     meta = _parse_json_obj(doc.meta_json, {})
     raw_data = meta.get("pdfDataUrl") or meta.get("fileDataUrl") or meta.get("fileDataBase64")
@@ -353,11 +371,13 @@ def get_document_file(
 def verify_document(
     doc_id: str,
     payload: DocumentVerify,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
     doc = db.get(EmployeeDocument, doc_id)
     if not doc:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Document not found.")
+    if doc.employee_id not in _document_scope(db, user):
         raise AppError(status.HTTP_404_NOT_FOUND, "Document not found.")
     doc.status = payload.status.strip()
     if payload.reason:
@@ -377,8 +397,8 @@ def delete_document(
     doc = db.get(EmployeeDocument, doc_id)
     if not doc:
         raise AppError(status.HTTP_404_NOT_FOUND, "Document not found.")
-    if doc.employee_id != user.employee_id and user.role.upper() not in HR_ROLES:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this document.")
+    if doc.employee_id not in _document_scope(db, user):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Document not found.")
     if doc.status == "Verified" and user.role.upper() not in HR_ROLES:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Verified documents cannot be deleted.")
     db.delete(doc)

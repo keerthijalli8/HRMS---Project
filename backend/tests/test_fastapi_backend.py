@@ -23,7 +23,7 @@ os.environ["DATABASE_URL"] = ""
 os.environ["SQLITE_FALLBACK_PATH"] = "./data/pytest_hrms.sqlite"
 os.environ["NODE_ENV"] = "test"
 
-from app.core.config import normalize_database_url, settings  # noqa: E402
+from app.core.config import normalize_database_url, resolve_database_url, settings  # noqa: E402
 from app.core.database import Base, engine as default_engine, get_db, init_db  # noqa: E402
 from app.core.security import CurrentUser  # noqa: E402
 from app.db.seed import seed_database  # noqa: E402
@@ -105,6 +105,26 @@ def test_postgres_url_normalization():
     )
     assert is_pg is True
     assert url == "postgresql+psycopg://postgres:secret@localhost:5433/hrms_db"
+
+
+def test_development_database_rejects_remote_postgres_and_accepts_local_postgres():
+    remote_url, remote_is_pg = resolve_database_url(
+        environment="development",
+        backend_env_url="",
+        process_env_url="postgresql://user:secret@100.102.159.106:5433/hrms_db",
+        sqlite_fallback_path=TEST_DB_PATH,
+    )
+    assert remote_is_pg is False
+    assert remote_url.startswith("sqlite:///")
+
+    local_url, local_is_pg = resolve_database_url(
+        environment="development",
+        backend_env_url="",
+        process_env_url="postgresql://user:secret@127.0.0.1:5432/hrms_db",
+        sqlite_fallback_path=TEST_DB_PATH,
+    )
+    assert local_is_pg is True
+    assert local_url == "postgresql+psycopg://user:secret@127.0.0.1:5432/hrms_db"
 
 
 def test_super_admin_can_generate_one_license_for_tenant(client: TestClient):
@@ -223,12 +243,22 @@ def test_v1_and_compat_hrms_flow(client: TestClient):
     assert login_res.json()["accessToken"]
     sa_token = login_res.json()["accessToken"]
 
+    admin_login = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "admin@company.in", "password": "Admin@123"},
+    )
+    assert admin_login.status_code == 200
+    admin_token = admin_login.json()["accessToken"]
+
     # Verify /api/v1/auth/me and /api/v1/organization seeded row
     me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {hr_token}"})
     assert me.status_code == 200
     assert me.json()["user"]["employeeId"] == "HR-1002"
 
-    org = client.get("/api/v1/organization", headers={"Authorization": f"Bearer {sa_token}"})
+    org = client.get(
+        "/api/v1/organization?tenantId=TEN-TECHNOMOLD",
+        headers={"Authorization": f"Bearer {sa_token}"},
+    )
     assert org.status_code == 200
     assert org.json()["data"]["name"] == "Technomold IT Solutions"
 
@@ -330,7 +360,7 @@ def test_v1_and_compat_hrms_flow(client: TestClient):
     # Suspension + attendance guard + approval reversal flow
     susp = client.post(
         "/api/hrms/suspensions",
-        headers={"Authorization": f"Bearer {sa_token}"},
+        headers={"Authorization": f"Bearer {admin_token}"},
         json={
             "employeeId": "EMP-1187",
             "confirmEmployeeId": "EMP-1187",
@@ -362,7 +392,7 @@ def test_v1_and_compat_hrms_flow(client: TestClient):
 
     approve_req = client.patch(
         f"/api/hrms/approval-requests/{req_id}",
-        headers={"Authorization": f"Bearer {sa_token}"},
+        headers={"Authorization": f"Bearer {admin_token}"},
         json={"decision": "APPROVED", "reviewReason": "Approved"},
     )
     assert approve_req.status_code == 200
@@ -456,6 +486,13 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
     assert sa_login.status_code == 200
     sa_headers = {"Authorization": f"Bearer {sa_login.json()['accessToken']}"}
 
+    admin_login = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "admin@company.in", "password": "Admin@123"},
+    )
+    assert admin_login.status_code == 200
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['accessToken']}"}
+
     emp_login = client.post(
         "/api/v1/auth/login",
         json={"identifier": "EMP-1187", "password": "Employee@123"},
@@ -486,11 +523,11 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
 
     perm_put = client.put(
         "/api/v1/permissions",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"roleKey": "HR MANAGER", "permissions": {"modules": {"Leaves": True}}},
     )
     assert perm_put.status_code == 200
-    assert "HR MANAGER" in client.get("/api/v1/permissions", headers=sa_headers).json()["data"]
+    assert "HR MANAGER" in client.get("/api/v1/permissions", headers=admin_headers).json()["data"]
 
     tenant_create = client.post(
         "/api/v1/tenants",
@@ -508,21 +545,21 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
 
     dept_post = client.post(
         "/api/v1/departments",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"name": "Platform QA", "code": "PQA", "description": "Quality Engineering"},
     )
     assert dept_post.status_code == 201
     dept_id = dept_post.json()["id"]
     assert client.patch(
         f"/api/v1/departments/{dept_id}",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"status": "Active", "headName": "Priya Nair"},
     ).status_code == 200
-    assert client.delete(f"/api/v1/departments/{dept_id}", headers=sa_headers).status_code == 200
+    assert client.delete(f"/api/v1/departments/{dept_id}", headers=admin_headers).status_code == 200
 
     job_res = client.post(
         "/api/v1/recruitment/jobs",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"title": "FastAPI Engineer", "department": "Engineering"},
     )
     assert job_res.status_code == 201
@@ -530,35 +567,35 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
 
     app_res = client.post(
         "/api/v1/recruitment/applicants",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"jobId": job_id, "fullName": "Kiran Rao", "email": "kiran@example.com"},
     )
     assert app_res.status_code == 201
     app_id = app_res.json()["id"]
     assert client.patch(
         f"/api/v1/recruitment/applicants/{app_id}",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"stage": "Interview"},
     ).status_code == 200
-    assert client.get("/api/v1/recruitment/applicants", headers=sa_headers).json()["count"] >= 1
+    assert client.get("/api/v1/recruitment/applicants", headers=admin_headers).json()["count"] >= 1
 
     off_res = client.post(
         "/api/v1/offboarding",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"employeeId": "EMP-9999", "employeeName": "Test Exit", "lastWorkingDay": "2026-12-31"},
     )
     assert off_res.status_code == 201
     off_id = off_res.json()["id"]
     assert client.patch(
         f"/api/v1/offboarding/{off_id}",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"clearanceStatus": "Clearance Pending", "checklist": {"itAssets": True}},
     ).status_code == 200
 
     # Step 2: Shifts + Assignments, Attendance Punch + Regularizations, Leaves, Holidays
     shift_res = client.post(
         "/api/v1/shifts",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"name": "Night", "code": "NGT", "startTime": "22:00", "endTime": "07:00"},
     )
     assert shift_res.status_code == 201
@@ -566,7 +603,7 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
 
     assign_res = client.post(
         "/api/v1/shifts/assignments",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"employeeId": "EMP-1187", "shiftId": shift_id, "effectiveDate": "2026-12-01"},
     )
     assert assign_res.status_code == 201
@@ -587,7 +624,7 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
     reg_id = reg_res.json()["id"]
     assert client.patch(
         f"/api/v1/attendance/regularizations/{reg_id}",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"status": "Approved", "comment": "Verified"},
     ).status_code == 200
 
@@ -602,7 +639,7 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
 
     assert client.patch(
         f"/api/v1/leaves/{lv_id}/review",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"status": "Approved", "comment": "Enjoy your break"},
     ).status_code == 200
 
@@ -616,13 +653,13 @@ def test_step1_extended_and_step2_v1_endpoints(client: TestClient):
 
     hol_res = client.post(
         "/api/v1/holidays",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"title": "Year End Eve", "holidayDate": "2026-12-31", "category": "Company"},
     )
     assert hol_res.status_code == 201
     hol_id = hol_res.json()["id"]
     assert any(h["id"] == hol_id for h in client.get("/api/v1/holidays", headers=emp_headers).json()["data"])
-    assert client.delete(f"/api/v1/holidays/{hol_id}", headers=sa_headers).status_code == 200
+    assert client.delete(f"/api/v1/holidays/{hol_id}", headers=admin_headers).status_code == 200
 
 
 def test_step3_v1_endpoints(client: TestClient):
@@ -631,6 +668,9 @@ def test_step3_v1_endpoints(client: TestClient):
     sa_headers = {
         "Authorization": f"Bearer {client.post('/api/v1/auth/login', json={'identifier': 'sa@company.in', 'password': 'Super@123'}).json()['accessToken']}"
     }
+    admin_headers = {
+        "Authorization": f"Bearer {client.post('/api/v1/auth/login', json={'identifier': 'admin@company.in', 'password': 'Admin@123'}).json()['accessToken']}"
+    }
     emp_headers = {
         "Authorization": f"Bearer {client.post('/api/v1/auth/login', json={'identifier': 'EMP-1187', 'password': 'Employee@123'}).json()['accessToken']}"
     }
@@ -638,7 +678,7 @@ def test_step3_v1_endpoints(client: TestClient):
     # Tasks CRUD
     tsk_res = client.post(
         "/api/v1/tasks",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"title": "Verify Q4 Compliance", "assigneeId": "EMP-1187", "priority": "High", "dueDate": "2026-12-20"},
     )
     assert tsk_res.status_code == 201
@@ -649,12 +689,12 @@ def test_step3_v1_endpoints(client: TestClient):
         headers=emp_headers,
         json={"status": "In review", "progress": 100, "waitingForManager": True},
     ).status_code == 200
-    assert client.delete(f"/api/v1/tasks/{tsk_id}", headers=sa_headers).status_code == 200
+    assert client.delete(f"/api/v1/tasks/{tsk_id}", headers=admin_headers).status_code == 200
 
     # Announcements CRUD
     ann_res = client.post(
         "/api/v1/announcements",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"title": "Year End Town Hall", "message": "Join us on Friday", "priority": "Important"},
     )
     assert ann_res.status_code == 201
@@ -662,15 +702,15 @@ def test_step3_v1_endpoints(client: TestClient):
     assert client.get("/api/v1/announcements", headers=emp_headers).json()["count"] >= 1
     assert client.patch(
         f"/api/v1/announcements/{ann_id}",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"priority": "Urgent"},
     ).status_code == 200
-    assert client.delete(f"/api/v1/announcements/{ann_id}", headers=sa_headers).status_code == 200
+    assert client.delete(f"/api/v1/announcements/{ann_id}", headers=admin_headers).status_code == 200
 
     # Notifications + read state
     notif_res = client.post(
         "/api/v1/notifications",
-        headers=sa_headers,
+        headers=admin_headers,
         json={"employeeId": "EMP-1187", "title": "Payroll Note", "message": "Payslip updated"},
     )
     assert notif_res.status_code == 201
@@ -708,7 +748,8 @@ def test_step4_v1_endpoints(client: TestClient):
     _seed_test_employee(client, "4")
 
     sa_headers = {
-        "Authorization": f"Bearer {client.post('/api/v1/auth/login', json={'identifier': 'sa@company.in', 'password': 'Super@123'}).json()['accessToken']}"
+        # Payroll and onboarding are tenant-scoped; use the organization admin fixture.
+        "Authorization": f"Bearer {client.post('/api/v1/auth/login', json={'identifier': 'admin@company.in', 'password': 'Admin@123'}).json()['accessToken']}"
     }
     emp_headers = {
         "Authorization": f"Bearer {client.post('/api/v1/auth/login', json={'identifier': 'EMP-1187', 'password': 'Employee@123'}).json()['accessToken']}"
@@ -722,7 +763,9 @@ def test_step4_v1_endpoints(client: TestClient):
     )
     assert run_res.status_code == 201
     run_id = run_res.json()["id"]
-    assert client.get("/api/v1/payroll/runs", headers=sa_headers).json()["count"] >= 1
+    # A run is not exposed to a tenant until it is linked to an employee payslip.
+    # PayrollRun has no tenant key, so returning unlinked runs would leak global metadata.
+    assert client.get("/api/v1/payroll/runs", headers=sa_headers).json()["count"] == 0
 
     slip_res = client.post(
         "/api/v1/payroll/payslips",
@@ -738,6 +781,7 @@ def test_step4_v1_endpoints(client: TestClient):
         },
     )
     assert slip_res.status_code == 201
+    assert client.get("/api/v1/payroll/runs", headers=sa_headers).json()["count"] >= 1
     assert client.get("/api/v1/payroll/payslips", headers=emp_headers).json()["count"] >= 1
 
     # LOP & Benefits
@@ -812,7 +856,7 @@ def test_step4_v1_endpoints(client: TestClient):
 def test_step5_it_assets_and_seed(client: TestClient):
     sa_login = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "sa@company.in", "password": "Super@123"},
+        json={"identifier": "admin@company.in", "password": "Admin@123"},
     )
     assert sa_login.status_code == 200
     sa_headers = {"Authorization": f"Bearer {sa_login.json()['accessToken']}"}
@@ -1142,7 +1186,7 @@ def test_cross_dashboard_sync_and_rbac_across_all_portals(client: TestClient):
     assert client.get("/api/v1/audit-logs", headers=it_h).status_code == 403
 
     # Super Admin Organization update & HR Payroll run/payslip persistence
-    assert client.put("/api/v1/organization", headers=sa_h, json={"name": "Technomold Corp", "tagline": "Updated Tagline"}).status_code == 200
+    assert client.put("/api/v1/organization", headers=adm_h, json={"name": "Technomold Corp", "tagline": "Updated Tagline"}).status_code == 200
     run_res = client.post("/api/v1/payroll/runs", headers=hr_h, json={"payPeriod": "December 2026", "status": "Disbursed", "employeeCount": 1, "totalGross": 80000, "totalDeductions": 5000, "totalNet": 75000})
     assert run_res.status_code == 201
     assert client.post("/api/v1/payroll/payslips", headers=hr_h, json={"payrollRunId": run_res.json()["id"], "employeeId": "EMP-A", "employeeName": "Employee A", "payPeriod": "December 2026", "grossSalary": 80000, "totalDeductions": 5000, "netSalary": 75000, "status": "Paid"}).status_code == 201
@@ -1227,8 +1271,8 @@ def test_pending_superadmin_admin_workspace_modules(client: TestClient):
     assert client.patch(f"/api/v1/projects/{prj['id']}", headers=tl_h, json={"code": "HRMS2", "name": "HRMS v2", "department": "Engineering", "progress": 60, "status": "On Track"}).json()["data"]["progress"] == 60
     assert client.delete(f"/api/v1/projects/{prj['id']}", headers=tl_h).status_code == 200
 
-    mtg = client.post("/api/v1/meetings", headers=mgr_h, json={"title": "Sprint Review", "type": "Team sync", "date": "2026-12-20", "startTime": "10:00 AM", "endTime": "11:00 AM", "location": "Conference Room"}).json()
-    assert client.patch(f"/api/v1/meetings/{mtg['id']}", headers=mgr_h, json={"title": "Sprint Review Updated", "type": "Team sync", "date": "2026-12-21", "startTime": "11:00 AM", "endTime": "12:00 PM", "status": "Upcoming"}).json()["data"]["date"] == "2026-12-21"
+    mtg = client.post("/api/v1/meetings", headers=mgr_h, json={"title": "Sprint Review", "type": "Team sync", "date": "2099-12-20", "startTime": "10:00 AM", "endTime": "11:00 AM", "location": "Conference Room"}).json()
+    assert client.patch(f"/api/v1/meetings/{mtg['id']}", headers=mgr_h, json={"title": "Sprint Review Updated", "type": "Team sync", "date": "2099-12-21", "startTime": "11:00 AM", "endTime": "12:00 PM", "status": "Upcoming"}).json()["data"]["date"] == "2099-12-21"
 
     ts = client.post("/api/v1/timesheets", headers=emp20_h, json={"weekStart": "2026-11-23", "weekEnd": "2026-11-29", "totalHours": 40, "entries": [{"hours": 8}], "reason": "Sprint dev work"}).json()
     assert len(client.get("/api/v1/timesheets", headers=emp21_h).json()["data"]) == 0
@@ -1247,7 +1291,7 @@ def test_employee_role_validation_and_user_sync(client: TestClient):
         db_gen.close()
 
     hr_h = {"Authorization": f"Bearer {_make_token('HR-1002', 'hr@company.in', 'HR', 'usr-hr-2')}"}
-    sa_h = {"Authorization": f"Bearer {_make_token('SA-9001', 'sa@company.in', 'SUPER_ADMIN', 'usr-sa-1')}"}
+    admin_h = {"Authorization": f"Bearer {_make_token('ADM-1001', 'admin@company.in', 'ADMIN', 'usr-adm-1')}"}
 
     # HR profile endpoint works cleanly
     me = client.get("/api/v1/auth/me", headers=hr_h)
@@ -1258,7 +1302,7 @@ def test_employee_role_validation_and_user_sync(client: TestClient):
     # Reject placeholder / invalid role values (e.g. Swagger default "string")
     bad_patch = client.patch(
         "/api/v1/employees/HR-1002",
-        headers=sa_h,
+        headers=admin_h,
         json={"role": "string"},
     )
     assert bad_patch.status_code == 400
@@ -1266,7 +1310,7 @@ def test_employee_role_validation_and_user_sync(client: TestClient):
     # Valid role update keeps employee and user roles synchronized
     ok_patch = client.patch(
         "/api/v1/employees/HR-1002",
-        headers=sa_h,
+        headers=admin_h,
         json={"role": "hr_admin"},
     )
     assert ok_patch.status_code == 200
@@ -1808,7 +1852,8 @@ def test_phase2_missing_tenant_context_fails_closed():
     assert create_error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
 
 
-def test_phase2_super_admin_retains_platform_level_employee_access():
+def test_phase2_super_admin_requires_explicit_employee_tenant_scope():
+    from app.core.security import AppError
     from app.routers.v1.employees import (
         EmployeeUpdate,
         deactivate_employee,
@@ -1823,17 +1868,17 @@ def test_phase2_super_admin_retains_platform_level_employee_access():
         organization_id=None,
         tenant_id=None,
     )
-    assert list_employees(platform_user, _employee_crud_db(session))["count"] == 3
-    assert get_employee("B1", platform_user, _employee_crud_db(session))["data"]["id"] == "B1"
-    update_employee(
-        "B1",
-        EmployeeUpdate(name="Platform Update"),
-        platform_user,
-        _employee_crud_db(session),
-    )
-    assert session.employees["B1"].name == "Platform Update"
-    deactivate_employee("B1", platform_user, _employee_crud_db(session))
-    assert session.employees["B1"].is_active == 0
+    for operation in (
+        lambda: list_employees(platform_user, _employee_crud_db(session)),
+        lambda: get_employee("B1", platform_user, _employee_crud_db(session)),
+        lambda: update_employee("B1", EmployeeUpdate(name="Platform Update"), platform_user, _employee_crud_db(session)),
+        lambda: deactivate_employee("B1", platform_user, _employee_crud_db(session)),
+    ):
+        with pytest.raises(AppError) as error:
+            operation()
+        assert error.value.extra["code"] == "PLATFORM_SCOPE_REQUIRED"
+    assert session.employees["B1"].name == "Employee B1"
+    assert session.employees["B1"].is_active == 1
 
 
 class _Phase3CrudSession(_EmployeeCrudSession):
@@ -2224,7 +2269,8 @@ def test_phase3_missing_tenant_context_fails_closed_for_attendance_and_workflows
     assert workflow_error.value.extra["code"] == "TENANT_CONTEXT_REQUIRED"
 
 
-def test_phase3_super_admin_retains_platform_attendance_and_workflow_access():
+def test_phase3_super_admin_requires_explicit_attendance_and_workflow_scope():
+    from app.core.security import AppError
     from app.routers.v1.admin_ops import (
         WorkflowUpsert,
         delete_workflow_record,
@@ -2236,16 +2282,20 @@ def test_phase3_super_admin_retains_platform_attendance_and_workflow_access():
     session = _Phase3CrudSession()
     db = _phase3_crud_db(session)
     user = _employee_crud_user("SUPER_ADMIN", organization_id=None, tenant_id=None)
-    assert (
-        list_attendance(
-            employeeId=None,
-            fromDate=None,
-            toDate=None,
-            user=user,
-            db=db,
-        )["count"]
-        == 2
+    with pytest.raises(AppError) as attendance_error:
+        list_attendance(employeeId=None, fromDate=None, toDate=None, user=user, db=db)
+    assert attendance_error.value.extra["code"] == "PLATFORM_SCOPE_REQUIRED"
+
+    attendance = list_attendance(
+        employeeId=None,
+        tenantId="TEN-B",
+        organizationId=None,
+        fromDate=None,
+        toDate=None,
+        user=user,
+        db=db,
     )
+    assert [row["employeeId"] for row in attendance["data"]] == ["B1"]
     workflows = list_workflows(tenantId="TEN-B", user=user, db=db)
     assert [row["id"] for row in workflows["data"]["workflows"]] == ["WF-B"]
     created = save_workflow_record(
@@ -2259,7 +2309,7 @@ def test_phase3_super_admin_retains_platform_attendance_and_workflow_access():
     )
     assert created["id"] == "WF-SA"
     assert session.workflows["WF-SA"].tenant_id == "TEN-B"
-    assert delete_workflow_record("WF-B", user, db)["success"] is True
+    assert delete_workflow_record("WF-B", user, db, tenantId="TEN-B")["success"] is True
     assert "WF-B" not in session.workflows
 
 

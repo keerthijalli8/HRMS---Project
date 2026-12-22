@@ -86,7 +86,7 @@ def create_announcement(
     user: CurrentUser = Depends(require_permission("Announcements", "Create Announcement")),
     db: Session = Depends(get_db),
 ):
-    tenant_id = None if user.role == "SUPER_ADMIN" else require_verified_tenant_context(db, user)
+    tenant_id = require_verified_tenant_context(db, user)
     ann = Announcement(
         id=f"ANN_{secrets.token_hex(4)}",
         title=payload.title.strip(),

@@ -13,13 +13,14 @@ import { Careers } from './pages/Careers.jsx';
 import { CandidateUploadPortal } from './modules/hr/pages/CandidateUploadPortal.jsx';
 import { FaceEnrollment } from './modules/auth/pages/FaceEnrollment.jsx';
 import { AdminDashboard } from './modules/auth/pages/AdminDashboard.jsx';
-import { ManagerModuleRoutes } from './modules/manager/ManagerModuleRoutes.jsx';
-import { TeamLeadModuleRoutes } from './modules/team-lead/TeamLeadModuleRoutes.jsx';
-import { EmployeeModuleRoutes } from './modules/employee/EmployeeModuleRoutes.jsx';
-import { HrModuleRoutes } from './modules/hr/HrModuleRoutes.jsx';
-import { ItAdminModuleRoutes } from './modules/it-admin/ItAdminModuleRoutes.jsx';
-import { SuperAdminModuleRoutes } from './modules/super-admin/SuperAdminModuleRoutes.jsx';
-import { AdminModuleRoutes } from './modules/admin/AdminModuleRoutes.jsx';
+
+const ManagerModuleRoutes = React.lazy(() => import('./modules/manager/ManagerModuleRoutes.jsx'));
+const TeamLeadModuleRoutes = React.lazy(() => import('./modules/team-lead/TeamLeadModuleRoutes.jsx'));
+const EmployeeModuleRoutes = React.lazy(() => import('./modules/employee/EmployeeModuleRoutes.jsx'));
+const HrModuleRoutes = React.lazy(() => import('./modules/hr/HrModuleRoutes.jsx'));
+const ItAdminModuleRoutes = React.lazy(() => import('./modules/it-admin/ItAdminModuleRoutes.jsx'));
+const SuperAdminModuleRoutes = React.lazy(() => import('./modules/super-admin/SuperAdminModuleRoutes.jsx'));
+const AdminModuleRoutes = React.lazy(() => import('./modules/admin/AdminModuleRoutes.jsx'));
 
 function RootRedirect() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -48,6 +49,7 @@ export function App() {
       <ToastProvider>
         <AuthProvider>
           <ThemeProvider>
+            <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted">Loading HRMS module…</div>}>
             <Routes>
             {/* Public Entry & Onboarding Routes */}
             <Route path="/login" element={<Login />} />
@@ -140,6 +142,7 @@ export function App() {
             <Route path="/" element={<RootRedirect />} />
             <Route path="*" element={<RootRedirect />} />
           </Routes>
+          </React.Suspense>
           </ThemeProvider>
         </AuthProvider>
       </ToastProvider>

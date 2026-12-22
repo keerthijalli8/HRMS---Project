@@ -1,6 +1,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
+import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { ModalPortal } from "../../components/common/ModalPortal.jsx";
 
 import {
@@ -2122,16 +2124,38 @@ export default function PayrollPage({
     INITIAL_STRUCTURES
   );
 
-  const [payrollList] = useState(() =>
-    INITIAL_EMPLOYEE_PAYROLL.map((employee) => {
+  const backend = hasBackendSession();
+  const [payrollList, setPayrollList] = useState(() =>
+    backend ? [] : INITIAL_EMPLOYEE_PAYROLL.map((employee) => {
       const resolved = resolveEmployeeIdentity(employee);
-
-      return normalizePayroll({
-        ...resolved,
-        ...employee,
-      });
+      return normalizePayroll({ ...resolved, ...employee });
     })
   );
+
+  useEffect(() => {
+    let active = true;
+    const syncPayslips = () => {
+      if (!hasBackendSession()) return Promise.resolve();
+      return apiClient.get("/v1/payroll/payslips")
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data)) return;
+          setPayrollList(res.data.map((slip) => normalizePayroll({
+            id: slip.employeeId || slip.id,
+            name: slip.employeeName || "Employee",
+            month: slip.payPeriod,
+            paidDate: slip.createdAt ? String(slip.createdAt).slice(0, 10) : "",
+            gross: Number(slip.grossSalary || 0),
+            deductions: Number(slip.totalDeductions || 0),
+            net: Number(slip.netSalary || 0),
+            status: slip.status || "Processed",
+          })));
+        })
+        .catch(() => {});
+    };
+    syncPayslips();
+    const unsubscribe = subscribeLiveSync(["payroll", "state"], syncPayslips);
+    return () => { active = false; unsubscribe(); };
+  }, []);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [payslipTarget, setPayslipTarget] = useState(null);

@@ -381,7 +381,7 @@ export const Tasks = () => {
     triggerToast
   } = useTeamLead();
 
-  const canManage = canAssignTasks(currentUser) || true;
+  const canManage = canAssignTasks(currentUser);
 
   const actorIds = getIdentityIds(currentUser);
 

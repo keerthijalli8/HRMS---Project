@@ -24,6 +24,8 @@ from app.core.security import (
     is_valid_iso_date,
     require_hr,
     require_leadership,
+    record_platform_access,
+    resolve_platform_scope,
     require_tenant_context,
     today_ist,
 )
@@ -43,7 +45,8 @@ def _now_time_str() -> str:
 
 
 def _tenant_id_for_user(user: CurrentUser) -> str:
-    return require_tenant_context(user).tenant_id
+    require_tenant_context(user)
+    return user.tenant_id
 
 
 def _employee_query_for_user(employee_id: str, tenant_id: str | None):
@@ -232,12 +235,24 @@ def _serialize_reg(r: AttendanceRegularization) -> dict[str, Any]:
 @router.get("")
 def list_attendance(
     employeeId: str | None = Query(default=None),
+    tenantId: str | None = Query(default=None),
+    organizationId: str | None = Query(default=None),
     fromDate: str | None = Query(default=None),
     toDate: str | None = Query(default=None),
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    tenant_id = _tenant_id_for_user(user)
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        tenant_id, organization_id = resolve_platform_scope(
+            db, user, tenant_id=tenantId, organization_id=organizationId
+        )
+        record_platform_access(
+            db, user, action="PLATFORM_ATTENDANCE_READ", module="Attendance",
+            tenant_id=tenant_id, organization_id=organization_id,
+        )
+    else:
+        tenant_id = _tenant_id_for_user(user)
+        organization_id = user.organization_id
     requested_employee_id = (employeeId or "").strip()
     from_date = (fromDate or "").strip()
     to_date = (toDate or "").strip()
@@ -249,7 +264,10 @@ def list_attendance(
     if from_date and to_date and from_date > to_date:
         raise AppError(status.HTTP_400_BAD_REQUEST, "fromDate cannot be after toDate.")
 
-    is_hr = (user.role or "").strip().upper() in LEADERSHIP_ROLES and user.account_status == "ACTIVE"
+    is_hr = (
+        (user.role or "").strip().upper() in LEADERSHIP_ROLES
+        or (user.role or "").strip().upper() == "SUPER_ADMIN"
+    ) and user.account_status == "ACTIVE"
 
     stmt = _scope_attendance_to_tenant(select(AttendanceRecord), tenant_id)
     if is_hr:
@@ -279,6 +297,8 @@ def list_attendance(
     rows = db.scalars(
         stmt.order_by(AttendanceRecord.work_date.desc(), AttendanceRecord.created_at.desc())
     ).all()
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        db.commit()
     items = [_serialize_attendance(r) for r in rows]
     return {"count": len(items), "data": items}
 
@@ -472,12 +492,26 @@ def end_break(
 @router.get("/regularizations")
 def list_regularizations(
     employeeId: str | None = Query(default=None),
+    tenantId: str | None = Query(default=None),
+    organizationId: str | None = Query(default=None),
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    tenant_id = _tenant_id_for_user(user)
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        tenant_id, organization_id = resolve_platform_scope(
+            db, user, tenant_id=tenantId, organization_id=organizationId
+        )
+        record_platform_access(
+            db, user, action="PLATFORM_REGULARIZATION_READ", module="Attendance",
+            tenant_id=tenant_id, organization_id=organization_id,
+        )
+    else:
+        tenant_id = _tenant_id_for_user(user)
     requested_employee_id = (employeeId or "").strip()
-    is_hr = (user.role or "").strip().upper() in LEADERSHIP_ROLES and user.account_status == "ACTIVE"
+    is_hr = (
+        (user.role or "").strip().upper() in LEADERSHIP_ROLES
+        or (user.role or "").strip().upper() == "SUPER_ADMIN"
+    ) and user.account_status == "ACTIVE"
 
     stmt = _scope_regularizations_to_tenant(
         select(AttendanceRegularization), tenant_id
@@ -501,6 +535,8 @@ def list_regularizations(
             )
         stmt = stmt.where(AttendanceRegularization.employee_id == user.employee_id)
     rows = db.scalars(stmt.order_by(AttendanceRegularization.created_at.desc())).all()
+    if (user.role or "").strip().upper() == "SUPER_ADMIN":
+        db.commit()
     items = [_serialize_reg(r) for r in rows]
     return {"count": len(items), "data": items}
 

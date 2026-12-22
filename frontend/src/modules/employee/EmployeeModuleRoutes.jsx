@@ -20,6 +20,7 @@ import { Profile } from './pages/Profile.jsx';
 import { Settings } from './pages/Settings.jsx';
 import { Support } from './pages/Support.jsx';
 import { PayrollPage } from './pages/PayrollPage.jsx';
+import Workspace from './pages/Workspace.jsx';
 
 export function EmployeeModuleRoutes() {
   return (
@@ -33,6 +34,9 @@ export function EmployeeModuleRoutes() {
             <Route path="attendance" element={<Layout title="My attendance"><ModuleAccessGuard module="Attendance" fallbackPath="/employee/dashboard"><Attendance /></ModuleAccessGuard></Layout>} />
             <Route path="leave" element={<Layout title="Leave"><ModuleAccessGuard module="Leaves" fallbackPath="/employee/dashboard"><Leave /></ModuleAccessGuard></Layout>} />
             <Route path="tasks" element={<Layout title="My tasks"><Tasks /></Layout>} />
+            <Route path="projects" element={<Layout title="Projects"><Workspace mode="projects" /></Layout>} />
+            <Route path="meetings" element={<Layout title="Meetings"><Workspace mode="meetings" /></Layout>} />
+            <Route path="timesheets" element={<Layout title="Timesheets"><Workspace mode="timesheets" /></Layout>} />
             <Route path="shifts" element={<Layout title="My shift"><Shifts /></Layout>} />
             <Route path="holidays" element={<Layout title="Holiday calendar"><Holidays /></Layout>} />
             <Route path="finance/payroll" element={<Layout title="Payroll"><ModuleAccessGuard module="Payroll" fallbackPath="/employee/dashboard"><PayrollPage /></ModuleAccessGuard></Layout>} />

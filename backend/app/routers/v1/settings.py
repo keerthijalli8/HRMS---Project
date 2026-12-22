@@ -218,7 +218,7 @@ def upsert_permissions(
 
 @router.get("/tenants")
 def list_tenants(
-    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN")),
+    _user: CurrentUser = Depends(require_roles("SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(select(TenantRecord).order_by(TenantRecord.created_at.desc())).all()

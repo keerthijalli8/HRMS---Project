@@ -148,11 +148,8 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
         "user": {
             "id": user.id,
             "employeeId": user.employee_id,
-            "name": employee.name,
             "email": user.email,
             "role": user.role,
-            "department": employee.department,
-            "designation": employee.designation,
         },
     }
     if hasattr(db, "add") and hasattr(db, "commit"):
