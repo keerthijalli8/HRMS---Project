@@ -216,25 +216,25 @@ def _parse_meeting_time(value: str) -> int:
             return parsed.hour * 60 + parsed.minute
         except ValueError:
             continue
-    raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting times must use HH:MM or h:mm AM/PM format.")
+    raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting times must use HH:MM or h:mm AM/PM format.")
 
 
 def _validate_meeting_schedule(payload: MeetingUpsert) -> None:
     if not payload.title.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting title is required.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting title is required.")
     if not payload.type.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting type is required.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting type is required.")
     try:
         meeting_date = date.fromisoformat(payload.date)
     except (TypeError, ValueError):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting date must be a valid ISO date.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting date must be a valid ISO date.")
     ist = timezone(timedelta(hours=5, minutes=30))
     if meeting_date < datetime.now(ist).date():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting date cannot be in the past (IST).")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting date cannot be in the past (IST).")
     if _parse_meeting_time(payload.endTime) <= _parse_meeting_time(payload.startTime):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting end time must be later than its start time.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting end time must be later than its start time.")
     if not payload.location.strip() and not payload.link.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Provide a meeting location or video link.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide a meeting location or video link.")
 
 
 def _serialize_timesheet(t: TimesheetEntry) -> dict[str, Any]:
@@ -430,7 +430,7 @@ def create_meeting(
     attendees = _active_meeting_attendees(db, user)
     if not attendees:
         raise AppError(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "There are no active employees in your authorized scope to invite.",
         )
     attendee_data = [

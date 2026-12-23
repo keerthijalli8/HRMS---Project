@@ -400,7 +400,7 @@ def update_license(
     if payload.status is not None:
         next_status = payload.status.strip()
         if next_status not in allowed_statuses:
-            raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unsupported license status.")
+            raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unsupported license status.")
         current_status = (license_row.status or "").strip()
         if current_status == "Revoked" and next_status != "Revoked":
             raise AppError(status.HTTP_409_CONFLICT, "A revoked license cannot be reactivated.")
@@ -413,7 +413,7 @@ def update_license(
     if payload.licenseKey is not None:
         key = payload.licenseKey.strip().upper()
         if not key:
-            raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "License key cannot be empty.")
+            raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "License key cannot be empty.")
         duplicate = db.scalar(
             select(CompanyLicense.id).where(
                 func.upper(CompanyLicense.license_key) == key,

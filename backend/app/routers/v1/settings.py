@@ -483,7 +483,7 @@ def update_tenant(
         try:
             datetime.strptime(value, "%Y-%m-%d")
         except ValueError as exc:
-            raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "createdAt must be YYYY-MM-DD.") from exc
+            raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "createdAt must be YYYY-MM-DD.") from exc
         tenant.created_at = value
     if payload.name is not None:
         tenant.name = payload.name.strip()

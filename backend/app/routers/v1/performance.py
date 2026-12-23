@@ -248,7 +248,7 @@ def create_performance_kpi(
     assert_permission(db, user, "Performance", "Create Review")
     employee_id = payload.employeeId.strip()
     if not employee_id or not payload.name.strip() or not payload.evaluationPeriod.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Employee, KPI name, and evaluation period are required.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Employee, KPI name, and evaluation period are required.")
     accessible_ids = _performance_employee_ids(db, user)
     if employee_id not in accessible_ids:
         raise AppError(status.HTTP_403_FORBIDDEN, "Employee is outside your authorized performance scope.")
@@ -288,14 +288,14 @@ def update_performance_kpi(
     kpi, employee = _get_scoped_kpi(db, user, kpi_id)
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "At least one KPI field must be provided.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "At least one KPI field must be provided.")
     if any(value is None for field, value in changes.items() if field != "description"):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "KPI fields cannot be null.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "KPI fields cannot be null.")
     if (
         ("name" in changes and not changes["name"].strip())
         or ("evaluationPeriod" in changes and not changes["evaluationPeriod"].strip())
     ):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "KPI name and evaluation period cannot be empty.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "KPI name and evaluation period cannot be empty.")
 
     if kpi.employee_id == user.employee_id and user.role.strip().upper() not in LEADERSHIP_ROLES:
         if set(changes) != {"actualValue"}:
