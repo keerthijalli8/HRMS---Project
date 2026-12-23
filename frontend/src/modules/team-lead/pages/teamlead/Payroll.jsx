@@ -1,8 +1,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
-import { apiClient, hasBackendSession } from "../../../api/index.js";
-import { subscribeLiveSync } from "../../../services/liveSync.js";
+import { apiClient, hasBackendSession } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { ModalPortal } from "../../components/common/ModalPortal.jsx";
 
 import {

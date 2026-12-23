@@ -113,7 +113,7 @@ export default function SecurityAuditLogs() {
   }, []);
   const requestedTab = searchParams.get("tab");
   const validTabs = TABS.map((tab) => tab.id);
-  const initialTab = "all";
+  const initialTab = validTabs.includes(requestedTab) ? requestedTab : "all";
   const [activeTab, setActiveTab] = useState(initialTab);
   const [search, setSearch] = useState(searchParams.get("search") || "");
   const [filter, setFilter] = useState(["Success", "Failed", "Warning", "Critical"].includes(searchParams.get("status")) ? searchParams.get("status") : "All");
@@ -128,7 +128,7 @@ export default function SecurityAuditLogs() {
 
   useEffect(() => {
     const nextTab = searchParams.get("tab");
-    setActiveTab("all");
+    setActiveTab(validTabs.includes(nextTab) ? nextTab : "all");
     setSearch(searchParams.get("search") || "");
     setFilter(["Success", "Failed", "Warning", "Critical"].includes(searchParams.get("status")) ? searchParams.get("status") : "All");
     setSeverityFilter(["Low", "Medium", "High", "Critical"].includes(searchParams.get("severity")) ? searchParams.get("severity") : "All");

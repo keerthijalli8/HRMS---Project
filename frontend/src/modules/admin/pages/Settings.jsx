@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import "../style/Settings.css";
 import {
   defaultAdminProfile,
@@ -37,18 +37,22 @@ const VALID_SETTINGS_TABS = new Set([
 
 function Settings() {
   const { adminTheme = "light", setAdminTheme } = useCompanyTheme() || {};
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTabParam = searchParams.get("tab");
+  const defaultTab = location.pathname.endsWith("/profile") ? "Profile" : "Company";
   const [activeTab, setActiveTab] = useState(
-    VALID_SETTINGS_TABS.has(initialTabParam) ? initialTabParam : "Company"
+    VALID_SETTINGS_TABS.has(initialTabParam) ? initialTabParam : defaultTab
   );
 
   useEffect(() => {
     const paramTab = searchParams.get("tab");
     if (VALID_SETTINGS_TABS.has(paramTab)) {
       setActiveTab(paramTab);
+    } else if (location.pathname.endsWith("/profile")) {
+      setActiveTab("Profile");
     }
-  }, [searchParams]);
+  }, [searchParams, location.pathname]);
   const [savedMessage, setSavedMessage] = useState("");
   const [savedAdminProfile] = useState(readAdminProfile);
   const [profilePhoto, setProfilePhoto] = useState(savedAdminProfile.photo);

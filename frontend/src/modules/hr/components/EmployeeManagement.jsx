@@ -94,7 +94,7 @@ export function EmployeeManagement({ onTriggerToast }) {
       return apiClient
         .get('/v1/employees')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
+          if (!active || !Array.isArray(res?.data)) return;
           setEmployees(
             res.data.map((e) => ({
               id: e.id,

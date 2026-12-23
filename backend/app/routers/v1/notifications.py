@@ -375,7 +375,7 @@ def dismiss_notification(
     notif = db.get(NotificationItem, notif_id)
     if not notif:
         raise AppError(status.HTTP_404_NOT_FOUND, "Notification not found.")
-    if notif.employee_id not in {"all", user.employee_id} and user.role.upper() not in HR_ROLES:
+    if not _notification_is_visible_to_user(db, notif, user):
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to dismiss this notification.")
 
     now_str = _now_iso()

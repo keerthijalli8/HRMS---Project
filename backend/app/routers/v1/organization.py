@@ -332,10 +332,10 @@ def add_location_floor(
 def delete_location_floor(
     location_id: str,
     floor_id: str,
-    _user: CurrentUser = Depends(require_roles("ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    org = _get_primary_org(db)
+    org = _get_actor_org(db, user)
     cfg = json.loads(org.config_json or "{}")
     locations = _read_locations_from_cfg(cfg)
     loc = next((item for item in locations if item["id"] == location_id), None)

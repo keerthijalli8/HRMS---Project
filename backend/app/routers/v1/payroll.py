@@ -142,13 +142,21 @@ def _serialize_lop(l: LopRecord) -> dict[str, Any]:
 @router.get("/payroll/runs")
 def list_payroll_runs(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     accessible_ids = _payroll_employee_ids(db, user)
-    run_ids = select(PayslipRecord.payroll_run_id).where(
+    linked_run_ids = select(PayslipRecord.payroll_run_id).where(
         PayslipRecord.employee_id.in_(accessible_ids),
         PayslipRecord.payroll_run_id.is_not(None),
     )
-    rows = db.scalars(
-        select(PayrollRun).where(PayrollRun.id.in_(run_ids)).order_by(PayrollRun.created_at.desc())
-    ).all()
+    all_linked_run_ids = select(PayslipRecord.payroll_run_id).where(
+        PayslipRecord.payroll_run_id.is_not(None)
+    )
+    is_hr_or_admin = (user.role or "").strip().upper() in {"SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN"}
+    if is_hr_or_admin:
+        stmt = select(PayrollRun).where(
+            (PayrollRun.id.in_(linked_run_ids)) | (~PayrollRun.id.in_(all_linked_run_ids))
+        )
+    else:
+        stmt = select(PayrollRun).where(PayrollRun.id.in_(linked_run_ids))
+    rows = db.scalars(stmt.order_by(PayrollRun.created_at.desc())).all()
     items = [_serialize_run(r) for r in rows]
     return {"count": len(items), "data": items}
 

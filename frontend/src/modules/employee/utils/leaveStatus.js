@@ -15,7 +15,7 @@ function getStoredEmployeeNameFallback() {
   } catch {
     // Ignore storage access errors
   }
-  return 'Aarav Mehta';
+  return 'Employee';
 }
 
 /**

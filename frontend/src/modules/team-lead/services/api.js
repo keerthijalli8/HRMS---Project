@@ -3372,8 +3372,9 @@ export const employeeTimesheetService = {
         reason,
       }).then((res) => {
         if (res?.id) {
+          const tempId = request.id;
           request.id = res.id;
-          saveApprovalRecords([request, ...getApprovalRecords().filter((i) => i.id !== request.id && i.weekStart !== weekStart)]);
+          saveApprovalRecords([request, ...getApprovalRecords().filter((i) => i.id !== tempId && i.id !== res.id && i.weekStart !== weekStart)]);
         }
       }).catch(() => {});
     }

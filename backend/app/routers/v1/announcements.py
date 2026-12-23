@@ -120,7 +120,7 @@ def create_announcement(
                     icon="megaphone",
                     title=ann.title,
                     message=ann.message,
-                    is_read=False,
+                    is_read=0,
                     meta_json=json.dumps({
                         "announcementId": ann.id,
                         "priority": ann.priority,
@@ -174,7 +174,7 @@ def update_announcement(
                 icon="megaphone",
                 title=ann.title,
                 message=ann.message,
-                is_read=False,
+                is_read=0,
                 meta_json=json.dumps({
                     "announcementId": ann.id,
                     "priority": ann.priority,

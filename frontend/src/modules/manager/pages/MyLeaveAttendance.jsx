@@ -140,22 +140,7 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
           const myId = String(authUser?.employeeId || authUser?.employee_id || authUser?.id || '');
           const mine = res.data
             .filter((l) => !myId || String(l.employeeId) === myId)
-            .map((l) => ({
-              id: l.id,
-              type: l.leaveType || 'Leave',
-              startDate: l.startDate,
-              endDate: l.endDate,
-              datesFormatted: `${l.startDate} – ${l.endDate}`,
-              duration: `${l.days ?? 1} day(s)`,
-              dayMode: 'Full Day',
-              reason: l.reason || '',
-              interimLead: '',
-              status: l.status || 'Pending',
-              appliedAt: l.createdAt ? String(l.createdAt).slice(0, 10) : '',
-              routedTo: 'HR / Admin',
-              adminNote: l.reviewComment || '',
-              adminReviewedAt: null,
-            }));
+            .map(toManagerLeaveRequest);
           setManagerLeaves(mine);
         })
         .catch(() => {});
@@ -214,16 +199,18 @@ export default function MyLeaveAttendance({ onTriggerToast }) {
   // Full calendar days for the selected month
   const monthDays = useMemo(() => {
     const list = [];
-    const isNov = selectedMonth.month === 11;
-    const totalDays = isNov ? 30 : 31;
-    const monthIndex = isNov ? 10 : 9; // 0-indexed for Date
-    const monthShort = isNov ? 'Nov' : 'Oct';
-    const monthKey = isNov ? '2026-11' : '2026-10';
+    const targetYear = Number(selectedMonth.year) || new Date().getFullYear();
+    const targetMonth = Number(selectedMonth.month) || new Date().getMonth() + 1;
+    const monthIndex = targetMonth - 1;
+    const totalDays = new Date(targetYear, targetMonth, 0).getDate();
+    const monthShort = new Date(targetYear, monthIndex, 1).toLocaleString('en-US', { month: 'short' });
+    const monthKey = `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
+    const isNov = targetMonth === 11 && targetYear === 2026;
 
     for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
       const dateKey = `${monthKey}-${String(dayNum).padStart(2, '0')}`;
-      const dateStr = `${dayNum} ${monthShort} 2026`;
-      const dateObj = new Date(2026, monthIndex, dayNum);
+      const dateStr = `${dayNum} ${monthShort} ${targetYear}`;
+      const dateObj = new Date(targetYear, monthIndex, dayNum);
       const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
       const dayOfWeek = dayNames[dateObj.getDay()];
       const isPast = isNov ? dayNum <= 6 : true;

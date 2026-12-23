@@ -110,7 +110,7 @@ class RegularizationCreate(BaseModel):
     issueType: str = Field(..., min_length=1)
     correctedCheckIn: str | None = None
     correctedCheckOut: str | None = None
-    reason: str = Field(..., min_xlength=2)
+    reason: str = Field(..., min_length=2)
 
 
 class RegularizationReview(BaseModel):

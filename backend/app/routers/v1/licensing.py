@@ -352,7 +352,7 @@ def _resolve_admin_org_context(db: Session, user: CurrentUser) -> tuple[Organiza
             select(TenantRecord).where(func.lower(TenantRecord.name) == org.name.strip().lower())
         ).first()
 
-    emp_query = select(func.count(Employee.id)).where(Employee.is_active.is_(True))
+    emp_query = select(func.count(Employee.id)).where(Employee.is_active == 1)
     if org:
         emp_query = emp_query.where(Employee.organization_id == org.id)
     used_seats = int(db.scalar(emp_query) or 0)
@@ -981,6 +981,10 @@ def admin_verify_payment(
     ).first()
     if not sub or sub.id != payment.subscription_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Subscription order not found.")
+    org, _, _ = _resolve_admin_org_context(db, user)
+    if user.role.upper() != "SUPER_ADMIN":
+        if (org and sub.organization_id and sub.organization_id != org.id) or (not org and sub.admin_user_id != user.employee_id):
+            raise AppError(status.HTTP_403_FORBIDDEN, "You cannot verify a subscription for another organization.")
 
     # Idempotent handling for duplicate payment verification callbacks
     if payment.status == "Paid" and payment.gateway_payment_id == payload.gatewayPaymentId:
@@ -1046,13 +1050,17 @@ def admin_verify_payment(
 @router.post("/admin/payments/cancel")
 def admin_cancel_or_fail_payment(
     payload: AdminPaymentCancelRequest,
-    _user: CurrentUser = Depends(require_roles("ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
     payment = db.get(SubscriptionPayment, payload.paymentId)
     sub = db.get(OrganizationSubscription, payload.subscriptionId)
     if not payment or not sub or payment.subscription_id != sub.id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Payment or subscription order not found.")
+    org, _, _ = _resolve_admin_org_context(db, user)
+    if user.role.upper() != "SUPER_ADMIN":
+        if (org and sub.organization_id and sub.organization_id != org.id) or (not org and sub.admin_user_id != user.employee_id):
+            raise AppError(status.HTTP_403_FORBIDDEN, "You cannot modify a subscription for another organization.")
     if payment.status == "Paid":
         raise AppError(status.HTTP_409_CONFLICT, "Paid transactions cannot be marked cancelled.")
 

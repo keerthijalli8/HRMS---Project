@@ -2072,7 +2072,7 @@ export const PayrollView = ({
         });
         const runId = runRes?.id || null;
         await Promise.all(
-          payrollRows.slice(0, 50).map((emp) =>
+          payrollRows.map((emp) =>
             apiClient
               .post("/v1/payroll/payslips", {
                 payrollRunId: runId,

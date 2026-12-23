@@ -155,6 +155,7 @@ export const profileService = {
           return merged;
         }
       } catch {}
+      return defaultSettings;
     }
     await delay();
     try {

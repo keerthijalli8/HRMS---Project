@@ -238,7 +238,7 @@ def _add_leave_notification_once(
             icon=icon,
             title=title,
             message=message,
-            is_read=False,
+            is_read=0,
             meta_json=json.dumps(meta),
         )
     )
@@ -573,7 +573,17 @@ def apply_leave(
     days = float(payload.days) if payload.days is not None else float((d2 - d1).days + 1)
     if days <= 0:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Leave days must be positive.")
-    balance = _calculate_balances(db, user.employee_id)
+    target_emp = (
+        payload.employeeId.strip()
+        if payload.employeeId and (user.role or "").strip().upper() in HR_ROLES
+        else user.employee_id
+    )
+    if target_emp != user.employee_id:
+        accessible_ids = get_leave_accessible_employee_ids(db, user)
+        if target_emp not in accessible_ids:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to apply leave for this employee.")
+
+    balance = _calculate_balances(db, target_emp)
     available = float(balance[_bucket_for_type(payload.leaveType)]["available"])
     if days > available:
         raise AppError(
@@ -581,12 +591,6 @@ def apply_leave(
             f"Requested leave exceeds the available balance ({available} days available).",
             {"code": "INSUFFICIENT_LEAVE_BALANCE"},
         )
-
-    target_emp = (
-        payload.employeeId.strip()
-        if payload.employeeId and (user.role or "").strip().upper() in HR_ROLES
-        else user.employee_id
-    )
 
     overlap = db.scalars(
         select(LeaveRequest).where(
@@ -767,12 +771,14 @@ def withdraw_leave(
 def update_leave(
     leave_id: str,
     payload: LeaveUpdatePayload,
-    _user: CurrentUser = Depends(require_permission("Leaves", "Manage Leave Policies")),
+    user: CurrentUser = Depends(require_permission("Leaves", "Manage Leave Policies")),
     db: Session = Depends(get_db),
 ):
     leave = db.get(LeaveRequest, leave_id)
     if not leave:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    if leave.employee_id not in get_leave_accessible_employee_ids(db, user):
+        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to modify this leave request.")
     next_start = payload.startDate or leave.start_date
     next_end = payload.endDate or leave.end_date
     if payload.startDate and not is_valid_iso_date(payload.startDate):
@@ -810,12 +816,14 @@ def update_leave(
 @router.delete("/{leave_id}")
 def delete_leave(
     leave_id: str,
-    _user: CurrentUser = Depends(require_permission("Leaves", "Manage Leave Policies")),
+    user: CurrentUser = Depends(require_permission("Leaves", "Manage Leave Policies")),
     db: Session = Depends(get_db),
 ):
     leave = db.get(LeaveRequest, leave_id)
     if not leave:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    if leave.employee_id not in get_leave_accessible_employee_ids(db, user):
+        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this leave request.")
     db.delete(leave)
     db.commit()
     return {"success": True, "id": leave_id}

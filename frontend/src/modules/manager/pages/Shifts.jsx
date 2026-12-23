@@ -43,17 +43,40 @@ export default function Shifts({ employees = [], onTriggerToast }) {
         apiClient.get('/v1/shifts/assignments').catch(() => ({ data: [] })),
         apiClient.get('/v1/shifts').catch(() => ({ data: [] })),
         apiClient.get('/v1/shifts/swaps').catch(() => ({ data: [] })),
-      ]).then(([assignRes, _shiftsRes, swapsRes]) => {
+        apiClient.get('/v1/employees').catch(() => ({ data: [] })),
+      ]).then(([assignRes, _shiftsRes, swapsRes, empRes]) => {
         if (!active) return;
         const assigns = Array.isArray(assignRes?.data) ? assignRes.data : [];
-        setRoster(
-          assigns.map((a) => ({
-            id: a.employeeId || a.id,
-            name: a.employeeName || a.employeeId,
+        const emps = Array.isArray(empRes?.data) ? empRes.data : [];
+        const byEmp = new Map();
+        emps.forEach((e) => {
+          byEmp.set(e.id, {
+            id: e.id,
+            employeeId: e.id,
+            name: e.name || e.id,
+            role: e.designation || e.role || 'Employee',
+            shifts: {},
+          });
+        });
+        assigns.forEach((a) => {
+          const empId = a.employeeId || a.id;
+          if (!empId) return;
+          const existing = byEmp.get(empId) || {
+            id: empId,
+            employeeId: empId,
+            name: a.employeeName || empId,
             role: a.role || 'Employee',
-            shifts: a.shifts || {},
-          }))
-        );
+            shifts: {},
+          };
+          const code = a.shift?.code || a.shift?.name || a.shiftId;
+          if (a.effectiveDate && code) {
+            existing.shifts[a.effectiveDate] = code;
+          } else if (a.shifts && typeof a.shifts === 'object') {
+            Object.assign(existing.shifts, a.shifts);
+          }
+          byEmp.set(empId, existing);
+        });
+        setRoster(Array.from(byEmp.values()));
         const swaps = Array.isArray(swapsRes?.data) ? swapsRes.data : [];
         setShiftRequests(swaps.filter((s) => s.status !== 'Withdrawn'));
       });
@@ -150,7 +173,7 @@ export default function Shifts({ employees = [], onTriggerToast }) {
 
     setRoster((prev) =>
       prev.map((p) => {
-        if (p.employeeId !== person.employeeId) return p;
+        if ((p.employeeId || p.id) !== (person.employeeId || person.id)) return p;
 
         const updatedShifts = { ...p.shifts };
 
@@ -167,6 +190,24 @@ export default function Shifts({ employees = [], onTriggerToast }) {
         return { ...p, shifts: updatedShifts };
       })
     );
+
+    if (hasBackendSession()) {
+      const targetDates =
+        repeatOption === 'this week'
+          ? currentWeekDays.filter((d) => !d.isWeekend).map((d) => d.fullDate)
+          : [day.fullDate];
+      Promise.all(
+        targetDates.map((effectiveDate) =>
+          apiClient
+            .post('/v1/shifts/assignments', {
+              employeeId: person.employeeId || person.id,
+              shiftId: shiftCode,
+              effectiveDate,
+            })
+            .catch(() => {})
+        )
+      );
+    }
 
     setIsAssignDrawerOpen(false);
     notify(

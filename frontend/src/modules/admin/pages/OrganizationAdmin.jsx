@@ -477,6 +477,8 @@ function Collection({ section, rows, query, setQuery, store, persist, showForm, 
         persist({ ...store, users: [newRow, ...(store.users || [])] });
         setDraft({ name: "", email: "", role: "EMPLOYEE", department: "Administration", designation: "Employee" });
         setShowForm(false);
+      } catch (err) {
+        window.alert(err?.message || "Failed to create employee account.");
       } finally {
         setSavingUser(false);
       }
@@ -505,6 +507,8 @@ function Collection({ section, rows, query, setQuery, store, persist, showForm, 
         users: (store.users || []).map((u) => (u.id === editingUser.id ? { ...u, ...editingUser } : u)),
       });
       setEditingUser(null);
+    } catch (err) {
+      window.alert(err?.message || "Failed to update employee details.");
     } finally {
       setSavingUser(false);
     }
@@ -512,15 +516,19 @@ function Collection({ section, rows, query, setQuery, store, persist, showForm, 
 
   const toggleUserStatus = async (row) => {
     const nextActive = row.status !== "Active";
-    await apiClient.patch(`/v1/employees/${encodeURIComponent(row.id)}`, {
-      isActive: nextActive ? 1 : 0,
-    });
-    persist({
-      ...store,
-      users: (store.users || []).map((u) =>
-        u.id === row.id ? { ...u, isActive: nextActive, status: nextActive ? "Active" : "Inactive" } : u
-      ),
-    });
+    try {
+      await apiClient.patch(`/v1/employees/${encodeURIComponent(row.id)}`, {
+        isActive: nextActive ? 1 : 0,
+      });
+      persist({
+        ...store,
+        users: (store.users || []).map((u) =>
+          u.id === row.id ? { ...u, isActive: nextActive, status: nextActive ? "Active" : "Inactive" } : u
+        ),
+      });
+    } catch (err) {
+      window.alert(err?.message || "Failed to update user status.");
+    }
   };
 
   const remove = async (id) => {

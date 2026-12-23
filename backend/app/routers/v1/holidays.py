@@ -112,7 +112,7 @@ def create_holiday(
             icon="calendar",
             title=f"Holiday Announced: {holiday.title}",
             message=f"{holiday.title} ({holiday.holiday_date}) has been added to the Holiday Calendar.",
-            is_read=False,
+            is_read=0,
             meta_json=json.dumps({
                 "holidayId": holiday.id,
                 "holidayDate": holiday.holiday_date,

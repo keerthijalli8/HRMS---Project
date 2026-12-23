@@ -380,7 +380,7 @@ export default function UsageAnalytics() {
             id: 1,
             name: "Backend API",
             detail: "FastAPI + PostgreSQL Service",
-            status: health?.status === "ok" ? "Operational" : "Degraded",
+            status: ["ok", "up", "healthy"].includes(String(health?.status || "").toLowerCase()) ? "Operational" : "Degraded",
             uptime: null,
             latency,
             icon: Server,

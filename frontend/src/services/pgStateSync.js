@@ -224,11 +224,18 @@ function clearEmployeeCachedStorage() {
       k.startsWith('hrms_emp_attendance_') ||
       k.startsWith('hrms_emp_regularisations') ||
       k.startsWith('hrms_emp_') ||
+      k.startsWith('technomold_teamlead_') ||
+      k.startsWith('nexora_') ||
+      k.startsWith('hrms-admin-') ||
       k === 'hrms_employee_avatar_url' ||
       k === 'hrms_employee_profile_overrides' ||
+      k === 'hrms_employee_settings' ||
+      k === 'hrms_employee_sessions' ||
       k === 'hrms_profile' ||
       k === 'hrms_settings' ||
-      k === 'hrms_sessions'
+      k === 'hrms_sessions' ||
+      k === 'superAdminProfile' ||
+      k === 'superAdminFirstName'
     ) {
       keysToClear.push(k);
     }
