@@ -296,6 +296,9 @@ def delete_task(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    role = (user.role or "").strip().upper()
+    if role not in HR_ROLES and role not in {"MANAGER", "TEAM_LEAD"}:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Only authorized managers or HR can delete tasks.")
     task = db.get(TaskItem, task_id)
     if not task:
         raise AppError(status.HTTP_404_NOT_FOUND, "Task not found.")

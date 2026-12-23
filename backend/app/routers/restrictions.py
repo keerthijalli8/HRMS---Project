@@ -128,12 +128,13 @@ def get_employee_restrictions_endpoint(
     employee_id: str,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    _viewer: CurrentUser = Depends(require_role("ADMIN", "HR")),
+    viewer: CurrentUser = Depends(require_role("ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
     return restrictions_service.list_employee_restrictions(
         db,
         employee_id=employee_id,
+        actor=viewer,
         page=page,
         page_size=page_size,
     )

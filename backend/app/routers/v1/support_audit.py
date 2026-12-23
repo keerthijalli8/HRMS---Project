@@ -125,9 +125,16 @@ def _serialize_audit(e: AuditEvent, actor: Employee | None = None) -> dict[str, 
 
 @router.get("/support/tickets")
 def list_tickets(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    role = (user.role or "").strip().upper()
     stmt = select(SupportTicket)
-    if user.role.upper() not in IT_TICKET_ROLES:
-        stmt = stmt.where(SupportTicket.employee_id == user.employee_id)
+    if role == "SUPER_ADMIN":
+        if user.tenant_id:
+            stmt = stmt.where(SupportTicket.tenant_id == user.tenant_id)
+    else:
+        tenant_id = require_verified_tenant_context(db, user)
+        stmt = stmt.where(SupportTicket.tenant_id == tenant_id)
+        if role not in IT_TICKET_ROLES:
+            stmt = stmt.where(SupportTicket.employee_id == user.employee_id)
     rows = db.scalars(stmt.order_by(SupportTicket.created_at.desc())).all()
     items = [_serialize_ticket(r) for r in rows]
     return {"count": len(items), "data": items}
@@ -158,6 +165,11 @@ def create_ticket(
         eligible_roles = IT_TICKET_ROLES
         if not assigned or assigned.is_active == 0 or (assigned.role or "").strip().upper() not in eligible_roles:
             raise AppError(status.HTTP_400_BAD_REQUEST, "The selected support user is not eligible for ticket assignment.")
+        if role != "SUPER_ADMIN":
+            from app.core.security import resolve_employee_tenant_context
+            _, assigned_tenant = resolve_employee_tenant_context(db, assigned)
+            if not assigned_tenant or assigned_tenant.id != tenant_id:
+                raise AppError(status.HTTP_403_FORBIDDEN, "Assignee does not belong to your tenant.")
 
     now_str = _now_iso()
     initial_messages = [
@@ -172,6 +184,7 @@ def create_ticket(
     ticket = SupportTicket(
         id=f"TKT_{secrets.token_hex(4)}",
         employee_id=user.employee_id,
+        tenant_id=tenant_id,
         employee_name=actor_name,
         category=payload.category.strip(),
         subject=payload.subject.strip(),
@@ -207,6 +220,10 @@ def update_ticket(
     ticket = db.get(SupportTicket, ticket_id)
     if not ticket:
         raise AppError(status.HTTP_404_NOT_FOUND, "Support ticket not found.")
+    if (user.role or "").strip().upper() != "SUPER_ADMIN":
+        tenant_id = require_verified_tenant_context(db, user)
+        if ticket.tenant_id != tenant_id:
+            raise AppError(status.HTTP_404_NOT_FOUND, "Support ticket not found.")
     if ticket.employee_id != user.employee_id and user.role.upper() not in IT_TICKET_ROLES:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to update this ticket.")
 
@@ -263,6 +280,10 @@ def delete_ticket(
     ticket = db.get(SupportTicket, ticket_id)
     if not ticket:
         raise AppError(status.HTTP_404_NOT_FOUND, "Support ticket not found.")
+    if (user.role or "").strip().upper() != "SUPER_ADMIN":
+        tenant_id = require_verified_tenant_context(db, user)
+        if ticket.tenant_id != tenant_id:
+            raise AppError(status.HTTP_404_NOT_FOUND, "Support ticket not found.")
     if ticket.employee_id != user.employee_id and user.role.upper() not in IT_TICKET_ROLES:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this ticket.")
     db.delete(ticket)
@@ -319,10 +340,13 @@ def list_audit_logs(
 @router.post("/audit-logs", status_code=status.HTTP_201_CREATED)
 def record_audit_log(
     payload: AuditCreate,
-    user: CurrentUser = Depends(authenticate),
+    user: CurrentUser = Depends(require_roles("SUPER_ADMIN", "ADMIN", "IT_ADMIN", "HR", "HR_ADMIN")),
     db: Session = Depends(get_db),
 ):
     emp = db.get(Employee, user.employee_id)
+    details_payload = dict(payload.details or {})
+    details_payload["clientReported"] = True
+    details_payload["actorRole"] = user.role
     evt = AuditEvent(
         id=f"AUD_{secrets.token_hex(5)}",
         actor_id=user.employee_id,
@@ -333,7 +357,7 @@ def record_audit_log(
         entity_type=payload.entityType,
         entity_id=payload.entityId,
         summary=payload.summary.strip(),
-        details_json=json.dumps(payload.details or {}),
+        details_json=json.dumps(details_payload),
     )
     db.add(evt)
     db.commit()

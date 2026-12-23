@@ -724,6 +724,8 @@ def withdraw_leave(
     leave = db.scalars(stmt).first()
     if not leave:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
+    if leave.employee_id != user.employee_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "You can only withdraw your own leave request.")
     if leave.status == "Withdrawn" and leave.reviewed_by == user.employee_id:
         return {
             "success": True,
@@ -777,7 +779,8 @@ def update_leave(
     leave = db.get(LeaveRequest, leave_id)
     if not leave:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
-    if leave.employee_id not in get_leave_accessible_employee_ids(db, user):
+    accessible = get_leave_accessible_employee_ids(db, user)
+    if accessible is not None and leave.employee_id not in accessible:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to modify this leave request.")
     next_start = payload.startDate or leave.start_date
     next_end = payload.endDate or leave.end_date
@@ -822,7 +825,8 @@ def delete_leave(
     leave = db.get(LeaveRequest, leave_id)
     if not leave:
         raise AppError(status.HTTP_404_NOT_FOUND, "Leave request not found.")
-    if leave.employee_id not in get_leave_accessible_employee_ids(db, user):
+    accessible = get_leave_accessible_employee_ids(db, user)
+    if accessible is not None and leave.employee_id not in accessible:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this leave request.")
     db.delete(leave)
     db.commit()

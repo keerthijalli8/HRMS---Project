@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, authenticate
+from app.core.security import AppError, CurrentUser, authenticate, require_verified_tenant_context
 from app.models.core import DashboardState
 
 router = APIRouter(prefix="/api/state", tags=["Dashboard State Persistence (/api/state)"])
@@ -58,23 +58,26 @@ def infer_dashboard(store_key: str) -> str:
     return "shared"
 
 
-def _upsert_entry(db: Session, key: str, value_text: str, employee_id: str) -> None:
+def _upsert_entry(db: Session, key: str, value_text: str, employee_id: str, tenant_id: str) -> None:
     if _is_attendance_excluded_key(key):
         return
+    scoped_key = f"{tenant_id}::{key}"
     updated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     dashboard = infer_dashboard(key)
-    existing = db.get(DashboardState, key)
+    existing = db.get(DashboardState, scoped_key)
     if existing:
         existing.dashboard = dashboard
         existing.value_text = value_text
+        existing.tenant_id = tenant_id
         existing.updated_by = employee_id
         existing.updated_at = updated_at
     else:
         db.add(
             DashboardState(
-                store_key=key,
+                store_key=scoped_key,
                 dashboard=dashboard,
                 value_text=value_text,
+                tenant_id=tenant_id,
                 updated_by=employee_id,
                 updated_at=updated_at,
             )
@@ -84,14 +87,21 @@ def _upsert_entry(db: Session, key: str, value_text: str, employee_id: str) -> N
 @router.get("")
 @router.get("/")
 def get_all_state(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    rows = db.scalars(select(DashboardState).order_by(DashboardState.store_key.asc())).all()
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(DashboardState)
+        .where(DashboardState.tenant_id == tenant_id)
+        .order_by(DashboardState.store_key.asc())
+    ).all()
+    prefix = f"{tenant_id}::"
     data: dict[str, str] = {}
     for row in rows:
-        if _is_attendance_excluded_key(row.store_key):
+        logical_key = row.store_key[len(prefix):] if row.store_key.startswith(prefix) else row.store_key
+        if _is_attendance_excluded_key(logical_key):
             continue
-        if _is_user_scoped_key(row.store_key, row.dashboard) and row.updated_by != user.employee_id:
+        if _is_user_scoped_key(logical_key, row.dashboard) and row.updated_by != user.employee_id:
             continue
-        data[row.store_key] = row.value_text
+        data[logical_key] = row.value_text
     return {
         "count": len(data),
         "database": "postgres" if settings.is_postgres else "sqlite",
@@ -105,6 +115,7 @@ async def bulk_upsert_state(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     body = await request.json()
     entries = body.get("entries")
     if not isinstance(entries, dict):
@@ -114,7 +125,7 @@ async def bulk_upsert_state(
     for key in keys:
         raw_val = entries[key]
         val_text = raw_val if isinstance(raw_val, str) else json.dumps(raw_val)
-        _upsert_entry(db, key, val_text, user.employee_id)
+        _upsert_entry(db, key, val_text, user.employee_id, tenant_id)
 
     db.commit()
     return {"success": True, "count": len(keys)}
@@ -127,6 +138,7 @@ async def put_state_entry(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     clean_key = unquote(key or "").strip()
     if not clean_key:
         raise AppError(status.HTTP_400_BAD_REQUEST, "State key is required.")
@@ -137,7 +149,7 @@ async def put_state_entry(
 
     raw_val = body["value"]
     val_text = raw_val if isinstance(raw_val, str) else json.dumps(raw_val)
-    _upsert_entry(db, clean_key, val_text, user.employee_id)
+    _upsert_entry(db, clean_key, val_text, user.employee_id, tenant_id)
     db.commit()
     return {"success": True, "key": clean_key}
 
@@ -145,15 +157,19 @@ async def put_state_entry(
 @router.delete("/{key:path}")
 def delete_state_entry(
     key: str,
-    _user: CurrentUser = Depends(authenticate),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     clean_key = unquote(key or "").strip()
     if not clean_key:
         raise AppError(status.HTTP_400_BAD_REQUEST, "State key is required.")
 
-    row = db.get(DashboardState, clean_key)
+    scoped_key = f"{tenant_id}::{clean_key}"
+    row = db.get(DashboardState, scoped_key)
     if row:
+        if row.tenant_id != tenant_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Access denied.")
         db.delete(row)
         db.commit()
     return {"success": True, "key": clean_key}

@@ -6,8 +6,10 @@ import {
 } from 'lucide-react';
 
 import React, { useRef, useState } from 'react';
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
+import {
+  downloadPayslipPdf,
+  listPayslips
+} from '../../../hr/services/payrollApi.js';
 
 import {
   Download,
@@ -1173,7 +1175,6 @@ export default function MyPayslip({
   const handleDownload = async () => {
 
     if (
-      !payslipRef.current ||
       isDownloading ||
       !employeeId ||
       totals.netPay < 0
@@ -1184,106 +1185,23 @@ export default function MyPayslip({
     setIsDownloading(true);
 
     try {
+      const targetPeriod = String(payPeriod || '').trim().toLowerCase();
+      const res = await listPayslips({ employeeId });
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      const match =
+        rows.find(r => String(r.payPeriod || '').trim().toLowerCase() === targetPeriod) ||
+        rows[0];
 
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
+      if (!match?.id) {
+        throw new Error(`No generated payslip found for ${payPeriod}.`);
       }
 
-      const documentImages = Array.from(
-        payslipRef.current.querySelectorAll('img')
-      );
-
-      await Promise.all(
-        documentImages.map(async image => {
-
-          if (typeof image.decode === 'function') {
-
-            await image.decode();
-
-          }
-
-          if (!image.complete || !image.naturalWidth) {
-
-            throw new Error(
-              'Company logo could not be loaded.'
-            );
-
-          }
-
-        })
-      );
-
-      const canvas = await html2canvas(
-        payslipRef.current,
-        {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          logging: false,
-
-          width: Math.ceil(payslipRef.current.getBoundingClientRect().width),
-
-          windowWidth:
-            Math.max(
-              1280,
-              payslipRef.current.scrollWidth
-            )
-        }
-      );
-
-      const image =
-        canvas.toDataURL('image/png');
-
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
-      });
-
-      const pageWidth =
-        pdf.internal.pageSize.getWidth();
-
-      const pageHeight =
-        pdf.internal.pageSize.getHeight();
-
-      const margin = 8;
-
-      const scale = Math.min(
-        (pageWidth - margin * 2) /
-          canvas.width,
-
-        (pageHeight - margin * 2) /
-          canvas.height
-      );
-
-      const imageWidth =
-        canvas.width * scale;
-
-      const imageHeight =
-        canvas.height * scale;
-
-      pdf.addImage(
-        image,
-        'PNG',
-        (pageWidth - imageWidth) / 2,
-        margin,
-        imageWidth,
-        imageHeight
-      );
-
-      const safeName = identity.name
-        .replace(/[\\/:*?"<>|]/g, '-');
-
-      const prefix = payroll.isDemo
-        ? 'Preview Payslip'
-        : 'Employee Payslip';
-
-      pdf.save(
-        `${prefix} - ${safeName} - ${payPeriod}.pdf`
-      );
+      const safeName = identity.name.replace(/[\\/:*?"<>|]/g, '-');
+      const filename = `Payslip - ${safeName} - ${match.payPeriod || payPeriod}.pdf`;
+      await downloadPayslipPdf(match.id, filename);
 
       triggerToast?.(
-        'Payslip PDF generated.',
+        'Payslip PDF downloaded from server.',
         'good'
       );
 
@@ -1295,7 +1213,7 @@ export default function MyPayslip({
       );
 
       triggerToast?.(
-        'Unable to download payslip.',
+        error?.message || 'Unable to download payslip.',
         'error'
       );
 

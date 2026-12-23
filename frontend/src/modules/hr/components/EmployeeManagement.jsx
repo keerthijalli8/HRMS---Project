@@ -46,6 +46,10 @@ const INITIAL_EMPLOYEES = [
 
 export function EmployeeManagement({ onTriggerToast }) {
   const [employees, setEmployees] = useState(() => {
+    const token = getStoredToken();
+    if (token && !token.startsWith('hrms-test-only:')) {
+      return [];
+    }
     try {
       const saved = localStorage.getItem('nexora_employees');
       return saved ? JSON.parse(saved) : INITIAL_EMPLOYEES;
@@ -77,7 +81,10 @@ export function EmployeeManagement({ onTriggerToast }) {
   });
 
   useEffect(() => {
-    localStorage.setItem('nexora_employees', JSON.stringify(employees));
+    const token = getStoredToken();
+    if (!token || token.startsWith('hrms-test-only:')) {
+      localStorage.setItem('nexora_employees', JSON.stringify(employees));
+    }
   }, [employees]);
 
   useEffect(() => {
@@ -94,21 +101,21 @@ export function EmployeeManagement({ onTriggerToast }) {
       return apiClient
         .get('/v1/employees')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
-          setEmployees(
-            res.data.map((e) => ({
-              id: e.id,
-              name: e.name,
-              email: e.work_email || e.email || '',
-              phone: e.phone || e.profile?.mobile || '',
-              role: e.designation || e.role || 'Employee',
-              department: e.department || 'Engineering',
-              employmentType: e.profile?.type || 'Full-Time',
-              joinDate: e.joining_date || '',
-              status: e.is_active === 0 ? 'Inactive' : (e.profile?.status || 'Active'),
-              manager: e.profile?.mgr || '',
-            }))
-          );
+          if (!active || !Array.isArray(res?.data)) return;
+          const mapped = res.data.map((e) => ({
+            id: e.id,
+            name: e.name,
+            email: e.work_email || e.email || '',
+            phone: e.phone || e.profile?.mobile || '',
+            role: e.designation || e.role || 'Employee',
+            department: e.department || 'Engineering',
+            employmentType: e.profile?.type || 'Full-Time',
+            joinDate: e.joining_date || '',
+            status: e.is_active === 0 ? 'Inactive' : (e.profile?.status || 'Active'),
+            manager: e.profile?.mgr || '',
+          }));
+          setEmployees(mapped);
+          localStorage.setItem('nexora_employees', JSON.stringify(mapped));
         })
         .catch(() => {});
     };

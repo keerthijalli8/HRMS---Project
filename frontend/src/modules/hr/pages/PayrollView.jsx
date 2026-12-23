@@ -5,11 +5,12 @@ import React, {
   useCallback
 } from "react";
 
-import { jsPDF } from "jspdf";
+import { downloadPayslipPdf, listPayslips } from "../services/payrollApi.js";
 import { apiClient, getStoredToken } from "../../../api/index.js";
 import { Icon } from "../components/Icon.jsx";
 import { BrandLogo } from "../../../components/BrandLogo.jsx";
 import { RevealedBenefitsPanel } from "../components/RevealedBenefitsPanel.jsx";
+import { PayrollLifecyclePanel } from "../components/PayrollLifecyclePanel.jsx";
 import { employeeData } from "../data/mockData.js";
 import { formatCurrency } from "../utils/format.js";
 
@@ -61,193 +62,9 @@ const COMPANY = {
   signatory: "R. Vinay"
 };
 
-const SEPTEMBER_2026_DUMMY_SNAPSHOT = {
-  "EMP-1042": {
-    id: "EMP-1042",
-    name: "Aarav Sharma",
-    email: "aarav.sharma@technomold.com",
-    role: "Senior Software Engineer",
-    department: "Engineering",
-    location: "Hyderabad",
-    grade: "L2",
-    experience: 3,
-    annualCTC: 650000,
-    monthlyCTC: 54167,
-    basic: 27083,
-    hra: 13542,
-    conveyance: 1600,
-    specialAllowance: 11942,
-    grossMonthly: 54167,
-    grossSalary: 54167,
-    lopDays: 2,
-    lopDeduction: 3611,
-    pfDeduction: 1800,
-    ptDeduction: 200,
-    tdsDeduction: 2240,
-    deductions: 7851,
-    netPayable: 46316,
-    bonusAmount: 0,
-    bonusReason: "",
-    bankName: "HDFC Bank",
-    bankAccount: "XXXX1234",
-    pan: "ABCDE1234F",
-    pfNumber: "TS/HYD/12345",
-    uan: "100987654321",
-    doj: "2024-01-15",
-    dob: "2000-05-12",
-    gender: "Male"
-  },
-  "EMP-2001": {
-    id: "EMP-2001",
-    name: "Rohan Verma",
-    email: "rohan.verma@technomold.com",
-    role: "Software Engineer",
-    department: "Engineering",
-    location: "Hyderabad",
-    grade: "L2",
-    experience: 4,
-    annualCTC: 780000,
-    monthlyCTC: 65000,
-    basic: 32500,
-    hra: 16250,
-    conveyance: 1600,
-    specialAllowance: 14650,
-    grossMonthly: 65000,
-    grossSalary: 65000,
-    lopDays: 3,
-    lopDeduction: 6500,
-    pfDeduction: 1800,
-    ptDeduction: 200,
-    tdsDeduction: 3450,
-    deductions: 11950,
-    netPayable: 53050,
-    bonusAmount: 0,
-    bonusReason: "",
-    bankName: "ICICI Bank",
-    bankAccount: "XXXX5678",
-    pan: "FGHIJ5678K",
-    pfNumber: "TS/HYD/67890",
-    uan: "100123456789",
-    doj: "2023-06-10",
-    dob: "1999-11-20",
-    gender: "Male"
-  },
-  "EMP-1002": {
-    id: "EMP-1002",
-    name: "Meera Reddy",
-    email: "meera.reddy@technomold.com",
-    role: "UI/UX Designer",
-    department: "Product & Design",
-    location: "Hyderabad",
-    grade: "L2",
-    experience: 3,
-    annualCTC: 850000,
-    monthlyCTC: 70833,
-    basic: 35417,
-    hra: 17708,
-    conveyance: 1600,
-    specialAllowance: 16108,
-    grossMonthly: 70833,
-    grossSalary: 70833,
-    lopDays: 1,
-    lopDeduction: 2361,
-    pfDeduction: 1800,
-    ptDeduction: 200,
-    tdsDeduction: 4120,
-    deductions: 8481,
-    netPayable: 62352,
-    bonusAmount: 0,
-    bonusReason: "",
-    bankName: "Axis Bank",
-    bankAccount: "XXXX9012",
-    pan: "KLMNO9012P",
-    pfNumber: "TS/HYD/11223",
-    uan: "100456789123",
-    doj: "2023-03-01",
-    dob: "2001-02-15",
-    gender: "Female"
-  },
-  "EMP-1003": {
-    id: "EMP-1003",
-    name: "Vikram Malhotra",
-    email: "vikram.malhotra@technomold.com",
-    role: "Frontend Developer",
-    department: "Product & Design",
-    location: "Hyderabad",
-    grade: "L2",
-    experience: 2,
-    annualCTC: 720000,
-    monthlyCTC: 60000,
-    basic: 30000,
-    hra: 15000,
-    conveyance: 1600,
-    specialAllowance: 13400,
-    grossMonthly: 60000,
-    grossSalary: 60000,
-    lopDays: 0,
-    lopDeduction: 0,
-    pfDeduction: 1800,
-    ptDeduction: 200,
-    tdsDeduction: 2900,
-    deductions: 4900,
-    netPayable: 55100,
-    bonusAmount: 0,
-    bonusReason: "",
-    bankName: "State Bank of India",
-    bankAccount: "XXXX3456",
-    pan: "PQRST3456U",
-    pfNumber: "TS/HYD/44556",
-    uan: "100789123456",
-    doj: "2023-09-12",
-    dob: "2000-08-30",
-    gender: "Male"
-  },
-  "EMP-1088": {
-    id: "EMP-1088",
-    name: "Pooja Patel",
-    email: "pooja.patel@technomold.com",
-    role: "HR Manager",
-    department: "HR & Operations",
-    location: "Hyderabad",
-    grade: "L1",
-    experience: 2,
-    annualCTC: 550000,
-    monthlyCTC: 45833,
-    basic: 22917,
-    hra: 11458,
-    conveyance: 1600,
-    specialAllowance: 9858,
-    grossMonthly: 45833,
-    grossSalary: 45833,
-    lopDays: 0,
-    lopDeduction: 0,
-    pfDeduction: 1800,
-    ptDeduction: 150,
-    tdsDeduction: 1650,
-    deductions: 3600,
-    netPayable: 42233,
-    bonusAmount: 0,
-    bonusReason: "",
-    bankName: "Kotak Mahindra Bank",
-    bankAccount: "XXXX7890",
-    pan: "UVWXY7890Z",
-    pfNumber: "TS/HYD/77889",
-    uan: "100321654987",
-    doj: "2024-02-01",
-    dob: "2002-01-10",
-    gender: "Female"
-  }
-};
+const SEPTEMBER_2026_DUMMY_SNAPSHOT = {};
 
-const OTHER_EMPLOYEES_DUMMY_CTC = {
-  "aarav sharma": { annualCTC: 650000, grade: "L2" },
-  "meera reddy": { annualCTC: 850000, grade: "L2" },
-  "rohan varma": { annualCTC: 780000, grade: "L2" },
-  "vikram malhotra": { annualCTC: 720000, grade: "L2" },
-  "devansh mehta": { annualCTC: 520000, grade: "L1" },
-  "sneha nair": { annualCTC: 550000, grade: "L1" },
-  "anita desai": { annualCTC: 480000, grade: "L1" }
-};
+const OTHER_EMPLOYEES_DUMMY_CTC = {};
 
 const LOCATIONS = [
   "Hyderabad",
@@ -548,203 +365,24 @@ function getDetailRows(c) {
   ];
 }
 
-function downloadPayslipPDF(calc, cycle = DEFAULT_CYCLE, draft = false) {
-  const pdf = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4"
-  });
-
-  const left = 12;
-  const right = 198;
-  const width = right - left;
-
-  const drawText = (text, x, y, size = 8, bold = false, align = "left") => {
-    pdf.setFont("helvetica", bold ? "bold" : "normal");
-    pdf.setFontSize(size);
-    pdf.setTextColor(25, 35, 45);
-    pdf.text(safeStr(text), x, y, { align });
-  };
-
-  const line = (x1, y1, x2, y2) => {
-    pdf.setDrawColor(70, 80, 90);
-    pdf.setLineWidth(0.25);
-    pdf.line(x1, y1, x2, y2);
-  };
-
-  pdf.setDrawColor(65, 75, 85);
-  pdf.setLineWidth(0.45);
-  pdf.rect(left, 10, width, 269);
-
-  drawText(COMPANY.name, (left + right) / 2, 19, 11, true, "center");
-  drawText(COMPANY.singleLineAddress, (left + right) / 2, 24, 6.8, false, "center");
-  line(left, 31, right, 31);
-
-  drawText(
-    `${draft ? "DRAFT " : ""}EMPLOYEE PAYSLIP - ${safeStr(cycle).toUpperCase()}`,
-    105,
-    37,
-    10,
-    true,
-    "center"
-  );
-  line(left, 41, right, 41);
-
-  const employeeRows = getDetailRows(calc);
-  const colX = [12, 44, 105, 137, 198];
-
-  let y = 41;
-  const rowHeight = 8;
-
-  employeeRows.forEach((row) => {
-    line(left, y + rowHeight, right, y + rowHeight);
-    for (let i = 1; i < colX.length - 1; i++) {
-      line(colX[i], y, colX[i], y + rowHeight);
-    }
-
-    drawText(row[0], colX[0] + 2, y + 5.2, 7, true);
-    drawText(clean(row[1]), colX[1] + 2, y + 5.2, 7);
-    drawText(row[2], colX[2] + 2, y + 5.2, 7, true);
-    drawText(clean(row[3]), colX[3] + 2, y + 5.2, 7);
-
-    y += rowHeight;
-  });
-
-  const std = POLICY.lopDivisor;
-  const lop = num(calc.lopDays);
-
-  pdf.setFillColor(231, 241, 243);
-  pdf.rect(left, y, width, 9, "F");
-  drawText(
-    `Standard Days: ${std}     Payable Days: ${std - lop}     LOP Days: ${lop}     Arrear Days: 0`,
-    105,
-    y + 5.8,
-    8,
-    true,
-    "center"
-  );
-  y += 9;
-  line(left, y, right, y);
-
-  const x = [12, 61, 85, 109, 126, 150, 178, 198];
-  pdf.setFillColor(220, 236, 238);
-  pdf.rect(left, y, width, 11, "F");
-
-  const headers = [
-    "EARNINGS",
-    "MONTHLY",
-    "CURRENT",
-    "ARREAR",
-    "TOTAL",
-    "DEDUCTIONS",
-    "TOTAL"
-  ];
-
-  headers.forEach((header, i) => {
-    drawText(header, (x[i] + x[i + 1]) / 2, y + 6.8, 6.5, true, "center");
-  });
-
-  for (let i = 1; i < x.length - 1; i++) {
-    line(x[i], y, x[i], y + 11);
+async function downloadPayslipPDF(calc, cycle = DEFAULT_CYCLE, _draft = false) {
+  let payslipId = calc?.payslipId || (String(calc?.id || "").startsWith("SLP_") ? calc.id : null);
+  const empId = calc?.employeeId || calc?.id;
+  if (!payslipId && empId) {
+    const res = await listPayslips({ employeeId: empId });
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    const targetPeriod = String(cycle || "").trim().toLowerCase();
+    const match =
+      rows.find((r) => String(r.payPeriod || "").trim().toLowerCase() === targetPeriod) ||
+      rows[0];
+    payslipId = match?.id || null;
   }
-
-  y += 11;
-  line(left, y, right, y);
-
-  getPayslipRows(calc).forEach((row) => {
-    const values = [
-      row.earning,
-      pdfMoney(row.amount),
-      pdfMoney(row.amount),
-      pdfMoney(0),
-      pdfMoney(row.amount),
-      row.deduction || "-",
-      row.deductionAmount === null ? "-" : pdfMoney(row.deductionAmount)
-    ];
-
-    values.forEach((value, i) => {
-      const label = i === 0 || i === 5;
-      drawText(
-        value,
-        label ? x[i] + 1.5 : x[i + 1] - 1.5,
-        y + 6.2,
-        6.1,
-        label,
-        label ? "left" : "right"
-      );
-    });
-
-    for (let i = 1; i < x.length - 1; i++) {
-      line(x[i], y, x[i], y + 10);
-    }
-
-    y += 10;
-    line(left, y, right, y);
-  });
-
-  pdf.setFillColor(232, 242, 241);
-  pdf.rect(left, y, width, 11, "F");
-
-  const totals = [
-    "GROSS EARNINGS",
-    pdfMoney(calc.grossSalary),
-    pdfMoney(calc.grossSalary),
-    pdfMoney(0),
-    pdfMoney(calc.grossSalary),
-    "TOTAL DEDUCTIONS",
-    pdfMoney(calc.deductions)
-  ];
-
-  totals.forEach((value, i) => {
-    const label = i === 0 || i === 5;
-    drawText(
-      value,
-      label ? x[i] + 1.5 : x[i + 1] - 1.5,
-      y + 6.8,
-      6,
-      true,
-      label ? "left" : "right"
-    );
-  });
-
-  for (let i = 1; i < x.length - 1; i++) {
-    line(x[i], y, x[i], y + 11);
+  if (!payslipId) {
+    throw new Error(`No persisted payslip found on server for ${cycle}. Process payroll first.`);
   }
-
-  y += 11;
-  line(left, y, right, y);
-
-  pdf.setFillColor(218, 239, 232);
-  pdf.rect(left, y, width, 12, "F");
-  drawText("NET PAY", 18, y + 7.8, 10, true);
-  drawText(pdfMoney(calc.netPayable), 192, y + 7.8, 10, true, "right");
-  y += 12;
-  line(left, y, right, y);
-
-  drawText("AMOUNT IN WORDS:", 17, y + 6, 8, true);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(7.5);
-  pdf.text(amountInWords(calc.netPayable), 17, y + 11, { maxWidth: 175 });
-  y += 16;
-
-  pdf.setFont("courier", "italic");
-  pdf.setFontSize(16);
-  pdf.setTextColor(15, 23, 42);
-  pdf.text(COMPANY.signatory, 165, y + 2, { align: "center" });
-  line(140, y + 7, 190, y + 7);
-  drawText("Authorized Signatory", 165, y + 12, 8, true, "center");
-  drawText(COMPANY.name, 165, y + 17, 7, false, "center");
-
-  const safeId = safeStr(calc.id || "Employee").replace(/[^a-zA-Z0-9_-]/g, "_");
-  pdf.save(
-    `${draft ? "Draft_" : ""}Payslip_${safeId}_${safeStr(cycle).replace(/\s+/g, "_")}.pdf`
-  );
+  const safePeriod = String(cycle || "payslip").replace(/\s+/g, "-").replace(/[^a-zA-Z0-9_-]/g, "");
+  await downloadPayslipPdf(payslipId, `Payslip-${empId || "employee"}-${safePeriod}.pdf`);
 }
-
-
-// ============================================================
-// PAYROLL CSV DOWNLOAD
-// ============================================================
 
 function downloadPayrollCSV(rows, cycle) {
   const escapeCell = (value) => {
@@ -973,12 +611,16 @@ function MetricCard({
 
         <div
           className={`
-            w-10 h-10 rounded-xl shrink-0
+            w-10 h-10 rounded-xl shrink-0 overflow-hidden
             flex items-center justify-center
             ${tones[tone] || tones.accent}
           `}
         >
-          <Icon name={icon} className="w-[18px] h-[18px]" />
+          {icon === "brand-logo" ? (
+            <BrandLogo className="w-full h-full p-1 object-contain select-none" />
+          ) : (
+            <Icon name={icon} className="w-[18px] h-[18px]" />
+          )}
         </div>
       </div>
     </Element>
@@ -1073,8 +715,12 @@ function PanelHeader({ title, description, icon, actions }) {
   return (
     <div className="px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="flex items-center gap-3.5 min-w-0">
-        <div className="w-10 h-10 rounded-xl shrink-0 hr-tint-accent flex items-center justify-center">
-          <Icon name={icon} className="w-[18px] h-[18px]" />
+        <div className="w-10 h-10 rounded-xl shrink-0 overflow-hidden hr-tint-accent flex items-center justify-center">
+          {icon === "brand-logo" ? (
+            <BrandLogo className="w-full h-full p-1 object-contain select-none" />
+          ) : (
+            <Icon name={icon} className="w-[18px] h-[18px]" />
+          )}
         </div>
 
         <div className="min-w-0">
@@ -1324,20 +970,13 @@ export const PayrollView = ({
     getActiveBonusEmployeesCountForCycle(DEFAULT_CYCLE)
   );
 
-  const [runSnapshots, setRunSnapshots] = useState(() => {
-    const saved = readStorage(SNAPSHOT_KEY, {});
-    if (!saved["September 2026"]) {
-      return {
-        ...saved,
-        "September 2026": SEPTEMBER_2026_DUMMY_SNAPSHOT
-      };
-    }
-    return saved;
-  });
+  const [runSnapshots, setRunSnapshots] = useState(() => readStorage(SNAPSHOT_KEY, {}));
 
   const [cycleStatuses, setCycleStatuses] = useState(() =>
     readStorage(CYCLE_STATUS_KEY, {})
   );
+
+  const [backendEmployees, setBackendEmployees] = useState(null);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -1346,8 +985,24 @@ export const PayrollView = ({
     Promise.all([
       apiClient.get("/v1/payroll/runs").catch(() => null),
       apiClient.get("/v1/payroll/payslips").catch(() => null),
-    ]).then(([runsRes, slipsRes]) => {
+      apiClient.get("/v1/employees").catch(() => null),
+    ]).then(([runsRes, slipsRes, empsRes]) => {
       if (!active) return;
+      if (Array.isArray(empsRes?.data)) {
+        setBackendEmployees(
+          empsRes.data.map((e) => ({
+            id: e.id,
+            name: e.name,
+            email: e.work_email || e.email || "",
+            dept: e.department || "Engineering",
+            department: e.department || "Engineering",
+            role: e.designation || e.role || "Employee",
+            location: e.location || e.profile?.location || "Hyderabad",
+            experience: e.profile?.experience || 0,
+            isActive: e.is_active !== 0,
+          }))
+        );
+      }
       const runs = Array.isArray(runsRes?.data) ? runsRes.data : [];
       const slips = Array.isArray(slipsRes?.data) ? slipsRes.data : [];
       if (runs.length) {
@@ -1371,6 +1026,7 @@ export const PayrollView = ({
                 ...(next[s.payPeriod][s.employeeId] || {}),
                 ...(s.breakdown || {}),
                 id: s.employeeId,
+                payslipId: s.id,
                 name: s.employeeName || s.employeeId,
                 grossSalary: s.grossSalary,
                 totalDeductions: s.totalDeductions,
@@ -1503,6 +1159,9 @@ export const PayrollView = ({
     salaryUnlocked ? formatCurrency(num(value)) : "₹ ••••••";
 
   const allEmployeesList = useMemo(() => {
+    if (Array.isArray(backendEmployees)) {
+      return backendEmployees.filter((e) => e.isActive !== false);
+    }
     const existingEmails = new Set(
       employeeData.map((employee) => normalize(employee.email)).filter(Boolean)
     );
@@ -1522,7 +1181,7 @@ export const PayrollView = ({
       }));
 
     return [...newEmployees, ...employeeData];
-  }, [onboardingStructures]);
+  }, [backendEmployees, onboardingStructures]);
 
 
   // ============================================================
@@ -2067,17 +1726,23 @@ export const PayrollView = ({
           (s, r) => s + num(r.netSalary || r.netPayable),
           0
         );
+        const seenEmployeeIds = new Set();
+        const uniquePayrollRows = payrollRows.filter((emp) => {
+          if (!emp?.id || seenEmployeeIds.has(emp.id)) return false;
+          seenEmployeeIds.add(emp.id);
+          return true;
+        });
         const runRes = await apiClient.post("/v1/payroll/runs", {
           payPeriod: selectedCycle,
           status: CYCLE_STATUSES.LOCKED,
-          employeeCount: payrollRows.length,
+          employeeCount: uniquePayrollRows.length,
           totalGross,
           totalDeductions: totalDed,
           totalNet
         });
         const runId = runRes?.id || null;
         await Promise.all(
-          payrollRows.slice(0, 50).map((emp) =>
+          uniquePayrollRows.map((emp) =>
             apiClient
               .post("/v1/payroll/payslips", {
                 payrollRunId: runId,
@@ -2172,18 +1837,18 @@ export const PayrollView = ({
     setPreviewPayslipData({ calc, cycle, draft });
   };
 
-  const handleDownloadPayslip = (
+  const handleDownloadPayslip = async (
     calc,
     cycle = selectedCycle,
     draft = !isLockedCycle
   ) => {
     if (!requireSalaryAccess()) return;
     try {
-      downloadPayslipPDF(calc, cycle, draft);
-      onTriggerToast?.("Payslip downloaded successfully.");
+      await downloadPayslipPDF(calc, cycle, draft);
+      onTriggerToast?.("Payslip PDF downloaded from server.");
     } catch (error) {
       console.error(error);
-      onTriggerToast?.("Unable to download the payslip.");
+      onTriggerToast?.(error?.message || "Unable to download the payslip.");
     }
   };
 
@@ -2245,6 +1910,16 @@ export const PayrollView = ({
 
   return (
     <div className="w-full min-w-0 flex flex-col gap-5 font-sans text-ink">
+      <PayrollLifecyclePanel
+        selectedCycle={selectedCycle}
+        currentUser={currentUser}
+        onTriggerToast={onTriggerToast}
+        onRunUpdated={(run) => {
+          if (run?.payPeriod && run?.status) {
+            setCycleStatuses((prev) => ({ ...prev, [run.payPeriod]: run.status }));
+          }
+        }}
+      />
       {/* PAYROLL NAVIGATION */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="hr-tab-track flex flex-wrap items-center gap-1 rounded-xl p-1 w-fit">
@@ -2376,7 +2051,7 @@ export const PayrollView = ({
             <PanelHeader
               title="Salary Structures"
               description={`${COMPANY.name} · Manage employee salary packages, confirm structures and maintain salary confidentiality.`}
-              icon="layers"
+              icon="brand-logo"
               actions={
                 <StatusBadge
                   label={salaryUnlocked ? "Salary Visible" : "Salary Hidden"}

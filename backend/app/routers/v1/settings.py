@@ -14,7 +14,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, authenticate, hash_pbkdf2_password, require_roles
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    authenticate,
+    hash_pbkdf2_password,
+    require_roles,
+    require_verified_tenant_context,
+)
 from app.models.core import AuditEvent, CompanyLicense, Employee, Organization, RolePermission, TenantBranch, TenantRecord, UserAccount, UserSetting
 from app.services.permissions_service import get_effective_permissions
 
@@ -164,11 +171,20 @@ def get_my_permissions(user: CurrentUser = Depends(authenticate), db: Session = 
 
 
 @router.get("/permissions")
-def list_permissions(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    rows = db.scalars(select(RolePermission).order_by(RolePermission.role_key.asc())).all()
+def list_permissions(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(RolePermission)
+        .where(RolePermission.tenant_id == tenant_id)
+        .order_by(RolePermission.role_key.asc())
+    ).all()
+    prefix = f"{tenant_id}::"
     return {
         "count": len(rows),
-        "data": {r.role_key: json.loads(r.permissions_json or "{}") for r in rows},
+        "data": {
+            (r.role_key[len(prefix):] if r.role_key.startswith(prefix) else r.role_key): json.loads(r.permissions_json or "{}")
+            for r in rows
+        },
     }
 
 
@@ -178,18 +194,24 @@ def upsert_permissions(
     user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     key = payload.roleKey.strip().upper()
-    row = db.get(RolePermission, key)
+    if key == "SUPER_ADMIN" and (user.role or "").strip().upper() != "SUPER_ADMIN":
+        raise AppError(status.HTTP_403_FORBIDDEN, "Cannot modify platform administrator permissions.")
+    scoped_key = f"{tenant_id}::{key}"
+    row = db.get(RolePermission, scoped_key)
     now_str = _now_iso()
     old_snapshot = json.loads(row.permissions_json or "{}") if row else None
     if row:
         row.permissions_json = json.dumps(payload.permissions)
+        row.tenant_id = tenant_id
         row.updated_by = user.employee_id
         row.updated_at = now_str
     else:
         db.add(
             RolePermission(
-                role_key=key,
+                role_key=scoped_key,
+                tenant_id=tenant_id,
                 permissions_json=json.dumps(payload.permissions),
                 updated_by=user.employee_id,
                 updated_at=now_str,

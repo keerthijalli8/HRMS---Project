@@ -76,7 +76,7 @@ class Settings:
         self.env: str = os.getenv("NODE_ENV", os.getenv("APP_ENV", "development"))
         self.frontend_url: str = os.getenv("FRONTEND_URL", "http://localhost:5174").strip() or "http://localhost:5174"
         self.backend_url: str = os.getenv("BACKEND_URL", f"http://127.0.0.1:{self.port}").strip() or f"http://127.0.0.1:{self.port}"
-        self.cors_origin_raw: str = (os.getenv("CORS_ORIGINS") or os.getenv("CORS_ORIGIN") or "*").strip()
+        self.cors_origin_raw: str = (os.getenv("CORS_ORIGINS") or os.getenv("CORS_ORIGIN") or "").strip()
         self.jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256").strip() or "HS256"
         self.jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
         # Keep the legacy RLS secret name compatible with the security workstream's
@@ -140,9 +140,26 @@ class Settings:
 
     @property
     def cors_origins(self) -> list[str]:
+        default_dev_origins = [
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ]
         if not self.cors_origin_raw or self.cors_origin_raw == "*":
-            return ["*"]
-        origins = [item.strip() for item in self.cors_origin_raw.split(",") if item.strip()]
+            origins: list[str] = []
+            if self.frontend_url:
+                origins.append(self.frontend_url)
+            if self.env.lower() != "production":
+                for origin in default_dev_origins:
+                    if origin not in origins:
+                        origins.append(origin)
+            return origins
+        origins = [
+            item.strip()
+            for item in self.cors_origin_raw.split(",")
+            if item.strip() and item.strip() != "*"
+        ]
         if self.frontend_url and self.frontend_url not in origins:
             origins.append(self.frontend_url)
         return origins

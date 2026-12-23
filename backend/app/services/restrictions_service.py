@@ -18,7 +18,13 @@ from app.core.attendance_gps import apply_punch_locations
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.live_sync import live_sync_broker
-from app.core.security import AppError, CurrentUser, _canonical_role, revoke_employee_sessions
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    _canonical_role,
+    resolve_employee_tenant_context,
+    revoke_employee_sessions,
+)
 from app.models.core import (
     AttendanceRecord,
     AuditLog,
@@ -162,6 +168,14 @@ def _assert_target_manageable(db: Session, actor: CurrentUser, target_employee_i
             "Administrators cannot suspend or terminate their own account.",
             code="SELF_RESTRICTION_FORBIDDEN",
         )
+    if actor.tenant_id and target.organization_id:
+        _, target_tenant = resolve_employee_tenant_context(db, target)
+        if not target_tenant or target_tenant.id != actor.tenant_id:
+            raise AppError(
+                status.HTTP_404_NOT_FOUND,
+                f"Employee '{target_employee_id}' not found.",
+                code="EMPLOYEE_NOT_FOUND",
+            )
     target_role = _canonical_role(target.role)
     if target_role == "ADMIN":
         raise AppError(
@@ -912,6 +926,7 @@ def list_employee_restrictions(
     db: Session,
     *,
     employee_id: str,
+    actor: CurrentUser | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
@@ -920,6 +935,10 @@ def list_employee_restrictions(
     ).first()
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, f"Employee '{employee_id}' not found.", code="EMPLOYEE_NOT_FOUND")
+    if actor and actor.tenant_id:
+        _, emp_tenant = resolve_employee_tenant_context(db, emp)
+        if not emp_tenant or emp_tenant.id != actor.tenant_id:
+            raise AppError(status.HTTP_404_NOT_FOUND, f"Employee '{employee_id}' not found.", code="EMPLOYEE_NOT_FOUND")
 
     base_stmt = select(EmployeeRestriction).where(EmployeeRestriction.employee_id == emp.id)
     total = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0

@@ -9,7 +9,7 @@ import json
 import secrets
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -23,6 +23,8 @@ from app.core.security import (
     authenticate,
     get_leave_accessible_employee_ids,
     require_hr,
+    require_verified_tenant_context,
+    verify_onboarding_token,
 )
 from app.models.core import (
     DashboardState,
@@ -407,8 +409,13 @@ def delete_document(
 
 
 @router.get("/onboarding/candidates")
-def list_onboarding_candidates(_user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
-    rows = db.scalars(select(OnboardingCandidate).order_by(OnboardingCandidate.created_at.desc())).all()
+def list_onboarding_candidates(user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(OnboardingCandidate)
+        .where(OnboardingCandidate.tenant_id == tenant_id)
+        .order_by(OnboardingCandidate.created_at.desc())
+    ).all()
     items = [_serialize_candidate(c) for c in rows]
     return {"count": len(items), "data": items}
 
@@ -416,11 +423,13 @@ def list_onboarding_candidates(_user: CurrentUser = Depends(require_hr), db: Ses
 @router.post("/onboarding/candidates", status_code=status.HTTP_201_CREATED)
 def create_onboarding_candidate(
     payload: OnboardingCandidateCreate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     cand = OnboardingCandidate(
         id=f"ONB_{secrets.token_hex(4)}",
+        tenant_id=tenant_id,
         name=payload.name.strip(),
         email=payload.email.strip().lower(),
         role_title=payload.roleTitle.strip(),
@@ -438,11 +447,12 @@ def create_onboarding_candidate(
 def update_onboarding_candidate(
     cand_id: str,
     payload: OnboardingCandidateUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     cand = db.get(OnboardingCandidate, cand_id)
-    if not cand:
+    if not cand or cand.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Onboarding candidate not found.")
     if payload.status is not None:
         cand.status = payload.status.strip()
@@ -466,10 +476,16 @@ def update_onboarding_candidate(
 def get_public_onboarding_profile(
     lookup_id: str,
     email: str | None = Query(default=None),
+    token: str | None = Query(default=None),
+    x_onboarding_token: str | None = Header(default=None, alias="X-Onboarding-Token"),
     db: Session = Depends(get_db),
 ):
     """Public candidate portal lookup so invited candidates can see pre-filled info & upload KYC docs."""
-    onb, applicant, state_entry = _find_public_onboarding_context(db, lookup_id, email)
+    claims = verify_onboarding_token(token or x_onboarding_token, lookup_id)
+    token_email = str(claims.get("email") or "").strip().lower()
+    if email and token_email and email.strip().lower() != token_email:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Email does not match onboarding invitation.")
+    onb, applicant, state_entry = _find_public_onboarding_context(db, lookup_id, email or token_email or None)
     if onb is None and applicant is None and state_entry is None:
         raise AppError(
             status.HTTP_404_NOT_FOUND,
@@ -523,10 +539,16 @@ def get_public_onboarding_profile(
 def submit_public_onboarding_documents(
     lookup_id: str,
     payload: PublicOnboardingUploadPayload,
+    token: str | None = Query(default=None),
+    x_onboarding_token: str | None = Header(default=None, alias="X-Onboarding-Token"),
     db: Session = Depends(get_db),
 ):
     """Public candidate upload endpoint persisting KYC documents to DB and HR Onboarding state."""
+    claims = verify_onboarding_token(token or x_onboarding_token, lookup_id)
     clean_email = payload.email.strip().lower()
+    token_email = str(claims.get("email") or "").strip().lower()
+    if token_email and clean_email != token_email:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Email does not match onboarding invitation.")
     onb, applicant, state_entry = _find_public_onboarding_context(db, lookup_id, clean_email)
 
     now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")

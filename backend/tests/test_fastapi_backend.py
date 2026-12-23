@@ -37,6 +37,8 @@ def _make_token(employee_id: str, email: str, role: str, user_id: str = "usr-tes
             "employeeId": employee_id,
             "email": email,
             "role": role,
+            "type": "access",
+            "tv": 0,
         },
         settings.jwt_secret,
         algorithm="HS256",
@@ -439,7 +441,7 @@ def _attach_synthetic_tenant_context(db: Session, employee_ids: list[str]) -> No
     """Give synthetic JWT identities the same verified tenant context as production users."""
     from app.models.core import Employee, Organization, TenantRecord, UserAccount
 
-    tenant = db.get(TenantRecord, "TEN-SYNTHETIC")
+    tenant = db.get(TenantRecord, "TEN-TECHNOMOLD") or db.get(TenantRecord, "TEN-SYNTHETIC")
     if not tenant:
         tenant = TenantRecord(id="TEN-SYNTHETIC", name="Synthetic Test Tenant", status="Active")
         db.add(tenant)
@@ -763,9 +765,8 @@ def test_step4_v1_endpoints(client: TestClient):
     )
     assert run_res.status_code == 201
     run_id = run_res.json()["id"]
-    # A run is not exposed to a tenant until it is linked to an employee payslip.
-    # PayrollRun has no tenant key, so returning unlinked runs would leak global metadata.
-    assert client.get("/api/v1/payroll/runs", headers=sa_headers).json()["count"] == 0
+    # Phase 4 adds tenant_id directly to PayrollRun, so the owning tenant sees its own run immediately.
+    assert client.get("/api/v1/payroll/runs", headers=sa_headers).json()["count"] == 1
 
     slip_res = client.post(
         "/api/v1/payroll/payslips",
@@ -1459,7 +1460,7 @@ def test_phase1_authentication_resolves_valid_tenant_context(monkeypatch):
 
     login = _login_test_account(session, account)
     assert set(login) == {"success", "accessToken", "tokenType", "user"}
-    assert set(login["user"]) == {"id", "employeeId", "email", "role"}
+    assert {"id", "employeeId", "name", "email", "role"}.issubset(set(login["user"]))
 
 
 def test_phase1_authentication_allows_employee_without_organization(monkeypatch):

@@ -581,6 +581,15 @@ def review_regularization(
         _employee_query_for_user(reg.employee_id, tenant_id)
     ).first():
         raise AppError(status.HTTP_404_NOT_FOUND, "Regularization request not found.")
+    if reg.employee_id == user.employee_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "You cannot approve or reject your own regularization request.")
+    role = (user.role or "").strip().upper()
+    if role in {"MANAGER", "TEAM_LEAD"}:
+        from app.core.security import get_task_team_employee_ids
+        if reg.employee_id not in set(get_task_team_employee_ids(db, user)):
+            raise AppError(status.HTTP_403_FORBIDDEN, "Regularization request is outside your authorized team scope.")
+    if reg.status != "Pending":
+        raise AppError(status.HTTP_409_CONFLICT, f"Regularization request is already {reg.status}.")
     normalized_status = payload.status.strip().title()
     if normalized_status not in {"Approved", "Rejected"}:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Status must be Approved or Rejected.")
