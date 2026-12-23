@@ -161,10 +161,10 @@ export const AttendanceHistoryTable = ({
   return (
     <div className="flex flex-col gap-4">
       {/* Filters & Export Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="font-display font-semibold text-ink text-base tracking-tight">{title}</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-surface2 text-xs text-accent font-semibold font-num tabular-nums">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface2/30 p-3 rounded-2xl border border-line">
+        <div className="flex items-center gap-2">
+          <span className="font-display font-bold text-ink text-sm sm:text-base">{title}</span>
+          <span className="glass-pill px-2 py-0.5 text-xs text-accent font-semibold font-num">
             {sortedData.length} records
           </span>
         </div>
@@ -353,22 +353,22 @@ export const AttendanceHistoryTable = ({
       </div>
 
       {/* Desktop / Tablet Table (>= 768px) */}
-      <div className="hidden md:block overflow-x-auto rounded-xl">
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-line bg-surface/30">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="text-muted uppercase text-[11px] tracking-wider font-semibold bg-surface2/60">
-              <th className="py-3.5 px-4">Date</th>
-              <th className="py-3.5 px-4">Day</th>
-              <th className="py-3.5 px-4">Check In & Location</th>
-              <th className="py-3.5 px-4">Check Out & Location</th>
-              <th className="py-3.5 px-4">Break</th>
-              <th className="py-3.5 px-4">Total Hours</th>
-              <th className="py-3.5 px-4">Mode</th>
-              <th className="py-3.5 px-4">Status</th>
-              <th className="py-3.5 px-4 text-right">Remarks & Action</th>
+            <tr className="border-b border-line text-muted uppercase text-[10.5px] tracking-wider font-semibold bg-surface2/50">
+              <th className="py-3 px-3 pl-4">Date</th>
+              <th className="py-3 px-3">Day</th>
+              <th className="py-3 px-3">Check In & Location</th>
+              <th className="py-3 px-3">Check Out & Location</th>
+              <th className="py-3 px-3">Break</th>
+              <th className="py-3 px-3">Total Hours</th>
+              <th className="py-3 px-3">Mode</th>
+              <th className="py-3 px-3">Status</th>
+              <th className="py-3 px-3 pr-4 text-right">Remarks & Action</th>
             </tr>
           </thead>
-          <tbody className="font-medium">
+          <tbody className="divide-y divide-line/40 font-medium">
             {paginatedData.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-10 text-center text-muted">
@@ -447,31 +447,31 @@ export const AttendanceHistoryTable = ({
                     </td>
 
                     {/* Status */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       {isEarlyOut ? (
                         <span
-                          className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-warn/12 text-warn inline-block leading-none"
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 inline-block shadow-sm"
                           title={row.earlyReason || "Early Check Out (< 9 hours worked)"}
                         >
                           Early Out
                         </span>
                       ) : isMissed ? (
                         <span
-                          className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-warn/15 text-warn inline-block leading-none animate-pulse"
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/40 inline-block animate-pulse shadow-sm"
                           title="No checkout punch recorded for this day"
                         >
                           Missed Out
                         </span>
                       ) : isHalfDay ? (
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-orange-500/12 text-orange-500 inline-block leading-none">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-500/15 text-orange-400 border border-orange-500/40 inline-block">
                           Half Day
                         </span>
                       ) : isPresent || isWfh ? (
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-good/12 text-good inline-block leading-none">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-good/15 text-good border border-good/40 inline-block">
                           Present
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-bad/12 text-bad inline-block leading-none">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-bad/15 text-bad border border-bad/40 inline-block">
                           {row.status}
                         </span>
                       )}

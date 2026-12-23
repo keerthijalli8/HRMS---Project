@@ -64,8 +64,8 @@ function QuickAction({
         group
         min-h-[46px]
         w-full min-w-0
-        px-3 py-2.5
-        rounded-xl
+        px-2.5 py-2
+        rounded-xl border
         flex items-center gap-2
         text-left
         transition-colors
@@ -76,8 +76,8 @@ function QuickAction({
 
         ${
           active
-            ? "bg-accent/12 text-accent"
-            : "bg-surface2/65 text-ink hover:bg-accent/[0.08] hover:text-accent"
+            ? "bg-accent/10 border-accent/40 text-accent"
+            : "bg-surface2/30 border-line text-ink hover:bg-accent/5 hover:border-accent/50"
         }
       `}
     >

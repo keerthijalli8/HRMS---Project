@@ -1,0 +1,77 @@
+@media (min-width: 1024px) {
+
+  .manager-professional-rail {
+    width: 260px !important;
+    min-width: 260px !important;
+    padding: 16px 12px !important;
+    background: var(--surface, #ffffff) !important;
+    border-right: 1px solid rgba(148,163,184,0.20) !important;
+    box-shadow: none !important;
+  }
+
+  .manager-professional-rail nav {
+    padding: 4px 2px !important;
+    scrollbar-width: thin;
+    scrollbar-color: #b8c2cc transparent;
+  }
+
+  .manager-professional-rail nav a {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    min-height: 43px !important;
+    padding: 10px 13px !important;
+    margin: 2px 0 !important;
+    border: 1px solid transparent !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--ink, #263449) !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+    text-decoration: none !important;
+  }
+
+  .manager-professional-rail nav a:hover {
+    background: rgba(15,118,110,0.06) !important;
+    color: var(--accent, #0f766e) !important;
+  }
+
+  .manager-professional-rail nav a[aria-current="page"] {
+    background: rgba(15,118,110,0.10) !important;
+    border: 1px solid rgba(15,118,110,0.20) !important;
+    color: var(--accent, #0f766e) !important;
+    font-weight: 600 !important;
+  }
+
+  .manager-professional-rail nav a svg {
+    width: 18px !important;
+    height: 18px !important;
+    flex-shrink: 0 !important;
+    color: var(--muted, #64748b) !important;
+    stroke-width: 1.7 !important;
+  }
+
+  .manager-professional-rail nav a[aria-current="page"] svg {
+    color: var(--accent, #0f766e) !important;
+  }
+
+  .manager-professional-rail nav .uppercase {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.8px !important;
+    color: var(--muted, #64748b) !important;
+    padding-left: 13px !important;
+    margin-top: 14px !important;
+    margin-bottom: 7px !important;
+  }
+
+  .manager-professional-rail nav a span {
+    white-space: nowrap;
+  }
+}
+/* Hide Notifications from Manager Sidebar */
+.manager-professional-rail a[href$="/notifications"],
+.manager-professional-rail a[href$="/notifications/"] {
+    display: none !important;
+}

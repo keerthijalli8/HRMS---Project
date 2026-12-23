@@ -298,3 +298,65 @@ def update_my_profile(
 @router.get("/access-status")
 def get_my_access_status(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     return {"success": True, "data": get_employee_access_status(db, user.employee_id)}
+
+
+
+class ChangePasswordRequest(BaseModel):
+    currentPassword: str = Field(..., min_length=1, max_length=256)
+    newPassword: str = Field(..., min_length=8, max_length=128)
+
+
+@router.post("/change-password")
+def change_my_password(
+    payload: ChangePasswordRequest,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    from app.core.security import hash_pbkdf2_password
+
+    if not user.can_login:
+        raise AppError(403, "Account access is restricted.")
+
+    account = db.scalars(
+        select(UserAccount).where(
+            UserAccount.id == user.id,
+            UserAccount.employee_id == user.employee_id
+        ).with_for_update()
+    ).first()
+
+    if not account or account.is_locked:
+        raise AppError(403, "Account is unavailable.")
+
+    if not verify_pbkdf2_password(
+        payload.currentPassword,
+        account.password_hash
+    ):
+        raise AppError(400, "Current password is incorrect.")
+
+    password = payload.newPassword
+
+    if password == payload.currentPassword:
+        raise AppError(400, "New password must be different.")
+
+    if not (
+        any(c.isupper() for c in password)
+        and any(c.isdigit() for c in password)
+        and any(not c.isalnum() and not c.isspace() for c in password)
+    ):
+        raise AppError(
+            400,
+            "Password must contain an uppercase letter, number and special character."
+        )
+
+    account.password_hash = hash_pbkdf2_password(password)
+
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise AppError(500, "Unable to save password. Please try again.")
+
+    return {
+        "success": True,
+        "message": "Password updated successfully."
+    }

@@ -31,22 +31,20 @@ export const KPITile = ({ metric, label, icon, trend, unit, isWarn = false, hide
   return (
     <div 
       onClick={onClick}
-      className={`glass-card kpi-card !p-5 rounded-2xl !gap-2 transition-all duration-200 ${onClick ? 'cursor-pointer hover:shadow-[var(--card-shadow-hover)] hover:-translate-y-[1px]' : ''}`}
+      className={`glass-card kpi-card !p-4 rounded-2xl !gap-1.5 border border-line transition-[border-color] duration-200 ${onClick ? 'cursor-pointer hover:border-[var(--brand-logo,#e7173d)]' : ''}`}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
     >
-      <div className="flex items-center justify-between gap-2 text-muted">
-        <span className="text-xs font-medium tracking-wide leading-tight">{label}</span>
-        <span className="w-8 h-8 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
-          <Icon name={icon} className="w-4 h-4" />
-        </span>
+      <div className="flex items-center justify-between text-muted">
+        <span className="text-[13px] font-medium leading-tight">{label}</span>
+        <Icon name={icon} className="w-5 h-5 text-accent shrink-0" />
       </div>
-      <div className="text-[clamp(22px,2.2vw,28px)] font-display font-bold text-ink leading-none tabular-nums flex items-baseline">
+      <div className="text-[clamp(22px,2.3vw,31px)] font-display font-bold text-ink leading-none flex items-baseline">
         <Num value={metric} unit={unit} weight="font-bold" />
       </div>
       {trend && (
-        <div className="flex items-center gap-1 text-xs">
+        <div className="flex items-center gap-1 text-[11px]">
           {trendElement}
           {!hideSuffix && <span className="text-muted/80">vs last month</span>}
         </div>

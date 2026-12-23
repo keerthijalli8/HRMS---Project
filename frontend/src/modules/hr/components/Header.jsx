@@ -133,7 +133,7 @@ export const Header = ({
       {hasCheckedOutToday ? (
         <div
           title={`Checked out at ${checkOutFormatted} • Total Break: ${formattedBreak}`}
-          className="px-2.5 sm:px-3 py-1.5 rounded-full bg-good/10 text-good text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 select-none whitespace-nowrap"
+          className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] sm:text-xs font-semibold flex items-center gap-1 select-none whitespace-nowrap"
         >
           <Icon name="check" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           <span className="sm:hidden">Out {checkOutFormatted}</span>
@@ -145,9 +145,9 @@ export const Header = ({
           data-touch="compact"
           disabled={isLocating}
           onClick={handleCheckInClick}
-          className="h-8 sm:h-9 px-3 sm:px-3.5 rounded-full bg-accent text-on-accent hover:brightness-105 disabled:opacity-60 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          className="h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-accent text-on-accent hover:brightness-110 disabled:opacity-60 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
         >
-          <Icon name="clock" className="w-3.5 h-3.5 shrink-0" />
+          <Icon name="clock" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           <span>{isLocating ? 'Locating…' : 'Check In'}</span>
         </button>
       ) : (
@@ -155,11 +155,11 @@ export const Header = ({
           {/* 1. Check-In Live Time & Worked Duration */}
           <div
             title={`Checked in at ${checkInFormatted}`}
-            className="hidden sm:flex h-9 px-3 rounded-full bg-surface2/90 text-xs font-medium items-center gap-2 text-ink select-none whitespace-nowrap"
+            className="hidden sm:flex px-3 py-1.5 rounded-full bg-surface2/80 border border-line text-xs font-semibold items-center gap-1.5 text-ink select-none whitespace-nowrap"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="hidden xl:inline text-muted text-[11px]">In {checkInFormatted}</span>
-            <span className="font-mono font-semibold text-accent tabular-nums">{formattedWorked}</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="hidden xl:inline text-muted text-[11px]">In: {checkInFormatted}</span>
+            <span className="font-mono font-bold text-accent tabular-nums">{formattedWorked}</span>
           </div>
 
           {/* 2. Break Button */}
@@ -167,15 +167,15 @@ export const Header = ({
             type="button"
             data-touch="compact"
             onClick={handleBreakToggleClick}
-            className={`${state === 'on_break' ? 'flex' : 'hidden sm:flex'} h-8 sm:h-9 px-2.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-semibold transition items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+            className={`${state === 'on_break' ? 'flex' : 'hidden sm:flex'} h-8 sm:h-auto px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full border text-[11px] sm:text-xs font-semibold transition items-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
               state === 'on_break'
-                ? 'bg-accent/15 text-accent'
-                : 'bg-surface2/90 text-ink hover:bg-surface2'
+                ? 'bg-accent/15 border-accent/40 text-accent'
+                : 'bg-surface2/80 border-line text-ink hover:border-line'
             }`}
           >
-            <Icon name="coffee" className="w-3.5 h-3.5 text-accent shrink-0" />
+            <Icon name="coffee" className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-accent shrink-0" />
             <span>{state === 'on_break' ? 'End Break' : 'Break'}</span>
-            <span className="hidden md:inline font-mono text-[11px] font-semibold text-accent tabular-nums">
+            <span className="hidden md:inline font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-surface2 text-accent tabular-nums">
               {formattedBreak}
             </span>
           </button>
@@ -187,13 +187,13 @@ export const Header = ({
             disabled={state === 'on_break' || isLocating}
             onClick={handleCheckOutClick}
             title={state === 'on_break' ? 'End your break before checking out' : 'Complete shift & Check Out'}
-            className={`h-8 sm:h-9 px-3 sm:px-3.5 rounded-full text-[11px] sm:text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap ${
+            className={`h-8 sm:h-auto px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 whitespace-nowrap ${
               state === 'on_break' || isLocating
-                ? 'bg-surface2/60 text-muted opacity-50 cursor-not-allowed'
-                : 'bg-rose-500 text-white hover:bg-rose-600 cursor-pointer'
+                ? 'bg-surface2/40 border border-line text-muted opacity-50 cursor-not-allowed'
+                : 'bg-rose-500 border border-rose-500 text-white hover:bg-rose-500 hover:text-white cursor-pointer'
             }`}
           >
-            <Icon name="log-out" className="w-3.5 h-3.5 shrink-0" />
+            <Icon name="log-out" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>{isLocating ? 'Locating…' : 'Check Out'}</span>
           </button>
         </>
@@ -203,8 +203,8 @@ export const Header = ({
 
   return (
     <header
-      style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 86%, transparent)' }}
-      className="sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-2 min-h-[60px] justify-center py-2 backdrop-blur-xl mb-1 min-w-0 overflow-visible"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}
+      className="sticky top-0 z-30 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 flex flex-col gap-2 py-1.5 backdrop-blur-xl border-b border-line/30 mb-2 min-w-0 overflow-visible"
     >
       {/* Unified Header Row (matching Employee Dashboard Header) */}
       <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
@@ -218,7 +218,7 @@ export const Header = ({
             aria-label="Open navigation menu"
             aria-expanded={navOpen}
             aria-controls="hr-mobile-nav-drawer"
-            className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 transition-colors shrink-0 cursor-pointer"
+            className="md:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink hover:bg-surface2 border border-transparent hover:border-line transition-colors shrink-0 cursor-pointer"
           >
             <Icon name="menu" className="w-5 h-5 text-ink" />
           </button>

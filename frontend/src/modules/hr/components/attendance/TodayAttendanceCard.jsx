@@ -44,10 +44,10 @@ function CompactLocationBox({ title, timeText, locData, isFetching, emptyText })
   const hasData = Boolean(locData && locData.areaCity);
 
   return (
-    <div className="px-4 py-3 rounded-xl bg-surface2/65 flex flex-col gap-1 min-w-0">
-      <div className="flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wider text-muted">
+    <div className="px-3 py-2.5 rounded-xl bg-surface2/70 border border-line/80 flex flex-col gap-1 min-w-0">
+      <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-muted">
         <span>{title}</span>
-        {timeText && <span className="font-mono text-ink/85 tabular-nums">{timeText}</span>}
+        {timeText && <span className="font-mono text-ink/80">{timeText}</span>}
       </div>
 
       <div className="text-xs font-semibold text-ink truncate">
@@ -164,17 +164,17 @@ export const TodayAttendanceCard = ({ currentUser, onTriggerToast }) => {
   }, [checkOutFormatted, state, locations.checkOut, onTriggerToast]);
 
   return (
-    <div className="glass-card !p-5 sm:!p-6 rounded-2xl flex flex-col gap-4 relative w-full min-w-0">
+    <div className="glass-card !p-4 border border-line rounded-xl flex flex-col gap-3 relative w-full min-w-0">
       {/* 1. Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1 text-left">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Icon name="clock" className="w-4 h-4 text-accent" />
-            <h2 className="font-display text-base font-semibold text-ink leading-tight tracking-tight">
+            <h2 className="font-display text-sm sm:text-base font-semibold text-ink leading-tight">
               Today's Attendance
             </h2>
-            <span className="text-xs font-medium text-muted bg-surface2/80 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-              Shift 09:00 AM – 06:00 PM
+            <span className="text-[11px] font-medium text-muted bg-surface2 px-2.5 py-1 rounded-lg whitespace-nowrap">
+              Shift: 09:00 AM – 06:00 PM
             </span>
           </div>
           <div className="text-xs text-muted font-medium">
@@ -234,16 +234,16 @@ export const TodayAttendanceCard = ({ currentUser, onTriggerToast }) => {
       </div>
 
       {/* 4. Action Controls & WFH Request */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line">
         <div className="flex flex-wrap items-center gap-3">
           {state === 'not_checked_in' && (
-            <div className="inline-flex items-center gap-1 bg-surface2/80 p-1 rounded-xl">
+            <div className="inline-flex items-center gap-1 bg-surface2 border border-line p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setSelectedMode('office')}
                 className={`h-8 min-w-[64px] px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   selectedMode === 'office'
-                    ? 'bg-surface text-ink shadow-sm'
+                    ? 'bg-accent text-on-accent'
                     : 'text-muted hover:text-ink'
                 }`}
               >
@@ -254,7 +254,7 @@ export const TodayAttendanceCard = ({ currentUser, onTriggerToast }) => {
                 onClick={() => setSelectedMode('wfh')}
                 className={`h-8 min-w-[64px] px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   selectedMode === 'wfh'
-                    ? 'bg-surface text-ink shadow-sm'
+                    ? 'bg-accent text-on-accent'
                     : 'text-muted hover:text-ink'
                 }`}
               >
@@ -275,7 +275,7 @@ export const TodayAttendanceCard = ({ currentUser, onTriggerToast }) => {
           <button
             type="button"
             onClick={() => setWfhModalOpen(true)}
-            className="h-9 px-3.5 rounded-xl bg-surface2/80 hover:bg-surface2 text-xs font-semibold text-ink flex items-center gap-1.5 transition cursor-pointer"
+            className="h-9 px-3 rounded-lg bg-surface2 border border-line hover:border-accent text-xs font-semibold text-ink flex items-center gap-1.5 transition cursor-pointer"
           >
             <Icon name="calendar" className="w-3.5 h-3.5 text-accent" />
             <span>Request WFH Pass</span>

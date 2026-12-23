@@ -170,15 +170,15 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
   const toggleKpi = key =>
     setSelectedKpi(prev => prev === key ? null : key);
   return (
-    <div className="flex flex-col gap-4 w-full min-w-0">
+    <div className="flex flex-col gap-3 w-full min-w-0">
       {/* ================= UNIFIED SLIM PAGE HEADER ================= */}
-      <div className="glass-card !p-3.5 rounded-2xl">
+      <div className="glass-card !p-3 border border-line rounded-xl">
         <div className="flex flex-wrap items-center justify-between gap-3 w-full">
           {/* Segmented Tab Switcher */}
           <div
             role="tablist"
             aria-label="Leave Management Navigation"
-            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-surface2/80"
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg border border-line bg-surface2/70"
             onKeyDown={(e) => {
               if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                 e.preventDefault();
@@ -194,18 +194,18 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
               aria-controls="tabpanel-leave-overview"
               tabIndex={activeTab === "leave" ? 0 : -1}
               onClick={() => handleTabSwitch("leave")}
-              className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`h-8 px-3 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === "leave"
-                  ? "bg-surface text-ink shadow-sm"
+                  ? "bg-accent text-on-accent shadow-sm"
                   : "text-muted hover:text-ink"
               }`}
             >
-              <Icon name="calendar" className={`w-3.5 h-3.5 ${activeTab === "leave" ? "text-accent" : ""}`} />
+              <Icon name="calendar" className="w-3.5 h-3.5" />
               <span>Leave Overview</span>
               {pendingCount > 0 && (
                 <span
-                  className={`text-[11px] px-1.5 py-0.5 rounded-full font-semibold font-data tabular-nums ${
-                    activeTab === "leave" ? "bg-accent/12 text-accent" : "bg-surface text-muted"
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold font-data ${
+                    activeTab === "leave" ? "bg-black/20 text-on-accent" : "bg-surface border border-line text-muted"
                   }`}
                 >
                   {pendingCount}
@@ -221,18 +221,18 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
               aria-controls="tabpanel-leave-holidays"
               tabIndex={activeTab === "holidays" ? 0 : -1}
               onClick={() => handleTabSwitch("holidays")}
-              className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`h-8 px-3 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === "holidays"
-                  ? "bg-surface text-ink shadow-sm"
+                  ? "bg-accent text-on-accent shadow-sm"
                   : "text-muted hover:text-ink"
               }`}
             >
-              <Icon name="sun" className={`w-3.5 h-3.5 ${activeTab === "holidays" ? "text-accent" : ""}`} />
+              <Icon name="sun" className="w-3.5 h-3.5" />
               <span>Holiday Calendar</span>
               {officialNovCount > 0 && (
                 <span
-                  className={`text-[11px] px-1.5 py-0.5 rounded-full font-semibold font-data tabular-nums ${
-                    activeTab === "holidays" ? "bg-accent/12 text-accent" : "bg-surface text-muted"
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold font-data ${
+                    activeTab === "holidays" ? "bg-black/20 text-on-accent" : "bg-surface border border-line text-muted"
                   }`}
                 >
                   {officialNovCount}
@@ -245,7 +245,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
           <button
             type="button"
             onClick={() => setIsApplyModalOpen(true)}
-            className="h-9 px-4 rounded-xl bg-accent text-on-accent font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap hover:brightness-105 active:scale-[0.98] transition cursor-pointer shadow-sm"
+            className="h-9 px-4 rounded-lg bg-accent text-on-accent font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap hover:brightness-105 active:scale-[0.98] transition cursor-pointer shadow-sm"
           >
             <Icon name="plus" className="w-3.5 h-3.5" />
             <span>Apply Leave</span>
@@ -328,13 +328,13 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
           )}
 
                     {selectedKpi && kpiDetails[selectedKpi] && (
-            <div className="glass-card !p-5 rounded-2xl min-w-0">
+            <div className="glass-card !p-3 border border-line rounded-xl min-w-0">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-semibold text-ink">
                     {kpiDetails[selectedKpi].title}
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-surface2 text-xs font-semibold text-accent tabular-nums">
+                  <span className="px-2 py-0.5 rounded-md bg-surface2 border border-line text-xs text-ink">
                     {kpiDetails[selectedKpi].records.length}
                   </span>
                 </div>
@@ -342,7 +342,7 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
                 <button
                   type="button"
                   onClick={() => setSelectedKpi(null)}
-                  className="h-8 px-3 rounded-xl bg-surface2/80 text-xs font-semibold text-ink cursor-pointer"
+                  className="h-8 px-3 rounded-lg bg-surface2 border border-line text-xs font-semibold text-ink"
                 >
                   Close
                 </button>
@@ -350,18 +350,18 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
 
               <div className="overflow-x-auto w-full">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-surface2/60 text-muted">
+                  <thead className="bg-surface2 text-muted border-b border-line">
                     <tr>
-                      <th className="px-4 py-3">Employee</th>
-                      <th className="px-4 py-3">Department</th>
-                      <th className="px-4 py-3">Leave Type</th>
-                      <th className="px-4 py-3">From</th>
-                      <th className="px-4 py-3">To</th>
-                      <th className="px-4 py-3 text-right">Days</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="p-3">Employee</th>
+                      <th className="p-3">Department</th>
+                      <th className="p-3">Leave Type</th>
+                      <th className="p-3">From</th>
+                      <th className="p-3">To</th>
+                      <th className="p-3">Days</th>
+                      <th className="p-3">Status</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-line">
                     {kpiDetails[selectedKpi].records.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="p-8 text-center text-muted">
@@ -370,22 +370,22 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
                       </tr>
                     ) : (
                       kpiDetails[selectedKpi].records.map(r => (
-                        <tr key={r.id} className="hover:bg-surface2/45 transition-colors">
-                          <td className="px-4 py-3.5">
+                        <tr key={r.id} className="hover:bg-surface2/40">
+                          <td className="p-3">
                             <div className="font-semibold text-ink">
                               {r.employeeName}
                             </div>
-                            <div className="text-xs text-muted">
+                            <div className="text-[10px] text-muted">
                               {r.employeeId}
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 text-muted">{r.department}</td>
-                          <td className="px-4 py-3.5 text-ink">{r.leaveType}</td>
-                          <td className="px-4 py-3.5 text-ink whitespace-nowrap tabular-nums">{r.startDate}</td>
-                          <td className="px-4 py-3.5 text-ink whitespace-nowrap tabular-nums">{r.endDate || r.startDate}</td>
-                          <td className="px-4 py-3.5 text-ink text-right tabular-nums">{r.daysCount}</td>
-                          <td className="px-4 py-3.5">
-                            <span className="px-2.5 py-1 rounded-full bg-surface2 text-[11px] font-semibold text-ink leading-none">
+                          <td className="p-3 text-muted">{r.department}</td>
+                          <td className="p-3 text-ink">{r.leaveType}</td>
+                          <td className="p-3 text-ink whitespace-nowrap">{r.startDate}</td>
+                          <td className="p-3 text-ink whitespace-nowrap">{r.endDate || r.startDate}</td>
+                          <td className="p-3 text-ink">{r.daysCount}</td>
+                          <td className="p-3">
+                            <span className="px-2 py-1 rounded-md bg-surface2 border border-line font-semibold text-ink">
                               {r.status}
                             </span>
                           </td>
@@ -399,8 +399,8 @@ export const LeaveView = ({ currentUser, selectedCalDay, setSelectedCalDay, onTr
           )}
 
           {/* Calendar and Requests Panel */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start w-full min-w-0">
-            <div className="glass-card !p-5 rounded-2xl min-w-0 w-full">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start w-full min-w-0">
+            <div className="glass-card !p-4 border border-line rounded-xl min-w-0 w-full">
               <LeaveCalendar
                 selectedDate={selectedCalDay}
                 onSelectDate={(d) => setSelectedCalDay(d)}

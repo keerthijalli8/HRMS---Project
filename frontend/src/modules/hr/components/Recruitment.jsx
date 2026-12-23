@@ -107,18 +107,18 @@ function base64ToBlob(base64Str, mimeType = "application/pdf") {
 }
 
 const stageBadge = (stage) => {
-  if (stage === "Hired" || stage === "Offer Accepted" || stage === "Selected") return "bg-good/10 text-good";
-  if (stage === "Rejected" || stage === "Offer Declined" || stage === "Offer Expired") return "bg-bad/10 text-bad";
-  if (stage.startsWith("Offer")) return "bg-warn/12 text-warn";
-  if (stage === "Shortlisted") return "bg-accent/12 text-accent";
-  return "bg-info/10 text-info";
+  if (stage === "Hired" || stage === "Offer Accepted" || stage === "Selected") return "bg-emerald-500/15 text-good border-emerald-500/30";
+  if (stage === "Rejected" || stage === "Offer Declined" || stage === "Offer Expired") return "bg-rose-500/15 text-bad border-rose-500/30";
+  if (stage.startsWith("Offer")) return "bg-amber-500/15 text-warn border-amber-500/30";
+  if (stage === "Shortlisted") return "bg-accent/15 text-accent border-accent/40";
+  return "bg-sky-500/15 text-accent border-sky-500/30";
 };
 
 const offerBadge = (status) => {
-  if (status === "Accepted") return "bg-good/10 text-good";
-  if (status === "Declined" || status === "Expired") return "bg-bad/10 text-bad";
-  if (status === "Generated") return "bg-warn/12 text-warn";
-  return "bg-info/10 text-info";
+  if (status === "Accepted") return "bg-emerald-500/15 text-good border-emerald-500/30";
+  if (status === "Declined" || status === "Expired") return "bg-rose-500/15 text-bad border-rose-500/30";
+  if (status === "Generated") return "bg-amber-500/15 text-warn border-amber-500/30";
+  return "bg-sky-500/15 text-accent border-sky-500/30";
 };
 
 const blankOfferForm = () => {
@@ -1642,10 +1642,10 @@ export function Recruitment({ currentUser, onTriggerToast }) {
             key={item.step}
             type="button"
             onClick={item.onClick}
-            className={`px-3 py-2.5 rounded-xl text-left transition cursor-pointer flex flex-col justify-between gap-1 min-w-0 ${
+            className={`px-2.5 py-1.5 rounded-lg border text-left transition cursor-pointer flex flex-col justify-between gap-0.5 min-w-0 ${
               item.active
-                ? "bg-accent/10 ring-1 ring-accent/40"
-                : "bg-surface shadow-[var(--card-shadow)] hover:shadow-[var(--card-shadow-hover)]"
+                ? "border-accent bg-accent/10"
+                : "border-line bg-surface/70 hover:border-accent/50"
             }`}
           >
             <div className="text-[9.5px] font-bold uppercase tracking-wide text-accent leading-tight break-words">{item.step}</div>
@@ -1828,10 +1828,10 @@ export function Recruitment({ currentUser, onTriggerToast }) {
             <Icon name="file-text" className="w-4 h-4" /><span>+ Create Offer Letter</span>
           </button>
         )}
-        <div className="hr-admin-tabs order-first flex flex-wrap bg-surface2/80 p-1 rounded-xl">
-          <button type="button" onClick={() => setActiveTab("jobs")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "jobs" ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>Job Openings ({jobs.length})</button>
-          <button type="button" onClick={() => setActiveTab("candidates")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "candidates" ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>Candidates Pipeline ({candidates.length})</button>
-          <button type="button" onClick={() => setActiveTab("offers")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "offers" ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>Offer Letters ({offers.length})</button>
+        <div className="hr-admin-tabs order-first flex flex-wrap bg-surface2/70 p-1 rounded-xl border border-line">
+          <button type="button" onClick={() => setActiveTab("jobs")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "jobs" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Job Openings ({jobs.length})</button>
+          <button type="button" onClick={() => setActiveTab("candidates")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "candidates" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Candidates Pipeline ({candidates.length})</button>
+          <button type="button" onClick={() => setActiveTab("offers")} className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === "offers" ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink"}`}>Offer Letters ({offers.length})</button>
           <button
             type="button"
             onClick={() => syncRecruitment(0)}
@@ -1853,7 +1853,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
             </div>
           ) : (
             jobs.map(job => (
-              <div key={job.id} className="glass-card !p-5 rounded-2xl flex flex-col justify-between gap-4">
+              <div key={job.id} className="glass-card !p-4 border border-line/80 rounded-xl flex flex-col justify-between gap-4">
                 <div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-[10px] font-mono font-bold text-accent">{job.id}</span>
@@ -1947,10 +1947,10 @@ export function Recruitment({ currentUser, onTriggerToast }) {
           {PIPELINE_COLUMNS.map(col => {
             const colCandidates = filteredCandidates.filter(c => col.stages.includes(c.stage));
             return (
-              <div key={col.key} className="glass-card !p-3.5 rounded-2xl flex flex-col gap-2.5 min-h-[260px] min-w-[270px] w-[270px] shrink-0">
-                <div className="flex items-center justify-between pb-1">
-                  <span className="text-xs font-semibold text-ink">{col.label}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-surface2 text-[11px] font-num font-semibold text-accent tabular-nums">{colCandidates.length}</span>
+              <div key={col.key} className="glass-card !p-3 border border-line/80 rounded-2xl flex flex-col gap-2.5 min-h-[260px] min-w-[265px] w-[265px] shrink-0">
+                <div className="flex items-center justify-between pb-2 border-b border-line/50">
+                  <span className="text-xs font-bold text-ink">{col.label}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-surface2 text-[10px] font-num font-bold text-accent">{colCandidates.length}</span>
                 </div>
                 <div className="flex flex-col gap-2.5">
                   {colCandidates.length === 0 ? (
@@ -1960,7 +1960,7 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                       const offer = latestOfferFor(c.id, c.email);
                       const nextStage = STAGE_NEXT_STEP[c.stage];
                       return (
-                        <div key={c.id} className="p-3.5 rounded-xl bg-surface2/60 space-y-2 text-xs">
+                        <div key={c.id} className="p-3 rounded-xl border border-line bg-surface2/50 space-y-2 text-xs">
                           <div>
                             <div className="font-bold text-ink truncate">{c.name}</div>
                             <div className="text-[11px] text-muted truncate">{c.role || "Applicant"}{c.experience ? ` · ${c.experience}` : ""}</div>
@@ -2128,25 +2128,25 @@ export function Recruitment({ currentUser, onTriggerToast }) {
       )}
 
       {activeTab === "candidates" && pipelineView === "table" && (
-        <div className="glass-card !p-0 rounded-2xl overflow-x-auto">
+        <div className="glass-card border border-line/80 rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-surface2/60 text-muted uppercase text-[11px] font-semibold tracking-wider">
+            <thead className="bg-surface2/60 border-b border-line text-muted uppercase text-[10px] font-semibold">
               <tr>
-                <th className="px-5 py-3.5">Candidate ID & Name</th>
-                <th className="px-5 py-3.5">Applied Role</th>
-                <th className="px-5 py-3.5">Stage</th>
-                <th className="px-5 py-3.5">Rating</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="p-4">Candidate ID & Name</th>
+                <th className="p-4">Applied Role</th>
+                <th className="p-4">Stage</th>
+                <th className="p-4">Rating</th>
+                <th className="p-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line/40">
               {filteredCandidates.length === 0 ? (
                 <tr><td colSpan={5} className="p-8 text-center text-muted">No candidates in this stage. Click &ldquo;+ Add Candidate&rdquo; to add one.</td></tr>
               ) : filteredCandidates.map(c => {
                 const offer = latestOfferFor(c.id, c.email);
                 return (
-                  <tr key={c.id} className="hover:bg-surface2/45 transition-colors">
-                    <td className="px-5 py-4">
+                  <tr key={c.id} className="hover:bg-surface2/30">
+                    <td className="p-4">
                       <span className="font-semibold text-ink block">{c.name}</span>
                       <span className="text-[11px] text-muted block">{c.id} • {c.email}</span>
                       {(c.experience || c.references) && (
@@ -2310,25 +2310,25 @@ export function Recruitment({ currentUser, onTriggerToast }) {
               </div>
             </div>
           )}
-          <div className="glass-card !p-0 rounded-2xl overflow-x-auto">
+          <div className="glass-card border border-line/80 rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-surface2/60 text-muted uppercase text-[11px] font-semibold tracking-wider">
+            <thead className="bg-surface2/60 border-b border-line text-muted uppercase text-[10px] font-semibold">
               <tr>
-                <th className="px-5 py-3.5">Offer ID & Candidate</th>
-                <th className="px-5 py-3.5">Position & Dept</th>
-                <th className="px-5 py-3.5 text-right">Annual CTC</th>
-                <th className="px-5 py-3.5">Joining / Accept By</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="p-4">Offer ID & Candidate</th>
+                <th className="p-4">Position & Dept</th>
+                <th className="p-4">Annual CTC</th>
+                <th className="p-4">Joining / Accept By</th>
+                <th className="p-4">Status</th>
+                <th className="p-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line/40">
               {offers.map(offer => {
                 const annual = calculateSalaryBreakup(offer.salary).annual;
                 const pastDue = ["Generated", "Sent"].includes(offer.status) && offer.acceptBy && offer.acceptBy < today;
                 return (
-                  <tr key={offer.id} className="hover:bg-surface2/45 transition-colors">
-                    <td className="px-5 py-4">
+                  <tr key={offer.id} className="hover:bg-surface2/30">
+                    <td className="p-4">
                       <span className="font-semibold text-ink block">{offer.candidateName}</span>
                       <span className="text-[11px] text-muted block">{offer.id} • {offer.email}</span>
                       {offer.uploadedOfferFileName && (
@@ -2338,13 +2338,13 @@ export function Recruitment({ currentUser, onTriggerToast }) {
                       )}
                     </td>
                     <td className="p-4"><span className="text-ink block">{offer.position}</span><span className="text-[11px] text-muted">{offer.department}</span></td>
-                    <td className="px-5 py-4 text-right font-num font-semibold text-accent tabular-nums whitespace-nowrap">₹{fmtNum(annual)} p.a.</td>
+                    <td className="p-4 font-num font-semibold text-accent">₹{fmtNum(annual)} p.a.</td>
                     <td className="p-4 text-ink">
                       <span className="block">{fmtDate(offer.joiningDate)}</span>
                       <span className="text-[11px] text-muted">{offer.acceptBy ? `by ${fmtDate(offer.acceptBy)}` : "-"}</span>
                     </td>
                     <td className="p-4">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold leading-none ${offerBadge(offer.status)}`}>{offer.status}</span>
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border ${offerBadge(offer.status)}`}>{offer.status}</span>
                       {pastDue && <span className="ml-2 text-[10px] font-semibold text-bad">Past due</span>}
                     </td>
                     <td className="p-4 text-right space-x-2 whitespace-nowrap">

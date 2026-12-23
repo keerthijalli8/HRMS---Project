@@ -4,9 +4,9 @@
 
 .mod-hr {
   color-scheme: light;
-  background: #f8fafc;
+  background: #ffffff;
 
-  --bg: #f8fafc;
+  --bg: #ffffff;
   --surface: #ffffff;
   --surface2: #f8fafc;
   --card-bg: #ffffff;
@@ -34,17 +34,14 @@
   --option-hover-bg: #e8f8f2;
   --option-hover-text: #0f766e;
 
-  --radius: 14px;
-  --pad: 20px;
+  --radius: 12px;
+  --pad: 18px;
   --gap: 16px;
   --rail: 258px;
   --h-weight: 700;
-  --card-border: 1px solid rgba(226, 232, 240, 0.55);
-  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 16px -4px rgba(15, 23, 42, 0.045);
-  --card-shadow-hover: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 24px -8px rgba(15, 23, 42, 0.075);
+  --card-border: 1px solid #e2e8f0;
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
   --blur: none;
-
-  background: #f8fafc;
 
   color: var(--ink);
   font-family: var(--font-primary);
@@ -99,7 +96,7 @@
   font-feature-settings: "lnum" 1, "tnum" 1;
 }
 
-/* Minimalist Enterprise Card Styling (preserves .glass-card class used across existing HR views) */
+/* Enterprise Card Styling (preserves .glass-card class used across existing HR views) */
 .mod-hr .glass-card {
   background: var(--surface);
   border: var(--card-border);
@@ -108,249 +105,15 @@
   padding: var(--pad);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   color: var(--ink);
-  transition: box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .mod-hr .glass-pill {
   background: var(--surface2);
-  border: none;
+  border: 1px solid var(--line);
   border-radius: 9999px;
-}
-
-/* Seamless company logo utility for light/dark headers & cards */
-.mod-hr .hr-brand-mark {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  object-fit: contain;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 0;
-  image-rendering: -webkit-optimize-contrast;
-}
-
-/* Minimalist table typography & spacing across HR pages */
-.mod-hr table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.mod-hr thead th {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.6);
-  background: rgba(248, 250, 252, 0.72);
-  vertical-align: middle;
-}
-
-.mod-hr tbody td {
-  vertical-align: middle;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.42);
-}
-
-.mod-hr tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.mod-hr tbody tr {
-  transition: background-color 0.16s ease;
-}
-
-/* Dark theme adjustments for soft minimalist elevation inside .mod-hr */
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr {
-  --card-border: 1px solid rgba(51, 65, 85, 0.42);
-  --card-shadow: 0 2px 12px -2px rgba(2, 6, 23, 0.35);
-  --card-shadow-hover: 0 8px 24px -6px rgba(2, 6, 23, 0.48);
-  background: var(--app-bg, #0f172a);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr thead th {
-  background: rgba(22, 32, 50, 0.75);
-  border-bottom-color: rgba(51, 65, 85, 0.5);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr tbody td {
-  border-bottom-color: rgba(51, 65, 85, 0.35);
-}
-
-/* ================= PAYSLIPS & PAYROLL THEME-AWARE SURFACES ================= */
-.mod-hr .hr-surface-elevated {
-  background-color: var(--card-bg, #ffffff);
-  color: var(--ink, #0f172a);
-  border: 1px solid color-mix(in srgb, var(--line, #e2e8f0) 65%, transparent);
-  box-shadow: var(--card-shadow);
-}
-
-.mod-hr .hr-surface-soft {
-  background-color: color-mix(in srgb, var(--surface2, #f8fafc) 88%, transparent);
-  color: var(--ink, #0f172a);
-}
-
-.mod-hr .hr-tab-track {
-  background-color: var(--surface2, #f8fafc);
-  border: 0;
-}
-
-.mod-hr .hr-tab-active {
-  background-color: var(--card-bg, #ffffff);
-  color: var(--ink, #0f172a);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-
-.mod-hr .hr-input {
-  background-color: var(--input-bg, #ffffff);
-  color: var(--ink, #0f172a);
-  border: 1px solid color-mix(in srgb, var(--line, #e2e8f0) 75%, transparent);
-}
-
-.mod-hr .hr-input::placeholder {
-  color: var(--muted, #64748b);
-  opacity: 0.8;
-}
-
-.mod-hr .hr-input:focus {
-  background-color: var(--card-bg, #ffffff);
-  border-color: var(--accent, #0f766e);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #0f766e) 18%, transparent);
-}
-
-.mod-hr .hr-tint-accent {
-  background-color: color-mix(in srgb, var(--accent, #0f766e) 12%, transparent);
-  color: var(--accent, #0f766e);
-}
-
-.mod-hr .hr-tint-good {
-  background-color: color-mix(in srgb, var(--good, #059669) 12%, transparent);
-  color: var(--good, #059669);
-}
-
-.mod-hr .hr-tint-warn {
-  background-color: color-mix(in srgb, var(--warn, #d97706) 13%, transparent);
-  color: var(--warn, #d97706);
-}
-
-.mod-hr .hr-tint-bad {
-  background-color: color-mix(in srgb, var(--bad, #dc2626) 12%, transparent);
-  color: var(--bad, #dc2626);
-}
-
-.mod-hr .hr-tint-neutral {
-  background-color: var(--surface2, #f8fafc);
-  color: var(--muted, #64748b);
-}
-
-.mod-hr .hr-payslip-sheet {
-  background-color: var(--surface2, #f8fafc);
-  color: var(--ink, #0f172a);
-  border: 0;
-  border-radius: 16px;
-}
-
-.mod-hr .hr-payslip-band {
-  background-color: color-mix(in srgb, var(--accent, #0f766e) 10%, var(--card-bg, #ffffff));
-  color: var(--ink, #0f172a);
-  border: 0;
-}
-
-.mod-hr .hr-payslip-net {
-  background-color: color-mix(in srgb, var(--good, #059669) 12%, var(--card-bg, #ffffff));
-  color: var(--ink, #0f172a);
-  border: 0;
-}
-
-.mod-hr .hr-payslip-label {
-  background-color: color-mix(in srgb, var(--card-bg, #ffffff) 65%, var(--surface2, #f8fafc));
-  color: var(--muted, #64748b);
-}
-
-.mod-hr .hr-payslip-divider {
-  border-color: color-mix(in srgb, var(--line, #e2e8f0) 60%, transparent);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-surface-elevated {
-  background-color: var(--card-bg, #1e293b);
-  border-color: rgba(51, 65, 85, 0.45);
-  box-shadow: 0 2px 12px -2px rgba(2, 6, 23, 0.35);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-surface-soft {
-  background-color: rgba(15, 23, 42, 0.55);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-tab-track {
-  background-color: rgba(15, 23, 42, 0.65);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-tab-active {
-  background-color: var(--card-bg, #1e293b);
-  color: var(--text-primary, #f8fafc);
-  box-shadow: 0 1px 4px rgba(2, 6, 23, 0.45);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-input {
-  background-color: var(--input-bg, #0f172a);
-  color: var(--text-primary, #f8fafc);
-  border-color: rgba(51, 65, 85, 0.65);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-input:focus {
-  background-color: var(--input-bg, #0f172a);
-  border-color: var(--accent, #14b8a6);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-tint-neutral {
-  background-color: rgba(51, 65, 85, 0.45);
-  color: var(--text-secondary, #cbd5e1);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-sheet {
-  background-color: var(--surface-bg, #162032);
-  color: var(--text-primary, #f8fafc);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-band {
-  background-color: rgba(20, 184, 166, 0.14);
-  color: var(--text-primary, #f8fafc);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-net {
-  background-color: rgba(52, 211, 153, 0.14);
-  color: var(--text-primary, #f8fafc);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-label {
-  background-color: rgba(30, 41, 59, 0.72);
-  color: var(--text-secondary, #cbd5e1);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-divider {
-  border-color: rgba(51, 65, 85, 0.5);
-}
-
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-sheet table tbody tr td,
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-sheet table thead th {
-  border-color: rgba(51, 65, 85, 0.45);
-}
-
-/* Override harsh print-only borders inside dark Payslip modal sheets */
-:is(:root[data-theme="dark"], html.dark, [data-theme="dark"]) .mod-hr .hr-payslip-sheet table tbody tr:hover td {
-  background-color: rgba(39, 53, 73, 0.45);
-}
-
-/* Keep light mode print clean when printing a payslip */
-@media print {
-  .mod-hr .hr-payslip-sheet {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    box-shadow: none !important;
-  }
 }
 
 /* Scrollbars */
@@ -516,10 +279,7 @@
   border-radius: 16px;
   padding: 20px;
   border: 1px solid #e2e8f0;
-/* Ensure HR root background stays crisp in light mode */
-.mod-hr {
-  background: var(--bg);
-}
+  background: #ffffff;
   box-shadow: var(--card-shadow);
 }
 @media (min-width: 1024px) {
@@ -672,20 +432,20 @@
 .mod-hr .hr-admin-page .kpi-card {
   width: 100%;
   min-width: 0;
-  min-height: 88px;
-  padding: 16px !important;
-  gap: 8px !important;
-  border-radius: 14px;
+  min-height: 84px;
+  padding: 14px !important;
+  gap: 6px !important;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: space-between;
 }
 .mod-hr .hr-admin-page .hr-admin-kpi {
-  transition: box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 .mod-hr .hr-admin-page .hr-admin-kpi:hover {
-  box-shadow: var(--card-shadow-hover);
+  border-color: #5eead4;
 }
 .mod-hr .hr-admin-page .hr-admin-kpi:focus-visible {
   outline: 2px solid #0f766e;

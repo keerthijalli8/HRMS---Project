@@ -153,6 +153,7 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
+    setPasswordSuccessMessage('');
     const errors = {};
     if (!passwordState.currentPassword) {
       errors.currentPassword = 'Current password is required';
@@ -169,6 +170,7 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
       return;
     }
 
+    setPasswordSuccessMessage('');
     setIsUpdatingPassword(true);
     setPasswordErrors({});
     try {
@@ -177,6 +179,7 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
         passwordState.newPassword
       );
       setPasswordState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPasswordSuccessMessage('Password updated successfully. Your new password has been saved securely.');
       onTriggerToast?.('Account password updated successfully.');
     } catch (err) {
       setPasswordErrors({ form: err.message || 'Failed to update password' });
@@ -186,6 +189,8 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
   };
 
   // Two-factor toggle handler
+  const [passwordSuccessMessage, setPasswordSuccessMessage] = useState('');
+
   const handleToggle2FA = (checked) => {
     if (checked) {
       setTwoFactorCode('');
@@ -550,7 +555,22 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
                     </h3>
                   </div>
 
-                  {passwordErrors.form && (
+                  {passwordSuccessMessage && (
+  <div
+    role="status"
+    aria-live="polite"
+    className="mt-3 mb-3 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium"
+    style={{
+      backgroundColor: 'rgba(16,185,129,0.10)',
+      border: '1px solid rgba(16,185,129,0.30)',
+      color: 'var(--good, #047857)'
+    }}
+  >
+    <span aria-hidden="true" style={{ fontSize: 20 }}>✓</span>
+    <span>{passwordSuccessMessage}</span>
+  </div>
+)}
+{passwordErrors.form && (
                     <div className="p-2.5 rounded-lg bg-bad/10 border border-bad/30 text-bad text-[12px] flex items-center gap-2">
                       <AlertTriangle size={14} className="shrink-0" />
                       <span>{passwordErrors.form}</span>

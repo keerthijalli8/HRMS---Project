@@ -210,25 +210,26 @@ export const PendingLeaveApprovals = ({
   }, [currentUser]);
 
   return (
-    <div className={`glass-card !p-5 rounded-2xl flex flex-col gap-3 w-full min-w-0 ${className}`}>
+    <div className={`glass-card !p-4 rounded-xl flex flex-col gap-3 border border-line w-full min-w-0 ${className}`}>
       {/* Top Header & Subtitle */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/50 pb-3">
         <div>
-          <h3 className="font-display font-semibold text-ink text-base tracking-tight">
+          <h3 className="font-display font-bold text-ink text-base">
             Leave Approvals
           </h3>
+          
         </div>
 
         {/* Tab Switcher: Pending vs Decided */}
         {showTabs && (
-          <div className="inline-flex items-center gap-1 bg-surface2/80 p-1 rounded-xl text-xs">
+          <div className="inline-flex items-center gap-1 bg-surface2/60 p-1 rounded-lg border border-line text-xs">
             <button
               type="button"
               onClick={() => setActiveTab("pending")}
-              className={`h-8 px-3 rounded-lg font-semibold transition cursor-pointer select-none whitespace-nowrap ${
+              className={`h-8 px-3 rounded-md font-semibold transition cursor-pointer select-none whitespace-nowrap ${
                 activeTab === "pending"
-                  ? "bg-surface text-ink shadow-sm"
-                  : "text-muted hover:text-ink"
+                  ? "bg-accent text-on-accent shadow-sm"
+                  : "text-muted hover:text-ink hover:bg-surface2"
               }`}
             >
               Pending ({pendingRequests.length})
@@ -237,10 +238,10 @@ export const PendingLeaveApprovals = ({
             <button
               type="button"
               onClick={() => setActiveTab("decided")}
-              className={`h-8 px-3 rounded-lg font-semibold transition cursor-pointer select-none whitespace-nowrap ${
+              className={`h-8 px-3 rounded-md font-semibold transition cursor-pointer select-none whitespace-nowrap ${
                 activeTab === "decided"
-                  ? "bg-surface text-ink shadow-sm"
-                  : "text-muted hover:text-ink"
+                  ? "bg-accent text-on-accent shadow-sm"
+                  : "text-muted hover:text-ink hover:bg-surface2"
               }`}
             >
               Decided ({decidedRequests.length})
@@ -274,7 +275,7 @@ export const PendingLeaveApprovals = ({
                   {/* Top line: Employee name, department, leave type and balance */}
                   <div className="flex flex-wrap justify-between items-start gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-accent/10 text-accent font-semibold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-xl bg-accent/15 text-accent font-bold text-xs flex items-center justify-center shrink-0 border border-accent/30">
                         {req.employeeName.split(" ").map(p => p[0]).join("").slice(0, 2)}
                       </div>
                       <div>
@@ -289,16 +290,16 @@ export const PendingLeaveApprovals = ({
                     </div>
 
                     <div className="flex flex-col items-end shrink-0">
-                      <span className="px-2.5 py-0.5 rounded-full bg-accent/10 text-accent font-semibold text-[11px] font-num tabular-nums">
+                      <span className="px-2 py-0.5 rounded-lg bg-surface2 border border-line text-accent font-bold text-[10.5px] font-num">
                         {bal} Days Bal
                       </span>
-                      <span className="text-[11px] text-muted mt-0.5">{req.department}</span>
+                      <span className="text-[10px] text-muted mt-0.5">{req.department}</span>
                     </div>
                   </div>
 
                   {/* Applied reason */}
                   {req.appliedReason && (
-                    <div className="px-3 py-2 rounded-xl bg-surface2/55 text-xs text-muted break-words">
+                    <div className="px-2.5 py-1.5 rounded-lg bg-surface2/40 border border-line/50 text-[11px] text-muted break-words">
                       "{req.appliedReason}"
                     </div>
                   )}
@@ -311,7 +312,7 @@ export const PendingLeaveApprovals = ({
                       onClick={() => setApproveModalItem(req)}
                       title={canApprove ? "Approve leave request" : "You do not have permission to approve this request"}
                       aria-label={`Approve leave for ${req.employeeName}`}
-                      className="flex-1 h-8 px-3 rounded-xl bg-good/12 text-good hover:bg-good hover:text-on-accent text-xs font-semibold transition text-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none"
+                      className="flex-1 h-8 px-3 rounded-lg bg-good/20 border border-good/50 text-good hover:bg-good hover:text-on-accent text-xs font-bold transition text-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none shadow-sm"
                     >
                       {isProcessing ? "Processing..." : "Approve"}
                     </button>
@@ -322,7 +323,7 @@ export const PendingLeaveApprovals = ({
                       onClick={() => setRejectModalItem(req)}
                       title={canApprove ? "Reject leave request" : "You do not have permission to reject this request"}
                       aria-label={`Reject leave for ${req.employeeName}`}
-                      className="flex-1 h-8 px-3 rounded-xl bg-bad/12 text-bad hover:bg-bad hover:text-white text-xs font-semibold transition text-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none"
+                      className="flex-1 h-8 px-3 rounded-lg bg-bad/20 border border-bad/50 text-bad hover:bg-bad hover:text-ink text-xs font-bold transition text-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none shadow-sm"
                     >
                       Reject
                     </button>

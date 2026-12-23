@@ -115,19 +115,19 @@ export const RevealedBenefitsPanel = ({ currentUser }) => {
   };
 
   return (
-    <div className="glass-card !p-6 transition-all duration-200">
+    <div className="glass-card !p-5 border border-line shadow-lg transition-all duration-200">
       {/* Panel Header */}
-      <div className="flex flex-row items-center justify-between pb-3 mb-2">
+      <div className="flex flex-row items-center justify-between pb-3 border-b border-line mb-3">
         <div>
-          <div className="font-display font-semibold text-ink text-base tracking-tight">
+          <div className="font-display font-bold text-ink text-base">
             Benefits & Allowances provided by {company.name}
           </div>
-          <div className="text-xs text-muted mt-0.5">
+          <div className="text-xs text-muted">
             Master compensation framework and statutory coverage configured for employees
           </div>
         </div>
 
-        <span className="text-xs px-2.5 py-1 rounded-full bg-accent/10 text-accent font-semibold flex-shrink-0">
+        <span className="text-xs px-2.5 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent font-semibold flex-shrink-0">
           {totalActiveCount} items
         </span>
       </div>
@@ -155,7 +155,7 @@ export const RevealedBenefitsPanel = ({ currentUser }) => {
                   return (
                     <div
                       key={item.key}
-                      className="rounded-xl bg-surface2/65 px-4 py-3 flex flex-col gap-1 transition hover:bg-surface2"
+                      className="rounded-xl border border-line bg-surface2/40 px-3.5 py-3 flex flex-col gap-1 transition hover:border-line/80"
                     >
                       <div className="flex items-center gap-2">
                         <Icon name="check" className="w-3.5 h-3.5 text-accent flex-shrink-0" />

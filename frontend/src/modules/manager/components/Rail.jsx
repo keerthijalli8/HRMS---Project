@@ -1,3 +1,4 @@
+import './ManagerRail.css';
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -25,7 +26,7 @@ import {
 
 const NAV_GROUPS = [
   {
-    group: 'MAIN',
+    group: 'MAIN MENU',
     items: [
       { id: 'overview', label: 'Overview', route: '/manager/dashboard', icon: Home },
       { id: 'notifications', label: 'Notifications', route: '/manager/notifications', icon: Bell, badgeType: 'violet', badgeKey: 'unreadNotifs' },
@@ -140,7 +141,7 @@ export default function Rail({
 
       {/* Scrollable Navigation List */}
       <nav
-        className="flex flex-col gap-3 lg:gap-4 overflow-y-auto overscroll-contain px-2 lg:px-3 pb-3 flex-1 custom-scrollbar"
+        className="flex flex-col gap-3 overflow-y-auto overscroll-contain px-2 lg:px-3 pb-3 flex-1 custom-scrollbar"
         aria-label={isMobileDrawer ? 'Mobile Main Menu' : 'Main Menu'}
       >
         {visibleGroups.map((grp, grpIdx) => (
@@ -148,7 +149,7 @@ export default function Rail({
             {!isMobileDrawer && grpIdx > 0 && (
               <div className="hidden md:block lg:hidden border-t border-line/30 mx-2 my-1" />
             )}
-            <span className={`px-3 text-[11px] font-bold tracking-wider uppercase text-muted/70 select-none ${!isMobileDrawer ? 'hidden lg:block' : ''}`}>
+            <span className={`px-3 text-[10px] font-semibold tracking-wider uppercase text-muted/70 select-none ${!isMobileDrawer ? 'hidden lg:block' : ''}`}>
               {grp.group}
             </span>
 
@@ -166,11 +167,11 @@ export default function Rail({
                     aria-label={badgeCount ? `${item.label} (${badgeCount})` : item.label}
                     onClick={() => onClose?.()}
                     className={({ isActive }) =>
-                      `relative flex items-center gap-2.5 px-[14px] py-[11px] rounded-full text-[14px] font-medium transition-all duration-150 select-none text-left min-h-[44px] lg:min-h-0 ${
+                      `relative flex items-center gap-3 px-[14px] py-[10px] rounded-xl text-[14px] font-medium transition-all duration-150 select-none text-left min-h-[44px] lg:min-h-0 ${
                         !isMobileDrawer ? 'md:justify-center lg:justify-start md:px-2 lg:px-[14px]' : ''
                       } ${
                         isActive
-                          ? 'text-ink bg-surface2 border border-line shadow-sm'
+                          ? 'text-on-accent bg-accent border border-transparent font-semibold'
                           : 'text-muted hover:text-ink hover:bg-surface2/60 border border-transparent'
                       }`
                     }
@@ -178,7 +179,7 @@ export default function Rail({
                     {() => (
                       <>
                         <Icon
-                          size={16}
+                          size={18}
                           strokeWidth={1.8}
                           strokeLinecap="round"
                           className="shrink-0"
@@ -223,7 +224,7 @@ export default function Rail({
   return (
     <>
       <aside
-        className="hidden md:flex md:w-[72px] lg:w-[236px] md:sticky md:top-0 md:h-[100dvh] flex-col justify-between py-4 px-0 border-r border-line/30 z-30 shrink-0"
+        className="manager-professional-rail hidden md:flex md:w-[72px] lg:w-[250px] md:sticky md:top-0 md:h-[100dvh] flex-col justify-between py-4 px-0 border-r border-line/30 z-30 shrink-0"
         aria-label="Sidebar Navigation"
       >
         {renderNavBody(false)}

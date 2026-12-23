@@ -48,7 +48,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
   } = useAttendance();
 
   // Month navigation: November 2026
-  const [selectedMonth, setSelectedMonth] = useState({ year: 2026, month: 11, label: 'November 2026' });
+  const [selectedMonth, setSelectedMonth] = useState(() => { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() + 1, label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }; });
   const [viewMode, setViewMode] = useState('calendar'); // 'calendar' | 'table'
   const [activeFilter, setActiveFilter] = useState('All');
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(null);
@@ -57,18 +57,18 @@ export default function MyAttendanceView({ onTriggerToast }) {
   const [regDrawerTarget, setRegDrawerTarget] = useState(null);
 
   // Days list for November 2026 (30 days)
-  const novemberDays = useMemo(() => {
+  const monthDays = useMemo(() => {
     const list = [];
     // Nov 1 was Sunday (day 0), let's map Monday to Sunday
-    for (let dayNum = 1; dayNum <= 30; dayNum++) {
-      const dateKey = `2026-11-${String(dayNum).padStart(2, '0')}`;
-      const dateStr = `${dayNum} Nov 2026`;
-      const dateObj = new Date(2026, 10, dayNum); // month is 0-indexed
+    for (let dayNum = 1; dayNum <= new Date(selectedMonth.year, selectedMonth.month, 0).getDate(); dayNum++) {
+      const dateKey = `${selectedMonth.year}-${String(selectedMonth.month).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      const dateStr = new Date(selectedMonth.year, selectedMonth.month - 1, dayNum).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      const dateObj = new Date(selectedMonth.year, selectedMonth.month - 1, dayNum); // month is 0-indexed
       const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
       const dayOfWeek = dayNames[dateObj.getDay()];
-      const isPast = dayNum < 6;
-      const isHoliday = dayNum === 8 || dayNum === 9;
-      const holidayName = dayNum === 8 ? 'Diwali' : dayNum === 9 ? 'Diwali Balipratipada' : null;
+      const isPast = dateObj < new Date(new Date().setHours(0,0,0,0));
+      const isHoliday = Boolean(history.find(h => h.dateKey === dateKey)?.isHoliday);
+      const holidayName = history.find(h => h.dateKey === dateKey)?.holidayName || null;
 
       const record = history.find((h) => h.dateKey === dateKey);
 
@@ -84,12 +84,12 @@ export default function MyAttendanceView({ onTriggerToast }) {
       });
     }
     return list;
-  }, [history]);
+  }, [history, selectedMonth]);
 
   // Filtered records for Table view
   const filteredRecords = useMemo(() => {
     return history.filter((rec) => {
-      if (activeFilter === 'All') return true;
+      if (!rec.dateKey?.startsWith(String(selectedMonth.year) + '-' + String(selectedMonth.month).padStart(2, '0'))) return false; if (activeFilter === 'All') return true;
       const evalRes = evaluateDay(rec, attendanceRules, { isPastDay: true });
       if (activeFilter === 'Late') return evalRes.lateMin > 0;
       if (activeFilter === 'Early departure') return evalRes.earlyMin > 0;
@@ -100,7 +100,53 @@ export default function MyAttendanceView({ onTriggerToast }) {
       if (activeFilter === 'Needs regularisation') return rec.isMissedCheckout || evalRes.status === 'Short hours';
       return true;
     });
-  }, [history, activeFilter, attendanceRules]);
+  }, [history, activeFilter, attendanceRules, selectedMonth]);
+
+  const exportAttendanceCSV = () => {
+    if (!filteredRecords.length) {
+      onTriggerToast?.('No attendance records available to export.');
+      return;
+    }
+
+    const escapeCSV = (value) => {
+      let text = String(value ?? '');
+      if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+
+    const rows = [
+      ['Date', 'Status', 'Net Hours', 'Late Minutes', 'Early Departure Minutes', 'Overtime Minutes'],
+      ...filteredRecords.map(record => {
+        const result = evaluateDay(record, attendanceRules, {
+          isPastDay: record.dateKey < new Date().toLocaleDateString('en-CA')
+        });
+
+        return [
+          record.dateKey,
+          result.status,
+          (Number(result.netMs || 0) / 3600000).toFixed(2),
+          result.lateMin || 0,
+          result.earlyMin || 0,
+          result.overtimeMin || 0
+        ];
+      })
+    ];
+
+    const csv = rows.map(row => row.map(escapeCSV).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = `Attendance-${selectedMonth.year}-${selectedMonth.month}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    onTriggerToast?.('Attendance CSV downloaded.');
+  };
 
   const handleWithdrawReg = async (regId) => {
     try {
@@ -112,7 +158,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
   };
 
   return (
-    <div className="standard-grid-2col w-full">
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 w-full min-w-0">
       {/* 5.1 TODAY PANEL (spans 2) */}
       <TodayPanel
         onTriggerCheckOut={requestCheckOut}
@@ -139,19 +185,19 @@ export default function MyAttendanceView({ onTriggerToast }) {
         id="myhistory"
         title="Monthly Attendance History"
         subtitle="Daily punch logs, shift compliance and working hours"
-        className="col-span-1 md:col-span-2"
+        className="col-span-1 xl:col-span-2 min-w-0"
         headerAction={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             {/* Month Switcher */}
             <div className="flex items-center bg-surface2 rounded-xl border border-line p-0.5">
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedMonth({ year: 2026, month: 10, label: 'October 2026' });
-                  onTriggerToast?.('Switched to October 2026 view.');
+                  setSelectedMonth(prev => { const d = new Date(prev.year, prev.month - 2, 1); return { year: d.getFullYear(), month: d.getMonth() + 1, label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }; }); setSelectedCalendarDay(null);
+                  
                 }}
                 className="p-1 rounded-lg text-muted hover:text-ink hover:bg-surface"
-                title="October 2026"
+                title="Previous Month"
               >
                 <ChevronLeft size={15} />
               </button>
@@ -162,8 +208,8 @@ export default function MyAttendanceView({ onTriggerToast }) {
 
               <button
                 type="button"
-                disabled={selectedMonth.month === 11}
-                onClick={() => setSelectedMonth({ year: 2026, month: 11, label: 'November 2026' })}
+                
+                onClick={() => setSelectedMonth(prev => { const d = new Date(prev.year, prev.month, 1); return { year: d.getFullYear(), month: d.getMonth() + 1, label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }; })}
                 className="p-1 rounded-lg text-muted hover:text-ink hover:bg-surface disabled:opacity-30 disabled:cursor-not-allowed"
                 title="Next Month"
               >
@@ -198,7 +244,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
             {/* Export Buttons */}
             <button
               type="button"
-              onClick={() => onTriggerToast?.('Monthly attendance exported as CSV.')}
+              onClick={exportAttendanceCSV}
               className="p-1.5 rounded-xl bg-surface2 text-muted hover:text-ink border border-line"
               title="Export CSV"
             >
@@ -206,9 +252,9 @@ export default function MyAttendanceView({ onTriggerToast }) {
             </button>
             <button
               type="button"
-              onClick={() => onTriggerToast?.('Preparing monthly attendance PDF…')}
+              onClick={() => window.print()}
               className="p-1.5 rounded-xl bg-surface2 text-muted hover:text-ink border border-line"
-              title="Export PDF"
+              title="Save as PDF using Print"
             >
               <FileText size={14} />
             </button>
@@ -223,7 +269,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
           </div>
         }
       >
-        <div className="flex flex-col gap-5 w-full">
+        <div className="flex flex-col gap-5 w-full min-w-0">
           {/* Small Daily Net Hours Bar Chart (SVG) */}
           <div className="p-3.5 rounded-xl bg-surface/30 border border-line flex flex-col gap-2">
             <div className="flex items-center justify-between text-[11px] font-mono text-muted">
@@ -237,11 +283,11 @@ export default function MyAttendanceView({ onTriggerToast }) {
               {/* 8h Target Dashed Horizontal Line */}
               <div
                 className="absolute left-0 right-0 border-b border-dashed border-accent/50 z-10"
-                style={{ bottom: '70%' }}
+                style={{ bottom: '80%' }}
                 title="8h Target"
               />
 
-              {novemberDays.slice(0, 15).map((d) => {
+              {monthDays.map((d) => {
                 const evalD = d.record ? evaluateDay(d.record, attendanceRules, { isPastDay: d.isPast }) : null;
                 const hours = evalD ? evalD.netMs / (3600 * 1000) : 0;
                 const heightPct = Math.min(100, (hours / 10) * 100);
@@ -290,7 +336,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
           {/* Active View: Calendar or Table */}
           {viewMode === 'calendar' ? (
             <HistoryCalendar
-              days={novemberDays}
+              days={monthDays}
               selectedDay={selectedCalendarDay}
               onSelectDay={setSelectedCalendarDay}
               onOpenRegularise={(dateStr, dateKey) => setRegDrawerTarget({ dateStr, dateKey })}

@@ -205,9 +205,9 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
     (myYear === new Date().getFullYear() && myMonth >= new Date().getMonth() + 1);
 
   return (
-    <div className="flex flex-col gap-4 w-full min-w-0">
+    <div className="flex flex-col gap-3 w-full min-w-0">
       {/* Compact Attendance Toolbar */}
-      <div className="glass-card !p-3.5 rounded-2xl">
+      <div className="glass-card !p-3 border border-line rounded-xl">
         <div className="flex flex-wrap items-center justify-between gap-3 w-full min-w-0">
 
           <div className="flex items-center gap-2 min-w-0">
@@ -239,7 +239,7 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
                   setRegPreselectedDate(todayKey);
                   setRegularizationModalOpen(true);
                 }}
-                className="h-9 px-3.5 rounded-xl bg-surface2/80 hover:bg-surface2 text-ink text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition"
+                className="h-9 px-3 rounded-lg bg-surface2 border border-line hover:border-accent text-ink text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Icon name="edit-3" className="w-3.5 h-3.5 text-accent" />
                 <span>Regularize</span>
@@ -276,16 +276,16 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
           />
 
           {/* 3. Balanced 2-Column Grid: Monthly Calendar (2/3) + Regularization Requests (1/3) */}
-          <div className="grid grid-cols-1 xl:[grid-template-columns:minmax(0,3fr)_minmax(0,2fr)] gap-4 items-stretch w-full min-w-0">
-            <div className="glass-card !p-5 rounded-2xl min-w-0 flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <div className="grid grid-cols-1 xl:[grid-template-columns:minmax(0,3fr)_minmax(0,2fr)] gap-3 items-stretch w-full min-w-0">
+            <div className="glass-card !p-4 border border-line rounded-xl min-w-0 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/50 pb-3">
                 <div className="flex items-center gap-2">
                   <Icon name="calendar" className="w-4 h-4 text-accent" />
-                  <h3 className="font-display font-semibold text-base text-ink tracking-tight">
+                  <h3 className="font-display font-semibold text-sm text-ink">
                     Attendance Calendar
                   </h3>
                 </div>
-                <span className="text-xs text-muted font-medium">
+                <span className="text-xs text-muted font-semibold">
                   {MONTH_NAMES[myMonth - 1]} {myYear}
                 </span>
               </div>
@@ -314,7 +314,7 @@ export const AttendanceView = ({ currentUser, onTriggerToast }) => {
           </div>
 
           {/* 4. History Table Section */}
-          <div id="my-attendance-history-section" className="glass-card !p-5 rounded-2xl min-w-0">
+          <div id="my-attendance-history-section" className="glass-card !p-4 border border-line rounded-xl min-w-0">
             <AttendanceHistoryTable
               historyData={myAttendanceData.historyTable}
               title="Attendance History & Punches"

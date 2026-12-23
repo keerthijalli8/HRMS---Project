@@ -1,14 +1,14 @@
 import React from 'react';
 
-// Minimalist Status Pill component with soft tint and 6px dot
+// Status Pill component with 1px border, 7px dot
 export const StatusPill = ({ type = "good", text }) => {
   const typeClasses = {
-    good: "bg-good/10 text-good",
-    warn: "bg-warn/10 text-warn",
-    bad: "bg-bad/10 text-bad",
-    info: "bg-info/10 text-info",
-    accent2: "bg-accent2/10 text-accent2",
-  }[type] || "bg-good/10 text-good";
+    good: "border-good/50 text-good",
+    warn: "border-warn/50 text-warn",
+    bad: "border-bad/50 text-bad",
+    info: "border-info/50 text-info",
+    accent2: "border-accent2/50 text-accent2",
+  }[type] || "border-good/50 text-good";
 
   const dotBg = {
     good: "bg-good",
@@ -19,8 +19,8 @@ export const StatusPill = ({ type = "good", text }) => {
   }[type] || "bg-good";
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold leading-none whitespace-nowrap ${typeClasses}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dotBg}`}></span>
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[12px] font-medium ${typeClasses}`}>
+      <span className={`w-[7px] h-[7px] rounded-full ${dotBg}`}></span>
       {text}
     </span>
   );

@@ -26,10 +26,10 @@ export const WorkTimer = ({ className = "" }) => {
     return (
       <div className={`flex flex-col gap-2 ${className}`}>
         <div className="flex items-center justify-between text-xs text-muted">
-          <span className="font-medium">Session Timer</span>
-          <span className="font-num font-semibold text-muted tabular-nums">00:00:00</span>
+          <span>Session Timer</span>
+          <span className="font-num font-semibold text-muted">00:00:00</span>
         </div>
-        <div className="w-full h-2 rounded-full bg-surface2/80 overflow-hidden">
+        <div className="w-full h-2 rounded-full bg-surface2 overflow-hidden border border-line/40">
           <div className="h-full bg-accent/30 w-0" />
         </div>
       </div>
@@ -37,24 +37,24 @@ export const WorkTimer = ({ className = "" }) => {
   }
 
   return (
-    <div className={`flex flex-col gap-3 p-4 rounded-2xl bg-surface2/60 ${className}`}>
+    <div className={`flex flex-col gap-2.5 p-3.5 rounded-2xl bg-surface2/40 border border-line/60 ${className}`}>
       {/* Top Row: Running Timer & Status */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className={`w-2 h-2 rounded-full ${state === "on_break" ? "bg-warn" : "bg-good animate-pulse"}`} />
+          <span className={`w-2.5 h-2.5 rounded-full ${state === "on_break" ? "bg-warn" : "bg-good animate-pulse"}`} />
           <span className="text-xs font-semibold text-muted uppercase tracking-wider">
             {state === "on_break" ? "On Break" : "Live Working Time"}
           </span>
         </div>
 
-        <div className="font-num font-bold text-xl md:text-2xl text-ink tracking-tight tabular-nums">
+        <div className="font-num font-extrabold text-lg md:text-xl text-ink tracking-tight tabular-nums">
           {timerDisplay}
         </div>
       </div>
 
       {/* Progress Bar toward 9-hour goal */}
       <div className="flex flex-col gap-1.5">
-        <div className="w-full h-2 rounded-full bg-surface/90 overflow-hidden relative">
+        <div className="w-full h-2 rounded-full bg-surface2/80 overflow-hidden border border-line/50 relative">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
               progressPercent >= 100
@@ -82,7 +82,7 @@ export const WorkTimer = ({ className = "" }) => {
       </div>
 
       {/* Additional status summary footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/40 text-[11px]">
         <span className="text-muted">
           Checked in at: <strong className="text-ink font-num">{checkInFormatted}</strong>
         </span>
