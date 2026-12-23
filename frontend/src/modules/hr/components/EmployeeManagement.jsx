@@ -94,7 +94,7 @@ export function EmployeeManagement({ onTriggerToast }) {
       return apiClient
         .get('/v1/employees')
         .then((res) => {
-          if (!active || !Array.isArray(res?.data)) return;
+          if (!active || !Array.isArray(res?.data) || !res.data.length) return;
           setEmployees(
             res.data.map((e) => ({
               id: e.id,
@@ -226,13 +226,13 @@ export function EmployeeManagement({ onTriggerToast }) {
   });
 
   return (
-    <div className="hr-admin-page flex flex-col gap-3 w-full min-w-0">
+    <div className="hr-admin-page flex flex-col gap-4 w-full min-w-0">
       <div className="hr-admin-toolbar">
         {canAddEmployee && (
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg hover:brightness-105 transition cursor-pointer flex items-center gap-2"
+            className="bg-accent text-on-accent px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm hover:brightness-105 transition cursor-pointer flex items-center gap-2 whitespace-nowrap"
           >
             <Icon name="plus" className="w-4 h-4" />
             <span>Add New Employee</span>
@@ -241,7 +241,7 @@ export function EmployeeManagement({ onTriggerToast }) {
         <select
           value={filterDept}
           onChange={(e) => setFilterDept(e.target.value)}
-          className="order-first w-full sm:w-48 bg-surface2/60 border border-line rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none focus:border-accent shadow-sm cursor-pointer"
+          className="order-first w-full sm:w-52 bg-surface border border-line/60 rounded-xl px-3.5 py-2.5 text-xs font-medium text-ink focus:outline-none focus:border-accent shadow-xs cursor-pointer"
         >
           <option value="All">All Departments</option>
           <option value="Engineering">Engineering</option>
@@ -281,57 +281,57 @@ export function EmployeeManagement({ onTriggerToast }) {
         </div>
       )}
 
-      {/* Employee Records Table (Glass Card style) */}
-      <div className="glass-card !p-0 border border-line rounded-xl overflow-x-auto w-full">
+      {/* Employee Records Table (Minimalist Elevation Card) */}
+      <div className="glass-card !p-0 rounded-2xl overflow-x-auto w-full">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="text-muted uppercase text-[10px] tracking-wider bg-surface2/40">
-              <th className="p-4 font-semibold">Employee Info</th>
-              <th className="p-4 font-semibold">Employment Details</th>
-              <th className="p-4 font-semibold">Reporting Manager</th>
-              <th className="p-4 font-semibold">Status</th>
-              <th className="p-4 font-semibold text-right">Actions</th>
+            <tr className="text-muted uppercase text-[11px] tracking-wider bg-surface2/60">
+              <th className="px-5 py-3.5 font-semibold">Employee Info</th>
+              <th className="px-5 py-3.5 font-semibold">Employment Details</th>
+              <th className="px-5 py-3.5 font-semibold">Reporting Manager</th>
+              <th className="px-5 py-3.5 font-semibold">Status</th>
+              <th className="px-5 py-3.5 font-semibold text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="text-xs">
             {filteredEmployees.length > 0 ? (
               filteredEmployees.map((emp) => (
-                <tr key={emp.id} className="hover:bg-surface2/30 transition">
-                  <td className="p-4">
-                    <span className="font-semibold text-ink block">{emp.name}</span>
-                    <span className="text-[11px] text-muted">{emp.id} • {emp.email}</span>
+                <tr key={emp.id} className="hover:bg-surface2/45 transition-colors">
+                  <td className="px-5 py-4">
+                    <span className="font-semibold text-[13px] text-ink block">{emp.name}</span>
+                    <span className="text-xs text-muted mt-0.5 block">{emp.id} · {emp.email}</span>
                   </td>
-                  <td className="p-4">
+                  <td className="px-5 py-4">
                     <span className="font-medium text-ink block">{emp.role} ({emp.department})</span>
-                    <span className="text-[11px] text-muted">{emp.employmentType} • Joined: {emp.joinDate || 'N/A'}</span>
+                    <span className="text-xs text-muted mt-0.5 block">{emp.employmentType} · Joined {emp.joinDate || 'N/A'}</span>
                   </td>
-                  <td className="p-4 font-medium text-ink/90">
-                    {emp.manager || <span className="text-muted/50 italic">Not Assigned</span>}
+                  <td className="px-5 py-4 font-medium text-ink/90">
+                    {emp.manager || <span className="text-muted/60 italic">Not Assigned</span>}
                   </td>
-                  <td className="p-4">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${emp.status === 'Active' ? 'bg-emerald-500/10 text-good border border-emerald-500/20' : 'bg-amber-500/10 text-warn border border-amber-500/20'
+                  <td className="px-5 py-4">
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold leading-none ${emp.status === 'Active' ? 'bg-good/10 text-good' : 'bg-warn/12 text-warn'
                       }`}>
                       {emp.status}
                     </span>
                   </td>
-                  <td className="p-4 text-right">
+                  <td className="px-5 py-4 text-right">
                     {canEditEmployee ? (
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(emp)}
-                        className="bg-surface2 hover:bg-accent hover:text-on-accent text-ink px-3 py-1.5 rounded-lg text-[11px] font-medium transition border border-line cursor-pointer"
+                        className="bg-surface2/80 hover:bg-accent hover:text-on-accent text-ink px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer"
                       >
                         Edit Record
                       </button>
                     ) : (
-                      <span className="text-[11px] text-muted">View only</span>
+                      <span className="text-xs text-muted">View only</span>
                     )}
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan="5" className="p-8 text-center text-muted text-xs">
+                <td colSpan="5" className="p-10 text-center text-muted text-xs">
                   No employee records in this department.
                 </td>
               </tr>
@@ -342,16 +342,16 @@ export function EmployeeManagement({ onTriggerToast }) {
 
       {/* Create / Update Employee Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="glass-card hr-admin-modal border border-line rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150">
-            <div className="bg-surface2/80 border-b border-line p-4 flex justify-between items-center">
-              <h3 className="font-semibold text-sm text-ink font-display">
+        <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] z-[9999] flex items-center justify-center p-4">
+          <div className="glass-card hr-admin-modal !p-0 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150">
+            <div className="bg-surface border-b border-line/45 px-6 py-4 flex justify-between items-center">
+              <h3 className="font-semibold text-base text-ink font-display tracking-tight">
                 {editingId ? `Update Employee Record (${editingId})` : "Create New Employee Record"}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-muted hover:text-ink text-lg font-bold cursor-pointer px-2"
+                className="w-8 h-8 rounded-xl bg-surface2/80 text-muted hover:text-ink text-lg font-medium cursor-pointer flex items-center justify-center"
               >
                 ×
               </button>

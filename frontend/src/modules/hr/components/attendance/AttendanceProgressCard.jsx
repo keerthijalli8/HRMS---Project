@@ -36,12 +36,11 @@ function AttendanceStat({
 
   return (
     <div className="
-      bg-surface2/30
-      border border-line
+      bg-surface2/65
       rounded-xl
       min-w-0 w-full
-      min-h-[62px]
-      px-2 py-2
+      min-h-[68px]
+      px-3 py-2.5
       flex flex-col
       justify-center gap-1
     ">

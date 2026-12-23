@@ -8,6 +8,7 @@ import React, {
 import { jsPDF } from "jspdf";
 import { apiClient, getStoredToken } from "../../../api/index.js";
 import { Icon } from "../components/Icon.jsx";
+import { BrandLogo } from "../../../components/BrandLogo.jsx";
 import { RevealedBenefitsPanel } from "../components/RevealedBenefitsPanel.jsx";
 import { employeeData } from "../data/mockData.js";
 import { formatCurrency } from "../utils/format.js";
@@ -287,23 +288,23 @@ const MONTHS = [
 // ============================================================
 
 const CARD =
-  "bg-surface border border-line rounded-2xl shadow-sm min-w-0";
+  "hr-surface-elevated rounded-2xl min-w-0";
 
 const INPUT =
-  "w-full min-h-[40px] bg-surface2 border border-line rounded-xl px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/10 transition disabled:opacity-60";
+  "hr-input w-full min-h-[40px] rounded-xl px-3.5 py-2 text-sm focus:outline-none transition disabled:opacity-60";
 
 const PRIMARY =
-  "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent text-on-accent text-xs font-bold border border-transparent shadow-sm hover:brightness-105 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent text-on-accent text-xs font-semibold shadow-sm hover:brightness-105 active:scale-[0.99] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap";
 
 const SECONDARY =
-  "inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-surface2 border border-line text-ink text-xs font-semibold hover:border-accent/60 hover:text-accent transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+  "hr-surface-soft inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-ink text-xs font-medium hover:text-accent hover:brightness-95 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap";
 
 const TABLE_HEAD =
-  "bg-surface2 text-muted uppercase text-[10px] font-bold tracking-wide border-y border-line";
+  "hr-surface-soft text-muted uppercase text-[11px] font-semibold tracking-wider";
 
-const TH = "px-4 py-3.5 whitespace-nowrap";
-const TD = "px-4 py-3.5";
-const ROW = "hover:bg-surface2/60 transition-colors";
+const TH = "px-5 py-3.5 whitespace-nowrap";
+const TD = "px-5 py-4";
+const ROW = "hover:bg-surface2 transition-colors";
 
 
 // ============================================================
@@ -936,10 +937,10 @@ function MetricCard({
   selected = false
 }) {
   const tones = {
-    accent: "bg-accent/10 text-accent border-accent/20",
-    good: "bg-good/10 text-good border-good/20",
-    warn: "bg-warn/10 text-warn border-warn/20",
-    bad: "bg-bad/10 text-bad border-bad/20"
+    accent: "hr-tint-accent",
+    good: "hr-tint-good",
+    warn: "hr-tint-warn",
+    bad: "hr-tint-bad"
   };
 
   const Element = onClick ? "button" : "div";
@@ -955,29 +956,29 @@ function MetricCard({
         : {})}
       className={`
         ${CARD}
-        p-4 text-left w-full
-        transition-all
-        ${selected ? "ring-1 ring-accent border-accent" : ""}
-        ${onClick ? "cursor-pointer hover:border-accent/60" : ""}
+        p-5 text-left w-full
+        transition-all duration-200
+        ${selected ? "ring-2 ring-accent/40 hr-tint-accent" : ""}
+        ${onClick ? "cursor-pointer hover:-translate-y-[1px]" : ""}
       `}
     >
-      <div className="flex items-start gap-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium text-muted tracking-wide">{label}</p>
+          <div className="font-display font-bold text-[22px] xl:text-[26px] text-ink mt-2 leading-none tabular-nums break-words">
+            {value}
+          </div>
+          <p className="text-xs text-muted mt-2 opacity-85">{description}</p>
+        </div>
+
         <div
           className={`
-            w-11 h-11 rounded-xl border shrink-0
+            w-10 h-10 rounded-xl shrink-0
             flex items-center justify-center
             ${tones[tone] || tones.accent}
           `}
         >
-          <Icon name={icon} className="w-5 h-5" />
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-muted">{label}</p>
-          <div className="font-display font-bold text-xl xl:text-2xl text-ink mt-1.5 break-words">
-            {value}
-          </div>
-          <p className="text-[11px] text-muted mt-1">{description}</p>
+          <Icon name={icon} className="w-[18px] h-[18px]" />
         </div>
       </div>
     </Element>
@@ -986,23 +987,23 @@ function MetricCard({
 
 function StatusBadge({ label, tone = "neutral", icon }) {
   const styles = {
-    good: "bg-good/10 text-good border-good/30",
-    warn: "bg-warn/10 text-warn border-warn/30",
-    bad: "bg-bad/10 text-bad border-bad/30",
-    accent: "bg-accent/10 text-accent border-accent/30",
-    neutral: "bg-surface2 text-muted border-line"
+    good: "hr-tint-good",
+    warn: "hr-tint-warn",
+    bad: "hr-tint-bad",
+    accent: "hr-tint-accent",
+    neutral: "hr-tint-neutral"
   };
 
   return (
     <span
       className={`
         inline-flex items-center gap-1.5
-        px-2.5 py-1 rounded-full border
-        whitespace-nowrap text-[10px] font-semibold
+        px-2.5 py-1 rounded-full
+        whitespace-nowrap text-[11px] font-semibold leading-none
         ${styles[tone] || styles.neutral}
       `}
     >
-      {icon && <Icon name={icon} className="w-3 h-3" />}
+      {icon && <Icon name={icon} className="w-3 h-3 shrink-0" />}
       {label}
     </span>
   );
@@ -1010,16 +1011,16 @@ function StatusBadge({ label, tone = "neutral", icon }) {
 
 function EmployeeCell({ employee, showEmail = true }) {
   return (
-    <div className="flex items-center gap-3 min-w-[170px]">
-      <div className="w-9 h-9 rounded-full bg-accent/10 border border-accent/20 text-accent font-bold text-xs flex items-center justify-center shrink-0">
+    <div className="flex items-center gap-3 min-w-[180px]">
+      <div className="w-9 h-9 rounded-full hr-tint-accent font-semibold text-xs flex items-center justify-center shrink-0">
         {initials(employee.name)}
       </div>
 
       <div className="min-w-0">
-        <p className="text-sm text-ink font-semibold">
+        <p className="text-[13px] text-ink font-semibold leading-snug">
           {employee.name || "Unnamed Employee"}
         </p>
-        <p className="text-[11px] text-muted mt-0.5">
+        <p className="text-xs text-muted mt-0.5 truncate">
           {showEmail ? employee.email || employee.id : employee.id}
         </p>
       </div>
@@ -1070,20 +1071,24 @@ function FilterSelect({ value, onChange, options, label, allLabel }) {
 
 function PanelHeader({ title, description, icon, actions }) {
   return (
-    <div className="px-5 py-4 border-b border-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-xl shrink-0 bg-accent/10 border border-accent/20 text-accent flex items-center justify-center">
-          <Icon name={icon} className="w-5 h-5" />
+    <div className="px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <div className="w-10 h-10 rounded-xl shrink-0 hr-tint-accent flex items-center justify-center">
+          <Icon name={icon} className="w-[18px] h-[18px]" />
         </div>
 
         <div className="min-w-0">
-          <h2 className="font-display font-bold text-base text-ink">{title}</h2>
-          <p className="text-xs text-muted mt-1">{description}</p>
+          <h2 className="font-display font-semibold text-base text-ink tracking-tight leading-snug">
+            {title}
+          </h2>
+          {description && (
+            <p className="text-xs text-muted mt-0.5 leading-relaxed">{description}</p>
+          )}
         </div>
       </div>
 
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>
       )}
     </div>
   );
@@ -1092,10 +1097,10 @@ function PanelHeader({ title, description, icon, actions }) {
 function EmptyTable({ colSpan, message }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="py-14 px-4 text-center">
+      <td colSpan={colSpan} className="py-16 px-4 text-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-surface2 border border-line flex items-center justify-center text-muted">
-            <Icon name="file-text" className="w-6 h-6" />
+          <div className="w-12 h-12 rounded-2xl bg-surface2 flex items-center justify-center text-muted">
+            <Icon name="file-text" className="w-5 h-5" />
           </div>
           <p className="text-sm font-semibold text-ink">No records found</p>
           <p className="text-xs text-muted max-w-sm">{message}</p>
@@ -1138,13 +1143,13 @@ function Pagination({ pagination }) {
   );
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 border-t border-line">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 hr-surface-soft">
       <p className="text-xs text-muted">
         Showing{" "}
-        <span className="font-semibold text-ink">
+        <span className="font-semibold text-ink tabular-nums">
           {total ? start + 1 : 0}–{end}
         </span>{" "}
-        of <span className="font-semibold text-ink">{total}</span> records
+        of <span className="font-semibold text-ink tabular-nums">{total}</span> records
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -1153,7 +1158,7 @@ function Pagination({ pagination }) {
         <select
           value={pageSize}
           onChange={(e) => setPageSize(Number(e.target.value))}
-          className="bg-surface2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink cursor-pointer"
+          className="bg-surface border border-line/60 rounded-lg px-2.5 py-1.5 text-xs text-ink cursor-pointer"
           aria-label="Rows per page"
         >
           {[5, 10, 20, 50].map((size) => (
@@ -1241,20 +1246,20 @@ function Modal({ title, subtitle, onClose, children, wide = false }) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[9999] bg-slate-950/45 backdrop-blur-[2px] flex items-center justify-center p-4">
       <section
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`bg-surface text-ink border border-line rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto ${
+        className={`bg-surface text-ink rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto ${
           wide ? "max-w-[1120px]" : "max-w-2xl"
         }`}
       >
-        <div className="sticky top-0 z-10 bg-surface px-5 py-4 border-b border-line flex items-center justify-between gap-3">
+        <div className="sticky top-0 z-10 bg-surface px-6 py-4 border-b hr-payslip-divider flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display font-bold text-base text-ink">{title}</h2>
+            <h2 className="font-display font-semibold text-base text-ink tracking-tight">{title}</h2>
             {subtitle && (
-              <p className="text-xs text-muted mt-1">{subtitle}</p>
+              <p className="text-xs text-muted mt-0.5">{subtitle}</p>
             )}
           </div>
 
@@ -2072,7 +2077,7 @@ export const PayrollView = ({
         });
         const runId = runRes?.id || null;
         await Promise.all(
-          payrollRows.map((emp) =>
+          payrollRows.slice(0, 50).map((emp) =>
             apiClient
               .post("/v1/payroll/payslips", {
                 payrollRunId: runId,
@@ -2239,23 +2244,23 @@ export const PayrollView = ({
   // ============================================================
 
   return (
-    <div className="w-full min-w-0 flex flex-col gap-4 font-sans text-ink">
+    <div className="w-full min-w-0 flex flex-col gap-5 font-sans text-ink">
       {/* PAYROLL NAVIGATION */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 bg-surface border border-line rounded-xl p-1 shadow-sm w-fit">
+        <div className="hr-tab-track flex flex-wrap items-center gap-1 rounded-xl p-1 w-fit">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActivePayrollTab(tab.id)}
               aria-pressed={activePayrollTab === tab.id}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition ${
                 activePayrollTab === tab.id
-                  ? "bg-accent text-on-accent shadow-sm"
-                  : "text-muted hover:bg-surface2 hover:text-ink"
+                  ? "hr-tab-active"
+                  : "text-muted hover:text-ink"
               }`}
             >
-              <Icon name={tab.icon} className="w-4 h-4" />
+              <Icon name={tab.icon} className={`w-4 h-4 ${activePayrollTab === tab.id ? "text-accent" : ""}`} />
               {tab.label}
             </button>
           ))}
@@ -2369,8 +2374,8 @@ export const PayrollView = ({
 
           <section className={`${CARD} overflow-hidden`}>
             <PanelHeader
-              title="Onboarding & Employee Salary Structures"
-              description="Manage employee salary packages, confirm structures and maintain salary confidentiality."
+              title="Salary Structures"
+              description={`${COMPANY.name} · Manage employee salary packages, confirm structures and maintain salary confidentiality.`}
               icon="layers"
               actions={
                 <StatusBadge
@@ -2381,7 +2386,7 @@ export const PayrollView = ({
               }
             />
 
-            <div className="p-4 border-b border-line flex flex-col 2xl:flex-row items-end gap-3">
+            <div className="px-6 pb-5 pt-1 flex flex-col 2xl:flex-row items-end gap-3">
               <div className="w-full 2xl:flex-1">
                 <SearchField
                   value={structureSearch}
@@ -2450,7 +2455,7 @@ export const PayrollView = ({
                     <th className={`${TH} text-right`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/60">
+                <tbody className="divide-y divide-line/35">
                   {!structurePagination.rows.length && (
                     <EmptyTable
                       colSpan={7}
@@ -2611,7 +2616,7 @@ export const PayrollView = ({
                     <th className={`${TH} text-right`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/60">
+                <tbody className="divide-y divide-line/35">
                   {!filteredHistory.length && (
                     <EmptyTable
                       colSpan={8}
@@ -2684,11 +2689,11 @@ export const PayrollView = ({
             </div>
           </section>
 
-          <section className={`${CARD} p-5`}>
+          <section className={`${CARD} p-6`}>
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display font-bold text-base text-ink">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="font-display font-semibold text-base text-ink tracking-tight">
                     Payroll Run — {selectedCycle}
                   </h2>
                   <StatusBadge
@@ -2696,7 +2701,7 @@ export const PayrollView = ({
                     tone={isLockedCycle ? "good" : "warn"}
                   />
                 </div>
-                <p className="text-xs text-muted mt-2">
+                <p className="text-xs text-muted mt-1.5">
                   {isPaidCycle
                     ? "Salaries confirmed and deposited by HR."
                     : isLockedCycle
@@ -2705,7 +2710,7 @@ export const PayrollView = ({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-end gap-2">
+              <div className="flex flex-wrap items-end gap-2.5">
                 <FilterSelect
                   label="Payroll Cycle"
                   value={selectedCycle}
@@ -2742,7 +2747,7 @@ export const PayrollView = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5 pt-4 border-t border-line">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
               {[
                 ["Employees", payrollRows.length],
                 ["Total Bonus", mask(totals.bonuses)],
@@ -2751,10 +2756,10 @@ export const PayrollView = ({
               ].map(([label, value]) => (
                 <div
                   key={label}
-                  className="bg-surface2 rounded-xl border border-line p-3"
+                  className="bg-surface2/70 rounded-xl p-4"
                 >
-                  <p className="text-xs text-muted">{label}</p>
-                  <p className="text-base font-bold text-ink font-num mt-2 break-words">
+                  <p className="text-xs font-medium text-muted">{label}</p>
+                  <p className="text-lg font-bold text-ink font-num tabular-nums mt-1.5 break-words">
                     {value}
                   </p>
                 </div>
@@ -2780,7 +2785,7 @@ export const PayrollView = ({
               }
             />
 
-            <div className="flex flex-col md:flex-row md:items-end gap-3 p-4 border-b border-line">
+            <div className="flex flex-col md:flex-row md:items-end gap-3 px-6 pb-5 pt-1">
               <SearchField
                 value={runSearch}
                 onChange={setRunSearch}
@@ -2823,7 +2828,7 @@ export const PayrollView = ({
                     <th className={TH}>Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/60">
+                <tbody className="divide-y divide-line/35">
                   {!runPagination.rows.length && (
                     <EmptyTable
                       colSpan={8}
@@ -2892,7 +2897,7 @@ export const PayrollView = ({
       {activePayrollTab === "payslips" && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1 bg-surface border border-line rounded-xl p-1 shadow-sm w-fit">
+            <div className="hr-tab-track flex flex-wrap gap-1 rounded-xl p-1 w-fit">
               {[
                 { id: "employee", label: "Employee Payslips", icon: "users" },
                 { id: "my", label: "My Payslips", icon: "file-text" }
@@ -2902,13 +2907,13 @@ export const PayrollView = ({
                   type="button"
                   onClick={() => setPayslipSubTab(tab.id)}
                   aria-pressed={payslipSubTab === tab.id}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     payslipSubTab === tab.id
-                      ? "bg-accent text-on-accent shadow-sm"
-                      : "text-muted hover:text-ink hover:bg-surface2"
+                      ? "hr-tab-active"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
-                  <Icon name={tab.icon} className="w-4 h-4" />
+                  <Icon name={tab.icon} className={`w-4 h-4 ${payslipSubTab === tab.id ? "text-accent" : ""}`} />
                   {tab.label}
                 </button>
               ))}
@@ -2984,7 +2989,7 @@ export const PayrollView = ({
                   }
                 />
 
-                <div className="p-4 border-b border-line flex flex-col md:flex-row md:items-end gap-3">
+                <div className="px-6 pb-5 pt-1 flex flex-col md:flex-row md:items-end gap-3">
                   <SearchField
                     value={payslipSearch}
                     onChange={setPayslipSearch}
@@ -3027,7 +3032,7 @@ export const PayrollView = ({
                         <th className={`${TH} text-right`}>Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-line/60">
+                    <tbody className="divide-y divide-line/35">
                       {!payslipPagination.rows.length && (
                         <EmptyTable
                           colSpan={8}
@@ -3099,19 +3104,19 @@ export const PayrollView = ({
             <>
               <section className={`${CARD} p-5`}>
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                  <div className="w-16 h-16 rounded-full bg-accent/10 border border-accent/30 flex items-center justify-center text-accent font-bold text-xl shrink-0">
+                  <div className="w-16 h-16 rounded-full hr-tint-accent flex items-center justify-center font-bold text-xl shrink-0">
                     {initials(personalName)}
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h2 className="font-display font-bold text-xl text-ink">
+                    <h2 className="font-display font-semibold text-xl text-ink tracking-tight">
                       {personalName}
                     </h2>
-                    <p className="text-sm text-muted mt-1">
+                    <p className="text-sm text-muted mt-0.5">
                       {currentUser?.designation ||
                         currentUser?.role ||
                         "Human Resources"}
-                      {" • "}
+                      {" · "}
                       {currentUser?.department ||
                         currentUser?.dept ||
                         "Human Resources"}
@@ -3129,9 +3134,9 @@ export const PayrollView = ({
                     </div>
                   </div>
 
-                  <div className="bg-surface2 border border-line rounded-xl p-4 min-w-[155px]">
-                    <p className="text-xs text-muted">Available Payslips</p>
-                    <p className="font-display text-2xl font-bold text-accent mt-1">
+                  <div className="hr-surface-soft rounded-xl p-4 min-w-[155px]">
+                    <p className="text-xs font-medium text-muted">Available Payslips</p>
+                    <p className="font-display text-2xl font-bold text-accent tabular-nums mt-1">
                       {myPayslips.length}
                     </p>
                   </div>
@@ -3181,7 +3186,7 @@ export const PayrollView = ({
                         <th className={`${TH} text-right`}>Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-line/60">
+                    <tbody className="divide-y divide-line/35">
                       {!myPayslipPagination.rows.length && (
                         <EmptyTable
                           colSpan={6}
@@ -3314,7 +3319,7 @@ export const PayrollView = ({
           onClose={() => setIsConfirmStructureModalOpen(false)}
         >
           <div className="p-5 space-y-4">
-            <div className="bg-surface2 border border-line rounded-xl p-4 space-y-2 text-xs">
+            <div className="bg-surface2/70 rounded-xl p-4 space-y-2 text-xs">
               <p>
                 <strong className="text-ink">Employee Name:</strong>{" "}
                 {structureForm.name}
@@ -3390,10 +3395,10 @@ export const PayrollView = ({
               ].map(([label, value]) => (
                 <div
                   key={label}
-                  className="bg-surface2 border border-line rounded-xl p-4"
+                  className="bg-surface2/70 rounded-xl p-4"
                 >
-                  <p className="text-xs text-muted">{label}</p>
-                  <p className="font-bold text-ink mt-2">{value}</p>
+                  <p className="text-xs font-medium text-muted">{label}</p>
+                  <p className="font-bold text-ink tabular-nums mt-1.5">{value}</p>
                 </div>
               ))}
             </div>
@@ -3540,47 +3545,53 @@ export const PayrollView = ({
             </div>
 
             <div className="overflow-x-auto">
-              <div className="min-w-[720px] bg-white text-[#172b35] border border-[#52616b] rounded-lg p-5">
-                <div className="text-center pb-4 border-b border-[#52616b]">
-                  <p className="font-bold text-base text-slate-900">
+              <div className="hr-payslip-sheet min-w-[720px] p-6">
+                <div className="flex flex-col items-center text-center pb-5 border-b hr-payslip-divider">
+                  <BrandLogo
+                    alt={COMPANY.name}
+                    className="hr-brand-mark h-9 w-auto max-w-[180px] object-contain mb-2"
+                  />
+                  <p className="font-bold text-base text-ink">
                     {COMPANY.name}
                   </p>
-                  <p className="text-[11px] text-slate-600 mt-1">
+                  <p className="text-xs text-muted mt-0.5">
                     {COMPANY.singleLineAddress}
                   </p>
                 </div>
 
-                <div className="text-center font-bold text-sm bg-[#edf5f5] border border-[#52616b] rounded-md p-3 my-4">
+                <div className="hr-payslip-band text-center font-semibold text-sm tracking-wide rounded-xl py-3 px-4 my-5">
                   {previewPayslipData.draft ? "DRAFT " : ""}
                   EMPLOYEE PAYSLIP —{" "}
                   {safeStr(previewPayslipData.cycle).toUpperCase()}
                 </div>
 
-                <table
-                  className="w-full border-collapse mb-4"
-                  style={{ tableLayout: "fixed" }}
-                >
-                  <tbody>
-                    {getDetailRows(previewPayslipData.calc).map((row, index) => (
-                      <tr key={index}>
-                        <td className="border border-[#52616b] p-2 text-[11px] font-bold bg-[#f4f7f8] w-[19%]">
-                          {row[0]}
-                        </td>
-                        <td className="border border-[#52616b] p-2 text-[11px] break-words w-[31%]">
-                          {clean(row[1])}
-                        </td>
-                        <td className="border border-[#52616b] p-2 text-[11px] font-bold bg-[#f4f7f8] w-[19%]">
-                          {row[2]}
-                        </td>
-                        <td className="border border-[#52616b] p-2 text-[11px] break-words w-[31%]">
-                          {clean(row[3])}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="rounded-xl overflow-hidden mb-5">
+                  <table
+                    className="w-full"
+                    style={{ tableLayout: "fixed" }}
+                  >
+                    <tbody>
+                      {getDetailRows(previewPayslipData.calc).map((row, index) => (
+                        <tr key={index}>
+                          <td className="hr-payslip-label px-3.5 py-2.5 text-[11px] font-semibold w-[19%]">
+                            {row[0]}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-xs text-ink break-words w-[31%]">
+                            {clean(row[1])}
+                          </td>
+                          <td className="hr-payslip-label px-3.5 py-2.5 text-[11px] font-semibold w-[19%]">
+                            {row[2]}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-xs text-ink break-words w-[31%]">
+                            {clean(row[3])}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-semibold bg-[#e7f1f3] border border-[#52616b] p-3 mb-4">
+                <div className="hr-payslip-band grid grid-cols-3 gap-2 text-center text-xs font-semibold rounded-xl py-3 px-4 mb-5 tabular-nums">
                   <span>Standard Days: {POLICY.lopDivisor}</span>
                   <span>
                     Payable Days:{" "}
@@ -3589,105 +3600,109 @@ export const PayrollView = ({
                   <span>LOP Days: {num(previewPayslipData.calc.lopDays)}</span>
                 </div>
 
-                <table className="w-full border-collapse mb-4">
-                  <thead>
-                    <tr className="bg-[#e0eff0]">
-                      {[
-                        "EARNINGS",
-                        "MONTHLY RATE",
-                        "CURRENT MONTH",
-                        "ARREAR",
-                        "TOTAL",
-                        "DEDUCTIONS",
-                        "TOTAL"
-                      ].map((header, index) => (
-                        <th
-                          key={index}
-                          className="border border-[#52616b] p-2 text-[10px] font-bold text-center"
-                        >
-                          {header}
-                        </th>
+                <div className="rounded-xl overflow-hidden mb-5">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="hr-payslip-band">
+                        {[
+                          "EARNINGS",
+                          "MONTHLY RATE",
+                          "CURRENT MONTH",
+                          "ARREAR",
+                          "TOTAL",
+                          "DEDUCTIONS",
+                          "TOTAL"
+                        ].map((header, index) => (
+                          <th
+                            key={index}
+                            className={`px-3 py-3 text-[11px] font-semibold tracking-wider text-muted ${
+                              index === 0 || index === 5 ? "text-left" : "text-right"
+                            }`}
+                          >
+                            {header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {getPayslipRows(previewPayslipData.calc).map((row, index) => (
+                        <tr key={index}>
+                          <td className="px-3 py-2.5 text-xs font-medium text-ink">
+                            {row.earning}
+                          </td>
+                          {[row.amount, row.amount, 0, row.amount].map(
+                            (amount, i) => (
+                              <td
+                                key={i}
+                                className="px-3 py-2.5 text-xs text-right font-mono tabular-nums text-ink"
+                              >
+                                {money(amount)}
+                              </td>
+                            )
+                          )}
+                          <td className="px-3 py-2.5 text-xs font-medium text-ink">
+                            {row.deduction || "—"}
+                          </td>
+                          <td className="px-3 py-2.5 text-xs text-right font-mono tabular-nums text-ink">
+                            {row.deductionAmount !== null
+                              ? money(row.deductionAmount)
+                              : "—"}
+                          </td>
+                        </tr>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {getPayslipRows(previewPayslipData.calc).map((row, index) => (
-                      <tr key={index}>
-                        <td className="border border-[#52616b] p-2 text-[11px] font-bold">
-                          {row.earning}
+
+                      <tr className="hr-payslip-net font-semibold">
+                        <td className="px-3 py-3 text-xs text-ink">
+                          GROSS EARNINGS
                         </td>
-                        {[row.amount, row.amount, 0, row.amount].map(
-                          (amount, i) => (
-                            <td
-                              key={i}
-                              className="border border-[#52616b] p-2 text-[11px] text-right font-mono"
-                            >
-                              {money(amount)}
-                            </td>
-                          )
-                        )}
-                        <td className="border border-[#52616b] p-2 text-[11px] font-bold">
-                          {row.deduction || "—"}
+                        {[
+                          previewPayslipData.calc.grossSalary,
+                          previewPayslipData.calc.grossSalary,
+                          0,
+                          previewPayslipData.calc.grossSalary
+                        ].map((amount, i) => (
+                          <td
+                            key={i}
+                            className="px-3 py-3 text-xs text-right font-mono tabular-nums text-ink"
+                          >
+                            {money(amount)}
+                          </td>
+                        ))}
+                        <td className="px-3 py-3 text-xs text-ink">
+                          TOTAL DEDUCTIONS
                         </td>
-                        <td className="border border-[#52616b] p-2 text-[11px] text-right font-mono">
-                          {row.deductionAmount !== null
-                            ? money(row.deductionAmount)
-                            : "—"}
+                        <td className="px-3 py-3 text-xs text-right font-mono tabular-nums text-bad">
+                          {money(previewPayslipData.calc.deductions)}
                         </td>
                       </tr>
-                    ))}
+                    </tbody>
+                  </table>
+                </div>
 
-                    <tr className="bg-[#e0efea] font-bold">
-                      <td className="border border-[#52616b] p-2 text-[11px]">
-                        GROSS EARNINGS
-                      </td>
-                      {[
-                        previewPayslipData.calc.grossSalary,
-                        previewPayslipData.calc.grossSalary,
-                        0,
-                        previewPayslipData.calc.grossSalary
-                      ].map((amount, i) => (
-                        <td
-                          key={i}
-                          className="border border-[#52616b] p-2 text-[11px] text-right font-mono"
-                        >
-                          {money(amount)}
-                        </td>
-                      ))}
-                      <td className="border border-[#52616b] p-2 text-[11px]">
-                        TOTAL DEDUCTIONS
-                      </td>
-                      <td className="border border-[#52616b] p-2 text-[11px] text-right font-mono">
-                        {money(previewPayslipData.calc.deductions)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-
-                <div className="flex justify-between items-center bg-[#dff1e9] border border-[#52616b] rounded-md p-4 mb-4">
-                  <strong className="text-base">NET PAY</strong>
-                  <strong className="text-xl text-[#126b49] font-mono">
+                <div className="hr-payslip-net flex justify-between items-center rounded-xl px-5 py-4 mb-5">
+                  <strong className="text-sm font-semibold tracking-wide text-ink">NET PAY</strong>
+                  <strong className="text-xl text-good font-mono font-bold tabular-nums">
                     {money(previewPayslipData.calc.netPayable)}
                   </strong>
                 </div>
 
-                <div className="border border-[#52616b] rounded-md p-3 mb-5">
-                  <p className="text-[11px] font-bold">AMOUNT IN WORDS</p>
-                  <p className="text-xs font-semibold mt-1">
+                <div className="hr-payslip-label rounded-xl px-4 py-3 mb-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Amount in Words</p>
+                  <p className="text-xs font-semibold text-ink mt-1">
                     {amountInWords(previewPayslipData.calc.netPayable)}
                   </p>
                 </div>
 
-                <div className="flex justify-end pt-4 border-t border-dashed border-[#52616b]">
+                <div className="flex justify-end pt-5 border-t border-dashed hr-payslip-divider">
                   <div className="text-center">
-                    <p className="font-serif italic font-bold text-2xl text-slate-900">
+                    <p className="font-serif italic font-bold text-2xl text-ink">
                       {COMPANY.signatory}
                     </p>
-                    <div className="w-44 border-b border-[#52616b] my-2" />
-                    <p className="text-[11px] font-semibold">
+                    <div className="w-44 border-b hr-payslip-divider my-2" />
+                    <p className="text-xs font-semibold text-ink">
                       Authorized Signatory
                     </p>
-                    <p className="text-[10px] text-slate-500 mt-1">
+                    <p className="text-[11px] text-muted mt-0.5">
                       {COMPANY.name}
                     </p>
                   </div>
@@ -3695,7 +3710,7 @@ export const PayrollView = ({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <div className="flex justify-end gap-2 pt-3 border-t hr-payslip-divider">
               <button
                 type="button"
                 onClick={() => setPreviewPayslipData(null)}
@@ -3877,7 +3892,7 @@ export const PayrollView = ({
               </label>
             </div>
 
-            <div className="bg-surface2 border border-line rounded-xl p-4 flex flex-wrap items-center gap-5">
+            <div className="bg-surface2/70 rounded-xl p-4 flex flex-wrap items-center gap-6">
               <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                 <input
                   type="checkbox"
@@ -3904,23 +3919,23 @@ export const PayrollView = ({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="bg-accent/10 border border-accent/20 rounded-xl p-4">
-                <p className="text-xs text-muted">Annual CTC</p>
-                <p className="font-display font-bold text-xl text-accent mt-2">
+              <div className="bg-accent/[0.07] rounded-xl p-4">
+                <p className="text-xs font-medium text-muted">Annual CTC</p>
+                <p className="font-display font-bold text-xl text-accent tabular-nums mt-1.5">
                   {formatCurrency(f.annualCTC || 0)}
                 </p>
               </div>
 
-              <div className="bg-surface2 border border-line rounded-xl p-4">
-                <p className="text-xs text-muted">Monthly CTC</p>
-                <p className="font-display font-bold text-xl text-ink mt-2">
+              <div className="bg-surface2/70 rounded-xl p-4">
+                <p className="text-xs font-medium text-muted">Monthly CTC</p>
+                <p className="font-display font-bold text-xl text-ink tabular-nums mt-1.5">
                   {formatCurrency(f.monthlyCTC || 0)}
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl border border-line overflow-hidden">
-              <div className="px-4 py-3 bg-surface2 border-b border-line font-semibold text-sm text-ink">
+            <div className="rounded-xl bg-surface2/35 overflow-hidden">
+              <div className="px-4 py-3 bg-surface2/75 font-semibold text-sm text-ink">
                 Salary Component Breakdown
               </div>
 
@@ -3932,7 +3947,7 @@ export const PayrollView = ({
                     <th className={`${TH} text-right`}>Annual</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/60">
+                <tbody className="divide-y divide-line/35">
                   {breakupRows.map(([label, value, strong]) => (
                     <tr
                       key={label}

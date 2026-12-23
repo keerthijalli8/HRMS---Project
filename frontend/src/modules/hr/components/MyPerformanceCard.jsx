@@ -24,7 +24,7 @@ function PerformanceHeader({
     <div className="
       flex flex-wrap items-center
       justify-between gap-2
-      pb-3 border-b border-line/50
+      pb-1
     ">
 
       <div className="flex items-center gap-2.5">
@@ -79,14 +79,13 @@ function PerformanceHeader({
             type="button"
             onClick={onViewFull}
             className="
-              min-h-[32px]
-              px-3 py-1.5
-              rounded-lg
-              bg-surface2/40
-              border border-line
+              min-h-[34px]
+              px-3.5 py-1.5
+              rounded-xl
+              bg-surface2/75
               text-ink text-xs font-semibold
-              flex items-center gap-2
-              hover:border-accent
+              flex items-center gap-1.5
+              hover:bg-surface2
               hover:text-accent
               transition cursor-pointer
             "
@@ -207,9 +206,9 @@ export const MyPerformanceCard = ({
 
     return (
       <section className="
-        glass-card !p-4
-        border border-line rounded-[18px]
-        flex flex-col gap-3
+        glass-card !p-5 sm:!p-6
+        rounded-2xl
+        flex flex-col gap-4
         w-full min-w-0
         text-left
       ">
@@ -274,13 +273,11 @@ export const MyPerformanceCard = ({
 
   return (
     <section className="
-      glass-card !p-4
-      border border-line
-      rounded-[18px]
-      flex flex-col gap-3
+      glass-card !p-5 sm:!p-6
+      rounded-2xl
+      flex flex-col gap-4
       w-full min-w-0
       text-left
-      shadow-sm
     ">
 
       <PerformanceHeader
@@ -367,8 +364,7 @@ export const MyPerformanceCard = ({
         <div className="
           md:col-span-8
           min-w-0
-          md:border-l md:border-line/50
-          md:pl-5
+          md:pl-6
           flex flex-col gap-3
         ">
 
