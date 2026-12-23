@@ -358,9 +358,9 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
       {groupedSections.map((section, idx) => (
         <div key={section.title} className="flex flex-col gap-1">
           {idx > 0 && !isMobileDrawer && (
-            <div className="hidden md:block lg:hidden border-t border-slate-200 mx-2 my-1" />
+            <div className="hidden md:block lg:hidden border-t border-slate-200/60 mx-2 my-1" />
           )}
-          <div className={`px-2.5 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-500 select-none ${isMobileDrawer ? 'block' : 'hidden lg:block'}`}>
+          <div className={`px-2.5 pb-1 text-[10px] font-semibold tracking-wider uppercase text-slate-400 select-none ${isMobileDrawer ? 'block' : 'hidden lg:block'}`}>
             {section.title}
           </div>
 
@@ -377,14 +377,14 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                 end={mod.route === 'dashboard'}
                 onClick={() => onClose?.()}
                 title={mod.label}
-                className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium border transition-colors ${
+                className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors ${
                   active
-                    ? 'bg-[#f0fdfa] text-[#0f766e] border-[#b7e4d7] font-semibold'
-                    : 'border-transparent text-slate-700 hover:bg-[#f8fafc] hover:text-slate-900'
+                    ? 'bg-[#f0fdfa] text-[#0f766e] font-semibold'
+                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <IconComp className={`w-4 h-4 shrink-0 ${active ? 'text-[#0f766e]' : 'text-slate-500'}`} />
+                  <IconComp className={`w-4 h-4 shrink-0 ${active ? 'text-[#0f766e]' : 'text-slate-400'}`} />
                   <span className={`truncate ${isMobileDrawer ? 'inline' : 'md:hidden lg:inline'}`}>
                     {mod.label}
                   </span>
@@ -392,12 +392,12 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
 
                 {badgeValue && (
                   <span
-                    className={`items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums border shrink-0 ${
+                    className={`items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums shrink-0 ${
                       isMobileDrawer ? 'inline-flex' : 'md:hidden lg:inline-flex'
                     } ${
                       active
-                        ? 'bg-[#e8f8f2] text-[#0f766e] border-[#b7e4d7]'
-                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                        ? 'bg-[#ccfbf1] text-[#0f766e]'
+                        : 'bg-slate-100 text-slate-600'
                     }`}
                   >
                     {badgeValue}
@@ -416,22 +416,21 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
       {/* Desktop (>=1024px) & Tablet (768-1023px) White Enterprise Sidebar */}
       <aside
         aria-label="HR Navigation Sidebar"
-        style={{ backgroundColor: 'var(--sidebar-bg, #ffffff)', borderColor: 'var(--border-color, #e2e8f0)' }}
+        style={{ backgroundColor: 'var(--sidebar-bg, #ffffff)', borderColor: 'rgba(226, 232, 240, 0.55)' }}
         className="hr-sidebar-clean hidden md:flex md:w-[72px] lg:w-[var(--rail,258px)] shrink-0 md:sticky md:top-0 md:h-[100dvh] flex-col border-r z-20 overflow-hidden select-none text-slate-900"
       >
         <div
           onClick={() => handleSelectRoute('dashboard')}
-          style={{ borderColor: '#e2e8f0' }}
-          className="h-16 px-4 flex items-center justify-center lg:justify-between border-b shrink-0 cursor-pointer"
+          className="h-16 px-4 flex items-center justify-center lg:justify-between shrink-0 cursor-pointer"
         >
           <div className="hidden lg:flex items-center gap-2.5 min-w-0">
             <BrandLogo className="h-8 w-auto max-w-[165px] object-contain" />
-            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#f0fdfa] text-[#0f766e] border border-[#b7e4d7] shrink-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[#f0fdfa] text-[#0f766e] shrink-0">
               HR
             </span>
           </div>
           <div
-            className="flex lg:hidden w-9 h-9 rounded-lg bg-[#f0fdfa] border border-[#b7e4d7] items-center justify-center font-bold text-[#0f766e] text-xs"
+            className="flex lg:hidden w-9 h-9 rounded-xl bg-[#f0fdfa] items-center justify-center font-bold text-[#0f766e] text-xs"
             title="Technomold HR Portal"
           >
             HR
@@ -458,13 +457,13 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
             style={{ backgroundColor: 'var(--sidebar-bg, #ffffff)', borderColor: 'var(--border-color, #e2e8f0)' }}
             className="hr-sidebar-clean relative z-10 w-[82%] max-w-[310px] h-[100dvh] flex flex-col justify-between border-r shadow-2xl overflow-hidden text-slate-900"
           >
-            <div style={{ borderColor: '#e2e8f0' }} className="h-16 flex items-center justify-between border-b shrink-0 px-4">
+            <div className="h-16 flex items-center justify-between shrink-0 px-4">
               <div
                 onClick={() => handleSelectRoute('dashboard')}
                 className="flex items-center gap-2 cursor-pointer min-w-0"
               >
                 <BrandLogo className="h-8 w-auto max-w-[155px] object-contain" />
-                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#f0fdfa] text-[#0f766e] border border-[#b7e4d7]">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[#f0fdfa] text-[#0f766e]">
                   HR
                 </span>
               </div>
@@ -473,7 +472,7 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                 ref={closeBtnRef}
                 type="button"
                 onClick={() => onClose?.()}
-                className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 transition flex items-center justify-center cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center justify-center cursor-pointer shrink-0"
                 aria-label="Close navigation menu"
               >
                 <X className="w-4 h-4" />

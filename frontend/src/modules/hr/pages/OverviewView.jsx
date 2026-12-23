@@ -146,25 +146,25 @@ export const OverviewView = ({
       label: "Total",
       count: taskStats.totalAssigned,
       status: "All",
-      tone: "text-ink bg-surface2/80 border-line"
+      tone: "text-ink bg-surface2/75"
     },
     {
       label: "Pending",
       count: taskStats.pending,
       status: "Pending",
-      tone: "text-muted bg-surface2/60 border-line"
+      tone: "text-muted bg-surface2/60"
     },
     {
       label: "In Progress",
       count: taskStats.inProgress,
       status: "In Progress",
-      tone: "text-accent bg-accent/10 border-accent/30"
+      tone: "text-accent bg-accent/10"
     },
     {
       label: "Completed",
       count: taskStats.completed,
       status: "Completed",
-      tone: "text-good bg-good/10 border-good/30"
+      tone: "text-good bg-good/10"
     },
     {
       label: "Overdue",
@@ -172,8 +172,8 @@ export const OverviewView = ({
       status: "Overdue",
       tone:
         taskStats.overdue > 0
-          ? "text-bad bg-bad/10 border-bad/30"
-          : "text-muted bg-surface2/60 border-line"
+          ? "text-bad bg-bad/10"
+          : "text-muted bg-surface2/60"
     }
   ];
 
@@ -216,8 +216,8 @@ export const OverviewView = ({
 
         .hr-compact-attendance-column {
           min-width: 0;
-          border-top: 1px solid var(--line);
-          padding-top: 14px;
+          border-top: 1px solid rgba(226, 232, 240, 0.5);
+          padding-top: 16px;
         }
 
         @container hr-hero (min-width: 560px) {
@@ -235,14 +235,14 @@ export const OverviewView = ({
             grid-template-columns:
               minmax(0, 1.35fr)
               minmax(0, 1fr);
-            gap: 18px;
+            gap: 24px;
           }
 
           .hr-compact-attendance-column {
             border-top: none;
-            border-left: 1px solid var(--line);
+            border-left: 1px solid rgba(226, 232, 240, 0.5);
             padding-top: 0;
-            padding-left: 18px;
+            padding-left: 24px;
           }
         }
 
@@ -260,10 +260,8 @@ export const OverviewView = ({
 
       <section className="
         hr-compact-hero
-        glass-card !p-4
-        border border-line
-        rounded-[18px]
-        shadow-sm
+        glass-card !p-5 sm:!p-6
+        rounded-2xl
         w-full min-w-0
       ">
 
@@ -335,25 +333,23 @@ export const OverviewView = ({
           {/* MY TASKS & UPCOMING DEADLINES */}
 
           <div className="
-            glass-card !p-4 sm:!p-5
-            border border-line
-            rounded-[18px]
-            flex flex-col gap-3 h-fit
+            glass-card !p-5 sm:!p-6
+            rounded-2xl
+            flex flex-col gap-4 h-fit
           ">
 
             <div className="
               flex flex-wrap
               items-center justify-between gap-2
-              border-b border-line/60 pb-3
             ">
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
 
                 <div className="
-                  w-8 h-8 rounded-lg
-                  bg-surface2 text-accent
+                  w-9 h-9 rounded-xl
+                  bg-accent/10 text-accent
                   flex items-center justify-center
-                  shrink-0 border border-line
+                  shrink-0
                 ">
                   <Icon
                     name="check-square"
@@ -364,12 +360,12 @@ export const OverviewView = ({
                 <div>
                   <h3 className="
                     font-display font-semibold
-                    text-ink text-[18px] leading-tight
+                    text-ink text-base leading-tight tracking-tight
                   ">
                     My Tasks & Upcoming Deadlines
                   </h3>
 
-                  <p className="text-[11.5px] text-muted mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     View task status and upcoming deliverables
                   </p>
                 </div>
@@ -407,9 +403,9 @@ export const OverviewView = ({
                   type="button"
                   onClick={() => handleTaskFilterClick(pill.status)}
                   className={`
-                    px-3 py-2 rounded-xl border
+                    px-3 py-2.5 rounded-xl
                     flex items-center justify-between
-                    transition hover:opacity-90 cursor-pointer
+                    transition hover:brightness-95 cursor-pointer
                     ${pill.tone}
                   `}
                 >
@@ -442,10 +438,10 @@ export const OverviewView = ({
               {upcomingDeadlines.length === 0 ? (
 
                 <div className="
-                  py-6 text-center
+                  py-8 text-center
                   text-muted text-xs
-                  bg-surface2/20
-                  rounded-xl border border-line/40
+                  bg-surface2/55
+                  rounded-xl
                 ">
                   No active task deadlines. All tasks completed!
                 </div>
@@ -464,15 +460,15 @@ export const OverviewView = ({
                       onClick={() => handleTaskFilterClick("All")}
                       className={`
                         w-full text-left
-                        px-3 py-2.5 rounded-xl border
+                        px-3.5 py-3 rounded-xl
                         flex items-center justify-between
                         gap-3 text-xs cursor-pointer
-                        hover:border-accent transition
+                        transition
 
                         ${
                           overdue
-                            ? "bg-bad/5 border-bad/30"
-                            : "bg-surface2/20 border-line/70"
+                            ? "bg-bad/[0.06] hover:bg-bad/10"
+                            : "bg-surface2/55 hover:bg-surface2"
                         }
                       `}
                     >
@@ -576,28 +572,26 @@ export const OverviewView = ({
           {/* WORKFORCE DISTRIBUTION */}
 
           <div className="
-            glass-card !p-4 sm:!p-5
-            border border-line
-            rounded-[18px]
+            glass-card !p-5 sm:!p-6
+            rounded-2xl
             flex flex-col
           ">
 
             <div className="
               flex flex-wrap items-center
               justify-between gap-2
-              border-b border-line/60 pb-3
             ">
 
               <div>
 
                 <h3 className="
                   font-display font-semibold
-                  text-ink text-[18px] leading-tight
+                  text-ink text-base leading-tight tracking-tight
                 ">
                   Workforce Distribution & Trend
                 </h3>
 
-                <p className="text-[11.5px] text-muted mt-0.5">
+                <p className="text-xs text-muted mt-0.5">
                   Monthly additions vs. annualized voluntary attrition
                 </p>
 
@@ -606,17 +600,17 @@ export const OverviewView = ({
               <div className="flex items-center gap-2">
 
                 <span className="
-                  px-2.5 py-0.5 text-xs
-                  text-accent font-data font-semibold
-                  bg-surface2 border border-line rounded-lg
+                  px-2.5 py-1 text-xs
+                  text-accent font-data font-semibold tabular-nums
+                  bg-accent/10 rounded-full
                 ">
                   1,248 Active
                 </span>
 
                 <span className="
-                  px-2.5 py-0.5 text-xs
-                  text-good font-data font-semibold
-                  bg-surface2 border border-line rounded-lg
+                  px-2.5 py-1 text-xs
+                  text-good font-data font-semibold tabular-nums
+                  bg-good/10 rounded-full
                 ">
                   7.2% Attrition
                 </span>
@@ -657,24 +651,23 @@ export const OverviewView = ({
       ================================================== */}
 
       <section className="
-        glass-card !p-4 sm:!p-5
-        border border-line
-        rounded-[18px] w-full
+        glass-card !p-5 sm:!p-6
+        rounded-2xl w-full
       ">
 
         <div className="
           flex items-center justify-between
-          border-b border-line/60 pb-3 mb-3
+          mb-1
         ">
 
           <h3 className="
             font-display font-semibold
-            text-ink text-[18px] leading-tight
+            text-ink text-base leading-tight tracking-tight
           ">
             Quick Actions
           </h3>
 
-          <span className="text-[11.5px] text-muted font-medium">
+          <span className="text-xs text-muted font-medium">
             Shortcuts
           </span>
 
@@ -694,14 +687,13 @@ export const OverviewView = ({
               onClick={() => setCurrentRoute(item.route)}
               className="
                 min-h-[48px]
-                rounded-xl bg-surface2/50
-                hover:bg-surface2
-                border border-line/80 hover:border-accent
+                rounded-xl bg-surface2/65
+                hover:bg-accent/10
                 text-ink hover:text-accent
                 font-medium text-xs
-                flex items-center gap-2
+                flex items-center gap-2.5
                 transition cursor-pointer
-                px-3 py-2 group
+                px-3 py-2.5 group
               "
             >
 
@@ -709,7 +701,7 @@ export const OverviewView = ({
                 w-7 h-7 rounded-lg
                 bg-surface text-accent
                 flex items-center justify-center
-                shrink-0 border border-line/60
+                shrink-0 shadow-xs
               ">
 
                 <Icon

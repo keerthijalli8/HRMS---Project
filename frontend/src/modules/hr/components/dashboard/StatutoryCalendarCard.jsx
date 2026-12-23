@@ -58,21 +58,21 @@ export const StatutoryCalendarCard = ({
   };
 
   return (
-    <div className={`glass-card !p-6 border border-line rounded-[20px] flex flex-col justify-between h-full text-left ${className}`}>
+    <div className={`glass-card !p-5 sm:!p-6 rounded-2xl flex flex-col justify-between h-full text-left ${className}`}>
       <div>
         {/* Header: Title & View All */}
-        <div className="flex items-center justify-between border-b border-line/40 pb-3">
+        <div className="flex items-center justify-between pb-1">
           <div>
-            <h3 className="font-display font-semibold text-ink text-[18px]">
+            <h3 className="font-display font-semibold text-ink text-base tracking-tight">
               Statutory Calendar
             </h3>
-            <p className="text-[12px] text-muted mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Official India compliance & filing due dates
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="glass-pill px-2.5 py-0.5 text-xs text-accent font-data font-semibold">
+            <span className="px-2.5 py-1 rounded-full bg-accent/10 text-xs text-accent font-data font-semibold">
               Nov '26
             </span>
             <button
@@ -86,47 +86,47 @@ export const StatutoryCalendarCard = ({
         </div>
 
         {/* Computed Statutory Items List */}
-        <div className="flex flex-col gap-3 mt-4 text-xs">
+        <div className="flex flex-col gap-2.5 mt-4 text-xs">
           {displayItems.map((item) => (
             <div
               key={item.compositeKey || item.id}
-              className={`p-3.5 rounded-xl border flex flex-col gap-2 transition ${
+              className={`p-3.5 rounded-xl flex flex-col gap-2 transition ${
                 item.isFiled
-                  ? "bg-good/5 border-good/25"
-                  : "bg-surface2/40 border-line hover:border-accent/40"
+                  ? "bg-good/[0.06]"
+                  : "bg-surface2/60 hover:bg-surface2"
               }`}
             >
               {/* Row 1: Due Date, Title, Coverage and Status Badge */}
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <span className="font-mono text-xs font-bold text-accent bg-accent/10 px-2 py-0.5 rounded border border-accent/20 shrink-0">
+                  <span className="font-mono text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-md shrink-0 tabular-nums">
                     {item.formattedDueDate}
                   </span>
                   <div className="min-w-0">
-                    <div className="font-bold text-ink text-[13px] leading-snug">
+                    <div className="font-semibold text-ink text-[13px] leading-snug">
                       {item.name}
                     </div>
-                    <div className="text-[11.5px] text-muted leading-tight mt-0.5">
+                    <div className="text-xs text-muted leading-tight mt-0.5">
                       {item.coverage}
                     </div>
                   </div>
                 </div>
 
                 {/* Status Badge */}
-                <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold shrink-0 whitespace-nowrap ${item.badgeClass}`}>
+                <span className={`text-[11px] px-2.5 py-1 rounded-full font-semibold shrink-0 whitespace-nowrap leading-none ${item.badgeClass}`}>
                   {item.status}
                 </span>
               </div>
 
               {/* Row 2: Weekend / Holiday Note if applicable */}
               {item.holidayNote && (
-                <div className="text-[11px] text-warn bg-warn/10 border border-warn/25 rounded-md px-2 py-0.5 font-medium">
+                <div className="text-[11px] text-warn bg-warn/10 rounded-lg px-2.5 py-1 font-medium">
                   {item.holidayNote}
                 </div>
               )}
 
               {/* Row 3: Authority and Action Links */}
-              <div className="flex items-center justify-between text-[11.5px] border-t border-line/30 pt-1.5 mt-0.5">
+              <div className="flex items-center justify-between text-xs pt-1">
                 <span className="text-muted truncate max-w-[190px] sm:max-w-none" title={item.authority}>
                   {item.authorityShort}
                 </span>
@@ -157,7 +157,7 @@ export const StatutoryCalendarCard = ({
 
               {/* Row 4: Filed reference acknowledgement */}
               {item.isFiled && item.filedRecord && (
-                <div className="text-[10.5px] font-mono text-good bg-good/10 rounded px-2 py-0.5 border border-good/20">
+                <div className="text-[11px] font-mono text-good bg-good/10 rounded-lg px-2.5 py-1">
                   Filed on {new Date(item.filedRecord.filedAt).toLocaleDateString()}
                   {item.filedRecord.referenceNo ? ` · Ref: ${item.filedRecord.referenceNo}` : ''}
                 </div>
@@ -168,7 +168,7 @@ export const StatutoryCalendarCard = ({
       </div>
 
       {/* Footer Compliance Disclaimer Note */}
-      <div className="pt-3 mt-4 border-t border-line/40 text-[11px] text-muted/80 italic leading-relaxed">
+      <div className="pt-4 mt-4 text-[11px] text-muted/80 italic leading-relaxed">
         {STATUTORY_DISCLAIMER}
       </div>
 
