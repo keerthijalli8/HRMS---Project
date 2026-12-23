@@ -6,7 +6,6 @@ import {
   calculatePayrollRun,
   updatePayrollRunStatus,
   listPayslips,
-  downloadPayslipPdf,
 } from "../services/payrollApi.js";
 
 const fmt = (n) =>
@@ -22,7 +21,16 @@ const STATUS_BADGE = {
   Rejected: "bg-red-50 text-red-700 border-red-200",
 };
 
-export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToast, onRunUpdated }) {
+export function PayrollLifecyclePanel({
+  selectedCycle,
+  availableCycles = [],
+  onCycleChange,
+  currentUser,
+  onTriggerToast,
+  onRunUpdated,
+  onRunDataChange,
+  onViewPayslips,
+}) {
   const [runs, setRuns] = useState([]);
   const [selectedRunId, setSelectedRunId] = useState("");
   const [runDetail, setRunDetail] = useState(null);
@@ -36,13 +44,15 @@ export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToa
   const [comment, setComment] = useState("");
 
   const { user: authUser } = useAuth() || {};
-  const effectiveUser = currentUser || authUser || null;
-  const rawRole = String(effectiveUser?.rawRole || effectiveUser?.role || authUser?.role || "")
+  const effectiveUser = authUser || currentUser || null;
+  const rawRole = String(authUser?.rawRole || authUser?.role || effectiveUser?.rawRole || effectiveUser?.role || "")
     .trim()
     .toUpperCase()
     .replace(/[\s-]+/g, "_");
   const isAdminOrSuper = ["ADMIN", "ORG_ADMIN", "ORGANIZATION_ADMIN", "SUPER_ADMIN", "SUPERADMIN"].includes(rawRole);
-  const isHrOrAdmin = isAdminOrSuper || ["HR", "HR_ADMIN", "HR_MANAGER"].includes(rawRole);
+  const isHrOrAdmin =
+    isAdminOrSuper ||
+    ["HR", "HR_ADMIN", "HR_MANAGER", "HR_LEAD", "HUMAN_RESOURCES"].includes(rawRole);
 
   const loadRuns = useCallback(async () => {
     setLoading(true);
@@ -55,8 +65,9 @@ export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToa
       const nextRuns = Array.isArray(runsRes?.data) ? runsRes.data : [];
       setRuns(nextRuns);
       setPayslips(Array.isArray(slipsRes?.data) ? slipsRes.data : []);
+      const targetPeriod = String(selectedCycle || "").trim().toLowerCase();
       const match =
-        nextRuns.find((r) => String(r.payPeriod || "").toLowerCase() === String(selectedCycle || "").toLowerCase()) ||
+        nextRuns.find((r) => String(r.payPeriod || "").trim().toLowerCase() === targetPeriod) ||
         nextRuns[0];
       if (match?.id) {
         setSelectedRunId(match.id);
@@ -65,6 +76,9 @@ export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToa
         setRunDetail(null);
       }
     } catch (err) {
+      setRuns([]);
+      setSelectedRunId("");
+      setRunDetail(null);
       setError(err?.message || "Failed to load payroll runs from backend.");
     } finally {
       setLoading(false);
@@ -97,14 +111,15 @@ export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToa
     [runDetail, runs, selectedRunId]
   );
 
-  const slipIdByEmpAndPeriod = useMemo(() => {
-    const map = {};
-    for (const s of payslips) {
-      const key = `${s.employeeId}::${String(s.payPeriod || "").toLowerCase()}`;
-      map[key] = s.id;
-    }
-    return map;
-  }, [payslips]);
+  useEffect(() => {
+    onRunDataChange?.({
+      runs,
+      activeRun,
+      payslips,
+      loading,
+      error,
+    });
+  }, [runs, activeRun, payslips, loading, error, onRunDataChange]);
 
   const handleCalculate = async () => {
     if (!selectedCycle) return;
@@ -189,11 +204,26 @@ export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToa
             )}
           </div>
           <p className="text-xs text-muted">
-            Authoritative Decimal calculation, approval workflow, lock/unlock controls & PDF payslips ({selectedCycle}).
+            Authoritative Decimal calculation, approval workflow & lock/unlock controls ({selectedCycle}).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {Array.isArray(availableCycles) && availableCycles.length > 0 && onCycleChange && (
+            <select
+              value={selectedCycle}
+              onChange={(e) => onCycleChange(e.target.value)}
+              className="rounded-lg border border-line bg-surface2 px-3 py-1.5 text-xs text-ink"
+              aria-label="Select payroll period"
+            >
+              {availableCycles.map((cycle) => (
+                <option key={cycle} value={cycle}>
+                  {cycle}
+                </option>
+              ))}
+            </select>
+          )}
+
           {runs.length > 0 && (
             <select
               value={selectedRunId}
@@ -237,8 +267,16 @@ export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToa
       </div>
 
       {error && (
-        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-          {error}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadRuns}
+            disabled={loading}
+            className="rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -337,70 +375,48 @@ export function PayrollLifecyclePanel({ selectedCycle, currentUser, onTriggerToa
             {activeRun.unlockReason && status === "Approved" && (
               <span className="text-xs text-indigo-700">Last unlock reason: {activeRun.unlockReason}</span>
             )}
+            {onViewPayslips && (
+              <button
+                type="button"
+                onClick={onViewPayslips}
+                className="ml-auto rounded-lg border border-line bg-surface2 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-surface"
+              >
+                View Employee Payslips →
+              </button>
+            )}
           </div>
 
-          {Array.isArray(activeRun.items) && activeRun.items.length > 0 && (
-            <div className="mt-3 overflow-x-auto rounded-xl border border-line">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-line bg-surface2 text-muted">
-                  <tr>
-                    <th className="px-3 py-2">Employee</th>
-                    <th className="px-3 py-2">Basic</th>
-                    <th className="px-3 py-2">LOP</th>
-                    <th className="px-3 py-2">Bonus</th>
-                    <th className="px-3 py-2">Benefits/Reimb</th>
-                    <th className="px-3 py-2">Gross</th>
-                    <th className="px-3 py-2">Deductions</th>
-                    <th className="px-3 py-2">Net</th>
-                    <th className="px-3 py-2 text-right">PDF</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {activeRun.items.map((it) => {
-                    const slipId = slipIdByEmpAndPeriod[`${it.employeeId}::${String(activeRun.payPeriod || "").toLowerCase()}`];
-                    return (
-                      <tr key={it.id}>
-                        <td className="px-3 py-2 font-medium text-ink">
-                          {it.employeeName} <span className="text-muted">({it.employeeId})</span>
-                        </td>
-                        <td className="px-3 py-2">{fmt(it.basicSalary)}</td>
-                        <td className="px-3 py-2">{it.lopDays > 0 ? `${it.lopDays}d (${fmt(it.lopDeduction)})` : "—"}</td>
-                        <td className="px-3 py-2">{fmt(it.bonusAmount)}</td>
-                        <td className="px-3 py-2">{fmt(Number(it.benefitAmount || 0) + Number(it.reimbursementAmount || 0))}</td>
-                        <td className="px-3 py-2">{fmt(it.grossSalary)}</td>
-                        <td className="px-3 py-2 text-red-600">{fmt(it.totalDeductions)}</td>
-                        <td className="px-3 py-2 font-semibold text-ink">{fmt(it.netSalary)}</td>
-                        <td className="px-3 py-2 text-right">
-                          {slipId ? (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await downloadPayslipPdf(slipId, `Payslip_${it.employeeId}_${activeRun.payPeriod}.pdf`);
-                                  onTriggerToast?.("Payslip PDF downloaded.", "success");
-                                } catch (e) {
-                                  onTriggerToast?.(e?.message || "Failed to download PDF.", "error");
-                                }
-                              }}
-                              className="font-semibold text-accent hover:underline"
-                            >
-                              Download PDF
-                            </button>
-                          ) : (
-                            <span className="text-muted">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/50 pt-2.5 text-[11px] text-muted">
+            <span>
+              Run ID: <strong className="font-mono text-ink">{activeRun.id}</strong>
+            </span>
+            <span>
+              Period: <strong className="text-ink">{activeRun.payPeriod}</strong>
+            </span>
+            {activeRun.paidAt && (
+              <span>
+                Paid: <strong className="text-ink">{new Date(activeRun.paidAt).toLocaleDateString("en-IN")}</strong>
+              </span>
+            )}
+            {activeRun.lockedAt && !activeRun.paidAt && (
+              <span>
+                Locked: <strong className="text-ink">{new Date(activeRun.lockedAt).toLocaleDateString("en-IN")}</strong>
+              </span>
+            )}
+            <span className="text-muted">
+              Employee-wise payslip details and PDF downloads are available in the <strong>Payslips</strong> tab.
+            </span>
+          </div>
         </>
       )}
 
-      {!loading && !activeRun && (
+      {loading && !activeRun && (
+        <div className="mt-3 rounded-lg border border-line bg-surface2 px-4 py-4 text-center text-xs text-muted">
+          Loading backend payroll runs for <strong>{selectedCycle}</strong>...
+        </div>
+      )}
+
+      {!loading && !error && !activeRun && (
         <div className="mt-3 rounded-lg border border-dashed border-line bg-surface2 px-4 py-4 text-center text-xs text-muted">
           No backend payroll runs found yet for <strong>{selectedCycle}</strong>. Click <strong>Calculate Payroll</strong> to compute server-side from persisted salary structures, approved LOP, bonuses, benefits, and reimbursements.
         </div>

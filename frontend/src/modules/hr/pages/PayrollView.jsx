@@ -715,13 +715,15 @@ function PanelHeader({ title, description, icon, actions }) {
   return (
     <div className="px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="flex items-center gap-3.5 min-w-0">
-        <div className="w-10 h-10 rounded-xl shrink-0 overflow-hidden hr-tint-accent flex items-center justify-center">
-          {icon === "brand-logo" ? (
-            <BrandLogo className="w-full h-full p-1 object-contain select-none" />
-          ) : (
-            <Icon name={icon} className="w-[18px] h-[18px]" />
-          )}
-        </div>
+        {icon && (
+          <div className="w-10 h-10 rounded-xl shrink-0 overflow-hidden hr-tint-accent flex items-center justify-center">
+            {icon === "brand-logo" ? (
+              <BrandLogo className="w-full h-full p-1 object-contain select-none" />
+            ) : (
+              <Icon name={icon} className="w-[18px] h-[18px]" />
+            )}
+          </div>
+        )}
 
         <div className="min-w-0">
           <h2 className="font-display font-semibold text-base text-ink tracking-tight leading-snug">
@@ -960,6 +962,18 @@ export const PayrollView = ({
   // Payslip filters
   const [payslipSearch, setPayslipSearch] = useState("");
   const [payslipDepartment, setPayslipDepartment] = useState("");
+  const [backendRunState, setBackendRunState] = useState({
+    runs: [],
+    activeRun: null,
+    payslips: [],
+    loading: false,
+    error: "",
+  });
+  const [downloadingSlipId, setDownloadingSlipId] = useState("");
+
+  const handleBackendRunDataChange = useCallback((data) => {
+    setBackendRunState(data);
+  }, []);
 
   // Benefits and bonus subscriptions
   const [activeSelection, setActiveSelection] = useState(() =>
@@ -1912,12 +1926,19 @@ export const PayrollView = ({
     <div className="w-full min-w-0 flex flex-col gap-5 font-sans text-ink">
       <PayrollLifecyclePanel
         selectedCycle={selectedCycle}
+        availableCycles={availableCycles}
+        onCycleChange={selectCycle}
         currentUser={currentUser}
         onTriggerToast={onTriggerToast}
         onRunUpdated={(run) => {
           if (run?.payPeriod && run?.status) {
             setCycleStatuses((prev) => ({ ...prev, [run.payPeriod]: run.status }));
           }
+        }}
+        onRunDataChange={handleBackendRunDataChange}
+        onViewPayslips={() => {
+          setActivePayrollTab("payslips");
+          setPayslipSubTab("employee");
         }}
       />
       {/* PAYROLL NAVIGATION */}
@@ -2051,7 +2072,6 @@ export const PayrollView = ({
             <PanelHeader
               title="Salary Structures"
               description={`${COMPANY.name} · Manage employee salary packages, confirm structures and maintain salary confidentiality.`}
-              icon="brand-logo"
               actions={
                 <StatusBadge
                   label={salaryUnlocked ? "Salary Visible" : "Salary Hidden"}
@@ -2604,176 +2624,263 @@ export const PayrollView = ({
             )}
           </div>
 
-          {payslipSubTab === "employee" && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                <MetricCard
-                  label="Total Payslips"
-                  value={payrollRows.length}
-                  description={selectedCycle}
-                  icon="file-text"
-                />
-                <MetricCard
-                  label="Finalized Payslips"
-                  value={isLockedCycle ? payrollRows.length : 0}
-                  description="Locked payroll records"
-                  icon="check-circle"
-                  tone="good"
-                />
-                <MetricCard
-                  label="Draft Payslips"
-                  value={isLockedCycle ? 0 : payrollRows.length}
-                  description="Awaiting payroll locking"
-                  icon="clock"
-                  tone="warn"
-                />
-                <MetricCard
-                  label="Total Net Payable"
-                  value={mask(totals.net)}
-                  description="Selected payroll month"
-                  icon="credit-card"
-                  tone="good"
-                />
-              </div>
+          {payslipSubTab === "employee" && (() => {
+            const targetPeriod = normalize(selectedCycle);
+            const matchedRun =
+              backendRunState.activeRun &&
+              normalize(backendRunState.activeRun.payPeriod) === targetPeriod
+                ? backendRunState.activeRun
+                : backendRunState.runs.find((r) => normalize(r.payPeriod) === targetPeriod) || null;
+            const runItems = Array.isArray(matchedRun?.items) ? matchedRun.items : [];
+            const slipIdByKey = {};
+            for (const s of backendRunState.payslips || []) {
+              slipIdByKey[`${s.employeeId}::${normalize(s.payPeriod)}`] = s.id;
+            }
+            const empMetaById = {};
+            for (const emp of backendEmployees || []) {
+              empMetaById[emp.id] = emp;
+            }
+            for (const row of payrollRows) {
+              if (!empMetaById[row.id]) empMetaById[row.id] = row;
+            }
+            const filteredRunItems = runItems.filter((it) => {
+              const meta = empMetaById[it.employeeId] || {};
+              const matchesSearch = employeeMatches(
+                {
+                  id: it.employeeId,
+                  name: it.employeeName,
+                  email: meta.email || "",
+                  role: meta.role || "",
+                  department: meta.department || meta.dept || "",
+                  dept: meta.dept || meta.department || "",
+                  location: meta.location || "",
+                },
+                payslipSearch
+              );
+              const dept = meta.department || meta.dept || "";
+              const matchesDept = !payslipDepartment || dept === payslipDepartment;
+              return matchesSearch && matchesDept;
+            });
+            const runStatus = matchedRun?.status || "";
+            const isFinalizedRun = ["Approved", "Locked", "Paid"].includes(runStatus);
+            const slipNetTotal = matchedRun ? num(matchedRun.totalNet) : 0;
 
-              <section className={`${CARD} overflow-hidden`}>
-                <PanelHeader
-                  title={`Employee Payslips — ${selectedCycle}`}
-                  description="Preview employee salary statements and download payslip documents."
-                  icon="file-text"
-                  actions={
-                    <>
-                      <button
-                        type="button"
-                        className={PRIMARY}
-                        disabled={!payrollRows.length}
-                        onClick={() => {
-                          if (!requireSalaryAccess()) return;
-                          setGenerateEmployeeId("");
-                          setGeneratePayslipOpen(true);
-                        }}
-                      >
-                        <Icon name="plus" className="w-4 h-4" />
-                        Generate New Payslip
-                      </button>
-                      <StatusBadge
-                        label={isLockedCycle ? "Locked Payslips" : "Draft Payslips"}
-                        tone={isLockedCycle ? "good" : "warn"}
-                      />
-                    </>
-                  }
-                />
+            return (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                  <MetricCard
+                    label="Total Payslips"
+                    value={runItems.length}
+                    description={selectedCycle}
+                    icon="file-text"
+                  />
+                  <MetricCard
+                    label="Finalized Payslips"
+                    value={isFinalizedRun ? runItems.length : 0}
+                    description={runStatus || "Awaiting approval/locking"}
+                    icon="check-circle"
+                    tone="good"
+                  />
+                  <MetricCard
+                    label="Draft Payslips"
+                    value={isFinalizedRun ? 0 : runItems.length}
+                    description={runStatus ? "Pending finalization" : "No payroll run yet"}
+                    icon="clock"
+                    tone="warn"
+                  />
+                  <MetricCard
+                    label="Total Net Payable"
+                    value={mask(slipNetTotal)}
+                    description="Selected payroll month"
+                    icon="credit-card"
+                    tone="good"
+                  />
+                </div>
 
-                <div className="px-6 pb-5 pt-1 flex flex-col md:flex-row md:items-end gap-3">
-                  <SearchField
-                    value={payslipSearch}
-                    onChange={setPayslipSearch}
-                    placeholder="Search employee name, ID or email..."
+                <section className={`${CARD} overflow-hidden`}>
+                  <PanelHeader
+                    title={`Employee Payslips — ${selectedCycle}`}
+                    description={
+                      matchedRun
+                        ? `Persisted payroll run ${matchedRun.id} (${matchedRun.status}) — employee-wise salary breakdown & PDF downloads.`
+                        : "Persisted employee salary statements and PDF downloads."
+                    }
+                    icon="file-text"
+                    actions={
+                      <>
+                        {matchedRun && (
+                          <StatusBadge
+                            label={matchedRun.status}
+                            tone={isFinalizedRun ? "good" : "warn"}
+                          />
+                        )}
+                      </>
+                    }
                   />
 
-                  <div className="w-full md:w-56">
-                    <FilterSelect
-                      label="Department"
-                      value={payslipDepartment}
-                      onChange={setPayslipDepartment}
-                      options={payrollDepartmentOptions}
-                      allLabel="All Departments"
+                  <div className="px-6 pb-5 pt-1 flex flex-col md:flex-row md:items-end gap-3">
+                    <SearchField
+                      value={payslipSearch}
+                      onChange={setPayslipSearch}
+                      placeholder="Search employee name, ID or email..."
                     />
+
+                    <div className="w-full md:w-56">
+                      <FilterSelect
+                        label="Department"
+                        value={payslipDepartment}
+                        onChange={setPayslipDepartment}
+                        options={payrollDepartmentOptions}
+                        allLabel="All Departments"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPayslipSearch("");
+                        setPayslipDepartment("");
+                      }}
+                      className={SECONDARY}
+                    >
+                      Reset
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPayslipSearch("");
-                      setPayslipDepartment("");
-                    }}
-                    className={SECONDARY}
-                  >
-                    Reset
-                  </button>
-                </div>
+                  {backendRunState.loading && !matchedRun && (
+                    <div className="px-6 pb-8 text-center text-xs text-muted">
+                      Loading persisted payslips for <strong>{selectedCycle}</strong>...
+                    </div>
+                  )}
 
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1100px] text-left text-xs">
-                    <thead className={TABLE_HEAD}>
-                      <tr>
-                        <th className={TH}>Employee</th>
-                        <th className={TH}>Payslip ID</th>
-                        <th className={TH}>Department</th>
-                        <th className={`${TH} text-right`}>Gross Pay</th>
-                        <th className={`${TH} text-right`}>Deductions</th>
-                        <th className={`${TH} text-right`}>Net Pay</th>
-                        <th className={TH}>Status</th>
-                        <th className={`${TH} text-right`}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line/35">
-                      {!payslipPagination.rows.length && (
-                        <EmptyTable
-                          colSpan={8}
-                          message="No payslips match your selected filters."
-                        />
-                      )}
+                  {!backendRunState.loading && !matchedRun && (
+                    <div className="px-6 pb-8">
+                      <div className="rounded-xl border border-dashed border-line bg-surface2 px-4 py-8 text-center text-xs text-muted">
+                        No persisted payroll run found for <strong>{selectedCycle}</strong>. Calculate payroll in the{" "}
+                        <button
+                          type="button"
+                          onClick={() => setActivePayrollTab("runs")}
+                          className="font-semibold text-accent hover:underline"
+                        >
+                          Payroll Runs
+                        </button>{" "}
+                        section to generate employee payslips.
+                      </div>
+                    </div>
+                  )}
 
-                      {payslipPagination.rows.map((row) => (
-                        <tr key={row.id} className={ROW}>
-                          <td className={TD}>
-                            <EmployeeCell employee={row} showEmail={false} />
-                          </td>
-                          <td className={`${TD} text-accent font-mono font-semibold`}>
-                            PS-{row.id}-{cycleCode(selectedCycle)}
-                          </td>
-                          <td className={TD}>
-                            <p className="text-ink font-medium">{row.department}</p>
-                            <p className="text-[11px] text-muted mt-1">{row.role}</p>
-                          </td>
-                          <td className={`${TD} text-right font-num`}>
-                            {mask(row.grossSalary)}
-                          </td>
-                          <td className={`${TD} text-right font-num text-bad`}>
-                            {mask(row.deductions)}
-                          </td>
-                          <td className={`${TD} text-right font-num font-bold text-good`}>
-                            {mask(row.netPayable)}
-                          </td>
-                          <td className={TD}>
-                            <StatusBadge
-                              label={isLockedCycle ? "Locked" : "Draft"}
-                              tone={isLockedCycle ? "good" : "warn"}
-                              icon={isLockedCycle ? "check" : "clock"}
+                  {matchedRun && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[1160px] text-left text-xs">
+                        <thead className={TABLE_HEAD}>
+                          <tr>
+                            <th className={TH}>Employee Name</th>
+                            <th className={TH}>Employee ID</th>
+                            <th className={`${TH} text-right`}>Basic Salary</th>
+                            <th className={`${TH} text-right`}>LOP</th>
+                            <th className={`${TH} text-right`}>Bonus</th>
+                            <th className={`${TH} text-right`}>Benefits / Reimbursements</th>
+                            <th className={`${TH} text-right`}>Gross Salary</th>
+                            <th className={`${TH} text-right`}>Deductions</th>
+                            <th className={`${TH} text-right`}>Net Payable</th>
+                            <th className={`${TH} text-right`}>Download PDF</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line/35">
+                          {!filteredRunItems.length && (
+                            <EmptyTable
+                              colSpan={10}
+                              message={
+                                runItems.length
+                                  ? "No payslips match your selected filters."
+                                  : "This payroll run has no employee payslip items."
+                              }
                             />
-                          </td>
-                          <td className={TD}>
-                            <div className="flex justify-end items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleViewPayslip(row, selectedCycle)}
-                                className={SECONDARY}
-                              >
-                                <Icon name="eye" className="w-3.5 h-3.5" />
-                                View
-                              </button>
+                          )}
 
-                              <button
-                                type="button"
-                                onClick={() => handleDownloadPayslip(row, selectedCycle)}
-                                className={SECONDARY}
-                              >
-                                <Icon name="download" className="w-3.5 h-3.5" />
-                                Download
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <Pagination pagination={payslipPagination} />
-              </section>
-            </>
-          )}
+                          {filteredRunItems.map((it) => {
+                            const slipId =
+                              slipIdByKey[`${it.employeeId}::${normalize(matchedRun.payPeriod)}`];
+                            const benefitsAndReimb =
+                              num(it.benefitAmount) + num(it.reimbursementAmount);
+                            const isDownloading = downloadingSlipId === slipId;
+                            return (
+                              <tr key={it.id} className={ROW}>
+                                <td className={`${TD} font-medium text-ink whitespace-nowrap`}>
+                                  {it.employeeName}
+                                </td>
+                                <td className={`${TD} font-mono font-semibold text-accent whitespace-nowrap`}>
+                                  {it.employeeId}
+                                </td>
+                                <td className={`${TD} text-right font-num whitespace-nowrap`}>
+                                  {mask(it.basicSalary)}
+                                </td>
+                                <td className={`${TD} text-right font-num whitespace-nowrap`}>
+                                  {num(it.lopDays) > 0
+                                    ? `${it.lopDays}d (${mask(it.lopDeduction)})`
+                                    : "—"}
+                                </td>
+                                <td className={`${TD} text-right font-num whitespace-nowrap`}>
+                                  {mask(it.bonusAmount)}
+                                </td>
+                                <td className={`${TD} text-right font-num whitespace-nowrap`}>
+                                  {mask(benefitsAndReimb)}
+                                </td>
+                                <td className={`${TD} text-right font-num whitespace-nowrap`}>
+                                  {mask(it.grossSalary)}
+                                </td>
+                                <td className={`${TD} text-right font-num text-bad whitespace-nowrap`}>
+                                  {mask(it.totalDeductions)}
+                                </td>
+                                <td className={`${TD} text-right font-num font-bold text-good whitespace-nowrap`}>
+                                  {mask(it.netSalary)}
+                                </td>
+                                <td className={`${TD} text-right whitespace-nowrap`}>
+                                  {slipId ? (
+                                    <button
+                                      type="button"
+                                      disabled={isDownloading}
+                                      onClick={async () => {
+                                        if (!requireSalaryAccess()) return;
+                                        setDownloadingSlipId(slipId);
+                                        try {
+                                          const safePeriod = String(matchedRun.payPeriod || "payslip")
+                                            .replace(/\s+/g, "-")
+                                            .replace(/[^a-zA-Z0-9_-]/g, "");
+                                          await downloadPayslipPdf(
+                                            slipId,
+                                            `Payslip_${it.employeeId}_${safePeriod}.pdf`
+                                          );
+                                          onTriggerToast?.("Payslip PDF downloaded.", "success");
+                                        } catch (e) {
+                                          onTriggerToast?.(
+                                            e?.message || "Failed to download PDF.",
+                                            "error"
+                                          );
+                                        } finally {
+                                          setDownloadingSlipId("");
+                                        }
+                                      }}
+                                      className={SECONDARY}
+                                    >
+                                      <Icon name="download" className="w-3.5 h-3.5" />
+                                      {isDownloading ? "Downloading..." : "Download PDF"}
+                                    </button>
+                                  ) : (
+                                    <span className="text-muted">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </>
+            );
+          })()}
 
           {payslipSubTab === "my" && (
             <>

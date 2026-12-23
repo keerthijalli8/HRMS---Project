@@ -442,15 +442,12 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
         >
           <div className="hidden lg:flex items-center gap-2.5 min-w-0">
             <BrandLogo className="h-8 w-auto max-w-[165px] object-contain" />
-            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[#f0fdfa] text-[#0f766e] shrink-0">
-              HR
-            </span>
           </div>
           <div
-            className="flex lg:hidden w-9 h-9 rounded-xl bg-[#f0fdfa] items-center justify-center font-bold text-[#0f766e] text-xs"
-            title="Technomold HR Portal"
+            className="flex lg:hidden w-10 h-10 items-center justify-center"
+            title="Technomold Portal"
           >
-            HR
+            <BrandLogo className="w-9 h-9 object-contain" />
           </div>
         </div>
 
@@ -480,9 +477,6 @@ export const Sidebar = ({ currentRoute, setCurrentRoute, currentUser, onNavigate
                 className="flex items-center gap-2 cursor-pointer min-w-0"
               >
                 <BrandLogo className="h-8 w-auto max-w-[155px] object-contain" />
-                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[#f0fdfa] text-[#0f766e]">
-                  HR
-                </span>
               </div>
 
               <button
