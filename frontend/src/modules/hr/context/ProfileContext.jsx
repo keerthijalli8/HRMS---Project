@@ -51,6 +51,10 @@ export const ProfileProvider = ({ children }) => {
   const [avatarRevision, setAvatarRevision] = useState(0);
 
   useEffect(() => {
+    setLocalOverrides({});
+  }, [authUser?.employeeId, authUser?.id]);
+
+  useEffect(() => {
     const unsub = subscribeAvatarStore(() => {
       setAvatarRevision((r) => r + 1);
     });

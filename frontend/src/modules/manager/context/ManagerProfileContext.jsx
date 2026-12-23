@@ -13,9 +13,10 @@ export function ManagerProfileProvider({ children }) {
   const [settings, setSettings] = useState(defaultSettings);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load persisted manager profile/settings overrides
+  // Load persisted manager profile/settings overrides whenever the authenticated user changes
   useEffect(() => {
     let mounted = true;
+    setProfile(hasBackendSession() ? {} : defaultProfile);
     async function loadData() {
       try {
         const [prof, sett] = await Promise.all([
@@ -36,7 +37,7 @@ export function ManagerProfileProvider({ children }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [authUser?.employeeId, authUser?.id]);
 
   // Merge shared authenticated identity over local mock profile fields
   const user = useMemo(() => {

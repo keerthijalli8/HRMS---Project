@@ -45,6 +45,43 @@ class ProfileUpdateRequest(BaseModel):
     profile: dict[str, Any] | None = None
 
 
+def _build_auth_user_payload(
+    *,
+    user_id: str | None,
+    employee_id: str,
+    email: str,
+    role: str,
+    emp: Employee | None,
+    account_status: str = "ACTIVE",
+    can_check_in: bool = True,
+    can_check_out: bool = True,
+) -> dict[str, Any]:
+    """Serialize an authenticated user with complete employee identity and profile fields."""
+    try:
+        profile_data = json.loads((emp.profile_json if emp else None) or "{}")
+        if not isinstance(profile_data, dict):
+            profile_data = {}
+    except Exception:
+        profile_data = {}
+
+    resolved_name = (emp.name.strip() if emp and getattr(emp, "name", None) else "") or email
+    resolved_role = (emp.role if emp and getattr(emp, "role", None) else None) or role
+    return {
+        "id": user_id,
+        "employeeId": employee_id,
+        "name": resolved_name,
+        "email": email,
+        "role": resolved_role,
+        "department": emp.department if emp else None,
+        "designation": emp.designation if emp else None,
+        "phone": emp.phone if emp else None,
+        "profile": profile_data,
+        "accountStatus": account_status,
+        "canCheckIn": can_check_in,
+        "canCheckOut": can_check_out,
+    }
+
+
 @router.post("/login")
 def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
     """Sign in with Email or Employee ID + Password to obtain a Bearer token for Swagger UI & APIs."""
@@ -139,22 +176,28 @@ def swagger_login(payload: LoginRequest, db: Session = Depends(get_db)):
             code="TERMINATED",
         )
 
-    tv = int(getattr(emp, "token_version", 0) or 0) if emp else 0
-    token = issue_access_token(user.id, user.employee_id, user.email, user.role, token_version=tv)
+    effective_emp = emp or employee
+    effective_role = (effective_emp.role if effective_emp and getattr(effective_emp, "role", None) else None) or user.role
+    tv = int(getattr(effective_emp, "token_version", 0) or 0) if effective_emp else 0
+    token = issue_access_token(user.id, user.employee_id, user.email, effective_role, token_version=tv)
     response: dict[str, Any] = {
         "success": True,
         "accessToken": token,
         "tokenType": "bearer",
-        "user": {
-            "id": user.id,
-            "employeeId": user.employee_id,
-            "email": user.email,
-            "role": user.role,
-        },
+        "user": _build_auth_user_payload(
+            user_id=user.id,
+            employee_id=user.employee_id,
+            email=user.email,
+            role=effective_role,
+            emp=effective_emp,
+            account_status=access.get("status") or "ACTIVE",
+            can_check_in=bool(access.get("canCheckIn", True)),
+            can_check_out=bool(access.get("canCheckOut", True)),
+        ),
     }
     if hasattr(db, "add") and hasattr(db, "commit"):
         response["refreshToken"] = issue_refresh_token(
-            db, user.id, user.employee_id, user.email, user.role, token_version=tv
+            db, user.id, user.employee_id, user.email, effective_role, token_version=tv
         )
         db.commit()
     return response
@@ -208,28 +251,18 @@ def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db))
 @router.get("/me")
 def get_me(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     emp = db.get(Employee, user.employee_id)
-    try:
-        profile_data = json.loads((emp.profile_json if emp else None) or "{}")
-        if not isinstance(profile_data, dict):
-            profile_data = {}
-    except Exception:
-        profile_data = {}
     return {
         "success": True,
-        "user": {
-            "id": user.id,
-            "employeeId": user.employee_id,
-            "name": emp.name if emp else user.email,
-            "email": user.email,
-            "role": user.role,
-            "department": emp.department if emp else None,
-            "designation": emp.designation if emp else None,
-            "phone": emp.phone if emp else None,
-            "profile": profile_data,
-            "accountStatus": user.account_status,
-            "canCheckIn": user.can_check_in,
-            "canCheckOut": user.can_check_out,
-        },
+        "user": _build_auth_user_payload(
+            user_id=user.id,
+            employee_id=user.employee_id,
+            email=user.email,
+            role=user.role,
+            emp=emp,
+            account_status=user.account_status,
+            can_check_in=user.can_check_in,
+            can_check_out=user.can_check_out,
+        ),
     }
 
 

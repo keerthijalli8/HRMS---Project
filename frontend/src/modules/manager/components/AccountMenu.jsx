@@ -142,7 +142,7 @@ export default function AccountMenu({
         {user?.photoUrl ? (
           <img
             src={user.photoUrl}
-            alt={user.name || 'Lokesh Kumar'}
+            alt={user.name || 'Manager'}
             className="w-9 h-9 rounded-full object-cover ring-1 ring-accent shrink-0"
           />
         ) : (
@@ -150,15 +150,21 @@ export default function AccountMenu({
             className="w-9 h-9 rounded-full flex items-center justify-center font-display font-bold text-white text-[13px] shrink-0 select-none shadow-sm"
             style={{ backgroundColor: '#548a28' }}
           >
-            LK
+            {(user?.name || 'Manager')
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((p) => p[0])
+              .join('')
+              .toUpperCase()}
           </div>
         )}
         <div className="flex flex-col min-w-0 leading-tight">
           <span className="font-display font-bold text-[13px] text-ink truncate">
-            {user?.name || 'Lokesh Kumar'}
+            {user?.name || 'Manager'}
           </span>
           <span className="text-[11.5px] text-muted truncate mt-0.5 font-normal">
-            {user?.designation || 'Frontend Developer'}
+            {user?.designation || 'Manager'}
           </span>
         </div>
       </div>

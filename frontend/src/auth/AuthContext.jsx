@@ -1,6 +1,6 @@
 // src/auth/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { apiClient, authApi, getStoredToken, setStoredToken } from '../api/index.js';
+import { apiClient, authApi, getStoredToken, setStoredToken, setStoredRefreshToken } from '../api/index.js';
 import { pinStoredTokenToTab, getTokenExpirationMs } from '../api/client.js';
 import {
   hydrateDashboardStateFromServer,
@@ -73,11 +73,17 @@ export function normalizeUser(rawUser) {
     : rawUser.face_login_policy || rawUser.faceLoginPolicy || 'OPTIONAL';
   const roles = normalizeRoles(rawUser);
   const primaryRole = getHighestPriorityRole(roles);
+  const resolvedName =
+    (typeof rawUser.name === 'string' && rawUser.name.trim()) ||
+    (typeof rawUser.fullName === 'string' && rawUser.fullName.trim()) ||
+    (typeof rawUser.displayName === 'string' && rawUser.displayName.trim()) ||
+    (typeof rawUser.email === 'string' && rawUser.email.trim()) ||
+    '';
 
   return {
     ...rawUser,
     id: rawUser.id || employeeId,
-    name: rawUser.name || 'Employee',
+    name: resolvedName,
     roles,
     role: rawUser.role || primaryRole,
     primaryRole,
@@ -186,6 +192,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handleAuthError = () => {
       setStoredToken(null);
+      setStoredRefreshToken(null);
       setToken(null);
       setUser(null);
       if (typeof window !== 'undefined') {
@@ -236,13 +243,27 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   const applyAuthenticatedSession = async (res) => {
-    const normalized = normalizeUser(res.user);
     clearEmployeeCachedStorage();
     const accessToken = res.token || res.accessToken;
     if (accessToken) {
       setStoredToken(accessToken);
       setToken(accessToken);
     }
+    if (res.refreshToken) {
+      setStoredRefreshToken(res.refreshToken);
+    }
+    let rawUser = res.user;
+    if (accessToken && !accessToken.startsWith('hrms-test-only:') && (!rawUser?.name || !rawUser?.department)) {
+      try {
+        const meRes = await authApi.getMe();
+        if (meRes?.user) {
+          rawUser = { ...rawUser, ...meRes.user };
+        }
+      } catch {
+        // Keep login payload if /me fails
+      }
+    }
+    const normalized = normalizeUser(rawUser);
     await hydrateDashboardStateFromServer();
     setUser(normalized);
     setPending2FA(null);
@@ -345,6 +366,7 @@ export function AuthProvider({ children }) {
     flushPendingStateWrites({ keepalive: true });
     clearEmployeeCachedStorage();
     setStoredToken(null);
+    setStoredRefreshToken(null);
     setToken(null);
     setUser(null);
     setPending2FA(null);

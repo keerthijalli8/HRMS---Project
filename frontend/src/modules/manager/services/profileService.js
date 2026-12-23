@@ -24,7 +24,7 @@ export const profileService = {
     if (hasBackendSession()) {
       try {
         const res = await apiClient.get('/v1/auth/me');
-        const me = res?.data;
+        const me = res?.user || res?.data;
         if (me && typeof me === 'object') {
           const mapped = {
             ...(me.profile || {}),

@@ -225,7 +225,10 @@ function clearEmployeeCachedStorage() {
       k.startsWith('hrms_emp_regularisations') ||
       k.startsWith('hrms_emp_') ||
       k === 'hrms_employee_avatar_url' ||
-      k === 'hrms_employee_profile_overrides'
+      k === 'hrms_employee_profile_overrides' ||
+      k === 'hrms_profile' ||
+      k === 'hrms_settings' ||
+      k === 'hrms_sessions'
     ) {
       keysToClear.push(k);
     }
