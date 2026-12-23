@@ -214,11 +214,7 @@ export function loadLopRecords() {
     return [];
   }
 
-  // Seed storage
-  try {
-    localStorage.setItem(LOP_STORAGE_KEY, JSON.stringify(INITIAL_LOP_RECORDS));
-  } catch (e) {}
-  return [...INITIAL_LOP_RECORDS];
+  return [];
 }
 
 // Helper: Save records and notify subscribers

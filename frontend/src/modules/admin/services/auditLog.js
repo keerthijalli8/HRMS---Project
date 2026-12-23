@@ -1,9 +1,20 @@
-import { apiClient, hasBackendSession } from "../../../api/index.js";
+import { apiClient, getStoredToken, hasBackendSession } from "../../../api/index.js";
 
 const AUDIT_LOG_KEY = "hrms-admin-audit-log";
 
+function isSuperAdminToken() {
+  try {
+    const token = getStoredToken();
+    if (!token || token.split(".").length < 2) return false;
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return String(payload?.role || "").trim().toUpperCase() === "SUPER_ADMIN";
+  } catch {
+    return false;
+  }
+}
+
 export async function syncAuditLogFromApi() {
-  if (!hasBackendSession()) return readAuditLog();
+  if (!hasBackendSession() || !isSuperAdminToken()) return readAuditLog();
   try {
     const res = await apiClient.get("/v1/audit-logs");
     const rows = Array.isArray(res?.data) ? res.data : [];

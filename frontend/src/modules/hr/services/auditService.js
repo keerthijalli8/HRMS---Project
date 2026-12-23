@@ -12,11 +12,22 @@
  * Append-only from UI: No user or admin can edit or delete audit events.
  */
 
-import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { apiClient, getStoredToken, hasBackendSession } from '../../../api/index.js';
 import { employeeData } from '../data/mockData.js';
 
+function isSuperAdminToken() {
+  try {
+    const token = getStoredToken();
+    if (!token || token.split('.').length < 2) return false;
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return String(payload?.role || '').trim().toUpperCase() === 'SUPER_ADMIN';
+  } catch {
+    return false;
+  }
+}
+
 export async function syncAuditEventsFromApi() {
-  if (!hasBackendSession()) return loadAuditEvents();
+  if (!hasBackendSession() || !isSuperAdminToken()) return loadAuditEvents();
   try {
     const res = await apiClient.get("/v1/audit-logs");
     const rows = Array.isArray(res?.data) ? res.data : [];

@@ -90,23 +90,31 @@ def _serialize_integration(row: OrgIntegration) -> dict[str, Any]:
 
 @router.get("/integrations")
 def list_integrations(
-    _user: CurrentUser = Depends(require_roles("ADMIN", "HR", "HR_ADMIN", "IT_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "HR", "HR_ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
-    rows = db.scalars(select(OrgIntegration).order_by(OrgIntegration.updated_at.desc())).all()
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(OrgIntegration)
+        .where(OrgIntegration.tenant_id == tenant_id)
+        .order_by(OrgIntegration.updated_at.desc())
+    ).all()
     return {"count": len(rows), "data": [_serialize_integration(r) for r in rows]}
 
 
 @router.put("/integrations")
 def upsert_integration(
     payload: IntegrationUpsert,
-    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     int_id = (payload.id or f"INT_{secrets.token_hex(4)}").strip()
     row = db.get(OrgIntegration, int_id)
+    if row and row.tenant_id != tenant_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Integration belongs to another organization.")
     if not row:
-        row = OrgIntegration(id=int_id, name=payload.name.strip())
+        row = OrgIntegration(id=int_id, tenant_id=tenant_id, name=payload.name.strip())
         db.add(row)
     row.name = payload.name.strip()
     row.category = payload.category.strip()
@@ -130,11 +138,12 @@ def upsert_integration(
 @router.delete("/integrations/{integration_id}")
 def delete_integration(
     integration_id: str,
-    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     row = db.get(OrgIntegration, integration_id)
-    if not row:
+    if not row or row.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Integration record not found.")
     db.delete(row)
     db.commit()

@@ -13,8 +13,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, authenticate, require_roles
-from app.models.core import ItAsset, ItSoftware
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    authenticate,
+    require_roles,
+    require_verified_tenant_context,
+    resolve_employee_tenant_context,
+)
+from app.models.core import Employee, ItAsset, ItSoftware
 
 router = APIRouter(prefix="/it", tags=["IT Assets & Software"])
 
@@ -92,8 +99,13 @@ def _serialize_software(s: ItSoftware) -> dict[str, Any]:
 
 
 @router.get("/assets")
-def list_assets(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    rows = db.scalars(select(ItAsset).order_by(ItAsset.created_at.desc())).all()
+def list_assets(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(ItAsset)
+        .where(ItAsset.tenant_id == tenant_id)
+        .order_by(ItAsset.created_at.desc())
+    ).all()
     items = [_serialize_asset(a) for a in rows]
     return {"count": len(items), "data": items}
 
@@ -101,12 +113,19 @@ def list_assets(_user: CurrentUser = Depends(authenticate), db: Session = Depend
 @router.post("/assets", status_code=status.HTTP_201_CREATED)
 def create_asset(
     payload: AssetCreate,
-    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
+    if payload.assignedToId:
+        target = db.get(Employee, payload.assignedToId.strip())
+        _, target_tenant = resolve_employee_tenant_context(db, target) if target else (None, None)
+        if not target or not target_tenant or target_tenant.id != tenant_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Assignee does not belong to your organization.")
     asset = ItAsset(
         id=f"AST_{secrets.token_hex(4)}",
         asset_tag=payload.assetTag.strip().upper(),
+        tenant_id=tenant_id,
         name=payload.name.strip(),
         category=payload.category.strip(),
         serial_number=payload.serialNumber,
@@ -129,12 +148,18 @@ def create_asset(
 def update_asset(
     asset_id: str,
     payload: AssetUpdate,
-    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     asset = db.get(ItAsset, asset_id)
-    if not asset:
+    if not asset or asset.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "IT Asset not found.")
+    if payload.assignedToId is not None and payload.assignedToId:
+        target = db.get(Employee, payload.assignedToId.strip())
+        _, target_tenant = resolve_employee_tenant_context(db, target) if target else (None, None)
+        if not target or not target_tenant or target_tenant.id != tenant_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Assignee does not belong to your organization.")
     if payload.assetTag is not None:
         asset.asset_tag = payload.assetTag.strip().upper()
     if payload.name is not None:
@@ -160,8 +185,13 @@ def update_asset(
 
 
 @router.get("/software")
-def list_software(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    rows = db.scalars(select(ItSoftware).order_by(ItSoftware.name.asc())).all()
+def list_software(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(ItSoftware)
+        .where(ItSoftware.tenant_id == tenant_id)
+        .order_by(ItSoftware.name.asc())
+    ).all()
     items = [_serialize_software(s) for s in rows]
     return {"count": len(items), "data": items}
 
@@ -169,11 +199,13 @@ def list_software(_user: CurrentUser = Depends(authenticate), db: Session = Depe
 @router.post("/software", status_code=status.HTTP_201_CREATED)
 def create_software(
     payload: SoftwareCreate,
-    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     sw = ItSoftware(
         id=f"SW_{secrets.token_hex(4)}",
+        tenant_id=tenant_id,
         name=payload.name.strip(),
         vendor=payload.vendor.strip(),
         total_seats=payload.totalSeats,
@@ -191,11 +223,12 @@ def create_software(
 def update_software(
     sw_id: str,
     payload: SoftwareUpdate,
-    _user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
+    user: CurrentUser = Depends(require_roles("ADMIN", "IT_ADMIN", "HR_ADMIN", "HR")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     sw = db.get(ItSoftware, sw_id)
-    if not sw:
+    if not sw or sw.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Software licence not found.")
     if payload.totalSeats is not None:
         sw.total_seats = payload.totalSeats

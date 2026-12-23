@@ -12,9 +12,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, authenticate, require_hr
+from app.core.security import AppError, CurrentUser, authenticate, require_hr, require_verified_tenant_context, resolve_employee_tenant_context
 from app.deps import require_permission
-from app.models.core import Department, Employee
+from app.models.core import Department, Employee, Organization
 
 router = APIRouter(prefix="/departments", tags=["Departments"])
 
@@ -52,9 +52,18 @@ def _serialize_dept(d: Department, employee_count: int = 0) -> dict:
 
 
 @router.get("")
-def list_departments(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Department).order_by(Department.name.asc())).all()
-    employees = db.scalars(select(Employee)).all()
+def list_departments(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(Department)
+        .where(Department.tenant_id == tenant_id)
+        .order_by(Department.name.asc())
+    ).all()
+    employees = db.scalars(
+        select(Employee)
+        .join(Organization, Employee.organization_id == Organization.id)
+        .where(Organization.tenant_id == tenant_id)
+    ).all()
     counts: dict[str, int] = {}
     for emp in employees:
         key = (emp.department or "").strip().lower()
@@ -80,16 +89,30 @@ def _classify_role_bucket(role: str | None) -> str:
 @router.get("/{dept_id}")
 def get_department_detail(
     dept_id: str,
-    _user: CurrentUser = Depends(authenticate),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     dept = db.get(Department, dept_id)
+    if dept and dept.tenant_id != tenant_id:
+        dept = None
     if not dept:
-        dept = db.scalars(select(Department).where(Department.name.ilike(dept_id.strip()))).first()
+        dept = db.scalars(
+            select(Department).where(
+                Department.tenant_id == tenant_id,
+                Department.name.ilike(dept_id.strip()),
+            )
+        ).first()
     if not dept:
         raise AppError(status.HTTP_404_NOT_FOUND, "Department not found.")
     employees = db.scalars(
-        select(Employee).where(Employee.department.ilike(dept.name.strip())).order_by(Employee.name.asc())
+        select(Employee)
+        .join(Organization, Employee.organization_id == Organization.id)
+        .where(
+            Organization.tenant_id == tenant_id,
+            Employee.department.ilike(dept.name.strip()),
+        )
+        .order_by(Employee.name.asc())
     ).all()
     designations: dict[str, int] = {}
     role_counts = {
@@ -156,9 +179,15 @@ def get_department_detail(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_department(
     payload: DepartmentCreate,
-    _user: CurrentUser = Depends(require_permission("Departments", "Create Department")),
+    user: CurrentUser = Depends(require_permission("Departments", "Create Department")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
+    if payload.managerId:
+        mgr = db.get(Employee, payload.managerId.strip())
+        _, mgr_tenant = resolve_employee_tenant_context(db, mgr) if mgr else (None, None)
+        if not mgr or not mgr_tenant or mgr_tenant.id != tenant_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Manager does not belong to your organization.")
     dept_id = f"DEPT_{secrets.token_hex(4)}"
     dept = Department(
         id=dept_id,
@@ -168,6 +197,7 @@ def create_department(
         description=payload.description,
         status=payload.status.strip() or "Active",
         manager_id=payload.managerId,
+        tenant_id=tenant_id,
     )
     db.add(dept)
     try:
@@ -182,12 +212,18 @@ def create_department(
 def update_department(
     dept_id: str,
     payload: DepartmentUpdate,
-    _user: CurrentUser = Depends(require_permission("Departments", "Edit Department")),
+    user: CurrentUser = Depends(require_permission("Departments", "Edit Department")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     dept = db.get(Department, dept_id)
-    if not dept:
+    if not dept or dept.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Department not found.")
+    if payload.managerId is not None and payload.managerId:
+        mgr = db.get(Employee, payload.managerId.strip())
+        _, mgr_tenant = resolve_employee_tenant_context(db, mgr) if mgr else (None, None)
+        if not mgr or not mgr_tenant or mgr_tenant.id != tenant_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Manager does not belong to your organization.")
     if payload.name is not None:
         dept.name = payload.name.strip()
     if payload.headName is not None:
@@ -205,11 +241,12 @@ def update_department(
 @router.delete("/{dept_id}")
 def delete_department(
     dept_id: str,
-    _user: CurrentUser = Depends(require_permission("Departments", "Delete Department")),
+    user: CurrentUser = Depends(require_permission("Departments", "Delete Department")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     dept = db.get(Department, dept_id)
-    if not dept:
+    if not dept or dept.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Department not found.")
     db.delete(dept)
     db.commit()

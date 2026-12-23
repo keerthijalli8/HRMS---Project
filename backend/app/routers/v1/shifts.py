@@ -219,11 +219,13 @@ def _serialize_shift(s: Shift, meta: dict | None = None) -> dict:
 @router.get("")
 def list_shifts(
     includeInactive: bool = Query(default=False),
-    _user: CurrentUser = Depends(authenticate),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    from app.core.security import require_verified_tenant_context
+    tenant_id = require_verified_tenant_context(db, user)
     _ensure_predefined_shifts(db)
-    stmt = select(Shift)
+    stmt = select(Shift).where(Shift.tenant_id == tenant_id)
     if not includeInactive:
         stmt = stmt.where(Shift.is_active == 1)
     rows = db.scalars(stmt.order_by(Shift.start_time.asc())).all()
@@ -234,14 +236,17 @@ def list_shifts(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_shift(
     payload: ShiftCreate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    from app.core.security import require_verified_tenant_context
+    tenant_id = require_verified_tenant_context(db, user)
     clean_name = payload.name.strip()
     clean_code = payload.code.strip().upper()
     dup = db.scalars(
         select(Shift).where(
-            (func.lower(Shift.name) == clean_name.lower()) | (func.upper(Shift.code) == clean_code)
+            Shift.tenant_id == tenant_id,
+            (func.lower(Shift.name) == clean_name.lower()) | (func.upper(Shift.code) == clean_code),
         )
     ).first()
     if dup:
@@ -254,6 +259,7 @@ def create_shift(
         end_time=payload.endTime.strip(),
         grace_minutes=payload.graceMinutes,
         work_mode=payload.workMode.strip(),
+        tenant_id=tenant_id,
         is_active=1,
     )
     db.add(shift)
@@ -276,11 +282,13 @@ def create_shift(
 def update_shift(
     shift_id: str,
     payload: ShiftUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    from app.core.security import require_verified_tenant_context
+    tenant_id = require_verified_tenant_context(db, user)
     shift = db.get(Shift, shift_id)
-    if not shift:
+    if not shift or shift.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Shift not found.")
     if payload.name is not None:
         shift.name = payload.name.strip()
@@ -360,10 +368,20 @@ def list_shift_assignments(
 @router.post("/assignments", status_code=status.HTTP_201_CREATED)
 def assign_shift(
     payload: ShiftAssignPayload,
-    user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    shift = db.get(Shift, payload.shiftId)
+    from app.core.security import require_verified_tenant_context
+    role = (user.role or "").strip().upper()
+    if role not in HR_ROLES and role != "MANAGER":
+        raise AppError(status.HTTP_403_FORBIDDEN, "Only HR, Admin, or Manager can assign shifts.")
+    tenant_id = require_verified_tenant_context(db, user)
+    shift = db.scalars(
+        select(Shift).where(
+            Shift.tenant_id == tenant_id,
+            (Shift.id == payload.shiftId.strip()) | (func.upper(Shift.code) == payload.shiftId.strip().upper()),
+        )
+    ).first()
     if not shift:
         raise AppError(status.HTTP_404_NOT_FOUND, "Shift not found.")
     accessible_ids = set(get_leave_accessible_employee_ids(db, user) or [])
@@ -376,7 +394,7 @@ def assign_shift(
     assignment = ShiftAssignment(
         id=f"SHFA_{secrets.token_hex(4)}",
         employee_id=payload.employeeId.strip(),
-        shift_id=payload.shiftId,
+        shift_id=shift.id,
         effective_date=effective,
         assigned_by=user.employee_id,
     )
@@ -416,7 +434,8 @@ def list_shift_swaps(
     db: Session = Depends(get_db),
 ):
     _ensure_swap_table(db)
-    stmt = select(ShiftSwapRequest)
+    accessible_ids = set(get_leave_accessible_employee_ids(db, user) or [])
+    stmt = select(ShiftSwapRequest).where(ShiftSwapRequest.employee_id.in_(accessible_ids))
     if mine or user.role.upper() not in (HR_ROLES | LEADERSHIP_ROLES):
         stmt = stmt.where(ShiftSwapRequest.employee_id == user.employee_id)
     rows = db.scalars(stmt.order_by(ShiftSwapRequest.created_at.desc())).all()
@@ -430,6 +449,8 @@ def create_shift_swap(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    from app.core.security import require_verified_tenant_context, resolve_employee_tenant_context
+    tenant_id = require_verified_tenant_context(db, user)
     _ensure_swap_table(db)
     target_date = payload.targetDate.strip()
     if not is_valid_iso_date(target_date):
@@ -445,8 +466,10 @@ def create_shift_swap(
         if swap_with_id == user.employee_id:
             raise AppError(status.HTTP_400_BAD_REQUEST, "Cannot propose a shift swap with yourself.")
         colleague = db.get(Employee, swap_with_id)
-        if colleague:
-            swap_with_name = f"{colleague.name} ({colleague.designation})"
+        _, colleague_tenant = resolve_employee_tenant_context(db, colleague) if colleague else (None, None)
+        if not colleague or not colleague_tenant or colleague_tenant.id != tenant_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Shift swap colleague must belong to your organization.")
+        swap_with_name = f"{colleague.name} ({colleague.designation})"
 
     record = ShiftSwapRequest(
         id=f"SHSW_{secrets.token_hex(4)}",
@@ -516,6 +539,13 @@ def review_shift_swap(
     record = db.get(ShiftSwapRequest, swap_id)
     if not record:
         raise AppError(status.HTTP_404_NOT_FOUND, "Shift swap request not found.")
+    accessible_ids = set(get_leave_accessible_employee_ids(db, user) or [])
+    if record.employee_id not in accessible_ids:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Shift swap request not found.")
+    if record.employee_id == user.employee_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "You cannot approve or reject your own shift swap request.")
+    if record.status != "Pending":
+        raise AppError(status.HTTP_409_CONFLICT, f"Shift swap request is already {record.status}.")
     next_status = payload.status.strip().capitalize()
     if next_status not in {"Approved", "Rejected"}:
         raise AppError(status.HTTP_400_BAD_REQUEST, "Status must be Approved or Rejected.")
@@ -524,17 +554,3 @@ def review_shift_swap(
     record.review_comment = (payload.comment or "").strip() or None
     db.commit()
     return {"success": True, "data": _serialize_swap(record)}
-
-
-@router.delete("/{shift_id}")
-def delete_shift(
-    shift_id: str,
-    _user: CurrentUser = Depends(require_hr),
-    db: Session = Depends(get_db),
-):
-    shift = db.get(Shift, shift_id)
-    if not shift:
-        raise AppError(status.HTTP_404_NOT_FOUND, "Shift not found.")
-    db.delete(shift)
-    db.commit()
-    return {"success": True, "id": shift_id}

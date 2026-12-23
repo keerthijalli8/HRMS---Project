@@ -23,6 +23,7 @@ from app.core.security import (
     require_hr,
     require_roles,
     require_tenant_context,
+    revoke_employee_sessions,
 )
 from app.deps import require_permission
 from app.models.core import Employee, NotificationItem, Organization, UserAccount
@@ -429,6 +430,13 @@ def update_employee(
             user_account.role = normalized_role
     if payload.isActive is not None:
         emp.is_active = 1 if payload.isActive else 0
+        if not payload.isActive and isinstance(db, Session):
+            user_account = db.scalars(
+                select(UserAccount).where(UserAccount.employee_id == emp.id)
+            ).first()
+            if user_account:
+                user_account.is_locked = 1
+            revoke_employee_sessions(db, emp.id, bump_token_version=True)
     if payload.phone is not None:
         emp.phone = payload.phone.strip()
     if payload.workMode is not None:
@@ -462,5 +470,6 @@ def deactivate_employee(
         ).first()
         if user_account:
             user_account.is_locked = 1
+        revoke_employee_sessions(db, emp.id, bump_token_version=True)
     db.commit()
     return {"success": True, "id": emp.id}

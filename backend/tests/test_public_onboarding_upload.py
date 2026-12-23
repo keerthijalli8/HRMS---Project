@@ -117,8 +117,13 @@ def test_public_onboarding_lookup_and_document_upload(tmp_path):
     app.dependency_overrides[get_db] = override_get_db
     client = TestClient(app)
 
-    # 1. Public lookup works by candidateId APP_VINAY1
-    get_res = client.get("/api/v1/onboarding/public/APP_VINAY1")
+    # 1. Public lookup without token is rejected; with valid token works for APP_VINAY1
+    unauth_res = client.get("/api/v1/onboarding/public/APP_VINAY1")
+    assert unauth_res.status_code == 401
+
+    from app.core.security import issue_onboarding_token
+    onb_token = issue_onboarding_token("APP_VINAY1", "rayapudivinay78@gmail.com")
+    get_res = client.get(f"/api/v1/onboarding/public/APP_VINAY1?token={onb_token}")
     assert get_res.status_code == 200
     profile = get_res.json()["data"]
     assert profile["name"] == "Vinay Rayapudi"
@@ -126,7 +131,7 @@ def test_public_onboarding_lookup_and_document_upload(tmp_path):
 
     # 2. Invalid file extension rejected
     bad_res = client.post(
-        "/api/v1/onboarding/public/APP_VINAY1/documents",
+        f"/api/v1/onboarding/public/APP_VINAY1/documents?token={onb_token}",
         json={
             "name": "Vinay Rayapudi",
             "email": "rayapudivinay78@gmail.com",
@@ -147,7 +152,7 @@ def test_public_onboarding_lookup_and_document_upload(tmp_path):
     sample_pdf_b64 = base64.b64encode(b"%PDF-1.4 sample aadhaar").decode("ascii")
     sample_pan_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nsample pan").decode("ascii")
     post_res = client.post(
-        "/api/v1/onboarding/public/APP_VINAY1/documents",
+        f"/api/v1/onboarding/public/APP_VINAY1/documents?token={onb_token}",
         json={
             "name": "Vinay Rayapudi",
             "email": "rayapudivinay78@gmail.com",
@@ -346,15 +351,18 @@ def test_public_onboarding_single_upload_drops_stale_placeholders(tmp_path):
     app.dependency_overrides[get_db] = override_get_db
     client = TestClient(app)
 
+    from app.core.security import issue_onboarding_token
+    onb_token = issue_onboarding_token("APP_SINGLE1", "vinay.single@example.com")
+
     # Public lookup ignores unuploaded placeholders
-    get_res = client.get("/api/v1/onboarding/public/APP_SINGLE1")
+    get_res = client.get(f"/api/v1/onboarding/public/APP_SINGLE1?token={onb_token}")
     assert get_res.status_code == 200
     assert get_res.json()["data"]["documents"] == []
 
     # Candidate uploads ONLY Aadhaar
     sample_jpg_b64 = base64.b64encode(b"\xff\xd8\xff\xe0AADHAAR").decode("ascii")
     post_res = client.post(
-        "/api/v1/onboarding/public/APP_SINGLE1/documents",
+        f"/api/v1/onboarding/public/APP_SINGLE1/documents?token={onb_token}",
         json={
             "name": "Vinay Rayapudi",
             "email": "vinay.single@example.com",

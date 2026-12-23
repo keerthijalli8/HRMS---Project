@@ -1241,10 +1241,20 @@ export function StoreProvider({ children }) {
         setNotifications([]);
         return;
       }
+      let isSuperAdmin = false;
+      try {
+        const parts = token.split('.');
+        if (parts.length >= 2) {
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          isSuperAdmin = String(payload?.role || '').trim().toUpperCase() === 'SUPER_ADMIN';
+        }
+      } catch {
+        isSuperAdmin = false;
+      }
       const requests = [
         ['/v1/employees', () => apiClient.get('/v1/employees')],
         ['/v1/support/tickets', () => apiClient.get('/v1/support/tickets')],
-        ['/v1/audit-logs', () => apiClient.get('/v1/audit-logs')],
+        ...(isSuperAdmin ? [['/v1/audit-logs', () => apiClient.get('/v1/audit-logs')]] : []),
         ['/v1/it/assets', () => apiClient.get('/v1/it/assets')],
         ['/v1/it/software', () => apiClient.get('/v1/it/software')],
         ['/v1/documents', () => apiClient.get('/v1/documents')],

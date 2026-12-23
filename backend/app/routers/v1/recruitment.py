@@ -16,8 +16,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, require_hr
-from app.models.core import JobApplicant, JobPosting, OffboardingRecord, utc_now_str
+from app.core.security import AppError, CurrentUser, require_hr, require_verified_tenant_context, resolve_employee_tenant_context
+from app.models.core import Employee, JobApplicant, JobPosting, OffboardingRecord, utc_now_str
 from app.services.email_delivery import (
     send_application_acknowledgement_email,
     send_application_rejection_email,
@@ -322,8 +322,13 @@ class OffboardingUpdate(BaseModel):
 
 
 @router.get("/recruitment/jobs")
-def list_jobs(_user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
-    jobs = db.scalars(select(JobPosting).order_by(JobPosting.created_at.desc())).all()
+def list_jobs(user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    jobs = db.scalars(
+        select(JobPosting)
+        .where(JobPosting.tenant_id == tenant_id)
+        .order_by(JobPosting.created_at.desc())
+    ).all()
     return {
         "count": len(jobs),
         "data": [_serialize_job(j) for j in jobs],
@@ -336,8 +341,10 @@ def create_job(
     user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     job = JobPosting(
         id=f"JOB_{secrets.token_hex(4)}",
+        tenant_id=tenant_id,
         title=payload.title.strip(),
         department=payload.department.strip(),
         location=payload.location.strip(),
@@ -365,11 +372,12 @@ def create_job(
 def update_job(
     job_id: str,
     payload: JobPostingUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     job = db.get(JobPosting, job_id)
-    if not job:
+    if not job or job.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Job posting not found.")
 
     if payload.title is not None and payload.title.strip():
@@ -411,11 +419,12 @@ def update_job(
 @router.delete("/recruitment/jobs/{job_id}")
 def close_job(
     job_id: str,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     job = db.get(JobPosting, job_id)
-    if not job:
+    if not job or job.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Job posting not found.")
     linked_applicants = db.scalars(
         select(JobApplicant).where(JobApplicant.job_id == job_id)
@@ -428,8 +437,13 @@ def close_job(
 
 
 @router.get("/recruitment/applicants")
-def list_applicants(_user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
-    rows = db.scalars(select(JobApplicant).order_by(JobApplicant.created_at.desc())).all()
+def list_applicants(user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(JobApplicant)
+        .where(JobApplicant.tenant_id == tenant_id)
+        .order_by(JobApplicant.created_at.desc())
+    ).all()
     return {
         "count": len(rows),
         "data": [_serialize_applicant(a) for a in rows],
@@ -439,16 +453,18 @@ def list_applicants(_user: CurrentUser = Depends(require_hr), db: Session = Depe
 @router.post("/recruitment/applicants", status_code=status.HTTP_201_CREATED)
 def create_applicant(
     payload: ApplicantCreate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     job = db.get(JobPosting, payload.jobId)
-    if not job:
+    if not job or job.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Job posting not found.")
     clean_email = _validate_applicant_email(payload.email)
     applicant = JobApplicant(
         id=f"APP_{secrets.token_hex(4)}",
         job_id=payload.jobId,
+        tenant_id=tenant_id,
         full_name=payload.fullName.strip(),
         email=clean_email,
         phone=payload.phone,
@@ -478,11 +494,12 @@ def create_applicant(
 def resend_applicant_acknowledgement(
     applicant_id: str,
     payload: ResendAcknowledgementRequest | None = None,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     applicant = db.get(JobApplicant, applicant_id)
-    if not applicant:
+    if not applicant or applicant.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Applicant not found.")
 
     if payload and payload.email is not None and payload.email.strip():
@@ -507,11 +524,12 @@ def resend_applicant_acknowledgement(
 def send_applicant_interview_invite(
     applicant_id: str,
     payload: InterviewInviteRequest,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     applicant = db.get(JobApplicant, applicant_id)
-    if not applicant:
+    if not applicant or applicant.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Applicant not found.")
 
     if payload.email is not None and payload.email.strip():
@@ -594,11 +612,12 @@ def send_applicant_interview_invite(
 def download_applicant_document(
     applicant_id: str,
     doc_kind: str,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     applicant = db.get(JobApplicant, applicant_id)
-    if not applicant:
+    if not applicant or applicant.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Applicant not found.")
 
     kind = doc_kind.strip().lower()
@@ -637,11 +656,12 @@ def download_applicant_document(
 def update_applicant(
     applicant_id: str,
     payload: ApplicantUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     applicant = db.get(JobApplicant, applicant_id)
-    if not applicant:
+    if not applicant or applicant.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Applicant not found.")
 
     prev_stage = (applicant.stage or "").strip()
@@ -680,8 +700,9 @@ def submit_applicant_feedback(
     user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     applicant = db.get(JobApplicant, applicant_id)
-    if not applicant:
+    if not applicant or applicant.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Applicant not found.")
 
     prev_stage = (applicant.stage or "").strip()
@@ -750,8 +771,13 @@ def submit_applicant_feedback(
 
 
 @router.get("/offboarding")
-def list_offboarding(_user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
-    rows = db.scalars(select(OffboardingRecord).order_by(OffboardingRecord.created_at.desc())).all()
+def list_offboarding(user: CurrentUser = Depends(require_hr), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(OffboardingRecord)
+        .where(OffboardingRecord.tenant_id == tenant_id)
+        .order_by(OffboardingRecord.created_at.desc())
+    ).all()
     default_checklist = {
         "itAssets": False,
         "financeSettlement": False,
@@ -788,6 +814,13 @@ def create_offboarding(
     user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    from app.models.core import Employee
+    tenant_id = require_verified_tenant_context(db, user)
+    target_emp = db.get(Employee, payload.employeeId.strip().upper())
+    if target_emp:
+        _, target_tenant = resolve_employee_tenant_context(db, target_emp)
+        if not target_tenant or target_tenant.id != tenant_id:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Employee does not belong to your organization.")
     checklist = payload.checklist or {
         "itAssets": False,
         "financeSettlement": False,
@@ -797,6 +830,7 @@ def create_offboarding(
     record = OffboardingRecord(
         id=f"EXIT_{secrets.token_hex(4)}",
         employee_id=payload.employeeId.strip().upper(),
+        tenant_id=tenant_id,
         employee_name=payload.employeeName,
         role_title=payload.roleTitle,
         department=payload.department,
@@ -817,11 +851,12 @@ def create_offboarding(
 def update_offboarding(
     record_id: str,
     payload: OffboardingUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     record = db.get(OffboardingRecord, record_id)
-    if not record:
+    if not record or record.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Offboarding record not found.")
     if payload.clearanceStatus is not None:
         record.clearance_status = payload.clearanceStatus.strip()
@@ -905,9 +940,17 @@ def submit_public_career_application(
         if part
     ) or None
 
+    effective_tenant_id = job.tenant_id
+    if not effective_tenant_id and job.created_by:
+        creator = db.get(Employee, job.created_by)
+        if creator:
+            org, tenant = resolve_employee_tenant_context(db, creator)
+            effective_tenant_id = tenant.id if tenant else (org.tenant_id if org else None)
+
     applicant = JobApplicant(
         id=f"APP_{secrets.token_hex(4)}",
         job_id=job.id,
+        tenant_id=effective_tenant_id,
         full_name=payload.fullName.strip(),
         email=clean_email,
         phone=payload.phone.strip() if payload.phone else None,
