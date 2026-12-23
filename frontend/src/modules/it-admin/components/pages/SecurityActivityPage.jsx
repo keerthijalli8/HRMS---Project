@@ -1142,57 +1142,6 @@ export function SecurityActivityPage() {
 
       {/* PAGE HEADER */}
 
-      {/* SECURITY ALERT SUMMARY */}
-
-      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-line border-l-[3px] bg-[var(--surface)] px-4 py-3 ${
-        criticalThreatCount > 0
-          ? 'border-l-bad'
-          : 'border-l-good'
-      }`}>
-
-        <div className="flex items-center gap-3">
-
-          {criticalThreatCount > 0 ? (
-            <IconAlertTriangle className="w-4 h-4 text-bad shrink-0" />
-          ) : (
-            <IconShield className="w-4 h-4 text-good shrink-0" />
-          )}
-
-          <div>
-
-            <p className="font-semibold text-[13.5px] text-ink">
-
-              {criticalThreatCount > 0
-                ? `${criticalThreatCount} critical alert(s) require review`
-                : 'No critical alerts recorded'}
-
-            </p>
-
-            <p className="text-[12px] text-muted mt-0.5">
-              {summary.openAlerts} pending alerts ·
-              {' '}{summary.acknowledgedAlerts} acknowledged
-            </p>
-
-          </div>
-
-        </div>
-
-        {summary.openAlerts > 0 && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              resetFilters();
-              setActiveCategory('alerts');
-              setAcknowledgementFilter('pending');
-            }}
-          >
-            Review Alerts
-          </Button>
-        )}
-
-      </div>
-
       {/* DYNAMIC KPI CARDS */}
 
       <CategoryCardsBar

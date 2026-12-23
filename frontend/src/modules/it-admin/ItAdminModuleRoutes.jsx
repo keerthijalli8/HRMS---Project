@@ -85,6 +85,8 @@ function ItAdminShell() {
             <Routes>
               <Route index element={<Navigate to="/it-admin/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="attendance" element={<div id="it-admin-attendance-page" className="w-full min-w-0" />} />
+              <Route path="leaves" element={<div id="it-admin-leaves-page" className="w-full min-w-0" />} />
               <Route path="accounts" element={<UserAccountsPage />} />
               <Route path="access" element={<AccessManagementPage />} />
               <Route path="permissions" element={<Navigate to="/it-admin/access" replace />} />

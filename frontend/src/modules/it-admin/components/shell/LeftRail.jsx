@@ -1,3 +1,4 @@
+import BrandLogo from '../../../../components/BrandLogo.jsx';
 
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
@@ -91,11 +92,7 @@ export const NAV_STRUCTURE = [
     label: 'Leave Management',
     icon: CalendarDays,
   },
-  {
-    id: 'calendar',
-    label: 'Company Calendar',
-    icon: Calendar,
-  },
+  
   {
     id: 'settings',
     label: 'Settings',
@@ -252,12 +249,8 @@ export function LeftRail({
               }
             >
               <div className="flex items-center min-w-0 w-full flex-1 justify-center gap-2">
-                <img
-                  src={
-                    appLogo && appLogo !== '/technomold-logo-transparent.png' && !appLogo.includes('dark')
-                      ? appLogo
-                      : '/technomold-logo-light.png'
-                  }
+                <BrandLogo
+                  customSrc={appLogo}
                   alt="Technomold IT Solutions Pvt Ltd"
                   className={`select-none object-contain transition-all block ${
                     isMobileDrawer
@@ -383,7 +376,7 @@ export function LeftRail({
                     } ${
                       isActive
                         ? 'bg-[#f0fdfa] text-[#0f766e] border-[#ccfbf1] font-semibold'
-                        : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 border-transparent'
+                        : 'text-ink hover:text-ink hover:bg-surface2 border-transparent'
                     }`
                   }
                 >
@@ -398,7 +391,7 @@ export function LeftRail({
                       >
                         <Icon
                           className={`w-4 h-4 shrink-0 transition-colors ${
-                            isActive ? 'text-[#0f766e]' : 'text-slate-500 group-hover:text-slate-800'
+                            isActive ? 'text-[#0f766e]' : 'text-muted group-hover:text-ink'
                           }`}
                         />
 

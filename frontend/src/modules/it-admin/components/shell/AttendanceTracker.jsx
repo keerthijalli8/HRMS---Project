@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 
 import React, {
   useEffect,
@@ -175,17 +176,18 @@ function getMonthDateRange(date) {
 }
 
 function formatTime(value) {
-  if (!value) return 'â€”';
+  if (!value) return '—';
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return 'â€”';
+    return '—';
   }
 
   return date.toLocaleTimeString(
     [],
     {
+      timeZone: 'Asia/Kolkata',
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit'
@@ -275,7 +277,7 @@ function getOfficeHolidayName(
     officeHoliday?.name
   ]
     .filter(Boolean)
-    .join(' Â· ');
+    .join(' · ');
 }
 
 function getChargeableLeaveDates(
@@ -491,9 +493,14 @@ function getTodayRecord(
   };
 }
 
+function attendanceToday(now = Date.now()) {
+  return new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(now));
+}
+
 function getActiveRecord(records) {
   return sortRecords(records).find(
     record =>
+      record.date === attendanceToday() &&
       record.type !== 'leave' &&
       record.checkIn &&
       !record.checkOut
@@ -1014,6 +1021,8 @@ function LocationDetails({
 // ============================================================
 
 function AttendanceHistoryModal({
+  pageMode = null,
+  portalTarget = null,
   userName,
   records,
   leaveBalances,
@@ -1158,7 +1167,7 @@ function AttendanceHistoryModal({
     ).filter(holiday => holiday.name);
 
   useEffect(() => {
-    const previousFocus =
+    if (pageMode) return; const previousFocus =
       document.activeElement;
 
     closeButtonRef.current?.focus();
@@ -1171,7 +1180,7 @@ function AttendanceHistoryModal({
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = event => {
+    if (pageMode) return; const handleKeyDown = event => {
       if (event.key === 'Escape') {
         onClose();
       }
@@ -1403,8 +1412,8 @@ function AttendanceHistoryModal({
 
   return createPortal(
     <div
-      data-attendance-modal
-      className="mod-it fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-6"
+      data-attendance-modal={pageMode ? undefined : true}
+      className={pageMode ? "w-full min-w-0" : "mod-it fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-6"}
       onMouseDown={event => {
         if (
           event.target ===
@@ -1416,15 +1425,16 @@ function AttendanceHistoryModal({
     >
 
       <section
-        role="dialog"
-        aria-modal="true"
+        role={pageMode ? "region" : "dialog"}
+        aria-modal={pageMode ? undefined : true}
         aria-labelledby="attendance-history-title"
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        className={pageMode ? "flex w-full min-w-0 flex-col rounded-xl border border-line bg-surface" : "flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"}
       >
 
         {/* MODAL HEADER */}
 
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        {pageMode !== "leaves" && (
+<header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
 
           <div>
 
@@ -1432,11 +1442,11 @@ function AttendanceHistoryModal({
               id="attendance-history-title"
               className="font-display text-xl font-bold text-ink"
             >
-              Attendance History
+              {pageMode === "leaves" ? "Leave Management" : pageMode === "attendance" ? "Attendance" : "Attendance History"}
             </h2>
 
             <p className="mt-1 text-sm text-muted">
-              {userName} Â· Individual attendance records
+              {userName} · Individual attendance records
             </p>
 
           </div>
@@ -1457,7 +1467,7 @@ function AttendanceHistoryModal({
 
             </button>
 
-            <button
+            <button hidden={Boolean(pageMode)}
               ref={closeButtonRef}
               type="button"
               onClick={onClose}
@@ -1472,10 +1482,12 @@ function AttendanceHistoryModal({
           </div>
 
         </header>
+)}
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className={pageMode === "leaves" ? "grid w-full min-w-0 grid-cols-1 gap-5 p-5" : "grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"}>
 
           {/* ATTENDANCE CALENDAR */}
+{pageMode !== "leaves" && (
 
           <section
             aria-label="Attendance calendar"
@@ -1490,7 +1502,7 @@ function AttendanceHistoryModal({
                 aria-label="Previous month"
                 className="rounded-lg border border-line px-3 py-1.5 text-lg text-ink hover:bg-surface2"
               >
-                â€¹
+                ‹
               </button>
 
               <h3 className="font-display text-base font-bold text-ink">
@@ -1511,7 +1523,7 @@ function AttendanceHistoryModal({
                 aria-label="Next month"
                 className="rounded-lg border border-line px-3 py-1.5 text-lg text-ink hover:bg-surface2"
               >
-                â€º
+                ›
               </button>
 
             </div>
@@ -1755,7 +1767,7 @@ function AttendanceHistoryModal({
                                 }
                               )}
 
-                              {' Â· '}
+                              {' · '}
 
                               {holiday.name}
 
@@ -1818,7 +1830,7 @@ function AttendanceHistoryModal({
                     'Leave recorded'}
 
                   {selectedRecord.leaveStatus
-                    ? ` Â· ${selectedRecord.leaveStatus}`
+                    ? ` · ${selectedRecord.leaveStatus}`
                     : ''}
 
                 </p>
@@ -1908,7 +1920,7 @@ function AttendanceHistoryModal({
                                 interval.start
                               )}
 
-                              {' â€“ '}
+                              {'  to  '}
 
                               {interval.end
                                 ? formatTime(
@@ -1957,15 +1969,17 @@ function AttendanceHistoryModal({
 
           </section>
 
-          {/* LEAVE MANAGEMENT */}
+          )}
+{/* LEAVE MANAGEMENT */}
 
           <section
             aria-label="Attendance and leave records"
             className="min-w-0"
           >
 
-            <section
-              aria-label="Leave balance and approvals"
+            {pageMode !== "attendance" && (
+<section
+  aria-label="Leave balance and approvals"
               className="mb-4 rounded-xl border border-line bg-surface2/30 p-3"
             >
 
@@ -1975,9 +1989,20 @@ function AttendanceHistoryModal({
                   Leave Balance
                 </h3>
 
-                <span className="text-[10px] text-muted">
-                  {hasBackendSession() ? 'Synced with PostgreSQL' : 'Local approval workflow'}
-                </span>
+                {pageMode === "leaves" ? (
+    <button
+        type="button"
+        onClick={() => onExport(filteredRecords)}
+        className="inline-flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent hover:bg-accent/20"
+    >
+        <IconDownload className="h-4 w-4" />
+        Export CSV
+    </button>
+) : (
+    <span className="text-[10px] text-muted">
+        {hasBackendSession() ? 'Synced with PostgreSQL' : 'Local approval workflow'}
+    </span>
+)}
 
               </div>
 
@@ -2150,11 +2175,11 @@ function AttendanceHistoryModal({
 
                           {request.leaveType}
 
-                          {' Â· '}
+                          {' · '}
 
                           {request.startDate}
 
-                          {' â€“ '}
+                          {'  to  '}
 
                           {request.endDate}
 
@@ -2244,7 +2269,10 @@ function AttendanceHistoryModal({
 
             </section>
 
-            {/* ATTENDANCE LOG FILTERS */}
+            )}
+{/* ATTENDANCE LOG FILTERS */}
+{pageMode !== "leaves" && (
+<>
 
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
 
@@ -2391,7 +2419,7 @@ function AttendanceHistoryModal({
                         }`}>
 
                           {isLeave
-                            ? `${record.leaveType || 'Leave'}${record.leaveStatus ? ` Â· ${record.leaveStatus}` : ''}`
+                            ? `${record.leaveType || 'Leave'}${record.leaveStatus ? ` · ${record.leaveStatus}` : ''}`
                             : 'Attendance'}
 
                           {record.source ===
@@ -2406,7 +2434,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data text-muted">
 
                           {isLeave
-                            ? 'â€”'
+                            ? '—'
                             : formatTime(
                                 record.checkIn
                               )}
@@ -2416,7 +2444,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data text-muted">
 
                           {isLeave
-                            ? 'â€”'
+                            ? '—'
                             : formatTime(
                                 record.checkOut
                               )}
@@ -2427,7 +2455,7 @@ function AttendanceHistoryModal({
 
                           {isLeave ||
                           !breaks.length
-                            ? 'â€”'
+                            ? '—'
                             : breaks.map(
                                 interval =>
                                   formatTime(
@@ -2441,7 +2469,7 @@ function AttendanceHistoryModal({
 
                           {isLeave ||
                           !breaks.length
-                            ? 'â€”'
+                            ? '—'
                             : breaks.map(
                                 interval =>
                                   interval.end
@@ -2456,7 +2484,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data text-ink">
 
                           {isLeave
-                            ? 'â€”'
+                            ? '—'
                             : formatDuration(
                                 getBreakDurationMs(
                                   record,
@@ -2469,7 +2497,7 @@ function AttendanceHistoryModal({
                         <td className="whitespace-nowrap px-3 py-3 font-data font-semibold text-ink">
 
                           {isLeave
-                            ? 'â€”'
+                            ? '—'
                             : formatDuration(
                                 getNetWorkDurationMs(
                                   record,
@@ -2505,7 +2533,7 @@ function AttendanceHistoryModal({
                           ) : (
 
                             <span className="text-muted">
-                              â€”
+                              —
                             </span>
 
                           )}
@@ -2550,14 +2578,13 @@ function AttendanceHistoryModal({
 
             </p>
 
+          </>
+)}
           </section>
-
         </div>
-
       </section>
-
     </div>,
-    document.body
+    portalTarget || document.body
   );
 }
 
@@ -2565,11 +2592,73 @@ function AttendanceHistoryModal({
 // COMPACT ATTENDANCE TRACKER
 // ============================================================
 
-function AttendanceTrackerContent({
-  currentUser,
-  userKey,
-  showToast
-}) {
+function ITAttendancePage({ records, now, holidays, requests, loading, error, refresh, onExport }) {
+  const today = attendanceToday(now);
+  const [month, setMonth] = useState(() => new Date(`${today.slice(0,7)}-01T12:00:00`));
+  const [range, setRange] = useState(() => getMonthDateRange(month));
+  const [selected, setSelected] = useState(today);
+  const bounds = getMonthDateRange(month);
+  const byDate = new Map(records.map(r => [r.date,r]));
+  const holidayMap = new Map(holidays.map(h => [h.date,h.name]));
+  const classify = key => {
+    const r = byDate.get(key);
+    if (r?.checkIn) return 'Present';
+    if (holidayMap.has(key)) return 'Holiday';
+    const day = new Date(`${key}T12:00:00`).getDay();
+    if (day === 0 || day === 6) return 'Weekend';
+    if (requests.some(l => l.status === 'approved' && l.startDate <= key && l.endDate >= key)) return 'Leave';
+    if (key >= today) return 'Pending';
+    return r?.serverStatus?.toLowerCase() === 'absent' ? 'Absent' : 'Unrecorded';
+  };
+  const days = Array.from({length:new Date(month.getFullYear(),month.getMonth()+1,0).getDate()},(_,i)=>getDateKey(new Date(month.getFullYear(),month.getMonth(),i+1)));
+  const elapsed = days.filter(d=>d<=today && ![0,6].includes(new Date(`${d}T12:00:00`).getDay()) && !holidayMap.has(d));
+  const present = elapsed.filter(d=>classify(d)==='Present').length;
+  const leaveDays = elapsed.filter(d=>classify(d)==='Leave').length;
+  const absent = elapsed.filter(d=>classify(d)==='Absent').length;
+  const unrecorded = elapsed.filter(d=>classify(d)==='Unrecorded').length;
+  const percent = elapsed.length ? Math.round(100*present/elapsed.length) : null;
+  const row = byDate.get(today);
+  const duration = (r, kind) => {if(!r?.checkIn || (!r.checkOut && r.date!==today)) return "--"; const b=Math.max(getBreakDurationMs(r,now), (r.serverBreakMinutes||0)*60000);return formatDuration(kind==="break"?b:Math.max(0,getGrossDurationMs(r,now)-b));};
+  const status = r => !r?.checkIn ? (r?.serverStatus || 'Not checked in') : r.checkOut ? 'Completed' : r.date===today ? 'In progress' : 'Missing checkout';
+  const valid = range.start && range.end && range.start<=range.end;
+  const filtered = valid ? records.filter(r=>r.date>=range.start && r.date<=range.end) : [];
+  const shift = delta => {const m=new Date(month.getFullYear(),month.getMonth()+delta,1);setMonth(m);setRange(getMonthDateRange(m));setSelected(getMonthDateRange(m).start);};
+  const panel='rounded-xl border border-line bg-surface p-4';
+  const control='rounded-lg border border-line bg-surface2 px-3 py-2 text-sm text-ink';
+  const color = s => ({Present:'#10b981',Leave:'#eab308',Holiday:'#60a5fa',Absent:'#f87171',Weekend:'#94a3b8',Unrecorded:'#94a3b8',Pending:'#94a3b8'}[s]);
+  const metrics=[['Today',row?.checkIn ? status(row) : classify(today) === "Leave" ? "On leave" : status(row)],['Check In',formatTime(row?.checkIn)],['Working Hours',duration(row,'work')],['Break Duration',duration(row,'break')],['Check Out',formatTime(row?.checkOut)]];
+  const csv=()=>{const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const lines=[['Date','Check In','Check Out','Working Hours','Break','Status'],...filtered.map(r=>[r.date,formatTime(r.checkIn),formatTime(r.checkOut),duration(r,'work'),duration(r,'break'),status(r)])];const url=URL.createObjectURL(new Blob([lines.map(l=>l.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='attendance.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  return <div className="space-y-5 pb-6 text-ink">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Attendance</h1><p className="text-sm text-muted">Personal attendance, working hours and history</p></div><button className={control} onClick={refresh} disabled={loading}>Refresh</button></div>
+    {error && <div role="alert" className={panel}>{error}</div>}
+    {loading ? <div className={panel}>Loading attendance...</div> : !error && <>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">{metrics.map(([label,value])=><div key={label} className={panel}><p className="text-xs text-muted">{label}</p><p className="mt-2 text-lg font-bold tabular-nums">{value}</p>{label==='Today' && <p className="text-xs text-muted">{today}</p>}</div>)}</div>
+    <div className="grid gap-4 xl:grid-cols-2">
+      <section className={panel}><h2 className="font-bold">Attendance Calendar</h2><div className="my-3 flex items-center justify-between"><button className={control} onClick={()=>shift(-1)} aria-label="Previous month">‹</button><strong>{month.toLocaleDateString('en',{month:'long',year:'numeric'})}</strong><button className={control} onClick={()=>shift(1)} aria-label="Next month">›</button></div><div className="grid grid-cols-7 gap-1 text-center text-sm">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><span key={d} className="py-1 text-xs text-muted">{d}</span>)}{Array.from({length:month.getDay()},(_,i)=><span key={'blank'+i}/>)}{days.map(d=><button key={d} onClick={()=>setSelected(d)} title={`${d}: ${classify(d)}`} aria-pressed={selected===d} className={'rounded-lg py-2 '+(selected===d?'bg-accent/20 ring-1 ring-accent':'hover:bg-surface2')}><span>{Number(d.slice(-2))}</span><span className="mx-auto mt-1 block h-1.5 w-1.5 rounded-full" style={{background:color(classify(d))}}/></button>)}</div><div className="mt-3 flex flex-wrap gap-3 text-xs text-muted">{['Present','Leave','Holiday','Absent','Weekend','Unrecorded'].map(s=><span key={s}><span style={{color:color(s)}}>● </span>{s}</span>)}</div><div className="mt-3 border-t border-line pt-3 text-sm">{selected} · {classify(selected)}{byDate.get(selected)?.checkIn && <> · In {formatTime(byDate.get(selected).checkIn)} · Out {formatTime(byDate.get(selected).checkOut)}</>}</div></section>
+      <section className={panel}><h2 className="font-bold">Monthly Summary</h2><p className="text-xs text-muted">Elapsed scheduled weekdays, excluding listed holidays</p><div className="mt-5 flex flex-wrap items-center justify-around gap-5"><div className="grid h-36 w-36 place-items-center rounded-full" style={{background:`conic-gradient(#10b981 ${percent??0}%, #64748b44 0)`}}><div className="grid h-28 w-28 place-content-center rounded-full bg-surface text-center"><strong className="text-2xl">{percent===null?'--':percent+'%'}</strong><span className="text-xs text-muted">Attendance</span></div></div><div className="min-w-[180px] flex-1">{[['Present Days',present],['Approved Leave',leaveDays],['Absent (recorded)',absent],['Unrecorded Days',unrecorded],['Listed Holidays',days.filter(d=>holidayMap.has(d)).length],['Elapsed Working Days',elapsed.length]].map(([l,v])=><div key={l} className="flex justify-between gap-3 border-b border-line py-2 text-sm"><span>{l}</span><strong>{v}</strong></div>)}</div></div><p className="mt-3 text-xs text-muted">Assumes Monday–Friday schedule. Missing records are not marked absent.</p></section>
+    </div>
+    <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold">Attendance History</h2><div className="flex flex-wrap items-end gap-2"><label className="text-xs text-muted">From<input type="date" className={'block '+control} value={range.start} onChange={e=>setRange({...range,start:e.target.value})}/></label><label className="text-xs text-muted">To<input type="date" className={'block '+control} value={range.end} onChange={e=>setRange({...range,end:e.target.value})}/></label><button className={control} onClick={()=>setRange(bounds)}>Reset</button><button className={control+' text-accent'} disabled={!filtered.length} onClick={csv}>Export CSV</button></div></div>{!valid && <p role="alert">Select a valid date range.</p>}<div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-surface2 text-muted"><tr>{['Date','Check In','Check Out','Working Hours','Break','Status'].map(h=><th key={h} className="whitespace-nowrap p-3">{h}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.date} className="border-b border-line">{[r.date,formatTime(r.checkIn),formatTime(r.checkOut),duration(r,'work'),duration(r,'break'),status(r)].map((v,i)=><td key={i} className="whitespace-nowrap p-3">{v}</td>)}</tr>)}</tbody></table>{!filtered.length && <p className="p-5 text-center text-muted">No attendance records for this period.</p>}</div></section>
+    </>}
+  </div>;
+}
+
+function AttendanceTrackerContent({ currentUser, userKey, showToast }) {
+  const location = useLocation();
+  const path = location.pathname.replace(/\/$/, '');
+
+  const pageMode = path === '/it-admin/attendance'
+    ? 'attendance'
+    : path === '/it-admin/leaves'
+      ? 'leaves'
+      : null;
+
+  const [pageHost, setPageHost] = useState(null);
+
+  useEffect(() => {
+    setPageHost(pageMode
+      ? document.getElementById(`it-admin-${pageMode}-page`)
+      : null);
+  }, [pageMode]);
   const storageKey =
     `it_admin_attendance_${encodeURIComponent(userKey)}`;
 
@@ -2609,8 +2698,13 @@ function AttendanceTrackerContent({
     showToast
   );
 
-  const records =
-    attendance.value;
+  const [serverRecords, setServerRecords] = useState([]);
+  const [serverHolidays, setServerHolidays] = useState([]);
+  const [serverRequests, setServerRequests] = useState([]);
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [attendanceError, setAttendanceError] = useState('');
+  const requestVersion = useRef(0);
+  const records = serverRecords;
 
   const currentLeaveState =
     leave.value;
@@ -2645,9 +2739,7 @@ function AttendanceTrackerContent({
   // LIVE ATTENDANCE STATE
   // ==========================================================
 
-  const todayKey = getDateKey(
-    new Date(now)
-  );
+  const todayKey = attendanceToday(now);
 
   const activeRecord =
     getActiveRecord(records);
@@ -2670,9 +2762,7 @@ function AttendanceTrackerContent({
     todayRecord.checkOut
   );
 
-  const isOnLeave =
-    !activeRecord &&
-    todayRecord.type === 'leave';
+  const isOnLeave = !activeRecord && !todayRecord.checkIn && serverRequests.some(r=>r.status==='approved' && r.startDate<=todayKey && r.endDate>=todayKey);
 
   const currentBreaks =
     getBreakIntervals(
@@ -2690,11 +2780,7 @@ function AttendanceTrackerContent({
     !currentBreak.end
   );
 
-  const totalBreakMs =
-    getBreakDurationMs(
-      currentRecord,
-      now
-    );
+  const totalBreakMs = Math.max(getBreakDurationMs(currentRecord, now), (currentRecord.serverBreakMinutes || 0) * 60000);
 
   const activeBreakMs =
     isOnBreak
@@ -2706,11 +2792,7 @@ function AttendanceTrackerContent({
         )
       : 0;
 
-  const netWorkMs =
-    getNetWorkDurationMs(
-      currentRecord,
-      now
-    );
+  const netWorkMs = Math.max(0, getGrossDurationMs(currentRecord, now) - totalBreakMs);
 
   const grossWorkMs =
     getGrossDurationMs(
@@ -2812,66 +2894,26 @@ function AttendanceTrackerContent({
   // SYNC IT ADMIN ATTENDANCE FROM POSTGRESQL
   // ==========================================================
 
-  useEffect(() => {
-    if (!hasBackendSession() || !attendance.ready) return;
-
-    let cancelled = false;
-    apiClient
-      .get('/v1/attendance')
-      .then(res => {
-        if (cancelled) return;
-        const rows = Array.isArray(res?.data) ? res.data : [];
-        if (!rows.length) return;
-
-        attendance.update(latest => {
-          let next = latest;
-          rows.forEach(r => {
-            const workDate = r.workDate;
-            if (!workDate) return;
-            const checkInIso = toIsoTimestamp(workDate, r.checkIn);
-            const checkOutIso = toIsoTimestamp(workDate, r.checkOut);
-            if (!checkInIso) return;
-            const existing = getTodayRecord(next, workDate);
-            const serverBreaks = Array.isArray(r.breaks)
-              ? r.breaks.map(b => ({
-                  start: toIsoTimestamp(workDate, b.startIso || b.start) || b.startIso || b.start,
-                  end: b.end ? (toIsoTimestamp(workDate, b.endIso || b.end) || b.endIso || b.end) : null
-                }))
-              : [];
-            const resolvedBreaks =
-              serverBreaks.length > 0 ? serverBreaks : existing.breaks || [];
-            const resolvedInLoc = normalizeGpsLocation(
-              r.checkInLocation || r.location?.checkInLocation || r.location,
-              { workMode: r.workMode || 'Office' }
-            );
-            const resolvedOutLoc = normalizeGpsLocation(
-              r.checkOutLocation || r.location?.checkOutLocation,
-              { workMode: r.workMode || 'Office' }
-            );
-            next = replaceRecord(next, {
-              ...existing,
-              date: workDate,
-              type: 'attendance',
-              source: 'backend-db',
-              checkIn: existing.source === 'local-check-in' && existing.checkIn ? existing.checkIn : checkInIso,
-              checkOut: existing.checkOut || checkOutIso,
-              checkInLocation: existing.checkInLocation || resolvedInLoc || null,
-              checkOutLocation: existing.checkOutLocation || resolvedOutLoc || null,
-              breaks: resolvedBreaks,
-              breakStart: resolvedBreaks[0]?.start || null,
-              breakEnd: resolvedBreaks[resolvedBreaks.length - 1]?.end || null,
-              leaveType: null
-            });
-          });
-          return next;
-        });
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userKey, attendance.ready]);
+  const refreshAttendance = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setAttendanceLoading(true); setAttendanceError('');
+    try {
+      const id = currentUser?.employeeId || currentUser?.id;
+      if (!id || !hasBackendSession()) throw new Error('Authenticated employee session required.');
+      const query = `employeeId=${encodeURIComponent(id)}`;
+      const [a,l,h] = await Promise.all([apiClient.get(`/v1/attendance?${query}`),apiClient.get(`/v1/leaves?${query}`),apiClient.get('/v1/holidays')]);
+      if (![a,l,h].every(x=>Array.isArray(x?.data))) throw new Error('Unexpected API response.');
+      const own = r => String(r.employeeId).toLowerCase()===String(id).toLowerCase();
+      const stamp = (date,t) => {const iso=toIsoTimestamp(date,t); if(!iso) return null; if(String(t).includes("T")) return iso; const local=new Date(iso);return `${date}T${formatLocalHMS(local)}+05:30`;};
+      const rows = a.data.filter(own).map(r=>({date:r.workDate,type:'attendance',source:'backend-db',serverStatus:r.status,serverBreakMinutes:Number(r.breakMinutes)||0,checkIn:stamp(r.workDate,r.checkIn),checkOut:stamp(r.workDate,r.checkOut),breaks:(r.breaks||[]).map(b=>({start:stamp(r.workDate,b.startIso||b.start),end:stamp(r.workDate,b.endIso||b.end)})),checkInLocation:r.checkInLocation,checkOutLocation:r.checkOutLocation}));
+      if(version!==requestVersion.current) return;
+      setServerRecords(sortRecords(rows));
+      setServerHolidays(h.data.map(r=>({date:r.holidayDate||r.date,name:r.title||r.name})));
+      setServerRequests(l.data.filter(own).map(r=>({startDate:r.startDate,endDate:r.endDate,status:String(r.status).toLowerCase()})));
+    } catch(e) {if(version===requestVersion.current){setAttendanceError(e.message||'Attendance sync failed.');setServerRecords([]);}}
+    finally {if(version===requestVersion.current)setAttendanceLoading(false);}
+  },[currentUser?.employeeId,currentUser?.id]);
+  useEffect(()=>{refreshAttendance();const unsubscribe=subscribeLiveSync(['attendance','leaves','holidays'],refreshAttendance);return ()=>{requestVersion.current++;unsubscribe?.();};},[refreshAttendance]);
 
   // ==========================================================
   // SYNC IT ADMIN LEAVES, BALANCES & HOLIDAYS FROM POSTGRESQL
@@ -2951,380 +2993,28 @@ function AttendanceTrackerContent({
   // CHECK IN WITH LOCATION
   // ==========================================================
 
-  const registerCheckIn = async () => {
-    if (
-      !attendance.ready ||
-      locationRequestRef.current
-    ) {
-      return;
-    }
-
-    const latestRecords =
-      attendance.valueRef.current;
-
-    const currentDateKey =
-      getDateKey(new Date());
-
-    const existingRecord =
-      getTodayRecord(
-        latestRecords,
-        currentDateKey
-      );
-
-    if (getActiveRecord(latestRecords)) {
-      toast(
-        'You are already checked in.'
-      );
-
-      return;
-    }
-
-    if (existingRecord.checkOut) {
-      toast(
-        'Attendance has already been completed for today.'
-      );
-
-      return;
-    }
-
-    if (existingRecord.type === 'leave') {
-      toast(
-        'You have an existing leave record for today.'
-      );
-
-      return;
-    }
-
-    locationRequestRef.current = true;
-
-    setIsLocating(true);
-
-    setLocationError('');
-
+  const punchBusy = useRef(false);
+  const performPunch = async (action) => {
+    if (punchBusy.current || attendanceLoading || attendanceError) return;
+    if (!hasBackendSession()) {toast('Please sign in again.');return;}
+    if(action==='punch-out' && !window.confirm('Complete today’s attendance session?')) return;
+    punchBusy.current=true;setIsLocating(true);
     try {
-      const location =
-        await requestCurrentLocation();
-
-      if (!mountedRef.current) {
-        return;
+      const payload={workDate:todayKey};
+      if(action==='punch-in'||action==='punch-out') {
+        let location=null;
+        try {location=await requestCurrentLocation();} catch(e){if(action==='punch-in')throw e;}
+        if(location){payload.location=location;payload[action==='punch-in'?'checkInLocation':'checkOutLocation']=location;}
       }
-
-      const timestamp =
-        new Date().toISOString();
-
-      const dateKey =
-        getDateKey(
-          new Date(timestamp)
-        );
-
-      if (hasBackendSession()) {
-        await apiClient.post('/hrms/attendance', {
-          workDate: dateKey,
-          checkIn: formatLocalHMS(new Date(timestamp)),
-          checkOut: null,
-          workMode: 'office',
-          status: 'Present',
-          notes: location?.address || 'IT Admin Portal Check-In',
-          location,
-          checkInLocation: location,
-        });
-      }
-
-      let blockedReason = '';
-
-      const saved = attendance.update(
-        latest => {
-          if (getActiveRecord(latest)) {
-            blockedReason =
-              'You are already checked in.';
-
-            return latest;
-          }
-
-          const record =
-            getTodayRecord(
-              latest,
-              dateKey
-            );
-
-          if (
-            record.checkIn ||
-            record.checkOut ||
-            record.type === 'leave'
-          ) {
-            blockedReason =
-              'An attendance or leave record already exists for today.';
-
-            return latest;
-          }
-
-          return replaceRecord(
-            latest,
-            {
-              ...record,
-
-              type: 'attendance',
-
-              source: 'local-check-in',
-
-              checkIn: timestamp,
-
-              checkOut: null,
-
-              checkInLocation: location,
-
-              breaks: [],
-
-              breakStart: null,
-
-              breakEnd: null,
-
-              leaveType: null
-            }
-          );
-        }
-      );
-
-      if (!saved) {
-        if (blockedReason) {
-          toast(blockedReason);
-        }
-
-        return;
-      }
-
-      setNow(Date.now());
-
-      toast(
-        'Checked in successfully. Location captured and working timer started.'
-      );
-    } catch (error) {
-      if (!mountedRef.current) {
-        return;
-      }
-
-      setLocationError(error.message);
-
-      toast(error.message);
-    } finally {
-      locationRequestRef.current = false;
-
-      if (mountedRef.current) {
-        setIsLocating(false);
-      }
-    }
+      await apiClient.post(`/v1/attendance/${action}`,payload);
+      await refreshAttendance();
+      toast('Attendance action saved.');
+    } catch(e){toast(e.message||'Attendance action failed.');}
+    finally{punchBusy.current=false;setIsLocating(false);}
   };
-
-  // ==========================================================
-  // START BREAK / END BREAK
-  // ==========================================================
-
-  const toggleBreak = () => {
-    if (!attendance.ready) return;
-
-    const timestamp =
-      new Date().toISOString();
-
-    let action = '';
-
-    const saved = attendance.update(
-      latest => {
-        const record =
-          getActiveRecord(latest);
-
-        if (!record) {
-          return latest;
-        }
-
-        const breaks =
-          getBreakIntervals(
-            record
-          );
-
-        const lastBreak =
-          breaks[breaks.length - 1];
-
-        const onBreak = Boolean(
-          lastBreak?.start &&
-          !lastBreak.end
-        );
-
-        const updatedBreaks = onBreak
-          ? breaks.map(
-              (interval, index) =>
-                index === breaks.length - 1
-                  ? {
-                      ...interval,
-                      end: timestamp
-                    }
-                  : interval
-            )
-          : [
-              ...breaks,
-              {
-                start: timestamp,
-                end: null
-              }
-            ];
-
-        action = onBreak
-          ? 'ended'
-          : 'started';
-
-        return replaceRecord(
-          latest,
-          {
-            ...record,
-
-            breaks: updatedBreaks,
-
-            breakStart:
-              updatedBreaks[0]?.start ||
-              null,
-
-            breakEnd:
-              updatedBreaks[
-                updatedBreaks.length - 1
-              ]?.end || null
-          }
-        );
-      }
-    );
-
-    if (saved) {
-      setNow(Date.now());
-      if (hasBackendSession()) {
-        const currentDateKey = getDateKey(new Date());
-        apiClient
-          .post(
-            action === 'ended' ? '/v1/attendance/break-end' : '/v1/attendance/break-start',
-            action === 'ended'
-              ? { workDate: currentDateKey, end: timestamp }
-              : { workDate: currentDateKey, type: 'Break', start: timestamp }
-          )
-          .catch(() => {});
-      }
-
-      toast(
-        action === 'ended'
-          ? 'Break ended. Working timer resumed.'
-          : 'Break started. Working timer paused.'
-      );
-    }
-  };
-
-  // ==========================================================
-  // CHECK OUT
-  // ==========================================================
-
-  const registerCheckOut = async () => {
-    if (!attendance.ready) return;
-
-    const confirmed = window.confirm(
-      'Are you sure you want to check out? Your current attendance session will be completed.'
-    );
-
-    if (!confirmed) return;
-
-    const timestamp =
-      new Date().toISOString();
-
-    const activeSnapshot =
-      getActiveRecord(attendance.valueRef.current);
-
-    if (!activeSnapshot) return;
-
-    let checkOutLocation = null;
-    try {
-      checkOutLocation = await requestCurrentLocation();
-    } catch {
-      checkOutLocation = null;
-    }
-
-    if (hasBackendSession()) {
-      try {
-        await apiClient.post('/hrms/attendance', {
-          workDate: activeSnapshot.date,
-          checkIn: activeSnapshot.checkIn
-            ? formatLocalHMS(new Date(activeSnapshot.checkIn))
-            : null,
-          checkOut: formatLocalHMS(new Date(timestamp)),
-          workMode: 'office',
-          status: 'Present',
-          notes: checkOutLocation?.address || 'IT Admin Portal Check-Out',
-          location: checkOutLocation || undefined,
-          checkOutLocation: checkOutLocation || undefined,
-        });
-      } catch (err) {
-        toast(err.message || 'Failed to save check-out to database.');
-        return;
-      }
-    }
-
-    let completedRecord = null;
-
-    const saved = attendance.update(
-      latest => {
-        const record =
-          getActiveRecord(latest);
-
-        if (!record) {
-          return latest;
-        }
-
-        const breaks =
-          getBreakIntervals(record).map(
-            interval => ({
-              ...interval,
-
-              end:
-                interval.end ||
-                timestamp
-            })
-          );
-
-        completedRecord =
-          normalizeRecord({
-            ...record,
-
-            checkOut: timestamp,
-
-            checkOutLocation: checkOutLocation || record.checkOutLocation || null,
-
-            breaks,
-
-            breakStart:
-              breaks[0]?.start || null,
-
-            breakEnd:
-              breaks[
-                breaks.length - 1
-              ]?.end || null
-          });
-
-        return replaceRecord(
-          latest,
-          completedRecord
-        );
-      }
-    );
-
-    if (saved && completedRecord) {
-      setNow(Date.now());
-
-      const finalWorkDuration =
-        formatDuration(
-          getNetWorkDurationMs(
-            completedRecord,
-            Date.now()
-          )
-        );
-
-      toast(
-        `Checked out successfully. Net working time: ${finalWorkDuration}`
-      );
-    }
-  };
+  const registerCheckIn = () => performPunch('punch-in');
+  const registerCheckOut = () => performPunch('punch-out');
+  const toggleBreak = () => performPunch(isOnBreak?'break-end':'break-start');
 
   // ==========================================================
   // LEAVE REQUEST CREATION
@@ -4109,7 +3799,7 @@ function AttendanceTrackerContent({
             onClick={registerCheckIn}
             disabled={
               isLocating ||
-              !attendance.ready
+              attendanceLoading || Boolean(attendanceError)
             }
             title="Check in using your current device location"
             className={`${TOOLBAR_BUTTON} border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15`}
@@ -4144,7 +3834,7 @@ function AttendanceTrackerContent({
             type="button"
             data-touch="compact"
             onClick={toggleBreak}
-            disabled={!attendance.ready}
+            disabled={attendanceLoading || Boolean(attendanceError) || isLocating}
             title={
               isOnBreak
                 ? 'End break and resume working timer'
@@ -4182,7 +3872,7 @@ function AttendanceTrackerContent({
             type="button"
             data-touch="compact"
             onClick={registerCheckOut}
-            disabled={!attendance.ready}
+            disabled={attendanceLoading || Boolean(attendanceError) || isLocating}
             title="Complete the current attendance session"
             className={`${TOOLBAR_BUTTON} border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15`}
           >
@@ -4288,9 +3978,16 @@ function AttendanceTrackerContent({
 
       {/* ATTENDANCE HISTORY POPUP */}
 
-      {isHistoryOpen && (
+      {pageMode === 'attendance' && pageHost?.id === 'it-admin-attendance-page' && createPortal(
+        <ITAttendancePage records={records} now={now} holidays={serverHolidays} requests={serverRequests} loading={attendanceLoading} error={attendanceError} refresh={refreshAttendance} />,
+        pageHost
+      )}
+      {(isHistoryOpen || (pageMode === 'leaves' && pageHost?.id === 'it-admin-leaves-page')) && (
 
         <AttendanceHistoryModal
+          key={isHistoryOpen ? 'popup' : pageMode}
+          pageMode={isHistoryOpen ? null : pageMode}
+          portalTarget={isHistoryOpen ? null : pageHost}
           userName={
             currentUser.name ||
             'IT Administrator'

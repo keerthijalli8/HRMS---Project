@@ -1656,22 +1656,7 @@ export function HelpSupportPage() {
 
       </Card>
 
-      {/* SECURITY INFORMATION */}
-
-      <div className="flex items-start gap-2.5 px-4 py-3 rounded-[var(--radius)] border border-line bg-[var(--surface)]">
-
-        <IconShield className="w-4 h-4 text-muted shrink-0 mt-0.5" />
-
-        <p className="text-[11.5px] text-muted leading-relaxed">
-
-          Never include passwords, authentication codes,
-          recovery keys or confidential credentials in
-          support requests. Support tickets use the
-          existing local Helpdesk workflow.
-
-        </p>
-
-      </div>
+      
 
     </div>
   );

@@ -1,3 +1,24 @@
+import { useTheme as useProfileTheme } from '../../../../context/ThemeContext.jsx';
+
+function ITAdminProfileThemeButton() {
+  const { theme, toggleTheme } = useProfileTheme();
+  const isDark = theme === 'dark';
+
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      className="inline-flex shrink-0 items-center justify-center gap-2 min-w-[92px] rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-accent hover:bg-surface2 transition-colors cursor-pointer"
+    >
+      <span aria-hidden="true">
+        {isDark ? '\u{1F319}' : '\u2600\uFE0F'}
+      </span>
+      <span>{isDark ? 'Dark' : 'Light'}</span>
+    </button>
+  );
+}
+
 
 import React, {
   useState,
@@ -1570,6 +1591,21 @@ function ProfileDetailsModal({
 
         </div>
 
+      </section>
+
+      {/* PERSONAL THEME */}
+      <section className="rounded-xl border border-line bg-surface2/30 p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h4 className="text-sm font-bold text-ink">
+              Theme
+            </h4>
+            <p className="mt-1 text-xs text-muted">
+              Customize your dashboard appearance.
+            </p>
+          </div>
+          <ITAdminProfileThemeButton />
+        </div>
       </section>
 
       {/* HEADER APPEARANCE */}
