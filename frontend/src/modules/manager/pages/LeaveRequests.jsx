@@ -473,24 +473,6 @@ export default function LeaveRequests({
       {/* ============================================================== */}
       {activeView === 'team' && (
         <div className="flex flex-col gap-[var(--gap)] w-full">
-          {/* Quick Notice Banner */}
-          <div className="p-3 rounded-xl bg-surface2/50 border border-line/60 flex items-center justify-between flex-wrap gap-2 text-[12px]">
-            <div className="flex items-center gap-2 text-muted">
-              <ShieldCheck size={16} className="text-accent shrink-0" />
-              <span>
-                You are reviewing leave requests for your team of <strong>{employees.length} members</strong>.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveView('manager')}
-              className="text-accent hover:underline font-semibold text-[11.5px] flex items-center gap-1 cursor-pointer"
-            >
-              <span>Need time off yourself? View Manager Leave Portal</span>
-              <span>→</span>
-            </button>
-          </div>
-
           <Card
             dataW="leaveq"
             title="Leave requests queue"

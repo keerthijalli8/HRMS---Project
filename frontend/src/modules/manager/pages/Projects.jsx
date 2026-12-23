@@ -32,6 +32,153 @@ export default function Projects({ onTriggerToast }) {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'on-track' | 'at-risk' | 'behind'
   const [selectedProject, setSelectedProject] = useState(null);
 
+  const [taskProject, setTaskProject] = useState(null);
+  const [taskEmployees, setTaskEmployees] = useState([]);
+  const [taskCategory, setTaskCategory] = useState('all');
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskError, setTaskError] = useState('');
+  const [taskForm, setTaskForm] = useState({
+    title: '',
+    description: '',
+    assigneeId: '',
+    priority: 'High',
+    dueDate: '',
+  });
+
+  const eligibleTaskEmployees = taskEmployees.filter(employee => {
+    const role = String(employee.role || '').toUpperCase();
+
+    if (taskCategory === 'lead') {
+      return role === 'TEAM_LEAD';
+    }
+
+    if (taskCategory === 'employee') {
+      return role === 'EMPLOYEE';
+    }
+
+    if (taskCategory === 'new') {
+      const joined = Date.parse(employee.joining_date || '');
+      const age = Date.now() - joined;
+      return Number.isFinite(joined) &&
+        age >= 0 &&
+        age <= 30 * 86400000;
+    }
+
+    return true;
+  });
+
+  const openProjectTask = (project) => {
+    setTaskProject(project);
+    setTaskCategory('all');
+    setTaskEmployees([]);
+    setTaskError('');
+    setTaskForm({
+      title: '',
+      description: '',
+      assigneeId: '',
+      priority: 'High',
+      dueDate: '',
+    });
+  };
+
+  useEffect(() => {
+    if (!taskProject) return;
+
+    let active = true;
+
+    if (!hasBackendSession()) {
+      setTaskError('Please sign in with your manager account.');
+      return;
+    }
+
+    setTaskLoading(true);
+
+    apiClient.get('/v1/employees?taskAssignees=true')
+      .then(response => {
+        if (!active) return;
+
+        if (!Array.isArray(response?.data)) {
+          throw new Error('Invalid employee directory response.');
+        }
+
+        setTaskEmployees(response.data);
+      })
+      .catch(error => {
+        if (active) {
+          setTaskError(error?.message || 'Unable to load employees.');
+        }
+      })
+      .finally(() => {
+        if (active) setTaskLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [taskProject]);
+
+  const handleProjectTaskSubmit = async (event) => {
+    event.preventDefault();
+    if (taskSaving) return;
+    setTaskError('');
+
+    if (!taskProject?.id || !taskForm.title.trim()) {
+      setTaskError('Enter a valid task title.');
+      return;
+    }
+
+    if (!hasBackendSession()) {
+      setTaskError('An authenticated session is required.');
+      return;
+    }
+
+    const assignee = eligibleTaskEmployees.find(
+      employee => employee.id === taskForm.assigneeId
+    );
+
+    if (!assignee) {
+      setTaskError('Select an eligible employee.');
+      return;
+    }
+
+    if (!taskForm.dueDate) {
+      setTaskError('Select a due date.');
+      return;
+    }
+
+    setTaskSaving(true);
+
+    try {
+      const response = await apiClient.post('/v1/tasks', {
+        title: taskForm.title.trim(),
+        description: taskForm.description.trim(),
+        assigneeId: assignee.id,
+        priority: taskForm.priority,
+        status: 'To do',
+        dueDate: taskForm.dueDate,
+        checklist: [],
+        meta: {
+          projectId: taskProject.id,
+          projectCode: taskProject.code,
+          projectTitle: taskProject.title,
+        },
+      });
+
+      if (!response?.data?.id) {
+        throw new Error('Task creation was not confirmed.');
+      }
+
+      setTaskProject(null);
+      onTriggerToast?.(`Task assigned to ${assignee.name}`);
+    } catch (error) {
+      setTaskError(error?.message || 'Unable to assign task.');
+    } finally {
+      setTaskSaving(false);
+    }
+  };
+
+
   // Report Blocker Drawer State
   const [blockerTargetProject, setBlockerTargetProject] = useState(null);
   const [blockerForm, setBlockerForm] = useState({
@@ -442,6 +589,15 @@ export default function Projects({ onTriggerToast }) {
                   <div className="flex items-center gap-2 shrink-0 self-end md:self-start">
                     <button
                       type="button"
+                      onClick={() => openProjectTask(project)}
+                      className="px-3 py-1.5 rounded-lg bg-accent text-on-accent text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:brightness-110"
+                    >
+                      <Plus size={13} />
+                      Assign Task
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setBlockerTargetProject(project)}
                       className="px-2.5 py-1 rounded-lg bg-surface2 border border-line hover:border-warn text-muted hover:text-warn text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                     >
@@ -568,7 +724,138 @@ export default function Projects({ onTriggerToast }) {
         </div>
       </Card>
 
-      {/* 4. Report Blocker Drawer */}
+      
+      <Drawer
+        isOpen={Boolean(taskProject)}
+        onClose={() => {
+          if (!taskSaving) setTaskProject(null);
+        }}
+        title="Assign Project Task"
+        subtitle={taskProject?.title || ''}
+        width="460px"
+      >
+        <form
+          onSubmit={handleProjectTaskSubmit}
+          className="flex flex-col gap-4 text-xs"
+        >
+          <FormField label="Task Title" id="pt-title" required>
+            <input
+              id="pt-title"
+              required
+              value={taskForm.title}
+              onChange={e => setTaskForm(prev => ({
+                ...prev, title: e.target.value
+              }))}
+              placeholder="Enter task title"
+              className="w-full rounded-lg border border-line bg-surface2 px-3 py-2.5 text-ink outline-none focus:border-accent"
+            />
+          </FormField>
+
+          <FormField label="Employee Category" id="pt-category">
+            <select
+              id="pt-category"
+              value={taskCategory}
+              onChange={e => {
+                setTaskCategory(e.target.value);
+                setTaskForm(prev => ({
+                  ...prev, assigneeId: ''
+                }));
+              }}
+              className="w-full rounded-lg border border-line bg-surface2 px-3 py-2.5 text-ink"
+            >
+              <option value="all">All Eligible Employees</option>
+              <option value="lead">Team Leads</option>
+              <option value="employee">Employees</option>
+              <option value="new">New Joiners (Last 30 Days)</option>
+            </select>
+          </FormField>
+
+          <FormField label="Assign To" id="pt-assignee" required>
+            <SearchEmployeeSelect
+              employees={eligibleTaskEmployees}
+              value={taskForm.assigneeId}
+              loading={taskLoading}
+              disabled={taskLoading || taskSaving}
+              clearable
+              placeholder="Search employee name or ID"
+              emptyMessage="No eligible employees in this category."
+              onChange={assigneeId => setTaskForm(prev => ({
+                ...prev, assigneeId
+              }))}
+            />
+          </FormField>
+
+          <FormField label="Description" id="pt-description">
+            <textarea
+              id="pt-description"
+              rows={4}
+              value={taskForm.description}
+              onChange={e => setTaskForm(prev => ({
+                ...prev, description: e.target.value
+              }))}
+              placeholder="Enter task requirements"
+              className="w-full rounded-lg border border-line bg-surface2 px-3 py-2.5 text-ink outline-none focus:border-accent resize-y"
+            />
+          </FormField>
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Priority" id="pt-priority">
+              <select
+                id="pt-priority"
+                value={taskForm.priority}
+                onChange={e => setTaskForm(prev => ({
+                  ...prev, priority: e.target.value
+                }))}
+                className="w-full rounded-lg border border-line bg-surface2 px-3 py-2.5 text-ink"
+              >
+                <option>High</option>
+                <option>Medium</option>
+                <option>Low</option>
+              </select>
+            </FormField>
+
+            <FormField label="Due Date" id="pt-due" required>
+              <input
+                id="pt-due"
+                type="date"
+                required
+                value={taskForm.dueDate}
+                onChange={e => setTaskForm(prev => ({
+                  ...prev, dueDate: e.target.value
+                }))}
+                className="w-full rounded-lg border border-line bg-surface2 px-3 py-2.5 text-ink"
+              />
+            </FormField>
+          </div>
+
+          {taskError && (
+            <p role="alert" className="text-bad text-xs">
+              {taskError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-line">
+            <button
+              type="button"
+              disabled={taskSaving}
+              onClick={() => setTaskProject(null)}
+              className="px-4 py-2 rounded-lg border border-line text-muted"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={taskSaving || taskLoading || !taskForm.assigneeId}
+              className="px-4 py-2 rounded-lg bg-accent text-on-accent font-semibold disabled:opacity-50"
+            >
+              {taskSaving ? 'Assigning...' : 'Assign Task'}
+            </button>
+          </div>
+        </form>
+      </Drawer>
+
+{/* 4. Report Blocker Drawer */}
       <Drawer
         isOpen={Boolean(blockerTargetProject)}
         onClose={() => setBlockerTargetProject(null)}

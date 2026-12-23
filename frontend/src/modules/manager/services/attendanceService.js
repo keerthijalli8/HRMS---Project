@@ -460,7 +460,7 @@ export const attendanceService = {
   },
 
   // 7. Get Month Records
-  async getMonth(year = new Date().getFullYear(), month = new Date().getMonth() + 1) {
+  async getMonth(year = new Date().getFullYear(), month = new Date().getMonth() + 1, options = {}) {
     const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
     if (hasBackendSession()) {
       try {
@@ -482,6 +482,7 @@ export const attendanceService = {
         return mapped;
       } catch (err) {
         console.warn('Failed to fetch manager month attendance from backend:', err);
+        if (options.strict) throw new Error('Unable to load attendance from the server. Please try again.');
       }
     }
     await delay();

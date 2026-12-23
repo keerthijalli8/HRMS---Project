@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import { attendanceService } from '../../services/attendanceService.js';
+import React, { useState, useMemo, useEffect } from 'react';
 import TodayPanel from './TodayPanel.jsx';
 import BreakTracker from './BreakTracker.jsx';
 import MonthSummary from './MonthSummary.jsx';
@@ -38,7 +39,7 @@ const FILTER_PILLS = [
 export default function MyAttendanceView({ onTriggerToast }) {
   const {
     today,
-    history,
+    history: currentMonthHistory,
     regularisations,
     startBreak,
     endBreak,
@@ -52,6 +53,66 @@ export default function MyAttendanceView({ onTriggerToast }) {
   const [viewMode, setViewMode] = useState('calendar'); // 'calendar' | 'table'
   const [activeFilter, setActiveFilter] = useState('All');
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(null);
+
+  const [selectedMonthRecords, setSelectedMonthRecords] = useState([]);
+  const [monthLoading, setMonthLoading] = useState(true);
+  const [monthError, setMonthError] = useState('');
+  const [loadedMonthKey, setLoadedMonthKey] = useState('');
+
+  const now = new Date();
+
+  const selectedMonthKey =
+    `${selectedMonth.year}-${String(selectedMonth.month).padStart(2, '0')}`;
+
+  const currentMonthKey =
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+  const isCurrentMonth = selectedMonthKey === currentMonthKey;
+
+  const history = isCurrentMonth
+    ? currentMonthHistory
+    : loadedMonthKey === selectedMonthKey
+      ? selectedMonthRecords
+      : [];
+
+  useEffect(() => {
+    let active = true;
+
+    setSelectedCalendarDay(null);
+    setMonthError('');
+
+    if (isCurrentMonth) {
+      setMonthLoading(false);
+      return;
+    }
+
+    setMonthLoading(true);
+
+    attendanceService.getMonth(
+      selectedMonth.year,
+      selectedMonth.month,
+      { strict: true }
+    )
+      .then(records => {
+        if (!active) return;
+        setSelectedMonthRecords(records);
+        setLoadedMonthKey(selectedMonthKey);
+      })
+      .catch(error => {
+        if (!active) return;
+        setSelectedMonthRecords([]);
+        setLoadedMonthKey('');
+        setMonthError(error?.message || 'Unable to load attendance records.');
+      })
+      .finally(() => {
+        if (active) setMonthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedMonthKey, isCurrentMonth]);
+
 
   // Drawers
   const [regDrawerTarget, setRegDrawerTarget] = useState(null);
@@ -103,6 +164,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
   }, [history, activeFilter, attendanceRules, selectedMonth]);
 
   const exportAttendanceCSV = () => {
+    if (monthLoading || monthError) return;
     if (!filteredRecords.length) {
       onTriggerToast?.('No attendance records available to export.');
       return;
@@ -158,7 +220,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 w-full min-w-0">
+    <div className="flex flex-col gap-4 w-full min-w-0">
       {/* 5.1 TODAY PANEL (spans 2) */}
       <TodayPanel
         onTriggerCheckOut={requestCheckOut}
@@ -174,17 +236,16 @@ export default function MyAttendanceView({ onTriggerToast }) {
         onOpenRegularise={(dateStr, dateKey) => setRegDrawerTarget({ dateStr, dateKey })}
       />
 
-      {/* 5.2 BREAK TRACKER (spans 1 at >=1100px) */}
-      <BreakTracker onTriggerToast={onTriggerToast} />
+      
 
       {/* 5.3 MONTH SUMMARY (spans 1 at >=1100px) */}
-      <MonthSummary />
+      <MonthSummary records={history} monthLabel={selectedMonth.label} loading={monthLoading} error={monthError} />
 
       {/* 5.4 MONTHLY ATTENDANCE HISTORY (spans 2) */}
       <Card
         id="myhistory"
         title="Monthly Attendance History"
-        subtitle="Daily punch logs, shift compliance and working hours"
+        
         className="col-span-1 xl:col-span-2 min-w-0"
         headerAction={
           <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -211,7 +272,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
                 
                 onClick={() => setSelectedMonth(prev => { const d = new Date(prev.year, prev.month, 1); return { year: d.getFullYear(), month: d.getMonth() + 1, label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }; })}
                 className="p-1 rounded-lg text-muted hover:text-ink hover:bg-surface disabled:opacity-30 disabled:cursor-not-allowed"
-                title="Next Month"
+                disabled={selectedMonthKey >= currentMonthKey} title="Next Month"
               >
                 <ChevronRight size={15} />
               </button>
@@ -258,59 +319,11 @@ export default function MyAttendanceView({ onTriggerToast }) {
             >
               <FileText size={14} />
             </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="p-1.5 rounded-xl bg-surface2 text-muted hover:text-ink border border-line"
-              title="Print record"
-            >
-              <Printer size={14} />
-            </button>
+            
           </div>
         }
       >
-        <div className="flex flex-col gap-5 w-full min-w-0">
-          {/* Small Daily Net Hours Bar Chart (SVG) */}
-          <div className="p-3.5 rounded-xl bg-surface/30 border border-line flex flex-col gap-2">
-            <div className="flex items-center justify-between text-[11px] font-mono text-muted">
-              <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
-                <TrendingUp size={13} className="text-accent" /> Daily Net Hours (vs 8h Target)
-              </span>
-              <span>8h target threshold line</span>
-            </div>
-
-            <div className="relative w-full h-16 flex items-end gap-1.5 pt-4">
-              {/* 8h Target Dashed Horizontal Line */}
-              <div
-                className="absolute left-0 right-0 border-b border-dashed border-accent/50 z-10"
-                style={{ bottom: '80%' }}
-                title="8h Target"
-              />
-
-              {monthDays.map((d) => {
-                const evalD = d.record ? evaluateDay(d.record, attendanceRules, { isPastDay: d.isPast }) : null;
-                const hours = evalD ? evalD.netMs / (3600 * 1000) : 0;
-                const heightPct = Math.min(100, (hours / 10) * 100);
-
-                return (
-                  <div
-                    key={d.dateKey}
-                    className="flex-1 flex flex-col items-center gap-1 h-full justify-end group"
-                  >
-                    <div
-                      className={`w-full rounded-t-sm transition-all ${
-                        hours >= 8 ? 'bg-accent/80 group-hover:bg-accent' : hours >= 4.5 ? 'bg-warn/70' : 'bg-surface2'
-                      }`}
-                      style={{ height: `${heightPct}%` }}
-                      title={`${d.dateStr}: ${hours.toFixed(1)}h`}
-                    />
-                    <span className="text-[9px] font-mono text-muted">{d.dayNumber}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
+        <div className="flex flex-col gap-3 w-full min-w-0">
           {/* Filter Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {FILTER_PILLS.map((pill) => {
@@ -333,7 +346,15 @@ export default function MyAttendanceView({ onTriggerToast }) {
             })}
           </div>
 
-          {/* Active View: Calendar or Table */}
+          {monthLoading && (
+  <p className="text-[13px] text-muted">Loading attendance records...</p>
+)}
+
+{monthError && (
+  <p role="alert" className="text-[13px] text-bad">{monthError}</p>
+)}
+
+{/* Active View: Calendar or Table */}
           {viewMode === 'calendar' ? (
             <HistoryCalendar
               days={monthDays}
@@ -375,7 +396,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
                         <td className="py-2.5 px-3 font-semibold text-ink">{reg.date}</td>
                         <td className="py-2.5 px-3 text-muted">{reg.issueType}</td>
                         <td className="py-2.5 px-3 font-mono text-ink">
-                          {reg.requestedCheckIn} – {reg.requestedCheckOut} ({reg.breakMin}m break)
+                          {reg.requestedCheckIn} – {reg.requestedCheckOut} {reg.breakMin != null ? `(${reg.breakMin}m break)` : ""}
                         </td>
                         <td className="py-2.5 px-3">
                           <StatusPill
@@ -413,8 +434,7 @@ export default function MyAttendanceView({ onTriggerToast }) {
         </div>
       </Card>
 
-      {/* 5.5 POLICY CARD (spans 2) */}
-      <PolicyCard onTriggerToast={onTriggerToast} />
+      
 
       {/* Regularisation Drawer */}
       <RegularisationDrawer

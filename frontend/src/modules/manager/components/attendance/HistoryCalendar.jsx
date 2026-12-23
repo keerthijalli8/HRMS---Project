@@ -53,7 +53,7 @@ export default function HistoryCalendar({
             ? evaluateDay(item.record, attendanceRules, { isPastDay: item.isPast })
             : null;
 
-          const isToday = item.dateKey === '2026-11-06';
+          const isToday = item.dateKey === new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
           const isSelected = selectedDay?.dateKey === item.dateKey;
           const isWeekend = item.dayOfWeek === 'Saturday' || item.dayOfWeek === 'Sunday';
 
