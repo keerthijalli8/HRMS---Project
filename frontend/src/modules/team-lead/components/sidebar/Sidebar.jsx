@@ -66,18 +66,8 @@ const teamLeadNavItems = [
     icon: BarChart3
   },
   {
-    path: '/team-lead/my-calendar',
-    label: 'My Calendar',
-    icon: CalendarDays
-  },
-  {
-    path: '/team-lead/team-calendar',
-    label: 'Team Calendar',
-    icon: CalendarDays
-  },
-  {
-    path: '/team-lead/company-calendar',
-    label: 'Company Calendar',
+    path: '/team-lead/calendar',
+    label: 'Calendar',
     icon: CalendarDays
   },
   {

@@ -1058,7 +1058,7 @@ export const LeaveManagement = () => {
 
       <div className="
         grid grid-cols-2 sm:grid-cols-3
-        xl:grid-cols-5 gap-2.5
+        xl:grid-cols-5 gap-3
       ">
         {kpiCards.map(card => (
           <button
@@ -1071,28 +1071,28 @@ export const LeaveManagement = () => {
               setCurrentPage(1);
             }}
             className={`
-              glass-card kpi-card
-              !min-h-[72px] !p-2.5 !rounded-xl
+              glass-card
+              min-w-0 !min-h-[92px] !p-3 !rounded-xl border border-line
               flex flex-col justify-between
               text-left cursor-pointer transition
-              ${statusFilter === card.key ? card.border : ''}
+              ${statusFilter === card.key ? "!border-accent bg-surface2/60" : "hover:border-accent/40"}
             `}
           >
             <span className={`
-              text-[9.5px] font-semibold uppercase
-              tracking-wider ${card.color}
+              text-xs font-medium
+              text-muted
             `}>
               {card.label}
             </span>
 
             <div className={`
-              font-data text-base font-bold
+              font-data text-2xl font-semibold
               tabular-nums leading-none ${card.color}
             `}>
               {card.value}
             </div>
 
-            <span className="text-[10px] text-muted truncate">
+            <span className="text-[11px] text-muted truncate">
               {card.caption}
             </span>
           </button>
@@ -1104,10 +1104,10 @@ export const LeaveManagement = () => {
       ==================================================== */}
 
       <div className="
-        flex min-w-0 flex-col gap-2.5
+        flex min-w-0 flex-col gap-3
         md:flex-row md:items-center
         md:justify-between
-        border-b border-line/50 pb-2
+        border-b border-line/50 pb-3
       ">
         <div className="
           flex min-w-0 flex-1 flex-nowrap
@@ -1121,7 +1121,7 @@ export const LeaveManagement = () => {
             },
             {
               id: 'balances',
-              label: 'Employee Balances (21d)',
+              label: 'Employee Balances',
               icon: Clock
             },
             {
@@ -1143,11 +1143,11 @@ export const LeaveManagement = () => {
                   setCurrentPage(1);
                 }}
                 className={`
-                  inline-flex h-9 shrink-0
+                  inline-flex h-10 shrink-0
                   items-center justify-center gap-1.5
                   whitespace-nowrap px-3
                   border-b-2
-                  text-[12px] font-semibold
+                  text-xs font-semibold
                   transition-colors
                   ${selected
                     ? 'border-accent text-accent'
@@ -1163,7 +1163,7 @@ export const LeaveManagement = () => {
 
         {/* SEARCH */}
 
-        <div className="relative w-full shrink-0 md:w-[210px]">
+        <div className="relative w-full shrink-0 md:w-[240px]">
           <Search className="
             absolute left-2.5 top-1/2
             h-3.5 w-3.5 -translate-y-1/2
@@ -1180,10 +1180,10 @@ export const LeaveManagement = () => {
               setCurrentPage(1);
             }}
             className="
-              h-9 w-full min-w-0
+              h-10 w-full min-w-0
               rounded-xl border border-line
               bg-surface2 pl-8 pr-3
-              text-[12px] text-ink
+              text-xs text-ink
               placeholder:text-muted
               outline-none focus:border-accent
             "
@@ -1196,15 +1196,15 @@ export const LeaveManagement = () => {
       ==================================================== */}
 
       {activeTab === 'requests' && (
-        <div className="glass-card !p-3.5 !rounded-xl space-y-3">
+        <div className="glass-card !p-4 !rounded-xl space-y-3">
 
           <div className="
             flex flex-wrap items-center
-            justify-between gap-2.5
-            pb-2.5 border-b border-line/50
+            justify-between gap-3
+            pb-3 border-b border-line/50
           ">
             <div>
-              <h3 className="font-display font-semibold text-sm text-ink">
+              <h3 className="font-display font-semibold text-base text-ink">
                 Team Leave Requests
               </h3>
               <span className="text-[11px] text-muted">
@@ -1218,8 +1218,8 @@ export const LeaveManagement = () => {
               onChange={event => setStatusFilter(event.target.value)}
               className="
                 bg-surface2 border border-line
-                rounded-lg px-2.5 py-1.5
-                text-[11.5px] text-ink focus:border-accent
+                min-h-[36px] rounded-lg px-3 py-2
+                text-xs text-ink focus:border-accent
               "
             >
               <option value="all">All Statuses</option>
@@ -1233,7 +1233,7 @@ export const LeaveManagement = () => {
 
           {/* LEAVE TYPE PILLS */}
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto pb-2">
             <span className="text-[11px] text-muted font-semibold mr-1 flex shrink-0 items-center gap-1">
               <Filter className="w-3 h-3" />
               Type:
@@ -1249,7 +1249,7 @@ export const LeaveManagement = () => {
                   setCurrentPage(1);
                 }}
                 className={`
-                  px-2.5 py-1 rounded-full
+                  min-h-[30px] px-3 py-1.5 rounded-lg
                   text-[11px] font-medium
                   whitespace-nowrap transition
                   ${leaveTypeFilter === type
@@ -1295,35 +1295,35 @@ export const LeaveManagement = () => {
                   <div
                     key={item.id}
                     className="
-                      p-3 rounded-xl
-                      bg-surface2/40 border border-line/50
+                      p-4 rounded-xl
+                      bg-surface2/25 border border-line
                       hover:border-accent/40 transition
-                      flex flex-col xl:flex-row
-                      items-start xl:items-center
+                      flex flex-col lg:flex-row
+                      items-start lg:items-center
                       justify-between gap-3
                     "
                   >
-                    <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex flex-1 items-start gap-3 min-w-0">
                       <Avatar name={item.employeeName} size="sm" />
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-ink text-[13px]">
+                          <span className="font-semibold text-ink text-sm">
                             {item.employeeName}
                           </span>
 
-                          <span className="text-[10px] text-muted font-data px-1.5 py-0.5 rounded bg-surface border border-line/60">
+                          <span className="text-[11px] text-muted font-data px-1.5 py-0.5 rounded bg-surface border border-line/60">
                             {item.employeeId}
                           </span>
 
-                          <span className="text-[11.5px] font-semibold text-accent">
+                          <span className="text-xs font-semibold text-accent">
                             {item.requestType}
                           </span>
 
                           <StatusBadge status={item.status} />
                         </div>
 
-                        <div className="text-[11.5px] text-ink font-medium mt-1.5 flex flex-wrap items-center gap-2">
+                        <div className="text-xs text-ink font-medium mt-1.5 flex flex-wrap items-center gap-2">
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3 text-muted" />
                             {safeFormatDateRange(item.fromDate, item.toDate)}
@@ -1334,14 +1334,14 @@ export const LeaveManagement = () => {
                           </span>
                         </div>
 
-                        <p className="text-[11.5px] text-muted mt-1 leading-snug break-words">
+                        <p className="text-xs text-muted mt-2 leading-relaxed break-words">
                           "{item.reason}"
                         </p>
 
                         <ApprovalStage request={item} />
 
                         <div className={`
-                          mt-1.5 flex items-center gap-1 text-[10.5px] font-medium
+                          mt-1.5 flex items-center gap-1 text-[11px] font-medium
                           ${item.reviewStage === 'hr-review'
                             ? 'text-info'
                             : item.status === 'approved'
@@ -1359,7 +1359,7 @@ export const LeaveManagement = () => {
                         </div>
 
                         {overlappingEmployees > 0 && (
-                          <div className="mt-1 flex items-center gap-1 text-[10.5px] text-warn">
+                          <div className="mt-1 flex items-center gap-1 text-[11px] text-warn">
                             <Users className="w-3 h-3 shrink-0" />
                             {overlappingEmployees} other employee(s) have overlapping leave.
                           </div>
@@ -1369,13 +1369,13 @@ export const LeaveManagement = () => {
 
                     {/* ACTIONS */}
 
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 self-end xl:self-center">
+                    <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 self-end lg:self-center">
                       <button
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => openDetails(item)}
                         className="
-                          inline-flex h-8 px-2.5 rounded-lg
+                          inline-flex h-9 px-3 rounded-lg items-center justify-center
                           bg-surface2 border border-line
                           text-ink hover:border-accent
                           text-[11px] font-semibold
@@ -1393,10 +1393,10 @@ export const LeaveManagement = () => {
                             disabled={isSubmitting}
                             onClick={() => openDirectDecision(item, 'rejected')}
                             className="
-                              inline-flex h-8 px-2.5 rounded-lg
+                              inline-flex h-9 px-3 rounded-lg items-center justify-center
                               bg-bad/15 border border-bad/30
                               text-bad hover:bg-bad/25
-                              text-[11px] font-bold
+                              text-xs font-semibold
                             "
                           >
                             Reject
@@ -1407,10 +1407,10 @@ export const LeaveManagement = () => {
                             disabled={isSubmitting}
                             onClick={() => openDirectDecision(item, 'approved')}
                             className="
-                              inline-flex h-8 px-3 rounded-lg
+                              inline-flex h-9 px-3 rounded-lg items-center justify-center
                               bg-accent text-on-accent
                               hover:brightness-105
-                              text-[11px] font-bold shadow-sm
+                              text-xs font-semibold shadow-sm
                             "
                           >
                             Approve
@@ -1439,18 +1439,18 @@ export const LeaveManagement = () => {
       ==================================================== */}
 
       {activeTab === 'balances' && (
-        <div className="glass-card !p-3.5 !rounded-xl space-y-3">
+        <div className="glass-card !p-4 !rounded-xl space-y-3">
           <div className="
             flex flex-wrap items-center
-            justify-between gap-2.5
-            pb-2.5 border-b border-line/60
+            justify-between gap-3
+            pb-3 border-b border-line/60
           ">
             <div>
-              <h3 className="font-display font-semibold text-sm text-ink">
-                Team Leave Balances (Annual Quota: 21 Days)
+              <h3 className="font-display font-semibold text-base text-ink">
+                Team Leave Balances
               </h3>
               <span className="text-[11px] text-muted">
-                12 Casual Leaves + 9 Sick Leaves per employee
+                Employee leave entitlement and remaining balances
               </span>
             </div>
 
@@ -1464,24 +1464,24 @@ export const LeaveManagement = () => {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-lg border border-line">
             <table className="
-              w-full min-w-[750px]
-              text-left text-xs
+              w-full min-w-[800px]
+              text-left text-[13px]
               text-ink border-collapse
             ">
               <thead>
                 <tr className="
-                  border-b border-line/60
-                  text-muted uppercase
-                  tracking-wider text-[10px]
+                  bg-surface2/60 border-b border-line
+                  text-muted
+                  font-medium text-[11px]
                 ">
-                  <th className="px-3 py-2.5">Employee</th>
-                  <th className="px-3 py-2.5">Designation</th>
-                  <th className="px-3 py-2.5 text-center">Casual Leave (CL)</th>
-                  <th className="px-3 py-2.5 text-center">Sick Leave (SL)</th>
-                  <th className="px-3 py-2.5 text-center">Total Remaining</th>
-                  <th className="px-3 py-2.5 text-center">Unpaid Taken</th>
+                  <th className="px-3 py-3">Employee</th>
+                  <th className="px-3 py-3">Designation</th>
+                  <th className="px-3 py-3 text-center">Casual Leave (CL)</th>
+                  <th className="px-3 py-3 text-center">Sick Leave (SL)</th>
+                  <th className="px-3 py-3 text-center">Total Remaining</th>
+                  <th className="px-3 py-3 text-center">Unpaid Taken</th>
                 </tr>
               </thead>
 
@@ -1505,11 +1505,11 @@ export const LeaveManagement = () => {
                       key={getEmployeeId(member)}
                       className="hover:bg-surface2/40 transition"
                     >
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
                           <Avatar name={member.name} size="xs" />
                           <div>
-                            <span className="font-semibold text-ink block whitespace-nowrap text-[12px]">
+                            <span className="font-semibold text-ink block whitespace-nowrap text-xs">
                               {member.name}
                             </span>
                             <span className="text-[10px] text-muted font-data">
@@ -1519,11 +1519,11 @@ export const LeaveManagement = () => {
                         </div>
                       </td>
 
-                      <td className="px-3 py-2.5 text-muted text-[11.5px]">
+                      <td className="px-3 py-3 text-muted text-xs">
                         {member.designation || '—'}
                       </td>
 
-                      <td className="px-3 py-2.5 text-center">
+                      <td className="px-3 py-3 text-center">
                         <BalanceCell
                           balance={balance.casual}
                           fallbackRemaining={12}
@@ -1531,7 +1531,7 @@ export const LeaveManagement = () => {
                         />
                       </td>
 
-                      <td className="px-3 py-2.5 text-center">
+                      <td className="px-3 py-3 text-center">
                         <BalanceCell
                           balance={balance.sick}
                           fallbackRemaining={9}
@@ -1539,11 +1539,11 @@ export const LeaveManagement = () => {
                         />
                       </td>
 
-                      <td className="px-3 py-2.5 text-center font-data font-bold text-accent text-[12px]">
+                      <td className="px-3 py-3 text-center font-data font-bold text-accent text-xs">
                         {clRem + slRem} / 21
                       </td>
 
-                      <td className="px-3 py-2.5 text-center text-muted font-data text-[11.5px]">
+                      <td className="px-3 py-3 text-center text-muted font-data text-xs">
                         {unpaid} days
                       </td>
                     </tr>
@@ -1560,16 +1560,16 @@ export const LeaveManagement = () => {
       ==================================================== */}
 
       {activeTab === 'calendar' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
 
-          <div className="lg:col-span-2 glass-card !p-3.5 !rounded-xl min-w-0 space-y-3">
+          <div className="xl:col-span-2 glass-card !p-4 !rounded-xl min-w-0 space-y-3">
             <div className="
               flex flex-wrap items-center
-              justify-between gap-2.5
-              pb-2.5 border-b border-line/60
+              justify-between gap-3
+              pb-3 border-b border-line/60
             ">
               <div>
-                <h3 className="font-display font-semibold text-sm text-ink">
+                <h3 className="font-display font-semibold text-base text-ink">
                   {monthTitle}
                 </h3>
                 <span className="text-[11px] text-muted">
@@ -1608,7 +1608,7 @@ export const LeaveManagement = () => {
 
             <div className="
               grid grid-cols-7 gap-0.5 sm:gap-1
-              text-center text-[9.5px] sm:text-[10px]
+              text-center text-[11px] sm:text-[10px]
               font-medium uppercase
               tracking-wider text-muted
             ">
@@ -1621,7 +1621,7 @@ export const LeaveManagement = () => {
 
             <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {Array.from({ length: firstDayOffset }).map((_, index) => (
-                <div key={`blank-${index}`} className="min-h-[42px] sm:min-h-[54px]" />
+                <div key={`blank-${index}`} className="min-h-[48px] sm:min-h-[64px]" />
               ))}
 
               {Array.from({ length: daysInMonth }).map((_, index) => {
@@ -1644,7 +1644,7 @@ export const LeaveManagement = () => {
                     data-touch="compact"
                     onClick={() => setSelectedCalendarDate(dateKey)}
                     className={`
-                      min-h-[42px] sm:min-h-[58px] min-w-0 p-1 sm:p-1.5
+                      min-h-[48px] sm:min-h-[64px] min-w-0 p-1 sm:p-1.5
                       rounded-lg border text-left overflow-hidden
                       flex flex-col justify-between
                       transition
@@ -1657,11 +1657,11 @@ export const LeaveManagement = () => {
                             : 'bg-surface2/50 border-line/50 hover:border-accent/40'}
                     `}
                   >
-                    <span className={`text-[10.5px] sm:text-[11px] font-data font-semibold ${isToday ? 'text-accent' : 'text-ink'}`}>
+                    <span className={`text-[11px] sm:text-[11px] font-data font-semibold ${isToday ? 'text-accent' : 'text-ink'}`}>
                       {day}
                     </span>
 
-                    <div className="space-y-0.5 text-[8.5px] leading-tight w-full overflow-hidden">
+                    <div className="space-y-0.5 text-[10px] leading-tight w-full overflow-hidden">
                       {approvedCount > 0 && <div className="text-good truncate">{approvedCount} Approved</div>}
                       {pendingCount > 0 && <div className="text-warn truncate">{pendingCount} Pending</div>}
                       {dayLeaves.length === 0 && (
@@ -1676,9 +1676,9 @@ export const LeaveManagement = () => {
 
           {/* SELECTED DATE LEAVE DETAILS */}
 
-          <div className="glass-card !p-3.5 !rounded-xl min-w-0 space-y-3">
-            <div className="pb-2.5 border-b border-line/60">
-              <h3 className="font-display font-semibold text-sm text-ink">
+          <div className="glass-card !p-4 !rounded-xl min-w-0 space-y-3">
+            <div className="pb-3 border-b border-line/60">
+              <h3 className="font-display font-semibold text-base text-ink">
                 {safeFormatDate(selectedCalendarDate)}
               </h3>
               <span className="text-[11px] text-muted">
@@ -1688,7 +1688,7 @@ export const LeaveManagement = () => {
 
             <div className="p-2.5 rounded-lg bg-surface2/50 border border-line/50 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-muted">Employees on leave</span>
+                <span className="text-[11px] text-muted">Employees with leave requests</span>
                 <Users className="w-3.5 h-3.5 text-accent" />
               </div>
 
@@ -1696,13 +1696,13 @@ export const LeaveManagement = () => {
                 {selectedDayEmployeeCount}
               </div>
 
-              <div className="text-[10.5px] text-muted">
+              <div className="text-[11px] text-muted">
                 {selectedDayLeaves.filter(r => r.status === 'approved').length} Approved ·{' '}
                 {selectedDayLeaves.filter(r => r.status === 'pending').length} Pending
               </div>
             </div>
 
-            <div className="max-h-[280px] overflow-y-auto space-y-1.5">
+            <div className="max-h-[320px] overflow-y-auto space-y-1.5">
               {selectedDayLeaves.length === 0 ? (
                 <div className="py-6 text-center text-[11px] text-muted space-y-1">
                   <Calendar className="w-5 h-5 mx-auto opacity-60" />
@@ -1723,7 +1723,7 @@ export const LeaveManagement = () => {
                     <Avatar name={request.employeeName} size="xs" />
 
                     <div className="min-w-0 flex-1">
-                      <span className="block truncate text-[11.5px] font-medium text-ink">
+                      <span className="block truncate text-xs font-medium text-ink">
                         {request.employeeName}
                       </span>
                       <span className="block text-[10px] text-muted">
@@ -1746,9 +1746,9 @@ export const LeaveManagement = () => {
                 setSearchTerm('');
               }}
               className="
-                w-full py-1.5 rounded-lg bg-surface2
+                w-full min-h-[36px] py-2 rounded-lg bg-surface2
                 border border-line hover:border-accent
-                text-[11.5px] font-semibold text-ink
+                text-xs font-semibold text-ink
               "
             >
               View All Leave Requests

@@ -1570,7 +1570,7 @@ export const Attendance = () => {
   // ==========================================================
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
 
       {/* LOCATION MODAL */}
 
@@ -1584,7 +1584,7 @@ export const Attendance = () => {
 
       <div className="
         grid grid-cols-2 sm:grid-cols-3
-        lg:grid-cols-6 gap-2.5
+        xl:grid-cols-6 gap-3
       ">
         {kpiCards.map(card => (
           <button
@@ -1597,28 +1597,28 @@ export const Attendance = () => {
             }}
             aria-pressed={statusFilter === card.key}
             className={`
-              glass-card kpi-card
-              !h-[72px] !p-2.5 !rounded-xl
+              glass-card
+              min-w-0 !h-[92px] !p-3 !rounded-xl border border-line
               flex flex-col justify-between
               text-left cursor-pointer transition
-              ${statusFilter === card.key ? card.border : ''}
+              ${statusFilter === card.key ? "!border-accent bg-surface2/60" : "hover:border-accent/40"}
             `}
           >
             <span className={`
-              text-[9.5px] font-semibold uppercase
-              tracking-wider ${card.color}
+              text-xs font-medium
+              text-muted
             `}>
               {card.label}
             </span>
 
             <div className={`
-              text-base font-data font-bold
+              text-2xl font-data font-semibold
               tabular-nums leading-none ${card.color}
             `}>
               {card.value}
             </div>
 
-            <span className="text-[10px] text-muted truncate">
+            <span className="text-[11px] text-muted truncate">
               {card.caption}
             </span>
           </button>
@@ -1628,7 +1628,7 @@ export const Attendance = () => {
       {/* COMPACT NAVIGATION AND DATE FILTER */}
 
       <div className="
-        glass-card !p-2.5 !rounded-xl flex flex-wrap
+        glass-card !p-3 !rounded-xl flex flex-wrap
         items-center justify-between gap-2.5
       ">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1650,8 +1650,8 @@ export const Attendance = () => {
                 aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`
-                  px-3 py-1.5 rounded-lg
-                  text-[11.5px] font-semibold
+                  min-h-[36px] px-3 py-2 rounded-lg
+                  text-xs font-semibold
                   flex items-center gap-1.5 transition
                   ${activeTab === tab.id
                     ? 'bg-accent text-on-accent font-bold shadow-sm'
@@ -1665,12 +1665,12 @@ export const Attendance = () => {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"
             onClick={handleToday}
             className="
-              px-2.5 py-1 rounded-lg bg-surface2
+              min-h-[36px] px-3 py-1.5 rounded-lg bg-surface2
               border border-line text-accent
               font-semibold hover:border-accent
             "
@@ -1688,8 +1688,8 @@ export const Attendance = () => {
             onChange={event => handleDateChange(event.target.value)}
             className="
               bg-surface2 border border-line
-              rounded-lg px-2 py-1
-              text-[11.5px] text-ink focus:border-accent
+              min-h-[36px] rounded-lg px-3 py-1.5
+              text-xs text-ink focus:border-accent
             "
           />
         </div>
@@ -1700,13 +1700,13 @@ export const Attendance = () => {
       ==================================================== */}
 
       {activeTab === 'daily' && (
-        <div className="glass-card !p-3.5 !rounded-xl space-y-2.5">
+        <div className="glass-card !p-4 !rounded-xl space-y-3">
 
           {/* DAILY HEADER */}
 
           <div className="
             flex flex-wrap items-center justify-between
-            gap-2.5 pb-2.5 border-b border-line/60
+            gap-3 pb-3 border-b border-line/60
           ">
             <div>
               <h3 className="
@@ -1722,7 +1722,7 @@ export const Attendance = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[180px]">
+              <div className="relative min-w-[200px] max-w-full">
                 <Search className="
                   w-3.5 h-3.5 absolute left-2.5
                   top-1/2 -translate-y-1/2 text-muted
@@ -1736,8 +1736,8 @@ export const Attendance = () => {
                   onChange={event => setSearchTerm(event.target.value)}
                   className="
                     w-full bg-surface2 border border-line
-                    rounded-lg pl-8 pr-2.5 py-1.5
-                    text-[11.5px] text-ink
+                    min-h-[36px] rounded-lg pl-8 pr-3 py-2
+                    text-xs text-ink
                     placeholder:text-muted
                     focus:border-accent
                   "
@@ -1750,8 +1750,8 @@ export const Attendance = () => {
                 onChange={event => setStatusFilter(event.target.value)}
                 className="
                   bg-surface2 border border-line
-                  rounded-lg px-2.5 py-1.5
-                  text-[11.5px] text-ink focus:border-accent
+                  min-h-[36px] rounded-lg px-3 py-2
+                  text-xs text-ink focus:border-accent
                 "
               >
                 <option value="all">All Statuses</option>
@@ -1772,9 +1772,9 @@ export const Attendance = () => {
                 type="button"
                 onClick={handleDailyExport}
                 className="
-                  flex items-center gap-1 px-2.5 py-1.5
+                  min-h-[36px] flex items-center gap-1.5 px-3 py-2
                   rounded-lg bg-accent text-on-accent
-                  text-[11.5px] font-semibold hover:brightness-105
+                  text-xs font-semibold hover:brightness-105
                 "
               >
                 <Download className="w-3.5 h-3.5" />
@@ -1788,7 +1788,7 @@ export const Attendance = () => {
           <div className="
             flex flex-wrap items-center gap-4
             rounded-lg bg-surface2/40
-            border border-line/40 px-2.5 py-1.5
+            border border-line/40 px-3 py-2
             text-[11px]
           ">
             <span className="flex items-center gap-1.5 text-good">
@@ -1809,24 +1809,24 @@ export const Attendance = () => {
 
           {/* COMPACT ATTENDANCE TABLE */}
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-lg border border-line">
             <table className="
-              w-full min-w-[1000px]
-              text-xs text-ink border-collapse
+              w-full min-w-[960px]
+              text-[13px] text-ink border-collapse
             ">
               <thead>
                 <tr className="
-                  border-b border-line/60 text-muted
-                  uppercase tracking-wider text-[10px]
+                  bg-surface2/60 border-b border-line text-muted
+                  font-medium text-[11px]
                 ">
-                  <th className="px-3 py-2.5 text-left">Employee</th>
-                  <th className="px-3 py-2.5 text-left">Designation</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Check-In</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Check-Out</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Break</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">Hours</th>
-                  <th className="px-3 py-2.5 text-center">Status</th>
-                  <th className="px-3 py-2.5 text-right">Actions</th>
+                  <th className="px-3 py-3 text-left">Employee</th>
+                  <th className="px-3 py-3 text-left">Designation</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">Check-In</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">Check-Out</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">Break</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">Hours</th>
+                  <th className="px-3 py-3 text-center">Status</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
 
@@ -1843,12 +1843,12 @@ export const Attendance = () => {
                   <tr
                     key={member.employeeId}
                     className="
-                      h-[56px] align-middle
+                      h-[58px] align-middle
                       hover:bg-surface2/40 transition
                     "
                   >
                     {/* EMPLOYEE */}
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
                         <Avatar name={member.name} size="xs" />
                         <div className="min-w-0">
@@ -1863,12 +1863,12 @@ export const Attendance = () => {
                     </td>
 
                     {/* DESIGNATION */}
-                    <td className="px-3 py-2.5 text-muted text-[11.5px]">
+                    <td className="px-3 py-3 text-muted text-xs">
                       {member.designation || '—'}
                     </td>
 
                     {/* CHECK IN */}
-                    <td className="px-3 py-2.5 text-center font-data tabular-nums text-[11.5px]">
+                    <td className="px-3 py-3 text-center font-data tabular-nums text-xs">
                       <div className="flex flex-col items-center">
                         <span className="whitespace-nowrap">
                           {formatTime(member.checkInTime)}
@@ -1881,7 +1881,7 @@ export const Attendance = () => {
                     </td>
 
                     {/* CHECK OUT */}
-                    <td className="px-3 py-2.5 text-center font-data tabular-nums text-[11.5px]">
+                    <td className="px-3 py-3 text-center font-data tabular-nums text-xs">
                       <div className="flex flex-col items-center">
                         <span className="whitespace-nowrap">
                           {formatTime(member.checkOutTime)}
@@ -1894,27 +1894,27 @@ export const Attendance = () => {
                     </td>
 
                     {/* BREAK DURATION */}
-                    <td className="px-3 py-2.5 text-center font-data whitespace-nowrap text-[11.5px]">
+                    <td className="px-3 py-3 text-center font-data whitespace-nowrap text-xs">
                       {member.checkInTime
                         ? formatDuration(member.breakSeconds)
                         : '—'}
                     </td>
 
                     {/* WORKING HOURS */}
-                    <td className="px-3 py-2.5 text-center font-data font-semibold whitespace-nowrap text-[11.5px]">
+                    <td className="px-3 py-3 text-center font-data font-semibold whitespace-nowrap text-xs">
                       {member.checkInTime && member.workingSeconds !== null
                         ? formatDuration(member.workingSeconds)
                         : '—'}
 
                       {member.checkInTime && (
-                        <span className={`block text-[9.5px] ${getSessionColor(member.sessionStatus)}`}>
+                        <span className={`block text-[11px] ${getSessionColor(member.sessionStatus)}`}>
                           {member.sessionStatus}
                         </span>
                       )}
                     </td>
 
                     {/* STATUS */}
-                    <td className="px-3 py-2.5 text-center">
+                    <td className="px-3 py-3 text-center">
                       <StatusBadge
                         status={member.attendanceStatus}
                         customLabel={getStatusLabel(member.attendanceStatus)}
@@ -1922,7 +1922,7 @@ export const Attendance = () => {
                     </td>
 
                     {/* ACTIONS */}
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-3 text-right">
                       {member.attendanceStatus === 'none' && selectedDate === today ? (
                         <button
                           type="button"
@@ -1931,7 +1931,7 @@ export const Attendance = () => {
                             whitespace-nowrap px-2 py-1
                             rounded-lg bg-bad/20 text-bad
                             hover:bg-bad/30 border border-bad/30
-                            font-semibold text-[10.5px] transition
+                            font-semibold text-[11px] transition
                             inline-flex items-center gap-1
                           "
                         >
@@ -1974,15 +1974,15 @@ export const Attendance = () => {
       ==================================================== */}
 
       {activeTab === 'calendar' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
 
-          <div className="lg:col-span-2 glass-card !p-3.5 !rounded-xl">
+          <div className="xl:col-span-2 glass-card !p-4 !rounded-xl">
             <div className="
               flex flex-wrap items-center justify-between
-              gap-2.5 pb-2.5 border-b border-line/60
+              gap-3 pb-3 border-b border-line/60
             ">
               <div>
-                <h3 className="font-display font-semibold text-sm text-ink">
+                <h3 className="font-display font-semibold text-base text-ink">
                   {monthTitle}
                 </h3>
                 <span className="text-[11px] text-muted">
@@ -2003,7 +2003,7 @@ export const Attendance = () => {
                 <button
                   type="button"
                   onClick={handleToday}
-                  className="px-2.5 py-1 rounded-lg bg-surface2 border border-line text-[11px] text-accent font-semibold"
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface2 border border-line text-[11px] text-accent font-semibold"
                 >
                   Today
                 </button>
@@ -2025,7 +2025,7 @@ export const Attendance = () => {
 
             <div className="
               grid grid-cols-7 gap-0.5 sm:gap-1 text-center
-              text-[9.5px] sm:text-[10px] font-bold text-muted
+              text-[11px] sm:text-[10px] font-bold text-muted
               uppercase tracking-wider my-2
             ">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => (
@@ -2037,7 +2037,7 @@ export const Attendance = () => {
 
             <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {Array.from({ length: firstDayOffset }).map((_, index) => (
-                <div key={`blank-${index}`} className="min-h-[42px] sm:min-h-[54px]" />
+                <div key={`blank-${index}`} className="min-h-[48px] sm:min-h-[64px]" />
               ))}
 
               {Array.from({ length: daysInMonth }).map((_, index) => {
@@ -2058,7 +2058,7 @@ export const Attendance = () => {
                     disabled={isFuture}
                     onClick={() => handleDateChange(dateKey)}
                     className={`
-                      min-h-[42px] sm:min-h-[58px] min-w-0 p-1 sm:p-1.5 rounded-lg
+                      min-h-[48px] sm:min-h-[64px] min-w-0 p-1 sm:p-1.5 rounded-lg
                       border text-left flex flex-col
                       justify-between transition disabled:opacity-30 overflow-hidden
                       ${isSelected
@@ -2071,22 +2071,22 @@ export const Attendance = () => {
                     `}
                   >
                     <div className="flex items-center justify-between w-full gap-0.5">
-                      <span className={`text-[10.5px] sm:text-[11px] font-bold ${isToday ? 'text-accent' : 'text-ink'}`}>
+                      <span className={`text-[11px] sm:text-[11px] font-bold ${isToday ? 'text-accent' : 'text-ink'}`}>
                         {day}
                       </span>
                       {isToday && <span className="hidden sm:inline text-[8px] text-accent">Today</span>}
                     </div>
 
                     {isFuture ? (
-                      <span className="text-[8.5px] text-muted truncate w-full">Upcoming</span>
+                      <span className="text-[10px] text-muted truncate w-full">Upcoming</span>
                     ) : daySummary.recorded > 0 ? (
-                      <div className="space-y-0.5 text-[8.5px] leading-tight w-full overflow-hidden">
+                      <div className="space-y-0.5 text-[10px] leading-tight w-full overflow-hidden">
                         {daySummary.present > 0 && <div className="text-good truncate">{daySummary.present} Present</div>}
                         {daySummary.remote > 0 && <div className="text-info truncate">{daySummary.remote} Remote</div>}
                         {daySummary.late > 0 && <div className="text-warn truncate">{daySummary.late} Late</div>}
                       </div>
                     ) : (
-                      <span className="text-[8.5px] text-muted truncate w-full">
+                      <span className="text-[10px] text-muted truncate w-full">
                         {isWeekend ? 'Weekend' : 'No record'}
                       </span>
                     )}
@@ -2101,7 +2101,7 @@ export const Attendance = () => {
           <div className="glass-card !p-3.5 !rounded-xl flex flex-col justify-between">
             <div>
               <div className="pb-2.5 border-b border-line/60">
-                <h3 className="font-display font-semibold text-sm text-ink">
+                <h3 className="font-display font-semibold text-base text-ink">
                   {parseLocalDate(selectedDate).toLocaleDateString('en-GB', {
                     day: 'numeric',
                     month: 'long',
@@ -2119,7 +2119,7 @@ export const Attendance = () => {
                   <div className="text-sm font-data font-bold text-good">
                     {summary.present} / {summary.total} Present
                   </div>
-                  <div className="text-muted text-[10.5px]">
+                  <div className="text-muted text-[11px]">
                     {summary.remote} Remote · {summary.late} Late · {summary.leave} Leave
                   </div>
                 </div>
@@ -2129,7 +2129,7 @@ export const Attendance = () => {
                     Team Status Log
                   </span>
 
-                  <div className="max-h-[260px] overflow-y-auto space-y-1.5">
+                  <div className="max-h-[320px] overflow-y-auto space-y-1.5">
                     {attendanceRows.map(member => (
                       <div
                         key={member.employeeId}
@@ -2139,7 +2139,7 @@ export const Attendance = () => {
                           justify-between gap-2
                         "
                       >
-                        <span className="text-ink font-medium text-[11.5px] truncate">
+                        <span className="text-ink font-medium text-xs truncate">
                           {member.name}
                         </span>
 
@@ -2164,7 +2164,7 @@ export const Attendance = () => {
                 className="
                   w-full py-1.5 rounded-lg bg-surface2
                   border border-line hover:border-accent
-                  text-[11.5px] font-semibold text-ink transition
+                  text-xs font-semibold text-ink transition
                 "
               >
                 View Daily Attendance
@@ -2175,7 +2175,7 @@ export const Attendance = () => {
                 onClick={handleMonthlyExport}
                 className="
                   w-full py-1.5 rounded-lg bg-accent
-                  text-on-accent text-[11.5px] font-semibold
+                  text-on-accent text-xs font-semibold
                   flex items-center justify-center gap-1.5
                   hover:brightness-105
                 "
@@ -2193,13 +2193,13 @@ export const Attendance = () => {
       ==================================================== */}
 
       {activeTab === 'regularization' && (
-        <div className="glass-card !p-3.5 !rounded-xl space-y-2.5">
+        <div className="glass-card !p-4 !rounded-xl space-y-3">
           <div className="
             flex flex-wrap items-center justify-between
-            gap-2.5 pb-2.5 border-b border-line/60
+            gap-3 pb-3 border-b border-line/60
           ">
             <div>
-              <h3 className="font-display font-semibold text-sm text-ink">
+              <h3 className="font-display font-semibold text-base text-ink">
                 Attendance Regularization Queue
               </h3>
               <span className="text-[11px] text-muted">
@@ -2213,8 +2213,8 @@ export const Attendance = () => {
               onChange={event => setRegularizationFilter(event.target.value)}
               className="
                 bg-surface2 border border-line
-                rounded-lg px-2.5 py-1.5
-                text-[11.5px] text-ink
+                min-h-[36px] rounded-lg px-3 py-2
+                text-xs text-ink
               "
             >
               <option value="all">All Requests</option>
@@ -2235,7 +2235,7 @@ export const Attendance = () => {
                 <div
                   key={request.id}
                   className="
-                    p-2.5 rounded-xl bg-surface2/50
+                    p-3 rounded-xl bg-surface2/40
                     border border-line/50
                     flex flex-col sm:flex-row
                     items-start sm:items-center
@@ -2272,7 +2272,7 @@ export const Attendance = () => {
                         disabled={isSubmitting}
                         onClick={() => openRegularizationDecision(request, 'rejected')}
                         className="
-                          px-2.5 py-1 rounded-lg
+                          min-h-[34px] px-3 py-1.5 rounded-lg
                           bg-bad/15 border border-bad/30
                           text-bad hover:bg-bad/25
                           text-[11px] font-bold disabled:opacity-50
@@ -2286,7 +2286,7 @@ export const Attendance = () => {
                         disabled={isSubmitting}
                         onClick={() => openRegularizationDecision(request, 'approved')}
                         className="
-                          px-2.5 py-1 rounded-lg
+                          min-h-[34px] px-3 py-1.5 rounded-lg
                           bg-accent text-on-accent
                           hover:brightness-105
                           text-[11px] font-bold shadow-sm disabled:opacity-50

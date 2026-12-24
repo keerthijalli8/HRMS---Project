@@ -1974,7 +1974,7 @@ export const Tasks = () => {
 
                       </div>
 
-                      <h5 className="text-xs font-semibold leading-snug text-ink">
+                      <h5 className="text-sm font-semibold leading-snug text-ink">
                         {task.title}
                       </h5>
 
@@ -2042,7 +2042,7 @@ export const Tasks = () => {
           ariaLabelledby="task-form-title"
         >
 
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border !border-[#34515b] !bg-[#142c37] p-5 text-white shadow-2xl">
+          <div className="relative max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-xl border !border-line !bg-surface p-4 sm:p-5 text-ink shadow-xl">
 
             <div className="mb-4 flex items-start justify-between border-b border-line/60 pb-3">
 
@@ -2050,7 +2050,7 @@ export const Tasks = () => {
 
                 <h3
                   id="task-form-title"
-                  className="font-display text-lg font-bold text-ink"
+                  className="font-display text-lg font-semibold text-ink"
                 >
                   {editingTaskId ? 'Edit Task' : 'Create New Task'}
                 </h3>
@@ -2079,12 +2079,12 @@ export const Tasks = () => {
 
               <fieldset
                 disabled={isBusy}
-                className="grid min-w-0 gap-4 sm:grid-cols-2"
+                className="grid min-w-0 gap-3 sm:grid-cols-2"
               >
 
-                <label className="space-y-1 sm:col-span-2">
+                <label className="min-w-0 space-y-1.5 sm:col-span-2">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Task Title *
                   </span>
 
@@ -2101,9 +2101,9 @@ export const Tasks = () => {
 
                 </label>
 
-                <label className="space-y-1 sm:col-span-2">
+                <label className="min-w-0 space-y-1.5 sm:col-span-2">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Description
                   </span>
 
@@ -2118,15 +2118,15 @@ export const Tasks = () => {
                     className={INPUT_CLASS}
                   />
 
-                  <span className="block text-right text-[10px] text-muted">
+                  <span className="block text-right text-[11px] text-muted">
                     {taskForm.description.length}/1000
                   </span>
 
                 </label>
 
-                <label className="space-y-1 sm:col-span-2">
+                <label className="min-w-0 space-y-1.5 sm:col-span-2">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Linked Project
                   </span>
 
@@ -2171,9 +2171,9 @@ export const Tasks = () => {
 
                 </label>
 
-                <label className="space-y-1">
+                <label className="min-w-0 space-y-1.5">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Assign To *
                   </span>
 
@@ -2207,7 +2207,7 @@ export const Tasks = () => {
 
                   {selectedFormProject && (
 
-                    <p className="text-[10px] text-muted">
+                    <p className="text-[11px] text-muted">
                       Only authorized project members are available.
                     </p>
 
@@ -2215,9 +2215,9 @@ export const Tasks = () => {
 
                 </label>
 
-                <label className="space-y-1">
+                <label className="min-w-0 space-y-1.5">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Category
                   </span>
 
@@ -2239,9 +2239,9 @@ export const Tasks = () => {
 
                 </label>
 
-                <label className="space-y-1">
+                <label className="min-w-0 space-y-1.5">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Start Date *
                   </span>
 
@@ -2259,9 +2259,9 @@ export const Tasks = () => {
 
                 </label>
 
-                <label className="space-y-1">
+                <label className="min-w-0 space-y-1.5">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Due Date *
                   </span>
 
@@ -2279,9 +2279,9 @@ export const Tasks = () => {
 
                 </label>
 
-                <label className="space-y-1">
+                <label className="min-w-0 space-y-1.5">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Priority
                   </span>
 
@@ -2303,9 +2303,9 @@ export const Tasks = () => {
 
                 </label>
 
-                <label className="space-y-1">
+                <label className="min-w-0 space-y-1.5">
 
-                  <span className="text-xs font-semibold text-muted">
+                  <span className="text-xs font-medium text-ink">
                     Status
                   </span>
 
@@ -2331,7 +2331,7 @@ export const Tasks = () => {
 
                   <div className="flex items-center justify-between">
 
-                    <span className="text-xs font-semibold text-muted">
+                    <span className="text-xs font-medium text-ink">
                       Task Progress
                     </span>
 
@@ -2358,10 +2358,10 @@ export const Tasks = () => {
                         Number(event.target.value)
                       )
                     }
-                    className="w-full accent-teal-400 disabled:opacity-50"
+                    className="w-full accent-[var(--accent)] disabled:opacity-50"
                   />
 
-                  <p className="text-[10px] text-muted">
+                  <p className="text-[11px] text-muted">
                     Completed tasks automatically reach 100% progress.
                   </p>
 
@@ -2373,13 +2373,13 @@ export const Tasks = () => {
                 <ErrorMessage message={formError} />
               </div>
 
-              <div className="mt-4 flex justify-end gap-2 border-t border-line/60 pt-3">
+              <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-line/60 pt-3">
 
                 <button
                   type="button"
                   disabled={isBusy}
                   onClick={closeTaskForm}
-                  className={`${BUTTON_CLASS} border border-line bg-surface2 text-ink`}
+                  className={`${BUTTON_CLASS} min-h-[36px] justify-center border border-line bg-surface2 text-ink`}
                 >
                   Cancel
                 </button>
@@ -2387,7 +2387,7 @@ export const Tasks = () => {
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className={`${BUTTON_CLASS} inline-flex items-center gap-2 bg-accent text-on-accent`}
+                  className={`${BUTTON_CLASS} min-h-[36px] justify-center inline-flex items-center gap-2 bg-accent text-on-accent`}
                 >
 
                   {busyAction === 'save-task' && (
@@ -2422,7 +2422,7 @@ export const Tasks = () => {
           ariaLabelledby="task-detail-title"
         >
 
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border !border-[#34515b] !bg-[#142c37] p-5 text-white shadow-2xl">
+          <div className="relative max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-xl border !border-line !bg-surface p-4 sm:p-5 text-ink shadow-xl">
 
             <div className="flex items-start justify-between gap-2 border-b border-line/60 pb-3">
 
@@ -2438,7 +2438,7 @@ export const Tasks = () => {
 
                   {isOverdue(detailTask, today) && (
 
-                    <span className="rounded-full bg-bad/10 px-2 py-1 text-[10px] text-bad">
+                    <span className="rounded-full bg-bad/10 px-2 py-1 text-[11px] text-bad">
                       Overdue
                     </span>
 
@@ -2448,12 +2448,12 @@ export const Tasks = () => {
 
                 <h3
                   id="task-detail-title"
-                  className="mt-2 font-display text-base font-bold text-white"
+                  className="mt-2 font-display text-lg font-semibold text-ink"
                 >
                   {detailTask.title}
                 </h3>
 
-                <p className="mt-1 text-[10px] text-muted">
+                <p className="mt-1 text-[11px] text-muted">
                   {detailTask.id}
                 </p>
 
@@ -2464,22 +2464,22 @@ export const Tasks = () => {
                 disabled={isBusy}
                 onClick={closeTaskDetails}
                 aria-label="Close task details"
-                className="rounded-lg p-2 text-muted hover:bg-white/10 disabled:opacity-50"
+                className="rounded-lg p-2 text-muted hover:bg-surface2 hover:text-ink disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
 
             </div>
 
-            <p className="my-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">
+            <p className="my-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">
               {detailTask.description || 'No description provided.'}
             </p>
 
-            <div className="mb-3 grid grid-cols-2 gap-3 rounded-xl border border-line/50 bg-surface2/60 p-3 text-xs">
+            <div className="mb-3 grid grid-cols-2 gap-4 rounded-xl border border-line/50 bg-surface2/40 p-3 text-sm">
 
               <div>
 
-                <span className="block text-[10px] text-muted">
+                <span className="block text-[11px] text-muted">
                   Assignee
                 </span>
 
@@ -2491,7 +2491,7 @@ export const Tasks = () => {
 
               <div>
 
-                <span className="block text-[10px] text-muted">
+                <span className="block text-[11px] text-muted">
                   Category
                 </span>
 
@@ -2503,7 +2503,7 @@ export const Tasks = () => {
 
               <div>
 
-                <span className="block text-[10px] text-muted">
+                <span className="block text-[11px] text-muted">
                   Start Date
                 </span>
 
@@ -2515,7 +2515,7 @@ export const Tasks = () => {
 
               <div>
 
-                <span className="block text-[10px] text-muted">
+                <span className="block text-[11px] text-muted">
                   Due Date
                 </span>
 
@@ -2527,7 +2527,7 @@ export const Tasks = () => {
 
               <div className="col-span-2">
 
-                <span className="block text-[10px] text-muted">
+                <span className="block text-[11px] text-muted">
                   Linked Project
                 </span>
 
@@ -2576,10 +2576,10 @@ export const Tasks = () => {
 
                   <form
                     onSubmit={handleProgressUpdate}
-                    className="flex flex-wrap items-center gap-2 border-t border-line/50 pt-3"
+                    className="flex flex-wrap items-end gap-3 border-t border-line/50 pt-3"
                   >
 
-                    <label className="flex-1 space-y-1">
+                    <label className="min-w-[120px] flex-1 space-y-1.5">
 
                       <span className="text-xs text-muted">
                         Update Progress (%)
@@ -2610,7 +2610,7 @@ export const Tasks = () => {
                         isBusy ||
                         progressDraft === ''
                       }
-                      className={`${BUTTON_CLASS} mt-4 bg-accent text-on-accent`}
+                      className={`${BUTTON_CLASS} min-h-[36px] justify-center bg-accent text-on-accent`}
                     >
                       Save Progress
                     </button>
@@ -2641,17 +2641,17 @@ export const Tasks = () => {
 
               <div className="flex items-center justify-between">
 
-                <span className="text-xs font-bold uppercase tracking-wider text-muted">
+                <span className="text-sm font-semibold text-muted">
                   Discussion & Review Notes
                 </span>
 
-                <span className="text-[10px] text-muted">
+                <span className="text-[11px] text-muted">
                   {safeArray(detailTask.comments).length} comments
                 </span>
 
               </div>
 
-              <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
 
                 {!safeArray(detailTask.comments).length && (
 
@@ -2665,10 +2665,10 @@ export const Tasks = () => {
 
                   <div
                     key={comment?.id || index}
-                    className="rounded-lg border border-line/30 bg-surface2/40 p-3 text-xs"
+                    className="rounded-lg border border-line bg-surface2/30 p-3 text-xs"
                   >
 
-                    <div className="mb-1 flex flex-wrap justify-between gap-2 text-[10px] text-muted">
+                    <div className="mb-1 flex flex-wrap justify-between gap-2 text-[11px] text-muted">
 
                       <strong className="text-accent">
                         {comment?.author || 'Team Member'}
@@ -2718,7 +2718,7 @@ export const Tasks = () => {
 
                 <div className="flex items-center justify-between">
 
-                  <span className="text-[10px] text-muted">
+                  <span className="text-[11px] text-muted">
                     {newCommentText.length}/{MAX_COMMENT_LENGTH}
                   </span>
 
@@ -2728,7 +2728,7 @@ export const Tasks = () => {
                       isBusy ||
                       !newCommentText.trim()
                     }
-                    className={`${BUTTON_CLASS} flex items-center gap-1.5 bg-accent text-on-accent`}
+                    className={`${BUTTON_CLASS} min-h-[36px] justify-center flex items-center gap-1.5 bg-accent text-on-accent`}
                   >
 
                     {busyAction === 'comment'
@@ -2759,7 +2759,7 @@ export const Tasks = () => {
                     type="button"
                     disabled={isBusy}
                     onClick={() => openDeleteTask(detailTask)}
-                    className={`${BUTTON_CLASS} flex items-center gap-1.5 border border-bad/30 bg-bad/10 text-bad`}
+                    className={`${BUTTON_CLASS} min-h-[36px] justify-center flex items-center gap-1.5 border border-bad/30 bg-bad/10 text-bad`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete
@@ -2769,7 +2769,7 @@ export const Tasks = () => {
                     type="button"
                     disabled={isBusy}
                     onClick={() => openEditTask(detailTask)}
-                    className={`${BUTTON_CLASS} flex items-center gap-1.5 bg-accent text-on-accent`}
+                    className={`${BUTTON_CLASS} min-h-[36px] justify-center flex items-center gap-1.5 bg-accent text-on-accent`}
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     Edit Task
@@ -2783,7 +2783,7 @@ export const Tasks = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={closeTaskDetails}
-                className={`${BUTTON_CLASS} border border-line bg-surface2 text-ink`}
+                className={`${BUTTON_CLASS} min-h-[36px] justify-center border border-line bg-surface2 text-ink`}
               >
                 Close
               </button>
@@ -2806,7 +2806,7 @@ export const Tasks = () => {
           ariaLabelledby="delete-task-title"
         >
 
-          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#34515b] bg-[#142c37] p-5 shadow-2xl">
+          <div className="w-full max-w-sm space-y-4 rounded-xl border border-line bg-surface p-4 sm:p-5 text-ink shadow-xl">
 
             <div className="flex items-center gap-3">
 
@@ -2834,13 +2834,13 @@ export const Tasks = () => {
 
             <ErrorMessage message={actionError} />
 
-            <div className="flex justify-end gap-2 border-t border-line/60 pt-3">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line/60 pt-3">
 
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={closeDeleteTask}
-                className={`${BUTTON_CLASS} border border-line bg-surface2 text-ink`}
+                className={`${BUTTON_CLASS} min-h-[36px] justify-center border border-line bg-surface2 text-ink`}
               >
                 Cancel
               </button>
@@ -2849,7 +2849,7 @@ export const Tasks = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={handleDeleteTask}
-                className={`${BUTTON_CLASS} flex items-center gap-2 bg-bad text-[#142c37]`}
+                className={`${BUTTON_CLASS} min-h-[36px] justify-center flex items-center gap-2 border border-bad/40 bg-bad/15 text-bad hover:bg-bad/25`}
               >
 
                 {busyAction === 'delete' && (
