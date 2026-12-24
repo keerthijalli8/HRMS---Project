@@ -614,7 +614,7 @@ export default function SubscriptionDetails() {
             >
               <Icon size={15} />
               {pill.label}
-              <small>{pill.count}</small>
+              
             </button>
           );
         })}

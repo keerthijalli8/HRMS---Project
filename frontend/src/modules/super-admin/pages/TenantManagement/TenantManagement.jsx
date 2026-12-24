@@ -2226,11 +2226,7 @@ export default function TenantManagement() {
               <Icon size={17} />
               <span>{pill.label}</span>
 
-              {pill.value === "Branches" && (
-                <span className="tenant-pill-count">
-                  {branchCompanies.reduce((total, tenant) => total + tenant.branchCount, 0)}
-                </span>
-              )}
+              
             </button>
           );
         })}
