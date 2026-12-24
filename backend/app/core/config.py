@@ -50,15 +50,16 @@ def resolve_database_url(
     backend_env_url: str,
     process_env_url: str,
     sqlite_fallback_path: Path,
+    allow_remote_db: bool = False,
 ) -> tuple[str, bool]:
-    """Resolve the DB URL while preventing remote PostgreSQL in local mode."""
+    """Resolve the DB URL while preventing remote PostgreSQL in local mode unless opted in."""
     env = (environment or "development").strip().lower()
     local_mode = env in {"development", "dev", "local", "test"}
     candidate = (
         (backend_env_url or process_env_url) if local_mode else (process_env_url or backend_env_url)
     ).strip()
 
-    if local_mode and candidate.startswith(("postgres://", "postgresql://", "postgresql+")):
+    if local_mode and not allow_remote_db and candidate.startswith(("postgres://", "postgresql://", "postgresql+")):
         host = urlparse(candidate).hostname
         if host not in {"localhost", "127.0.0.1", "::1"}:
             logger.warning("Ignoring non-local PostgreSQL DATABASE_URL in %s mode; using SQLite.", env)
@@ -100,11 +101,15 @@ class Settings:
             )
         sqlite_rel = os.getenv("SQLITE_FALLBACK_PATH", "./data/hrms_dashboards.sqlite")
         self.sqlite_fallback_path: Path = (BACKEND_ROOT / sqlite_rel).resolve()
+        allow_remote_db = (
+            os.getenv("ALLOW_REMOTE_DB") or _backend_env.get("ALLOW_REMOTE_DB") or "false"
+        ).strip().lower() in {"1", "true", "yes"}
         self.sqlalchemy_database_url, self.is_postgres = resolve_database_url(
             environment=self.env,
             backend_env_url=(_backend_env.get("DATABASE_URL") or "").strip(),
             process_env_url=os.getenv("DATABASE_URL", "").strip(),
             sqlite_fallback_path=self.sqlite_fallback_path,
+            allow_remote_db=allow_remote_db,
         )
         raw_db_url = self.sqlalchemy_database_url
         self.db_ssl: bool = os.getenv("DB_SSL", "false").lower() == "true" or bool(

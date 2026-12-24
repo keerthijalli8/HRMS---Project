@@ -606,24 +606,42 @@ def ensure_tenant_access(
             {"code": "TENANT_INACTIVE"},
         )
     if db is not None and tenant:
-        license_record = db.scalars(
-            select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
-        ).first()
+        license_res = db.scalars(
+            select(CompanyLicense)
+            .where(CompanyLicense.tenant_id == tenant.id)
+            .order_by(CompanyLicense.created_at.desc())
+        )
+        if hasattr(license_res, "all"):
+            licenses = list(license_res.all())
+        else:
+            first_lic = license_res.first()
+            licenses = [first_lic] if first_lic is not None else []
         # Preserve the existing access behavior for legacy tenants that have
-        # no license row yet. Once a license exists, its lifecycle state is
-        # authoritative for tenant access.
-        if not license_record:
+        # no license row yet. Once licenses exist, prefer organization-scoped
+        # rows and allow access if a matching license is Active and non-expired.
+        if not licenses:
             return
-        license_status = (license_record.status or "Pending Activation").strip()
-        if license_status.casefold() == "active":
-            if license_record.expires_at and license_record.expires_at[:10] < today_ist():
-                license_status = "Expired"
-        if license_status != "Active":
-            raise AppError(
-                status.HTTP_403_FORBIDDEN,
-                "Tenant license is not active.",
-                {"code": "LICENSE_INACTIVE", "licenseStatus": license_status},
-            )
+
+        org_id = getattr(organization, "id", None)
+        org_licenses = [lic for lic in licenses if org_id and lic.organization_id == org_id]
+        candidates = org_licenses or [lic for lic in licenses if not lic.organization_id] or licenses
+
+        today = today_ist()
+        effective_statuses: list[str] = []
+        for lic in candidates:
+            lic_status = (lic.status or "Pending Activation").strip()
+            if lic_status.casefold() == "active":
+                if lic.expires_at and lic.expires_at[:10] < today:
+                    lic_status = "Expired"
+                else:
+                    return
+            effective_statuses.append(lic_status)
+
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant license is not active.",
+            {"code": "LICENSE_INACTIVE", "licenseStatus": effective_statuses[0]},
+        )
 
 
 @dataclass

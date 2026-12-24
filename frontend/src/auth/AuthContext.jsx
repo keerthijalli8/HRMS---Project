@@ -168,8 +168,8 @@ export function AuthProvider({ children }) {
       try {
         const res = await authApi.getMe();
         pinStoredTokenToTab(token);
-        await hydrateDashboardStateFromServer();
         if (active) setUser(normalizeUser(res.user));
+        hydrateDashboardStateFromServer().catch(() => false);
       } catch (err) {
         console.warn('Session expired or invalid:', err);
         setStoredToken(null);
@@ -264,7 +264,6 @@ export function AuthProvider({ children }) {
       }
     }
     const normalized = normalizeUser(rawUser);
-    await hydrateDashboardStateFromServer();
     setUser(normalized);
     setPending2FA(null);
     if (typeof window !== 'undefined') {
@@ -274,6 +273,8 @@ export function AuthProvider({ children }) {
         })
       );
     }
+    // Hydrate dashboard state asynchronously so slow /api/state never blocks login navigation
+    hydrateDashboardStateFromServer().catch(() => false);
     return normalized;
   };
 

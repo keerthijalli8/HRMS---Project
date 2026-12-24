@@ -159,11 +159,14 @@ export async function hydrateDashboardStateFromServer() {
     return false;
   }
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 4000) : null;
   try {
     const headers = await buildHeaders({}, true);
     const res = await fetch(`${API_BASE}/state`, {
       method: 'GET',
-      headers
+      headers,
+      signal: controller ? controller.signal : undefined
     });
 
     if (!res.ok) {
@@ -203,6 +206,8 @@ export async function hydrateDashboardStateFromServer() {
   } catch (err) {
     console.warn('Unable to hydrate dashboard state from PostgreSQL:', err);
     return false;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 

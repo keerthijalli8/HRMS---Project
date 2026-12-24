@@ -268,3 +268,66 @@ def test_audit_log_forgery_blocked_for_employees(sec_client):
     adm_res = client.post("/api/v1/audit-logs", json=payload, headers={"Authorization": f"Bearer {adm_token}"})
     assert adm_res.status_code == 201
     assert adm_res.json()["data"]["actorId"] == "ADM-SEC-1"
+
+
+def test_ensure_tenant_access_license_selection_rules():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from app.models.core import Base, CompanyLicense, Organization, TenantRecord
+    from app.core.security import AppError, ensure_tenant_access
+
+    schema_map = {t.schema: None for t in Base.metadata.tables.values() if t.schema}
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+        execution_options={"schema_translate_map": schema_map},
+    )
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(bind=engine, autocommit=False, autoflush=False, expire_on_commit=False)
+
+    with Session() as db:
+        t1 = TenantRecord(id="TEN-L1", name="Tenant L1", domain="l1.in", status="Active")
+        o1 = Organization(id="ORG-L1", tenant_id="TEN-L1", name="Org L1", tagline="Org L1", domain="l1.in", status="ACTIVE")
+        o2_other = Organization(id="ORG-OTHER", tenant_id="TEN-L1", name="Org Other", tagline="Other", domain="other.in", status="ACTIVE")
+        db.add_all([t1, o1])
+        db.commit()
+
+        # 1. Tenant with no license -> allowed (legacy behavior preserved)
+        ensure_tenant_access("HR", o1, t1, db=db)
+
+        # 2. Older Revoked (unassigned) + newer Active (org-assigned) -> allowed!
+        db.add_all([
+            CompanyLicense(id="LIC-OLD-REV", license_key="KEY-TEST-OLD-001", tenant_id="TEN-L1", organization_id=None, status="Revoked", company="L1", plan_name="Enterprise", issued_at="2026-12-01", expires_at="2028-12-31", created_at="2026-12-01 00:00:00"),
+            CompanyLicense(id="LIC-NEW-ACT", license_key="KEY-TEST-NEW-002", tenant_id="TEN-L1", organization_id="ORG-L1", status="active", company="L1", plan_name="Enterprise", issued_at="2026-12-15", expires_at="2030-12-31", created_at="2026-12-15 00:00:00"),
+        ])
+        db.commit()
+        ensure_tenant_access("HR", o1, t1, db=db)  # case-insensitive 'active' succeeds
+
+        # 3. Organization-specific selection: ORG-OTHER has no org-assigned license -> falls back to unassigned Revoked -> blocked!
+        with pytest.raises(AppError) as exc_o2:
+            ensure_tenant_access("HR", o2_other, t1, db=db)
+        assert exc_o2.value.status_code == 403
+        assert exc_o2.value.extra["code"] == "LICENSE_INACTIVE"
+
+        # 4. SUPER_ADMIN bypass remains unchanged even when license is blocked
+        ensure_tenant_access("SUPER_ADMIN", o2_other, t1, db=db)
+
+        # 5. Suspended org license blocks access when no Active license exists for org
+        lic = db.get(CompanyLicense, "LIC-NEW-ACT")
+        lic.status = "Suspended"
+        db.commit()
+        with pytest.raises(AppError) as exc_susp:
+            ensure_tenant_access("HR", o1, t1, db=db)
+        assert exc_susp.value.status_code == 403
+        assert exc_susp.value.extra["licenseStatus"] == "Suspended"
+
+        # 6. Expired Active license blocks access with licenseStatus='Expired'
+        lic.status = "Active"
+        lic.expires_at = "2020-01-01"
+        db.commit()
+        with pytest.raises(AppError) as exc_exp:
+            ensure_tenant_access("HR", o1, t1, db=db)
+        assert exc_exp.value.status_code == 403
+        assert exc_exp.value.extra["licenseStatus"] == "Expired"
