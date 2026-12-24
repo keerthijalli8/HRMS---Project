@@ -185,14 +185,6 @@ const SIDEBAR_MODULES = [
     section: 'COMPENSATION & INSIGHTS',
   },
   {
-    id: 'salary-structures',
-    label: 'Salary Structures',
-    icon: FileText,
-    route: 'salary-structures',
-    permission: 'Payroll',
-    section: 'COMPENSATION & INSIGHTS',
-  },
-  {
     id: 'reimbursements',
     label: 'Reimbursements',
     icon: Receipt,
