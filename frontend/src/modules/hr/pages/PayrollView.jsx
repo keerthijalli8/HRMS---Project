@@ -11,6 +11,7 @@ import { Icon } from "../components/Icon.jsx";
 import { BrandLogo } from "../../../components/BrandLogo.jsx";
 import { RevealedBenefitsPanel } from "../components/RevealedBenefitsPanel.jsx";
 import { PayrollLifecyclePanel } from "../components/PayrollLifecyclePanel.jsx";
+import { SalaryStructuresView } from "./SalaryStructuresView.jsx";
 import { employeeData } from "../data/mockData.js";
 import { formatCurrency } from "../utils/format.js";
 
@@ -1892,7 +1893,7 @@ export const PayrollView = ({
   // ============================================================
 
   const tabs = [
-    { id: "structures", label: "Salary Structures", icon: "layers" },
+    { id: "structures", label: "Manage Salary Structures", icon: "layers" },
     { id: "runs", label: "Payroll Runs", icon: "play-circle" },
     { id: "payslips", label: "Payslips", icon: "file-text" }
   ];
@@ -1924,23 +1925,6 @@ export const PayrollView = ({
 
   return (
     <div className="w-full min-w-0 flex flex-col gap-5 font-sans text-ink">
-      <PayrollLifecyclePanel
-        selectedCycle={selectedCycle}
-        availableCycles={availableCycles}
-        onCycleChange={selectCycle}
-        currentUser={currentUser}
-        onTriggerToast={onTriggerToast}
-        onRunUpdated={(run) => {
-          if (run?.payPeriod && run?.status) {
-            setCycleStatuses((prev) => ({ ...prev, [run.payPeriod]: run.status }));
-          }
-        }}
-        onRunDataChange={handleBackendRunDataChange}
-        onViewPayslips={() => {
-          setActivePayrollTab("payslips");
-          setPayslipSubTab("employee");
-        }}
-      />
       {/* PAYROLL NAVIGATION */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="hr-tab-track flex flex-wrap items-center gap-1 rounded-xl p-1 w-fit">
@@ -1963,17 +1947,6 @@ export const PayrollView = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {activePayrollTab === "structures" && (
-            <button
-              type="button"
-              onClick={openCreateStructureModal}
-              className={PRIMARY}
-            >
-              <Icon name="plus" className="w-4 h-4" />
-              Create Salary Structure
-            </button>
-          )}
-
           {activePayrollTab === "runs" && (
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -2021,225 +1994,35 @@ export const PayrollView = ({
         </div>
       </div>
 
+      {/* Kept mounted to avoid duplicate API calls when switching between Payroll Runs and Payslips */}
+      <div className={activePayrollTab === "runs" ? "" : "hidden"}>
+        <PayrollLifecyclePanel
+          selectedCycle={selectedCycle}
+          availableCycles={availableCycles}
+          onCycleChange={selectCycle}
+          currentUser={currentUser}
+          onTriggerToast={onTriggerToast}
+          onRunUpdated={(run) => {
+            if (run?.payPeriod && run?.status) {
+              setCycleStatuses((prev) => ({ ...prev, [run.payPeriod]: run.status }));
+            }
+          }}
+          onRunDataChange={handleBackendRunDataChange}
+          onViewPayslips={() => {
+            setActivePayrollTab("payslips");
+            setPayslipSubTab("employee");
+          }}
+        />
+      </div>
+
       {salaryUnlocked && <RevealedBenefitsPanel currentUser={currentUser} />}
 
 
       {/* ======================================================
-          TAB 1 — SALARY STRUCTURES
+          TAB 1 — MANAGE SALARY STRUCTURES
       ====================================================== */}
       {activePayrollTab === "structures" && (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <MetricCard
-              label="Total Employees"
-              value={allEmployeesList.length}
-              description="Employee salary records"
-              icon="users"
-              onClick={resetStructureFilters}
-            />
-            <MetricCard
-              label="Salary Structures"
-              value={structureRows.length}
-              description="Calculated salary packages"
-              icon="layers"
-              onClick={resetStructureFilters}
-            />
-            <MetricCard
-              label="Pending Confirmation"
-              value={pendingCount}
-              description="Awaiting salary confirmation"
-              icon="clock"
-              tone="warn"
-              selected={structureStatus === "pending"}
-              onClick={() =>
-                setStructureStatus((prev) => (prev === "pending" ? "" : "pending"))
-              }
-            />
-            <MetricCard
-              label="Confirmed & Locked"
-              value={lockedCount}
-              description="Approved salary structures"
-              icon="lock"
-              tone="good"
-              selected={structureStatus === "locked"}
-              onClick={() =>
-                setStructureStatus((prev) => (prev === "locked" ? "" : "locked"))
-              }
-            />
-          </div>
-
-          <section className={`${CARD} overflow-hidden`}>
-            <PanelHeader
-              title="Salary Structures"
-              description={`${COMPANY.name} · Manage employee salary packages, confirm structures and maintain salary confidentiality.`}
-              actions={
-                <StatusBadge
-                  label={salaryUnlocked ? "Salary Visible" : "Salary Hidden"}
-                  tone={salaryUnlocked ? "accent" : "neutral"}
-                  icon={salaryUnlocked ? "eye" : "lock"}
-                />
-              }
-            />
-
-            <div className="px-6 pb-5 pt-1 flex flex-col 2xl:flex-row items-end gap-3">
-              <div className="w-full 2xl:flex-1">
-                <SearchField
-                  value={structureSearch}
-                  onChange={setStructureSearch}
-                  placeholder="Search employee name, ID or email..."
-                />
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full 2xl:w-auto">
-                <FilterSelect
-                  label="Grade"
-                  value={gradeFilter}
-                  onChange={setGradeFilter}
-                  options={gradeOptions}
-                  allLabel="All Grades"
-                />
-                <FilterSelect
-                  label="Department"
-                  value={departmentFilter}
-                  onChange={setDepartmentFilter}
-                  options={departmentOptions}
-                  allLabel="All Departments"
-                />
-                <FilterSelect
-                  label="Location"
-                  value={locationFilter}
-                  onChange={setLocationFilter}
-                  options={locationOptions}
-                  allLabel="All Locations"
-                />
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-semibold text-muted">
-                    Status
-                  </span>
-                  <select
-                    value={structureStatus}
-                    onChange={(event) => setStructureStatus(event.target.value)}
-                    className={INPUT}
-                  >
-                    <option value="">All Status</option>
-                    <option value="pending">Pending</option>
-                    <option value="locked">Confirmed & Locked</option>
-                  </select>
-                </label>
-              </div>
-
-              <button
-                type="button"
-                onClick={resetStructureFilters}
-                className={SECONDARY}
-              >
-                Reset
-              </button>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1050px] text-left text-xs">
-                <thead className={TABLE_HEAD}>
-                  <tr>
-                    <th className={TH}>Employee & Email</th>
-                    <th className={TH}>Grade</th>
-                    <th className={TH}>Role & Department</th>
-                    <th className={TH}>Experience & Location</th>
-                    <th className={`${TH} text-right`}>Annual CTC</th>
-                    <th className={TH}>Status / Lock</th>
-                    <th className={`${TH} text-right`}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line/35">
-                  {!structurePagination.rows.length && (
-                    <EmptyTable
-                      colSpan={7}
-                      message="No salary structures match your selected filters."
-                    />
-                  )}
-
-                  {structurePagination.rows.map((row) => (
-                    <tr key={row.id} className={ROW}>
-                      <td className={TD}>
-                        <EmployeeCell employee={row} />
-                      </td>
-                      <td className={TD}>
-                        <StatusBadge label={row.grade || "—"} tone="accent" />
-                      </td>
-                      <td className={TD}>
-                        <p className="font-semibold text-ink">{row.role}</p>
-                        <p className="text-[11px] text-muted mt-1">
-                          {row.department}
-                        </p>
-                      </td>
-                      <td className={TD}>
-                        <p className="text-ink font-medium">
-                          {row.experience ?? 0} yrs experience
-                        </p>
-                        <div className="flex items-center gap-1 text-[11px] text-muted mt-1">
-                          <Icon name="map-pin" className="w-3 h-3" />
-                          {row.location}
-                        </div>
-                      </td>
-                      <td
-                        className={`${TD} text-right text-accent font-num font-bold whitespace-nowrap`}
-                      >
-                        {mask(row.annualCTC)}
-                      </td>
-                      <td className={TD}>
-                        <StatusBadge
-                          label={
-                            row.isConfirmed
-                              ? "Confirmed & Locked"
-                              : "Pending Confirmation"
-                          }
-                          tone={row.isConfirmed ? "good" : "warn"}
-                          icon={row.isConfirmed ? "lock" : "clock"}
-                        />
-                      </td>
-                      <td className={TD}>
-                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          {row.isConfirmed && (
-                            <button
-                              type="button"
-                              disabled={isLockedCycle}
-                              onClick={() => openBonusModal(row)}
-                              className={SECONDARY}
-                              title={`Bonus for ${selectedCycle}`}
-                            >
-                              <Icon name="plus" className="w-3.5 h-3.5" />
-                              Bonus
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => openEditStructureModal(row)}
-                            className={SECONDARY}
-                          >
-                            <Icon
-                              name={row.isConfirmed ? "eye" : "lock"}
-                              className="w-3.5 h-3.5"
-                            />
-                            {row.isConfirmed ? "View Details" : "Confirm & Lock"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <Pagination pagination={structurePagination} />
-          </section>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <Icon name="lock" className="w-3.5 h-3.5 text-accent" />
-            Confirmed salary structures are locked. Bonuses apply to the selected
-            payroll cycle: <strong className="text-ink">{selectedCycle}</strong>
-          </div>
-        </div>
+        <SalaryStructuresView onTriggerToast={onTriggerToast} />
       )}
 
 

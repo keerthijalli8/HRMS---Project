@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import calendar
 import json
 import secrets
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -25,11 +27,14 @@ from app.core.security import (
 )
 from app.deps import require_permission
 from app.models.core import (
+    AttendanceRecord,
     BenefitConfig,
     BonusBatch,
     BonusItem,
     Employee,
     EmployeeBenefitAssignment,
+    Holiday,
+    LeaveRequest,
     LopRecord,
     Organization,
     PayrollRun,
@@ -46,12 +51,14 @@ from app.services.payroll_service import (
     PAYROLL_ALLOWED_TRANSITIONS,
     REIMBURSEMENT_ALLOWED_TRANSITIONS,
     ZERO,
+    compute_attendance_summary,
     compute_employee_payroll_item,
     compute_salary_structure_from_ctc,
     date_ranges_overlap,
     now_iso,
     q2,
     record_payroll_audit,
+    resolve_payroll_cutoff,
 )
 
 router = APIRouter(tags=["Payroll, Salary Structures, LOP, Benefits, Bonuses & Reimbursements"])
@@ -133,6 +140,37 @@ def _serialize_run(r: PayrollRun, items: list[PayrollRunItem] | None = None) -> 
     }
     if items is not None:
         data["items"] = [_serialize_run_item(it) for it in items]
+        data["totalLopDeduction"] = round(sum(_d(it.lop_deduction) for it in items), 2)
+        first_att = (json.loads(items[0].breakdown_json or "{}").get("attendance") if items else None) or {}
+        if first_att.get("cutoffStart") or first_att.get("cutoffEnd"):
+            data["cutoffStart"] = first_att.get("cutoffStart")
+            data["cutoffEnd"] = first_att.get("cutoffEnd")
+            data["cutoffLabel"] = first_att.get("cutoffLabel") or f"{first_att.get('cutoffStart')} – {first_att.get('cutoffEnd')}"
+            data["periodDays"] = first_att.get("periodDays")
+        missing_att_emps = []
+        for it in items:
+            try:
+                it_warns = json.loads(it.warnings_json or "[]")
+            except Exception:
+                it_warns = []
+            if "NO_ATTENDANCE_RECORDS" in it_warns:
+                missing_att_emps.append({"employeeId": it.employee_id, "employeeName": it.employee_name or it.employee_id})
+        data["missingAttendanceCount"] = len(missing_att_emps)
+        data["missingAttendanceEmployees"] = missing_att_emps
+        run_policy = data.get("policy") if isinstance(data.get("policy"), dict) else {}
+        require_att = run_policy.get("requireAttendanceForConfirmation", True)
+        is_provisional = bool(missing_att_emps) and bool(require_att) and r.status not in {"Approved", "Locked", "Paid"}
+        data["validationStatus"] = "Attendance Validation Pending" if is_provisional else "Validated"
+        data["totalsAreProvisional"] = is_provisional
+        data["canConfirm"] = (r.status in {"Draft", "Calculated"}) and (not is_provisional)
+        data["provisionalGross"] = _d(r.total_gross) if is_provisional else None
+        data["provisionalLopDeduction"] = data["totalLopDeduction"] if is_provisional else None
+        data["provisionalDeductions"] = _d(r.total_deductions) if is_provisional else None
+        data["provisionalNet"] = _d(r.total_net) if is_provisional else None
+        data["validatedGross"] = None if is_provisional else _d(r.total_gross)
+        data["validatedLopDeduction"] = None if is_provisional else data["totalLopDeduction"]
+        data["validatedDeductions"] = None if is_provisional else _d(r.total_deductions)
+        data["validatedNet"] = None if is_provisional else _d(r.total_net)
     return data
 
 
@@ -167,7 +205,8 @@ def _serialize_run_item(it: PayrollRunItem) -> dict[str, Any]:
         "totalDeductions": _d(it.total_deductions),
         "employerContributions": _d(it.employer_contributions),
         "netSalary": _d(it.net_salary),
-        "breakdown": json.loads(it.breakdown_json or "{}"),
+        "breakdown": (bd := json.loads(it.breakdown_json or "{}")),
+        "attendance": bd.get("attendance") or {},
         "warnings": json.loads(it.warnings_json or "[]"),
         "status": it.status,
     }
@@ -538,8 +577,12 @@ def list_salary_structures(
     if role not in _PAYROLL_ADMIN_ROLES:
         # Non-HR users may only view their own salary structure
         stmt = stmt.where(SalaryStructure.employee_id == user.employee_id)
-    elif employeeId:
-        stmt = stmt.where(SalaryStructure.employee_id == employeeId.strip())
+    else:
+        if employeeId:
+            stmt = stmt.where(SalaryStructure.employee_id == employeeId.strip())
+        if role != "SUPER_ADMIN":
+            platform_ids = select(Employee.id).where(func.upper(func.trim(Employee.role)) == "SUPER_ADMIN")
+            stmt = stmt.where(~SalaryStructure.employee_id.in_(platform_ids))
     if status_filter:
         stmt = stmt.where(SalaryStructure.status == status_filter.strip())
     rows = db.scalars(stmt.order_by(SalaryStructure.effective_from.desc(), SalaryStructure.created_at.desc())).all()
@@ -604,6 +647,11 @@ def create_salary_structure(
 ):
     tenant_id = require_verified_tenant_context(db, user)
     emp = _require_tenant_employee(db, tenant_id, payload.employeeId)
+    if (emp.role or "").strip().upper() == "SUPER_ADMIN":
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            "Super Admin platform accounts cannot be assigned an employee salary structure.",
+        )
     if payload.effectiveTo and payload.effectiveTo < payload.effectiveFrom:
         raise AppError(status.HTTP_400_BAD_REQUEST, "effectiveTo cannot be before effectiveFrom.")
 
@@ -792,8 +840,26 @@ def update_salary_structure_status(
 # ============================================================
 
 
+def _period_date_bounds(pay_period: str) -> tuple[str, str] | None:
+    """Parse 'Month YYYY' into ('YYYY-MM-01', 'YYYY-MM-DD') ISO bounds for effective-date matching."""
+    text = (pay_period or "").strip()
+    for fmt in ("%B %Y", "%b %Y"):
+        try:
+            dt = datetime.strptime(text, fmt)
+            last_day = calendar.monthrange(dt.year, dt.month)[1]
+            return f"{dt.year:04d}-{dt.month:02d}-01", f"{dt.year:04d}-{dt.month:02d}-{last_day:02d}"
+        except ValueError:
+            continue
+    return None
+
+
 @router.get("/payroll/runs")
-def list_payroll_runs(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+def list_payroll_runs(
+    payPeriod: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
     _deny_it_admin_salary(user)
     tenant_id = require_verified_tenant_context(db, user)
     accessible_ids = _payroll_employee_ids(db, user)
@@ -801,11 +867,12 @@ def list_payroll_runs(user: CurrentUser = Depends(authenticate), db: Session = D
         PayslipRecord.employee_id.in_(accessible_ids),
         PayslipRecord.payroll_run_id.is_not(None),
     )
-    rows = db.scalars(
-        select(PayrollRun)
-        .where((PayrollRun.tenant_id == tenant_id) | (PayrollRun.id.in_(run_ids)))
-        .order_by(PayrollRun.created_at.desc())
-    ).all()
+    stmt = select(PayrollRun).where((PayrollRun.tenant_id == tenant_id) | (PayrollRun.id.in_(run_ids)))
+    if payPeriod and payPeriod.strip():
+        stmt = stmt.where(func.lower(func.trim(PayrollRun.pay_period)) == payPeriod.strip().lower())
+    if status_filter and status_filter.strip() and status_filter.strip().upper() != "ALL":
+        stmt = stmt.where(func.lower(func.trim(PayrollRun.status)) == status_filter.strip().lower())
+    rows = db.scalars(stmt.order_by(PayrollRun.created_at.desc())).all()
     return {"count": len(rows), "data": [_serialize_run(r) for r in rows]}
 
 
@@ -879,11 +946,15 @@ def calculate_payroll_run(
         if not payload.allowRecalculate:
             raise AppError(status.HTTP_409_CONFLICT, f"Duplicate payroll run already exists for '{pay_period}'.")
 
-    # Resolve tenant employees (strict tenant isolation preserved)
+    # Resolve tenant employees (strict tenant isolation + exclude platform SUPER_ADMIN accounts)
     base_emp_stmt = (
         select(Employee)
         .join(Organization, Employee.organization_id == Organization.id)
-        .where(Organization.tenant_id == tenant_id, Employee.is_active == 1)
+        .where(
+            Organization.tenant_id == tenant_id,
+            Employee.is_active == 1,
+            func.upper(func.trim(Employee.role)) != "SUPER_ADMIN",
+        )
     )
     requested_ids = [e.strip() for e in (payload.employeeIds or []) if e and e.strip()]
     if requested_ids:
@@ -904,15 +975,67 @@ def calculate_payroll_run(
 
     emp_ids = [e.id for e in employees]
 
-    # Active salary structures
+    # Active salary structures applicable to the selected payroll period
+    period_bounds = _period_date_bounds(pay_period)
     structures = db.scalars(
-        select(SalaryStructure).where(
+        select(SalaryStructure)
+        .where(
             SalaryStructure.tenant_id == tenant_id,
             SalaryStructure.employee_id.in_(emp_ids),
             SalaryStructure.status == "Active",
         )
+        .order_by(SalaryStructure.effective_from.desc(), SalaryStructure.created_at.desc())
     ).all()
-    struct_by_emp: dict[str, SalaryStructure] = {s.employee_id: s for s in structures}
+    struct_by_emp: dict[str, SalaryStructure] = {}
+    for s in structures:
+        if s.employee_id in struct_by_emp:
+            continue
+        if period_bounds is not None:
+            p_start, p_end = period_bounds
+            eff_from = (s.effective_from or "").strip()
+            eff_to = (s.effective_to or "").strip()
+            if eff_from and eff_from > p_end:
+                continue
+            if eff_to and eff_to < p_start:
+                continue
+        struct_by_emp[s.employee_id] = s
+
+    # Resolve attendance cutoff window for this period
+    cutoff = resolve_payroll_cutoff(pay_period, payload.policyOverrides)
+    cutoff_start = cutoff["cutoff_start"]
+    cutoff_end = cutoff["cutoff_end"]
+
+    # Fetch attendance records, approved leave requests & holidays inside cutoff window
+    att_stmt = select(AttendanceRecord).where(AttendanceRecord.employee_id.in_(emp_ids))
+    if cutoff_start and cutoff_end:
+        att_stmt = att_stmt.where(
+            AttendanceRecord.work_date >= cutoff_start,
+            AttendanceRecord.work_date <= cutoff_end,
+        )
+    att_by_emp: dict[str, list[AttendanceRecord]] = {}
+    for rec in db.scalars(att_stmt).all():
+        att_by_emp.setdefault(rec.employee_id, []).append(rec)
+
+    lv_stmt = select(LeaveRequest).where(
+        LeaveRequest.employee_id.in_(emp_ids),
+        LeaveRequest.status == "Approved",
+    )
+    if cutoff_start and cutoff_end:
+        lv_stmt = lv_stmt.where(
+            LeaveRequest.start_date <= cutoff_end,
+            LeaveRequest.end_date >= cutoff_start,
+        )
+    lv_by_emp: dict[str, list[LeaveRequest]] = {}
+    for lv in db.scalars(lv_stmt).all():
+        lv_by_emp.setdefault(lv.employee_id, []).append(lv)
+
+    hol_stmt = select(Holiday).where(Holiday.tenant_id == tenant_id)
+    if cutoff_start and cutoff_end:
+        hol_stmt = hol_stmt.where(
+            Holiday.holiday_date >= cutoff_start,
+            Holiday.holiday_date <= cutoff_end,
+        )
+    holiday_dates = {str(h.holiday_date or "").strip()[:10] for h in db.scalars(hol_stmt).all() if h.holiday_date}
 
     # Approved LOP for this period
     lops = db.scalars(
@@ -1004,6 +1127,35 @@ def calculate_payroll_run(
             warnings_summary.append({"employeeId": emp.id, "employeeName": emp.name, "warning": "Missing active salary structure."})
             continue
 
+        profile = {}
+        try:
+            profile = json.loads(emp.profile_json or "{}") if getattr(emp, "profile_json", None) else {}
+        except Exception:
+            profile = {}
+        join_date = profile.get("joiningDate") or profile.get("dateOfJoining") or profile.get("joinDate")
+        exit_date = profile.get("relievingDate") or profile.get("exitDate") or profile.get("lastWorkingDay") or profile.get("resignationDate")
+
+        att_summary = compute_attendance_summary(
+            cutoff_start=cutoff_start,
+            cutoff_end=cutoff_end,
+            attendance_records=att_by_emp.get(emp.id, []),
+            approved_leaves=lv_by_emp.get(emp.id, []),
+            holiday_dates=holiday_dates,
+            explicit_lop_days=lop_days_by_emp.get(emp.id, ZERO),
+            joining_date=join_date,
+            exit_date=exit_date,
+            default_period_days=cutoff["period_days"],
+        )
+        att_summary["cutoffLabel"] = cutoff["cutoff_label"]
+        for w in att_summary.get("warnings", []):
+            item_warnings.append(w)
+            if w == "NO_ATTENDANCE_RECORDS":
+                warnings_summary.append({
+                    "employeeId": emp.id,
+                    "employeeName": emp.name,
+                    "warning": f"No attendance records found for cutoff period {cutoff['cutoff_label']}.",
+                })
+
         calc = compute_employee_payroll_item(
             basic_salary=q2(sal.basic_salary),
             hra=q2(sal.hra),
@@ -1019,7 +1171,7 @@ def calculate_payroll_run(
             pf_applicable=bool(sal.pf_applicable),
             pt_applicable=bool(sal.pt_applicable),
             pf_on_actual=bool(sal.pf_on_actual),
-            lop_days=lop_days_by_emp.get(emp.id, ZERO),
+            lop_days=q2(att_summary["effectiveLopDays"]),
             bonus_amount=bonus_by_emp.get(emp.id, ZERO),
             benefit_amount=benefit_by_emp.get(emp.id, ZERO),
             reimbursement_amount=reimb_by_emp.get(emp.id, ZERO),
@@ -1051,6 +1203,7 @@ def calculate_payroll_run(
                 "Gratuity": _d(calc["gratuity"]),
                 "Insurance": _d(calc["insurance"]),
             },
+            "attendance": att_summary,
             "lopDays": _d(calc["lop_days"]),
             "department": emp.department or "",
             "designation": emp.designation or "",
@@ -1188,6 +1341,27 @@ def update_payroll_run_status(
         run.unlocked_at = now
         run.unlock_reason = comment
     elif target == "Pending Approval":
+        try:
+            run_policy = json.loads(getattr(run, "policy_json", None) or "{}")
+        except Exception:
+            run_policy = {}
+        require_att = run_policy.get("requireAttendanceForConfirmation", True)
+        if require_att:
+            missing_names = []
+            for it in db.scalars(select(PayrollRunItem).where(PayrollRunItem.payroll_run_id == run.id)).all():
+                try:
+                    it_warns = json.loads(it.warnings_json or "[]")
+                except Exception:
+                    it_warns = []
+                if "NO_ATTENDANCE_RECORDS" in it_warns:
+                    missing_names.append(it.employee_name or it.employee_id)
+            if missing_names:
+                preview = ", ".join(missing_names[:5])
+                suffix = f" (+{len(missing_names) - 5} more)" if len(missing_names) > 5 else ""
+                raise AppError(
+                    status.HTTP_400_BAD_REQUEST,
+                    f"Cannot confirm salary & submit for approval: attendance records are missing for {len(missing_names)} employee(s): {preview}{suffix}. Record attendance for the cutoff period and recalculate payroll.",
+                )
         run.submitted_by = user.employee_id
         run.submitted_at = now
     elif target == "Approved":
@@ -1544,6 +1718,11 @@ def create_benefit_assignment(
 ):
     tenant_id = require_verified_tenant_context(db, user)
     emp = _require_tenant_employee(db, tenant_id, payload.employeeId)
+    if (emp.role or "").strip().upper() == "SUPER_ADMIN":
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            "Super Admin platform accounts cannot be assigned an employee salary structure.",
+        )
     now = now_iso()
     rec = EmployeeBenefitAssignment(
         id=f"BEN_{secrets.token_hex(4)}",

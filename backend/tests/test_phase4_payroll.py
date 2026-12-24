@@ -186,11 +186,15 @@ def test_full_payroll_calculation_lifecycle_bonus_lop_benefit_reimb_and_pdf(payr
     assert c.patch(f"/api/v1/payroll/reimbursements/{rmb_id}/status", headers=mgr1, json={"status": "Pending HR"}).status_code == 200
     assert c.patch(f"/api/v1/payroll/reimbursements/{rmb_id}/status", headers=hr1, json={"status": "Approved"}).status_code == 200
 
-    # 6. Server-side payroll calculation
+    # 6. Server-side payroll calculation (explicitly opt out of attendance gate for non-attendance fixture)
     calc_res = c.post(
         "/api/v1/payroll/runs/calculate",
         headers=hr1,
-        json={"payPeriod": "November 2026", "generatePayslips": True},
+        json={
+            "payPeriod": "November 2026",
+            "generatePayslips": True,
+            "policyOverrides": {"requireAttendanceForConfirmation": False},
+        },
     )
     assert calc_res.status_code == 201, calc_res.text
     run_id = calc_res.json()["id"]
@@ -277,3 +281,297 @@ def test_payroll_calculate_tenant_filtering_and_swagger_placeholder(payroll_clie
     assert ok_res.json()["data"]["items"][0]["employeeId"] == "EMP-P1"
     # Remaining active employees without salary structures are reported as warnings
     assert len(ok_res.json()["warnings"]) >= 1
+
+
+def test_recurring_monthly_payroll_preserves_prior_months_and_filters(payroll_client: TestClient):
+    c = payroll_client
+    hr1 = _login(c, "hr@p1.in")
+    admin1 = _login(c, "adm@p1.in")
+
+    # Salary structure effective from Nov 2026
+    assert c.post(
+        "/api/v1/payroll/salary-structures",
+        headers=hr1,
+        json={"employeeId": "EMP-P1", "annualCtc": 1200000, "effectiveFrom": "2026-11-01"},
+    ).status_code == 201
+
+    # 1. Create & finalize November 2026 -> Paid (explicitly opt out of attendance gate for fixture)
+    nov = c.post(
+        "/api/v1/payroll/runs/calculate",
+        headers=hr1,
+        json={
+            "payPeriod": "November 2026",
+            "generatePayslips": True,
+            "allowRecalculate": False,
+            "policyOverrides": {"requireAttendanceForConfirmation": False},
+        },
+    )
+    assert nov.status_code == 201, nov.text
+    nov_id = nov.json()["data"]["id"]
+    nov_net = nov.json()["data"]["totalNet"]
+    for next_st, hdrs in [
+        ("Pending Approval", hr1),
+        ("Approved", admin1),
+        ("Locked", hr1),
+        ("Paid", hr1),
+    ]:
+        res = c.patch(f"/api/v1/payroll/runs/{nov_id}/status", headers=hdrs, json={"status": next_st})
+        assert res.status_code == 200, res.text
+
+    # 2. Create December 2026
+    dec = c.post(
+        "/api/v1/payroll/runs/calculate",
+        headers=hr1,
+        json={"payPeriod": "December 2026", "generatePayslips": True, "allowRecalculate": False},
+    )
+    assert dec.status_code == 201, dec.text
+    dec_id = dec.json()["data"]["id"]
+    dec_net = dec.json()["data"]["totalNet"]
+
+    # 3. Create January 2027
+    jan = c.post(
+        "/api/v1/payroll/runs/calculate",
+        headers=hr1,
+        json={"payPeriod": "January 2027", "generatePayslips": True, "allowRecalculate": False},
+    )
+    assert jan.status_code == 201, jan.text
+    jan_id = jan.json()["data"]["id"]
+    assert jan_id not in {nov_id, dec_id}
+
+    # Duplicate January 2027 with allowRecalculate=False is rejected (409)
+    dup = c.post(
+        "/api/v1/payroll/runs/calculate",
+        headers=hr1,
+        json={"payPeriod": "January 2027", "generatePayslips": True, "allowRecalculate": False},
+    )
+    assert dup.status_code == 409
+
+    # Previous months (November 2026 & December 2026) remain completely unchanged
+    nov_after = c.get(f"/api/v1/payroll/runs/{nov_id}", headers=hr1).json()["data"]
+    assert nov_after["status"] == "Paid"
+    assert nov_after["totalNet"] == nov_net
+    dec_after = c.get(f"/api/v1/payroll/runs/{dec_id}", headers=hr1).json()["data"]
+    assert dec_after["status"] == "Calculated"
+    assert dec_after["totalNet"] == dec_net
+
+    # Filter by status and payPeriod via GET /api/v1/payroll/runs
+    paid_runs = c.get("/api/v1/payroll/runs?status=Paid", headers=hr1)
+    assert paid_runs.status_code == 200
+    assert [r["id"] for r in paid_runs.json()["data"]] == [nov_id]
+
+    jan_runs = c.get("/api/v1/payroll/runs?payPeriod=January%202027", headers=hr1)
+    assert jan_runs.status_code == 200
+    assert [r["id"] for r in jan_runs.json()["data"]] == [jan_id]
+
+    # Payslips exist independently for all 3 months
+    slips = c.get("/api/v1/payroll/payslips?employeeId=EMP-P1", headers=hr1).json()["data"]
+    periods = {s["payPeriod"] for s in slips}
+    assert {"November 2026", "December 2026", "January 2027"}.issubset(periods)
+
+
+def test_cutoff_attendance_leave_lop_and_proration_calculation():
+    from types import SimpleNamespace
+    from decimal import Decimal
+    from app.services.payroll_service import resolve_payroll_cutoff, compute_attendance_summary
+
+    # Default calendar month cutoff
+    c1 = resolve_payroll_cutoff("January 2027")
+    assert c1["cutoff_start"] == "2027-01-01"
+    assert c1["cutoff_end"] == "2027-01-31"
+    assert c1["period_days"] == 31
+
+    # Configurable 26th -> 25th cutoff
+    c2 = resolve_payroll_cutoff("January 2027", {"cutoffStartDay": 26})
+    assert c2["cutoff_start"] == "2026-12-26"
+    assert c2["cutoff_end"] == "2027-01-25"
+    assert c2["period_days"] == 31
+
+    # Attendance + paid leave + unpaid leave + half day + holiday + mid-month join + no double LOP
+    att = [
+        SimpleNamespace(work_date="2027-01-04", status="Present"),    # Mon
+        SimpleNamespace(work_date="2027-01-05", status="Absent"),     # Tue -> 1 LOP
+        SimpleNamespace(work_date="2027-01-06", status="Half Day"),   # Wed -> 0.5 present, 0.5 LOP
+    ]
+    leaves = [
+        SimpleNamespace(start_date="2027-01-07", end_date="2027-01-07", leave_type="Casual Leave"),  # Thu -> paid
+        SimpleNamespace(start_date="2027-01-08", end_date="2027-01-08", leave_type="Unpaid Leave"),  # Fri -> 1 LOP
+    ]
+    summary = compute_attendance_summary(
+        cutoff_start="2027-01-01",
+        cutoff_end="2027-01-10",
+        attendance_records=att,
+        approved_leaves=leaves,
+        holiday_dates={"2027-01-01"},  # Fri holiday
+        explicit_lop_days=Decimal("1.00"),  # Should NOT double-deduct against derived 2.5 LOP
+        joining_date="2027-01-04",  # Jan 1-3 ineligible (3 days)
+    )
+    assert summary["presentDays"] == 1.5
+    assert summary["absentDays"] == 1.0
+    assert summary["halfDays"] == 1.0
+    assert summary["paidLeaveDays"] == 1.0
+    assert summary["unpaidLeaveDays"] == 1.0
+    assert summary["lopDaysFromAttendance"] == 2.5
+    assert summary["ineligibleDays"] == 3
+    assert summary["effectiveLopDays"] == 5.5  # max(1.0, 2.5) + 3 ineligible
+    assert summary["warnings"] == []
+
+    # Missing attendance triggers warning
+    empty_summary = compute_attendance_summary(
+        cutoff_start="2027-01-01",
+        cutoff_end="2027-01-31",
+        attendance_records=[],
+        approved_leaves=[],
+        holiday_dates=set(),
+    )
+    assert "NO_ATTENDANCE_RECORDS" in empty_summary["warnings"]
+
+
+def test_missing_attendance_blocks_confirmation_until_recorded(payroll_client: TestClient):
+    c = payroll_client
+    hr1 = _login(c, "hr@p1.in")
+    emp1 = _login(c, "emp1@p1.in")
+
+    assert c.post(
+        "/api/v1/payroll/salary-structures",
+        headers=hr1,
+        json={"employeeId": "EMP-P1", "annualCtc": 1200000, "effectiveFrom": "2026-01-01"},
+    ).status_code == 201
+
+    # Calculate February 2027 with NO attendance records (default policy requires attendance)
+    run_res = c.post(
+        "/api/v1/payroll/runs/calculate",
+        headers=hr1,
+        json={"payPeriod": "February 2027", "generatePayslips": True, "allowRecalculate": True},
+    )
+    assert run_res.status_code == 201, run_res.text
+    run_data = run_res.json()["data"]
+    run_id = run_data["id"]
+    assert run_data["validationStatus"] == "Attendance Validation Pending"
+    assert run_data["missingAttendanceCount"] == 1
+    assert run_data["totalsAreProvisional"] is True
+    assert run_data["canConfirm"] is False
+    assert run_data["validatedGross"] is None
+    assert run_data["validatedNet"] is None
+    assert run_data["provisionalNet"] == run_data["totalNet"]
+    initial_net = run_data["totalNet"]
+
+    # Confirm / Submit for Approval MUST be blocked (HTTP 400) while attendance is missing
+    blocked = c.patch(
+        f"/api/v1/payroll/runs/{run_id}/status",
+        headers=hr1,
+        json={"status": "Pending Approval"},
+    )
+    assert blocked.status_code == 400
+    assert "attendance records are missing" in blocked.json()["message"].lower()
+
+    # Check in EMP-P1 via Attendance Desk API inside February 2027 cutoff
+    from app.core.database import get_db
+    from app.models.core import AttendanceRecord
+    override = c.app.dependency_overrides[get_db]
+    db_gen = override()
+    db = next(db_gen)
+    try:
+        db.add_all([
+            AttendanceRecord(id="ATT-FEB-1", employee_id="EMP-P1", work_date="2027-02-01", status="Present"),
+            AttendanceRecord(id="ATT-FEB-2", employee_id="EMP-P1", work_date="2027-02-02", status="Absent"),
+        ])
+        db.commit()
+    finally:
+        db_gen.close()
+
+    # Recalculate February 2027 -> now validated with 1 LOP day deducted from net salary
+    recalc = c.post(
+        "/api/v1/payroll/runs/calculate",
+        headers=hr1,
+        json={"payPeriod": "February 2027", "generatePayslips": True, "allowRecalculate": True},
+    )
+    assert recalc.status_code == 201, recalc.text
+    rd = recalc.json()["data"]
+    assert rd["validationStatus"] == "Validated"
+    assert rd["missingAttendanceCount"] == 0
+    assert rd["totalsAreProvisional"] is False
+    assert rd["canConfirm"] is True
+    assert rd["validatedNet"] == rd["totalNet"]
+    assert rd["provisionalNet"] is None
+    assert rd["totalLopDeduction"] > 0
+    assert rd["totalNet"] < initial_net
+    assert rd["items"][0]["attendance"]["presentDays"] == 1.0
+    assert rd["items"][0]["attendance"]["absentDays"] == 1.0
+
+    # Now Confirm Salary & Submit for Approval succeeds!
+    ok_submit = c.patch(
+        f"/api/v1/payroll/runs/{run_id}/status",
+        headers=hr1,
+        json={"status": "Pending Approval"},
+    )
+    assert ok_submit.status_code == 200, ok_submit.text
+
+
+def test_super_admin_excluded_from_hr_directory_payroll_and_salary_structures(payroll_client: TestClient):
+    c = payroll_client
+    hr1 = _login(c, "hr@p1.in")
+
+    # Seed a SUPER_ADMIN record inside ORG-P1 (mirrors real local DB SA-1001)
+    from app.core.database import get_db
+    from app.models.core import Employee, UserAccount
+    override = c.app.dependency_overrides[get_db]
+    db_gen = override()
+    db = next(db_gen)
+    try:
+        db.add(Employee(
+            id="SA-P1",
+            name="Super Admin Platform",
+            work_email="sa@p1.in",
+            department="Platform",
+            designation="Super Admin",
+            role="SUPER_ADMIN",
+            organization_id="ORG-P1",
+            is_active=1,
+        ))
+        db.add(UserAccount(
+            id="usr-SA-P1",
+            employee_id="SA-P1",
+            email="sa@p1.in",
+            password_hash=hash_pbkdf2_password("Pass@123"),
+            role="SUPER_ADMIN",
+            is_locked=0,
+        ))
+        db.commit()
+    finally:
+        db_gen.close()
+
+    # 1. HR Employee Directory excludes SUPER_ADMIN
+    emps = c.get("/api/v1/employees", headers=hr1)
+    assert emps.status_code == 200
+    emp_ids = {e["id"] for e in emps.json()["data"]}
+    assert "SA-P1" not in emp_ids
+    assert "EMP-P1" in emp_ids
+
+    # 2. Cannot assign a Salary Structure to SUPER_ADMIN
+    sa_sal = c.post(
+        "/api/v1/payroll/salary-structures",
+        headers=hr1,
+        json={"employeeId": "SA-P1", "annualCtc": 2400000, "effectiveFrom": "2026-01-01"},
+    )
+    assert sa_sal.status_code == 400
+    assert "super admin" in sa_sal.json()["message"].lower()
+
+    # 3. Valid employee payroll calculation excludes SUPER_ADMIN
+    assert c.post(
+        "/api/v1/payroll/salary-structures",
+        headers=hr1,
+        json={"employeeId": "EMP-P1", "annualCtc": 1200000, "effectiveFrom": "2026-01-01"},
+    ).status_code == 201
+    calc = c.post(
+        "/api/v1/payroll/runs/calculate",
+        headers=hr1,
+        json={"payPeriod": "March 2027", "generatePayslips": False},
+    )
+    assert calc.status_code == 201, calc.text
+    run_emp_ids = {it["employeeId"] for it in calc.json()["data"]["items"]}
+    warn_emp_ids = {w["employeeId"] for w in calc.json()["warnings"]}
+    assert "SA-P1" not in run_emp_ids
+    assert "SA-P1" not in warn_emp_ids
+
+    # 4. HR cannot access Super Admin platform routes
+    assert c.get("/api/v1/platform/usage", headers=hr1).status_code == 403

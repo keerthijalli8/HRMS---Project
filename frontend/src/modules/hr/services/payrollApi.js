@@ -39,7 +39,8 @@ export const updateSalaryStructureStatus = (structureId, status, effectiveTo = n
   });
 
 // ---------- Payroll Runs & Lifecycle ----------
-export const listPayrollRuns = () => apiClient.get("/v1/payroll/runs");
+export const listPayrollRuns = (params = {}) =>
+  apiClient.get(`/v1/payroll/runs${qs(params)}`);
 
 export const getPayrollRunDetail = (runId) =>
   apiClient.get(`/v1/payroll/runs/${encodeURIComponent(runId)}`);

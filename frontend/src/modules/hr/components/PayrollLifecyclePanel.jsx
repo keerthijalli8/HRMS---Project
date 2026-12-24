@@ -21,6 +21,49 @@ const STATUS_BADGE = {
   Rejected: "bg-red-50 text-red-700 border-red-200",
 };
 
+const MONTHS = [
+  "January", "February", "March",
+  "April", "May", "June",
+  "July", "August", "September",
+  "October", "November", "December",
+];
+const YEARS = ["2024", "2025", "2026", "2027", "2028", "2029", "2030"];
+const STATUS_FILTER_OPTIONS = [
+  "ALL",
+  "Draft",
+  "Calculated",
+  "Pending Approval",
+  "Approved",
+  "Locked",
+  "Paid",
+  "Rejected",
+];
+
+function suggestNextPeriod(runs = [], fallbackPeriod = "November 2026") {
+  let maxVal = -1;
+  for (const r of runs) {
+    const parts = String(r.payPeriod || "").trim().split(/\s+/);
+    if (parts.length !== 2) continue;
+    const mIdx = MONTHS.findIndex((m) => m.toLowerCase() === parts[0].toLowerCase());
+    const yr = Number(parts[1]);
+    if (mIdx >= 0 && Number.isFinite(yr)) {
+      const val = yr * 12 + mIdx;
+      if (val > maxVal) maxVal = val;
+    }
+  }
+  if (maxVal >= 0) {
+    const nextVal = maxVal + 1;
+    const yr = Math.floor(nextVal / 12);
+    const mIdx = nextVal % 12;
+    return { month: MONTHS[mIdx], year: String(yr) };
+  }
+  const fp = String(fallbackPeriod || "").trim().split(/\s+/);
+  if (fp.length === 2 && MONTHS.includes(fp[0])) {
+    return { month: fp[0], year: fp[1] };
+  }
+  return { month: "January", year: "2027" };
+}
+
 export function PayrollLifecyclePanel({
   selectedCycle,
   availableCycles = [],
@@ -42,6 +85,12 @@ export function PayrollLifecyclePanel({
   const [error, setError] = useState("");
   const [actionModal, setActionModal] = useState(null); // { nextStatus, title, requireComment, minLength }
   const [comment, setComment] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newMonth, setNewMonth] = useState("December");
+  const [newYear, setNewYear] = useState("2026");
+  const [createError, setCreateError] = useState("");
+  const [warningsExpanded, setWarningsExpanded] = useState(false);
 
   const { user: authUser } = useAuth() || {};
   const effectiveUser = authUser || currentUser || null;
@@ -121,6 +170,60 @@ export function PayrollLifecyclePanel({
     });
   }, [runs, activeRun, payslips, loading, error, onRunDataChange]);
 
+  const filteredRuns = useMemo(() => {
+    if (statusFilter === "ALL") return runs;
+    return runs.filter(
+      (r) => String(r.status || "").trim().toLowerCase() === statusFilter.toLowerCase()
+    );
+  }, [runs, statusFilter]);
+
+  const openCreateRunModal = () => {
+    const next = suggestNextPeriod(runs, selectedCycle);
+    setNewMonth(next.month);
+    setNewYear(YEARS.includes(next.year) ? next.year : "2027");
+    setCreateError("");
+    setCreateModalOpen(true);
+  };
+
+  const handleCreatePayrollRun = async () => {
+    const targetPeriod = `${newMonth} ${newYear}`.trim();
+    const dup = runs.find(
+      (r) => String(r.payPeriod || "").trim().toLowerCase() === targetPeriod.toLowerCase()
+    );
+    if (dup) {
+      setCreateError(
+        `A payroll run already exists for ${targetPeriod} (${dup.id}, ${dup.status}). Duplicate runs are not allowed.`
+      );
+      return;
+    }
+    setCalculating(true);
+    setCreateError("");
+    setError("");
+    setWarnings([]);
+    try {
+      const res = await calculatePayrollRun({
+        payPeriod: targetPeriod,
+        generatePayslips: true,
+        allowRecalculate: false,
+      });
+      setWarnings(Array.isArray(res?.warnings) ? res.warnings : []);
+      if (res?.data) {
+        setRunDetail(res.data);
+        setSelectedRunId(res.data.id);
+      }
+      setStatusFilter("ALL");
+      setCreateModalOpen(false);
+      onCycleChange?.(targetPeriod);
+      onTriggerToast?.(`Payroll run created for ${targetPeriod}.`, "success");
+      await loadRuns();
+      onRunUpdated?.(res?.data);
+    } catch (err) {
+      setCreateError(err?.message || `Failed to create payroll run for ${targetPeriod}.`);
+    } finally {
+      setCalculating(false);
+    }
+  };
+
   const handleCalculate = async () => {
     if (!selectedCycle) return;
     setCalculating(true);
@@ -181,6 +284,29 @@ export function PayrollLifecyclePanel({
 
   const status = activeRun?.status || "";
   const cycleStatus = cycleRun?.status || "";
+
+  const missingAttendanceEmployees = useMemo(
+    () => (Array.isArray(activeRun?.missingAttendanceEmployees) ? activeRun.missingAttendanceEmployees : []),
+    [activeRun]
+  );
+  const validationStatus =
+    activeRun?.validationStatus || (missingAttendanceEmployees.length > 0 ? "Attendance Validation Pending" : "");
+  const hasAttendanceBlocker =
+    activeRun?.totalsAreProvisional === true ||
+    (activeRun?.canConfirm === false && (status === "Draft" || status === "Calculated")) ||
+    (missingAttendanceEmployees.length > 0 &&
+      activeRun?.policy?.requireAttendanceForConfirmation !== false &&
+      !["Approved", "Locked", "Paid"].includes(status));
+  const showPendingTotals = activeRun?.totalsAreProvisional === true;
+  const combinedWarnings = useMemo(() => {
+    if (warnings.length > 0) return warnings;
+    return missingAttendanceEmployees.map((e) => ({
+      employeeId: e.employeeId,
+      employeeName: e.employeeName,
+      warning: `No attendance records found for cutoff period ${activeRun?.cutoffLabel || activeRun?.payPeriod || selectedCycle}.`,
+    }));
+  }, [warnings, missingAttendanceEmployees, activeRun, selectedCycle]);
+
   const canSubmit = isHrOrAdmin && (status === "Draft" || status === "Calculated");
   const canApprove = isHrOrAdmin && status === "Pending Approval";
   const canReject = isHrOrAdmin && (status === "Calculated" || status === "Pending Approval" || status === "Approved");
@@ -195,11 +321,16 @@ export function PayrollLifecyclePanel({
     <div className="mb-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-bold text-ink">Server-Side Payroll Run & Lifecycle</h2>
             {status && (
               <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}>
                 {status}
+              </span>
+            )}
+            {validationStatus === "Attendance Validation Pending" && (
+              <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                Attendance Validation Pending
               </span>
             )}
           </div>
@@ -209,29 +340,32 @@ export function PayrollLifecyclePanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {Array.isArray(availableCycles) && availableCycles.length > 0 && onCycleChange && (
-            <select
-              value={selectedCycle}
-              onChange={(e) => onCycleChange(e.target.value)}
-              className="rounded-lg border border-line bg-surface2 px-3 py-1.5 text-xs text-ink"
-              aria-label="Select payroll period"
-            >
-              {availableCycles.map((cycle) => (
-                <option key={cycle} value={cycle}>
-                  {cycle}
-                </option>
-              ))}
-            </select>
-          )}
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-line bg-surface2 px-3 py-1.5 text-xs text-ink"
+            aria-label="Filter payroll runs by status"
+          >
+            {STATUS_FILTER_OPTIONS.map((st) => (
+              <option key={st} value={st}>
+                {st === "ALL" ? "All Statuses" : st}
+              </option>
+            ))}
+          </select>
 
-          {runs.length > 0 && (
+          {filteredRuns.length > 0 && (
             <select
               value={selectedRunId}
-              onChange={(e) => setSelectedRunId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedRunId(nextId);
+                const chosen = runs.find((r) => r.id === nextId);
+                if (chosen?.payPeriod) onCycleChange?.(chosen.payPeriod);
+              }}
               className="rounded-lg border border-line bg-surface2 px-3 py-1.5 text-xs text-ink"
               aria-label="Select payroll run"
             >
-              {runs.map((r) => (
+              {filteredRuns.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.payPeriod} — {r.status} ({r.employeeCount || 0} emp)
                 </option>
@@ -247,6 +381,17 @@ export function PayrollLifecyclePanel({
           >
             {loading ? "Refreshing..." : "Refresh"}
           </button>
+
+          {isHrOrAdmin && (
+            <button
+              type="button"
+              disabled={calculating}
+              onClick={openCreateRunModal}
+              className="rounded-lg border border-accent bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/20 disabled:opacity-50"
+            >
+              + Create Payroll Run
+            </button>
+          )}
 
           {isHrOrAdmin && (
             <button
@@ -280,43 +425,126 @@ export function PayrollLifecyclePanel({
         </div>
       )}
 
-      {warnings.length > 0 && (
+      {combinedWarnings.length > 0 && (
         <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <strong>Configuration Warnings:</strong> {warnings.length} active employee(s) skipped due to missing active salary structure.
-          {" "}Add them in <strong>Salary Structures</strong> and recalculate.
+          <button
+            type="button"
+            onClick={() => setWarningsExpanded((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-2 text-left font-semibold"
+            aria-expanded={warningsExpanded}
+          >
+            <span>
+              ⚠ Calculation Warnings ({combinedWarnings.length}) —{" "}
+              {missingAttendanceEmployees.length > 0
+                ? `${missingAttendanceEmployees.length} employee(s) missing attendance records`
+                : "Review required before confirming payroll"}
+            </span>
+            <span className="shrink-0 text-[11px] underline">
+              {warningsExpanded ? "Hide details" : "Show details"}
+            </span>
+          </button>
+          {warningsExpanded && (
+            <ul className="mt-2 max-h-40 list-disc space-y-0.5 overflow-y-auto border-t border-amber-200/70 pt-2 pl-4 text-[11px]">
+              {combinedWarnings.map((w, i) => (
+                <li key={`${w.employeeId || i}-${i}`}>
+                  <strong>{w.employeeName || w.employeeId}:</strong> {w.warning}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
       {activeRun && (
         <>
-          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
             <div className="rounded-xl border border-line bg-surface2 p-3">
               <div className="text-[11px] font-medium text-muted">Employees</div>
               <div className="text-base font-bold text-ink">{activeRun.employeeCount || 0}</div>
             </div>
-            <div className="rounded-xl border border-line bg-surface2 p-3">
-              <div className="text-[11px] font-medium text-muted">Total Gross</div>
-              <div className="text-base font-bold text-ink">{fmt(activeRun.totalGross)}</div>
+            <div className={`rounded-xl border p-3 ${showPendingTotals ? "border-amber-200 bg-amber-50/50" : "border-line bg-surface2"}`}>
+              <div className="text-[11px] font-medium text-muted">Gross</div>
+              <div className={`font-bold ${showPendingTotals ? "text-xs text-amber-800 pt-1" : "text-base text-ink"}`}>
+                {showPendingTotals ? "Pending Validation" : fmt(activeRun.validatedGross ?? activeRun.totalGross)}
+              </div>
             </div>
-            <div className="rounded-xl border border-line bg-surface2 p-3">
+            <div className={`rounded-xl border p-3 ${showPendingTotals ? "border-amber-200 bg-amber-50/50" : "border-line bg-surface2"}`}>
+              <div className="text-[11px] font-medium text-muted">LOP Deduction</div>
+              <div className={`font-bold ${showPendingTotals ? "text-xs text-amber-800 pt-1" : "text-base text-amber-700"}`}>
+                {showPendingTotals ? "Pending Validation" : fmt(activeRun.validatedLopDeduction ?? activeRun.totalLopDeduction ?? 0)}
+              </div>
+            </div>
+            <div className={`rounded-xl border p-3 ${showPendingTotals ? "border-amber-200 bg-amber-50/50" : "border-line bg-surface2"}`}>
               <div className="text-[11px] font-medium text-muted">Total Deductions</div>
-              <div className="text-base font-bold text-red-600">{fmt(activeRun.totalDeductions)}</div>
+              <div className={`font-bold ${showPendingTotals ? "text-xs text-amber-800 pt-1" : "text-base text-red-600"}`}>
+                {showPendingTotals ? "Pending Validation" : fmt(activeRun.validatedDeductions ?? activeRun.totalDeductions)}
+              </div>
             </div>
-            <div className="rounded-xl border border-line bg-surface2 p-3">
-              <div className="text-[11px] font-medium text-muted">Total Net Payable</div>
-              <div className="text-base font-bold text-emerald-700">{fmt(activeRun.totalNet)}</div>
+            <div className={`rounded-xl border p-3 ${showPendingTotals ? "border-amber-200 bg-amber-50/50" : "border-line bg-surface2"}`}>
+              <div className="text-[11px] font-medium text-muted">Net Payable</div>
+              <div className={`font-bold ${showPendingTotals ? "text-xs text-amber-800 pt-1" : "text-base text-emerald-700"}`}>
+                {showPendingTotals ? "Pending Validation" : fmt(activeRun.validatedNet ?? activeRun.totalNet)}
+              </div>
             </div>
+          </div>
+
+          {showPendingTotals && (
+            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-medium text-amber-900">
+              Salary totals are provisional. Attendance data is incomplete. Final payroll amounts will be available after attendance validation.
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+            {[
+              { key: "Calculated", label: "1. Calculated" },
+              { key: "Pending Approval", label: "2. HR Review & Confirmation" },
+              { key: "Approved", label: "3. Admin Approved" },
+              { key: "Locked", label: "4. Locked" },
+              { key: "Paid", label: "5. Paid" },
+            ].map((step, idx, arr) => {
+              const order = ["Calculated", "Pending Approval", "Approved", "Locked", "Paid"];
+              const curIdx = order.indexOf(status);
+              const isActive = status === step.key;
+              const isDone = curIdx > idx;
+              return (
+                <React.Fragment key={step.key}>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-semibold ${
+                      isActive
+                        ? "border-accent bg-accent/10 text-accent"
+                        : isDone
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        : "border-line bg-surface2 text-muted"
+                    }`}
+                  >
+                    {isDone ? "✓ " : ""}
+                    {step.label}
+                  </span>
+                  {idx < arr.length - 1 && <span className="text-muted">→</span>}
+                </React.Fragment>
+              );
+            })}
+            {status === "Rejected" && (
+              <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 font-semibold text-red-700">
+                Rejected
+              </span>
+            )}
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {canSubmit && (
               <button
                 type="button"
-                disabled={transitioning}
+                disabled={transitioning || hasAttendanceBlocker}
+                title={
+                  hasAttendanceBlocker
+                    ? `Attendance records are missing for ${missingAttendanceEmployees.length} employee(s). Record attendance and recalculate before confirming.`
+                    : "Confirm salary and submit payroll run for Admin approval"
+                }
                 onClick={() => executeTransition("Pending Approval")}
                 className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
-                Submit for Approval
+                Confirm Salary & Submit for Approval
               </button>
             )}
             {canApprove && (
@@ -393,6 +621,11 @@ export function PayrollLifecyclePanel({
             <span>
               Period: <strong className="text-ink">{activeRun.payPeriod}</strong>
             </span>
+            {activeRun.cutoffLabel && (
+              <span>
+                Cutoff: <strong className="text-ink">{activeRun.cutoffLabel}</strong>
+              </span>
+            )}
             {activeRun.paidAt && (
               <span>
                 Paid: <strong className="text-ink">{new Date(activeRun.paidAt).toLocaleDateString("en-IN")}</strong>
@@ -404,9 +637,65 @@ export function PayrollLifecyclePanel({
               </span>
             )}
             <span className="text-muted">
-              Employee-wise payslip details and PDF downloads are available in the <strong>Payslips</strong> tab.
+              Download official PDF payslips from the <strong>Payslips</strong> tab.
             </span>
           </div>
+
+          {Array.isArray(activeRun.items) && activeRun.items.length > 0 && (
+            <div className="mt-3 overflow-x-auto rounded-xl border border-line">
+              <div className="border-b border-line bg-surface2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                Employee-Wise Salary Breakdown ({activeRun.items.length} Employees)
+              </div>
+              <table className="w-full min-w-[1280px] text-left text-xs">
+                <thead className="border-b border-line bg-surface2/60 text-muted">
+                  <tr>
+                    <th className="px-3 py-2">Employee Name</th>
+                    <th className="px-3 py-2">Employee ID</th>
+                    <th className="px-3 py-2 text-right">Basic</th>
+                    <th className="px-3 py-2 text-right">Present</th>
+                    <th className="px-3 py-2 text-right">Absent</th>
+                    <th className="px-3 py-2 text-right">Paid Leave</th>
+                    <th className="px-3 py-2 text-right">Unpaid Leave</th>
+                    <th className="px-3 py-2 text-right">LOP Days</th>
+                    <th className="px-3 py-2 text-right">LOP Deduction</th>
+                    <th className="px-3 py-2 text-right">Allowances</th>
+                    <th className="px-3 py-2 text-right">Gross</th>
+                    <th className="px-3 py-2 text-right">Total Deductions</th>
+                    <th className="px-3 py-2 text-right">Net Payable</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {activeRun.items.map((it) => {
+                    const att = it.attendance || it.breakdown?.attendance || {};
+                    const allowances =
+                      Number(it.hra || 0) +
+                      Number(it.da || 0) +
+                      Number(it.conveyanceAllowance || 0) +
+                      Number(it.medicalAllowance || 0) +
+                      Number(it.specialAllowance || 0) +
+                      Number(it.otherAllowances || 0);
+                    return (
+                      <tr key={it.id} className="hover:bg-surface2/40">
+                        <td className="px-3 py-2 font-medium text-ink whitespace-nowrap">{it.employeeName}</td>
+                        <td className="px-3 py-2 font-mono text-accent whitespace-nowrap">{it.employeeId}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{fmt(it.basicSalary)}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{att.presentDays ?? "—"}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{att.absentDays ?? "—"}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{att.paidLeaveDays ?? "—"}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{att.unpaidLeaveDays ?? "—"}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{it.lopDays ?? 0}</td>
+                        <td className="px-3 py-2 text-right text-amber-700 whitespace-nowrap">{fmt(it.lopDeduction)}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{fmt(allowances)}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">{fmt(it.grossSalary)}</td>
+                        <td className="px-3 py-2 text-right text-red-600 whitespace-nowrap">{fmt(it.totalDeductions)}</td>
+                        <td className="px-3 py-2 text-right font-semibold text-emerald-700 whitespace-nowrap">{fmt(it.netSalary)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
 
@@ -453,6 +742,77 @@ export function PayrollLifecyclePanel({
                 className="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50"
               >
                 {transitioning ? "Updating..." : "Confirm"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {createModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-xl">
+            <h3 className="text-sm font-bold text-ink">Create Monthly Payroll Run</h3>
+            <p className="mt-1 text-xs text-muted">
+              Select the payroll month and year. Previous months&apos; payroll runs, totals, approvals, and payslips will remain untouched.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                Month
+                <select
+                  value={newMonth}
+                  onChange={(e) => {
+                    setNewMonth(e.target.value);
+                    setCreateError("");
+                  }}
+                  aria-label="New payroll run month"
+                  className="rounded-lg border border-line bg-surface2 px-3 py-2 text-xs text-ink"
+                >
+                  {MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                Year
+                <select
+                  value={newYear}
+                  onChange={(e) => {
+                    setNewYear(e.target.value);
+                    setCreateError("");
+                  }}
+                  aria-label="New payroll run year"
+                  className="rounded-lg border border-line bg-surface2 px-3 py-2 text-xs text-ink"
+                >
+                  {YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {createError && (
+              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {createError}
+              </div>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={calculating}
+                onClick={handleCreatePayrollRun}
+                className="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50"
+              >
+                {calculating ? "Creating..." : `Create ${newMonth} ${newYear}`}
               </button>
             </div>
           </div>

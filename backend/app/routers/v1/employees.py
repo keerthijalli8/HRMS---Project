@@ -165,6 +165,9 @@ def list_employees(
 ):
     tenant_id = _tenant_scope(user)
     stmt = select(Employee)
+    # Never expose platform SUPER_ADMIN accounts as regular HR employees
+    if (user.role or "").strip().upper() != "SUPER_ADMIN" or taskAssignees:
+        stmt = stmt.where(func.upper(func.trim(Employee.role)) != "SUPER_ADMIN")
     if taskAssignees:
         role = (user.role or "").strip().upper()
         if role not in HR_ROLES and role != "TEAM_LEAD":
