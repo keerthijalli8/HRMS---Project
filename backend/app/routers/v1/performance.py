@@ -249,7 +249,7 @@ def create_performance_kpi(
     assert_permission(db, user, "Performance", "Create Review")
     employee_id = payload.employeeId.strip()
     if not employee_id or not payload.name.strip() or not payload.evaluationPeriod.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Employee, KPI name, and evaluation period are required.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Employee, KPI name, and evaluation period are required.")
     accessible_ids = _performance_employee_ids(db, user)
     if employee_id not in accessible_ids:
         raise AppError(status.HTTP_403_FORBIDDEN, "Employee is outside your authorized performance scope.")
@@ -289,14 +289,14 @@ def update_performance_kpi(
     kpi, employee = _get_scoped_kpi(db, user, kpi_id)
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "At least one KPI field must be provided.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "At least one KPI field must be provided.")
     if any(value is None for field, value in changes.items() if field != "description"):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "KPI fields cannot be null.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "KPI fields cannot be null.")
     if (
         ("name" in changes and not changes["name"].strip())
         or ("evaluationPeriod" in changes and not changes["evaluationPeriod"].strip())
     ):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "KPI name and evaluation period cannot be empty.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "KPI name and evaluation period cannot be empty.")
 
     if kpi.employee_id == user.employee_id and user.role.strip().upper() not in LEADERSHIP_ROLES:
         if set(changes) != {"actualValue"}:
@@ -352,19 +352,27 @@ def upsert_performance_review(
         )
     ).first()
 
+    is_leader = (user.role or "").strip().upper() in LEADERSHIP_ROLES
     if review:
-        if payload.overallScore:
-            review.overall_score = payload.overallScore
-        if payload.rating:
-            review.rating = payload.rating.strip()
+        if not is_leader:
+            if payload.overallScore or payload.rating or payload.status:
+                raise AppError(
+                    status.HTTP_403_FORBIDDEN,
+                    "Employees cannot modify performance scores, ratings, or review status.",
+                )
+        else:
+            if payload.overallScore is not None:
+                review.overall_score = payload.overallScore
+            if payload.rating:
+                review.rating = payload.rating.strip()
+            if payload.feedback is not None:
+                review.feedback_json = json.dumps(payload.feedback)
+            if payload.status:
+                review.status = payload.status.strip()
         if payload.goals is not None:
             review.goals_json = json.dumps(payload.goals)
-        if payload.feedback is not None:
-            review.feedback_json = json.dumps(payload.feedback)
         if payload.selfReview is not None:
             review.self_review_json = json.dumps(payload.selfReview)
-        if payload.status:
-            review.status = payload.status.strip()
     else:
         review = PerformanceReview(
             id=f"PERF_{secrets.token_hex(4)}",
@@ -372,13 +380,13 @@ def upsert_performance_review(
             employee_name=payload.employeeName or (emp.name if emp else target_emp),
             department=payload.department or (emp.department if emp else "Engineering"),
             cycle=payload.cycle.strip(),
-            overall_score=payload.overallScore,
-            rating=payload.rating.strip(),
+            overall_score=payload.overallScore if is_leader else 0.0,
+            rating=payload.rating.strip() if is_leader else "Pending",
             goals_json=json.dumps(payload.goals or []),
-            feedback_json=json.dumps(payload.feedback or []),
+            feedback_json=json.dumps(payload.feedback or []) if is_leader else "[]",
             self_review_json=json.dumps(payload.selfReview or {}),
-            status=payload.status.strip(),
-            reviewed_by=user.employee_id if user.role.upper() in LEADERSHIP_ROLES else None,
+            status=payload.status.strip() if is_leader else "Self-Submitted",
+            reviewed_by=user.employee_id if is_leader else None,
         )
         db.add(review)
     db.commit()
@@ -402,18 +410,31 @@ def update_performance_review(
     else:
         assert_permission(db, user, "Performance", "View Performance")
 
-    if payload.overallScore is not None:
-        review.overall_score = payload.overallScore
-    if payload.rating is not None:
-        review.rating = payload.rating.strip()
+    is_leader = (user.role or "").strip().upper() in LEADERSHIP_ROLES
+    if not is_leader:
+        if (
+            payload.overallScore is not None
+            or payload.rating is not None
+            or payload.status is not None
+            or payload.feedback is not None
+        ):
+            raise AppError(
+                status.HTTP_403_FORBIDDEN,
+                "Employees cannot modify performance scores, ratings, feedback, or review status.",
+            )
+    else:
+        if payload.overallScore is not None:
+            review.overall_score = payload.overallScore
+        if payload.rating is not None:
+            review.rating = payload.rating.strip()
+        if payload.feedback is not None:
+            review.feedback_json = json.dumps(payload.feedback)
+        if payload.status is not None:
+            review.status = payload.status.strip()
     if payload.goals is not None:
         review.goals_json = json.dumps(payload.goals)
-    if payload.feedback is not None:
-        review.feedback_json = json.dumps(payload.feedback)
     if payload.selfReview is not None:
         review.self_review_json = json.dumps(payload.selfReview)
-    if payload.status is not None:
-        review.status = payload.status.strip()
     db.commit()
     return {"success": True, "data": _serialize_perf(review)}
 
@@ -424,13 +445,14 @@ def delete_performance_review(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    if (user.role or "").strip().upper() not in LEADERSHIP_ROLES:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Only authorized leadership roles can delete performance reviews.")
     review = db.get(PerformanceReview, review_id)
     if not review:
         raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
     if review.employee_id not in _performance_employee_ids(db, user):
         raise AppError(status.HTTP_404_NOT_FOUND, "Performance review not found.")
-    if review.employee_id != user.employee_id and user.role.upper() not in LEADERSHIP_ROLES:
-        raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this review.")
+    assert_permission(db, user, "Performance", "Edit Review")
     db.delete(review)
     db.commit()
     return {"success": True, "id": review_id}

@@ -1084,7 +1084,7 @@ const EventCard = ({
       </p>
 
       <p className="
-        mt-2 text-xs text-muted
+        mt-1.5 text-[11px] text-muted
       ">
 
         {shortDate(event.startDate)}
@@ -1559,7 +1559,7 @@ export const TeamCalendar = ({
     return (
 
       <div className="
-        rounded-2xl border border-line
+        rounded-xl border border-line
         bg-surface p-10
         text-center text-muted
       ">
@@ -1580,7 +1580,7 @@ export const TeamCalendar = ({
     return (
 
       <div className="
-        rounded-2xl border border-bad/30
+        rounded-xl border border-bad/30
         bg-surface p-6 text-bad
       ">
 
@@ -1598,13 +1598,13 @@ export const TeamCalendar = ({
 
   return (
 
-    <div className="space-y-5">
+    <div className="space-y-3">
 
       {/* MONTHLY SUMMARY */}
 
       <div className="
-        grid grid-cols-2 gap-3
-        lg:grid-cols-3 xl:grid-cols-4
+        grid grid-cols-2 gap-2
+        sm:grid-cols-4 xl:grid-cols-7
       ">
 
         {monthSummary.map(item => {
@@ -1629,8 +1629,8 @@ export const TeamCalendar = ({
                 )
               }
               className={`
-                kpi-card rounded-xl border bg-surface
-                p-3 text-left transition
+                rounded-lg border bg-surface
+                p-2.5 text-left transition
                 hover:border-accent/40
 
                 ${
@@ -1647,7 +1647,7 @@ export const TeamCalendar = ({
               ">
 
                 <div className={`
-                  flex h-8 w-8
+                  flex h-6 w-6
                   items-center justify-center
                   rounded-lg
                   ${style.background}
@@ -1659,18 +1659,12 @@ export const TeamCalendar = ({
 
                 </div>
 
-                <span className="
-                  text-[10.5px] text-muted
-                ">
-
-                  {monthLabel}
-
-                </span>
+                
 
               </div>
 
               <p className="
-                mt-2 text-xs text-muted
+                mt-1.5 text-[11px] text-muted
               ">
 
                 {item.title}
@@ -1699,9 +1693,9 @@ export const TeamCalendar = ({
 
       <section className="
         flex flex-wrap items-center
-        justify-between gap-3
-        rounded-2xl border border-line
-        bg-surface p-3
+        justify-between gap-2
+        rounded-xl border border-line
+        bg-surface p-2
       ">
 
         <div className="
@@ -1721,7 +1715,7 @@ export const TeamCalendar = ({
               }
               className={`
                 rounded-lg border
-                px-3 py-2 text-xs
+                px-2.5 py-1.5 text-xs
                 font-semibold transition
 
                 ${
@@ -1753,7 +1747,7 @@ export const TeamCalendar = ({
             className="
               min-w-[170px]
               rounded-xl border border-line
-              bg-surface2 px-3 py-2.5
+              bg-surface2 px-2.5 py-1.5
               text-sm text-ink outline-none
               focus:border-accent
             "
@@ -1787,22 +1781,22 @@ export const TeamCalendar = ({
       {/* CALENDAR AND DAY SCHEDULE */}
 
       <div className="
-        grid grid-cols-1 gap-5
-        xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]
+        grid grid-cols-1 gap-3
+        xl:grid-cols-[minmax(0,2.7fr)_minmax(260px,1fr)]
       ">
 
         {/* MONTH VIEW */}
 
         <section className="
           min-w-0 overflow-hidden
-          rounded-2xl border border-line
+          rounded-xl border border-line
           bg-surface
         ">
 
           <div className="
             flex flex-wrap items-center
-            justify-between gap-3
-            border-b border-line p-4
+            justify-between gap-2
+            border-b border-line px-3 py-2.5
           ">
 
             <div className="
@@ -1900,7 +1894,7 @@ export const TeamCalendar = ({
                   <div
                     key={day}
                     className="
-                      py-3 text-center
+                      py-2 text-center
                       text-xs font-semibold
                       text-muted
                     "
@@ -1943,10 +1937,10 @@ export const TeamCalendar = ({
                         openDate(day.key)
                       }
                       className={`
-                        flex min-h-[52px] sm:min-h-[112px]
+                        flex min-h-[48px] sm:min-h-[68px]
                         min-w-0 flex-col gap-1
                         border-b border-r border-line
-                        p-1 sm:p-2 text-left transition overflow-hidden
+                        p-1 sm:p-1.5 text-left transition overflow-hidden
                         hover:bg-surface2
 
                         ${
@@ -1964,7 +1958,7 @@ export const TeamCalendar = ({
                     >
 
                       <span className={`
-                        flex h-7 w-7
+                        flex h-6 w-6
                         items-center justify-center
                         rounded-lg text-xs
                         font-semibold
@@ -2038,7 +2032,7 @@ export const TeamCalendar = ({
 
           <div className="
             flex flex-wrap items-center
-            gap-x-4 gap-y-2 p-4
+            gap-x-3 gap-y-1.5 px-3 py-2
           ">
 
             {Object.entries(EVENT_TYPES)
@@ -2076,14 +2070,14 @@ export const TeamCalendar = ({
         {/* RIGHT PANEL */}
 
         <div className="
-          min-w-0 space-y-5
+          min-w-0 space-y-3
         ">
 
           {/* DAY SCHEDULE */}
 
           <section className="
-            rounded-2xl border border-line
-            bg-surface p-5
+            rounded-xl border border-line
+            bg-surface p-3
           ">
 
             <div className="
@@ -2113,7 +2107,7 @@ export const TeamCalendar = ({
             </p>
 
             <div className="
-              mb-4 mt-5 flex items-center
+              mb-2 mt-3 flex items-center
               justify-between gap-2
             ">
 
@@ -2142,16 +2136,16 @@ export const TeamCalendar = ({
 
               <div className="
                 rounded-xl border border-line
-                bg-surface2 px-3 py-8
+                bg-surface2 px-3 py-4
                 text-center
               ">
 
                 <Calendar className="
-                  mx-auto h-8 w-8 text-muted
+                  mx-auto h-6 w-6 text-muted
                 " />
 
                 <p className="
-                  mt-3 text-sm text-muted
+                  mt-2 text-xs text-muted
                 ">
 
                   No scheduled events
@@ -2188,8 +2182,8 @@ export const TeamCalendar = ({
           {/* UPCOMING EVENTS */}
 
           <section className="
-            rounded-2xl border border-line
-            bg-surface p-5
+            rounded-xl border border-line
+            bg-surface p-3
           ">
 
             <div className="
@@ -2225,7 +2219,7 @@ export const TeamCalendar = ({
 
             </div>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-3 space-y-2">
 
               {upcomingEvents.length === 0 ? (
 

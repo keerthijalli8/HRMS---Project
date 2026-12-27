@@ -16,8 +16,8 @@ import { ModuleAccessGuard } from '../../../auth/ModuleAccessGuard.jsx';
 import { MainLayout } from '../components/layout/MainLayout.jsx';
 
 import TeamReports from '../pages/teamlead/TeamReports.jsx';
-import TeamCalendar from '../pages/teamlead/TeamCalendar.jsx';
-import CompanyHolidayCalendar from '../../../components/CompanyHolidayCalendar.jsx';
+import CalendarWorkspace from '../pages/teamlead/CalendarWorkspace.jsx';
+
 
 // ============================================================
 // TEAM LEAD ONLY ROUTES
@@ -307,10 +307,19 @@ export const AppRoutes = () => {
           />
 
           <Route
+            path="calendar"
+            element={
+              <TeamLeadOnly>
+                <CalendarWorkspace />
+              </TeamLeadOnly>
+            }
+          />
+
+          <Route
             path="my-calendar"
             element={
               <TeamLeadOnly>
-                <TeamCalendar key="personal-calendar" personal />
+                <Navigate to="/team-lead/calendar?view=my" replace />
               </TeamLeadOnly>
             }
           />
@@ -319,7 +328,7 @@ export const AppRoutes = () => {
             path="team-calendar"
             element={
               <TeamLeadOnly>
-                <TeamCalendar key="team-calendar" />
+                <Navigate to="/team-lead/calendar?view=team" replace />
               </TeamLeadOnly>
             }
           />
@@ -328,7 +337,7 @@ export const AppRoutes = () => {
             path="company-calendar"
             element={
               <TeamLeadOnly>
-                <CompanyHolidayCalendar />
+                <Navigate to="/team-lead/calendar?view=company" replace />
               </TeamLeadOnly>
             }
           />
@@ -337,7 +346,7 @@ export const AppRoutes = () => {
             path="holidays"
             element={
               <TeamLeadOnly>
-                <Navigate to="/team-lead/company-calendar" replace />
+                <Navigate to="/team-lead/calendar?view=company" replace />
               </TeamLeadOnly>
             }
           />

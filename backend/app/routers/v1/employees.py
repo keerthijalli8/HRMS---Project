@@ -166,6 +166,9 @@ def list_employees(
 ):
     tenant_id = _tenant_scope(user)
     stmt = select(Employee)
+    # Never expose platform SUPER_ADMIN accounts as regular HR employees
+    if (user.role or "").strip().upper() != "SUPER_ADMIN" or taskAssignees:
+        stmt = stmt.where(func.upper(func.trim(Employee.role)) != "SUPER_ADMIN")
     if taskAssignees:
         role = _canonical_role(user.role)
         if role not in HR_ROLES and role != "TEAM_LEAD":
@@ -437,7 +440,7 @@ def update_employee(
             ).first()
             if user_account:
                 user_account.is_locked = 1
-            revoke_employee_sessions(db, emp.id)
+            revoke_employee_sessions(db, emp.id, bump_token_version=True)
     if payload.phone is not None:
         emp.phone = payload.phone.strip()
     if payload.workMode is not None:
@@ -471,6 +474,6 @@ def deactivate_employee(
         ).first()
         if user_account:
             user_account.is_locked = 1
-        revoke_employee_sessions(db, emp.id)
+        revoke_employee_sessions(db, emp.id, bump_token_version=True)
     db.commit()
     return {"success": True, "id": emp.id}

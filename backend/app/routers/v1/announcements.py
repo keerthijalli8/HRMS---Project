@@ -72,10 +72,15 @@ def _serialize_announcement(a: Announcement) -> dict[str, Any]:
 
 @router.get("")
 def list_announcements(
-    _user: CurrentUser = Depends(authenticate),
+    user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    rows = db.scalars(select(Announcement).order_by(Announcement.created_at.desc())).all()
+    tenant_id = require_verified_tenant_context(db, user)
+    rows = db.scalars(
+        select(Announcement)
+        .where(Announcement.tenant_id == tenant_id)
+        .order_by(Announcement.created_at.desc())
+    ).all()
     items = [_serialize_announcement(a) for a in rows]
     return {"count": len(items), "data": items}
 
@@ -95,6 +100,7 @@ def create_announcement(
         priority=payload.priority.strip() or "Normal",
         category=payload.category.strip() or "General",
         status=payload.status.strip() or "Published",
+        tenant_id=tenant_id,
         publish_at=payload.publishAt,
         expires_at=payload.expiresAt,
         meta_json=json.dumps(payload.meta or {}),
@@ -142,7 +148,7 @@ def update_announcement(
 ):
     tenant_id = require_verified_tenant_context(db, user)
     ann = db.get(Announcement, ann_id)
-    if not ann:
+    if not ann or ann.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Announcement not found.")
     if payload.title is not None:
         ann.title = payload.title.strip()
@@ -190,11 +196,12 @@ def update_announcement(
 @router.delete("/{ann_id}")
 def delete_announcement(
     ann_id: str,
-    _user: CurrentUser = Depends(require_permission("Announcements", "Delete Announcement")),
+    user: CurrentUser = Depends(require_permission("Announcements", "Delete Announcement")),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     ann = db.get(Announcement, ann_id)
-    if not ann:
+    if not ann or ann.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Announcement not found.")
     db.delete(ann)
     db.commit()

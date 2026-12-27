@@ -35,7 +35,7 @@ from app.core.database import (  # noqa: E402
     get_db,
     sign_tenant_context,
 )
-from app.core.security import hash_pbkdf2_password  # noqa: E402
+from app.core.security import hash_pbkdf2_password, issue_access_token  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 
@@ -509,15 +509,12 @@ def test_hrms_app_same_tenant_employee_isolation_and_audit_trigger(monkeypatch):
                 app.dependency_overrides[get_db] = _override_pg_db
                 try:
                     with TestClient(app) as client:
-                        tok_a1 = jwt.encode(
-                            {
-                                "userId": "USR-PGTEST-A1",
-                                "employeeId": "EMP-PGTEST-A1",
-                                "email": "alice.a@pgtest.local",
-                                "role": "EMPLOYEE",
-                            },
-                            config.settings.jwt_secret,
-                            algorithm="HS256",
+                        tok_a1 = issue_access_token(
+                            "USR-PGTEST-A1",
+                            "EMP-PGTEST-A1",
+                            "alice.a@pgtest.local",
+                            "EMPLOYEE",
+                            token_version=0,
                         )
                         headers = {"Authorization": f"Bearer {tok_a1}"}
 

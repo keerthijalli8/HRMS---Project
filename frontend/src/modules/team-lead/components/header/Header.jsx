@@ -43,6 +43,7 @@ import {
 // ============================================================
 
 const PAGE_TITLES = {
+  '/team-lead/calendar': 'Calendar',
   '/team-lead/dashboard': 'Team Lead Dashboard',
   '/team-lead/team': 'My Team',
   '/team-lead/my-attendance': 'My Attendance',
@@ -52,9 +53,6 @@ const PAGE_TITLES = {
   '/team-lead/tasks': 'Task Management',
   '/team-lead/timesheet-approval': 'Timesheet Approval',
   '/team-lead/performance': 'Team Performance',
-  '/team-lead/my-calendar': 'My Calendar',
-  '/team-lead/team-calendar': 'Team Calendar',
-  '/team-lead/company-calendar': 'Company Calendar',
   '/team-lead/team-reports': 'Team Reports',
   '/team-lead/projects': 'Projects',
   '/team-lead/approvals': 'Approvals',

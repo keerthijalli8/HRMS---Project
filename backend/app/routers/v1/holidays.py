@@ -77,9 +77,14 @@ def _serialize_holiday(h: Holiday) -> dict:
 
 
 @router.get("")
-def list_holidays(_user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+def list_holidays(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    tenant_id = require_verified_tenant_context(db, user)
     _ensure_holiday_columns(db)
-    rows = db.scalars(select(Holiday).order_by(Holiday.holiday_date.asc())).all()
+    rows = db.scalars(
+        select(Holiday)
+        .where(Holiday.tenant_id == tenant_id)
+        .order_by(Holiday.holiday_date.asc())
+    ).all()
     items = [_serialize_holiday(h) for h in rows]
     return {"count": len(items), "data": items}
 
@@ -102,6 +107,7 @@ def create_holiday(
         location=payload.location.strip() or "All Locations",
         description=(payload.description or "").strip() or None,
         department=(payload.department or "").strip() or "All departments",
+        tenant_id=tenant_id,
     )
     db.add(holiday)
     db.add(
@@ -129,12 +135,13 @@ def create_holiday(
 def update_holiday(
     holiday_id: str,
     payload: HolidayUpdate,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     _ensure_holiday_columns(db)
     holiday = db.get(Holiday, holiday_id)
-    if not holiday:
+    if not holiday or holiday.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Holiday not found.")
     if payload.title is not None and payload.title.strip():
         holiday.title = payload.title.strip()
@@ -157,12 +164,13 @@ def update_holiday(
 @router.delete("/{holiday_id}")
 def delete_holiday(
     holiday_id: str,
-    _user: CurrentUser = Depends(require_hr),
+    user: CurrentUser = Depends(require_hr),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     _ensure_holiday_columns(db)
     holiday = db.get(Holiday, holiday_id)
-    if not holiday:
+    if not holiday or holiday.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Holiday not found.")
     db.delete(holiday)
     db.commit()

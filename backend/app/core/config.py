@@ -50,15 +50,16 @@ def resolve_database_url(
     backend_env_url: str,
     process_env_url: str,
     sqlite_fallback_path: Path,
+    allow_remote_db: bool = False,
 ) -> tuple[str, bool]:
-    """Resolve the DB URL while preventing remote PostgreSQL in local mode."""
+    """Resolve the DB URL while preventing remote PostgreSQL in local mode unless opted in."""
     env = (environment or "development").strip().lower()
     local_mode = env in {"development", "dev", "local", "test"}
     candidate = (
         (backend_env_url or process_env_url) if local_mode else (process_env_url or backend_env_url)
     ).strip()
 
-    if local_mode and candidate.startswith(("postgres://", "postgresql://", "postgresql+")):
+    if local_mode and not allow_remote_db and candidate.startswith(("postgres://", "postgresql://", "postgresql+")):
         host = urlparse(candidate).hostname
         if host not in {"localhost", "127.0.0.1", "::1"}:
             logger.warning("Ignoring non-local PostgreSQL DATABASE_URL in %s mode; using SQLite.", env)
@@ -76,7 +77,7 @@ class Settings:
         self.env: str = os.getenv("NODE_ENV", os.getenv("APP_ENV", "development"))
         self.frontend_url: str = os.getenv("FRONTEND_URL", "http://localhost:5174").strip() or "http://localhost:5174"
         self.backend_url: str = os.getenv("BACKEND_URL", f"http://127.0.0.1:{self.port}").strip() or f"http://127.0.0.1:{self.port}"
-        self.cors_origin_raw: str = (os.getenv("CORS_ORIGINS") or os.getenv("CORS_ORIGIN") or "*").strip()
+        self.cors_origin_raw: str = (os.getenv("CORS_ORIGINS") or os.getenv("CORS_ORIGIN") or "").strip()
         self.jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256").strip() or "HS256"
         self.jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
         # Keep the legacy RLS secret name compatible with the security workstream's
@@ -100,11 +101,15 @@ class Settings:
             )
         sqlite_rel = os.getenv("SQLITE_FALLBACK_PATH", "./data/hrms_dashboards.sqlite")
         self.sqlite_fallback_path: Path = (BACKEND_ROOT / sqlite_rel).resolve()
+        allow_remote_db = (
+            os.getenv("ALLOW_REMOTE_DB") or _backend_env.get("ALLOW_REMOTE_DB") or "false"
+        ).strip().lower() in {"1", "true", "yes"}
         self.sqlalchemy_database_url, self.is_postgres = resolve_database_url(
             environment=self.env,
             backend_env_url=(_backend_env.get("DATABASE_URL") or "").strip(),
             process_env_url=os.getenv("DATABASE_URL", "").strip(),
             sqlite_fallback_path=self.sqlite_fallback_path,
+            allow_remote_db=allow_remote_db,
         )
         raw_db_url = self.sqlalchemy_database_url
         self.db_ssl: bool = os.getenv("DB_SSL", "false").lower() == "true" or bool(
@@ -141,9 +146,26 @@ class Settings:
 
     @property
     def cors_origins(self) -> list[str]:
+        default_dev_origins = [
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ]
         if not self.cors_origin_raw or self.cors_origin_raw == "*":
-            return ["*"]
-        origins = [item.strip() for item in self.cors_origin_raw.split(",") if item.strip()]
+            origins: list[str] = []
+            if self.frontend_url:
+                origins.append(self.frontend_url)
+            if self.env.lower() != "production":
+                for origin in default_dev_origins:
+                    if origin not in origins:
+                        origins.append(origin)
+            return origins
+        origins = [
+            item.strip()
+            for item in self.cors_origin_raw.split(",")
+            if item.strip() and item.strip() != "*"
+        ]
         if self.frontend_url and self.frontend_url not in origins:
             origins.append(self.frontend_url)
         return origins

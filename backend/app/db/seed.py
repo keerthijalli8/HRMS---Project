@@ -198,6 +198,7 @@ def seed_database(db: Session | None = None) -> None:
                         code="ENG",
                         head_name="Priya Nair",
                         description="Product & Platform Engineering",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Department(
                         id="DEPT-HR",
@@ -205,6 +206,7 @@ def seed_database(db: Session | None = None) -> None:
                         code="HR",
                         head_name="Pooja Patel",
                         description="People Operations & Compliance",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Department(
                         id="DEPT-FIN",
@@ -212,6 +214,7 @@ def seed_database(db: Session | None = None) -> None:
                         code="FIN",
                         head_name="Kavita Rao",
                         description="Payroll, Audit & Statutory Finance",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                 ]
             )
@@ -226,6 +229,7 @@ def seed_database(db: Session | None = None) -> None:
                         holiday_date="2026-01-26",
                         category="National",
                         location="All Locations",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Holiday(
                         id="HOL-2026-02",
@@ -233,6 +237,7 @@ def seed_database(db: Session | None = None) -> None:
                         holiday_date="2026-03-04",
                         category="Festival",
                         location="All Locations",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Holiday(
                         id="HOL-2026-03",
@@ -240,6 +245,7 @@ def seed_database(db: Session | None = None) -> None:
                         holiday_date="2026-08-15",
                         category="National",
                         location="All Locations",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Holiday(
                         id="HOL-2026-04",
@@ -247,6 +253,7 @@ def seed_database(db: Session | None = None) -> None:
                         holiday_date="2026-10-02",
                         category="National",
                         location="All Locations",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Holiday(
                         id="HOL-2026-05",
@@ -254,6 +261,7 @@ def seed_database(db: Session | None = None) -> None:
                         holiday_date="2026-11-08",
                         category="Festival",
                         location="All Locations",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                 ]
             )
@@ -297,6 +305,7 @@ def seed_database(db: Session | None = None) -> None:
                         employment_type="Full-Time",
                         openings=2,
                         status="OPEN",
+                        tenant_id="TEN-TECHNOMOLD",
                         created_by="SYSTEM",
                     ),
                     JobPosting(
@@ -307,6 +316,7 @@ def seed_database(db: Session | None = None) -> None:
                         employment_type="Full-Time",
                         openings=1,
                         status="OPEN",
+                        tenant_id="TEN-TECHNOMOLD",
                         created_by="SYSTEM",
                     ),
                 ]
@@ -339,6 +349,7 @@ def seed_database(db: Session | None = None) -> None:
                         end_time="18:30",
                         grace_minutes=15,
                         work_mode="Office",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Shift(
                         id="SHF-MRN",
@@ -348,6 +359,7 @@ def seed_database(db: Session | None = None) -> None:
                         end_time="15:00",
                         grace_minutes=15,
                         work_mode="Office",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     Shift(
                         id="SHF-EVE",
@@ -357,6 +369,7 @@ def seed_database(db: Session | None = None) -> None:
                         end_time="23:00",
                         grace_minutes=15,
                         work_mode="Hybrid",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                 ]
             )
@@ -366,6 +379,7 @@ def seed_database(db: Session | None = None) -> None:
             session.add(
                 BenefitConfig(
                     company_id="NEX-IND",
+                    tenant_id="TEN-TECHNOMOLD",
                     active_keys_json=json.dumps(
                         [
                             "basic_salary",
@@ -381,6 +395,10 @@ def seed_database(db: Session | None = None) -> None:
                     updated_by="SYSTEM",
                 )
             )
+        else:
+            existing_benefit = session.get(BenefitConfig, "NEX-IND")
+            if existing_benefit and existing_benefit.tenant_id is None:
+                existing_benefit.tenant_id = "TEN-TECHNOMOLD"
 
         ann_count = session.scalar(select(func.count()).select_from(Announcement)) or 0
         if ann_count == 0:
@@ -393,6 +411,7 @@ def seed_database(db: Session | None = None) -> None:
                     priority="Important",
                     category="Company Updates",
                     status="Published",
+                    tenant_id="TEN-TECHNOMOLD",
                     created_by="SA-1001",
                 )
             )
@@ -402,6 +421,7 @@ def seed_database(db: Session | None = None) -> None:
             session.add(
                 OnboardingCandidate(
                     id="ONB-2026-01",
+                    tenant_id="TEN-TECHNOMOLD",
                     name="Aarav Mehta",
                     email="aarav.mehta@company.in",
                     role_title="Backend Engineer",
@@ -427,6 +447,7 @@ def seed_database(db: Session | None = None) -> None:
                         assigned_to_name="Lokesh Kumar",
                         status="assigned",
                         location="Hyderabad",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     ItAsset(
                         id="AST-1002",
@@ -436,6 +457,7 @@ def seed_database(db: Session | None = None) -> None:
                         serial_number="PF4X9876WXYZ",
                         status="available",
                         location="Hyderabad",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                 ]
             )
@@ -452,6 +474,7 @@ def seed_database(db: Session | None = None) -> None:
                         used_seats=54,
                         renewal_date="2027-03-31",
                         status="active",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                     ItSoftware(
                         id="SW-FIGMA",
@@ -461,6 +484,7 @@ def seed_database(db: Session | None = None) -> None:
                         used_seats=14,
                         renewal_date="2027-01-15",
                         status="active",
+                        tenant_id="TEN-TECHNOMOLD",
                     ),
                 ]
             )

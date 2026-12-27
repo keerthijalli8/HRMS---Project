@@ -33,6 +33,7 @@ export function CandidateUploadPortal() {
   const [searchParams] = useSearchParams();
   const lookupId = (searchParams.get('id') || '').trim();
   const emailParam = (searchParams.get('email') || '').trim();
+  const tokenParam = (searchParams.get('token') || '').trim();
 
   const [loading, setLoading] = useState(Boolean(lookupId));
   const [loadNotice, setLoadNotice] = useState('');
@@ -61,8 +62,13 @@ export function CandidateUploadPortal() {
     (async () => {
       try {
         setLoading(true);
-        const query = emailParam ? `?email=${encodeURIComponent(emailParam)}` : '';
-        const res = await fetch(`/api/v1/onboarding/public/${encodeURIComponent(lookupId)}${query}`);
+        const params = new URLSearchParams();
+        if (emailParam) params.set('email', emailParam);
+        if (tokenParam) params.set('token', tokenParam);
+        const query = params.toString() ? `?${params.toString()}` : '';
+        const res = await fetch(`/api/v1/onboarding/public/${encodeURIComponent(lookupId)}${query}`, {
+          headers: tokenParam ? { 'X-Onboarding-Token': tokenParam } : undefined,
+        });
         const payload = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (!cancelled) {
@@ -149,9 +155,13 @@ export function CandidateUploadPortal() {
       );
 
       const targetId = lookupId || formData.email.trim().toLowerCase();
-      const res = await fetch(`/api/v1/onboarding/public/${encodeURIComponent(targetId)}/documents`, {
+      const postQuery = tokenParam ? `?token=${encodeURIComponent(tokenParam)}` : '';
+      const res = await fetch(`/api/v1/onboarding/public/${encodeURIComponent(targetId)}/documents${postQuery}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tokenParam ? { 'X-Onboarding-Token': tokenParam } : {}),
+        },
         body: JSON.stringify({
           name: formData.name.trim(),
           email: formData.email.trim().toLowerCase(),

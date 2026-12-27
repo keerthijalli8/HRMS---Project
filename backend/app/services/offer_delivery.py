@@ -13,6 +13,7 @@ from urllib.parse import quote
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.security import issue_onboarding_token
 from app.models.core import (
     Employee,
     EmployeeDocument,
@@ -61,7 +62,9 @@ def build_offer_email_content(offer: dict[str, Any]) -> tuple[str, str, str]:
 
     raw_base = str(offer.get("portalBaseUrl") or "").strip().rstrip("/")
     portal_base = raw_base if raw_base.startswith(("http://", "https://")) else "http://localhost:5174"
-    onboarding_url = f"{portal_base}/onboarding/upload?id={quote(candidate_id)}"
+    candidate_email = str(offer.get("candidateEmail") or offer.get("email") or "").strip() or None
+    onboarding_token = issue_onboarding_token(candidate_id, candidate_email)
+    onboarding_url = f"{portal_base}/onboarding/upload?id={quote(candidate_id)}&token={quote(onboarding_token)}"
     subject = f"Offer of Employment - {position} ({offer_id}) | TechnoMold IT Solutions PVT LTD"
 
     plain_lines = [

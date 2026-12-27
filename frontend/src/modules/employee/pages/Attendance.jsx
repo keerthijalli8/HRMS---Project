@@ -48,7 +48,7 @@ import { leaveService } from '../services/leaveService.js';
 import { INITIAL_HOLIDAYS, INITIAL_LEAVE_REQUESTS } from '../data/employee.js';
 import { MOCK_LEAVE_REQUESTS } from '../data/mockLeaves.js';
 
-export function Attendance() {
+export function Attendance({ compact = false } = {}) {
   const {
     todayData,
     evaluation,
@@ -295,10 +295,10 @@ export function Attendance() {
     : 3600;
 
   return (
-    <div className="space-y-6">
+    <div className={compact ? "space-y-3" : "space-y-6"}>
       {/* Sub-Navigation Tabs */}
-      <div className="flex items-center justify-between gap-3 border-b border-line/40 pb-2 flex-wrap">
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl sm:rounded-full bg-surface2/60 border border-line flex-wrap max-w-full">
+      <div className={compact ? "flex items-center justify-between gap-2 border-b border-line/40 pb-2 flex-wrap" : "flex items-center justify-between gap-3 border-b border-line/40 pb-2 flex-wrap"}>
+        <div className={compact ? "flex items-center gap-1 p-1 rounded-xl bg-surface2/60 border border-line flex-wrap max-w-full" : "flex items-center gap-1.5 p-1 rounded-2xl sm:rounded-full bg-surface2/60 border border-line flex-wrap max-w-full"}>
           {[
             { id: 'today', label: "Today's Punch" },
             { id: 'breaks', label: `Breaks (${todayBreaks.length})` },
@@ -335,13 +335,13 @@ export function Attendance() {
       {activeTab === 'today' && (
         <div className="module-grid">
           {/* Main Today Punch Card (col-span-full) */}
-          <div className="col-span-full glass-card p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
-            <div className="flex items-center justify-between flex-wrap gap-3 sm:gap-4 border-b border-line/40 pb-4">
+          <div className={compact ? "col-span-full glass-card p-3 sm:p-4 space-y-3" : "col-span-full glass-card p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6"}>
+            <div className={compact ? "flex items-center justify-between flex-wrap gap-2 border-b border-line/40 pb-3" : "flex items-center justify-between flex-wrap gap-3 sm:gap-4 border-b border-line/40 pb-4"}>
               <div className="min-w-0">
                 <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted block font-mono">
                   ACTIVE SHIFT · GENERAL (9:30 AM – 6:30 PM IST)
                 </span>
-                <h2 className="font-display font-bold text-[clamp(18px,2vw,24px)] text-ink mt-0.5">
+                <h2 className={compact ? "font-display font-bold text-lg text-ink mt-0.5" : "font-display font-bold text-[clamp(18px,2vw,24px)] text-ink mt-0.5"}>
                   {formatDate(nowDate, { includeWeekday: true })}
                 </h2>
               </div>
@@ -366,10 +366,10 @@ export function Attendance() {
             </div>
 
             {/* Live Clock & Working Hours Hero */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center p-4 sm:p-6 rounded-tpl bg-surface2/40 border border-line">
+            <div className={compact ? "grid grid-cols-1 lg:grid-cols-3 gap-3 items-center p-3 sm:p-4 rounded-tpl bg-surface2/40 border border-line" : "grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center p-4 sm:p-6 rounded-tpl bg-surface2/40 border border-line"}>
               <div className="space-y-1">
                 <span className="text-[12px] text-muted block">Live System Time</span>
-                <div className="font-display font-bold text-[clamp(22px,3vw,30px)] text-ink tabular-nums tracking-tight">
+                <div className={compact ? "font-display font-bold text-xl text-ink tabular-nums tracking-tight" : "font-display font-bold text-[clamp(22px,3vw,30px)] text-ink tabular-nums tracking-tight"}>
                   {formatTime12(nowDate)}
                 </div>
                 <span className="text-[11px] text-muted/80 font-mono">
@@ -377,11 +377,11 @@ export function Attendance() {
                 </span>
               </div>
 
-              <div className="space-y-1 text-center md:border-x md:border-line/40 px-2 sm:px-4">
+              <div className={compact ? "space-y-1 text-left lg:text-center lg:border-x lg:border-line/40 lg:px-3" : "space-y-1 text-center md:border-x md:border-line/40 px-2 sm:px-4"}>
                 <span className="text-[12px] text-muted block">
                   {activeBreak ? 'Net Working Hours Today (Paused)' : 'Net Working Hours Today'}
                 </span>
-                <div className={`font-display font-bold text-[clamp(22px,3.2vw,36px)] font-mono tabular-nums tracking-tight ${activeBreak ? 'text-warn' : 'text-accent'}`}>
+                <div className={`font-display font-bold ${compact ? "text-2xl" : "text-[clamp(22px,3.2vw,36px)]"} font-mono tabular-nums tracking-tight ${activeBreak ? 'text-warn' : 'text-accent'}`}>
                   {formatDurationWithSeconds(evaluation.netSeconds)}
                 </div>
                 <StatusPill status={evaluation.statusColor} label={evaluation.label} />
@@ -408,8 +408,8 @@ export function Attendance() {
             </div>
 
             {/* Detailed Hours Breakdown Strip: Check-in, Gross, Break Duration, Net */}
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-0.5">
+            <div className={compact ? "grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-4 gap-2 items-stretch" : "grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3"}>
+              <div className={compact ? "min-w-0 min-h-[88px] p-3 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-1" : "p-3.5 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-0.5"}>
                 <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">Check-In</span>
                 <span className="font-mono text-ink text-[15px] font-bold tabular-nums">
                   {todayData?.checkIn ? formatTime12(todayData.checkIn) : '--:--:--'}
@@ -417,7 +417,7 @@ export function Attendance() {
                 <span className="text-[11px] text-muted">{todayData?.workMode || 'Office'}</span>
               </div>
 
-              <div className="p-3.5 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-0.5">
+              <div className={compact ? "min-w-0 min-h-[88px] p-3 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-1" : "p-3.5 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-0.5"}>
                 <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">Gross Hours</span>
                 <span className="font-mono text-ink text-[15px] font-bold tabular-nums">
                   {formatDurationWithSeconds(evaluation.grossSeconds)}
@@ -430,7 +430,7 @@ export function Attendance() {
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && setActiveTab('breaks')}
-                className={`p-3.5 rounded-tpl border flex flex-col gap-0.5 cursor-pointer transition-colors ${
+                className={`${compact ? "min-w-0 min-h-[88px] p-3 gap-1" : "p-3.5 gap-0.5"} rounded-tpl border flex flex-col cursor-pointer transition-colors ${
                   activeBreak
                     ? 'bg-warn/10 border-warn/50'
                     : 'bg-surface2/30 border-line hover:border-accent/50'
@@ -455,7 +455,7 @@ export function Attendance() {
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-0.5">
+              <div className={compact ? "min-w-0 min-h-[88px] p-3 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-1" : "p-3.5 rounded-tpl bg-surface2/30 border border-line flex flex-col gap-0.5"}>
                 <span className="text-[11px] uppercase tracking-wider text-muted font-semibold">
                   {activeBreak ? 'Net Working (Paused)' : 'Net Working'}
                 </span>
@@ -473,9 +473,9 @@ export function Attendance() {
             </div>
 
             {/* Action Buttons Strip */}
-            <div className="flex items-center gap-3 pt-2 flex-wrap">
+            <div className={compact ? "grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1" : "flex items-center gap-3 pt-2 flex-wrap"}>
               {!todayData?.checkIn ? (
-                <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-4 bg-surface2/40 border border-line rounded-tpl text-muted text-xs font-mono">
+                <div className={`${compact ? "col-span-full" : ""} w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-4 bg-surface2/40 border border-line rounded-tpl text-muted text-xs font-mono`}>
                   <span>
                     Ready for General Shift ({workMode}) · Use <strong className="text-ink">Check in</strong> in the top header bar or click Check In Today.
                   </span>
@@ -510,7 +510,7 @@ export function Attendance() {
                   </PrimaryButton>
                 </>
               ) : (
-                <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 py-3 px-4 bg-surface2/40 border border-line rounded-tpl text-muted text-xs font-mono">
+                <div className={`${compact ? "col-span-full" : ""} w-full flex flex-col sm:flex-row items-center justify-between gap-3 py-3 px-4 bg-surface2/40 border border-line rounded-tpl text-muted text-xs font-mono`}>
                   <div className="space-y-0.5">
                     <span className="block">✓ Checked out at {formatTime12(todayData.checkOut)}. 1 check-in/day policy completed (re-check-in locked today).</span>
                     {todayData.earlyCheckOutReason && (
@@ -537,7 +537,7 @@ export function Attendance() {
 
             {/* Alerts & Policy Strip */}
             {evaluation.isLate && (
-              <div className="p-3.5 rounded-tpl bg-warn/10 border border-warn/40 text-warn text-[12px] flex items-center gap-2">
+              <div className={compact ? "p-2.5 rounded-tpl bg-warn/10 border border-warn/40 text-warn text-[12px] flex items-center gap-2" : "p-3.5 rounded-tpl bg-warn/10 border border-warn/40 text-warn text-[12px] flex items-center gap-2"}>
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>
                   Late check-in recorded (after 9:45 AM grace). This is your 1st late mark for November (3 free per month).
@@ -546,7 +546,7 @@ export function Attendance() {
             )}
 
             {/* Punch Timeline SVG */}
-            <div className="pt-4 border-t border-line/40 space-y-2">
+            <div className={compact ? "pt-3 border-t border-line/40 space-y-2" : "pt-4 border-t border-line/40 space-y-2"}>
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-[12px] font-semibold text-muted block uppercase tracking-wider font-mono">
                   Today's Timeline (09:00 to 19:00)
@@ -587,7 +587,7 @@ export function Attendance() {
           </div>
 
           {/* PUNCH GPS LOCATION & GEOFENCE MAPPING CARD */}
-          <div className="col-span-full glass-card p-4 sm:p-6 space-y-4">
+          <div className={compact ? "col-span-full glass-card p-3 sm:p-4 space-y-3" : "col-span-full glass-card p-4 sm:p-6 space-y-4"}>
             <div className="flex items-center justify-between flex-wrap gap-2 border-b border-line/40 pb-3">
               <div>
                 <h3 className="font-display font-bold text-lg text-ink flex items-center gap-2">
@@ -614,7 +614,7 @@ export function Attendance() {
             {/* Check-In and Check-Out Location Badges */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Check In Location Box */}
-              <div className="p-4 rounded-tpl bg-surface2/30 border border-line space-y-2">
+              <div className={compact ? "p-3 rounded-tpl bg-surface2/30 border border-line space-y-2" : "p-4 rounded-tpl bg-surface2/30 border border-line space-y-2"}>
                 <div className="flex justify-between items-start">
                   <span className="font-semibold text-ink text-xs flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-good" /> Check-In GPS Location
@@ -647,7 +647,7 @@ export function Attendance() {
               </div>
 
               {/* Check Out Location Box */}
-              <div className="p-4 rounded-tpl bg-surface2/30 border border-line space-y-2">
+              <div className={compact ? "p-3 rounded-tpl bg-surface2/30 border border-line space-y-2" : "p-4 rounded-tpl bg-surface2/30 border border-line space-y-2"}>
                 <div className="flex justify-between items-start">
                   <span className="font-semibold text-ink text-xs flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-accent2" /> Check-Out GPS Location
@@ -692,7 +692,7 @@ export function Attendance() {
               checkInTime={todayData?.checkIn}
               checkOutTime={todayData?.checkOut}
               workMode={todayData?.workMode}
-              height={300}
+              height={compact ? 240 : 300}
             />
           </div>
         </div>
@@ -889,7 +889,7 @@ export function Attendance() {
 
       {/* TAB 3: MONTH SUMMARY */}
       {activeTab === 'summary' && (
-        <div className="space-y-6">
+        <div className={compact ? "space-y-3" : "space-y-6"}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-[var(--gap)]">
             <KpiTile label="Present Days" value="16" delta="On track" isPositive={true} subtext="out of 22" />
             <KpiTile label="Absent Days" value="0" delta="0.0%" isPositive={true} subtext="perfect rate" />
@@ -1160,7 +1160,7 @@ export function Attendance() {
             className="col-span-full"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[13px]">
-              <div className="p-4 rounded-tpl bg-surface2/30 border border-line space-y-2">
+              <div className={compact ? "p-3 rounded-tpl bg-surface2/30 border border-line space-y-2" : "p-4 rounded-tpl bg-surface2/30 border border-line space-y-2"}>
                 <h3 className="font-display font-bold text-ink">Shift & Grace Rules</h3>
                 <p className="text-muted leading-relaxed">
                   • <strong>General Shift:</strong> 9:30 AM to 6:30 PM (9.0 hour window).<br />
@@ -1170,7 +1170,7 @@ export function Attendance() {
                 </p>
               </div>
 
-              <div className="p-4 rounded-tpl bg-surface2/30 border border-line space-y-2">
+              <div className={compact ? "p-3 rounded-tpl bg-surface2/30 border border-line space-y-2" : "p-4 rounded-tpl bg-surface2/30 border border-line space-y-2"}>
                 <h3 className="font-display font-bold text-ink">Work Hours Thresholds</h3>
                 <p className="text-muted leading-relaxed">
                   • <strong>Full Day (Present):</strong> Net working hours ≥ 8h 00m.<br />
@@ -1179,7 +1179,7 @@ export function Attendance() {
                 </p>
               </div>
 
-              <div className="p-4 rounded-tpl bg-surface2/30 border border-line space-y-2">
+              <div className={compact ? "p-3 rounded-tpl bg-surface2/30 border border-line space-y-2" : "p-4 rounded-tpl bg-surface2/30 border border-line space-y-2"}>
                 <h3 className="font-display font-bold text-ink">Mandatory Breaks & Overtime</h3>
                 <p className="text-muted leading-relaxed">
                   • <strong>Breaks:</strong> Standard allowance is 60 minutes. If no break is recorded, 60 minutes are auto-deducted. Breaks exceeding 75 minutes are flagged.<br />
@@ -1187,7 +1187,7 @@ export function Attendance() {
                 </p>
               </div>
 
-              <div className="p-4 rounded-tpl bg-surface2/30 border border-line space-y-2">
+              <div className={compact ? "p-3 rounded-tpl bg-surface2/30 border border-line space-y-2" : "p-4 rounded-tpl bg-surface2/30 border border-line space-y-2"}>
                 <h3 className="font-display font-bold text-ink">Regularisation Guidelines</h3>
                 <p className="text-muted leading-relaxed">
                   • Requests must be submitted within <strong>3 calendar days</strong> of the incident.<br />

@@ -37,6 +37,8 @@ import { LeaveView } from './pages/LeaveView.jsx';
 import { LopView } from './pages/LopView.jsx';
 import { PayrollView } from './pages/PayrollView.jsx';
 import { BenefitsView } from './pages/BenefitsView.jsx';
+import { SalaryStructuresView } from './pages/SalaryStructuresView.jsx';
+import { ReimbursementsView } from './pages/ReimbursementsView.jsx';
 import { OnboardingView } from './pages/OnboardingView.jsx';
 import { PerformanceView } from './pages/PerformanceView.jsx';
 import { DocumentsView } from './pages/DocumentsView.jsx';
@@ -397,6 +399,22 @@ function HrShell() {
               />
               <Route path="benefits" element={<Navigate to="/hr/benefits-allowances" replace />} />
               <Route path="bonus" element={<Navigate to="/hr/benefits-allowances?tab=bonus" replace />} />
+              <Route
+                path="salary-structures"
+                element={
+                  <ModuleAccessGuard module="Payroll" fallbackPath="/hr/dashboard">
+                    <SalaryStructuresView onTriggerToast={triggerToast} />
+                  </ModuleAccessGuard>
+                }
+              />
+              <Route
+                path="reimbursements"
+                element={
+                  <ModuleAccessGuard module="Payroll" fallbackPath="/hr/dashboard">
+                    <ReimbursementsView onTriggerToast={triggerToast} />
+                  </ModuleAccessGuard>
+                }
+              />
 
               <Route path="onboarding" element={<ModuleAccessGuard module="Employees" fallbackPath="/hr/dashboard"><OnboardingView onTriggerToast={triggerToast} /></ModuleAccessGuard>} />
 

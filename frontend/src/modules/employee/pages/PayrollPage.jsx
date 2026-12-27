@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
-import { jsPDF } from "jspdf";
+import { downloadPayslipPdf, listPayslips } from "../../hr/services/payrollApi.js";
 import { apiClient, hasBackendSession } from "../../../api/index.js";
 import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { TECHNOMOLD_LOGO_BASE64 } from "../assets/logoBase64.js";
@@ -811,261 +811,29 @@ function CompanyLogo() {
 
 const cleanSlip = (value) => clean(value, "Not Provided");
 
-function downloadPayslip(rawEmployee) {
+async function downloadPayslip(rawEmployee) {
   const employee = normalizePayroll(rawEmployee);
-  const monthUpper = (employee.month || MONTH).toUpperCase();
+  const monthLabel = employee.month || MONTH;
+  let payslipId =
+    rawEmployee?.payslipId ||
+    (String(rawEmployee?.id || "").startsWith("SLP_") ? rawEmployee.id : null);
 
-  const pdf = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-  });
-
-  const left = 12;
-  const right = 198;
-  const width = right - left; // 186mm
-  const top = 14;
-  const bottom = 198;
-  const docHeight = bottom - top; // 184mm matching official layout
-
-  const drawText = (
-    text,
-    x,
-    y,
-    size = 8,
-    fontStyle = "normal",
-    align = "left",
-    color = [26, 26, 26],
-    fontName = "helvetica"
-  ) => {
-    pdf.setFont(fontName, fontStyle);
-    pdf.setFontSize(size);
-    pdf.setTextColor(color[0], color[1], color[2]);
-    pdf.text(String(text), x, y, { align });
-  };
-
-  const line = (x1, y1, x2, y2, color = [68, 68, 68], lineWidth = 0.25) => {
-    pdf.setDrawColor(color[0], color[1], color[2]);
-    pdf.setLineWidth(lineWidth);
-    pdf.line(x1, y1, x2, y2);
-  };
-
-  // 1. OUTER BORDER BOX
-  pdf.setDrawColor(51, 51, 51);
-  pdf.setLineWidth(0.32);
-  pdf.rect(left, top, width, docHeight);
-
-  // 2. HEADER SECTION: Official Logo Left + Company Info Right
-  try {
-    // 4.42 aspect ratio (width 58mm, height 13.1mm)
-    pdf.addImage(TECHNOMOLD_LOGO_BASE64, "PNG", 16.5, 18.2, 58, 13.1);
-  } catch (err) {
-    console.warn("Logo draw error:", err);
+  if (!payslipId) {
+    const res = await listPayslips({ employeeId: employee.id });
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    const targetPeriod = String(monthLabel).trim().toLowerCase();
+    const match =
+      rows.find((r) => String(r.payPeriod || "").trim().toLowerCase() === targetPeriod) ||
+      rows[0];
+    payslipId = match?.id || null;
   }
 
-  const infoX = 86;
-  drawText(COMPANY.name, infoX, 20.5, 10, "bold", "left", [26, 26, 26]);
-  drawText(COMPANY.address, infoX, 25.2, 7.5, "normal", "left", [77, 77, 77]);
-  drawText(
-    `CIN: ${COMPANY.cin}  |  Email: ${COMPANY.email}`,
-    infoX,
-    29.3,
-    7,
-    "normal",
-    "left",
-    [115, 115, 115]
-  );
-
-  // Header bottom divider
-  line(left, 34, right, 34, [68, 68, 68], 0.3);
-
-  // 3. TITLE STRIP: EMPLOYEE PAYSLIP - MONTH YEAR
-  drawText(
-    `EMPLOYEE PAYSLIP - ${monthUpper}`,
-    left + width / 2,
-    40,
-    10.5,
-    "bold",
-    "center",
-    [26, 26, 26]
-  );
-  line(left, 43.2, right, 43.2, [68, 68, 68], 0.28);
-
-  // 4. EMPLOYEE DETAILS TABLE (4 columns, 8 rows)
-  const employeeRows = [
-    ["Employee ID", employee.id, "Date of Joining", employee.doj],
-    ["Employee Name", employee.name, "Date of Birth", employee.dob],
-    ["Designation", employee.role, "Gender", employee.gender],
-    ["Department", employee.department, "Grade", employee.grade],
-    ["Bank Name", employee.bankName, "Location", employee.location],
-    ["Bank Account", employee.bankAccount, "PAN", employee.pan],
-    ["PF Number", employee.pfNumber, "UAN", employee.uan],
-    ["ESI Number", employee.esiNumber, "Payment Mode", employee.paymentMode],
-  ];
-
-  const colX = [12, 44, 101, 139, 198];
-  const rowHeight = 5.4;
-  let y = 43.2;
-
-  for (let i = 1; i < colX.length - 1; i++) {
-    line(colX[i], y, colX[i], y + rowHeight * employeeRows.length, [68, 68, 68], 0.22);
+  if (!payslipId) {
+    throw new Error(`No generated payslip found on server for ${monthLabel}.`);
   }
 
-  employeeRows.forEach((row) => {
-    drawText(row[0], colX[0] + 2.2, y + 3.8, 7.5, "bold", "left", [34, 34, 34]);
-
-    const value1 = pdf.splitTextToSize(cleanSlip(row[1]), colX[2] - colX[1] - 4)[0];
-    drawText(value1, colX[1] + 2.2, y + 3.8, 7.5, "normal", "left", [51, 51, 51]);
-
-    drawText(row[2], colX[2] + 2.2, y + 3.8, 7.5, "bold", "left", [34, 34, 34]);
-
-    const value2 = pdf.splitTextToSize(cleanSlip(row[3]), colX[4] - colX[3] - 4)[0];
-    drawText(value2, colX[3] + 2.2, y + 3.8, 7.5, "normal", "left", [51, 51, 51]);
-
-    y += rowHeight;
-    line(left, y, right, y, [68, 68, 68], 0.22);
-  });
-
-  // 5. DAYS SUMMARY STRIP
-  const attHeight = 6.4;
-  drawText(
-    `Standard Days: ${employee.standardDays}   Payable Days: ${employee.payableDays}   LOP Days: ${employee.lopDays}   Arrear Days: ${employee.arrearDays}`,
-    left + width / 2,
-    y + 4.3,
-    8,
-    "bold",
-    "center",
-    [26, 26, 26]
-  );
-  y += attHeight;
-  line(left, y, right, y, [68, 68, 68], 0.25);
-
-  // 6. SALARY BREAKDOWN TABLE (7 columns)
-  const x = [12, 53, 76, 99, 119, 140, 174, 198];
-  const tableHeaderHeight = 6.4;
-
-  // Header fill: #daf0ee
-  pdf.setFillColor(218, 240, 238);
-  pdf.rect(left, y, width, tableHeaderHeight, "F");
-
-  for (let i = 1; i < x.length - 1; i++) {
-    line(x[i], y, x[i], y + tableHeaderHeight, [68, 68, 68], 0.22);
-  }
-
-  const headers = [
-    "EARNINGS",
-    "MONTHLY",
-    "CURRENT",
-    "ARREAR",
-    "TOTAL",
-    "DEDUCTIONS",
-    "TOTAL",
-  ];
-
-  headers.forEach((header, i) => {
-    drawText(
-      header,
-      i === 0 || i === 5 ? x[i] + 2 : (x[i] + x[i + 1]) / 2,
-      y + 4.3,
-      7,
-      "bold",
-      i === 0 || i === 5 ? "left" : "center",
-      [34, 34, 34]
-    );
-  });
-
-  y += tableHeaderHeight;
-  line(left, y, right, y, [68, 68, 68], 0.22);
-
-  const rows = getPayslipRows(employee);
-  const dataRowHeight = 5.6;
-
-  rows.forEach((row) => {
-    const values = [
-      row.earning,
-      pdfMoney(row.amount),
-      pdfMoney(row.amount),
-      pdfMoney(0),
-      pdfMoney(row.amount),
-      row.deduction || "-",
-      row.deductionAmount === null ? "-" : pdfMoney(row.deductionAmount),
-    ];
-
-    for (let i = 1; i < x.length - 1; i++) {
-      line(x[i], y, x[i], y + dataRowHeight, [68, 68, 68], 0.22);
-    }
-
-    values.forEach((value, i) => {
-      const text = pdf.splitTextToSize(value, x[i + 1] - x[i] - 3)[0];
-      drawText(text, x[i] + 2, y + 3.9, 6.8, "normal", "left", [40, 40, 40]);
-    });
-
-    y += dataRowHeight;
-    line(left, y, right, y, [68, 68, 68], 0.22);
-  });
-
-  // Totals Row: GROSS EARNINGS | TOTAL DEDUCTIONS
-  const totalsHeight = 5.8;
-  for (let i = 1; i < x.length - 1; i++) {
-    line(x[i], y, x[i], y + totalsHeight, [68, 68, 68], 0.22);
-  }
-
-  const totals = [
-    "GROSS EARNINGS",
-    pdfMoney(employee.totalEarnings),
-    pdfMoney(employee.totalEarnings),
-    pdfMoney(0),
-    pdfMoney(employee.totalEarnings),
-    "TOTAL DEDUCTIONS",
-    pdfMoney(employee.totalDeductions),
-  ];
-
-  totals.forEach((value, i) => {
-    const text = pdf.splitTextToSize(value, x[i + 1] - x[i] - 3)[0];
-    drawText(text, x[i] + 2, y + 4.1, 7, "bold", "left", [26, 26, 26]);
-  });
-
-  y += totalsHeight;
-  line(left, y, right, y, [68, 68, 68], 0.25);
-
-  // 7. NET PAY STRIP (#daf0ee)
-  const netHeight = 7.8;
-  pdf.setFillColor(218, 240, 238);
-  pdf.rect(left, y, width, netHeight, "F");
-
-  drawText("NET PAY", left + 5, y + 5.2, 10, "bold", "left", [26, 26, 26]);
-  drawText(pdfMoney(employee.net), right - 12, y + 5.3, 11, "bold", "right", [26, 26, 26]);
-
-  y += netHeight;
-  line(left, y, right, y, [68, 68, 68], 0.25);
-
-  // 8. AMOUNT IN WORDS
-  drawText("AMOUNT IN WORDS:", left + 5, y + 5.2, 7.5, "bold", "left", [34, 34, 34]);
-  const wrappedWords = pdf.splitTextToSize(amountInWords(employee.net), 170);
-  drawText(wrappedWords, left + 5, y + 10, 8, "normal", "left", [34, 34, 34]);
-
-  // 9. AUTHORIZED SIGNATORY BLOCK (Bottom Right inside box)
-  drawText(COMPANY.signatory, 161, bottom - 19.5, 14, "bold", "center", [34, 34, 34], "courier");
-  line(134, bottom - 16.5, 189, bottom - 16.5, [34, 34, 34], 0.28);
-  drawText(
-    `Authorized Signatory ${COMPANY.signatory}`,
-    161.5,
-    bottom - 12.2,
-    7.5,
-    "normal",
-    "center",
-    [34, 34, 34]
-  );
-  drawText(COMPANY.name, 161.5, bottom - 8.2, 7.5, "normal", "center", [34, 34, 34]);
-
-  // Outer border crisp redraw
-  pdf.setDrawColor(51, 51, 51);
-  pdf.setLineWidth(0.32);
-  pdf.rect(left, top, width, docHeight);
-
-  pdf.save(
-    `Technomold-Payslip-${employee.id}-${monthUpper.replace(/\s+/g, "-")}.pdf`
-  );
+  const safePeriod = String(monthLabel).replace(/\s+/g, "-").replace(/[^a-zA-Z0-9_-]/g, "");
+  await downloadPayslipPdf(payslipId, `Technomold-Payslip-${employee.id}-${safePeriod}.pdf`);
 }
 
 function printPayslipDocument(rawEmployee) {
@@ -1536,13 +1304,13 @@ function PayslipPreview({ employee: rawEmployee, onClose, show }) {
         <button
           type="button"
           className="btn"
-          onClick={() => {
+          onClick={async () => {
             try {
-              downloadPayslip(employee);
-              show?.("Payslip PDF generated successfully.");
+              await downloadPayslip(employee);
+              show?.("Payslip PDF downloaded from server.");
             } catch (error) {
               console.error("Payslip PDF error:", error);
-              show?.("Unable to generate payslip PDF.");
+              show?.(error?.message || "Unable to download payslip PDF.");
             }
           }}
         >
@@ -2766,9 +2534,14 @@ export default function PayrollPage({
                       className="btn2 text-xs p-2 inline-flex items-center justify-center"
                       title={`Download PDF payslip for ${employee.name}`}
                       aria-label={`Download PDF payslip for ${employee.name}`}
-                      onClick={() => {
-                        downloadPayslip(employee);
-                        show?.(`Downloaded payslip PDF for ${employee.name}.`);
+                      onClick={async () => {
+                        try {
+                          await downloadPayslip(employee);
+                          show?.(`Downloaded payslip PDF for ${employee.name}.`);
+                        } catch (error) {
+                          console.error("Payslip PDF error:", error);
+                          show?.(error?.message || "Unable to download payslip PDF.");
+                        }
                       }}
                     >
                       <Icon k="download" />
@@ -2851,22 +2624,20 @@ export default function PayrollPage({
                       type="button"
                       className="btn2 text-xs px-2.5 py-1 inline-flex items-center gap-1"
                       title={`Download ${slip.month} payslip PDF`}
-                      onClick={() => {
-                        const base = payrollList[0];
-                        const sameGross = num(slip.gross) === num(base.gross);
-                        downloadPayslip({
-                          ...base,
-                          month: slip.month,
-                          period: slip.period,
-                          paidDate: slip.paidDate,
-                          gross: slip.gross,
-                          basic: sameGross ? base.basic : undefined,
-                          hra: sameGross ? base.hra : undefined,
-                          tds: sameGross
-                            ? base.tds
-                            : Math.max(0, num(slip.deductions) - num(base.epf) - num(base.pt)),
-                        });
-                        show?.(`Downloaded ${slip.month} payslip PDF.`);
+                      onClick={async () => {
+                        try {
+                          const base = payrollList[0];
+                          await downloadPayslip({
+                            ...base,
+                            payslipId: slip.payslipId || (String(slip.id || "").startsWith("SLP_") ? slip.id : null),
+                            month: slip.month,
+                            period: slip.period,
+                          });
+                          show?.(`Downloaded ${slip.month} payslip PDF.`);
+                        } catch (error) {
+                          console.error("Payslip PDF error:", error);
+                          show?.(error?.message || "Unable to download payslip PDF.");
+                        }
                       }}
                     >
                       <Icon k="download" size={13} />

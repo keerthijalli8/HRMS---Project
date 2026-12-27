@@ -28,9 +28,8 @@ export async function syncBenefitsFromApi(companyId = "NEX-IND") {
   if (!hasBackendSession()) return getSavedBenefitsSelection(companyId);
   try {
     const res = await apiClient.get(`/v1/benefits?companyId=${encodeURIComponent(companyId)}`);
-    if (Array.isArray(res?.activeKeys) && res.activeKeys.length) {
+    if (Array.isArray(res?.activeKeys)) {
       const finalKeys = Array.from(new Set(["basic_salary", ...res.activeKeys]));
-      localStorage.setItem(PRIMARY_STORAGE_KEY, JSON.stringify(finalKeys));
       window.dispatchEvent(new CustomEvent(BENEFITS_UPDATED_EVENT, { detail: { selectedKeys: finalKeys, companyId } }));
       return finalKeys;
     }

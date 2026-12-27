@@ -32,54 +32,8 @@ export const PAY_CYCLES = [
   "Annual FY26-27"
 ];
 
-// Seeded corporate bonus history
-const SEEDED_BONUSES = [
-  {
-    id: "BONUS-OCT26-01",
-    name: "Diwali Festive Bonus 2026",
-    type: "Festival / Diwali",
-    reason: "Annual festive celebration bonus for engineering and operations teams.",
-    payCycle: "October 2026",
-    amountMode: "fixed",
-    fixedAmount: 30000,
-    paymentTiming: "payroll",
-    paymentDate: "2026-10-31",
-    items: [
-      { employeeId: "EMP-1042", employeeName: "Aarav Sharma", department: "Engineering", basic: 65000, amount: 30000, tds: 3000, net: 27000 },
-      { employeeId: "EMP-1088", employeeName: "Pooja Patel", department: "Human Resources", basic: 58000, amount: 30000, tds: 3000, net: 27000 },
-      { employeeId: "EMP-1001", employeeName: "Vikram Malhotra", department: "Product", basic: 55000, amount: 30000, tds: 3000, net: 27000 },
-      { employeeId: "EMP-2001", employeeName: "Rohan Verma", department: "Engineering", basic: 45000, amount: 30000, tds: 3000, net: 27000 }
-    ],
-    totalAmount: 120000,
-    totalTds: 12000,
-    totalNet: 108000,
-    status: "Paid",
-    createdBy: { id: "EMP-1088", name: "Pooja Patel", role: "HR Manager" },
-    createdAt: "2026-10-15T10:30:00.000Z",
-    updatedAt: "2026-10-25T14:20:00.000Z"
-  },
-  {
-    id: "BONUS-SEP26-02",
-    name: "Q2 Core Architecture Spot Award",
-    type: "Spot Award",
-    reason: "Outstanding contribution during cloud infrastructure migration to multi-region Kubernetes.",
-    payCycle: "September 2026",
-    amountMode: "custom",
-    paymentTiming: "separate",
-    paymentDate: "2026-09-30",
-    items: [
-      { employeeId: "EMP-1042", employeeName: "Aarav Sharma", department: "Engineering", basic: 65000, amount: 50000, tds: 5000, net: 45000 },
-      { employeeId: "EMP-2001", employeeName: "Rohan Verma", department: "Engineering", basic: 45000, amount: 25000, tds: 2500, net: 22500 }
-    ],
-    totalAmount: 75000,
-    totalTds: 7500,
-    totalNet: 67500,
-    status: "Paid",
-    createdBy: { id: "EMP-1088", name: "Pooja Patel", role: "HR Manager" },
-    createdAt: "2026-09-20T11:00:00.000Z",
-    updatedAt: "2026-09-25T16:00:00.000Z"
-  }
-];
+// Authoritative bonuses are fetched from PostgreSQL via /api/v1/payroll/bonuses (no seeded mock history)
+const SEEDED_BONUSES = [];
 
 // ------------------- EVENT SUBSCRIPTION -------------------
 

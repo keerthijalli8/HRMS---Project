@@ -67,8 +67,11 @@ def company_today() -> date:
     return datetime.now(COMPANY_TZ).date()
 
 
+PBKDF2_ITERATIONS = 210_000
+
+
 def verify_pbkdf2_password(password: str, stored_hash: str) -> bool:
-    """Verify passwords hashed with PBKDF2-SHA512 (salt:hex) or bcrypt."""
+    """Verify passwords hashed with versioned PBKDF2-SHA512, legacy salt:hex, or bcrypt."""
     cleaned = (stored_hash or "").strip()
     if not cleaned:
         return False
@@ -78,6 +81,19 @@ def verify_pbkdf2_password(password: str, stored_hash: str) -> bool:
             return bool(bcrypt.verify(password, cleaned))
         except Exception:
             return False
+    if cleaned.startswith("pbkdf2_sha512$"):
+        parts = cleaned.split("$")
+        if len(parts) != 4:
+            return False
+        try:
+            iterations = int(parts[1])
+        except ValueError:
+            return False
+        if iterations < 1000:
+            return False
+        salt, original_hash = parts[2], parts[3]
+        derived = hashlib.pbkdf2_hmac("sha512", password.encode("utf-8"), salt.encode("utf-8"), iterations, dklen=64)
+        return hmac.compare_digest(derived.hex(), original_hash.strip().lower())
     if ":" not in cleaned:
         return False
     salt, original_hash = cleaned.split(":", 1)
@@ -86,10 +102,16 @@ def verify_pbkdf2_password(password: str, stored_hash: str) -> bool:
 
 
 def hash_pbkdf2_password(password: str) -> str:
-    """Hash passwords using the same 16-byte hex salt + PBKDF2-SHA512 format as Node seed.js."""
+    """Hash passwords using PBKDF2-SHA512 with 210,000 iterations and a 16-byte hex salt."""
     salt = secrets.token_hex(16)
-    derived = hashlib.pbkdf2_hmac("sha512", password.encode("utf-8"), salt.encode("utf-8"), 1000, dklen=64)
-    return f"{salt}:{derived.hex()}"
+    derived = hashlib.pbkdf2_hmac(
+        "sha512",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        PBKDF2_ITERATIONS,
+        dklen=64,
+    )
+    return f"pbkdf2_sha512${PBKDF2_ITERATIONS}${salt}${derived.hex()}"
 
 
 def issue_access_token(
@@ -149,6 +171,57 @@ def issue_refresh_token(
         "exp": int(expires_at.timestamp()),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def issue_onboarding_token(
+    lookup_id: str,
+    email: str | None = None,
+    expires_days: int = 14,
+) -> str:
+    """Issue a scoped, expiring JWT for public candidate onboarding access."""
+    now_utc = datetime.now(timezone.utc)
+    payload: dict[str, Any] = {
+        "type": "onboarding",
+        "lookupId": lookup_id.strip(),
+        "iat": int(now_utc.timestamp()),
+        "exp": int((now_utc + timedelta(days=expires_days)).timestamp()),
+    }
+    if email and email.strip():
+        payload["email"] = email.strip().lower()
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def verify_onboarding_token(token: str | None, lookup_id: str) -> dict[str, Any]:
+    """Validate a public onboarding invitation token against the requested lookupId."""
+    raw = (token or "").strip()
+    if not raw:
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED,
+            "Valid onboarding invitation token is required.",
+            code="ONBOARDING_TOKEN_REQUIRED",
+        )
+    try:
+        decoded = jwt.decode(raw, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid or expired onboarding invitation token.",
+            code="INVALID_ONBOARDING_TOKEN",
+        )
+    if decoded.get("type") != "onboarding":
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid onboarding token type.",
+            code="INVALID_ONBOARDING_TOKEN",
+        )
+    token_lookup = str(decoded.get("lookupId") or "").strip()
+    if not token_lookup or token_lookup.lower() != lookup_id.strip().lower():
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Onboarding token does not match this invitation.",
+            code="ONBOARDING_TOKEN_MISMATCH",
+        )
+    return decoded
 
 
 def revoke_employee_sessions(db: Session, employee_id: str, *, bump_token_version: bool = True) -> None:
@@ -482,48 +555,45 @@ def ensure_tenant_access(
             {"code": "TENANT_INACTIVE"},
         )
     if db is not None and tenant:
-        scalar_res = db.scalars(
-            select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
+        license_res = db.scalars(
+            select(CompanyLicense)
+            .where(CompanyLicense.tenant_id == tenant.id)
+            .order_by(CompanyLicense.created_at.desc())
         )
-        if hasattr(scalar_res, "all"):
-            license_records = list(scalar_res.all())
+        if hasattr(license_res, "all"):
+            licenses = list(license_res.all())
         else:
-            first_row = scalar_res.first()
-            license_records = [first_row] if first_row else []
+            first_lic = license_res.first()
+            licenses = [first_lic] if first_lic is not None else []
         # Preserve the existing access behavior for legacy tenants that have
-        # no license row yet. Once a license exists, prefer an active or
-        # non-revoked license row over older revoked historical rows.
-        if not license_records:
+        # no license row yet. Once licenses exist, prefer organization-scoped
+        # rows and allow access if a matching license is Active and non-expired.
+        if not licenses:
             return
-        active_non_expired = next(
-            (
-                rec
-                for rec in license_records
-                if (rec.status or "").strip().casefold() == "active"
-                and not (rec.expires_at and rec.expires_at[:10] < today_ist())
-            ),
-            None,
-        )
-        license_record = (
-            active_non_expired
-            or next(
-                (rec for rec in license_records if (rec.status or "").strip().casefold() != "revoked"),
-                None,
-            )
-            or license_records[0]
-        )
-        license_status = (license_record.status or "Pending Activation").strip()
-        if license_status.casefold() == "active":
-            if license_record.expires_at and license_record.expires_at[:10] < today_ist():
-                license_status = "Expired"
-        if license_status == "Pending Activation" and _canonical_role(role) == "ADMIN":
+
+        org_id = getattr(organization, "id", None)
+        org_licenses = [lic for lic in licenses if org_id and lic.organization_id == org_id]
+        candidates = org_licenses or [lic for lic in licenses if not lic.organization_id] or licenses
+
+        today = today_ist()
+        effective_statuses: list[str] = []
+        for lic in candidates:
+            lic_status = (lic.status or "Pending Activation").strip()
+            if lic_status.casefold() == "active":
+                if lic.expires_at and lic.expires_at[:10] < today:
+                    lic_status = "Expired"
+                else:
+                    return
+            effective_statuses.append(lic_status)
+
+        if effective_statuses[0] == "Pending Activation" and _canonical_role(role) == "ADMIN":
             return
-        if license_status != "Active":
-            raise AppError(
-                status.HTTP_403_FORBIDDEN,
-                "Tenant license is not active.",
-                {"code": "LICENSE_INACTIVE", "licenseStatus": license_status},
-            )
+
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant license is not active.",
+            {"code": "LICENSE_INACTIVE", "licenseStatus": effective_statuses[0]},
+        )
 
 
 @dataclass
@@ -559,6 +629,13 @@ def authenticate(
         decoded = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     except jwt.PyJWTError:
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session token.")
+
+    if decoded.get("type") != "access":
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid token type. Access token required.",
+            code="INVALID_TOKEN_TYPE",
+        )
 
     employee_id = decoded.get("employeeId")
     if not isinstance(employee_id, str) or not employee_id.strip():
@@ -605,7 +682,21 @@ def authenticate(
         )
 
     token_tv = decoded.get("tv")
-    if token_tv is not None and int(token_tv) != int(getattr(emp, "token_version", 0) or 0):
+    if token_tv is None:
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED,
+            "Session version missing. Please sign in again.",
+            code="TOKEN_REVOKED",
+        )
+    try:
+        parsed_tv = int(token_tv)
+    except (TypeError, ValueError):
+        raise AppError(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid session version. Please sign in again.",
+            code="TOKEN_REVOKED",
+        )
+    if parsed_tv != int(getattr(emp, "token_version", 0) or 0):
         raise AppError(
             status.HTTP_401_UNAUTHORIZED,
             "Your session has been revoked. Please sign in again.",

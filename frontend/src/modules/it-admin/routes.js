@@ -3,6 +3,8 @@
 
 export const IT_ADMIN_ROUTE_PATHS = {
   dashboard: '/it-admin/dashboard',
+  attendance: '/it-admin/attendance',
+  leaves: '/it-admin/leaves',
   accounts: '/it-admin/accounts',
   access: '/it-admin/access',
   permissions: '/it-admin/access',

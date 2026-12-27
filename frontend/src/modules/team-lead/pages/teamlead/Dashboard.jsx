@@ -1240,13 +1240,13 @@ const TeamLeadDashboard = () => {
   const attendanceBreakdown = [
     {
       label: 'In Office',
-      value: backend ? inOfficeCount : (inOfficeCount || 2),
+      value: (inOfficeCount || 0),
       color: 'bg-good'
     },
 
     {
       label: 'Remote WFH',
-      value: backend ? remoteCount : (remoteCount || 1),
+      value: (remoteCount || 0),
       color: 'bg-info'
     },
 
@@ -1264,7 +1264,7 @@ const TeamLeadDashboard = () => {
 
     {
       label: 'On Leave',
-      value: backend ? onLeaveCount : (onLeaveCount || 1),
+      value: (onLeaveCount || 0),
       color: 'bg-accent2'
     },
 
@@ -1362,7 +1362,7 @@ const TeamLeadDashboard = () => {
                 />
                 {currentUser?.location ||
                   currentUser?.workLocation ||
-                  'Team Lead Portal (Vijayawada)'}
+                  'Team Lead Portal'}
               </span>
 
               <span className="text-muted opacity-60">·</span>
@@ -1396,7 +1396,7 @@ const TeamLeadDashboard = () => {
                 letterSpacing: '-0.03em'
               }}
             >
-              {getGreeting(now)}, {firstName || 'Vinay'}!
+              {getGreeting(now)}, {firstName || 'Team Lead'}!
             </h2>
 
             <p className="
@@ -1414,7 +1414,7 @@ const TeamLeadDashboard = () => {
               <button
                 type="button"
                 onClick={() =>
-                  navigate('/team-lead/team-calendar')
+                  navigate('/team-lead/calendar?view=team')
                 }
                 className={SECONDARY_BUTTON}
               >
@@ -1540,7 +1540,7 @@ const TeamLeadDashboard = () => {
       ==================================================== */}
 
       <section
-        aria-label="Dashboard KPI carousel"
+        aria-label="Dashboard KPI overview"
         className="space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2">
@@ -1563,44 +1563,7 @@ const TeamLeadDashboard = () => {
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={previousSlide}
-              aria-label="Previous KPI slide"
-              className="
-                flex h-7 w-7 items-center justify-center
-                rounded-lg border border-line
-                text-muted transition
-                hover:border-[#6ee7d04d]
-                hover:text-accent
-              "
-            >
-              <ChevronLeft size={15} />
-            </button>
-
-            <span className="
-              font-data text-[11px]
-              text-muted tabular-nums
-            ">
-              {currentKpiSlide + 1} / {totalKpiSlides}
-            </span>
-
-            <button
-              type="button"
-              onClick={nextSlide}
-              aria-label="Next KPI slide"
-              className="
-                flex h-7 w-7 items-center justify-center
-                rounded-lg border border-line
-                text-muted transition
-                hover:border-[#6ee7d04d]
-                hover:text-accent
-              "
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
+          
         </div>
 
         <div className="
@@ -1609,7 +1572,7 @@ const TeamLeadDashboard = () => {
           lg:grid-cols-4
           gap-3 items-stretch
         ">
-          {visibleKpiCards.map(card => (
+          {kpiCards.map(card => (
             <KPICard
               key={card.title}
               {...card}
@@ -1617,35 +1580,7 @@ const TeamLeadDashboard = () => {
           ))}
         </div>
 
-        <div
-          role="group"
-          aria-label="KPI slide selection"
-          className="flex items-center justify-center gap-1.5 pt-0.5"
-        >
-          {Array.from({
-            length: totalKpiSlides
-          }).map((_, slide) => (
-            <button
-              key={slide}
-              type="button"
-              onClick={() =>
-                setCurrentKpiSlide(slide)
-              }
-              aria-label={`Show KPI slide ${slide + 1}`}
-              className="p-0.5"
-            >
-              <span
-                className={`
-                  block h-1 rounded-full
-                  transition-all
-                  ${currentKpiSlide === slide
-                    ? 'w-5 bg-accent'
-                    : 'w-1.5 bg-line'}
-                `}
-              />
-            </button>
-          ))}
-        </div>
+        
       </section>
 
       {/* ====================================================
@@ -1696,7 +1631,7 @@ const TeamLeadDashboard = () => {
                 <div>
                   <div className={`${METRIC_NUMBER} text-good`}>
                     {attendancePercentage === '—'
-                      ? (backend ? '0.0%' : '75.0%')
+                      ? 'Not available'
                       : `${attendancePercentage}%`}
                   </div>
 
@@ -1722,7 +1657,7 @@ const TeamLeadDashboard = () => {
                   <div
                     key={item.label}
                     style={{
-                      width: `${Math.max(getPercentage(item.value), 10)}%`
+                      width: `${Math.max(0, Math.min(100, getPercentage(item.value) || 0))}%`
                     }}
                     className={`${item.color} transition-all duration-300`}
                     title={`${item.label}: ${item.value}`}
@@ -1872,7 +1807,7 @@ const TeamLeadDashboard = () => {
               mt-2 flex flex-1 flex-col
               justify-center min-w-0
             ">
-              {backend && weeklyAttendance.length === 0 ? (
+              {weeklyAttendance.length === 0 ? (
                 <EmptyState
                   icon={TrendingUp}
                   message="No attendance trend records logged in the last 7 days."
@@ -1882,12 +1817,12 @@ const TeamLeadDashboard = () => {
                   data={
                     weeklyAttendance.length
                       ? weeklyAttendance.map((d) => d.percentage)
-                      : [80, 85, 90, 75, 88, 92, 85]
+                      : []
                   }
                   labels={
                     weeklyAttendance.length
                       ? weeklyAttendance.map((d) => d.label)
-                      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                      : []
                   }
                   height={145}
                   minVal={0}

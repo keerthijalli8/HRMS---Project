@@ -217,25 +217,25 @@ def _parse_meeting_time(value: str) -> int:
             return parsed.hour * 60 + parsed.minute
         except ValueError:
             continue
-    raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting times must use HH:MM or h:mm AM/PM format.")
+    raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting times must use HH:MM or h:mm AM/PM format.")
 
 
 def _validate_meeting_schedule(payload: MeetingUpsert) -> None:
     if not payload.title.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting title is required.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting title is required.")
     if not payload.type.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting type is required.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting type is required.")
     try:
         meeting_date = date.fromisoformat(payload.date)
     except (TypeError, ValueError):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting date must be a valid ISO date.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting date must be a valid ISO date.")
     ist = timezone(timedelta(hours=5, minutes=30))
     if meeting_date < datetime.now(ist).date():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting date cannot be in the past (IST).")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting date cannot be in the past (IST).")
     if _parse_meeting_time(payload.endTime) <= _parse_meeting_time(payload.startTime):
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Meeting end time must be later than its start time.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Meeting end time must be later than its start time.")
     if not payload.location.strip() and not payload.link.strip():
-        raise AppError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Provide a meeting location or video link.")
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide a meeting location or video link.")
 
 
 def _serialize_timesheet(t: TimesheetEntry) -> dict[str, Any]:
@@ -327,9 +327,11 @@ def create_project(
     user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     lead = _resolve_active_project_lead(db, user, payload.leadId or user.employee_id)
     proj = WorkspaceProject(
         id=f"PRJ_{secrets.token_hex(4)}",
+        tenant_id=tenant_id,
         code=(payload.code or "PRJ").strip().upper(),
         name=payload.name.strip(),
         department=payload.department.strip(),
@@ -385,8 +387,9 @@ def update_project(
     user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     proj = db.get(WorkspaceProject, project_id)
-    if not proj:
+    if not proj or proj.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Project not found.")
     _require_project_tenant_access(db, user, proj)
     proj.code = (payload.code or proj.code).strip().upper()
@@ -413,8 +416,9 @@ def delete_project(
     user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     proj = db.get(WorkspaceProject, project_id)
-    if not proj:
+    if not proj or proj.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Project not found.")
     _require_project_tenant_access(db, user, proj)
     db.delete(proj)
@@ -455,7 +459,7 @@ def create_meeting(
     attendees = _active_meeting_attendees(db, user)
     if not attendees:
         raise AppError(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "There are no active employees in your authorized scope to invite.",
         )
     attendee_data = [
@@ -473,8 +477,10 @@ def create_meeting(
             "timeZone": "Asia/Kolkata",
         }
     )
+    tenant_id = require_verified_tenant_context(db, user)
     mtg = WorkspaceMeeting(
         id=f"MTG_{secrets.token_hex(4)}",
+        tenant_id=tenant_id,
         title=payload.title.strip(),
         meeting_type=payload.type.strip(),
         meeting_date=payload.date.strip(),
@@ -557,23 +563,43 @@ def update_meeting(
 # ---------- Timesheets ----------
 
 
+def _timesheet_team_ids(db: Session, user: CurrentUser, tenant_id: str) -> set[str]:
+    team_ids = set(get_task_team_employee_ids(db, user))
+    if (user.role or "").strip().upper() == "TEAM_LEAD":
+        actor = db.get(Employee, user.employee_id)
+        if actor and actor.department and actor.department.strip():
+            dept_ids = db.scalars(
+                select(Employee.id)
+                .join(Employee.organization)
+                .where(
+                    Organization.tenant_id == tenant_id,
+                    func.lower(func.trim(Employee.department)) == actor.department.strip().lower(),
+                    Employee.is_active == 1,
+                )
+            ).all()
+            team_ids.update(dept_ids)
+    return team_ids
+
+
 @router.get("/timesheets")
 def list_timesheets(
     employeeId: str | None = Query(default=None),
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
-    stmt = select(TimesheetEntry)
+    tenant_id = require_verified_tenant_context(db, user)
+    stmt = select(TimesheetEntry).where(TimesheetEntry.tenant_id == tenant_id)
     role = _canonical_role(user.role)
-    if role in LEADERSHIP_ROLES:
-        scope_ids = _tenant_scope_employee_ids(db, user)
-        if scope_ids is not None:
-            stmt = stmt.where(TimesheetEntry.employee_id.in_(scope_ids))
+    if role in HR_ROLES or role == "SUPER_ADMIN":
         if employeeId:
-            target_id = employeeId.strip()
-            if scope_ids is not None and target_id not in scope_ids:
-                raise AppError(status.HTTP_403_FORBIDDEN, "Employee is outside your authorized scope.")
-            stmt = stmt.where(TimesheetEntry.employee_id == target_id)
+            stmt = stmt.where(TimesheetEntry.employee_id == employeeId.strip())
+    elif role in {"MANAGER", "TEAM_LEAD"}:
+        team_ids = _timesheet_team_ids(db, user, tenant_id) | {user.employee_id}
+        stmt = stmt.where(TimesheetEntry.employee_id.in_(team_ids))
+        if employeeId:
+            if employeeId.strip() not in team_ids:
+                raise AppError(status.HTTP_403_FORBIDDEN, "Employee is outside your authorized team.")
+            stmt = stmt.where(TimesheetEntry.employee_id == employeeId.strip())
     else:
         stmt = stmt.where(TimesheetEntry.employee_id == user.employee_id)
     rows = db.scalars(stmt.order_by(TimesheetEntry.created_at.desc())).all()
@@ -586,10 +612,12 @@ def submit_timesheet(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     emp = db.get(Employee, user.employee_id)
     ts = TimesheetEntry(
         id=f"TS_{secrets.token_hex(4)}",
         employee_id=user.employee_id,
+        tenant_id=tenant_id,
         employee_name=emp.name if emp else user.email,
         department=emp.department if emp else "Engineering",
         week_start=payload.weekStart.strip(),
@@ -611,13 +639,19 @@ def review_timesheet(
     user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
+    tenant_id = require_verified_tenant_context(db, user)
     ts = db.get(TimesheetEntry, timesheet_id)
-    if not ts:
+    if not ts or ts.tenant_id != tenant_id:
         raise AppError(status.HTTP_404_NOT_FOUND, "Timesheet record not found.")
-    if _canonical_role(user.role) != "SUPER_ADMIN":
-        scope_ids = _tenant_scope_employee_ids(db, user)
-        if scope_ids is not None and ts.employee_id not in scope_ids:
-            raise AppError(status.HTTP_404_NOT_FOUND, "Timesheet record not found.")
+    if ts.employee_id == user.employee_id:
+        raise AppError(status.HTTP_403_FORBIDDEN, "You cannot approve or reject your own timesheet.")
+    role = _canonical_role(user.role)
+    if role in {"MANAGER", "TEAM_LEAD"}:
+        team_ids = _timesheet_team_ids(db, user, tenant_id)
+        if ts.employee_id not in team_ids:
+            raise AppError(status.HTTP_403_FORBIDDEN, "Timesheet is outside your authorized team scope.")
+    if ts.status != "Pending":
+        raise AppError(status.HTTP_409_CONFLICT, f"Timesheet is already {ts.status}.")
     next_status = payload.status.strip().title()
     if next_status not in {"Approved", "Rejected"}:
         raise AppError(status.HTTP_400_BAD_REQUEST, "status must be Approved or Rejected.")

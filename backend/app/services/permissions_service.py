@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.core import Employee, RolePermission
+from app.models.core import Employee, Organization, RolePermission
 
 PERMISSION_MODULES: list[tuple[str, list[str]]] = [
     ("Dashboard", ["View Dashboard"]),
@@ -324,11 +324,27 @@ def get_effective_permissions(
     """Resolve effective permissions: USER override -> Role config -> Role default."""
     canonical_upper = (role or "EMPLOYEE").strip().upper()
 
-    rows = db.scalars(select(RolePermission)).all()
+    emp = db.get(Employee, employee_id)
+    org = db.get(Organization, emp.organization_id) if emp and emp.organization_id else None
+    tenant_id = org.tenant_id if org else None
+
+    if tenant_id:
+        rows = db.scalars(
+            select(RolePermission).where(RolePermission.tenant_id == tenant_id)
+        ).all()
+    else:
+        rows = db.scalars(
+            select(RolePermission).where(RolePermission.tenant_id.is_(None))
+        ).all()
+
+    prefix = f"{tenant_id}::" if tenant_id else ""
     by_key: dict[str, dict[str, Any]] = {}
     for r in rows:
         try:
-            by_key[r.role_key.strip().upper()] = json.loads(r.permissions_json or "{}")
+            raw_key = r.role_key.strip().upper()
+            if prefix and raw_key.startswith(prefix.upper()):
+                raw_key = raw_key[len(prefix):]
+            by_key[raw_key] = json.loads(r.permissions_json or "{}")
         except json.JSONDecodeError:
             continue
 

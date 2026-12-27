@@ -1566,3 +1566,94 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Tenant Management - Branches light theme correction */
+
+.mod-superadmin[data-theme="light"] .tenant-branch-companies,
+.mod-superadmin[data-theme="light"] .tenant-branch-details {
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--card-shadow);
+    color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-search {
+    background: var(--input-bg);
+    border-color: var(--line);
+    color: var(--muted);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-search input {
+    background: transparent;
+    color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-search input::placeholder {
+    color: var(--muted);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-company {
+    color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-company:hover,
+.mod-superadmin[data-theme="light"] .tenant-branch-company.selected {
+    background: rgba(15, 118, 110, 0.07);
+    border-color: rgba(15, 118, 110, 0.25);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-company-icon {
+    background: rgba(15, 118, 110, 0.10);
+    color: var(--accent);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-panel-heading > strong {
+    color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-summary > div,
+.mod-superadmin[data-theme="light"] .tenant-branch-info-grid > div {
+    background: var(--surface2);
+    border-color: var(--line);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-tabs {
+    border-bottom-color: var(--line);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-tabs button.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branches-layout .tenant-secondary-btn,
+.mod-superadmin[data-theme="light"] .tenant-branch-sort {
+    background: var(--surface2);
+    border-color: var(--line);
+    color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-table {
+    background: var(--card-bg);
+    color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-table th {
+    background: var(--surface2);
+    color: var(--muted);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-table td {
+    border-color: var(--line);
+    color: var(--ink);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-table .tenant-empty {
+    background: var(--card-bg);
+    color: var(--muted);
+}
+
+.mod-superadmin[data-theme="light"] .tenant-branch-table .tenant-empty svg {
+    color: var(--accent);
+}
+

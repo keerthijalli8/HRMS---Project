@@ -189,37 +189,31 @@ export const profileService = {
     return updated;
   },
 
-  // 7. Change Password
+  // 7. Change Password - Real Backend API
   async changePassword(currentPassword, newPassword) {
-    await delay(600, 800);
-    if (!currentPassword) {
-      throw new Error('Current password is required');
-    }
-    if (newPassword.length < 8) {
-      throw new Error('New password must be at least 8 characters');
-    }
-    if (newPassword === currentPassword) {
-      throw new Error('New password cannot equal the current password');
+    if (!hasBackendSession()) {
+      throw new Error('Please sign in again before changing your password.');
     }
 
-    // Add activity record
-    const profile = await this.getProfile();
-    const updatedProfile = {
-      ...profile,
-      activity: [
-        {
-          id: `act-${Date.now()}`,
-          type: 'Security',
-          text: 'Account password changed successfully',
-          timestamp: 'Just now',
-        },
-        ...(profile.activity || []),
-      ],
-    };
-    localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(updatedProfile));
+    if (!currentPassword || !newPassword) {
+      throw new Error('All password fields are required.');
+    }
 
-    return { success: true };
+    const response = await apiClient.post(
+      '/v1/auth/change-password',
+      {
+        currentPassword,
+        newPassword
+      }
+    );
+
+    if (response?.success !== true) {
+      throw new Error(response?.message || 'Password update failed.');
+    }
+
+    return response;
   },
+
 
   // 8. List Active Sessions
   async listSessions() {

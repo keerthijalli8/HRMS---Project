@@ -18,7 +18,14 @@ from app.core.attendance_gps import apply_punch_locations
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.live_sync import live_sync_broker
-from app.core.security import AppError, CurrentUser, _canonical_role, require_verified_tenant_context, revoke_employee_sessions
+from app.core.security import (
+    AppError,
+    CurrentUser,
+    _canonical_role,
+    require_verified_tenant_context,
+    resolve_employee_tenant_context,
+    revoke_employee_sessions,
+)
 from app.models.core import (
     AttendanceRecord,
     AuditLog,
@@ -172,6 +179,14 @@ def _assert_target_manageable(db: Session, actor: CurrentUser, target_employee_i
             "Administrators cannot suspend or terminate their own account.",
             code="SELF_RESTRICTION_FORBIDDEN",
         )
+    if actor.tenant_id and target.organization_id:
+        _, target_tenant = resolve_employee_tenant_context(db, target)
+        if not target_tenant or target_tenant.id != actor.tenant_id:
+            raise AppError(
+                status.HTTP_404_NOT_FOUND,
+                f"Employee '{target_employee_id}' not found.",
+                code="EMPLOYEE_NOT_FOUND",
+            )
     target_role = _canonical_role(target.role)
     if target_role == "ADMIN":
         raise AppError(
@@ -931,10 +946,9 @@ def list_employee_restrictions(
     ).first()
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, f"Employee '{employee_id}' not found.", code="EMPLOYEE_NOT_FOUND")
-    if actor is not None and _canonical_role(actor.role) != "SUPER_ADMIN" and actor.tenant_id and emp.organization_id:
-        tenant_id = require_verified_tenant_context(db, actor)
-        emp_org = db.get(Organization, emp.organization_id)
-        if not emp_org or emp_org.tenant_id != tenant_id:
+    if actor is not None and _canonical_role(actor.role) != "SUPER_ADMIN" and actor.tenant_id:
+        _, emp_tenant = resolve_employee_tenant_context(db, emp)
+        if not emp_tenant or emp_tenant.id != actor.tenant_id:
             raise AppError(status.HTTP_404_NOT_FOUND, f"Employee '{employee_id}' not found.", code="EMPLOYEE_NOT_FOUND")
 
     base_stmt = select(EmployeeRestriction).where(EmployeeRestriction.employee_id == emp.id)

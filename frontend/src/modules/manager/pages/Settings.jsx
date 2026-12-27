@@ -1,3 +1,4 @@
+import { Eye as PasswordEye, EyeOff as PasswordEyeOff } from 'lucide-react';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Card from '../components/Card';
@@ -39,6 +40,11 @@ import {
 
 export default function Settings({ onTriggerToast, onSendTestNotification }) {
   const { settings, updateSettingsSection } = useManagerProfile();
+  const [managerPasswordVisibility, setManagerPasswordVisibility] = useState({
+    currentPassword: false,
+    newPassword: false,
+    confirmPassword: false,
+  });
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL sync for active section (?section=security|notif|prefs|approve|integr|privacy)
@@ -153,6 +159,7 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
+    setPasswordSuccessMessage('');
     const errors = {};
     if (!passwordState.currentPassword) {
       errors.currentPassword = 'Current password is required';
@@ -169,6 +176,7 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
       return;
     }
 
+    setPasswordSuccessMessage('');
     setIsUpdatingPassword(true);
     setPasswordErrors({});
     try {
@@ -177,6 +185,8 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
         passwordState.newPassword
       );
       setPasswordState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setManagerPasswordVisibility({ currentPassword: false, newPassword: false, confirmPassword: false });
+      setPasswordSuccessMessage('Password updated successfully. Your new password has been saved securely.');
       onTriggerToast?.('Account password updated successfully.');
     } catch (err) {
       setPasswordErrors({ form: err.message || 'Failed to update password' });
@@ -186,6 +196,8 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
   };
 
   // Two-factor toggle handler
+  const [passwordSuccessMessage, setPasswordSuccessMessage] = useState('');
+
   const handleToggle2FA = (checked) => {
     if (checked) {
       setTwoFactorCode('');
@@ -408,6 +420,7 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
         break;
       case 'security':
         setPasswordState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setManagerPasswordVisibility({ currentPassword: false, newPassword: false, confirmPassword: false });
         setPasswordErrors({});
         break;
       default:
@@ -550,7 +563,22 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
                     </h3>
                   </div>
 
-                  {passwordErrors.form && (
+                  {passwordSuccessMessage && (
+  <div
+    role="status"
+    aria-live="polite"
+    className="mt-3 mb-3 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium"
+    style={{
+      backgroundColor: 'rgba(16,185,129,0.10)',
+      border: '1px solid rgba(16,185,129,0.30)',
+      color: 'var(--good, #047857)'
+    }}
+  >
+    <span aria-hidden="true" style={{ fontSize: 20 }}>✓</span>
+    <span>{passwordSuccessMessage}</span>
+  </div>
+)}
+{passwordErrors.form && (
                     <div className="p-2.5 rounded-lg bg-bad/10 border border-bad/30 text-bad text-[12px] flex items-center gap-2">
                       <AlertTriangle size={14} className="shrink-0" />
                       <span>{passwordErrors.form}</span>
@@ -563,14 +591,31 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
                       <label className="text-[12px] font-semibold text-muted" htmlFor="currentPassword">
                         Current password
                       </label>
-                      <input
+                      <div className="relative w-full">
+  <input
                         id="currentPassword"
-                        type="password"
+                        type={managerPasswordVisibility.currentPassword ? "text" : "password"}
                         value={passwordState.currentPassword}
                         onChange={(e) => setPasswordState((prev) => ({ ...prev, currentPassword: e.target.value }))}
-                        className="w-full bg-surface2 border border-line rounded-xl px-3 py-2 text-[13px] text-ink focus:outline-none focus:border-accent"
+                        className="w-full bg-surface2 border border-line rounded-xl pl-3 pr-11 py-2 text-[13px] text-ink focus:outline-none focus:border-accent"
                         placeholder="••••••••••••"
                       />
+  <button
+    type="button"
+    aria-label={managerPasswordVisibility.currentPassword ? "Hide password" : "Show password"}
+    aria-pressed={managerPasswordVisibility.currentPassword}
+    title={managerPasswordVisibility.currentPassword ? "Hide password" : "Show password"}
+    onClick={() => setManagerPasswordVisibility(prev => ({
+      ...prev,
+      currentPassword: !prev.currentPassword
+    }))}
+    className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center p-1 rounded-md text-muted hover:text-ink cursor-pointer transition-colors"
+  >
+    {managerPasswordVisibility.currentPassword
+      ? <PasswordEyeOff size={18} />
+      : <PasswordEye size={18} />}
+  </button>
+</div>
                       {passwordErrors.currentPassword && (
                         <span className="text-[11px] text-bad">{passwordErrors.currentPassword}</span>
                       )}
@@ -581,14 +626,31 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
                       <label className="text-[12px] font-semibold text-muted" htmlFor="newPassword">
                         New password
                       </label>
-                      <input
+                      <div className="relative w-full">
+  <input
                         id="newPassword"
-                        type="password"
+                        type={managerPasswordVisibility.newPassword ? "text" : "password"}
                         value={passwordState.newPassword}
                         onChange={(e) => setPasswordState((prev) => ({ ...prev, newPassword: e.target.value }))}
-                        className="w-full bg-surface2 border border-line rounded-xl px-3 py-2 text-[13px] text-ink focus:outline-none focus:border-accent"
+                        className="w-full bg-surface2 border border-line rounded-xl pl-3 pr-11 py-2 text-[13px] text-ink focus:outline-none focus:border-accent"
                         placeholder="••••••••••••"
                       />
+  <button
+    type="button"
+    aria-label={managerPasswordVisibility.newPassword ? "Hide password" : "Show password"}
+    aria-pressed={managerPasswordVisibility.newPassword}
+    title={managerPasswordVisibility.newPassword ? "Hide password" : "Show password"}
+    onClick={() => setManagerPasswordVisibility(prev => ({
+      ...prev,
+      newPassword: !prev.newPassword
+    }))}
+    className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center p-1 rounded-md text-muted hover:text-ink cursor-pointer transition-colors"
+  >
+    {managerPasswordVisibility.newPassword
+      ? <PasswordEyeOff size={18} />
+      : <PasswordEye size={18} />}
+  </button>
+</div>
                       {passwordErrors.newPassword && (
                         <span className="text-[11px] text-bad">{passwordErrors.newPassword}</span>
                       )}
@@ -599,14 +661,31 @@ export default function Settings({ onTriggerToast, onSendTestNotification }) {
                       <label className="text-[12px] font-semibold text-muted" htmlFor="confirmPassword">
                         Confirm new password
                       </label>
-                      <input
+                      <div className="relative w-full">
+  <input
                         id="confirmPassword"
-                        type="password"
+                        type={managerPasswordVisibility.confirmPassword ? "text" : "password"}
                         value={passwordState.confirmPassword}
                         onChange={(e) => setPasswordState((prev) => ({ ...prev, confirmPassword: e.target.value }))}
-                        className="w-full bg-surface2 border border-line rounded-xl px-3 py-2 text-[13px] text-ink focus:outline-none focus:border-accent"
+                        className="w-full bg-surface2 border border-line rounded-xl pl-3 pr-11 py-2 text-[13px] text-ink focus:outline-none focus:border-accent"
                         placeholder="••••••••••••"
                       />
+  <button
+    type="button"
+    aria-label={managerPasswordVisibility.confirmPassword ? "Hide password" : "Show password"}
+    aria-pressed={managerPasswordVisibility.confirmPassword}
+    title={managerPasswordVisibility.confirmPassword ? "Hide password" : "Show password"}
+    onClick={() => setManagerPasswordVisibility(prev => ({
+      ...prev,
+      confirmPassword: !prev.confirmPassword
+    }))}
+    className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center p-1 rounded-md text-muted hover:text-ink cursor-pointer transition-colors"
+  >
+    {managerPasswordVisibility.confirmPassword
+      ? <PasswordEyeOff size={18} />
+      : <PasswordEye size={18} />}
+  </button>
+</div>
                       {passwordErrors.confirmPassword && (
                         <span className="text-[11px] text-bad">{passwordErrors.confirmPassword}</span>
                       )}

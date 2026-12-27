@@ -8,7 +8,6 @@ import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { RecordDetailsModal } from '../shared/RecordDetailsModal';
 import { CategoryCardsBar } from '../shared/CategoryCardsBar';
 import { MetricStrip } from '../shared/MetricStrip';
-import { ThemeToggleButton } from '../../../../components/ThemeToggleButton.jsx';
 import { AppearanceSettings } from '../../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../../context/ThemeContext.jsx';
 
@@ -600,15 +599,6 @@ export function SystemSettingsPage() {
       data-w="settings"
       className="flex flex-col gap-5 w-full min-w-0 animate-in fade-in-50 duration-150"
     >
-
-      {/* PAGE HEADER */}
-
-      {/* APPEARANCE & THEME */}
-
-      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-line pb-2">
-        <h2 className="font-display text-[15px] font-semibold text-ink">Settings</h2>
-        <ThemeToggleButton />
-      </div>
 
       {/* CATEGORY CARDS */}
 
@@ -1533,20 +1523,7 @@ export function SystemSettingsPage() {
         onConfirm={confirmIntegrationToggle}
       />
 
-      {/* SETTINGS INFORMATION */}
-
-      <div className="flex items-start gap-2.5 rounded-xl border border-line bg-surface2/30 p-3.5">
-
-        <IconShield className="w-4 h-4 shrink-0 text-muted mt-0.5" />
-
-        <p className="text-[11.5px] text-muted leading-relaxed">
-          Settings are controlled by role permissions. Integration
-          configuration changes use the shared application store.
-          Business unit, location, notification and backup records
-          are available for review and authorized export.
-        </p>
-
-      </div>
+      
 
     </div>
   );

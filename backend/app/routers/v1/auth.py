@@ -41,6 +41,11 @@ class RefreshRequest(BaseModel):
     refreshToken: str = Field(..., min_length=10)
 
 
+class LogoutRequest(BaseModel):
+    refreshToken: str | None = None
+    allDevices: bool = False
+
+
 class ProfileUpdateRequest(BaseModel):
     name: str | None = None
     phone: str | None = None
@@ -48,8 +53,8 @@ class ProfileUpdateRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    currentPassword: str = Field(..., min_length=1)
-    newPassword: str = Field(..., min_length=8)
+    currentPassword: str = Field(..., min_length=1, max_length=256)
+    newPassword: str = Field(..., min_length=8, max_length=128)
 
 
 class RevokeOtherSessionsRequest(BaseModel):
@@ -238,6 +243,14 @@ def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db))
     if not session_row or session_row.revoked_at is not None:
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Refresh session has been revoked.", code="SESSION_REVOKED")
 
+    now_utc = datetime.now(timezone.utc)
+    if session_row.expires_at is not None:
+        exp_dt = session_row.expires_at
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        if exp_dt <= now_utc:
+            raise AppError(status.HTTP_401_UNAUTHORIZED, "Refresh session has expired.", code="SESSION_EXPIRED")
+
     emp = db.get(Employee, decoded.get("employeeId"))
     if not emp:
         raise AppError(status.HTTP_403_FORBIDDEN, "Employee account not found.", code="EMPLOYEE_NOT_FOUND")
@@ -252,11 +265,66 @@ def refresh_access_token(payload: RefreshRequest, db: Session = Depends(get_db))
         )
 
     tv = int(getattr(emp, "token_version", 0) or 0)
-    if decoded.get("tv") is not None and int(decoded["tv"]) != tv:
+    if decoded.get("tv") is None or int(decoded["tv"]) != tv:
         raise AppError(status.HTTP_401_UNAUTHORIZED, "Session invalidated.", code="TOKEN_REVOKED")
 
+    session_row.revoked_at = now_utc
     new_access = issue_access_token(decoded.get("userId"), emp.id, emp.work_email, emp.role, token_version=tv)
-    return {"success": True, "accessToken": new_access, "tokenType": "bearer"}
+    new_refresh = issue_refresh_token(db, decoded.get("userId") or "", emp.id, emp.work_email, emp.role, token_version=tv)
+    db.commit()
+    return {"success": True, "accessToken": new_access, "refreshToken": new_refresh, "tokenType": "bearer"}
+
+
+@router.post("/logout")
+def logout_session(
+    payload: LogoutRequest | None = None,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    """Revoke server-side session(s) and invalidate active access tokens."""
+    now_utc = datetime.now(timezone.utc)
+    if payload and payload.refreshToken and not payload.allDevices:
+        try:
+            decoded = jwt.decode(
+                payload.refreshToken.strip(),
+                settings.jwt_secret,
+                algorithms=[settings.jwt_algorithm],
+            )
+            jti = decoded.get("jti")
+            if jti:
+                sess = db.scalars(
+                    select(UserSession).where(
+                        UserSession.refresh_token_jti == jti,
+                        UserSession.employee_id == user.employee_id,
+                    )
+                ).first()
+                if sess and sess.revoked_at is None:
+                    sess.revoked_at = now_utc
+        except jwt.PyJWTError:
+            pass
+        emp = db.get(Employee, user.employee_id)
+        if emp:
+            emp.token_version = int(getattr(emp, "token_version", 0) or 0) + 1
+    else:
+        revoke_employee_sessions(db, user.employee_id, bump_token_version=True)
+    db.commit()
+    return {"success": True, "message": "Signed out successfully."}
+
+
+@router.delete("/sessions/{session_id}")
+def revoke_single_session(
+    session_id: int,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    """Revoke a specific refresh session owned by the authenticated user."""
+    sess = db.get(UserSession, session_id)
+    if not sess or sess.employee_id != user.employee_id:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Session not found.")
+    if sess.revoked_at is None:
+        sess.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"success": True, "id": session_id}
 
 
 @router.get("/me")
@@ -317,17 +385,36 @@ def change_my_password(
     user: CurrentUser = Depends(authenticate),
     db: Session = Depends(get_db),
 ):
+    if not user.can_login:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Account access is restricted.")
+
     account = db.scalars(
-        select(UserAccount).where(UserAccount.employee_id == user.employee_id)
+        select(UserAccount)
+        .where(
+            UserAccount.id == user.id,
+            UserAccount.employee_id == user.employee_id,
+        )
+        .with_for_update()
     ).first()
-    if not account:
-        raise AppError(status.HTTP_404_NOT_FOUND, "User account not found.")
+    if not account or account.is_locked:
+        raise AppError(status.HTTP_403_FORBIDDEN, "Account is unavailable.")
     if not verify_pbkdf2_password(payload.currentPassword, account.password_hash):
         raise AppError(status.HTTP_400_BAD_REQUEST, "Current password is incorrect.")
-    if payload.currentPassword == payload.newPassword:
-        raise AppError(status.HTTP_400_BAD_REQUEST, "New password must be different from current password.")
 
-    account.password_hash = hash_pbkdf2_password(payload.newPassword)
+    password = payload.newPassword
+    if password == payload.currentPassword:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "New password must be different from current password.")
+    if not (
+        any(c.isupper() for c in password)
+        and any(c.isdigit() for c in password)
+        and any(not c.isalnum() and not c.isspace() for c in password)
+    ):
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            "Password must contain an uppercase letter, number and special character.",
+        )
+
+    account.password_hash = hash_pbkdf2_password(password)
     revoke_employee_sessions(db, user.employee_id, bump_token_version=True)
     emp = db.get(Employee, user.employee_id)
     tv = int(getattr(emp, "token_version", 0) or 0) if emp else 0
@@ -337,7 +424,11 @@ def change_my_password(
     new_refresh = issue_refresh_token(
         db, user.id, user.employee_id, user.email, emp.role if emp else user.role, token_version=tv
     )
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise AppError(status.HTTP_500_INTERNAL_SERVER_ERROR, "Unable to save password. Please try again.")
     return {
         "success": True,
         "message": "Password updated successfully.",
@@ -348,6 +439,7 @@ def change_my_password(
 
 @router.get("/sessions")
 def list_my_sessions(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    now_utc = datetime.now(timezone.utc)
     rows = db.scalars(
         select(UserSession)
         .where(
@@ -356,16 +448,26 @@ def list_my_sessions(user: CurrentUser = Depends(authenticate), db: Session = De
         )
         .order_by(UserSession.created_at.desc())
     ).all()
+    active_rows = []
+    for s in rows:
+        exp_dt = s.expires_at
+        if exp_dt is not None:
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            if exp_dt <= now_utc:
+                continue
+        active_rows.append(s)
     items = [
         {
             "id": s.id,
             "device": f"Web Session ({str(s.id)[-6:]})",
             "ip": "Authenticated Session",
             "lastActive": str(s.created_at),
-            "expiresAt": str(s.expires_at),
+            "createdAt": s.created_at.isoformat() if s.created_at else None,
+            "expiresAt": s.expires_at.isoformat() if s.expires_at else None,
             "current": idx == 0,
         }
-        for idx, s in enumerate(rows)
+        for idx, s in enumerate(active_rows)
     ]
     return {"count": len(items), "data": items}
 

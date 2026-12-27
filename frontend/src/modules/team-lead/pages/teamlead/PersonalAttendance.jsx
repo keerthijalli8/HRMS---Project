@@ -8,7 +8,7 @@ export const PersonalAttendance = () => (
   <ToastProvider>
     <EmployeeAttendanceProvider>
       <div className="mod-employee">
-        <EmployeeAttendance />
+        <EmployeeAttendance compact />
       </div>
     </EmployeeAttendanceProvider>
   </ToastProvider>

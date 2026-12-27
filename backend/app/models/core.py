@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -16,6 +17,7 @@ from sqlalchemy import (
     Index,
     Integer,
     JSON,
+    Numeric,
     String,
     Text,
     func,
@@ -103,6 +105,7 @@ class Department(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
     manager_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
@@ -157,12 +160,14 @@ class Announcement(Base):
     __table_args__ = {"schema": "workforce"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     audience: Mapped[str] = mapped_column(Text, nullable=False, default="ALL")
     priority: Mapped[str] = mapped_column(Text, nullable=False, default="normal")
     category: Mapped[str] = mapped_column(Text, nullable=False, default="General")
     status: Mapped[str] = mapped_column(Text, nullable=False, default="Published")
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     publish_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     expires_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     meta_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
@@ -175,27 +180,54 @@ class Holiday(Base):
     __table_args__ = {"schema": "workforce"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     holiday_date: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(Text, nullable=False, default="Public")
     location: Mapped[str] = mapped_column(Text, nullable=False, default="All Locations")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
 class PayrollRun(Base):
     __tablename__ = "payroll_runs"
-    __table_args__ = {"schema": "payroll"}
+    __table_args__ = (
+        Index("idx_payroll_runs_tenant_period", "tenant_id", "pay_period"),
+        {"schema": "payroll"},
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    organization_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     pay_period: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(Text, nullable=False, default="draft")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Draft")
     employee_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_gross: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     total_deductions: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     total_net: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    total_employer_contributions: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    policy_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approved_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approval_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejected_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejected_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    locked_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    locked_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    unlocked_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    unlocked_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    unlock_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    paid_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    paid_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class DashboardState(Base):
@@ -205,6 +237,7 @@ class DashboardState(Base):
     store_key: Mapped[str] = mapped_column(Text, primary_key=True)
     dashboard: Mapped[str] = mapped_column(Text, nullable=False, default="shared")
     value_text: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
@@ -363,6 +396,7 @@ class JobPosting(Base):
     __table_args__ = {"schema": "talent"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     department: Mapped[str] = mapped_column(Text, nullable=False)
     location: Mapped[str] = mapped_column(Text, nullable=False, default="Hyderabad")
@@ -391,6 +425,7 @@ class JobApplicant(Base):
     job_id: Mapped[str] = mapped_column(
         Text, ForeignKey("talent.job_postings.id", ondelete="CASCADE"), nullable=False
     )
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     full_name: Mapped[str] = mapped_column(Text, nullable=False)
     email: Mapped[str] = mapped_column(Text, nullable=False)
     phone: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -426,6 +461,7 @@ class OffboardingRecord(Base):
     employee_id: Mapped[str] = mapped_column(
         Text, ForeignKey("core.employees.id", ondelete="RESTRICT"), nullable=False
     )
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     role_title: Mapped[str | None] = mapped_column(Text, nullable=True)
     department: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -453,6 +489,7 @@ class RolePermission(Base):
     __table_args__ = {"schema": "core"}
 
     role_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     permissions_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
@@ -488,6 +525,7 @@ class Shift(Base):
     end_time: Mapped[str] = mapped_column(Text, nullable=False)
     grace_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
     work_mode: Mapped[str] = mapped_column(Text, nullable=False, default="Office")
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
@@ -538,6 +576,7 @@ class ShiftSwapRequest(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     requester_role: Mapped[str | None] = mapped_column(Text, nullable=True)
     target_date: Mapped[str] = mapped_column(Text, nullable=False)
@@ -563,6 +602,7 @@ class TaskItem(Base):
     __table_args__ = (Index("idx_tasks_assignee", "assignee_id"),)
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     assignee_id: Mapped[str] = mapped_column(Text, nullable=False)
@@ -616,6 +656,7 @@ class SupportTicket(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     category: Mapped[str] = mapped_column(Text, nullable=False, default="General")
     subject: Mapped[str] = mapped_column(Text, nullable=False)
@@ -663,6 +704,8 @@ class PayslipRecord(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     payroll_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    salary_structure_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     pay_period: Mapped[str] = mapped_column(Text, nullable=False)
@@ -683,6 +726,7 @@ class LopRecord(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     department: Mapped[str | None] = mapped_column(Text, nullable=True)
     payroll_month: Mapped[str] = mapped_column(Text, nullable=False)
@@ -691,10 +735,14 @@ class LopRecord(Base):
     days: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     lop_type: Mapped[str] = mapped_column(Text, nullable=False, default="Full Day")
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    daily_rate: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     deduction_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending")
     reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approved_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class BenefitConfig(Base):
@@ -702,9 +750,239 @@ class BenefitConfig(Base):
     __table_args__ = {"schema": "payroll"}
 
     company_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     active_keys_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class SalaryStructure(Base):
+    __tablename__ = "salary_structures"
+    __table_args__ = (
+        Index("idx_salary_struct_tenant_emp", "tenant_id", "employee_id"),
+        Index("idx_salary_struct_emp_status", "employee_id", "status"),
+        {"schema": "payroll"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    organization_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    location: Mapped[str | None] = mapped_column(Text, nullable=True)
+    grade: Mapped[str | None] = mapped_column(Text, nullable=True)
+    effective_from: Mapped[str] = mapped_column(Text, nullable=False)
+    effective_to: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    annual_ctc: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    monthly_ctc: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    basic_salary: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    hra: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    da: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    special_allowance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    conveyance_allowance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    medical_allowance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    other_allowances: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    gross_salary: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+
+    employee_pf: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    employer_pf: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    gratuity: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    insurance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    professional_tax: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    tds: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    other_deductions: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    net_salary: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+
+    pf_applicable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    pt_applicable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    pf_on_actual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class PayrollRunItem(Base):
+    __tablename__ = "payroll_run_items"
+    __table_args__ = (
+        Index("idx_payroll_run_items_run_emp", "payroll_run_id", "employee_id"),
+        {"schema": "payroll"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    payroll_run_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("payroll.payroll_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    salary_structure_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    basic_salary: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    hra: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    da: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    special_allowance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    conveyance_allowance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    medical_allowance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    other_allowances: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    gross_salary: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+
+    lop_days: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False, default=Decimal("0.00"))
+    lop_deduction: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    bonus_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    benefit_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    reimbursement_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+
+    employee_pf: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    employer_pf: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    gratuity: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    insurance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    professional_tax: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    tds: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    other_deductions: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    total_deductions: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    employer_contributions: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    net_salary: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+
+    breakdown_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    warnings_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Calculated")
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class EmployeeBenefitAssignment(Base):
+    __tablename__ = "employee_benefit_assignments"
+    __table_args__ = (
+        Index("idx_emp_benefit_tenant_emp", "tenant_id", "employee_id"),
+        {"schema": "payroll"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    benefit_key: Mapped[str] = mapped_column(Text, nullable=False)
+    benefit_name: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="Benefit")
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    is_taxable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    effective_from: Mapped[str] = mapped_column(Text, nullable=False)
+    effective_to: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Active")
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class BonusBatch(Base):
+    __tablename__ = "bonus_batches"
+    __table_args__ = (
+        Index("idx_bonus_batches_tenant_cycle", "tenant_id", "pay_cycle"),
+        {"schema": "payroll"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    bonus_type: Mapped[str] = mapped_column(Text, nullable=False, default="Performance")
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pay_cycle: Mapped[str] = mapped_column(Text, nullable=False)
+    amount_mode: Mapped[str] = mapped_column(Text, nullable=False, default="fixed")
+    fixed_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    payment_timing: Mapped[str] = mapped_column(Text, nullable=False, default="payroll")
+    payment_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    total_tds: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    total_net: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Draft")
+    payroll_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class BonusItem(Base):
+    __tablename__ = "bonus_items"
+    __table_args__ = (
+        Index("idx_bonus_items_batch_emp", "batch_id", "employee_id"),
+        {"schema": "payroll"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    batch_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("payroll.bonus_batches.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    basic_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    tds_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    net_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class Reimbursement(Base):
+    __tablename__ = "reimbursements"
+    __table_args__ = (
+        Index("idx_reimb_tenant_emp", "tenant_id", "employee_id"),
+        {"schema": "payroll"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    department: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="General")
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expense_date: Mapped[str] = mapped_column(Text, nullable=False)
+    pay_period: Mapped[str | None] = mapped_column(Text, nullable=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    currency: Mapped[str] = mapped_column(Text, nullable=False, default="INR")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="Pending HR")
+    include_in_payroll: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    payroll_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    manager_reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    manager_reviewed_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    hr_reviewed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    hr_reviewed_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    paid_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payment_reference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
+
+
+class ReimbursementAttachment(Base):
+    __tablename__ = "reimbursement_attachments"
+    __table_args__ = (
+        Index("idx_reimb_att_reimb_id", "reimbursement_id"),
+        {"schema": "payroll"},
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    reimbursement_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("payroll.reimbursements.id", ondelete="CASCADE"), nullable=False
+    )
+    tenant_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    file_name: Mapped[str] = mapped_column(Text, nullable=False)
+    mime_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    data_base64: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uploaded_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, default=utc_now_str)
 
 
 class PerformanceReview(Base):
@@ -716,6 +994,7 @@ class PerformanceReview(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     department: Mapped[str | None] = mapped_column(Text, nullable=True)
     cycle: Mapped[str] = mapped_column(Text, nullable=False, default="Q3 FY27")
@@ -766,6 +1045,7 @@ class EmployeeDocument(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(Text, nullable=False, default="Personal")
@@ -782,6 +1062,7 @@ class OnboardingCandidate(Base):
     __table_args__ = {"schema": "talent"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     email: Mapped[str] = mapped_column(Text, nullable=False)
     role_title: Mapped[str] = mapped_column(Text, nullable=False, default="Employee")
@@ -806,6 +1087,7 @@ class ItAsset(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     asset_tag: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(Text, nullable=False, default="Laptop")
     serial_number: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -822,6 +1104,7 @@ class ItSoftware(Base):
     __table_args__ = {"schema": "it_assets"}
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     vendor: Mapped[str] = mapped_column(Text, nullable=False, default="Enterprise")
     total_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
@@ -1026,6 +1309,7 @@ class OrgIntegration(Base):
     __tablename__ = "organization_integrations"
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(Text, nullable=False, default="Communication")
     provider: Mapped[str] = mapped_column(Text, nullable=False, default="Custom Third-Party Application")
@@ -1065,6 +1349,7 @@ class WorkspaceProject(Base):
     __tablename__ = "workspace_projects"
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     code: Mapped[str] = mapped_column(Text, nullable=False, default="PRJ")
     name: Mapped[str] = mapped_column(Text, nullable=False)
     department: Mapped[str] = mapped_column(Text, nullable=False, default="Engineering")
@@ -1088,6 +1373,7 @@ class WorkspaceMeeting(Base):
     __tablename__ = "workspace_meetings"
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     meeting_type: Mapped[str] = mapped_column(Text, nullable=False, default="Team sync")
     meeting_date: Mapped[str] = mapped_column(Text, nullable=False)
@@ -1111,6 +1397,7 @@ class TimesheetEntry(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
     employee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     department: Mapped[str | None] = mapped_column(Text, nullable=True)
     week_start: Mapped[str] = mapped_column(Text, nullable=False)
