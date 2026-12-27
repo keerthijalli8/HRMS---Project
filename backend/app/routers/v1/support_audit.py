@@ -13,8 +13,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import AppError, CurrentUser, HR_ROLES, IT_TICKET_ROLES, authenticate, require_hr, require_roles, require_verified_tenant_context
-from app.models.core import AuditEvent, Employee, SupportTicket, TenantRecord
+from app.core.security import AppError, CurrentUser, HR_ROLES, IT_TICKET_ROLES, _canonical_role, authenticate, require_hr, require_roles, require_verified_tenant_context
+from app.models.core import AuditEvent, Employee, Organization, SupportTicket, TenantRecord
 
 router = APIRouter(tags=["Support & Audit Logs"])
 
@@ -123,11 +123,31 @@ def _serialize_audit(e: AuditEvent, actor: Employee | None = None) -> dict[str, 
     }
 
 
+def _ticket_in_tenant_scope(db: Session, user: CurrentUser, ticket: SupportTicket) -> bool:
+    if _canonical_role(user.role) == "SUPER_ADMIN" or not user.tenant_id:
+        return True
+    tenant_id = require_verified_tenant_context(db, user)
+    owner = db.get(Employee, ticket.employee_id)
+    if owner and owner.organization_id:
+        org = db.get(Organization, owner.organization_id)
+        return bool(org and org.tenant_id == tenant_id)
+    return True
+
+
 @router.get("/support/tickets")
 def list_tickets(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     stmt = select(SupportTicket)
-    if user.role.upper() not in IT_TICKET_ROLES:
+    role = _canonical_role(user.role)
+    if role not in IT_TICKET_ROLES:
         stmt = stmt.where(SupportTicket.employee_id == user.employee_id)
+    elif role != "SUPER_ADMIN" and user.tenant_id:
+        tenant_id = require_verified_tenant_context(db, user)
+        tenant_emp_ids = (
+            select(Employee.id)
+            .join(Organization, Employee.organization_id == Organization.id)
+            .where(Organization.tenant_id == tenant_id)
+        )
+        stmt = stmt.where(SupportTicket.employee_id.in_(tenant_emp_ids))
     rows = db.scalars(stmt.order_by(SupportTicket.created_at.desc())).all()
     items = [_serialize_ticket(r) for r in rows]
     return {"count": len(items), "data": items}
@@ -205,9 +225,9 @@ def update_ticket(
     db: Session = Depends(get_db),
 ):
     ticket = db.get(SupportTicket, ticket_id)
-    if not ticket:
+    if not ticket or not _ticket_in_tenant_scope(db, user, ticket):
         raise AppError(status.HTTP_404_NOT_FOUND, "Support ticket not found.")
-    if ticket.employee_id != user.employee_id and user.role.upper() not in IT_TICKET_ROLES:
+    if ticket.employee_id != user.employee_id and _canonical_role(user.role) not in IT_TICKET_ROLES:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to update this ticket.")
 
     now_str = _now_iso()
@@ -261,9 +281,9 @@ def delete_ticket(
     db: Session = Depends(get_db),
 ):
     ticket = db.get(SupportTicket, ticket_id)
-    if not ticket:
+    if not ticket or not _ticket_in_tenant_scope(db, user, ticket):
         raise AppError(status.HTTP_404_NOT_FOUND, "Support ticket not found.")
-    if ticket.employee_id != user.employee_id and user.role.upper() not in IT_TICKET_ROLES:
+    if ticket.employee_id != user.employee_id and _canonical_role(user.role) not in IT_TICKET_ROLES:
         raise AppError(status.HTTP_403_FORBIDDEN, "Not allowed to delete this ticket.")
     db.delete(ticket)
     db.commit()
@@ -288,6 +308,51 @@ def list_audit_logs(
         select(AuditEvent, Employee)
         .join(Employee, Employee.id == AuditEvent.actor_id)
         .where(func.upper(Employee.role) == "SUPER_ADMIN")
+    )
+    if category:
+        stmt = stmt.where(AuditEvent.category == category.strip())
+    if actorId:
+        stmt = stmt.where(AuditEvent.actor_id == actorId.strip())
+    if search:
+        term = f"%{search.strip().lower()}%"
+        stmt = stmt.where(
+            or_(
+                func.lower(AuditEvent.action).like(term),
+                func.lower(AuditEvent.module).like(term),
+                func.lower(AuditEvent.summary).like(term),
+                func.lower(AuditEvent.category).like(term),
+            )
+        )
+    if startDate:
+        stmt = stmt.where(AuditEvent.created_at >= startDate.strip())
+    if endDate:
+        stmt = stmt.where(AuditEvent.created_at < f"{endDate.strip()}T23:59:59.999999")
+    rows = db.execute(stmt.order_by(AuditEvent.created_at.desc()).limit(500)).all()
+    items = [_serialize_audit(event, actor) for event, actor in rows]
+    if outcome:
+        normalized_outcome = outcome.strip().lower()
+        if normalized_outcome in {"success", "failed", "warning", "critical"}:
+            items = [item for item in items if str(item["status"]).lower() == normalized_outcome]
+    return {"count": len(items), "data": items}
+
+
+@router.get("/tenant/audit-logs")
+def list_tenant_audit_logs(
+    category: str | None = Query(default=None),
+    actorId: str | None = Query(default=None),
+    outcome: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    startDate: str | None = Query(default=None),
+    endDate: str | None = Query(default=None),
+    user: CurrentUser = Depends(require_roles("ADMIN", "HR", "HR_ADMIN", "IT_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    tenant_id = require_verified_tenant_context(db, user)
+    stmt = (
+        select(AuditEvent, Employee)
+        .join(Employee, Employee.id == AuditEvent.actor_id)
+        .join(Organization, Employee.organization_id == Organization.id)
+        .where(Organization.tenant_id == tenant_id)
     )
     if category:
         stmt = stmt.where(AuditEvent.category == category.strip())

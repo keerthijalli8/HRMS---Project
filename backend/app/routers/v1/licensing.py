@@ -467,6 +467,7 @@ def _activate_subscription_tx(
     sub.invoice_id = invoice_id
     sub.updated_at = now
 
+    lic.status = "Active"
     lic.assignment_status = "Consumed"
     lic.subscription_status = "Active"
     lic.consumed_by_subscription_id = sub.id
@@ -825,7 +826,11 @@ def admin_create_checkout(
 
     effective_limit = min(int(plan.employee_limit or 50), int(lic.allowed_employee_count or 50))
     modules = _json_list(lic.allowed_modules_json) or _extract_modules_from_plan(plan)
-    features = [f if isinstance(f, str) else f.get("name") for f in _json_list(plan.features_json) if f]
+    features = [
+        f if isinstance(f, str) else (f.get("name") if isinstance(f, dict) else str(f))
+        for f in _json_list(plan.features_json)
+        if f
+    ]
 
     now = _now_iso()
     sub_id = f"SUB_{secrets.token_hex(4).upper()}"
@@ -1092,7 +1097,10 @@ async def payment_gateway_webhook(
     if not hmac.compare_digest(expected, (x_razorpay_signature or "").strip()):
         raise AppError(status.HTTP_400_BAD_REQUEST, "Invalid webhook signature.")
 
-    event = json.loads(raw_body.decode("utf-8"))
+    try:
+        event = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Invalid webhook payload JSON.") from exc
     event_name = str(event.get("event") or "")
     entity = event.get("payload", {}).get("payment", {}).get("entity", {})
     order_id = entity.get("order_id")

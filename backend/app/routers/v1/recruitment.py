@@ -605,12 +605,18 @@ def download_applicant_document(
     if kind == "resume":
         if not applicant.resume_data_base64:
             raise AppError(status.HTTP_404_NOT_FOUND, "No uploaded resume file for this applicant.")
-        raw_bytes = base64.b64decode(applicant.resume_data_base64)
+        try:
+            raw_bytes = base64.b64decode(applicant.resume_data_base64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise AppError(status.HTTP_400_BAD_REQUEST, "Stored resume file content is corrupted.") from exc
         file_name = _sanitize_doc_filename(applicant.resume_file_name, f"{applicant.id}_resume.pdf")
         media_type = applicant.resume_mime_type or "application/pdf"
     elif kind in {"cover_letter", "cover-letter"}:
         if applicant.cover_letter_data_base64:
-            raw_bytes = base64.b64decode(applicant.cover_letter_data_base64)
+            try:
+                raw_bytes = base64.b64decode(applicant.cover_letter_data_base64, validate=True)
+            except (binascii.Error, ValueError) as exc:
+                raise AppError(status.HTTP_400_BAD_REQUEST, "Stored cover letter content is corrupted.") from exc
             file_name = _sanitize_doc_filename(
                 applicant.cover_letter_file_name, f"{applicant.id}_cover_letter.pdf"
             )

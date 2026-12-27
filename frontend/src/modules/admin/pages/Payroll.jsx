@@ -206,6 +206,13 @@ export default function Payroll() {
         })
         .then((res) => {
           const runId = res?.id || created.id;
+          const currentSaved = readPayroll();
+          savePayroll({
+            ...currentSaved,
+            runs: (currentSaved.runs || []).map((item) =>
+              item.id === created.id ? { ...item, backendRunId: runId } : item
+            ),
+          });
           insertedDetails.slice(0, 50).forEach((d) => {
             apiClient.post("/v1/payroll/payslips", {
               payrollRunId: runId,
@@ -231,6 +238,10 @@ export default function Payroll() {
     setBusy(true); setError("");
     const saved = readPayroll();
     savePayroll({ ...saved, runs: saved.runs.map((item) => item.id === run.id ? { ...item, status: "approved", approved_at: new Date().toISOString() } : item) });
+    const targetBackendId = actualRun.backendRunId || run?.backendRunId || actualRun.id;
+    if (hasBackendSession() && targetBackendId) {
+      await apiClient.patch(`/v1/payroll/runs/${encodeURIComponent(targetBackendId)}`, { status: "approved" }).catch(() => {});
+    }
     setNotice("Payroll run approved. Payments remain pending until payment is verified."); await refresh();
     setBusy(false);
   };

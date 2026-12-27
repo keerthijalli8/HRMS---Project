@@ -17,12 +17,14 @@ from app.core.security import (
     HR_ROLES,
     AppError,
     CurrentUser,
+    _canonical_role,
     authenticate,
     get_task_team_employee_ids,
     hash_pbkdf2_password,
     require_hr,
     require_roles,
     require_tenant_context,
+    revoke_employee_sessions,
 )
 from app.deps import require_permission
 from app.models.core import Employee, NotificationItem, Organization, UserAccount
@@ -165,7 +167,7 @@ def list_employees(
     tenant_id = _tenant_scope(user)
     stmt = select(Employee)
     if taskAssignees:
-        role = (user.role or "").strip().upper()
+        role = _canonical_role(user.role)
         if role not in HR_ROLES and role != "TEAM_LEAD":
             raise AppError(status.HTTP_403_FORBIDDEN, "Only managers and HR can load task assignees.")
         stmt = stmt.where(
@@ -429,6 +431,13 @@ def update_employee(
             user_account.role = normalized_role
     if payload.isActive is not None:
         emp.is_active = 1 if payload.isActive else 0
+        if not payload.isActive and isinstance(db, Session):
+            user_account = db.scalars(
+                select(UserAccount).where(UserAccount.employee_id == emp.id)
+            ).first()
+            if user_account:
+                user_account.is_locked = 1
+            revoke_employee_sessions(db, emp.id)
     if payload.phone is not None:
         emp.phone = payload.phone.strip()
     if payload.workMode is not None:
@@ -462,5 +471,6 @@ def deactivate_employee(
         ).first()
         if user_account:
             user_account.is_locked = 1
+        revoke_employee_sessions(db, emp.id)
     db.commit()
     return {"success": True, "id": emp.id}

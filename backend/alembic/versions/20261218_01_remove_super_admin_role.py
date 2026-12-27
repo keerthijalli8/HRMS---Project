@@ -18,14 +18,15 @@ depends_on = None
 
 def upgrade() -> None:
     bind = op.get_bind()
+    prefix = "core." if bind.dialect.name == "postgresql" else ""
     bind.execute(
         sa.text(
-            "UPDATE employees SET role = 'ADMIN' WHERE UPPER(TRIM(role)) IN ('SUPER_ADMIN', 'SUPER ADMIN', 'SUPERADMIN')"
+            f"UPDATE {prefix}employees SET role = 'ADMIN' WHERE UPPER(TRIM(role)) IN ('SUPER_ADMIN', 'SUPER ADMIN', 'SUPERADMIN')"
         )
     )
     bind.execute(
         sa.text(
-            "UPDATE user_accounts SET role = 'ADMIN' WHERE UPPER(TRIM(role)) IN ('SUPER_ADMIN', 'SUPER ADMIN', 'SUPERADMIN')"
+            f"UPDATE {prefix}users SET role = 'ADMIN' WHERE UPPER(TRIM(role)) IN ('SUPER_ADMIN', 'SUPER ADMIN', 'SUPERADMIN')"
         )
     )
 

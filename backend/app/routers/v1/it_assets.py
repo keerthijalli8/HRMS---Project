@@ -155,7 +155,11 @@ def update_asset(
         merged = json.loads(asset.meta_json or "{}")
         merged.update(payload.meta)
         asset.meta_json = json.dumps(merged)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(status.HTTP_409_CONFLICT, "Asset tag already exists.") from exc
     return {"success": True, "data": _serialize_asset(asset)}
 
 

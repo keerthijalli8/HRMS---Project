@@ -2143,7 +2143,7 @@ export const PayrollView = ({
           0
         );
 
-        await apiClient.post("/v1/payroll/runs", {
+        const runRes = await apiClient.post("/v1/payroll/runs", {
           payPeriod: selectedCycle,
           status: CYCLE_STATUSES.PAID,
           employeeCount: rows.length,
@@ -2153,6 +2153,27 @@ export const PayrollView = ({
           depositedBy: currentUser?.name || "HR",
           depositedAt: new Date().toISOString()
         });
+        const runId = runRes?.id || runRes?.data?.id;
+        if (runId) {
+          await Promise.all(
+            rows.slice(0, 100).map((r) =>
+              apiClient.post("/v1/payroll/payslips", {
+                payrollRunId: runId,
+                employeeId: r.empId || r.employeeId || r.id,
+                employeeName: r.name || r.employeeName,
+                payPeriod: selectedCycle,
+                grossSalary: num(r.grossSalary),
+                totalDeductions: num(r.totalDeductions || r.deductions),
+                netSalary: num(r.netSalary || r.netPayable),
+                status: CYCLE_STATUSES.PAID,
+                breakdown: {
+                  earnings: r.earnings || {},
+                  deductions: r.deductionDetails || {},
+                },
+              }).catch(() => null)
+            )
+          );
+        }
       } catch (err) {
         console.warn("HR payroll deposit sync warning:", err);
       }

@@ -111,31 +111,49 @@ export default function MyTasks({ onTriggerToast }) {
   const { user: authUser } = useAuth();
   const [tasks, setTasks] = useState(() => (hasBackendSession() ? [] : INITIAL_MY_TASKS));
 
+  const persistPersonalTasks = (nextList) => {
+    if (!hasBackendSession()) return;
+    const personalOnly = nextList.filter((t) => String(t.id || '').startsWith('PT-'));
+    apiClient.put('/state/hrms_emp_mgr_tasks', { value: personalOnly }).catch(() => {});
+  };
+
   useEffect(() => {
     if (!hasBackendSession()) return undefined;
     let active = true;
-    const syncMyTasks = () =>
-      apiClient
-        .get('/v1/tasks')
-        .then((res) => {
-          if (!active || !Array.isArray(res?.data)) return;
-          const myId = String(authUser?.employeeId || authUser?.employee_id || authUser?.id || '');
-          const mine = res.data
-            .filter((t) => !myId || String(t.assigneeId) === myId)
-            .map((t) => ({
-              id: t.id,
-              title: t.title,
-              category: t.meta?.category || 'General',
-              priority: t.priority || 'Medium',
-              dueDate: t.dueDate || '',
-              dueDateFormatted: t.dueDate || '-',
-              done: String(t.status || '').toLowerCase() === 'done' || String(t.status || '').toLowerCase() === 'completed',
-              notes: t.description || '',
-              tags: Array.isArray(t.meta?.tags) ? t.meta.tags : [],
-            }));
-          setTasks(mine);
-        })
-        .catch(() => {});
+    const syncMyTasks = async () => {
+      try {
+        const [tasksRes, stateRes] = await Promise.all([
+          apiClient.get('/v1/tasks').catch(() => ({ data: [] })),
+          apiClient.get('/state/hrms_emp_mgr_tasks').catch(() => null),
+        ]);
+        if (!active) return;
+        const myId = String(authUser?.employeeId || authUser?.employee_id || authUser?.id || '');
+        const serverTasks = (Array.isArray(tasksRes?.data) ? tasksRes.data : [])
+          .filter((t) => !myId || String(t.assigneeId) === myId)
+          .map((t) => ({
+            id: t.id,
+            title: t.title,
+            category: t.meta?.category || 'General',
+            priority: t.priority || 'Medium',
+            dueDate: t.dueDate || '',
+            dueDateFormatted: t.dueDate || '-',
+            done: String(t.status || '').toLowerCase() === 'done' || String(t.status || '').toLowerCase() === 'completed',
+            notes: t.description || '',
+            tags: Array.isArray(t.meta?.tags) ? t.meta.tags : [],
+          }));
+        let personalTasks = [];
+        try {
+          const rawVal = stateRes?.data?.value ?? stateRes?.value;
+          const parsed = typeof rawVal === 'string' ? JSON.parse(rawVal) : rawVal;
+          if (Array.isArray(parsed)) personalTasks = parsed;
+        } catch {
+          personalTasks = [];
+        }
+        setTasks([...personalTasks, ...serverTasks]);
+      } catch {
+        // Ignore transient sync error
+      }
+    };
     syncMyTasks();
     const unsub = subscribeLiveSync(['tasks', 'state'], syncMyTasks);
     return () => {
@@ -168,11 +186,25 @@ export default function MyTasks({ onTriggerToast }) {
     if (!target) return;
 
     const newDone = !target.done;
-    setTasks(tasks.map((t) => (t.id === taskId ? { ...t, done: newDone } : t)));
+    const nextTasks = tasks.map((t) => (t.id === taskId ? { ...t, done: newDone } : t));
+    setTasks(nextTasks);
+    if (hasBackendSession()) {
+      if (String(taskId).startsWith('PT-')) {
+        persistPersonalTasks(nextTasks);
+      } else {
+        apiClient.patch(`/v1/tasks/${encodeURIComponent(taskId)}`, {
+          status: newDone ? 'Completed' : 'In Progress',
+          progress: newDone ? 100 : 50,
+        }).catch(() => {});
+      }
+    }
 
     notify(
       newDone ? `Marked "${target.title}" as completed` : `Reopened "${target.title}"`,
-      () => setTasks(prev)
+      () => {
+        setTasks(prev);
+        persistPersonalTasks(prev);
+      }
     );
   };
 
@@ -180,9 +212,20 @@ export default function MyTasks({ onTriggerToast }) {
   const handleDeleteTask = (taskId) => {
     const prev = [...tasks];
     const target = tasks.find((t) => t.id === taskId);
-    setTasks(tasks.filter((t) => t.id !== taskId));
+    const nextTasks = tasks.filter((t) => t.id !== taskId);
+    setTasks(nextTasks);
+    if (hasBackendSession()) {
+      if (String(taskId).startsWith('PT-')) {
+        persistPersonalTasks(nextTasks);
+      } else {
+        apiClient.delete(`/v1/tasks/${encodeURIComponent(taskId)}`).catch(() => {});
+      }
+    }
 
-    notify(`Deleted task "${target?.title}"`, () => setTasks(prev));
+    notify(`Deleted task "${target?.title}"`, () => {
+      setTasks(prev);
+      persistPersonalTasks(prev);
+    });
   };
 
   // Submit new task
@@ -198,7 +241,7 @@ export default function MyTasks({ onTriggerToast }) {
       : ['Personal'];
 
     const newTask = {
-      id: `PT-${Date.now().toString().slice(-4)}`,
+      id: `PT-${Date.now().toString().slice(-6)}`,
       title: newTaskForm.title.trim(),
       category: newTaskForm.category,
       priority: newTaskForm.priority,
@@ -210,7 +253,9 @@ export default function MyTasks({ onTriggerToast }) {
     };
 
     const prev = [...tasks];
-    setTasks([newTask, ...tasks]);
+    const nextTasks = [newTask, ...tasks];
+    setTasks(nextTasks);
+    persistPersonalTasks(nextTasks);
     setIsNewTaskDrawerOpen(false);
     setNewTaskForm({
       title: '',
@@ -221,7 +266,10 @@ export default function MyTasks({ onTriggerToast }) {
       tagInput: 'Architecture, Sprint 44',
     });
 
-    notify(`Added personal task "${newTask.title}"`, () => setTasks(prev));
+    notify(`Added personal task "${newTask.title}"`, () => {
+      setTasks(prev);
+      persistPersonalTasks(prev);
+    });
   };
 
   // Filter tasks

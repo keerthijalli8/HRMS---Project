@@ -37,6 +37,7 @@ import { notifySaveSuccess } from "../../utils/saveNavigation";
 import "./SubscriptionDetails.css";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 import { apiClient, getStoredToken } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { mapBackendSubscription } from "../../utils/subscriptionRecords";
 
 const EXPIRING_DAYS = 7;
@@ -156,7 +157,8 @@ export default function SubscriptionDetails() {
   useEffect(() => {
     let active = true;
     const token = getStoredToken();
-    if (token && !token.startsWith("hrms-test-only:")) {
+    const fetchSubscriptionsFromApi = () => {
+      if (!token || token.startsWith("hrms-test-only:")) return;
       apiClient.get("/v1/platform/organization-subscriptions")
         .then((response) => {
           if (!active || !Array.isArray(response?.data)) return;
@@ -166,7 +168,9 @@ export default function SubscriptionDetails() {
         .catch((error) => {
           if (active) setStorageError(error?.message || "Subscription records could not be loaded from the backend.");
         });
-    }
+    };
+    fetchSubscriptionsFromApi();
+    const unsubLive = subscribeLiveSync(["billing", "tenants", "licensing", "platform"], fetchSubscriptionsFromApi);
     const refreshPlans = () => setPlans(readPlanRecords());
     const refreshStoredPlans = (event) => {
       if (event.key === PLAN_STORAGE_KEY) refreshPlans();
@@ -192,6 +196,7 @@ export default function SubscriptionDetails() {
     window.addEventListener("storage", refreshStoredSubscriptions);
     return () => {
       active = false;
+      unsubLive();
       window.removeEventListener(PLAN_CATALOG_UPDATED_EVENT, refreshPlans);
       window.removeEventListener("storage", refreshStoredPlans);
       window.removeEventListener(SUBSCRIPTION_RECORDS_UPDATED_EVENT, refreshSubscriptions);

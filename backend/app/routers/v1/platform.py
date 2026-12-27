@@ -364,13 +364,25 @@ def create_license(
     if db.scalar(select(CompanyLicense.id).where(func.upper(CompanyLicense.license_key) == key)):
         raise AppError(status.HTTP_409_CONFLICT, "The license key is already in use.")
 
+    org_admin = db.scalars(
+        select(Employee).where(
+            Employee.organization_id == organization.id,
+            func.upper(func.trim(Employee.role)).in_(["ADMIN", "TENANT_ADMIN", "ORGANIZATION_ADMIN", "ORG_ADMIN"]),
+        )
+    ).first()
     lic = CompanyLicense(
         id=f"LIC_{secrets.token_hex(4)}",
         license_key=key,
         tenant_id=tenant.id,
         organization_id=organization.id,
         company=tenant.name,
+        assigned_admin_id=org_admin.id if org_admin else None,
+        assigned_admin_email=org_admin.work_email if org_admin else None,
+        assigned_admin_name=org_admin.name if org_admin else None,
         plan_name=plan.name,
+        license_type=plan.tier or "Standard",
+        allowed_employee_count=int(plan.employee_limit or 50),
+        assignment_status="Assigned",
         status=payload.status.strip() or "Active",
         issued_at=payload.issuedAt or today_ist(),
         expires_at=payload.expiresAt,
@@ -409,6 +421,8 @@ def update_license(
         if next_status == "Revoked" and current_status != "Terminated":
             raise AppError(status.HTTP_409_CONFLICT, "Terminate the license before revoking it.")
         license_row.status = next_status
+        if next_status == "Active" and (license_row.assignment_status or "Unassigned") == "Unassigned":
+            license_row.assignment_status = "Assigned"
 
     if payload.licenseKey is not None:
         key = payload.licenseKey.strip().upper()

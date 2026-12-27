@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 
 const MODES = {
   projects: { title: 'Projects', endpoint: '/v1/projects' },
@@ -43,7 +44,10 @@ export function Workspace({ mode = 'projects' }) {
     }
   }, [config.endpoint, config.title]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    refresh();
+    return subscribeLiveSync(['projects', 'meetings', 'timesheets', 'workspace', 'state'], refresh);
+  }, [refresh]);
 
   const submitTimesheet = async (event) => {
     event.preventDefault();

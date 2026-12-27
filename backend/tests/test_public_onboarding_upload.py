@@ -383,3 +383,32 @@ def test_public_onboarding_single_upload_drops_stale_placeholders(tmp_path):
         assert reg_list[0]["documents"][0]["isRealUpload"] is True
     finally:
         check_db.close()
+
+    # Verify candidate doc view, download, and reupload endpoints with HR auth
+    from app.core.security import CurrentUser, require_hr
+
+    app.dependency_overrides[require_hr] = lambda: CurrentUser(
+        id="usr-hr-1",
+        employee_id="HR-1002",
+        email="hr@company.in",
+        role="HR",
+        account_status="ACTIVE",
+        can_login=True,
+        can_check_in=True,
+        can_check_out=True,
+        suspension=None,
+    )
+    view_res = client.get("/api/v1/onboarding/candidates/APP_SINGLE1/documents/govt_id/view")
+    assert view_res.status_code == 200
+    assert view_res.content == b"\xff\xd8\xff\xe0AADHAAR"
+    dl_res = client.get("/api/v1/onboarding/candidates/APP_SINGLE1/documents/govt_id/download")
+    assert dl_res.status_code == 200
+    assert "attachment;" in dl_res.headers["content-disposition"]
+
+    onb_id = post_res.json()["onboardingId"]
+    reup_res = client.post(
+        f"/api/v1/onboarding/candidates/{onb_id}/documents/govt_id/reupload",
+        json={"fileName": "Vinay_Aadhaar_v2.jpg"},
+    )
+    assert reup_res.status_code == 200
+    assert reup_res.json()["candidate"]["id"] == onb_id

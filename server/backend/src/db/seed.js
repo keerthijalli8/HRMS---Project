@@ -9,9 +9,20 @@ export function hashPassword(password) {
 }
 
 export function verifyPassword(password, storedHash) {
-  const [salt, originalHash] = storedHash.split(':');
-  const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-  return hash === originalHash;
+  if (!password || typeof storedHash !== 'string' || !storedHash.includes(':')) {
+    return false;
+  }
+  const [salt, originalHash] = storedHash.split(':', 2);
+  if (!salt || !originalHash) {
+    return false;
+  }
+  const derivedHex = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+  const a = Buffer.from(derivedHex, 'hex');
+  const b = Buffer.from(originalHash.trim(), 'hex');
+  if (a.length === 0 || a.length !== b.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(a, b);
 }
 
 async function ensureSeedAccount(db, acct) {

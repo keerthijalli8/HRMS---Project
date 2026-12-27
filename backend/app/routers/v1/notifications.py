@@ -17,6 +17,7 @@ from app.core.security import (
     AppError,
     CurrentUser,
     HR_ROLES,
+    _canonical_role,
     authenticate,
     require_verified_tenant_context,
 )
@@ -245,7 +246,7 @@ def create_notification(
             "Leave notifications are created only by authorized leave actions.",
         )
     target_emp = (payload.employeeId or "").strip()
-    if not target_emp or (target_emp == "all" and user.role.upper() not in HR_ROLES):
+    if not target_emp or (target_emp == "all" and _canonical_role(user.role) not in HR_ROLES):
         raise AppError(
             status.HTTP_400_BAD_REQUEST,
             "A verified employee recipient is required.",

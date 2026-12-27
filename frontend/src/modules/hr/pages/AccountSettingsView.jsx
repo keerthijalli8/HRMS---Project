@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
 import { Select } from '../components/Select.jsx';
 import { ThemeToggleButton } from '../../../components/ThemeToggleButton.jsx';
 import { AppearanceSettings } from '../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
+import { apiClient, getStoredRefreshToken, hasBackendSession, setStoredRefreshToken, setStoredToken } from '../../../api/index.js';
 
 export const AccountSettingsView = ({ currentUser, onLogout, onTriggerToast }) => {
   const [activeTab, setActiveTab] = useState('security'); // 'security', 'password', 'contact', 'notifications', 'preferences', 'account'
@@ -42,15 +43,26 @@ export const AccountSettingsView = ({ currentUser, onLogout, onTriggerToast }) =
   const [language, setLanguage] = useState('English (India)');
   const [dateFormat, setDateFormat] = useState('DD/MM/YYYY');
 
-  // Active Sessions Mock Data
+  // Active Sessions
   const [sessions, setSessions] = useState([
-    { id: 1, device: "MacBook Pro 16\" (Chrome 122)", ip: "106.51.72.19 (Bengaluru, IN)", lastActive: "Active Now", current: true },
-    { id: 2, device: "iPhone 15 Pro (Safari Mobile)", ip: "49.37.158.22 (Bengaluru, IN)", lastActive: "2 hours ago", current: false },
-    { id: 3, device: "Dell Precision Workstation (Firefox)", ip: "182.73.114.90 (Office LAN)", lastActive: "Yesterday at 6:45 PM", current: false }
+    { id: 1, device: "Current Browser Session", ip: "Active session", lastActive: "Active Now", current: true },
   ]);
 
+  useEffect(() => {
+    if (!hasBackendSession()) return undefined;
+    let active = true;
+    apiClient.get('/v1/auth/sessions')
+      .then((res) => {
+        if (active && Array.isArray(res?.data) && res.data.length > 0) {
+          setSessions(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   // Password submission handler
-  const handlePasswordUpdate = (e) => {
+  const handlePasswordUpdate = async (e) => {
     e.preventDefault();
     setPwError(null);
     setPwSuccess(null);
@@ -68,19 +80,57 @@ export const AccountSettingsView = ({ currentUser, onLogout, onTriggerToast }) =
       return;
     }
 
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.post('/v1/auth/change-password', {
+          currentPassword,
+          newPassword,
+        });
+        if (res?.accessToken) setStoredToken(res.accessToken);
+        if (res?.refreshToken) setStoredRefreshToken(res.refreshToken);
+      } catch (err) {
+        setPwError(err?.message || "Failed to update password");
+        return;
+      }
+    }
+
     setPwSuccess("Password successfully changed!");
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
-    onTriggerToast("Password changed successfully! A confirmation notice was sent to your email.");
+    onTriggerToast("Password changed successfully!");
   };
 
-  const handleRevokeSession = (id) => {
+  const handleRevokeSession = async (id) => {
+    if (hasBackendSession() && typeof id === 'string') {
+      try {
+        await apiClient.post(`/v1/auth/sessions/${encodeURIComponent(id)}/revoke`);
+      } catch (err) {
+        onTriggerToast(err?.message || "Unable to revoke session.");
+        return;
+      }
+    }
     setSessions(prev => prev.filter(s => s.id !== id));
     onTriggerToast("Session revoked successfully.");
   };
 
-  const handleRevokeOtherSessions = () => {
+  const handleRevokeOtherSessions = async () => {
+    if (hasBackendSession()) {
+      try {
+        await apiClient.post('/v1/auth/sessions/revoke-others', {
+          refreshToken: getStoredRefreshToken() || undefined,
+        });
+        const refreshed = await apiClient.get('/v1/auth/sessions');
+        if (Array.isArray(refreshed?.data)) {
+          setSessions(refreshed.data);
+          onTriggerToast("Logged out from all other active sessions.");
+          return;
+        }
+      } catch (err) {
+        onTriggerToast(err?.message || "Unable to revoke other sessions.");
+        return;
+      }
+    }
     setSessions(prev => prev.filter(s => s.current));
     onTriggerToast("Logged out from all other active sessions.");
   };

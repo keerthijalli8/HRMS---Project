@@ -20,9 +20,11 @@ from app.core.security import (
     authenticate,
     ensure_tenant_access,
     get_employee_access_status,
+    hash_pbkdf2_password,
     issue_access_token,
     issue_refresh_token,
     resolve_employee_tenant_context,
+    revoke_employee_sessions,
     verify_pbkdf2_password,
 )
 from app.models.core import Employee, UserAccount, UserSession
@@ -43,6 +45,15 @@ class ProfileUpdateRequest(BaseModel):
     name: str | None = None
     phone: str | None = None
     profile: dict[str, Any] | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    currentPassword: str = Field(..., min_length=1)
+    newPassword: str = Field(..., min_length=8)
+
+
+class RevokeOtherSessionsRequest(BaseModel):
+    refreshToken: str | None = None
 
 
 def _build_auth_user_payload(
@@ -298,3 +309,114 @@ def update_my_profile(
 @router.get("/access-status")
 def get_my_access_status(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
     return {"success": True, "data": get_employee_access_status(db, user.employee_id)}
+
+
+@router.post("/change-password")
+def change_my_password(
+    payload: ChangePasswordRequest,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    account = db.scalars(
+        select(UserAccount).where(UserAccount.employee_id == user.employee_id)
+    ).first()
+    if not account:
+        raise AppError(status.HTTP_404_NOT_FOUND, "User account not found.")
+    if not verify_pbkdf2_password(payload.currentPassword, account.password_hash):
+        raise AppError(status.HTTP_400_BAD_REQUEST, "Current password is incorrect.")
+    if payload.currentPassword == payload.newPassword:
+        raise AppError(status.HTTP_400_BAD_REQUEST, "New password must be different from current password.")
+
+    account.password_hash = hash_pbkdf2_password(payload.newPassword)
+    revoke_employee_sessions(db, user.employee_id, bump_token_version=True)
+    emp = db.get(Employee, user.employee_id)
+    tv = int(getattr(emp, "token_version", 0) or 0) if emp else 0
+    new_access = issue_access_token(
+        user.id, user.employee_id, user.email, emp.role if emp else user.role, token_version=tv
+    )
+    new_refresh = issue_refresh_token(
+        db, user.id, user.employee_id, user.email, emp.role if emp else user.role, token_version=tv
+    )
+    db.commit()
+    return {
+        "success": True,
+        "message": "Password updated successfully.",
+        "accessToken": new_access,
+        "refreshToken": new_refresh,
+    }
+
+
+@router.get("/sessions")
+def list_my_sessions(user: CurrentUser = Depends(authenticate), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(UserSession)
+        .where(
+            UserSession.employee_id == user.employee_id,
+            UserSession.revoked_at.is_(None),
+        )
+        .order_by(UserSession.created_at.desc())
+    ).all()
+    items = [
+        {
+            "id": s.id,
+            "device": f"Web Session ({str(s.id)[-6:]})",
+            "ip": "Authenticated Session",
+            "lastActive": str(s.created_at),
+            "expiresAt": str(s.expires_at),
+            "current": idx == 0,
+        }
+        for idx, s in enumerate(rows)
+    ]
+    return {"count": len(items), "data": items}
+
+
+@router.post("/sessions/{session_id}/revoke")
+def revoke_my_session(
+    session_id: str,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    try:
+        parsed_id: Any = int(session_id)
+    except ValueError:
+        parsed_id = session_id
+    sess = db.get(UserSession, parsed_id)
+    if not sess or sess.employee_id != user.employee_id:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Session not found.")
+    sess.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"success": True, "id": sess.id}
+
+
+@router.post("/sessions/revoke-others")
+def revoke_other_my_sessions(
+    payload: RevokeOtherSessionsRequest | None = None,
+    user: CurrentUser = Depends(authenticate),
+    db: Session = Depends(get_db),
+):
+    keep_jti = None
+    if payload and payload.refreshToken:
+        try:
+            decoded = jwt.decode(
+                payload.refreshToken.strip(),
+                settings.jwt_secret,
+                algorithms=[settings.jwt_algorithm],
+            )
+            keep_jti = decoded.get("jti")
+        except jwt.PyJWTError:
+            keep_jti = None
+    rows = db.scalars(
+        select(UserSession).where(
+            UserSession.employee_id == user.employee_id,
+            UserSession.revoked_at.is_(None),
+        )
+    ).all()
+    now_utc = datetime.now(timezone.utc)
+    revoked_count = 0
+    for s in rows:
+        if keep_jti and s.refresh_token_jti == keep_jti:
+            continue
+        s.revoked_at = now_utc
+        revoked_count += 1
+    db.commit()
+    return {"success": True, "revokedCount": revoked_count}

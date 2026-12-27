@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -70,6 +70,12 @@ class OnboardingCandidateCreate(BaseModel):
     joiningDate: str | None = None
     documents: dict[str, Any] | None = None
     offer: dict[str, Any] | None = None
+
+
+class CandidateDocReuploadPayload(BaseModel):
+    fileName: str = Field(..., min_length=1)
+    mimeType: str | None = None
+    fileDataBase64: str | None = None
 
 
 class OnboardingCandidateUpdate(BaseModel):
@@ -451,15 +457,147 @@ def update_onboarding_candidate(
     if payload.round2Status is not None:
         cand.round2_status = payload.round2Status.strip()
     if payload.documents is not None:
-        curr_docs = json.loads(cand.documents_json or "{}")
-        curr_docs.update(payload.documents)
+        curr_docs = _parse_json_obj(cand.documents_json, {})
+        if isinstance(curr_docs, list):
+            for entry in curr_docs:
+                if isinstance(entry, dict) and entry.get("key") in payload.documents:
+                    patch_val = payload.documents[entry["key"]]
+                    if isinstance(patch_val, dict):
+                        entry.update(patch_val)
+        elif isinstance(curr_docs, dict):
+            for k, v in payload.documents.items():
+                if isinstance(curr_docs.get(k), dict) and isinstance(v, dict):
+                    curr_docs[k].update(v)
+                else:
+                    curr_docs[k] = v
         cand.documents_json = json.dumps(curr_docs)
     if payload.offer is not None:
         curr_offer = json.loads(cand.offer_json or "{}")
         curr_offer.update(payload.offer)
         cand.offer_json = json.dumps(curr_offer)
     db.commit()
-    return {"success": True, "data": _serialize_candidate(cand)}
+    serialized = _serialize_candidate(cand)
+    return {"success": True, "data": serialized, "candidate": serialized}
+
+
+def _find_candidate_doc_binary(
+    db: Session, cand_id: str, doc_key: str
+) -> tuple[bytes, str, str]:
+    cand = db.get(OnboardingCandidate, cand_id)
+    if not cand:
+        all_cands = db.scalars(select(OnboardingCandidate)).all()
+        for row in all_cands:
+            offer_obj = _parse_json_obj(row.offer_json, {})
+            if str(offer_obj.get("candidateId") or "").strip().lower() == cand_id.strip().lower():
+                cand = row
+                break
+    doc_entry: dict[str, Any] | None = None
+    if cand:
+        parsed_docs = _parse_json_obj(cand.documents_json, {})
+        if isinstance(parsed_docs, dict) and isinstance(parsed_docs.get(doc_key), dict):
+            doc_entry = parsed_docs[doc_key]
+        elif isinstance(parsed_docs, list):
+            doc_entry = next((d for d in parsed_docs if isinstance(d, dict) and d.get("key") == doc_key), None)
+    if not doc_entry or not doc_entry.get("fileDataBase64"):
+        reg_row = db.get(DashboardState, "hrms_registered_users")
+        reg_list = _parse_json_obj(reg_row.value_text if reg_row else None, [])
+        for entry in reg_list:
+            if not isinstance(entry, dict):
+                continue
+            eid = str(entry.get("id") or "").strip().lower()
+            onb_id = str(entry.get("onboardingId") or "").strip().lower()
+            if cand_id.strip().lower() in {eid, onb_id}:
+                docs_val = entry.get("documents")
+                if isinstance(docs_val, list):
+                    doc_entry = next((d for d in docs_val if isinstance(d, dict) and d.get("key") == doc_key), None)
+                elif isinstance(docs_val, dict) and isinstance(docs_val.get(doc_key), dict):
+                    doc_entry = docs_val[doc_key]
+                if doc_entry:
+                    break
+    if not doc_entry or not doc_entry.get("fileDataBase64"):
+        raise AppError(status.HTTP_404_NOT_FOUND, "Candidate document file not found.")
+    file_name = str(doc_entry.get("fileName") or f"{doc_key}.pdf").replace('"', "")
+    raw_bytes = _decode_doc_base64(str(doc_entry.get("fileDataBase64") or ""), file_name)
+    mime = str(doc_entry.get("mimeType") or "application/pdf")
+    return raw_bytes, file_name, mime
+
+
+@router.get("/onboarding/candidates/{cand_id}/documents/{doc_key}/view")
+def view_candidate_document(
+    cand_id: str,
+    doc_key: str,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    raw_bytes, file_name, mime = _find_candidate_doc_binary(db, cand_id, doc_key)
+    return Response(
+        content=raw_bytes,
+        media_type=mime,
+        headers={"Content-Disposition": f'inline; filename="{file_name}"', "Cache-Control": "no-store"},
+    )
+
+
+@router.get("/onboarding/candidates/{cand_id}/documents/{doc_key}/download")
+def download_candidate_document(
+    cand_id: str,
+    doc_key: str,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    raw_bytes, file_name, mime = _find_candidate_doc_binary(db, cand_id, doc_key)
+    return Response(
+        content=raw_bytes,
+        media_type=mime,
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"', "Cache-Control": "no-store"},
+    )
+
+
+@router.post("/onboarding/candidates/{cand_id}/documents/{doc_key}/reupload")
+def reupload_candidate_document(
+    cand_id: str,
+    doc_key: str,
+    payload: CandidateDocReuploadPayload,
+    _user: CurrentUser = Depends(require_hr),
+    db: Session = Depends(get_db),
+):
+    cand = db.get(OnboardingCandidate, cand_id)
+    if not cand:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Onboarding candidate not found.")
+    curr_docs = _parse_json_obj(cand.documents_json, {})
+    clean_name = payload.fileName.strip()
+    next_patch: dict[str, Any] = {
+        "key": doc_key,
+        "status": "Pending",
+        "fileName": clean_name,
+        "rejectReason": "",
+        "uploadedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    if payload.mimeType:
+        next_patch["mimeType"] = payload.mimeType.strip()
+    if payload.fileDataBase64:
+        _decode_doc_base64(payload.fileDataBase64, clean_name)
+        b64_clean = payload.fileDataBase64.strip()
+        if "," in b64_clean and b64_clean.lower().startswith("data:"):
+            b64_clean = b64_clean.split(",", 1)[1].strip()
+        next_patch["fileDataBase64"] = b64_clean
+        next_patch["isRealUpload"] = True
+    if isinstance(curr_docs, list):
+        matched = False
+        for entry in curr_docs:
+            if isinstance(entry, dict) and entry.get("key") == doc_key:
+                entry["version"] = int(entry.get("version") or 1) + 1
+                entry.update(next_patch)
+                matched = True
+                break
+        if not matched:
+            curr_docs.append({**next_patch, "label": _DEFAULT_DOC_LABELS.get(doc_key, doc_key), "version": 1})
+    elif isinstance(curr_docs, dict):
+        prev = curr_docs.get(doc_key) if isinstance(curr_docs.get(doc_key), dict) else {}
+        curr_docs[doc_key] = {**prev, **next_patch, "version": int(prev.get("version") or 1) + 1}
+    cand.documents_json = json.dumps(curr_docs)
+    db.commit()
+    serialized = _serialize_candidate(cand)
+    return {"success": True, "message": "Document re-uploaded.", "data": serialized, "candidate": serialized}
 
 
 @router.get("/onboarding/public/{lookup_id}")
@@ -643,10 +781,26 @@ def submit_public_onboarding_documents(
     reg_row = db.get(DashboardState, "hrms_registered_users")
     reg_list = _parse_json_obj(reg_row.value_text if reg_row else None, [])
     base_entry = dict(state_entry or {})
-    emp_placeholder_id = (
-        base_entry.get("employeeId")
-        or (f"EMP-{secrets.randbelow(9000) + 1000}")
-    )
+    bind = db.get_bind() if hasattr(db, "get_bind") else None
+    emp_ids_db: set[str] = set()
+    if bind is not None:
+        insp = inspect(bind)
+        if insp.has_table("employees", schema="core") or insp.has_table("employees"):
+            emp_ids_db = {str(e).upper() for e in db.scalars(select(Employee.id)).all()}
+    existing_emp_ids = emp_ids_db | {
+        str(item.get("employeeId") or "").upper()
+        for item in reg_list
+        if isinstance(item, dict)
+    }
+    emp_placeholder_id = base_entry.get("employeeId")
+    if not emp_placeholder_id:
+        for _ in range(25):
+            cand_emp_id = f"EMP-{secrets.randbelow(9000) + 1000}"
+            if cand_emp_id.upper() not in existing_emp_ids:
+                emp_placeholder_id = cand_emp_id
+                break
+        else:
+            emp_placeholder_id = f"EMP-{secrets.token_hex(3).upper()}"
     updated_entry = {
         **base_entry,
         "id": base_entry.get("id") or (applicant.id if applicant else onb.id),

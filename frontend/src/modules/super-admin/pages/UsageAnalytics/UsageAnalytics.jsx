@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import "./UsageAnalytics.css";
 import { apiClient, hasBackendSession } from "../../../../api/index.js";
+import { subscribeLiveSync } from "../../../../services/liveSync.js";
 import { downloadAuthorizedCsv } from "../../utils/digitalSignature";
 
 const INITIAL_SERVICES = [
@@ -370,29 +371,37 @@ export default function UsageAnalytics() {
   useEffect(() => {
     if (!hasBackendSession()) return undefined;
     let active = true;
-    const t0 = performance.now();
-    Promise.all([apiClient.get("/v1/health"), apiClient.get("/v1/platform/usage")])
-      .then(([health, usage]) => {
-        if (!active) return;
-        const latency = Math.max(1, Math.round(performance.now() - t0));
-        setServices([
-          {
-            id: 1,
-            name: "Backend API",
-            detail: "FastAPI + PostgreSQL Service",
-            status: ["ok", "up", "healthy"].includes(String(health?.status || "").toLowerCase()) ? "Operational" : "Degraded",
-            uptime: null,
-            latency,
-            icon: Server,
-          },
-        ]);
-        setDatabases(Array.isArray(usage?.databases) ? usage.databases : []);
-        setApis(Array.isArray(usage?.apis) ? usage.apis : []);
-        setJobs(Array.isArray(usage?.jobs) ? usage.jobs : []);
-        setIncidents(Array.isArray(usage?.incidents) ? usage.incidents : []);
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    const syncUsage = () => {
+      const t0 = performance.now();
+      Promise.all([apiClient.get("/v1/health"), apiClient.get("/v1/platform/usage")])
+        .then(([health, usage]) => {
+          if (!active) return;
+          const latency = Math.max(1, Math.round(performance.now() - t0));
+          setServices([
+            {
+              id: 1,
+              name: "Backend API",
+              detail: "FastAPI + PostgreSQL Service",
+              status: ["ok", "up", "healthy"].includes(String(health?.status || "").toLowerCase()) ? "Operational" : "Degraded",
+              uptime: null,
+              latency,
+              icon: Server,
+            },
+          ]);
+          setDatabases(Array.isArray(usage?.databases) ? usage.databases : []);
+          setApis(Array.isArray(usage?.apis) ? usage.apis : []);
+          setJobs(Array.isArray(usage?.jobs) ? usage.jobs : []);
+          setIncidents(Array.isArray(usage?.incidents) ? usage.incidents : []);
+          setLastRefreshed(new Date());
+        })
+        .catch(() => {});
+    };
+    syncUsage();
+    const unsub = subscribeLiveSync(["tenants", "platform", "billing", "audit"], syncUsage);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
   const [search, setSearch] = useState(requestedSearch);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());

@@ -36,18 +36,28 @@ def infer_topics_from_path(path: str) -> list[str]:
         topics.update({"it_assets", "audit", "notifications"})
     if "/support" in p or "/ticket" in p:
         topics.update({"tickets", "audit", "notifications"})
+    if "/branch" in p:
+        topics.update({"branches", "tenants", "organization"})
     if "/audit" in p:
         topics.update({"audit"})
-    if "/payroll" in p:
+    if "/payroll" in p or "/benefit" in p:
         topics.update({"payroll", "billing"})
+    if "/license" in p:
+        topics.update({"licensing", "licenses", "tenants", "platform", "billing"})
     if "/billing" in p or "/plan" in p or "/subscription" in p:
-        topics.update({"billing", "tenants", "organization"})
+        topics.update({"billing", "tenants", "organization", "platform"})
     if "/performance" in p:
         topics.update({"performance"})
     if "/recruitment" in p or "/careers" in p:
         topics.update({"recruitment", "employees"})
     if "/document" in p or "/onboarding" in p or "/offboarding" in p:
         topics.update({"documents", "employees"})
+    if "/integration" in p or "/workflow" in p:
+        topics.update({"integrations", "workflows", "admin", "it_assets"})
+    if "/project" in p or "/meeting" in p or "/timesheet" in p:
+        topics.update({"projects", "meetings", "timesheets", "workspace"})
+    if "/restriction" in p:
+        topics.update({"employees", "restrictions", "attendance"})
     if "/organization" in p or "/platform" in p or "/tenant" in p:
         topics.update({"tenants", "organization", "platform", "users"})
     if "/permission" in p:

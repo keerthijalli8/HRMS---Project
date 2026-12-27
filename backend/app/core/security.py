@@ -482,18 +482,42 @@ def ensure_tenant_access(
             {"code": "TENANT_INACTIVE"},
         )
     if db is not None and tenant:
-        license_record = db.scalars(
+        scalar_res = db.scalars(
             select(CompanyLicense).where(CompanyLicense.tenant_id == tenant.id)
-        ).first()
+        )
+        if hasattr(scalar_res, "all"):
+            license_records = list(scalar_res.all())
+        else:
+            first_row = scalar_res.first()
+            license_records = [first_row] if first_row else []
         # Preserve the existing access behavior for legacy tenants that have
-        # no license row yet. Once a license exists, its lifecycle state is
-        # authoritative for tenant access.
-        if not license_record:
+        # no license row yet. Once a license exists, prefer an active or
+        # non-revoked license row over older revoked historical rows.
+        if not license_records:
             return
+        active_non_expired = next(
+            (
+                rec
+                for rec in license_records
+                if (rec.status or "").strip().casefold() == "active"
+                and not (rec.expires_at and rec.expires_at[:10] < today_ist())
+            ),
+            None,
+        )
+        license_record = (
+            active_non_expired
+            or next(
+                (rec for rec in license_records if (rec.status or "").strip().casefold() != "revoked"),
+                None,
+            )
+            or license_records[0]
+        )
         license_status = (license_record.status or "Pending Activation").strip()
         if license_status.casefold() == "active":
             if license_record.expires_at and license_record.expires_at[:10] < today_ist():
                 license_status = "Expired"
+        if license_status == "Pending Activation" and _canonical_role(role) == "ADMIN":
+            return
         if license_status != "Active":
             raise AppError(
                 status.HTTP_403_FORBIDDEN,
@@ -793,7 +817,7 @@ def get_leave_accessible_employee_ids(
     db: Session,
     user: CurrentUser,
 ) -> list[str] | None:
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
 
     tenant_id = require_verified_tenant_context(db, user)
     if role not in {"SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN", "MANAGER", "TEAM_LEAD"}:

@@ -51,6 +51,10 @@ class PayrollRunCreate(BaseModel):
     totalNet: float = 0.0
 
 
+class PayrollRunUpdate(BaseModel):
+    status: str = Field(..., min_length=3)
+
+
 class PayslipCreate(BaseModel):
     payrollRunId: str | None = None
     employeeId: str = Field(..., min_length=1)
@@ -146,19 +150,32 @@ def list_payroll_runs(user: CurrentUser = Depends(authenticate), db: Session = D
         PayslipRecord.employee_id.in_(accessible_ids),
         PayslipRecord.payroll_run_id.is_not(None),
     )
-    all_linked_run_ids = select(PayslipRecord.payroll_run_id).where(
-        PayslipRecord.payroll_run_id.is_not(None)
-    )
-    is_hr_or_admin = (user.role or "").strip().upper() in {"SUPER_ADMIN", "ADMIN", "HR", "HR_ADMIN"}
-    if is_hr_or_admin:
-        stmt = select(PayrollRun).where(
-            (PayrollRun.id.in_(linked_run_ids)) | (~PayrollRun.id.in_(all_linked_run_ids))
-        )
-    else:
-        stmt = select(PayrollRun).where(PayrollRun.id.in_(linked_run_ids))
+    stmt = select(PayrollRun).where(PayrollRun.id.in_(linked_run_ids))
     rows = db.scalars(stmt.order_by(PayrollRun.created_at.desc())).all()
     items = [_serialize_run(r) for r in rows]
     return {"count": len(items), "data": items}
+
+
+@router.patch("/payroll/runs/{run_id}")
+def update_payroll_run(
+    run_id: str,
+    payload: PayrollRunUpdate,
+    user: CurrentUser = Depends(require_permission("Payroll", "Process Payroll")),
+    db: Session = Depends(get_db),
+):
+    accessible_ids = _payroll_employee_ids(db, user)
+    linked = db.scalar(
+        select(PayslipRecord.id).where(
+            PayslipRecord.payroll_run_id == run_id,
+            PayslipRecord.employee_id.in_(accessible_ids),
+        )
+    )
+    run = db.get(PayrollRun, run_id)
+    if not run or not linked:
+        raise AppError(status.HTTP_404_NOT_FOUND, "Payroll run not found.")
+    run.status = payload.status.strip()
+    db.commit()
+    return {"success": True, "id": run.id, "data": _serialize_run(run)}
 
 
 @router.post("/payroll/runs", status_code=status.HTTP_201_CREATED)

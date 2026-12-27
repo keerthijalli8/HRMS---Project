@@ -325,12 +325,12 @@ export function resolveNotificationRoute(notification, rawRole) {
     if (isAttendance) return '/hr/attendance';
     if (isPayroll) return '/hr/payroll';
     if (isTask) return '/hr/tasks';
-    if (cat === 'compliance') return '/hr/compliance';
+    if (cat === 'compliance') return '/hr/audit-logs';
     return '/hr/notifications';
   }
 
   if (role === 'MANAGER') {
-    if (isHoliday) return '/manager/calendar';
+    if (isHoliday) return '/manager/holidays';
     if (isAnnouncement) return '/manager/announcements';
     if (isLeave) return '/manager/leave';
     if (isAttendance || isRestriction) return '/manager/attendance';

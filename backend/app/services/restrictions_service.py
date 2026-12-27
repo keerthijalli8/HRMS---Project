@@ -18,7 +18,7 @@ from app.core.attendance_gps import apply_punch_locations
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.live_sync import live_sync_broker
-from app.core.security import AppError, CurrentUser, _canonical_role, revoke_employee_sessions
+from app.core.security import AppError, CurrentUser, _canonical_role, require_verified_tenant_context, revoke_employee_sessions
 from app.models.core import (
     AttendanceRecord,
     AuditLog,
@@ -26,6 +26,7 @@ from app.models.core import (
     EmployeeRestriction,
     NotificationItem,
     OffboardingRecord,
+    Organization,
 )
 from app.schemas.restrictions import (
     AttendanceEligibilityOut,
@@ -156,6 +157,15 @@ def _assert_target_manageable(db: Session, actor: CurrentUser, target_employee_i
             f"Employee '{target_employee_id}' not found.",
             code="EMPLOYEE_NOT_FOUND",
         )
+    if _canonical_role(actor.role) != "SUPER_ADMIN" and actor.tenant_id and target.organization_id:
+        tenant_id = require_verified_tenant_context(db, actor)
+        target_org = db.get(Organization, target.organization_id)
+        if not target_org or target_org.tenant_id != tenant_id:
+            raise AppError(
+                status.HTTP_404_NOT_FOUND,
+                f"Employee '{target_employee_id}' not found.",
+                code="EMPLOYEE_NOT_FOUND",
+            )
     if target.id.lower() == actor.employee_id.lower():
         raise AppError(
             status.HTTP_403_FORBIDDEN,
@@ -912,6 +922,7 @@ def list_employee_restrictions(
     db: Session,
     *,
     employee_id: str,
+    actor: CurrentUser | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
@@ -920,6 +931,11 @@ def list_employee_restrictions(
     ).first()
     if not emp:
         raise AppError(status.HTTP_404_NOT_FOUND, f"Employee '{employee_id}' not found.", code="EMPLOYEE_NOT_FOUND")
+    if actor is not None and _canonical_role(actor.role) != "SUPER_ADMIN" and actor.tenant_id and emp.organization_id:
+        tenant_id = require_verified_tenant_context(db, actor)
+        emp_org = db.get(Organization, emp.organization_id)
+        if not emp_org or emp_org.tenant_id != tenant_id:
+            raise AppError(status.HTTP_404_NOT_FOUND, f"Employee '{employee_id}' not found.", code="EMPLOYEE_NOT_FOUND")
 
     base_stmt = select(EmployeeRestriction).where(EmployeeRestriction.employee_id == emp.id)
     total = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0

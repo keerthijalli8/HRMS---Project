@@ -76,14 +76,11 @@ export const DocumentViewerModal = ({
       };
     }
 
-    if (doc.candidateId && doc.key) {
-      setObjectUrl(doc.viewUrl || getCandidateDocViewUrl(doc.candidateId, doc.key));
-      setPreviewError('');
-      setLoading(false);
-      return undefined;
-    }
+    const targetUrl =
+      (doc.candidateId && doc.key ? doc.viewUrl || getCandidateDocViewUrl(doc.candidateId, doc.key) : '') ||
+      (doc.id ? `${API_BASE}/v1/documents/${encodeURIComponent(doc.id)}/file` : '');
 
-    if (!doc.id) {
+    if (!targetUrl) {
       setPreviewError('No uploaded file data is attached to this record yet.');
       setLoading(false);
       return undefined;
@@ -92,7 +89,7 @@ export const DocumentViewerModal = ({
     setLoading(true);
     setPreviewError('');
     const token = getStoredToken();
-    fetch(`${API_BASE}/v1/documents/${encodeURIComponent(doc.id)}/file`, {
+    fetch(targetUrl, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then(async (res) => {

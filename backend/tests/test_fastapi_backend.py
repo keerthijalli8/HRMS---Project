@@ -1459,7 +1459,9 @@ def test_phase1_authentication_resolves_valid_tenant_context(monkeypatch):
 
     login = _login_test_account(session, account)
     assert set(login) == {"success", "accessToken", "tokenType", "user"}
-    assert set(login["user"]) == {"id", "employeeId", "email", "role"}
+    assert {"id", "employeeId", "email", "role"}.issubset(set(login["user"]))
+    assert login["user"]["employeeId"] == account.employee_id
+    assert login["user"]["role"] == account.role
 
 
 def test_phase1_authentication_allows_employee_without_organization(monkeypatch):

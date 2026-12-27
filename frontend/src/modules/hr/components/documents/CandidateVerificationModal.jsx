@@ -5,7 +5,8 @@ import {
   verifyCandidateDocument,
   reuploadCandidateDocument,
   getCandidateDocViewUrl,
-  getCandidateDocDownloadUrl
+  getCandidateDocDownloadUrl,
+  downloadCandidateDocumentFile
 } from '../../services/documentService.js';
 
 export const CandidateVerificationModal = ({
@@ -219,7 +220,7 @@ export const CandidateVerificationModal = ({
           reason: '',
           currentUser
         });
-        updatedCand = res?.candidate;
+        updatedCand = res?.data || res?.candidate;
       } catch (serviceErr) {
         updatedCand = applyLocalFallbackUpdate(doc.key, 'Approved');
       }
@@ -292,7 +293,7 @@ export const CandidateVerificationModal = ({
           reason: cleanReason,
           currentUser
         });
-        updatedCand = res?.candidate;
+        updatedCand = res?.data || res?.candidate;
         onTriggerToast?.(res?.message || `"${rejectingDoc.label}" was marked as rejected.`);
       } catch (serviceErr) {
         updatedCand = applyLocalFallbackUpdate(rejectingDoc.key, 'Rejected', cleanReason);
@@ -330,7 +331,7 @@ export const CandidateVerificationModal = ({
           docKey: doc.key,
           fileName: newFileName
         });
-        updatedCand = res?.candidate;
+        updatedCand = res?.data || res?.candidate;
         onTriggerToast?.(res?.message || `Corrected version uploaded for "${doc.label}".`);
       } catch (serviceErr) {
         const updatedDocs = documents.map(d =>
@@ -605,6 +606,8 @@ export const CandidateVerificationModal = ({
                                 onClick={() => {
                                   onViewDocument && onViewDocument({
                                     id: `cand-${candId}-${doc.key}`,
+                                    candidateId: candId,
+                                    key: doc.key,
                                     name: `${localCandidate.name} - ${doc.label}`,
                                     fileName: doc.fileName,
                                     fileType: 'PDF',
@@ -623,14 +626,22 @@ export const CandidateVerificationModal = ({
                                 <span>View</span>
                               </button>
 
-                              <a
-                                href={getCandidateDocDownloadUrl(candId, doc.key)}
-                                download={doc.fileName || `${localCandidate.name}_${doc.label}.pdf`}
-                                className="px-2.5 py-1.5 rounded-lg bg-surface2 border border-line text-ink hover:text-accent hover:border-accent font-semibold text-[11px] transition flex items-center gap-1"
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  downloadCandidateDocumentFile(
+                                    candId,
+                                    doc.key,
+                                    doc.fileName || `${localCandidate.name}_${doc.label}.pdf`
+                                  ).catch((err) => {
+                                    onTriggerToast?.(err?.message || 'Unable to download candidate document.');
+                                  });
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-surface2 border border-line text-ink hover:text-accent hover:border-accent font-semibold text-[11px] transition flex items-center gap-1 cursor-pointer"
                               >
                                 <Icon name="download" className="w-3.5 h-3.5" />
                                 <span>Download</span>
-                              </a>
+                              </button>
 
                               <button
                                 type="button"

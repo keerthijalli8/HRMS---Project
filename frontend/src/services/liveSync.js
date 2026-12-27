@@ -91,14 +91,22 @@ export function inferTopicsFromPath(path) {
   if (p.includes('/audit')) {
     topics.add('audit');
   }
-  if (p.includes('/payroll')) {
+  if (p.includes('/payroll') || p.includes('/benefit')) {
     topics.add('payroll');
+    topics.add('billing');
+  }
+  if (p.includes('/license')) {
+    topics.add('licensing');
+    topics.add('licenses');
+    topics.add('tenants');
+    topics.add('platform');
     topics.add('billing');
   }
   if (p.includes('/billing') || p.includes('/plan') || p.includes('/subscription')) {
     topics.add('billing');
     topics.add('tenants');
     topics.add('organization');
+    topics.add('platform');
   }
   if (p.includes('/performance')) {
     topics.add('performance');
@@ -110,6 +118,28 @@ export function inferTopicsFromPath(path) {
   if (p.includes('/document') || p.includes('/onboarding') || p.includes('/offboarding')) {
     topics.add('documents');
     topics.add('employees');
+  }
+  if (p.includes('/integration') || p.includes('/workflow')) {
+    topics.add('integrations');
+    topics.add('workflows');
+    topics.add('admin');
+    topics.add('it_assets');
+  }
+  if (p.includes('/project') || p.includes('/meeting') || p.includes('/timesheet')) {
+    topics.add('projects');
+    topics.add('meetings');
+    topics.add('timesheets');
+    topics.add('workspace');
+  }
+  if (p.includes('/restriction')) {
+    topics.add('employees');
+    topics.add('restrictions');
+    topics.add('attendance');
+  }
+  if (p.includes('/permission')) {
+    topics.add('permissions');
+    topics.add('settings');
+    topics.add('admin');
   }
   if (p.includes('/organization') || p.includes('/platform') || p.includes('/tenant')) {
     topics.add('tenants');

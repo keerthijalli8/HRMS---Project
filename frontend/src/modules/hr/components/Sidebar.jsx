@@ -152,14 +152,6 @@ const SIDEBAR_MODULES = [
     section: 'TALENT & GROWTH',
   },
   {
-    id: 'training',
-    label: 'Training & Development',
-    icon: GraduationCap,
-    route: 'training',
-    permission: 'Dashboard',
-    section: 'TALENT & GROWTH',
-  },
-  {
     id: 'payroll-runs',
     label: 'Payroll & Payslips',
     icon: Wallet,

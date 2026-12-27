@@ -395,9 +395,11 @@ export const AppRoutes = () => {
             }
           />
 
+          <Route path="help" element={<Navigate to="/team-lead/dashboard" replace />} />
           <Route path="team-leads/:employeeId" element={<HomeRedirect />} />
           <Route path="employee" element={<HomeRedirect />} />
           <Route path="employee/*" element={<HomeRedirect />} />
+          <Route path="*" element={<HomeRedirect />} />
         </Route>
       </Routes>
     </Suspense>

@@ -1,6 +1,6 @@
 // backend/src/routes/photoRoutes.js
 import express from 'express';
-import { authenticate } from '../middleware/auth.js';
+import { asyncHandler, authenticate, isHrRole } from '../middleware/auth.js';
 import { readDecryptedPhoto } from '../services/cryptoService.js';
 import { getDb } from '../db/connection.js';
 
@@ -10,7 +10,7 @@ const router = express.Router();
  * Authenticated Decrypted Profile Thumbnail Retrieval
  * GET /api/photos/:filename
  */
-router.get('/:filename', authenticate, async (req, res) => {
+router.get('/:filename', authenticate, asyncHandler(async (req, res) => {
   const { filename } = req.params;
 
   if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
@@ -18,7 +18,7 @@ router.get('/:filename', authenticate, async (req, res) => {
   }
 
   const db = getDb();
-  const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
+  const isHR = isHrRole(req.user.role);
 
   if (!isHR) {
     const profileMatch = await db.get(
@@ -55,6 +55,6 @@ router.get('/:filename', authenticate, async (req, res) => {
     console.error('Error serving encrypted photo:', err);
     res.status(500).json({ error: 'Failed to decrypt biometric photo.' });
   }
-});
+}));
 
 export default router;

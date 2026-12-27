@@ -847,8 +847,8 @@ router.post('/unlock-self', async (req, res) => {
     return res.status(404).json({ error: 'User account not found.' });
   }
 
-  if (password && !verifyPassword(password, user.password_hash)) {
-    return res.status(401).json({ error: 'Invalid password. Cannot verify identity to unlock.' });
+  if (!password || !verifyPassword(password, user.password_hash)) {
+    return res.status(401).json({ error: 'Valid password is required to verify identity and unlock account.' });
   }
 
   await db.run(

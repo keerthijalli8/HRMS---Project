@@ -198,7 +198,11 @@ def update_department(
         dept.status = payload.status.strip()
     if payload.managerId is not None:
         dept.manager_id = payload.managerId
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(status.HTTP_409_CONFLICT, "A department with those details already exists.") from exc
     return {"success": True, "id": dept.id, "data": _serialize_dept(dept)}
 
 

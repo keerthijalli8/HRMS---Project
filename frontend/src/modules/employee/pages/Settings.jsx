@@ -35,7 +35,7 @@ import { PrimaryButton, SecondaryButton } from '../components/Buttons.jsx';
 import { StatusPill } from '../components/StatusPill.jsx';
 import { Tag } from '../components/Tag.jsx';
 import { Drawer } from '../components/Drawer.jsx';
-import { hasBackendSession } from '../../../api/index.js';
+import { apiClient, getStoredRefreshToken, hasBackendSession, setStoredRefreshToken, setStoredToken } from '../../../api/index.js';
 import { ThemeToggleButton } from '../../../components/ThemeToggleButton.jsx';
 import { AppearanceSettings } from '../../../components/AppearanceSettings.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
@@ -66,7 +66,7 @@ export function Settings() {
   const [twoFactorDrawer, setTwoFactorDrawer] = useState(false);
   const [backupCodesVisible, setBackupCodesVisible] = useState(false);
 
-  // Hydrate settings from backend on mount
+  // Hydrate settings and active sessions from backend on mount
   useEffect(() => {
     let active = true;
     settingsService.fetchSettingsFromServer().then((loaded) => {
@@ -74,6 +74,13 @@ export function Settings() {
         setSettings(loaded);
       }
     });
+    if (hasBackendSession()) {
+      apiClient.get('/v1/auth/sessions').then((res) => {
+        if (active && Array.isArray(res?.data)) {
+          setSessions(res.data);
+        }
+      }).catch(() => {});
+    }
     return () => { active = false; };
   }, []);
 
@@ -117,7 +124,7 @@ export function Settings() {
   };
 
   // Password Update Handler
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setPasswordError('');
 
@@ -134,7 +141,20 @@ export function Settings() {
       return;
     }
 
-    // Success
+    if (hasBackendSession()) {
+      try {
+        const res = await apiClient.post('/v1/auth/change-password', {
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        });
+        if (res?.accessToken) setStoredToken(res.accessToken);
+        if (res?.refreshToken) setStoredRefreshToken(res.refreshToken);
+      } catch (err) {
+        setPasswordError(err?.message || 'Unable to update password.');
+        return;
+      }
+    }
+
     setPasswordDrawer(false);
     setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     showToast({
@@ -145,9 +165,19 @@ export function Settings() {
   };
 
   // Session Revocation Handlers
-  const handleRevokeSession = (sessionId) => {
-    const updated = settingsService.revokeSession(sessionId);
-    setSessions(updated);
+  const handleRevokeSession = async (sessionId) => {
+    if (hasBackendSession()) {
+      try {
+        await apiClient.post(`/v1/auth/sessions/${encodeURIComponent(sessionId)}/revoke`);
+        setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      } catch (err) {
+        showToast({ title: 'Unable to revoke session', message: err?.message || 'Request failed.', variant: 'bad' });
+        return;
+      }
+    } else {
+      const updated = settingsService.revokeSession(sessionId);
+      setSessions(updated);
+    }
     showToast({
       title: 'Session terminated',
       message: 'The selected device has been logged out.',
@@ -155,9 +185,22 @@ export function Settings() {
     });
   };
 
-  const handleRevokeAllOtherSessions = () => {
-    const updated = settingsService.revokeAllOtherSessions();
-    setSessions(updated);
+  const handleRevokeAllOtherSessions = async () => {
+    if (hasBackendSession()) {
+      try {
+        await apiClient.post('/v1/auth/sessions/revoke-others', {
+          refreshToken: getStoredRefreshToken() || undefined,
+        });
+        const refreshed = await apiClient.get('/v1/auth/sessions');
+        if (Array.isArray(refreshed?.data)) setSessions(refreshed.data);
+      } catch (err) {
+        showToast({ title: 'Unable to revoke sessions', message: err?.message || 'Request failed.', variant: 'bad' });
+        return;
+      }
+    } else {
+      const updated = settingsService.revokeAllOtherSessions();
+      setSessions(updated);
+    }
     showToast({
       title: 'Sessions revoked',
       message: 'All other devices have been disconnected immediately.',

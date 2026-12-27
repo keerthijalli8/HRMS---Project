@@ -59,9 +59,18 @@ export async function authenticate(req, res, next) {
   }
 }
 
+export function isHrRole(role) {
+  return ['ADMIN', 'TENANT_ADMIN', 'HR_ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN'].includes(
+    String(role || '').trim().toUpperCase()
+  );
+}
+
+export function asyncHandler(fn) {
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+}
+
 export function requireHR(req, res, next) {
-  const allowed = ['ADMIN', 'HR_ADMIN', 'HR', 'MANAGER'];
-  if (!req.user || !allowed.includes(req.user.role)) {
+  if (!req.user || !isHrRole(req.user.role)) {
     return res.status(403).json({ error: 'Access denied. HR Administrator permissions required.' });
   }
   next();
@@ -74,6 +83,7 @@ export function generateToken(user, deviceHash = null) {
       employeeId: user.employee_id,
       email: user.email,
       role: user.role,
+      tv: Number(user.token_version || 0),
       deviceHash: deviceHash || null
     },
     config.jwtSecret,

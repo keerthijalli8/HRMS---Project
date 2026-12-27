@@ -339,3 +339,74 @@ def test_hr_recruitment_pipeline_job_applicant_stage_and_close(perm_env):
     assert close_res.status_code == 200
     jobs_after = client.get("/api/v1/recruitment/jobs", headers=tokens["HR"]).json()["data"]
     assert all(j["id"] != job_id for j in jobs_after)
+
+
+def test_self_service_password_sessions_tenant_audit_and_payroll_run_patch(perm_env):
+    client, tokens = perm_env
+
+    # Tenant audit logs are accessible to ADMIN, HR, and IT_ADMIN
+    evt = client.post(
+        "/api/v1/audit-logs",
+        json={"action": "security.test", "module": "Settings", "summary": "Checked tenant audit"},
+        headers=tokens["ADMIN"],
+    )
+    assert evt.status_code == 201
+    for role_key in ("ADMIN", "HR", "IT_ADMIN"):
+        res = client.get("/api/v1/tenant/audit-logs", headers=tokens[role_key])
+        assert res.status_code == 200
+        assert res.json()["count"] >= 1
+    assert client.get("/api/v1/tenant/audit-logs", headers=tokens["EMP1"]).status_code == 403
+
+    # Self-service password change & session management
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "emp1@company.in", "password": "Secret@123"},
+    )
+    assert login_res.status_code == 200
+    emp_headers = {"Authorization": f"Bearer {login_res.json()['accessToken']}"}
+
+    sess_res = client.get("/api/v1/auth/sessions", headers=emp_headers)
+    assert sess_res.status_code == 200
+    assert sess_res.json()["count"] >= 1
+
+    bad_pw = client.post(
+        "/api/v1/auth/change-password",
+        json={"currentPassword": "WrongPassword", "newPassword": "NewPassword@123"},
+        headers=emp_headers,
+    )
+    assert bad_pw.status_code == 400
+
+    ok_pw = client.post(
+        "/api/v1/auth/change-password",
+        json={"currentPassword": "Secret@123", "newPassword": "NewPassword@123"},
+        headers=emp_headers,
+    )
+    assert ok_pw.status_code == 200
+    assert ok_pw.json()["accessToken"]
+    new_login = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "emp1@company.in", "password": "NewPassword@123"},
+    )
+    assert new_login.status_code == 200
+
+    # Payroll run PATCH updates status for linked tenant run
+    run_res = client.post(
+        "/api/v1/payroll/runs",
+        json={"payPeriod": "2026-12-01", "status": "draft", "employeeCount": 1, "totalGross": 50000, "totalDeductions": 2000, "totalNet": 48000},
+        headers=tokens["HR"],
+    )
+    assert run_res.status_code == 201
+    run_id = run_res.json()["id"]
+    slip_res = client.post(
+        "/api/v1/payroll/payslips",
+        json={"payrollRunId": run_id, "employeeId": "EMP-01", "employeeName": "Evan Employee", "payPeriod": "2026-12-01", "grossSalary": 50000, "totalDeductions": 2000, "netSalary": 48000},
+        headers=tokens["HR"],
+    )
+    assert slip_res.status_code == 201
+    patch_run = client.patch(
+        f"/api/v1/payroll/runs/{run_id}",
+        json={"status": "approved"},
+        headers=tokens["HR"],
+    )
+    assert patch_run.status_code == 200
+    assert patch_run.json()["data"]["status"] == "approved"

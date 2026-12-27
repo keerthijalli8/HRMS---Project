@@ -24,6 +24,7 @@ import {
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { useAttendanceStatus } from '../../../hooks/useAttendanceStatus.js';
 import { apiClient, getStoredToken } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { authService } from '../services/authService.js';
 import { Card } from '../components/Card.jsx';
@@ -89,22 +90,27 @@ export function Profile() {
     }
 
     let cancelled = false;
-    apiClient
-      .get('/v1/auth/me')
-      .then((res) => {
-        if (cancelled || !res?.user) return;
-        const merged = authService.getStoredProfile({ ...user, ...res.user });
-        setProfile(merged);
-        if (empChanged || !isDirty) {
-          setFormData(buildFormFromProfile(merged));
-        }
-      })
-      .catch(() => {
-        // fallback cleanly to AuthContext user
-      });
+    const syncMe = () => {
+      apiClient
+        .get('/v1/auth/me')
+        .then((res) => {
+          if (cancelled || !res?.user) return;
+          const merged = authService.getStoredProfile({ ...user, ...res.user });
+          setProfile(merged);
+          if (empChanged || !isDirty) {
+            setFormData(buildFormFromProfile(merged));
+          }
+        })
+        .catch(() => {
+          // fallback cleanly to AuthContext user
+        });
+    };
+    syncMe();
+    const unsub = subscribeLiveSync(['employees', 'users'], syncMe);
 
     return () => {
       cancelled = true;
+      unsub();
     };
   }, [user?.employeeId, user?.name, user?.department, user?.designation, user?.email, user?.role, user?.avatarUrl]);
   const [photoDrawerOpen, setPhotoDrawerOpen] = useState(false);

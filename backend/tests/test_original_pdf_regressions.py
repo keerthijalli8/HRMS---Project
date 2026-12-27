@@ -5,7 +5,10 @@ from sqlalchemy.orm import sessionmaker
 
 
 def test_empty_database_diagnostic_reports_uninitialized_schema(tmp_path, monkeypatch, capsys):
-    from backend import check_db_connection
+    try:
+        from backend import check_db_connection
+    except ModuleNotFoundError:
+        import check_db_connection
 
     engine = create_engine(f"sqlite:///{(tmp_path / 'fresh.sqlite').as_posix()}")
     monkeypatch.setattr(check_db_connection, "SessionLocal", sessionmaker(bind=engine))

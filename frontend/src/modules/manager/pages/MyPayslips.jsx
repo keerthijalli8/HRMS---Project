@@ -206,6 +206,13 @@ export default function MyPayslips({ onTriggerToast }) {
         .get('/v1/payroll/payslips')
         .then((res) => {
           if (!active || !Array.isArray(res?.data)) return;
+          const normalizeBreakdown = (raw) => {
+            if (Array.isArray(raw)) return raw;
+            if (raw && typeof raw === 'object') {
+              return Object.entries(raw).map(([label, amount]) => ({ label, amount: Number(amount || 0) }));
+            }
+            return [];
+          };
           const dbSlips = res.data.map((s) => ({
             id: s.id,
             month: s.payPeriod,
@@ -217,13 +224,13 @@ export default function MyPayslips({ onTriggerToast }) {
             deductionsTotal: `₹${Number(s.totalDeductions || 0).toLocaleString('en-IN')}`,
             net: `₹${Number(s.netSalary || 0).toLocaleString('en-IN')}`,
             netInWords: '',
-            daysWorked: s.workingDays ?? 30,
-            lopDays: s.lopDays ?? 0,
+            daysWorked: s.workingDays ?? s.breakdown?.workingDays ?? 30,
+            lopDays: s.lopDays ?? s.breakdown?.lopDays ?? 0,
             bank: 'Bank Transfer',
             bankName: 'On File',
             bankAccount: 'On File',
-            earnings: Array.isArray(s.earnings) ? s.earnings : [],
-            deductions: Array.isArray(s.deductions) ? s.deductions : [],
+            earnings: normalizeBreakdown(s.earnings ?? s.breakdown?.earnings),
+            deductions: normalizeBreakdown(s.deductions ?? s.breakdown?.deductions),
           }));
           setPayslipHistory(dbSlips);
         })

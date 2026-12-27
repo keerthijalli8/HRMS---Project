@@ -134,8 +134,9 @@ class Settings:
         raw = self.tenant_context_hmac_secret
         if not raw:
             return None
-        if len(raw) >= 64 and len(raw) % 2 == 0 and re.fullmatch(r"[0-9a-fA-F]+", raw):
-            return bytes.fromhex(raw)
+        candidate = raw[4:].strip() if raw.startswith("hex:") else raw
+        if len(candidate) >= 64 and len(candidate) % 2 == 0 and re.fullmatch(r"[0-9a-fA-F]+", candidate):
+            return bytes.fromhex(candidate)
         return raw.encode("utf-8")
 
     @property

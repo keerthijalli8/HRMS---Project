@@ -134,6 +134,7 @@ def get_employee_restrictions_endpoint(
     return restrictions_service.list_employee_restrictions(
         db,
         employee_id=employee_id,
+        actor=_viewer,
         page=page,
         page_size=page_size,
     )

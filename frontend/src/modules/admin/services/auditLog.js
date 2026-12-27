@@ -5,7 +5,7 @@ const AUDIT_LOG_KEY = "hrms-admin-audit-log";
 export async function syncAuditLogFromApi() {
   if (!hasBackendSession()) return readAuditLog();
   try {
-    const res = await apiClient.get("/v1/audit-logs");
+    const res = await apiClient.get("/v1/tenant/audit-logs");
     const rows = Array.isArray(res?.data) ? res.data : [];
     localStorage.setItem(AUDIT_LOG_KEY, JSON.stringify(rows.slice(0, 500)));
     window.dispatchEvent(new Event("hrms-audit-log-updated"));

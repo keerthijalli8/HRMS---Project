@@ -186,7 +186,14 @@ def _close_open_breaks(breaks: list[dict[str, Any]], end_iso: str) -> tuple[list
             entry["duration"] = max(1, dur_sec // 60)
             entry["durationMin"] = max(1, dur_sec // 60)
         else:
-            dur_sec = int(entry.get("durationSeconds") or (int(entry.get("durationMin") or entry.get("duration") or 0) * 60))
+            try:
+                raw_sec = entry.get("durationSeconds")
+                if raw_sec is not None:
+                    dur_sec = int(float(raw_sec))
+                else:
+                    dur_sec = int(float(entry.get("durationMin") or entry.get("duration") or 0) * 60)
+            except (TypeError, ValueError):
+                dur_sec = 0
         total_seconds += max(0, dur_sec)
         updated.append(entry)
     return updated, max(0, total_seconds // 60)

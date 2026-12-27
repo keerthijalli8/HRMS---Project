@@ -18,6 +18,7 @@ from app.core.security import (
     LEADERSHIP_ROLES,
     AppError,
     CurrentUser,
+    _canonical_role,
     authenticate,
     get_task_team_employee_ids,
     require_leadership,
@@ -166,7 +167,7 @@ def _serialize_meeting(m: WorkspaceMeeting) -> dict[str, Any]:
 
 
 def _meeting_scope_employee_ids(db: Session, user: CurrentUser) -> set[str] | None:
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     if role in {"MANAGER", "TEAM_LEAD"}:
         team_ids = set(get_task_team_employee_ids(db, user))
         active_ids = db.scalars(
@@ -351,16 +352,43 @@ def create_project(
     return {"success": True, "id": proj.id, "data": _serialize_project(proj)}
 
 
+def _require_project_tenant_access(db: Session, user: CurrentUser, proj: WorkspaceProject) -> None:
+    if _canonical_role(user.role) == "SUPER_ADMIN" or not user.tenant_id or not proj.lead_id:
+        return
+    tenant_id = require_verified_tenant_context(db, user)
+    lead_emp = db.get(Employee, proj.lead_id)
+    if lead_emp and lead_emp.organization_id:
+        org = db.get(Organization, lead_emp.organization_id)
+        if not org or org.tenant_id != tenant_id:
+            raise AppError(status.HTTP_404_NOT_FOUND, "Project not found.")
+
+
+def _tenant_scope_employee_ids(db: Session, user: CurrentUser) -> set[str] | None:
+    if _canonical_role(user.role) == "SUPER_ADMIN" or not user.tenant_id:
+        return None
+    tenant_id = require_verified_tenant_context(db, user)
+    employee_ids = db.scalars(
+        select(Employee.id)
+        .join(Employee.organization)
+        .where(
+            Organization.tenant_id == tenant_id,
+            func.lower(func.trim(Organization.status)) == "active",
+        )
+    ).all()
+    return set(employee_ids) | {user.employee_id}
+
+
 @router.patch("/projects/{project_id}")
 def update_project(
     project_id: str,
     payload: ProjectUpsert,
-    _user: CurrentUser = Depends(require_leadership),
+    user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
     proj = db.get(WorkspaceProject, project_id)
     if not proj:
         raise AppError(status.HTTP_404_NOT_FOUND, "Project not found.")
+    _require_project_tenant_access(db, user, proj)
     proj.code = (payload.code or proj.code).strip().upper()
     proj.name = payload.name.strip()
     proj.department = payload.department.strip()
@@ -382,12 +410,13 @@ def update_project(
 @router.delete("/projects/{project_id}")
 def delete_project(
     project_id: str,
-    _user: CurrentUser = Depends(require_leadership),
+    user: CurrentUser = Depends(require_leadership),
     db: Session = Depends(get_db),
 ):
     proj = db.get(WorkspaceProject, project_id)
     if not proj:
         raise AppError(status.HTTP_404_NOT_FOUND, "Project not found.")
+    _require_project_tenant_access(db, user, proj)
     db.delete(proj)
     db.commit()
     return {"success": True, "id": project_id}
@@ -535,9 +564,16 @@ def list_timesheets(
     db: Session = Depends(get_db),
 ):
     stmt = select(TimesheetEntry)
-    if user.role.upper() in LEADERSHIP_ROLES:
+    role = _canonical_role(user.role)
+    if role in LEADERSHIP_ROLES:
+        scope_ids = _tenant_scope_employee_ids(db, user)
+        if scope_ids is not None:
+            stmt = stmt.where(TimesheetEntry.employee_id.in_(scope_ids))
         if employeeId:
-            stmt = stmt.where(TimesheetEntry.employee_id == employeeId.strip())
+            target_id = employeeId.strip()
+            if scope_ids is not None and target_id not in scope_ids:
+                raise AppError(status.HTTP_403_FORBIDDEN, "Employee is outside your authorized scope.")
+            stmt = stmt.where(TimesheetEntry.employee_id == target_id)
     else:
         stmt = stmt.where(TimesheetEntry.employee_id == user.employee_id)
     rows = db.scalars(stmt.order_by(TimesheetEntry.created_at.desc())).all()
@@ -578,6 +614,10 @@ def review_timesheet(
     ts = db.get(TimesheetEntry, timesheet_id)
     if not ts:
         raise AppError(status.HTTP_404_NOT_FOUND, "Timesheet record not found.")
+    if _canonical_role(user.role) != "SUPER_ADMIN":
+        scope_ids = _tenant_scope_employee_ids(db, user)
+        if scope_ids is not None and ts.employee_id not in scope_ids:
+            raise AppError(status.HTTP_404_NOT_FOUND, "Timesheet record not found.")
     next_status = payload.status.strip().title()
     if next_status not in {"Approved", "Rejected"}:
         raise AppError(status.HTTP_400_BAD_REQUEST, "status must be Approved or Rejected.")

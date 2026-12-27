@@ -19,6 +19,7 @@ from app.core.security import (
     CurrentUser,
     HR_ROLES,
     LEADERSHIP_ROLES,
+    _canonical_role,
     authenticate,
     get_leave_accessible_employee_ids,
     is_valid_iso_date,
@@ -79,7 +80,7 @@ def _now_iso() -> str:
 
 
 def _require_manager_reviewer(user: CurrentUser = Depends(authenticate)) -> CurrentUser:
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     if role not in MANAGER_APPROVAL_ROLES:
         raise AppError(
             status.HTTP_403_FORBIDDEN,
@@ -312,7 +313,7 @@ def list_leaves(
     db: Session = Depends(get_db),
 ):
     employee_ids = get_leave_accessible_employee_ids(db, user)
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     requested_employee_id = (employeeId or "").strip()
     if requested_employee_id and role in {
         "ADMIN",
@@ -535,7 +536,7 @@ def get_leave_balances(
     db: Session = Depends(get_db),
 ):
     employee_ids = get_leave_accessible_employee_ids(db, user)
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     requested_employee_id = (employeeId or "").strip()
     can_select_other_employee = role in {
         "ADMIN",

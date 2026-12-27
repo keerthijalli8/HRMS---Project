@@ -18,7 +18,7 @@ import { employeeData } from '../data/mockData.js';
 export async function syncAuditEventsFromApi() {
   if (!hasBackendSession()) return loadAuditEvents();
   try {
-    const res = await apiClient.get("/v1/audit-logs");
+    const res = await apiClient.get("/v1/tenant/audit-logs");
     const rows = Array.isArray(res?.data) ? res.data : [];
     if (!rows.length) return loadAuditEvents();
     const mapped = rows.map((r) => ({

@@ -16,6 +16,7 @@ from app.core.security import (
     AppError,
     CurrentUser,
     HR_ROLES,
+    _canonical_role,
     authenticate,
     get_task_team_employee_ids,
     require_verified_tenant_context,
@@ -90,7 +91,7 @@ def _is_tenant_employee(db: Session, user: CurrentUser, employee_id: str) -> boo
 
 
 def _resolve_active_assignee(db: Session, user: CurrentUser, employee_id: str) -> Employee:
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     target_id = employee_id.strip()
     if not target_id:
         raise AppError(status.HTTP_400_BAD_REQUEST, "An employee must be selected.")
@@ -115,7 +116,9 @@ def _resolve_active_assignee(db: Session, user: CurrentUser, employee_id: str) -
 
 
 def _require_task_manager_access(db: Session, task: TaskItem, user: CurrentUser) -> None:
-    role = (user.role or "").strip().upper()
+    if task.assignee_id == user.employee_id:
+        return
+    role = _canonical_role(user.role)
     if role == "MANAGER" or role == "TEAM_LEAD":
         if task.assignee_id not in set(get_task_team_employee_ids(db, user)):
             raise AppError(status.HTTP_403_FORBIDDEN, "Task is outside your assigned team.")
@@ -135,7 +138,7 @@ def list_tasks(
     db: Session = Depends(get_db),
 ):
     stmt = select(TaskItem)
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     if role in {"MANAGER", "TEAM_LEAD"}:
         team_ids = get_task_team_employee_ids(db, user)
         stmt = stmt.where(TaskItem.assignee_id.in_(team_ids)) if team_ids else stmt.where(False)

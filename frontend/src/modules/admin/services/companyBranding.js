@@ -1,3 +1,5 @@
+import { apiClient, hasBackendSession } from "../../../api/index.js";
+
 export const BRANDING_STORAGE_BUCKET = "company-branding";
 export const BRANDING_THEME_ACTION = "Apply Theme Across Company";
 
@@ -276,6 +278,30 @@ function mergeBranding(row, tenantId) {
 }
 
 export async function loadCompanyBranding(tenantId) {
+  if (hasBackendSession()) {
+    try {
+      const stateKey = `hrms_org_branding_${tenantId || "default"}`;
+      const [stateRes, orgRes] = await Promise.all([
+        apiClient.get(`/state/${encodeURIComponent(stateKey)}`).catch(() => null),
+        apiClient.get("/v1/organization").catch(() => null),
+      ]);
+      const rawVal = stateRes?.data?.value ?? stateRes?.value;
+      const remoteBranding = typeof rawVal === "string" ? JSON.parse(rawVal) : (rawVal || {});
+      const orgData = orgRes?.data || {};
+      const merged = mergeBranding(
+        {
+          ...(typeof remoteBranding === "object" ? remoteBranding : {}),
+          ...(orgData.name ? { companyName: orgData.name } : {}),
+          ...(orgData.tagline ? { tagline: orgData.tagline } : {}),
+        },
+        tenantId
+      );
+      localStorage.setItem(cacheKey(tenantId), JSON.stringify(merged));
+      return merged;
+    } catch {
+      // Fallback cleanly to local cache below
+    }
+  }
   try {
     const cached = JSON.parse(
       localStorage.getItem(cacheKey(tenantId)) || "{}"
@@ -297,6 +323,22 @@ export async function saveCompanyBranding(branding, tenantId) {
   );
 
   localStorage.setItem(cacheKey(tenantId), JSON.stringify(saved));
+  if (hasBackendSession()) {
+    const stateKey = `hrms_org_branding_${tenantId || "default"}`;
+    await Promise.all([
+      apiClient.put(`/state/${encodeURIComponent(stateKey)}`, { value: saved }),
+      ...(saved.companyName || saved.tagline
+        ? [
+            apiClient
+              .put("/v1/organization", {
+                ...(saved.companyName ? { name: saved.companyName } : {}),
+                ...(saved.tagline ? { tagline: saved.tagline } : {}),
+              })
+              .catch(() => null),
+          ]
+        : []),
+    ]);
+  }
   return saved;
 }
 

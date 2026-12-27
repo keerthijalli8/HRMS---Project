@@ -82,16 +82,6 @@ export const NAV_STRUCTURE = [
     icon: IconFileText,
   },
   {
-    id: 'attendance',
-    label: 'Attendance',
-    icon: CalendarCheck2,
-  },
-  {
-    id: 'leaves',
-    label: 'Leave Management',
-    icon: CalendarDays,
-  },
-  {
     id: 'calendar',
     label: 'Company Calendar',
     icon: Calendar,

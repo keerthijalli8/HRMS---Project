@@ -17,6 +17,7 @@ from app.core.security import (
     AppError,
     CurrentUser,
     LEADERSHIP_ROLES,
+    _canonical_role,
     authenticate,
     company_today,
     get_task_team_employee_ids,
@@ -97,7 +98,7 @@ def _serialize_perf(r: PerformanceReview) -> dict[str, Any]:
 
 
 def _performance_employee_ids(db: Session, user: CurrentUser) -> set[str]:
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     tenant_id = require_verified_tenant_context(db, user)
     stmt = (
         select(Employee.id)

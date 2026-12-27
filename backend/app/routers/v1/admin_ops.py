@@ -20,7 +20,7 @@ from app.core.security import (
     require_verified_tenant_context,
     resolve_platform_scope,
 )
-from app.models.core import ApprovalWorkflow, OrgIntegration
+from app.models.core import ApprovalWorkflow, OrgIntegration, utc_now_str
 
 router = APIRouter(tags=["Admin Integrations & Approval Workflows"])
 
@@ -123,6 +123,7 @@ def upsert_integration(
     row.frequency = payload.frequency.strip()
     row.direction = payload.direction.strip()
     row.meta_json = json.dumps(payload.meta or {})
+    row.updated_at = utc_now_str()
     db.commit()
     return {"success": True, "id": row.id, "data": _serialize_integration(row)}
 
@@ -199,6 +200,7 @@ def save_workflow_record(
         row.kind = kind
         row.name = payload.name or str(body.get("name") or row.name)
         row.payload_json = json.dumps(body)
+        row.updated_at = utc_now_str()
     db.commit()
     if (user.role or "").strip().upper() == "SUPER_ADMIN":
         record_platform_access(

@@ -9,6 +9,7 @@ import FormField from '../components/FormField';
 import Select from '../components/Select';
 import Textarea from '../components/Textarea';
 import { apiClient } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import {
   hasBackendSession,
   leaveService,
@@ -133,21 +134,25 @@ export default function LeaveRequests({
   useEffect(() => {
     if (!backend) return undefined;
     let active = true;
-    Promise.all([
-      leaveService.getRequests(),
-      leaveService.getBalances(),
-    ])
-      .then(([requests, balances]) => {
-        if (active) {
-          setManagerLeaves(requests.map(toManagerLeaveRequest));
-          setManagerBalances(toManagerLeaveBalances(balances));
-        }
-      })
-      .catch((error) => {
-        if (active) notify(error.message || 'Unable to load leave requests.');
-      });
+    const syncMyLeaves = () =>
+      Promise.all([
+        leaveService.getRequests(),
+        leaveService.getBalances(),
+      ])
+        .then(([requests, balances]) => {
+          if (active) {
+            setManagerLeaves(requests.map(toManagerLeaveRequest));
+            setManagerBalances(toManagerLeaveBalances(balances));
+          }
+        })
+        .catch((error) => {
+          if (active) notify(error.message || 'Unable to load leave requests.');
+        });
+    syncMyLeaves();
+    const unsub = subscribeLiveSync(['leaves', 'employees', 'state'], syncMyLeaves);
     return () => {
       active = false;
+      unsub();
     };
   }, [backend]);
 
@@ -223,9 +228,9 @@ export default function LeaveRequests({
   }, [backend, mapBackendTeamLeave]);
 
   useEffect(() => {
-    if (backend) {
-      loadManagerQueue();
-    }
+    if (!backend) return undefined;
+    loadManagerQueue();
+    return subscribeLiveSync(['leaves', 'employees', 'state'], loadManagerQueue);
   }, [backend, loadManagerQueue]);
 
   const effectivePending = backend ? teamPending : pendingLeaves;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient, hasBackendSession } from '../../../api/index.js';
+import { subscribeLiveSync } from '../../../services/liveSync.js';
 import { Icon } from '../components/Icon.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { getPerformanceList } from '../data/performanceData.js';
@@ -57,27 +58,32 @@ export const PerformanceView = ({ currentUser }) => {
     }
 
     let active = true;
-    apiClient
-      .get('/v1/performance')
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data)) return;
-        setRecords(
-          res.data.map((r) => ({
-            employeeId: r.employeeId,
-            name: r.employeeName || r.employeeId,
-            role: r.role || 'Employee',
-            dept: r.department || 'Engineering',
-            overall: Number(r.overallScore ?? 0),
-            rating: r.rating || 'Not Rated',
-            status: r.status || 'Reviewed',
-            summary: r.comments || r.summary || '',
-          }))
-        );
-      })
-      .catch(() => {});
+    const syncPerformance = () => {
+      apiClient
+        .get('/v1/performance')
+        .then((res) => {
+          if (!active || !Array.isArray(res?.data)) return;
+          setRecords(
+            res.data.map((r) => ({
+              employeeId: r.employeeId,
+              name: r.employeeName || r.employeeId,
+              role: r.role || 'Employee',
+              dept: r.department || 'Engineering',
+              overall: Number(r.overallScore ?? 0),
+              rating: r.rating || 'Not Rated',
+              status: r.status || 'Reviewed',
+              summary: r.comments || r.summary || '',
+            }))
+          );
+        })
+        .catch(() => {});
+    };
+    syncPerformance();
+    const unsub = subscribeLiveSync(['performance', 'employees', 'state'], syncPerformance);
 
     return () => {
       active = false;
+      unsub();
     };
   }, [currentUser]);
 

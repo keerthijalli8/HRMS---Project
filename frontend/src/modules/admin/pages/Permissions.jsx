@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiClient, getStoredToken } from "../../../api/index.js";
+import { subscribeLiveSync } from "../../../services/liveSync.js";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import {
   PERMISSION_MODULES as modules,
@@ -125,20 +126,25 @@ export default function Permissions() {
   };
 
   useEffect(() => {
-    if (!hasBackendSession()) return;
+    if (!hasBackendSession()) return undefined;
     let active = true;
-    apiClient
-      .get("/v1/permissions")
-      .then((res) => {
-        if (!active || !res?.data || typeof res.data !== "object") return;
-        const permKey = targetType === "role" ? String(targetId).toUpperCase() : `USER:${targetId}`;
-        if (res.data[permKey]) {
-          setPermissionState(normalizePermissionState(res.data[permKey], selectedRole));
-        }
-      })
-      .catch(() => {});
+    const syncPermissions = () => {
+      apiClient
+        .get("/v1/permissions")
+        .then((res) => {
+          if (!active || !res?.data || typeof res.data !== "object") return;
+          const permKey = targetType === "role" ? String(targetId).toUpperCase() : `USER:${targetId}`;
+          if (res.data[permKey]) {
+            setPermissionState(normalizePermissionState(res.data[permKey], selectedRole));
+          }
+        })
+        .catch(() => {});
+    };
+    syncPermissions();
+    const unsub = subscribeLiveSync(["permissions", "settings", "admin"], syncPermissions);
     return () => {
       active = false;
+      unsub();
     };
   }, [targetType, targetId, selectedRole]);
 

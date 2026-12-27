@@ -24,9 +24,11 @@ from app.core.security import (
     TEMPORARY_SUSPENSION,
     AppError,
     CurrentUser,
+    _canonical_role,
     authenticate,
     get_leave_accessible_employee_ids,
     get_employee_access_status,
+    hash_pbkdf2_password,
     is_valid_iso_date,
     query_formatted_actions,
     require_hr,
@@ -47,6 +49,7 @@ from app.models.core import (
     Holiday,
     LeaveRequest,
     Organization,
+    UserAccount,
 )
 
 router = APIRouter(prefix="/api/hrms", tags=["HRMS Core & Access Compatibility (/api/hrms)"])
@@ -251,6 +254,20 @@ async def post_employee(
             organization_id=organization_id,
         )
     )
+    if hasattr(db, "get_bind") and not db.scalars(select(UserAccount).where(UserAccount.employee_id == emp_id)).first():
+        initial_pw = _clean(body.get("password")) or "Employee@123"
+        db.add(
+            UserAccount(
+                id=f"usr-{secrets.token_hex(6)}",
+                employee_id=emp_id,
+                email=work_email,
+                password_hash=hash_pbkdf2_password(initial_pw),
+                role=role,
+                face_login_policy="OPTIONAL",
+                failed_face_attempts=0,
+                is_locked=0,
+            )
+        )
     try:
         db.commit()
     except IntegrityError as exc:
@@ -287,7 +304,7 @@ def employee_access_status(
     _tenant_id_for_user(user)
     target_id = _clean(employee_id)
     if user.employee_id != target_id:
-        if user.role != "ADMIN" or user.account_status != "ACTIVE":
+        if _canonical_role(user.role) != "ADMIN" or user.account_status != "ACTIVE":
             raise AppError(status.HTTP_403_FORBIDDEN, "Admin permission required.")
         _assert_same_tenant_employee(db, user, target_id)
 
@@ -468,7 +485,7 @@ async def submit_cancellation_request(
         raise AppError(status.HTTP_404_NOT_FOUND, "Suspension record not found.")
     action = actions[0]
 
-    is_org_admin = actor.role == "ADMIN" and actor.account_status == "ACTIVE"
+    is_org_admin = _canonical_role(actor.role) == "ADMIN" and actor.account_status == "ACTIVE"
     is_own_record = action["employee_id"] == actor.employee_id
     if not is_org_admin and not is_own_record:
         raise AppError(status.HTTP_403_FORBIDDEN, "You cannot request changes to this account.")
@@ -720,7 +737,11 @@ async def patch_department(
         dept.status = _clean(body.get("status")) or dept.status
     if body.get("managerId") is not None:
         dept.manager_id = body.get("managerId") or None
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(status.HTTP_409_CONFLICT, "Department details already exist.") from exc
     return {"success": True, "id": dept.id}
 
 
@@ -958,7 +979,7 @@ def get_leaves(
     db: Session = Depends(get_db),
 ):
     employee_ids = get_leave_accessible_employee_ids(db, user)
-    role = (user.role or "").strip().upper()
+    role = _canonical_role(user.role)
     target_id = _clean(employeeId)
     if target_id and role in {
         "ADMIN",

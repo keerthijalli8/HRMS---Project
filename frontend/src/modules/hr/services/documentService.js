@@ -152,16 +152,33 @@ export async function verifyCandidateDocument({ candidateId, docKey, action }) {
 }
 
 export function getCandidateDocViewUrl(candidateId, docKey) {
-  return `${API_BASE}/candidates/${candidateId}/documents/${docKey}/view`;
+  return `${API_BASE}/v1/onboarding/candidates/${encodeURIComponent(candidateId)}/documents/${encodeURIComponent(docKey)}/view`;
 }
 
 export function getCandidateDocDownloadUrl(candidateId, docKey) {
-  return `${API_BASE}/candidates/${candidateId}/documents/${docKey}/download`;
+  return `${API_BASE}/v1/onboarding/candidates/${encodeURIComponent(candidateId)}/documents/${encodeURIComponent(docKey)}/download`;
 }
 
-export async function reuploadCandidateDocument({ candidateId, docKey, fileName }) {
-  const response = await axios.post(`${API_BASE}/candidates/${candidateId}/documents/${docKey}/reupload`, {
-    fileName
+export async function downloadCandidateDocumentFile(candidateId, docKey, fileName) {
+  const response = await axios.get(getCandidateDocDownloadUrl(candidateId, docKey), {
+    headers: getAuthHeaders(),
+    responseType: 'blob'
   });
+  const blobUrl = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = fileName || `${docKey}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
+
+export async function reuploadCandidateDocument({ candidateId, docKey, fileName, mimeType, fileDataBase64 }) {
+  const response = await axios.post(
+    `${API_BASE}/v1/onboarding/candidates/${encodeURIComponent(candidateId)}/documents/${encodeURIComponent(docKey)}/reupload`,
+    { fileName, mimeType, fileDataBase64 },
+    { headers: getAuthHeaders() }
+  );
   return response.data;
 }

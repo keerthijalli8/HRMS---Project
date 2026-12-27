@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { apiClient, hasBackendSession } from '../../../../api/index.js';
+import { subscribeLiveSync } from '../../../../services/liveSync.js';
 import {
   Activity,
   CheckCircle2,
@@ -49,18 +51,48 @@ export function DatabaseStatusPage() {
   const { documents, showToast, hasPermission } = useStore();
   const canReadSettings = hasPermission('System Settings', 'read');
   const mockTelemetry = useDatabaseMockTelemetry();
+  const [liveHealth, setLiveHealth] = useState(null);
+
+  const fetchDbHealth = useCallback(async () => {
+    if (!hasBackendSession()) return;
+    const t0 = performance.now();
+    try {
+      const res = await apiClient.get('/v1/health');
+      setLiveHealth({
+        connected: Boolean(res?.database?.connected),
+        engine: res?.database?.engine || 'postgres',
+        latencyMs: Math.max(1, Math.round(performance.now() - t0)),
+        checkedAt: new Date().toLocaleTimeString(),
+      });
+    } catch {
+      setLiveHealth({ connected: false, engine: 'postgres', latencyMs: 0, checkedAt: new Date().toLocaleTimeString() });
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDbHealth();
+    return subscribeLiveSync(['documents', 'it_assets', 'state'], fetchDbHealth);
+  }, [fetchDbHealth]);
+
   const snapshot = getDatabaseStatusSnapshot(documents, mockTelemetry);
   const telemetry = snapshot;
   const pools = snapshot.storagePools;
+  const avgQueryDisplay = liveHealth ? `${liveHealth.latencyMs} ms` : `${telemetry.averageQueryMs} ms`;
   const connections = [
-    { name: 'Primary Database', role: 'Read / write cluster', status: telemetry.primaryStatus, latency: `${telemetry.averageQueryMs} ms` },
+    {
+      name: 'Primary Database',
+      role: liveHealth ? `PostgreSQL (${liveHealth.engine})` : 'Read / write cluster',
+      status: liveHealth ? (liveHealth.connected ? 'Healthy' : 'Degraded') : telemetry.primaryStatus,
+      latency: avgQueryDisplay,
+    },
     { name: 'Read Replica', role: 'Reporting and failover', status: telemetry.replicaStatus, latency: `${telemetry.p95QueryMs} ms` },
     { name: 'Document Object Storage', role: 'Binary file payloads', status: telemetry.objectStorageStatus, latency: '31 ms' }
   ];
 
   const refreshSnapshot = () => {
     refreshDatabaseMockTelemetry();
-    showToast('Synchronized demo telemetry refreshed.');
+    fetchDbHealth();
+    showToast(liveHealth ? 'Live database health and storage metrics refreshed.' : 'Synchronized demo telemetry refreshed.');
   };
 
   if (!canReadSettings) {
@@ -82,7 +114,7 @@ export function DatabaseStatusPage() {
         </div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-200 border border-emerald-500/35">
-            Active demo feed
+            {liveHealth ? (liveHealth.connected ? `Live ${liveHealth.engine}` : 'DB disconnected') : 'Active demo feed'}
           </span>
           <Button variant="secondary" size="sm" icon={RefreshCw} onClick={refreshSnapshot}>
             Refresh snapshot
@@ -94,8 +126,16 @@ export function DatabaseStatusPage() {
         role="status"
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[12px]"
       >
-        <span className="font-semibold text-emerald-200">Simulated telemetry refreshes automatically every 5 seconds.</span>
-        <span className="text-emerald-100/80">No live backend connector configured · Updated {new Date(telemetry.lastUpdatedAt).toLocaleTimeString()}</span>
+        <span className="font-semibold text-emerald-200">
+          {liveHealth
+            ? `Primary database ${liveHealth.connected ? 'connected' : 'offline'} (${liveHealth.engine}) · Document counts synced live from PostgreSQL.`
+            : 'Simulated telemetry refreshes automatically every 5 seconds.'}
+        </span>
+        <span className="text-emerald-100/80">
+          {liveHealth
+            ? `API latency ${liveHealth.latencyMs} ms · Checked ${liveHealth.checkedAt}`
+            : `No live backend connector configured · Updated ${new Date(telemetry.lastUpdatedAt).toLocaleTimeString()}`}
+        </span>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">

@@ -1,17 +1,23 @@
 // backend/src/routes/auditRoutes.js
 import express from 'express';
-import { authenticate, requireHR } from '../middleware/auth.js';
+import { asyncHandler, authenticate, isHrRole, requireHR } from '../middleware/auth.js';
 import { getDb } from '../db/connection.js';
 import { getServerTime } from '../utils/serverTime.js';
 
 const router = express.Router();
 
+function parseBoundedInt(val, fallback, min, max) {
+  const num = Number.parseInt(val, 10);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
 /**
  * Get Login Audit records (Employee sees own logins; HR sees all with filters)
  * GET /api/audit/logins
  */
-router.get('/logins', authenticate, async (req, res) => {
-  const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
+router.get('/logins', authenticate, asyncHandler(async (req, res) => {
+  const isHR = isHrRole(req.user.role);
   const filterEmployeeId = isHR ? req.query.employeeId : req.user.employee_id;
 
   const { startDate, endDate, department, status, limit = 100, offset = 0 } = req.query;
@@ -48,7 +54,7 @@ router.get('/logins', authenticate, async (req, res) => {
   }
 
   query += ' ORDER BY l.login_time DESC LIMIT ? OFFSET ?';
-  params.push(parseInt(limit, 10), parseInt(offset, 10));
+  params.push(parseBoundedInt(limit, 100, 1, 500), parseBoundedInt(offset, 0, 0, 100000));
 
   const rows = await db.all(query, ...params);
   res.json({
@@ -56,14 +62,14 @@ router.get('/logins', authenticate, async (req, res) => {
     data: rows,
     serverTime: getServerTime()
   });
-});
+}));
 
 /**
  * Get Face Attempt Logs (Employee sees own attempts; HR sees all)
  * GET /api/audit/attempts
  */
-router.get('/attempts', authenticate, async (req, res) => {
-  const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
+router.get('/attempts', authenticate, asyncHandler(async (req, res) => {
+  const isHR = isHrRole(req.user.role);
   const filterEmployeeId = isHR ? req.query.employeeId : req.user.employee_id;
   const { attemptType, success, limit = 100 } = req.query;
 
@@ -92,11 +98,11 @@ router.get('/attempts', authenticate, async (req, res) => {
   }
 
   query += ' ORDER BY f.created_at DESC LIMIT ?';
-  params.push(parseInt(limit, 10));
+  params.push(parseBoundedInt(limit, 100, 1, 500));
 
   const rows = await db.all(query, ...params);
   res.json({ count: rows.length, data: rows });
-});
+}));
 
 /**
  * Get HR Security Notifications (Lockouts, Spoof Alerts, Pending Enrollments)

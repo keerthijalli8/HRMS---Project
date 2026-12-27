@@ -1773,8 +1773,15 @@ export default function TenantManagement() {
   };
 
   const changeLicenseStatus = async (license, status) => {
+    const actionLabel = status === "Active"
+      ? (license.status === "Pending Activation" ? "Activate" : "Reactivate")
+      : status === "Suspended"
+        ? "Suspend"
+        : status === "Terminated"
+          ? "Terminate"
+          : "Revoke";
     const confirmed = window.confirm(
-      `${status === "Suspended" ? "Suspend" : status === "Terminated" ? "Terminate" : status === "Revoked" ? "Revoke" : "Reactivate"} the license for ${license.company}?`
+      `${actionLabel} the license for ${license.company}?`
     );
     if (!confirmed) return;
     let suspensionReason = "";
@@ -1790,14 +1797,15 @@ export default function TenantManagement() {
       license,
       (current) => ({
         ...current,
-        status: status === "Active" && !current.activatedAt
-          ? "Pending Activation"
-          : status,
+        status,
+        ...(status === "Active"
+          ? { activatedAt: current.activatedAt || todayISO() }
+          : {}),
         ...(status === "Suspended"
           ? { suspensionReason: suspensionReason.trim() }
           : {}),
       }),
-      `License status updated to ${status === "Active" && !license.activatedAt ? "Pending Activation" : status}.`
+      `License status updated to ${status}.`
     );
   };
 
@@ -1806,6 +1814,8 @@ export default function TenantManagement() {
     if (action === "view") {
       const tenant = tenants.find((item) => item.id === license.tenantId);
       if (tenant) openTenantDetails(tenant, "License Management");
+    } else if (action === "activate") {
+      changeLicenseStatus(license, "Active");
     } else if (action === "copy") {
       copyLicenseKey(license);
     } else if (action === "download") {
@@ -2614,6 +2624,11 @@ export default function TenantManagement() {
                                 <div className="tenant-license-menu-separator" />
                                 {!["Revoked", "Terminated"].includes(status) && (
                                   <>
+                                    {["Pending Activation", "Suspended"].includes(status) && (
+                                      <button type="button" role="menuitem" onClick={() => runLicenseAction("activate", license)}>
+                                        <PlayCircle size={15} /> {status === "Pending Activation" ? "Activate License" : "Reactivate License"}
+                                      </button>
+                                    )}
                                     <button type="button" role="menuitem" onClick={() => runLicenseAction("regenerate", license)}>
                                       <RefreshCw size={15} /> Regenerate License
                                     </button>
@@ -3589,12 +3604,13 @@ export default function TenantManagement() {
                         </button>
                       </>
                     )}
-                    {selectedLicense.status === "Suspended" ? (
+                    {["Suspended", "Pending Activation"].includes(selectedLicense.status) ? (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Active")}>
                         <PlayCircle size={14} />
-                        Reactivate
+                        {selectedLicense.status === "Pending Activation" ? "Activate" : "Reactivate"}
                       </button>
-                    ) : !["Revoked", "Terminated"].includes(selectedLicense.status) && (
+                    ) : null}
+                    {!["Suspended", "Revoked", "Terminated"].includes(selectedLicense.status) && (
                       <button type="button" onClick={() => changeLicenseStatus(selectedLicense, "Suspended")}>
                         <PauseCircle size={14} />
                         Suspend

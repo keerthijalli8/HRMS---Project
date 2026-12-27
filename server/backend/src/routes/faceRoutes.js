@@ -3,7 +3,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import config from '../config/index.js';
 import { getDb } from '../db/connection.js';
-import { authenticate, requireHR } from '../middleware/auth.js';
+import { authenticate, isHrRole, requireHR } from '../middleware/auth.js';
 import { faceEndpointRateLimiter } from '../middleware/rateLimiter.js';
 import { logFaceAttempt, createHrNotification } from '../middleware/auditLogger.js';
 import { deletePhoto } from '../services/cryptoService.js';
@@ -49,7 +49,7 @@ router.get('/employees', authenticate, requireHR, async (req, res) => {
 router.get('/status/:employeeId', authenticate, async (req, res) => {
   const { employeeId } = req.params;
 
-  if (req.user.employee_id !== employeeId && req.user.role !== 'HR_ADMIN' && req.user.role !== 'ADMIN' && req.user.role !== 'MANAGER') {
+  if (req.user.employee_id !== employeeId && !isHrRole(req.user.role)) {
     return res.status(403).json({ error: 'Unauthorized to view face status of other employees.' });
   }
 
@@ -80,7 +80,7 @@ router.get('/status/:employeeId', authenticate, async (req, res) => {
  */
 router.post('/enroll/request-otp', authenticate, faceEndpointRateLimiter, async (req, res) => {
   const targetEmployeeId = req.body?.employeeId || req.user.employee_id;
-  const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
+  const isHR = isHrRole(req.user.role);
 
   if (req.user.employee_id !== targetEmployeeId && !isHR) {
     return res.status(403).json({ error: 'Unauthorized to request enrollment OTP for another employee.' });
@@ -130,7 +130,7 @@ router.post('/enroll', authenticate, faceEndpointRateLimiter, async (req, res) =
   const { employeeId, photos, consent, otpSessionId, otpCode, requestHrApproval, captureSource } = req.body;
   const targetEmployeeId = employeeId || req.user.employee_id;
 
-  const isHR = req.user.role === 'HR_ADMIN' || req.user.role === 'ADMIN' || req.user.role === 'MANAGER';
+  const isHR = isHrRole(req.user.role);
   if (req.user.employee_id !== targetEmployeeId && !isHR) {
     return res.status(403).json({ error: 'Permission denied. Only HR can enroll other employees.' });
   }
